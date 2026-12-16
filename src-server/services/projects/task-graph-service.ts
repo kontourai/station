@@ -2302,6 +2302,18 @@ export class TaskGraphService {
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
+  /** One validated read. The caller must authorize each Task and chat before projection. */
+  workMapCandidates() {
+    const data = this.readStore();
+    return {
+      tasks: data.tasks,
+      links: data.links,
+      chats: data.workChats.filter((c) => c.linked),
+      dispatches: data.dispatches,
+      keeps: data.declaredPullRequestKeeps.map(stripDeclaredPullRequestKeep),
+    };
+  }
+
   taskBoundConversationIds(): ReadonlySet<string> {
     const { tasks, workChats, links, dispatches } = this.readStore();
     const ids = new Set(dispatches.map(({ sessionId }) => sessionId));
@@ -2539,6 +2551,7 @@ export class TaskGraphService {
     input: TaskCreateInput & { workItemRef: string },
     workItemObservedAt: string,
     clientOrigin?: ClientOrigin,
+    authorize?: () => boolean,
   ): Promise<{ task: TaskRecord; existing: boolean }> {
     if (!normalizeText(input.workItemRef))
       throw new Error('workItemRef is required');
@@ -2547,7 +2560,7 @@ export class TaskGraphService {
       input,
       clientOrigin,
       crypto.randomUUID(),
-      undefined,
+      authorize,
       {
         workItemObservedAt,
         provenance: 'project-board',
@@ -2929,7 +2942,11 @@ export class TaskGraphService {
         (existing) => existing.id === (acceptedTaskId ?? task.id),
       );
       if (authorize && !authorize())
-        throw new Error('Shaping source is no longer available');
+        throw new Error(
+          input.githubIssueImport
+            ? 'Issue import is no longer available'
+            : 'Shaping source is no longer available',
+        );
       if (prior && input.shapingSource) {
         if (prior.projectId !== task.projectId)
           throw new Error(

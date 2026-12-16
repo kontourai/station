@@ -1,0 +1,9 @@
+{
+  "revision": "6a6ab4a9fd4a08c0febc731da1a3743b1e382cdf",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed the Installation analytics preview entry and Advanced settings controls. Using the shared empty state and separating deletion confirmation leaves the entry path, supported builds, opt-in and group selection unchanged.","inputs":["docs/user/settings.md","src-ui/src/views/settings/InstallationAnalytics.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked enrollment, report history, stopping and deletion against the Settings component. While confirmation is open only Cancel and Confirm deletion are available. Cancelling returns to the sharing controls. The empty history explains when entries appear. No change to the reporting contract, consent or retention. The focused UI test failed on the former three-action state and passed after the fix in a six-file run with 57 tests in 6.25s. This used a simulated receiver.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/settings/InstallationAnalytics.tsx","src-ui/src/views/settings/__tests__/InstallationAnalytics.test.tsx"]}
+  ]
+}

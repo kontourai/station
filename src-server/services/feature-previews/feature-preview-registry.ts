@@ -129,10 +129,28 @@ export class FeaturePreviewRegistry {
         'Search Tasks, messages and commands together from the header or a Project.',
     });
     this.rememberConsumer({
+      id: 'station-voice',
+      label: 'Station Voice',
+      description:
+        'Talk in a chat, listen to replies and manage speech services. Speech services may send audio or text off this device.',
+    });
+    this.rememberConsumer({
+      id: 'task-inbox-actions',
+      label: 'Task Inbox actions',
+      description:
+        'Open questions and reviews from Tasks in Chats. Mark failed checks reviewed on this device.',
+    });
+    this.rememberConsumer({
       id: 'task-collaboration',
       label: 'Task collaboration',
       description:
         'Review a Task’s audience before sharing, see who’s in the room and open Agent profiles from answers.',
+    });
+    this.rememberConsumer({
+      id: 'conversation-mcp',
+      label: 'Station in other apps',
+      description:
+        'Connect local MCP apps to chats. Apps with control can start work and spend provider credits.',
     });
     this.stationFleet = this.bind({
       id: 'station-fleet-dashboard',

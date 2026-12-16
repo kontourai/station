@@ -35,6 +35,12 @@
   row-gap: var(--k-space-4);
   align-items: start;
 }
+.discover__layout:not(:has(.discover__facet-group--works)) {
+  grid-template-rows: auto 1fr;
+  grid-template-areas:
+    "facets search"
+    "facets results";
+}
 .discover__layout > .discover__search {
   grid-area: search;
 }
@@ -167,7 +173,7 @@ legend.discover__facet-title {
 }
 .discover__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 268px), 1fr));
   gap: var(--k-space-4);
   margin: 0;
   padding: 0;
@@ -225,6 +231,7 @@ legend.discover__facet-title {
 }
 .discover__card-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--k-space-3);
@@ -232,6 +239,8 @@ legend.discover__facet-title {
 }
 .discover__card-actions {
   display: flex;
+  flex-wrap: wrap;
+  margin-inline-start: auto;
   align-items: center;
   gap: var(--k-space-2);
 }
@@ -244,6 +253,92 @@ legend.discover__facet-title {
   align-items: center;
   gap: var(--k-space-1);
   color: var(--k-positive);
+}
+
+.app-showcase__open {
+  position: relative;
+  display: grid;
+  place-items: end;
+  min-height: var(--touch-target-min);
+  margin: calc(-1 * var(--k-space-4));
+  margin-bottom: var(--k-space-1);
+  padding: 0;
+  border: 0;
+  background: var(--k-panel);
+  color: var(--k-text);
+  border-radius: var(--k-radius-md) var(--k-radius-md) 0 0;
+  font: inherit;
+  cursor: pointer;
+}
+.app-showcase__art {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--k-radius-md);
+}
+.app-showcase__open .app-showcase__art {
+  grid-area: 1 / 1;
+  border-radius: inherit;
+}
+.app-showcase__open span {
+  grid-area: 1 / 1;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  margin: var(--k-space-3);
+  padding: var(--k-space-1) var(--k-space-3);
+  border-radius: var(--k-radius-control);
+  background: var(--k-panel-raised);
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+}
+.app-showcase__open:hover span {
+  background: var(--st-accent);
+  color: var(--st-on-accent);
+}
+.app-showcase__open:focus-visible {
+  outline: var(--k-focus-ring-width) solid var(--k-focus);
+  outline-offset: var(--k-space-1);
+}
+.app-showcase,
+.app-showcase ol {
+  display: grid;
+  gap: var(--k-space-4);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app-showcase ol {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.app-showcase li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-space-3);
+}
+.app-showcase li > span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--k-space-6);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--k-panel-raised);
+  border: var(--k-border-thin) solid var(--k-line);
+  color: var(--k-brand);
+  font-weight: 600;
+}
+.app-showcase p {
+  margin: var(--k-space-1) 0 0;
+  font-size: var(--k-text-sm);
+  color: var(--k-text-muted);
+  line-height: var(--k-leading-normal);
+}
+.app-showcase__setup {
+  padding-block-start: var(--k-space-4);
+  border-block-start: var(--k-border-thin) solid var(--k-line);
 }
 
 /* The same breakpoint as useIsMobile, which folds the other filters. */

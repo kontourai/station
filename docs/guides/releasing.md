@@ -4,6 +4,18 @@ Station integrates small changes quickly, qualifies the combined application
 after main pushes and on a six-hour schedule, and publishes deliberate releases from an immutable source.
 A merged PR is integration evidence. It does not establish release readiness.
 
+## Desktop compatibility for host releases
+
+Stable and Nightly host publication sign a v2 installer manifest and a
+versioned v3 companion named `station-server-client-manifest-v3.json`.
+The [signer](../../scripts/ecosystem-manifest.mjs) reads
+`STATION_COMPAT_MIN_CLIENT_PROTOCOL` from the contracts source at the
+host's exact `sourceSha`. The signing checkout must contain that commit.
+A missing or ambiguous value stops publication. The app can check the
+signed minimum before it installs the host. Keep the rolling pointer on
+v2 for installed clients. See the [compatibility decision](../decisions/desktop-host-lifecycle.md)
+and [host release procedure](release-rings.md#signed-host-stream-manifests).
+
 ## Release flow
 
 Nightly publishes usable main-edge builds after its source and artifact gates.
@@ -380,7 +392,7 @@ The resolver validates its profile and exact-source reuse without waiting on
 an occupancy snapshot. `release-pipeline.mjs observe` remains available as a
 single diagnostic inventory of configured repositories; its output explicitly
 reports observed headroom, not admission. An API error fails the observation,
-with no retry loop or work allocation. Native staging starts Android, macOS
+with no retry loop or work allocation. Native staging starts Android, Linux, macOS
 and Windows from the same cohort plan. iOS waits for the macOS job to finish,
 so one Nightly requests only one hosted macOS runner at a time. This adds the
 iOS build to the macOS critical path. Other workflows still compete for the
@@ -535,8 +547,9 @@ workflow run to the recorded removal and PR head. It reserves each of the
 two attempts in the app's report before calling GitHub. An app-origin enqueue
 can continue only when the app's report links it to the preceding automatic
 iOS retry. App-armed (`station-autoland`) PRs receive no automatic iOS retries.
-The job gives another merge group's iOS classifier one 90-second wait. A
-skipped iOS build leaves room for the retry. An active iOS build, unresolved
+While another merge group is classifying iOS changes, the job checks again
+after 30, 60 and 90 seconds. Both eligibility checks share the three-minute
+wait budget. A skipped iOS build leaves room for the retry. An active iOS build, unresolved
 classification, or existing app queue entry skips the retry for this removal.
 Read the report before requeuing manually. Convert the PR to draft to opt out.
 

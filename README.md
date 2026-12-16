@@ -92,7 +92,7 @@ ineligible for reuse.
 ### Install the app
 
 For a first try, use the [Nightly desktop downloads](docs/user/getting-started.md#nightly-desktop-downloads)
-for macOS Apple silicon or Windows x64. Download the installer for your computer,
+for macOS Apple silicon, Windows x64 or Linux x64. Download the installer for your computer,
 open it, and launch Station. Nightly is a testing channel; see the linked guide
 for signing and platform limitations.
 

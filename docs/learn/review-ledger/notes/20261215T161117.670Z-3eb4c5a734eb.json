@@ -1,0 +1,7 @@
+{
+  "revision": "fb6a6ec613658e46dbdba360973d1c21981073e0",
+
+  "notes": [
+    {"path":"scripts/AGENTS.md","note":"The hosted UI comparison uses two existing builds with the composed PR. The code-health reporting, slot, focused test and resource classification requirements are unchanged.","inputs":["scripts/AGENTS.md","docs/guides/code-quality.md"]}
+  ]
+}

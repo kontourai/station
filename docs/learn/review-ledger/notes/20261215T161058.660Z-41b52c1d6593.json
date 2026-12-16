@@ -1,0 +1,7 @@
+{
+  "revision": "fb6a6ec613658e46dbdba360973d1c21981073e0",
+
+  "notes": [
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Reviewed the pnpm lock reader and installer fixtures. Frozen root approval mismatches can now stop earlier, while matching versions, aliases and non-frozen updates retain the existing installed inventory and hook checks.","inputs":["docs/design/pnpm-workspace-installation.md","scripts/__tests__/pnpm-lifecycle.test.ts","scripts/lib/pnpm-lockfile.mjs"]}
+  ]
+}

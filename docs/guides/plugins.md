@@ -629,8 +629,11 @@ catalogue pages, reached from Skills, Tools and a project's **Add layout**.
 When `registryUrl` is unset,
 Station serves a bundled manifest at `examples/registry/default.json`, so a
 checkout or distribution carrying that catalog can browse its local examples
-without a separate registry account. These are templates, not preconfigured
-external services. Building a source plugin may still prepare npm dependencies
+without a separate registry account. In **Apps → Discover**, select **Show
+examples** or choose **Station** under **From** to see the templates. On a
+phone, open **More filters** first. A source containing only examples shows
+them immediately. Installed plugins stay in **Library**. These templates
+do not include configured external services. Building a source plugin may still prepare npm dependencies
 and need registry access; a local catalog does not promise a network-free build.
 
 | Plugin | What it shows |
@@ -641,7 +644,64 @@ and need registry access; a local catalog does not promise a network-free build.
 | `minimal-layout` | The smallest useful layout surface |
 | `demo-layout` | A tour of Station capabilities, no external services |
 | `smart-routing` | A provider plugin with no UI entrypoint |
-| `matt-pocock-engineering` | Attributed pinned Skills and five visual entry definitions; agent, project/tracker setup and authority remain prerequisites |
+
+### Kontour AI
+
+Releases using the default catalog also show **Kontour AI** in
+**Apps → Discover**. This separate source is a [local copy](../../examples/registry/kontour.json)
+of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/d54812faad2c6f4894dd3f3db31ab726d40463e9/distributions/kontour-default/manifest.json).
+Browsing the listings works offline. Installing downloads the selected Git
+tag and may need npm access. Review the preview and grant only the permissions
+you want. The source has no bundled trust exemption. Managed registry limits
+still apply. Disable the source under **Manage sources** to hide its listings.
+A configured `registryUrl` replaces both default catalogs.
+
+- [Meeting Notes](https://github.com/kontourai/station-plugins/tree/main/plugins/meeting-notes)
+  offers a transcript, linked notes and reviewed follow-ups. Its meeting
+  assistant, local speech and call alerts each require setup. The external
+  plugin shares the older text example's ID. Review an existing installation
+  before replacing it.
+- [Product Workshop](https://github.com/kontourai/station-plugins/tree/main/plugins/product-workshop)
+  adds a visual skill for exploring a product decision. In **New chat**,
+  choose **More start options → Use a visual skill**, then choose a focus.
+  An interactive prototype needs an agent with publishing tools.
+- [Engineering Toolkit](https://github.com/kontourai/station-plugins/tree/main/plugins/matt-pocock-engineering)
+  adds five visual skills for clarifying decisions, writing specifications,
+  planning tickets and implementing reviewed work. The package retains the
+  `matt-pocock-engineering` ID and Matt Pocock’s MIT attribution. Review an
+  existing local copy before replacing it. Tracker access, project tools and
+  authorization for writes depend on your agent and environment.
+- [Knowledge Library](https://github.com/kontourai/station-plugins/tree/main/plugins/knowledge-library)
+  adds a read-only Project layout. Filter records in a registered Knowledge
+  root and follow links to their sources and the records that cite them.
+- [Drops](https://github.com/kontourai/drops) helps prepare for timed product
+  releases. Checkout stays manual.
+
+A plugin listing can include a [publisher walkthrough](https://github.com/kontourai/station-plugins/blob/d54812faad2c6f4894dd3f3db31ab726d40463e9/docs/listings.md).
+Choose **How it works** to see the steps and setup without fetching the
+plugin. **Review** still checks the selected package and requested access.
+For a personal Drops sidebar app, enable **Plugin apps**. Scheduled checks
+need a model with tool support and [unattended approval](agent-configuration.md#unattended-runs).
+
+Catalog authors can include `"tags": ["example"]` on tutorials. When a
+source selection includes other apps, Discover excludes examples from
+the initial results and facet counts until **Show examples** is selected.
+The tag does not change availability or access.
+
+Catalog authors can add `showcase` to a plugin entry. Use a plain-text
+`alt` (160 characters), `setup` (240), and two to four `steps` with
+`title` (60) and `detail` (180). The `cover` field is base64 of a static
+960 × 400 lossy WebP image up to 48 KiB, without metadata or transparency.
+Station ignores malformed walkthroughs. A browser that cannot decode a
+cover can still show the text. These fields describe an example and
+confer no trust, permissions or app filters.
+
+To update the source, compare the upstream catalog with the shipped copy,
+inspect each changed tag, test preview and consent installation, and update
+the snapshot and its source link together. A catalog listing grants no
+permissions and does not install or update code.
+
+### Integrations and custom catalogs
 
 The bundled **Integrations** catalog also offers Exa web search, Context7 and
 Microsoft Learn documentation, Lightpanda browsing and MarkItDown conversion.
@@ -1571,6 +1631,33 @@ an independently installed dependency merely by referencing it.
 
 ## Installation Flow
 
+### Diagnose a missing plugin screen
+
+Start with the [pane check](build-your-first-plugin.md#verify-the-pane-in-station)
+on the affected device. An Agent helping with setup should give the person
+the package path, intended Station, requested permissions, where to open the
+pane and one safe action with an expected result. Use `validate_plugin` and
+`propose_plugin_install` when available. Keep approvals with the person.
+Report package readiness, visible controls and any Chat handoff separately.
+
+| What you see | What to check |
+| --- | --- |
+| The app is missing from Library | Check the Station menu and account. A local folder belongs on the machine hosting the selected Station. |
+| No sidebar entry | Look under **What it adds** for **Add to my apps**. A Project-only pane opens through **Add pane** in a Project. |
+| **Extensions are off on this device** | Review the origin in **Apps › Discover**. Permission applies to all extensions from that Station on this device. The same page offers **Turn off extensions**. |
+| **Couldn't load extensions** or an older client's **Unsupported layout tab** | Check extension access first, then retry. When several apps break together, check the Station version and asset responses before changing a manifest. |
+| Only one pane is missing | Match the renderer name to a key in the bundle's `components` export, check plugin provenance and confirm the installed version is ready. |
+| The pane opens but Chat does nothing | Check the contributed Agent and model are available. Use the Agent's catalog slug or qualified plugin reference with `useSendToChat`. Confirm a conversation actually opens. |
+
+For a supervised local desktop app, check the authenticated responses from
+`GET /api/plugins/<name>/bundle.js` and `bundle.css` on that Station. Expect
+HTTP 200 with `application/javascript` and `text/css` respectively. A plugin
+without styles can return empty CSS. Desktop refuses JavaScript served as
+`text/plain`, even with a successful status. Record the status and media type
+only. Keep credentials, signed URLs and private input out of diagnostics.
+If the host serves the wrong type, update it and retest the same package.
+Keep the [desktop asset checks](#bundle-origins-and-csp) in place.
+
 ### CLI
 
 ```bash
@@ -1607,6 +1694,25 @@ need not, and cannot portably, name a connection id. A registry install
 **Engine** row and takes the same `agentEngines`, behind the
 `pluginRegistryAgentEngines` capability; see
 [registry install](../reference/api.md#install-plugin-from-registry).
+
+On a personal Station, enable **Plugin tools for external engines** in
+**Settings → Feature Previews** to let an installed Agent use its plugin's
+local stdio tools through Codex, OpenCode, Claude or an ACP engine that
+advertises HTTP MCP. Approve each tool for unattended use and start a new
+session. The preview is off by default. A wildcard or an approval for
+interactive chat alone gives no access through this gateway. Agents with
+**Ask me first** rules, delegated sessions, restricted networks and tenant
+sessions are excluded.
+
+Station runs the plugin and keeps its launch command and environment private.
+The engine receives tool descriptions and results, which may contain private
+data. Codex, OpenCode and compatible ACP engines receive a temporary loopback
+credential for one server and session. Treat these engines as trusted with
+that credential. Claude uses the SDK inside Station. Calls require an active
+turn and remain subject to Station policy. Removing a grant or disabling the
+preview blocks further calls. Start a new session after adding a grant,
+replacing a plugin or re-enabling the preview. A scheduled run can finish
+even if the engine refused a tool, so check the tool result in the conversation.
 
 Echo the preview's `grantRevision` for the parent and each dependency approval,
 as the [CLI installer](../../packages/cli/src/commands/install.ts) does. These
@@ -2174,15 +2280,19 @@ revoke existing identity links for configured adapters. A send already handed
 to the transport can finish and record its result.
 
 For a worked example, run the [offline Buzz thread experiment](integrating-station.md#offline-buzz-thread-experiment).
-The [version 1 adapter](../../src-server/services/chat-apps/chat-channel-adapter-registry.ts)
-receives only the workspace, channel, optional thread and text. The host must
-verify identity, membership and the exact reviewed thread separately. A
-channel binding can otherwise cover a thread without its own binding. Review
-changed package bytes, renew `chat.channels.register` and configure the host
-with the new digest before resuming. To disconnect a person, revoke the link
-and have the host check it on each send. To stop the entire adapter, set its
-kill switch or withdraw the grant. Installing a manifest alone cannot send
-a Buzz message.
+A reviewed-only [version 1 host adapter](../../src-server/services/chat-apps/chat-channel-adapter-registry.ts)
+supplies `readBuzzThread()` in place of the ordinary text sender. The host
+must verify the live viewer, complete audience and thread root and provide
+fresh, authorized Task facts to `runtime.chatApps.reviewBuzzTask`. Show the
+returned review before explicit confirmation. The core requires the linked
+operator's exact Project thread binding, rechecks the selection, and waits
+for acceptance or a verified echo. An enqueue ID alone leaves delivery
+unconfirmed. Ordinary custom adapters still own their receipt validation.
+
+Revoke the person’s link to disconnect them. Use the kill switch or withdraw
+the grant to stop the adapter. Review changed package bytes, renew
+`chat.channels.register` and configure the host with the new digest before
+resuming. Installing a manifest alone cannot send a Buzz message.
 
 See the [extensibility audit](../design/extensibility-audit.md#operational-contributions-and-consent).
 

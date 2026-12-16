@@ -1,7 +1,7 @@
 /**
- * Who may change Automations (#4513) and answer a stepped run's question
- * (#5869): the operator in person. One definition, used by the runtime for
- * every `/automations` mutation and for an agent's rule proposal confirm, so
+ * The operator in person may change Automations (#4513) and answer steps
+ * without a team assignment (#5869). The runtime uses this same proof for
+ * configuration changes and for an agent's rule proposal confirm, so
  * the classification a route test exercises is the one production runs.
  *
  * Refused, each before anything is read from the request body:
@@ -12,6 +12,7 @@
  * - a credential that is no longer current (revoked, signed out, expired).
  */
 import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
+import type { DeploymentAuthenticationService } from '../../services/identity/deployment-authentication-service.js';
 import type { AutomationOperator } from './automations.js';
 
 export interface AutomationOperatorProofDeps {
@@ -43,5 +44,30 @@ export function automationOperatorProof(deps: AutomationOperatorProofDeps) {
     };
     await assertCurrent();
     return { id: deps.operatorId(), assertCurrent };
+  };
+}
+
+/** A team answer must retain the same directly authenticated account through the body read. */
+export function automationReviewerProof(deps: {
+  auth: DeploymentAuthenticationService | undefined;
+  memberId(request: Request): Promise<string>;
+  principalCurrent(request: Request): boolean;
+}) {
+  return async (request: Request) => {
+    if (!deps.auth) return undefined;
+    try {
+      const memberId = await deps.memberId(request);
+      const session = deps.auth.captureSharedTaskSession(request);
+      if (!session || session.principalId !== memberId) return undefined;
+      return {
+        principalId: session.principalId,
+        current: () =>
+          !request.signal.aborted &&
+          deps.principalCurrent(request) &&
+          session.current(),
+      };
+    } catch {
+      return undefined;
+    }
   };
 }

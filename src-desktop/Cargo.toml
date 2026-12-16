@@ -17,6 +17,10 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
 default = []
+# Preview bundle for connecting to remote Stations without a local runtime.
+remote-client = []
+# Preview of app-owned local setup using the signed portable host.
+managed-host = []
 # Test-only embedded WebDriver. Release workflows never enable this feature;
 # a static boundary test pins that absence and the registration cfg below.
 webdriver = ["dep:tauri-plugin-wdio-webdriver"]
@@ -26,6 +30,8 @@ native-devtools = ["tauri/devtools"]
 appimage-runtime = []
 
 [build-dependencies]
+json-patch = "4"
+tauri-utils = "=2.10.1"
 tauri-build = { version = "=2.7.1", features = [] }
 tauri-plugin = { version = "=2.7.1", features = ["build"] }
 serde_json = "1"
@@ -80,6 +86,7 @@ tauri-plugin-opener = "=2.5.5"
 tauri-plugin-station-discovery = { path = "plugins/station-discovery" }
 
 [target."cfg(not(any(target_os = \"android\", target_os = \"ios\")))".dependencies]
+chrono = { version = "=0.4.45", default-features = false, features = ["std"] }
 # Self-update (#575). Desktop-only, matching this plugin's own supported
 # platforms (Windows, Linux, macOS). Registration is conditional at runtime
 # on the build carrying a usable `plugins.updater` config — see
@@ -93,7 +100,7 @@ tauri-plugin-station-discovery = { path = "plugins/station-discovery" }
 # functionally inert plugin, which is honest-inertness policy, not a second
 # crash guard.
 notify-rust = "=4.18.0"
-tauri-plugin-updater = "=2.14.0"
+tauri-plugin-updater = "=2.14.1"
 # The updater plugin's own HTTP client, named only for its redirect policy
 # (#4522): under a managed mirror, `configure_client` confines every hop to
 # the mirror's origin. Same version and no features of its own, so it is the

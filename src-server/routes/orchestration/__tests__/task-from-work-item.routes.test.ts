@@ -143,7 +143,14 @@ async function fixture(
           workItemRefKey(item.workItemRef) === workItemRefKey(workItemRef),
       ),
   );
+  const importEnabled = vi.fn(() => false);
   const app = createTaskRoutes(service, {
+    githubIssueImport: {
+      enabled: importEnabled,
+      operator: () => true,
+      repository: async () => ({ owner: 'acme', name: 'widgets' }),
+      reader: { ...observer, searchOpenIssues: vi.fn() },
+    },
     taskDispatcher: { dispatch: vi.fn() },
     readAuthorityForRequest: () =>
       hosted
@@ -170,6 +177,7 @@ async function fixture(
     room.document({ taskId, request: new Request('http://station.test') });
   return {
     app,
+    importEnabled,
     service,
     start,
     create,
@@ -178,6 +186,49 @@ async function fixture(
     resolveProviderWorkItem,
   };
 }
+
+test('repository import confirms an open issue, seeds one backlog Task and keeps the ready queue independent', async () => {
+  const { app, importEnabled, service, observer, document, start } =
+    await fixture(undefined, []);
+  const submit = (workItemRef = REF) =>
+    app.request('/from-work-item', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        projectId: 'alpha',
+        workItemRef,
+        githubIssueImport: true,
+      }),
+    });
+  expect((await submit()).status).toBe(404);
+  importEnabled.mockReturnValue(true);
+  expect((await start()).status).toBe(404);
+  expect((await submit('github:other/repo#42')).status).toBe(422);
+  expect(observer.observeWorkItem).not.toHaveBeenCalled();
+  vi.mocked(observer.observeWorkItem).mockResolvedValueOnce({
+    status: 'observed',
+    observation: { ...observation, state: 'closed' },
+  });
+  expect((await submit()).status).toBe(422);
+  expect(service.listTasks()).toHaveLength(0);
+  const created = await submit();
+  expect(created.status, await created.clone().text()).toBe(201);
+  const task = service.listTasks()[0]!;
+  expect(task).toMatchObject({
+    workItemRef: REF,
+    status: 'todo',
+    sourceProvider: 'github',
+    workItemProvenance: 'project-board',
+  });
+  expect(JSON.stringify(await document(task.id))).toContain(
+    'Steps to reproduce',
+  );
+  expect((await json(await submit())).data).toMatchObject({
+    existing: true,
+    task: { id: task.id },
+  });
+  expect(service.listTasks()).toHaveLength(1);
+});
 
 test('Start Task creates the Task from the observed item and seeds its brief', async () => {
   const { service, start, document, observer } = await fixture();

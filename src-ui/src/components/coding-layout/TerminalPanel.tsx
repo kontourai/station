@@ -23,6 +23,8 @@ import {
   useOpenBrowserSessionInRegion,
   useOpenFilePreviewInRegion,
 } from '../../contexts/useOpenInRegion';
+import { useCoarsePointer } from '../../hooks/useCoarsePointer';
+import { useFoldSplit } from '../../hooks/useFoldSplit';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { MAX_TERMINAL_QUOTE_CHARS } from '../../utils/answer-quotes';
@@ -111,6 +113,11 @@ export function TerminalPanel({
   const [exited, setExited] = useState(false);
   const [restarting, setRestarting] = useState(false);
   const isMobile = useIsMobile();
+  const coarse = useCoarsePointer();
+  const terminalRef = useRef<HTMLDivElement>(null);
+  const split = useFoldSplit(terminalRef);
+  const laptop =
+    split?.axis === 'horizontal' && split.start >= 160 && split.end >= 64;
   const { terminalScreenReader } = useDeviceSettings();
   // #1244: the server's specific degraded-terminal reason (node-pty failed
   // to load). Distinct from wsError so a dead PTY backend reads as "here is
@@ -420,6 +427,8 @@ export function TerminalPanel({
       ) : null}
       {handoffError && <p role="alert">{handoffError}</p>}
       <div
+        ref={terminalRef}
+        data-laptop={laptop || undefined}
         className="coding-terminal"
         onFocusCapture={() => setShortcutContext('terminalFocused', true)}
         onBlurCapture={(event) => {
@@ -430,7 +439,9 @@ export function TerminalPanel({
         <TerminalView
           session={viewSession}
           label="Terminal"
-          touchKeys={isMobile && !readOnly}
+          touchKeys={
+            (isMobile || coarse) && !readOnly && !viewSession?.readOnly
+          }
           screenReaderMode={terminalScreenReader}
           notices={false}
           onAddToChat={(text) => void sendSelectionToChat(text)}

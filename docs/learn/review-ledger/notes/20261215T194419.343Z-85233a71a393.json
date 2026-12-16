@@ -1,0 +1,7 @@
+{
+  "revision": "c157d5b46b2775e8e27c7b095533006fae4e4e05",
+
+  "notes": [
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the Device picker, Manage devices and Device lab against the rendered setup, sharing, reservation, usage, account and provider screens. Queue position and expiry now sit with the device. The guide's control names, permissions, charging, closing and return steps are unchanged. Browser checks used fixture responses and did not contact paid providers or USB phones.","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/workspace-panes/device/DeviceLab.tsx"]}
+  ]
+}

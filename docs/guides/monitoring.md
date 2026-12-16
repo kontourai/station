@@ -998,7 +998,13 @@ rate.
 
 ## Profile usage and paired people
 
-The [Profile page](../../src-ui/src/pages/ProfilePage.tsx) puts the current
+With the [Account and usage preview](../user/settings.md#developer-tools),
+open your initials and choose **Usage & insights** for Station reports or
+**Access & permissions** for paired people. **My account** contains identity
+and personal preferences. A saved Overview layout applies to the daily report.
+Operator breakdown and multi-Station receipts keep their own scopes.
+
+By default the [Profile page](../../src-ui/src/pages/ProfilePage.tsx) puts the current
 identity next to usage on the connected Station. These are different scopes:
 the identity does not make the Station-wide retained-source summary a personal total.
 Lifetime counts combine saved messages with completed external-engine turns.
@@ -1262,7 +1268,8 @@ rate limit; an explicit retry can reauthorize it. This surface grants no access 
 
 ### Operator view of this instance
 
-Open **Profile → This Station → View station usage**.
+Open **Profile → Operator breakdown** or, in the device preview,
+**Usage & insights → Breakdown**.
 Activity bars rank recorded messages and completed turns; **Tokens & costs** opens
 the full measurement table. The authorized local operator can inspect usage by engine or
 provider, model, person/principal, and UTC day. **Unknown / unallocated** keeps

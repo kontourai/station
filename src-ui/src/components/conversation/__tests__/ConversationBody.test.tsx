@@ -93,8 +93,13 @@ const workState = vi.hoisted(() => ({
 vi.mock('../../chat-dock/useConversationWorkState', () => ({
   useConversationWorkState: () => workState.current,
 }));
+const flags = vi.hoisted(() => new Set<string>());
+vi.mock('../../../contexts/VoiceProviderContext', () => ({
+  useOptionalVoiceProviderContext: () => null,
+  useVoiceProviderContext: () => ({ activeSTT: null, activeTTS: null }),
+}));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () => new Set<string>(),
+  useSurfaceVisibilityFlags: () => flags,
 }));
 vi.mock('../../../hooks/useActiveChatSessions', () => ({
   useSendMessage: () => vi.fn(),
@@ -131,6 +136,7 @@ const agent: AgentData = {
 const clients: QueryClient[] = [];
 afterEach(() => {
   cleanup();
+  flags.clear();
   workState.current = {
     supported: false,
     settled: {},
@@ -922,6 +928,25 @@ describe('a conversation this person settled', () => {
       </QueryClientProvider>,
     );
   }
+
+  test('the host composer offers a call only with consent and available providers', async () => {
+    const first = renderSettled('host', false);
+    await screen.findByRole('textbox');
+    expect(screen.queryByRole('button', { name: 'Talk' })).toBeNull();
+    first.unmount();
+    flags.add('station-voice');
+    renderSettled('host', false);
+    await userEvent.click(await screen.findByRole('button', { name: 'Talk' }));
+    expect(
+      screen
+        .getByRole('button', { name: 'Start call' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    expect(screen.getByText(/Choose available input/)).toBeTruthy();
+    expect(
+      vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST'),
+    ).toBe(false);
+  });
 
   test('ends the transcript with when it was settled and a Reopen', async () => {
     const { container } = renderSettled('host');

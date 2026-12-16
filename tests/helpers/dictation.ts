@@ -1,0 +1,69 @@
+import { expect, type Locator, type Page } from '@playwright/test';
+
+export async function installSpeechInput(page: Page, denyFirst = false) {
+  await page.addInitScript((denyFirst) => {
+    class Recognition {
+      onstart?: () => void;
+      onresult?: (event: { results: { transcript: string }[][] }) => void;
+      onend?: () => void;
+
+      start() {
+        document.documentElement.dataset.micStarted = 'yes';
+        this.onstart?.();
+      }
+      abort() {
+        this.onend?.();
+      }
+      stop() {
+        this.onresult?.({
+          results: [[{ transcript: 'the release' }], [{ transcript: 'notes' }]],
+        });
+        this.onend?.();
+      }
+    }
+    Object.defineProperty(window, 'SpeechRecognition', { value: Recognition });
+    let denied = denyFirst;
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: async () => {
+          if (denied) {
+            denied = false;
+            throw new DOMException('Microphone blocked', 'NotAllowedError');
+          }
+          return { getTracks: () => [{ stop() {} }] };
+        },
+      },
+    });
+  }, denyFirst);
+}
+
+export async function checkDictationRetry(
+  page: Page,
+  draft: Locator,
+  microphone: Locator,
+) {
+  const sends: string[] = [];
+  page.on('request', (request) => {
+    if (
+      request.method() === 'POST' &&
+      new URL(request.url()).pathname === '/api/orchestration/chat'
+    ) {
+      sends.push(request.url());
+    }
+  });
+  await draft.fill('Review');
+  await microphone.click();
+  await expect(
+    page
+      .getByRole('alert')
+      .filter({ hasText: 'Microphone permission was denied' }),
+  ).toBeVisible();
+  await expect(draft).toHaveValue('Review');
+  await microphone.click();
+  await expect(microphone).toHaveAttribute('title', 'Click to stop');
+  await microphone.click();
+  await expect(microphone).toHaveAttribute('title', 'Click to speak');
+  await expect(draft).toHaveValue('Review the release notes');
+  expect(sends).toEqual([]);
+}

@@ -74,6 +74,8 @@
 
     "scripts/dependency-lifecycle.mjs",
 
+    "scripts/pr-source-admission.mjs",
+
     "scripts/docs-truth-gate-aggregate.mjs",
 
     "scripts/fast-checks-shard.mjs",
@@ -334,7 +336,17 @@
 
     "scripts/check-queue-failure.mjs",
 
-    "scripts/__tests__/gallery-pr-composition.test.ts"
+    "playwright.config.ts",
+
+    "tests/helpers/accessibility.ts",
+
+    "scripts/__tests__/gallery-pr-composition.test.ts",
+
+    "scripts/lib/gallery-screen-coverage.mjs",
+
+    "tests/helpers/five-stream-typing.ts",
+
+    "tests/helpers/composer-echo.ts"
   ],
 
   "checks": [

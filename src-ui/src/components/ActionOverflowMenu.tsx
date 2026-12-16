@@ -10,6 +10,10 @@ import {
   useState,
 } from 'react';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
+import {
+  getFoldGeometry,
+  subscribeFoldGeometry,
+} from '../platform/fold/foldStore';
 import { AnchoredMenu } from './AnchoredMenu';
 import { Count } from './Count';
 import { ArrowDownGlyph, CheckGlyph } from './icons/Glyph';
@@ -355,9 +359,16 @@ export function ActionOverflowMenu({
     }
     // `scrollHeight` is the content's height even while `max-height` clips it.
     const natural = menu.scrollHeight + (box.height - menu.clientHeight);
-    const roomBelow =
-      window.innerHeight - anchor.bottom - MENU_GAP_PX - VIEWPORT_GUTTER_PX;
-    const roomAbove = anchor.top - MENU_GAP_PX - VIEWPORT_GUTTER_PX;
+    const fold = getFoldGeometry();
+    let top = 0;
+    let bottom = window.innerHeight;
+    if (fold?.posture === 'folded' && fold.axis === 'horizontal') {
+      const { y, height } = fold.hinge;
+      if (anchor.top + anchor.height / 2 < y + height / 2) bottom = y;
+      else top = y + height;
+    }
+    const roomBelow = bottom - anchor.bottom - MENU_GAP_PX - VIEWPORT_GUTTER_PX;
+    const roomAbove = anchor.top - top - MENU_GAP_PX - VIEWPORT_GUTTER_PX;
     const openUp = natural > roomBelow && roomAbove > roomBelow;
     const next: React.CSSProperties = openUp
       ? {
@@ -368,6 +379,20 @@ export function ActionOverflowMenu({
           top: `${anchor.bottom + MENU_GAP_PX}px`,
           maxHeight: `${Math.max(roomBelow, MENU_ROW_PX)}px`,
         };
+    if (fold?.posture === 'folded' && fold.axis === 'vertical') {
+      const { x, width } = fold.hinge;
+      const leftSide = anchor.left + anchor.width / 2 < x + width / 2;
+      const start = (leftSide ? 0 : x + width) + VIEWPORT_GUTTER_PX;
+      const end = (leftSide ? x : window.innerWidth) - VIEWPORT_GUTTER_PX;
+      next.minWidth = 0;
+      next.maxWidth = end - start;
+      next.left = Math.max(
+        start,
+        Math.min(anchor.right - box.width, end - box.width),
+      );
+      setPosition(next);
+      return;
+    }
     const maxLeft = window.innerWidth - VIEWPORT_GUTTER_PX - box.width;
     if (anchor.right - box.width >= VIEWPORT_GUTTER_PX) {
       next.right = `${window.innerWidth - anchor.right}px`;
@@ -398,12 +423,14 @@ export function ActionOverflowMenu({
       if (target instanceof Node && menuRef.current?.contains(target)) return;
       schedule();
     };
+    const unsubscribe = subscribeFoldGeometry(schedule);
     window.addEventListener('resize', schedule);
     // Capture: the scroller is usually an ancestor pane, not the window, and
     // scroll does not bubble.
     window.addEventListener('scroll', onScroll, true);
     return () => {
       if (frame !== null) cancelAnimationFrame(frame);
+      unsubscribe();
       window.removeEventListener('resize', schedule);
       window.removeEventListener('scroll', onScroll, true);
     };

@@ -1,0 +1,171 @@
+import { randomUUID } from 'node:crypto';
+import type { WorkSnapshot } from '@kontourai/station-contracts/work-follow-up';
+import { Hono } from 'hono';
+import { expect, test } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { assertRuntimeHttpRouteCoverage } from '../../../security/pairing-route-scopes.js';
+import { WorkFollowUp } from '../../../services/projects/work-follow-up.js';
+import { createWorkFollowUpRoutes } from '../work-follow-up.js';
+
+async function data(response: Response) {
+  expect(response.status).toBe(200);
+  const result: { data: WorkSnapshot & { revision: string } } = JSON.parse(
+    await response.text(),
+  );
+  return result.data;
+}
+const temp = trackTempDirs();
+const at = '2026-11-01T00:00:00.000Z';
+function fixture(canRead?: () => boolean) {
+  const home = temp('map-');
+  const flags = { enabled: true, owner: true, read: true };
+  const open = () =>
+    createWorkFollowUpRoutes(
+      new WorkFollowUp({
+        home,
+        enabled: () => flags.enabled,
+        owner: () => flags.owner,
+        hasTurn: (_, t) => t === 'turn',
+        inputs: () => ({
+          projects: [{ id: '1', slug: 'app' }],
+          canReadTask: canRead ?? (() => flags.read),
+          waits: [],
+          links: [],
+          graph: {
+            tasks: [
+              {
+                id: 'a',
+                projectId: '1',
+                title: 'Feature',
+                description: '',
+                priority: 'normal',
+                status: 'ready',
+                createdBy: 'me',
+                createdAt: at,
+                updatedAt: at,
+              },
+            ],
+            links: [],
+            keeps: [],
+            dispatches: [],
+            chats: [],
+          },
+          sessions: () => new Map(),
+        }),
+      }),
+    );
+  const post = (body: unknown) =>
+    open().request('/', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  const read = async (since = '') =>
+    data(await open().request(`/?since=${since}`));
+  return { open, post, flags, read };
+}
+const fields = { next: 'Check release', owner: 'Me', resume: 'After review' };
+const create = {
+  kind: 'create',
+  id: randomUUID(),
+  source: { task: { taskId: 'a', taskCreatedAt: at } },
+  fields,
+};
+test('mounted Work map routes pass the Station startup guard', () => {
+  const app = new Hono();
+  app.route('/api/pull-request-feedback/work-map', fixture().open());
+  assertRuntimeHttpRouteCoverage(app.routes);
+});
+
+test('preview, owner and exact source are required to read and write', async () => {
+  const { flags, open, post } = fixture();
+  flags.enabled = false;
+  expect((await open().request('/')).status).toBe(404);
+  expect((await post(create)).status).toBe(404);
+  flags.enabled = true;
+  flags.owner = false;
+  expect((await open().request('/')).status).toBe(403);
+  expect((await post(create)).status).toBe(403);
+  flags.owner = true;
+  expect(
+    (
+      await post({
+        ...create,
+        source: { sessionId: 'unreadable', turnId: 'turn' },
+      })
+    ).status,
+  ).toBe(409);
+  expect(
+    (await post({ ...create, fields: { ...fields, next: ' ' } })).status,
+  ).toBe(400);
+  expect(
+    (
+      await post({
+        ...create,
+        source: {
+          task: { taskId: 'a', taskCreatedAt: '2020-01-01T00:00:00Z' },
+        },
+      })
+    ).status,
+  ).toBe(409);
+});
+test('restart preserves one create, conflicts reject stale edits and lost sources stay private', async () => {
+  const { post, read, flags } = fixture();
+  expect((await post(create)).status).toBe(200);
+  expect((await post(create)).status).toBe(200);
+  const update = {
+    kind: 'update',
+    id: create.id,
+    revision: 1,
+    fields,
+    complete: true,
+  };
+  const results = await Promise.all([post(update), post(update)]);
+  expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+  const saved = await read();
+  expect(saved.items[0].commitments).toHaveLength(1);
+  expect(
+    saved.items[0].commitments[0].history.map(
+      (v: { complete: boolean }) => v.complete,
+    ),
+  ).toEqual([false, true]);
+  flags.read = false;
+  const detached = await read();
+  expect(detached.items[0].missingSource).toBe(true);
+  expect(detached.items[0].commitments[0].source).toEqual({});
+  expect(JSON.stringify(detached)).not.toContain('Feature');
+});
+test('only recognized conflicts have a specific public message', async () => {
+  const { post } = fixture();
+  const response = await post({
+    ...create,
+    source: { sessionId: 'unreadable', turnId: 'turn' },
+  });
+  expect(response.status).toBe(409);
+  expect(await response.json()).toEqual({
+    success: false,
+    error: 'Chat changed. Reopen the source.',
+  });
+  const { open } = fixture(() => {
+    throw new Error('private storage detail');
+  });
+  const failure = await open().request('/');
+  expect(failure.status).toBe(503);
+  expect(await failure.json()).toEqual({
+    success: false,
+    error: 'Work map unavailable. Check Station storage and retry.',
+  });
+});
+
+test('delta keys evict revoked work even with no changed rows', async () => {
+  const { open, flags } = fixture();
+  const app = open();
+  const first = await app.request('/');
+  expect(first.headers.get('cache-control')).toContain('no-store');
+  const { revision, items } = await data(first);
+  expect(items.length).toBe(1);
+  const delta = async () => data(await app.request(`/?since=${revision}`));
+  expect(await delta()).toMatchObject({ items: [], keys: [items[0].key] });
+  flags.read = false;
+  expect(await delta()).toMatchObject({ items: [], keys: [] });
+});

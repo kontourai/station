@@ -96,6 +96,11 @@ export function MobileInboxSelection({
   const mayMarkDone = (entry: Entry) => {
     const conversationId = settleId(entry);
     return (
+      !(
+        work.taskInboxScope &&
+        entry.item.kind === 'task' &&
+        entry.item.lifecycleLabel === 'Needs attention'
+      ) &&
       entry.group !== 'dismissed' &&
       !(conversationId && Object.hasOwn(work.settled, conversationId)) &&
       (!conversationId || !!work.change.mutateAsync)

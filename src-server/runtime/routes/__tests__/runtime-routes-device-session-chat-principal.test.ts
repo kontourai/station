@@ -630,7 +630,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       ...(membershipStorage || orchestrationExtras.knowledge
         ? { storageAdapter: knowledgePersistence }
         : {}),
-      ...(orchestrationExtras.knowledge ? { featurePreviews } : {}),
+      featurePreviews,
       deploymentAuthentication: localAccounts ?? deploymentAuthentication,
       localAccounts,
       applicationSessions,

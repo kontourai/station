@@ -108,6 +108,26 @@ afterEach(() => {
   setClientCredentialResolver(undefined);
 });
 
+test.each([
+  '2026-02-29T12:00:00.000Z',
+  '2026-09-30T12:00:00Z',
+  '2026-09-30T12:00:00.000+00:00',
+  '2026-09-30T24:00:00.000Z',
+])(
+  'recovery rejects a noncanonical Task creation time %s before reading',
+  async (taskCreatedAt) => {
+    await expect(
+      fetchPendingSharedTaskRoomRequests(
+        base,
+        { ...task, taskCreatedAt },
+        actor,
+        guest,
+      ),
+    ).rejects.toThrow(TaskRoomWorkProtocolError);
+    expect(fetcher).not.toHaveBeenCalled();
+  },
+);
+
 test('reopening a guest Task returns only incomplete statuses without the Brief, answers or retry intent', async () => {
   const states = [
     'waiting',

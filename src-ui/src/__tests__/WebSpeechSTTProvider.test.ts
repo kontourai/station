@@ -104,6 +104,23 @@ async function startProvider(p: Awaited<ReturnType<typeof getProvider>>) {
 // ---- Tests -----------------------------------------------------------------
 
 describe('WebSpeechSTTProvider', () => {
+  it('releases a late microphone grant without starting a canceled recording', async () => {
+    const p = await getProvider();
+    const stop = vi.fn();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: async () => ({ getTracks: () => [{ stop }] }),
+      },
+    });
+    p.startListening();
+    p.cancelListening();
+    await Promise.resolve();
+    expect(stop).toHaveBeenCalledOnce();
+    expect(lastRec).toBeNull();
+    expect(p.state).toBe('idle');
+  });
+
   describe('initial state', () => {
     it('starts idle with empty transcript', async () => {
       const p = await getProvider();

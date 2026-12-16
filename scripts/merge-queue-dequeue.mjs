@@ -42,7 +42,9 @@ const FAILED_CONCLUSIONS = new Set([
 const GROUP_BRANCH = /^gh-readonly-queue\/main\/pr-([1-9][0-9]*)-[0-9a-f]{40}$/;
 const IOS_JOB = 'build-ios-verification';
 const IOS_RUNS = 'actions/workflows/build-ios.yml/runs';
-const IOS_CLASSIFICATION_WAIT_MS = 90_000;
+// Shared across the pre-reservation and final checks. This bounds the
+// serialized dequeue worker even if another classifier starts mid-retry.
+const IOS_CLASSIFICATION_DELAYS_MS = [30_000, 60_000, 90_000];
 const RETRY_LIMIT = 2;
 const MERGE_QUEUE_BOT = 'github-merge-queue[bot]';
 const DEQUEUE_DISPATCH_WINDOW_MS = 60_000;
@@ -853,17 +855,18 @@ async function iosQueueState(actions) {
 }
 
 function iosQueueGuard(actions, number) {
-  let waited = false;
+  const delays = IOS_CLASSIFICATION_DELAYS_MS.values();
   return async () => {
     let state = await iosQueueState(actions);
     let didWait = false;
-    if (state === 'classifying' && !waited) {
-      waited = true;
+    while (state === 'classifying') {
+      const delay = delays.next();
+      if (delay.done) break;
       didWait = true;
       console.log(
-        `#${number}: waiting for another candidate’s iOS classification`,
+        `#${number}: waiting ${delay.value / 1000}s for another candidate’s iOS classification`,
       );
-      await sleep(IOS_CLASSIFICATION_WAIT_MS);
+      await sleep(delay.value);
       state = await iosQueueState(actions);
     }
     requireRetry(state !== 'classifying', 'ios-classification-pending');

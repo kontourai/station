@@ -205,11 +205,11 @@ replies, continue chats, and review work. Start on your computer:
    HTTPS addresses to switch to. Under the QR code it says which phone app the
    code opens (**Opens Station** or **Opens Station Nightly**); **Change**
    picks the other one. A Nightly computer, and a browser on a Nightly
-   Station, start on Station Nightly. **Connect a device** on the Station page
-   (**Station menu → Manage Station → Devices with access**) opens the same
-   screen. Any of your own paired devices with full access can do this, not
-   only the computer. If your organization's policy allows only this computer
-   to connect, these are turned off and say so.
+   Station, start on Station Nightly. **Station menu → Manage Station →
+   Devices with access → Connect** opens the same screen.
+   Any of your own paired devices with full access can do this. If your
+   organization's policy allows only this computer to connect, these are
+   turned off and say so.
 3. On the phone, scan the QR code with the **Camera** app and tap the Station
    link it shows. The Station app opens and asks you to confirm. A new phone's
    welcome screen explains these steps first, then offers **Enter a pairing
@@ -404,7 +404,7 @@ the signed portable release rings used by the installer below.
 | --- | --- | --- |
 | Run from source | macOS, Linux | You want the current `main` branch and are comfortable with a Node.js checkout. Follow the [developer guide](https://github.com/kontourai/station/blob/main/docs/guides/development.md#local-runtime). |
 | Nightly server install | macOS, Linux, Windows (x64) | You want the newest signed `main` build as a local server you open in a browser. Use the one-line [Nightly install](#install-nightly). |
-| Nightly desktop build | macOS (Apple silicon), Windows (x64) | You want a native app for testing. Download it from the [Nightly desktop pre-release](https://github.com/kontourai/station/releases/tag/nightly-desktop); see [Nightly desktop downloads](#nightly-desktop-downloads). |
+| Nightly desktop build | macOS (Apple silicon), Windows (x64), Linux (x64) | You want a native app for testing. Download it from the [Nightly desktop pre-release](https://github.com/kontourai/station/releases/tag/nightly-desktop); see [Nightly desktop downloads](#nightly-desktop-downloads). |
 
 When a signed Stable portable release is available,
 [Install Or Upgrade](#install-or-upgrade) is the macOS/Linux installer path.
@@ -472,6 +472,13 @@ after a failed upload until the next build, can briefly find nothing):
   `https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-macos-aarch64.dmg`
 - Windows (x64):
   `https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-windows-x86_64-setup.exe`
+- Ubuntu or Debian (x64) uses the [DEB package](https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-linux-x86_64.deb).
+- Fedora and other RPM distributions (x64) use the [RPM package](https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-linux-x86_64.rpm).
+- For a portable Linux download (x64), get the [AppImage](https://github.com/kontourai/station/releases/download/nightly-desktop/station-nightly-linux-x86_64.AppImage).
+  Make it executable with `chmod +x station-nightly-linux-x86_64.AppImage` and run it.
+
+To update a DEB or RPM installation, install the newer package.
+The AppImage uses the signed in-app updater.
 
 The release also carries the same builds under versioned names
 (`station-<version>-…`), and versioned downloads of earlier builds; older
@@ -737,7 +744,47 @@ review, ready to land or merged pull requests. Task headers and the Project's
 Tasks section summarize their linked and kept pull requests. The
 [Linked pull requests preview](settings.md#developer-tools) shows that chip as a
 state icon and number, and lets the Chats search and Search find a chat by its
-pull request's number, URL or title.
+pull request's number, URL or title. Chats filters the loaded list. Use
+Search to include older local chats, or Search Project to limit results to one
+Project. When several pull requests are linked, the matching one appears first.
+
+On a personal Station, enable **Work map** in
+[Feature previews](settings.md#feature-previews). In a Project's Overview,
+open **Work map** and select a Task to see its subtasks. Choose **Open room**
+for the conversation or **Plan** for decisions and the brief. On narrow screens use
+**Back to list** to return to the same filters. A Task's Overview also offers
+the map with that Task selected.
+
+Choose **Graph** to trace the selected item. Follow a parent or subtask to
+refocus the graph, open a linked conversation, or select a PR to review it
+when the review pane is available. Tracker and knowledge links find related
+work. A private follow-up stays with its author when they open the shared room.
+
+In chat History, **Outline** jumps between nearby user turns. **Timing** shows
+the selected turn and its recorded tool calls on a common time scale. The
+offset below each duration is measured from the turn start. Select a call to
+seek its recorded result, or its start if the result is missing. Unknown
+durations include calls without a confirmed end. These are replay timestamps,
+so they can include delivery delays.
+
+- Choose **All work** and group by **Tracker item** to see references alongside
+  ready GitHub issues from the Project's configured board. **Start Task**
+  opens the active Task for that issue in this Project or creates one. If another
+  Project has the open Task, Station tells you and leaves you on the map.
+  If Station can’t copy the description and comments, it warns you and opens
+  the new Task. Follow the issue link there to read the original. Browsing
+  creates no Tasks.
+  A Jira or Linear URL is a reference only. Station does not sync those boards.
+- Choose **Pull requests** and group by repository or PR stack. The map uses
+  local observations. Refresh reads Station again. Open the PR for a current
+  review when status is unavailable or old.
+- Choose **Keep follow-up** on an eligible completed answer or **Add follow-up**
+  in the map. Review the next action before saving. The owner and resume text
+  are private notes. They neither assign work nor send a message.
+- In **Notifications**, open **Work map** for **Needs attention** across
+  Projects. Choose **Notifications** inside the map to opt into alerts or a
+  daily summary. Completed reminders remain in activity. Open the item under
+  **All work** to edit or reopen one.
 
 The Project conversation list shows its channels and Task rooms. If one of those
 lists is temporarily unavailable, retry that list from the Project page.
@@ -788,9 +835,12 @@ refused at **Start** with the message kept, so you can choose another.
 Project settings keeps workspace details and chat defaults together. Use
 **Save** to apply workspace, identity, model, new-chat, execution, Agent, and
 tool changes. Layouts, Sources, People and access, and Project knowledge
-have their own actions, which apply immediately. Background refreshes preserve
-unsaved edits. Clearing the working directory removes the configured folder;
-a Project that requires worktree isolation still needs a valid Git directory.
+have their own actions, which apply immediately. With the
+[Shared Task agents preview](https://github.com/kontourai/station/blob/main/docs/guides/agent-configuration.md#inspect-shared-task-models),
+**Create agent** saves a separate Project Agent immediately and leaves your
+default Agent unchanged. Background refreshes preserve unsaved edits.
+Clearing the working directory removes the configured folder. A Project
+that requires worktree isolation still needs a valid Git directory.
 If the current branch has no commit, make a first commit and Start comes
 back on its own so you can start the chat in a separate folder.
 
@@ -1197,6 +1247,19 @@ right. Click a task row to open it, or expand its work-chat count to see the lin
 conversations. Hover an agent icon to read its name. To browse
 chats from a side dock, open **More dock actions** and choose **Open chat…**.
 The picker opens over the current dock placement.
+
+With the **Task Inbox actions** preview on, Tasks in **Needs you** show the
+Project first and explain what needs your attention. Choose **View questions**
+to load the open questions, then **Reply** or **Review choices** to go to that
+question in **Plan**. With **Task review** on, choose **View reviews** to
+open a specific thread or the Task's **Review** tab. Otherwise, **Review**
+opens the Task overview. Opening a request leaves it in **Needs you** until
+the Task reports a change.
+
+Choose **Snooze** to come back later. On a phone, swipe left for the same
+buttons. **Mark reviewed** hides the current failed pull request checks on
+this device. A new failure brings the Task back. Neither action changes the
+Task's status or history.
 
 Each row's **⋯** menu holds its actions in one order: **Open chat**, **Mark
 done** (or **Reopen** once it is done), **Snooze** with its choices (In 1 hour,
@@ -1703,6 +1766,48 @@ is created until acceptance.
 
 To keep one chat as your personal agent, turn on **Coordinator chat** in Settings → Advanced → Feature previews, then choose **Make this Houston** in the chat's More menu. Home then pins it with **Talk to Houston**, and Station tells it when your work needs you, fails or finishes. See [Houston](https://github.com/kontourai/station/blob/main/docs/user/houston.md).
 
+### Bring an issue into your backlog
+
+On a personal Station, enable **GitHub issue import** in **Settings → Advanced →
+Feature previews**. Open a local **Project → Tasks → Import issue**. The
+Station operator can browse open issues from the Project’s GitHub origin
+using the host’s signed-in GitHub CLI. This works without a GitHub Projects board.
+
+Search by words, issue number, or a plain GitHub issue URL. Try `label:P1` or
+**Assigned to me**. **Save search** keeps the query on this device for this
+Project and account. Choose a result to review its description.
+
+- **Add to backlog** creates a Task with the issue link, description excerpt
+  and recent comments. It starts no agent. **Open Task** returns to work
+  already linked to that issue.
+- **Discuss in chat** opens an editable draft. Keep the opening line to
+  remember the issue in this chat. When you send the draft, the agent
+  checks the issue and Project, recommends a next step and explains why.
+  It can ask a question, check for duplicates, suggest a first slice or
+  recommend dropping the idea. Supply the details if it cannot read the link.
+- **Customize how the agent helps** lets you change those instructions,
+  remove them or add your own. You can reuse short, text-only saved prompts.
+  **Save for this Project** keeps your choices for this account on this device.
+  To undo them, choose **Restore defaults** and save again.
+- Review the goal, checklist and first step. If the proposal omits the
+  original issue or names a different one, choose whether to link the original
+  or create without a link. Ask for a correction if the brief itself is wrong.
+  Only **Create Task** accepts a proposal. One open Task can use the issue
+  as its primary source.
+- To keep a second link, choose **Attach as a reference to an existing Task**.
+  This leaves the Task’s primary issue unchanged.
+
+For another tracker, paste a plain HTTPS link without a query or fragment.
+You can attach it or prepare a draft. Add the issue details yourself.
+Station does not fetch or sync Linear or Jira through this preview.
+
+Import leaves GitHub unchanged. The separate **Task tracker follow-ups**
+preview can bring new comments and check results into the Task brief.
+For multiple proposed Tasks, the [Project coordinator](settings.md#coordinator-in-general)
+can also review a list of work with you in `#general`.
+
+### Work with a linked Task
+
 On a Project's Tasks board, a GitHub issue offers **Start Task**. It copies the
 issue's description and latest comments into a new Task and links back to the
 issue; if the issue already has an open Task, Station opens that Task instead.
@@ -1729,15 +1834,16 @@ Existing guided starter links keep their focused title entry and dispatch receip
 shows the setup reason without creating a Task. If a start has an uncertain
 outcome, inspect that Task rather than creating another to retry it.
 
-When a Session reports a plan (ACP engines do), its row in the inbox and on
-Home, and the Tasks board card and Project task row of a Task it runs, show
-**Agent plan 3/5** and a thin bar. It is the agent's newest plan in that
-Session's latest turn, refreshed every few seconds while the Session is
-running or needs you, or while the Task is in progress or blocked.
+When an Agent reports a plan, a full-size local Session row on Home shows
+**Agent plan 3/5** and a thin bar. A running Task also shows progress on its
+board card and Project task row. Home refreshes the plan every few seconds
+while the Session is running or needs you. **Earlier turn** means the latest
+available plan predates the current turn.
+
 **Canceled** or **Failed** follows the count when a turn ends with steps open.
-**Needs you** appears when the Session is waiting for input or approval. There is no bar without a plan, for a plan from an earlier
-turn, on Drafts, on Home's one-line **Earlier** rows, on rows from another
-Station, or on done and canceled Tasks. The count is agent-reported: it never
+**Needs you** appears when the Session is waiting for input or approval.
+Home skips Drafts, one-line **Earlier** rows and rows from another Station.
+Without a plan there is no bar. The count comes from the Agent and never
 marks a Task done or satisfies a gate.
 
 Task status alone does not establish that work passed a gate. Read the run and

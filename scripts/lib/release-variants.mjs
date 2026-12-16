@@ -88,6 +88,18 @@ export function releaseVariants(tag) {
         `station-${tag}-linux-x86_64.AppImage.tar.gz.sig`,
       ],
     ],
+    ...['deb', 'rpm'].map((format) => [
+      `linux-x86_64-${format}`,
+      'linux',
+      'x86_64',
+      format,
+      'distributable',
+      'not-applicable',
+      'not-applicable',
+      'not-applicable',
+      'not-applicable',
+      [`station-${tag}-linux-x86_64.${format}`],
+    ]),
     [
       'android-universal-apk',
       'android',
