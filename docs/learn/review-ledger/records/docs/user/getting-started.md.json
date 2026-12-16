@@ -406,7 +406,13 @@
 
     "src-ui/src/views/task-workspace/TaskMemoryPanel.tsx",
 
-    "src-ui/src/views/task-workspace/review/TaskReviewTab.tsx"
+    "src-ui/src/views/task-workspace/review/TaskReviewTab.tsx",
+
+    "src-ui/src/pages/NotificationInbox.tsx",
+
+    "src-ui/src/pages/notificationRows.ts",
+
+    "src-ui/src/components/notifications/PersonMentionsSection.tsx"
   ],
 
   "checks": [

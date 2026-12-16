@@ -264,7 +264,9 @@
 
     "src-server/security/person-authorship.ts",
 
-    "src-ui/src/views/customize/CustomizeLanding.tsx"
+    "src-ui/src/views/customize/CustomizeLanding.tsx",
+
+    "src-ui/src/utils/peerAttention.ts"
   ],
 
   "checks": [
