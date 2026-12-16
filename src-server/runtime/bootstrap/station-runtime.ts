@@ -2129,6 +2129,13 @@ export class StationRuntime {
         projectHomeDir,
         watchFiles: true,
         enforceHomeSchema: true,
+        // The runtime opens its EventStore after constructing the loader.
+        sharedComputePublication: {
+          begin: (kind, id) =>
+            this.orchestrationEventStore
+              .sharedComputeGenerations()
+              .begin(kind, id),
+        },
         integrationSources: [agentPluginLoader],
         pluginAgentAdmission: (pluginId, generation, composition) =>
           agentPluginLoader.admitsPluginAgent(
@@ -4473,6 +4480,14 @@ export class StationRuntime {
         continue;
       // HTTP is already listening: a saved withdrawal must survive late construction.
       const telemetry = new UsageTelemetryService({
+        installationPreview: isHostedTenantExecutionRequired()
+          ? undefined
+          : this.featurePreviews.bind({
+              id: 'installation-analytics',
+              label: 'Installation analytics',
+              description:
+                'Offer optional linked usage reports in Privacy & sharing. Sharing requires a separate choice.',
+            }),
         pluginTelemetry: this.registryTrustPolicyAuthority
           ? {
               homeDir: this.configLoader.getProjectHomeDir(),

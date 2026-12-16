@@ -1227,29 +1227,50 @@ for limits, persistence and mixed-version behavior.
 
 ### Shared Task agent request negotiation
 
-The client exports shared capability, request, withdrawal, and published-result
-operations. They use the Task room shared paths and do not fall back to personal
-delegation. Capability discovery is not admission. An unavailable or unknown
-capability prevents submission; existing hosts do not mount the shared routes.
-A caller captures the host authority and Task incarnation, and retains the
-original operation and intent for lookup or retry. An accepted acknowledgement
-must match that intent and the SHA-256 digest of its recursively key-sorted
-JSON encoding. Failure after dispatch is unconfirmed; it does not prove the request was not accepted. `placed` is
-ledger-proved placement or start, not model consumption or result success.
-Withdrawal sends a closed JSON command with the captured actor, Project, Task
-incarnation, operation and original input digest in the DELETE body. A future
-receiver must compare URL and body identities and compare those preconditions
-to the durable original before mutation; MP-X/B owns that enforcement. They do
-not grant authority. A matching versioned refusal inside a successful RPC data
-envelope reports `not-sent` only under the captured current authority. A generic
-HTTP error, malformed or mismatched reply, lost response, or authority drift
-remains unconfirmed. A withdrawal refusal means the withdrawal was not accepted;
-it does not establish that the original work stopped. A durable record in
-`refused` state remains an accepted record. Shared operations capture the host
-scope, currentness callback and live signal at entry. Published
-result reads capture the reference and Task scope before dispatch, require the
-sequence and both digests, and verify the returned Markdown content digest. No
-shared provider execution is enabled by this SDK surface.
+The [shared client](../../packages/sdk/src/client/task-room-work.ts) uses the
+[preview routes](api.md#shared-task-agent-requests). Pass the publication
+UUID as `shareId` and supply `isCurrent` in `SharedWorkRequestOptions`.
+The guest browser uses `authentication: 'omit'` on its own Station origin
+with the signed-in browser session. It rejects explicit credentials, headers,
+redirects and a separate request scope. Other callers must supply a matching
+`requestScope`. Neither path falls back to personal delegation.
+
+1. Call `fetchSharedTaskRoomCapabilities` for this Task. Stop if the host
+   cannot offer the requested Agent, model and context.
+2. Call `submitSharedTaskRoomAgentRequest` with the selected Brief and
+   answer references. Keep the original intent for `fetchSharedTaskRoomRequests`
+   or `withdrawSharedTaskRoomRequest`. A withdrawal must match the original
+   operation, actor, Task, Project and input digest. It can only stop waiting work.
+3. Use `fetchSharedTaskRoomResults` to discover published references and
+   `fetchSharedTaskRoomResult` to verify the exact answer, including the
+   sequence, proposal digest and SHA-256 digest of the Markdown bytes.
+
+After reopening a Task, call `fetchPendingSharedTaskRoomRequests` with the
+Task identity, current actor ID and publication options. Preserve the exact
+`taskCreatedAt` from the shared Task. The client rejects an invalid publication
+UUID or noncanonical creation time before reading any requests. Each
+`PendingSharedTaskRoomRequest` carries the withdrawal preconditions, publication,
+Agent, model and status. It omits prompts, Brief text and selected answers.
+
+| Status | Available action |
+| --- | --- |
+| `waiting` | Pass the selected status to `withdrawPendingSharedTaskRoomRequest`. |
+| `placing` | Refresh to follow placement. |
+| `unconfirmed` | Check for a published answer before sending another request. |
+
+Withdrawal reads the current account’s requests again before sending. A
+changed or missing selection returns `not-sent`. If the read fails, recheck
+access. Only a matching `withdrawn` acknowledgement confirms cancellation.
+On `unconfirmed`, refresh the list. Recovery never resends the original request.
+Pass an `AbortSignal` as `signal` and invalidate `isCurrent` on account or role
+changes to discard stale reads.
+
+A matching acknowledgement binds the operation to the SHA-256 digest of
+its recursively key-sorted JSON. A missing acknowledgement is unconfirmed.
+Check the same operation before retrying. A closed, matching refusal under
+current authority can report `not-sent`. A refused withdrawal leaves the
+original request outstanding. A durable `refused` record was accepted into
+the journal. Only a published result proves that an answer is available.
 
 ### Project Room coordinator
 
@@ -2291,10 +2312,19 @@ request and no data. Query keys include exact API base and authority epoch;
 authority changes fence delayed responses through the existing credential
 resolver. Cached snippets are hidden until a fresh successful read, and while
 refetching or after failure; they never authorize opening. `unifiedSearchQueries`
-exposes the same scoped key for explicit invalidation. Only personal Tasks and authorized indexed messages are
-searched; hosted Task reads are restricted until a tenant-owned Task store is
-composed. Files, receipts, external projections and arbitrary plugin sources
-are not supported by this initial runtime composition.
+exposes the same scoped key for explicit invalidation. The default sources are
+personal Tasks and authorized indexed messages. Hosted Task reads are restricted
+until a tenant-owned Task store is composed.
+
+Include `session` in `filters.kinds` to search for chats by linked pull request.
+The `station.linked-pull-requests` source requires **Pull request agent feedback**
+on a personal Station. It checks up to 500 recent history rows and returns up
+to eight chats. A partial source means the search or result window was limited.
+For these results the `station-resource` intent's `resourceId` is the conversation
+ID. Use `resolveConversationOpen` from `@kontourai/station-sdk/conversation-open`
+with the captured request scope to resolve the current Session before opening.
+Older hosts can omit this source. Files, receipts, external projections and
+arbitrary plugin sources remain outside this search.
 
 The [SDK parser](../../packages/sdk/src/client/unified-search.ts),
 [HTTP routes](../../src-server/routes/search.ts),
@@ -5024,7 +5054,9 @@ that exact provider object still owns the ID. Direct `unregisterSTT/TTS(id)`
 removes the current entry by ID. Duplicate IDs replace the old provider; this
 older registry does not restore a previous provider when the replacement is
 removed. `getAvailableSTT/TTS` returns registered entries without filtering
-`isSupported`.
+`isSupported`. A server capability without a loaded implementation appears
+as an unsupported placeholder. A plugin that registers the matching ID
+replaces it. Check support before starting capture or playback.
 
 ### `STTProvider` interface
 

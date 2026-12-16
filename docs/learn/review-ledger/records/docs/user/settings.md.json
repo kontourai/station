@@ -34,6 +34,14 @@
 
     "src-ui/src/components/skill-experiences/SkillExperienceWorkspace.tsx",
 
+    "packages/contracts/src/conversation-pull-request-links.ts",
+
+    "packages/contracts/src/linked-pull-request-search.ts",
+
+    "src-server/services/search/linked-pull-request-search.ts",
+
+    "src-ui/src/components/search/WorkspaceSearchPalette.tsx",
+
     "src-server/knowledge-store/memory-brief-provider.ts",
 
     "packages/contracts/src/device-settings.ts",
@@ -188,6 +196,12 @@
 
     "src-ui/src/views/station/__tests__/StationFleet.test.tsx",
 
+    "src-ui/src/views/station/ConversationMcpAccess.tsx",
+
+    "src-ui/src/views/station/ConversationMcpSetup.tsx",
+
+    "packages/cli/src/commands/conversation-mcp.ts",
+
     "src-server/services/plugins/plugin-operational-contributions.ts",
 
     "src-server/services/chat-apps/chat-app-core.ts",
@@ -222,6 +236,12 @@
 
     "src-ui/src/components/chat/SessionOutline.tsx",
 
+    "config/feature-previews/shared-task-agents.json",
+
+    "src-server/services/projects/task-room-shared-host.ts",
+
+    "src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx",
+
     "src-ui/src/views/settings/LocalAccountsSection.tsx",
 
     "src-ui/src/views/settings/AccountSharingSection.tsx",
@@ -236,7 +256,11 @@
 
     "config/feature-previews/task-inbox-actions.json",
 
-    "src-ui/src/components/chat-dock/useConversationWorkState.ts"
+    "src-ui/src/components/chat-dock/useConversationWorkState.ts",
+
+    "src-ui/src/views/settings/InstallationAnalytics.tsx",
+
+    "config/feature-previews/installation-analytics.json"
   ],
 
   "checks": [

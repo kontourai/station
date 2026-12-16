@@ -970,6 +970,11 @@ function MessageBubbleComponent({
               !isMobile || showSignatureActions ? turnForkSource : undefined,
             onForkFromTurn:
               !isMobile || showSignatureActions ? onForkFromTurn : undefined,
+            readAgent: rowAgentSlug,
+            readText:
+              hostAnswerActions && isAssistant && !rowIsLiveTurn
+                ? textContent
+                : undefined,
             onRegenerate: regenerate,
             customizeSignature: showSignatureActions,
             provenance:

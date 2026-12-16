@@ -14,6 +14,9 @@ import appImage from '../../src-desktop/tauri.linux-appimage.conf.json' with {
 import macos from '../../src-desktop/tauri.macos.conf.json' with {
   type: 'json',
 };
+import managedOverlay from '../../src-desktop/tauri.managed.conf.json' with {
+  type: 'json',
+};
 import nightly from '../../src-desktop/tauri.nightly.conf.json' with {
   type: 'json',
 };
@@ -43,21 +46,26 @@ test.each(Object.entries(platforms))(
           updater: { pubkey: 'fixture', endpoints: ['https://example.test'] },
         },
       });
-      const client = mergeJsonPatch(release, clientOverlay);
-      expect(client.plugins.updater).toBeUndefined();
-      expect(client.bundle.createUpdaterArtifacts).toBe(false);
-      expect(client.build.beforeBuildCommand).toBe(
-        'npm run build:native-client',
-      );
-      expect(client.build.features).toContain('remote-client');
-      expect(client.bundle.externalBin).toEqual([]);
-      expect(client.bundle.resources).toBeUndefined();
-      expect(client.bundle.linux?.appimage?.files).toBeUndefined();
-      expect(client.bundle.windows?.nsis?.installerHooks).toBeUndefined();
-      expect(client.build.frontendDist).toBe('../dist-ui');
-      expect(client.app.security).toEqual(local.app.security);
-      expect(client.identifier).toBe(local.identifier);
-      expect(client.plugins['deep-link']).toEqual(local.plugins['deep-link']);
+      for (const [feature, overlay] of [
+        ['remote-client', clientOverlay],
+        ['managed-host', managedOverlay],
+      ] as const) {
+        const client = mergeJsonPatch(release, overlay);
+        expect(client.plugins.updater).toBeUndefined();
+        expect(client.bundle.createUpdaterArtifacts).toBe(false);
+        expect(client.build.beforeBuildCommand).toBe(
+          'npm run build:native-client',
+        );
+        expect(client.build.features).toEqual([feature]);
+        expect(client.bundle.externalBin).toEqual([]);
+        expect(client.bundle.resources).toBeUndefined();
+        expect(client.bundle.linux?.appimage?.files).toBeUndefined();
+        expect(client.bundle.windows?.nsis?.installerHooks).toBeUndefined();
+        expect(client.build.frontendDist).toBe('../dist-ui');
+        expect(client.app.security).toEqual(local.app.security);
+        expect(client.identifier).toBe(local.identifier);
+        expect(client.plugins['deep-link']).toEqual(local.plugins['deep-link']);
+      }
     }
   },
 );

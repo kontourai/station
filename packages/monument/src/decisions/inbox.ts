@@ -1,4 +1,5 @@
 import type {
+  InboxAdvanceQueuedCommand,
   InboxCancelCommand,
   InboxCancelResult,
   InboxClaimNextCommand,
@@ -131,6 +132,19 @@ export function decideInboxSubmit(
   };
 }
 
+function placing(
+  head: InboxEntryRecord,
+  placement: string,
+  now: number,
+): InboxEntryRecord {
+  return {
+    ...head,
+    state: 'placing',
+    placement: head.placement ?? placement,
+    updatedAt: now,
+  };
+}
+
 export function decideInboxClaimNext(
   entries: readonly InboxEntryRecord[],
   command: InboxClaimNextCommand,
@@ -141,13 +155,44 @@ export function decideInboxClaimNext(
     return { result: { kind: 'in-flight', entry: head } };
   if (head.state === 'unconfirmed')
     return { result: { kind: 'blocked', entry: head } };
-  const entry: InboxEntryRecord = {
-    ...head,
-    state: 'placing',
-    placement: head.placement ?? command.placement,
-    updatedAt: command.now,
-  };
+  const entry = placing(head, command.placement, command.now);
   return { put: entry, result: { kind: 'claimed', entry } };
+}
+
+export function decideInboxAdvanceQueued(
+  entries: readonly InboxEntryRecord[],
+  command: InboxAdvanceQueuedCommand,
+): InboxDecision<InboxWriteResult> {
+  const head = inboxHead(entries);
+  const { expected } = command;
+  // Edits keep the original digest and moves can leave updatedAt unchanged.
+  if (
+    head?.state !== 'queued' ||
+    expected.state !== 'queued' ||
+    head.inboxId !== command.inboxId ||
+    head.inboxId !== expected.inboxId ||
+    head.key !== expected.key ||
+    head.kind !== expected.kind ||
+    head.sequence !== expected.sequence ||
+    head.digest !== expected.digest ||
+    head.payload !== expected.payload ||
+    head.placement !== expected.placement ||
+    head.outcome !== expected.outcome ||
+    head.createdAt !== expected.createdAt ||
+    head.updatedAt !== expected.updatedAt ||
+    (command.to === 'refused' && head.placement !== null)
+  )
+    return { result: { kind: 'stale' } };
+  const entry: InboxEntryRecord =
+    command.to === 'placing'
+      ? placing(head, command.placement, command.now)
+      : {
+          ...head,
+          state: 'refused',
+          outcome: command.outcome,
+          updatedAt: command.now,
+        };
+  return { put: entry, result: { kind: 'applied', entry } };
 }
 
 export function decideInboxSettle(

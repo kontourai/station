@@ -13,6 +13,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { localLabEnvironment } from '../scripts/lib/local-collaboration-process.mjs';
 import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
+import { exerciseGuestAgentHandoff } from './helpers/guest-agent-handoff';
 import { openGuestPages } from './helpers/guest-browser';
 import {
   allocateLiveStation,
@@ -227,7 +228,8 @@ async function reviewOffer(
 
 test.describe
   .serial('real guest shared Task acceptance (#488/#497)', () => {
-    test.setTimeout(240_000);
+    const pilotModel = process.env.STATION_GUEST_AGENT_PILOT_MODEL;
+    test.setTimeout(pilotModel === undefined ? 240_000 : 900_000);
     let live: Awaited<ReturnType<typeof allocateLiveStation>>;
     let operatorCredential = '';
 
@@ -1429,6 +1431,24 @@ test.describe
           session: JSON.stringify(sessionStorage),
         }));
         expect(JSON.stringify(storage)).not.toContain(operatorCredential);
+
+        if (pilotModel !== undefined) {
+          if (!pilotModel.trim() || !shareId)
+            throw Error('A local model and active publication are required.');
+          await exerciseGuestAgentHandoff({
+            operator,
+            api: live.api,
+            slug: shared.slug,
+            taskId: sharedTask.id,
+            shareId,
+            modelId: pilotModel,
+            guest,
+            viewer,
+            operatorHeaders,
+            operatorOptions,
+            capture,
+          });
+        }
 
         // Start with visible history. The Brief tab alone hides the messages.
         await guest.getByRole('tab', { name: 'Chat', exact: true }).click();

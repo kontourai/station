@@ -7,9 +7,11 @@
 
   "summary": "Proposed opt-in pseudonymous installation analytics, retaining identifier-free counts; separates download snapshots, activation, upgrade outcomes, consent, deletion and retention.",
 
-  "limits": "Proposal only. No new identifier, event contract, receiver, consent UI or collection mode is implemented or enabled.",
+  "limits": "The separate installation preview implements opt-in daily outcomes. Upgrade lifecycle events and comprehensive distribution coverage remain proposals. Deployment and packaged qualification are not established.",
 
-  "sources": [],
+  "sources": [
+    "docs/reference/usage-telemetry.md"
+  ],
 
   "checks": []
 }

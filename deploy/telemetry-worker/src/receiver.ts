@@ -12,6 +12,7 @@
 // Like the push gateway's ledger, the class answers plain fetch requests
 // (a small JSON protocol) rather than RPC, so it needs no
 // `cloudflare:workers` import and runs under Node's SQLite for tests.
+
 import { randomBytes } from 'node:crypto';
 import { BrokerError } from '../../../packages/telemetry-broker/src/broker-error.ts';
 import {
@@ -37,6 +38,8 @@ import {
   verifyPublicationCursor,
 } from '../../../packages/telemetry-broker/src/lite-core.ts';
 import { PUBLIC_FIELDS } from '../../../packages/telemetry-broker/src/public-domain.ts';
+import { DownloadHistory } from './downloads.ts';
+import { InstallationStore } from './installation-store.ts';
 
 type Binding = string | number | null;
 type Row = Record<string, unknown>;
@@ -791,7 +794,11 @@ export type ReceiverOperation =
   | { op: 'revokeSource'; id: string }
   | { op: 'publicAggregates'; cursor?: string }
   | { op: 'exact'; period: 'daily' | 'weekly' }
-  | { op: 'insights' }
+  | { op: 'installation'; body: unknown }
+  | { op: 'eraseInstallation'; secret: unknown }
+  | { op: 'insights'; installations?: boolean }
+  | { op: 'downloads' }
+  | { op: 'reconcile'; ids: string[] }
   | { op: 'storage' }
   | { op: 'diagnostics' };
 
@@ -802,15 +809,26 @@ export type ReceiverOperation =
  */
 export class LiteReceiver {
   private readonly store: LiteReceiverStore;
+  private readonly installations: InstallationStore;
+  private readonly downloads?: DownloadHistory;
   private alarmChecked = false;
 
   constructor(
     private readonly ctx: { storage: ReceiverStorage },
     env?: Partial<
-      Record<'LITE_MAX_ROWS' | 'LITE_MAX_BYTES' | 'LITE_RETENTION_DAYS', string>
+      Record<
+        | 'LITE_MAX_ROWS'
+        | 'LITE_MAX_BYTES'
+        | 'LITE_RETENTION_DAYS'
+        | 'DISTRIBUTION_HISTORY_ENABLED',
+        string
+      >
     >,
   ) {
     this.store = new LiteReceiverStore(ctx.storage, limitsFrom(env));
+    this.installations = new InstallationStore(ctx.storage);
+    if (env?.DISTRIBUTION_HISTORY_ENABLED === 'true')
+      this.downloads = new DownloadHistory(ctx.storage);
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -861,8 +879,35 @@ export class LiteReceiver {
               now,
             ),
           );
+        case 'downloads':
+          return Response.json({ snapshots: this.downloads?.history() ?? [] });
+        case 'installation':
+          return this.installations.receive(
+            operation.body,
+            now,
+            this.store.limits.maxBytes,
+            this.store.limits.maxRows,
+          );
+        case 'eraseInstallation':
+          return this.installations.erase(operation.secret, now);
+        case 'reconcile': {
+          const ids = operation.ids;
+          const days = this.ctx.storage.sql
+            .exec(
+              `SELECT day,count(*) AS matched FROM lite_pings WHERE source_id='station' AND event_id IN (SELECT value FROM json_each(?)) GROUP BY day ORDER BY day`,
+              JSON.stringify(ids),
+            )
+            .toArray();
+          return Response.json({ submitted: ids.length, days });
+        }
         case 'insights':
-          return Response.json(this.store.insights(now));
+          return Response.json({
+            ...this.store.insights(now),
+            ...(this.downloads ? { snapshots: this.downloads.history() } : {}),
+            ...(operation.installations
+              ? { installations: this.installations.summary(now) }
+              : {}),
+          });
         case 'storage':
           return Response.json(this.store.storageState());
         case 'diagnostics':
@@ -884,7 +929,10 @@ export class LiteReceiver {
   /** The hourly maintenance pass; always reschedules itself. */
   async alarm(): Promise<void> {
     try {
+      this.installations.prune(utcDay(Date.now()));
       this.store.maintain(Date.now());
+      // Snapshot failures leave a visible gap and never affect publication.
+      await this.downloads?.capture(Date.now()).catch(() => undefined);
     } finally {
       await this.ctx.storage.setAlarm(nextMaintenance(Date.now()));
     }

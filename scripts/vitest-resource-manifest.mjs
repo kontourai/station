@@ -1139,6 +1139,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // #1120: spawns the backlog gate without GITHUB_REPOSITORY to prove its
   // refusal path exits non-zero and names the remedy.
   'scripts/__tests__/backlog-priority-policy.test.ts',
+  // Desktop host installer extracts a real archive and runs its version command.
+  'scripts/__tests__/desktop-host-installer.test.ts',
   'scripts/__tests__/install-script.test.ts',
   // #2675 D: runs the real fixed service launcher as a process, with real
   // versioned child processes, against throwaway install roots and homes.

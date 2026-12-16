@@ -19,6 +19,7 @@ import {
   useOptionalVoiceProviderContext,
   useVoiceProviderContext,
 } from '../contexts/VoiceProviderContext';
+import { ownsAudio, useAudioAvailable } from '../providers/voice/voicePlayback';
 
 export interface UseSTTResult {
   supported: boolean;
@@ -28,6 +29,7 @@ export interface UseSTTResult {
   transcript: string;
   startListening: (opts?: STTOptions) => void;
   stopListening: () => void;
+  cancelListening: () => void;
 }
 
 // No provider: nothing to subscribe to. Local rather than the SDK's export so
@@ -37,8 +39,8 @@ const noopSubscribe = () => () => {};
 /** The hook instance whose dictation the provider is serving, if any. */
 let dictationOwner: symbol | null = null;
 
-export function useSTT(): UseSTTResult {
-  return useSTTFor(useVoiceProviderContext().activeSTT);
+export function useSTT(token?: symbol): UseSTTResult {
+  return useSTTFor(useVoiceProviderContext().activeSTT, token);
 }
 
 /** `useSTT` for a surface that may render outside the voice provider. */
@@ -50,7 +52,8 @@ export function useOptionalSTT(): UseSTTResult | null {
 
 type ActiveSTT = ReturnType<typeof useVoiceProviderContext>['activeSTT'];
 
-function useSTTFor(activeSTT: ActiveSTT): UseSTTResult {
+function useSTTFor(activeSTT: ActiveSTT, token?: symbol): UseSTTResult {
+  const available = useAudioAvailable(token);
   const owner = useRef<symbol>(Symbol('stt-owner')).current;
 
   // Stop the previous provider if it was listening when the active provider changes.
@@ -97,18 +100,37 @@ function useSTTFor(activeSTT: ActiveSTT): UseSTTResult {
   );
 
   return {
-    supported: activeSTT?.isSupported ?? false,
-    unsupportedReason: activeSTT?.unsupportedReason,
+    supported: available && Boolean(activeSTT?.isSupported),
+    unsupportedReason: available
+      ? activeSTT?.unsupportedReason
+      : 'End the active call before dictating.',
     errorMessage: foreign() ? undefined : activeSTT?.errorMessage,
     state,
     transcript,
     // Preserve the direct plugin contract, including STT options that the
     // provider-neutral lifecycle API deliberately does not reinterpret.
     startListening: (opts) => {
+      if (!ownsAudio(token)) return;
+      // A second composer cannot inherit a batch already captured by the first.
+      if (
+        foreign() &&
+        (activeSTT?.state === 'listening' ||
+          activeSTT?.state === 'transcribing')
+      ) {
+        if (!activeSTT.cancelListening) return;
+        activeSTT.cancelListening();
+      }
       dictationOwner = owner;
       activeSTT?.startListening(opts);
     },
+    cancelListening: () => {
+      if (dictationOwner !== owner) return;
+      dictationOwner = Symbol('discarded');
+      if (activeSTT?.cancelListening) activeSTT.cancelListening();
+      else if (activeSTT?.state === 'listening') activeSTT.stopListening();
+    },
     stopListening: () => {
+      if (foreign()) return;
       if (activeSTT?.state === 'transcribing' && activeSTT.cancelListening)
         activeSTT.cancelListening();
       else activeSTT?.stopListening();

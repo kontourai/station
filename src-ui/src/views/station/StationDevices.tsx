@@ -19,9 +19,13 @@ import {
   STATION_GROUP_LABELS,
   type StationPerson,
 } from '@kontourai/station-contracts/station-groups';
-import { useStationPeopleQuery } from '@kontourai/station-sdk';
+import {
+  useFeaturePreviewsQuery,
+  useStationPeopleQuery,
+} from '@kontourai/station-sdk';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '../../components/Button';
+import { LazyBoundary } from '../../components/LazyBoundary';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageCreateAction } from '../../components/PageCreateAction';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
@@ -820,6 +824,9 @@ function DeviceInventory({
         onClick={() => openConnectionsModal({ mode: 'pair-host' })}
       />
       <PendingAccessRequests focusRequest={request} />
+      {!managedRemoteClientsLimit && devices && !query.isError ? (
+        <ConversationMcpPreview local={hasLocalStationForProfile(platform)} />
+      ) : null}
       {body}
       {devices && devices.length > 0 ? (
         <p className="station-devices__footnote">
@@ -868,5 +875,29 @@ function DeviceInventory({
         />
       ) : null}
     </div>
+  );
+}
+
+const loadConversationMcpAccess = () => import('./ConversationMcpAccess');
+const mcpSurface = { id: 'conversation-mcp', label: 'Station in other apps' };
+
+function ConversationMcpPreview({ local }: { local: boolean }) {
+  const scope = useHostRequestAuthorityScope();
+  const enabled = !!scope?.isCurrent();
+  const previews = useFeaturePreviewsQuery(scope?.apiBase, { enabled }, scope);
+  if (
+    !enabled ||
+    previews.isError ||
+    !previews.data?.some((p) => p.id === mcpSurface.id && p.enabled)
+  )
+    return null;
+  return (
+    <LazyBoundary
+      load={loadConversationMcpAccess}
+      componentProps={{ local }}
+      surface={mcpSurface}
+      pending={<SkeletonList count={1} label="Loading MCP setup" />}
+      shareAcrossMounts
+    />
   );
 }

@@ -1,15 +1,20 @@
 import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
-import type {
-  ConversationListItem,
-  ConversationTurnActivity,
-} from '@kontourai/station-contracts/orchestration';
+import type { ConversationListItem } from '@kontourai/station-contracts/orchestration';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import type { ProviderSession } from '../../providers/adapter-shape.js';
-import { resolveHomeDir } from '../../utils/paths.js';
 import { publicAgentIdFromRuntimeKey } from '../agents/runtime-agent-identity.js';
+import type {
+  HistoryQuery,
+  HistorySelection,
+} from './conversation-history-query.js';
 import { derivedConversationTitle } from './conversation-title.js';
+import type { ConversationTurnActivityProjection } from './conversation-turn-activity.js';
 import type { ConversationHistoryCursor, EventStore } from './event-store.js';
-import { buildOrchestrationSessionSummary } from './orchestration-session-state.js';
+import {
+  projectRequestAnswerability,
+  type SessionAnswerabilityObservation,
+} from './open-requests.js';
+import { hasActiveOwnedWork } from './session-summary-facts.js';
 
 const CONVERSATION_HISTORY_PAGE_MAX = 100;
 
@@ -18,6 +23,17 @@ export interface ConversationHistoryPage {
   hasMore: boolean;
   nextCursor?: string;
 }
+
+interface HistoryInput {
+  authority: SessionReadAuthority;
+  limit: number;
+  cursor?: string;
+  agentSlug?: string;
+  signal?: AbortSignal;
+}
+
+type RankedHistory = Awaited<ReturnType<EventStore['rankConversationHistory']>>;
+type HistoryFacts = Awaited<ReturnType<EventStore['conversationHistoryFacts']>>;
 
 interface ConversationHistoryRecordPage {
   records: ReturnType<EventStore['listConversationHistoryPage']>['records'];
@@ -49,9 +65,6 @@ export function deduplicateConversationItems(
 export class ConversationHistoryReadService {
   constructor(
     private readonly options: {
-      readDurabilityProfile?: Parameters<
-        typeof buildOrchestrationSessionSummary
-      >[0]['readDurabilityProfile'];
       eventStore: EventStore;
       ownerUserIdsFor?: (authority: SessionReadAuthority) => readonly string[];
       canReadSession: (
@@ -66,56 +79,71 @@ export class ConversationHistoryReadService {
         threadId: string,
         provider: string | undefined,
         observedAt: string,
-      ) => Parameters<
-        typeof buildOrchestrationSessionSummary
-      >[0]['answerability'];
+      ) => SessionAnswerabilityObservation;
       /**
        * #2309: the conversation activity projection. When it answers, the
        * item's `hasActiveTurn` is ITS open turn — a conversation-wide fold
        * over every committed event, not the 1,000-event tail below, which
        * reads a turn with more events than that as not running.
        */
-      readConversationActivity?: (
-        conversationId: string,
-      ) => ConversationTurnActivity | undefined;
+      activityProjection?: Pick<
+        ConversationTurnActivityProjection,
+        'threadsNeedingSeed' | 'primeHistory' | 'readConversation'
+      >;
     },
   ) {}
 
-  readPage(input: {
-    authority: SessionReadAuthority;
-    limit: number;
-    cursor?: string;
-    agentSlug?: string;
-  }): ConversationHistoryRecordPage {
-    if (input.limit < 1 || input.limit > CONVERSATION_HISTORY_PAGE_MAX) {
+  private query(input: HistoryInput): HistoryQuery | undefined {
+    input.signal?.throwIfAborted();
+    if (
+      !Number.isInteger(input.limit) ||
+      input.limit < 1 ||
+      input.limit > CONVERSATION_HISTORY_PAGE_MAX
+    ) {
       throw new Error('Conversation history page limit is invalid');
     }
-    const upgrade = this.options.eventStore.readConversationHistoryUpgrade();
-    if (upgrade.status !== 'complete') {
-      throw new Error('Conversation history upgrade is incomplete');
-    }
+    this.options.eventStore.assertConversationHistoryReady();
     const tenantId =
       input.authority.mode === 'hosted'
         ? input.authority.tenantExecutionContext?.tenantId
         : undefined;
     if (input.authority.mode === 'hosted' && !tenantId) {
-      return { records: [], hasMore: false };
+      return undefined;
     }
     const ownerUserIds =
       input.authority.mode === 'personal'
         ? this.options.ownerUserIdsFor?.(input.authority)
         : undefined;
-    const page = this.options.eventStore.listConversationHistoryPage({
+    return {
       ownerUserId: input.authority.userId,
-      ...(ownerUserIds ? { ownerUserIds } : {}),
+      ...(ownerUserIds
+        ? { ownerUserIds: [...new Set(ownerUserIds)].sort() }
+        : {}),
       ...(tenantId ? { tenantId } : {}),
       ...(input.agentSlug ? { agentSlug: input.agentSlug } : {}),
       ...(input.authority.mode === 'hosted' ? { requireBound: true } : {}),
       limit: input.limit,
       ...(input.cursor ? { cursor: decodeCursor(input.cursor) } : {}),
-    });
+    };
+  }
+
+  readPage(input: HistoryInput): ConversationHistoryRecordPage {
+    const query = this.query(input);
+    if (!query) return { records: [], hasMore: false };
+    return this.authorize(
+      input,
+      this.options.eventStore.listConversationHistoryPage(query),
+    );
+  }
+
+  private authorize(
+    input: HistoryInput,
+    page: RankedHistory['page'],
+    persisted?: Map<string, ProviderSession>,
+  ): ConversationHistoryRecordPage {
     const records = page.records.filter((record) => {
-      this.options.hydratePersistedSession(record.threadId);
+      const session = this.options.hydratePersistedSession(record.threadId);
+      if (session) persisted?.set(record.threadId, session);
       return this.options.canReadSession(record.threadId, input.authority);
     });
     return {
@@ -127,64 +155,162 @@ export class ConversationHistoryReadService {
     };
   }
 
-  async list(input: {
-    authority: SessionReadAuthority;
-    limit: number;
-    cursor?: string;
-    agentSlug?: string;
-  }): Promise<ConversationHistoryPage> {
-    const page = this.readPage(input);
-    const observedAt = new Date().toISOString();
-    const ownedWorkByThread = this.options.eventStore.ownedSessionActivities(
-      page.records.map((record) => record.threadId),
-    );
-    // One read for the page, not one per row.
-    const executionProviders =
-      this.options.eventStore.readConversationExecutionProviders(
-        page.records.map((record) => record.conversationId),
+  async list(input: HistoryInput): Promise<ConversationHistoryPage> {
+    const { eventStore, activityProjection } = this.options;
+    const deadline = performance.now() + 10_000;
+    do {
+      const query = this.query(input);
+      if (!query) return { items: [], hasMore: false };
+      const ranked = await eventStore.rankConversationHistory(
+        query,
+        input.signal,
       );
-    // #5092: admit the runtime home once per request, and only if some row
-    // asks; per row, each summary repeated the admission filesystem walk.
-    // Never kept across requests (the #5050 reader pattern).
-    let stationHome: string | undefined;
-    const readStationHome = () => (stationHome ??= resolveHomeDir());
+      const current = () =>
+        eventStore.historyCurrent(ranked.revision, input.signal) &&
+        JSON.stringify(query) === JSON.stringify(this.query(input));
+      if (!current()) continue;
+      // Provider rows are covered by the revision. Only the live model
+      // and authority must be looked up again after an await.
+      const persisted = new Map<string, ProviderSession>();
+      const page = this.authorize(input, ranked.page, persisted);
+      if (!page.records.length)
+        return {
+          items: [],
+          hasMore: page.hasMore,
+          ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}),
+        };
+
+      const { records, lineage } = this.select(page, persisted, ranked.lineage);
+      const cold =
+        activityProjection?.threadsNeedingSeed([...lineage.keys()]) ?? [];
+      const facts = await eventStore.conversationHistoryFacts(
+        { records, cold },
+        input.signal,
+      );
+      if (!current() || facts.revision !== ranked.revision) continue;
+      if (
+        activityProjection &&
+        cold.length &&
+        !(await this.primeActivity({
+          activityProjection,
+          cold,
+          facts,
+          lineage,
+          deadline,
+          current,
+          signal: input.signal,
+        }))
+      )
+        continue;
+      const result = await this.project(input, page, facts, persisted);
+      if (result && current()) return result;
+    } while (performance.now() < deadline);
+    throw new Error('Conversation history changed throughout the read');
+  }
+
+  private select(
+    page: ConversationHistoryRecordPage,
+    persisted: ReadonlyMap<string, ProviderSession>,
+    families: RankedHistory['lineage'],
+  ) {
+    // Only select tails and activity for conversations admitted by the live ACL.
+    const lineage = new Map<
+      string,
+      { conversationId: string; sessionIds: string[] }
+    >();
+    const records: HistorySelection['records'][number][] = [];
+    for (const { threadId, conversationId, environmentId } of page.records) {
+      const base =
+        this.options.loadedSessionForThread(threadId) ??
+        persisted.get(threadId);
+      if (!base) continue;
+      records.push({
+        threadId,
+        conversationId,
+        environmentId,
+        status: base.status,
+        controlMode: base.controlMode,
+      });
+      const family = families.get(threadId);
+      if (family) for (const id of family.sessionIds) lineage.set(id, family);
+    }
+    return { records, lineage };
+  }
+
+  // An active stream can advance while a large page folds. Refresh only
+  // its cold seeds, so a single delta cannot restart every tail read.
+  private async primeActivity({
+    activityProjection,
+    cold,
+    facts,
+    lineage,
+    deadline,
+    current,
+    signal,
+  }: {
+    activityProjection: Pick<
+      ConversationTurnActivityProjection,
+      'threadsNeedingSeed' | 'primeHistory'
+    >;
+    cold: string[];
+    facts: HistoryFacts;
+    lineage: RankedHistory['lineage'];
+    deadline: number;
+    current: () => boolean;
+    signal?: AbortSignal;
+  }) {
+    let pending = cold;
+    let batch = facts;
+    for (;;) {
+      const stale = this.options.eventStore.staleHistorySeeds(
+        batch.activity,
+        activityProjection.threadsNeedingSeed(pending),
+      );
+      for (const id of stale) batch.activity.delete(id);
+      activityProjection.primeHistory(batch.activity, lineage);
+      if (!stale.length) return true;
+      if (performance.now() >= deadline) return false;
+      pending = stale;
+      batch = await this.options.eventStore.conversationHistoryFacts(
+        { records: [], cold: pending },
+        signal,
+      );
+      if (!current() || batch.revision !== facts.revision) return false;
+    }
+  }
+
+  private async project(
+    input: HistoryInput,
+    page: ConversationHistoryRecordPage,
+    facts: HistoryFacts,
+    persisted: ReadonlyMap<string, ProviderSession>,
+  ): Promise<ConversationHistoryPage | undefined> {
+    const observedAt = new Date().toISOString();
+    const ownedWorkByThread = this.options.eventStore.resolveOwnedActivities(
+      facts.owned,
+    );
     const sessionItems: Array<{
       threadId: string;
       item: ConversationListItem;
     }> = [];
     for (const record of page.records) {
-      // A page can contain many independently expensive synchronous event folds.
-      await yieldToEventLoop();
+      // Yield between live permission, answerability and activity observations.
+      await yieldToEventLoop(undefined, { signal: input.signal });
       if (!this.options.canReadSession(record.threadId, input.authority))
         continue;
-      const persisted = this.options.eventStore.readSessionByThread(
-        record.threadId,
-      );
-      const loaded = this.options.loadedSessionForThread(record.threadId);
-      if (!persisted && !loaded) continue;
-      const events = this.options.eventStore.listRecentEventsByThread(
-        record.threadId,
-        1_000,
-      );
-      const summary = buildOrchestrationSessionSummary({
-        readOwnedWork: (threadId) => ownedWorkByThread.get(threadId),
-        readDurabilityProfile: this.options.readDurabilityProfile,
-        persisted,
-        loaded,
-        events: events.map((event) => event.payload),
-        eventCount: this.options.eventStore.countEventsByThread(
-          record.threadId,
-        ),
-        readStationHome,
-        answerability: this.options.observeAnswerability(
-          record.threadId,
-          (loaded ?? persisted)?.provider,
-          observedAt,
-        ),
-      });
-      const delegationTitle = derivedConversationTitle(
-        summary.delegation?.title,
-      );
+      const session =
+        this.options.loadedSessionForThread(record.threadId) ??
+        persisted.get(record.threadId);
+      if (!session) continue;
+      const summary = facts.tails.get(record.threadId);
+      if (
+        !summary ||
+        summary.status !== session.status ||
+        summary.controlMode !== (session.controlMode ?? 'station-owned')
+      )
+        return undefined;
+      const delegationTitle = derivedConversationTitle(summary.delegationTitle);
+      const owned = ownedWorkByThread.get(record.threadId);
       const item: ConversationListItem = {
         id: record.conversationId,
         source: 'runtime',
@@ -203,29 +329,34 @@ export class ConversationHistoryReadService {
         updatedAt: record.updatedAt,
         messageCount: record.messageCount,
         mutable: false,
-        answerability: summary.answerability,
+        // Like the full summary, answerability uses the Session's own
+        // lifecycle before any running child decorates its displayed state.
+        answerability: projectRequestAnswerability({
+          ...this.options.observeAnswerability(
+            record.threadId,
+            session.provider,
+            observedAt,
+          ),
+          lifecycleState: summary.lifecycleState,
+        }),
         controlMode: summary.controlMode,
-        provider: summary.provider,
+        provider: session.provider,
       };
-      const model =
-        summary.reportedModel ?? summary.effectiveModel ?? summary.model;
+      const model = summary.model ?? session.model;
       if (model) item.model = model;
-      const acceptedModel =
-        this.options.eventStore.readLatestAcceptedConversationModel({
-          conversationId: item.id,
-          environmentId: record.environmentId,
-        });
+      const acceptedModel = facts.accepted.get(record.threadId);
       if (acceptedModel) item.acceptedModel = acceptedModel;
       if (record.environmentId) item.environmentId = record.environmentId;
       if (summary.projectSlug) item.projectSlug = summary.projectSlug;
-      if (summary.lifecycleState) item.lifecycleState = summary.lifecycleState;
+      item.lifecycleState =
+        owned && hasActiveOwnedWork(owned) ? 'running' : summary.lifecycleState;
       if (summary.lifecycleChangedAt)
         item.lifecycleChangedAt = summary.lifecycleChangedAt;
-      const ran = executionProviders.get(record.conversationId);
+      const ran = facts.providers.get(record.conversationId);
       if (ran?.length) item.executionProviders = ran;
       if (summary.pendingReview !== undefined)
         item.pendingReview = summary.pendingReview;
-      const activity = this.options.readConversationActivity?.(
+      const activity = this.options.activityProjection?.readConversation(
         record.conversationId,
       );
       if (activity) {

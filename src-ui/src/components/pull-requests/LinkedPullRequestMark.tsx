@@ -1,11 +1,14 @@
-import type { ConversationPullRequestLinkObservation } from '@kontourai/station-contracts/conversation-pull-request-links';
+import {
+  type ConversationPullRequestLinkObservation,
+  linkedPullRequestChecks,
+  linkedPullRequestVisualState,
+} from '@kontourai/station-contracts/conversation-pull-request-links';
 import {
   PullRequestClosedGlyph,
   PullRequestDraftGlyph,
   PullRequestGlyph,
   PullRequestMergedGlyph,
 } from '../icons/Glyph';
-import { linkedPullRequestVisualState } from './linked-pull-request-search';
 import './LinkedPullRequestMark.css';
 
 const GLYPHS = {
@@ -18,7 +21,7 @@ const GLYPHS = {
 
 /**
  * A linked pull request as a state glyph and its number: the glyph's shape
- * and color carry open/draft/merged/closed, and a dot marks failing checks.
+ * and color carry open/draft/merged/closed, and a dot marks the checks on an open pull request.
  * Purely visual; the caller owns the accessible name.
  */
 export function LinkedPullRequestMark({
@@ -31,10 +34,7 @@ export function LinkedPullRequestMark({
 }) {
   const state = linkedPullRequestVisualState(link);
   const Glyph = GLYPHS[state];
-  const checks =
-    link.status.state === 'current' && link.status.pullRequestState === 'OPEN'
-      ? link.status.checks
-      : undefined;
+  const checks = linkedPullRequestChecks(link);
   return (
     <span
       className="linked-pr-mark"
@@ -44,9 +44,7 @@ export function LinkedPullRequestMark({
     >
       <Glyph className="linked-pr-mark__glyph" />
       <span className="linked-pr-mark__ref">#{link.ref}</span>
-      {checks === 'failing' || checks === 'passing' || checks === 'pending' ? (
-        <span className="linked-pr-mark__checks" />
-      ) : null}
+      {checks ? <span className="linked-pr-mark__checks" /> : null}
       {extra > 0 ? (
         <span className="linked-pr-mark__extra">+{extra}</span>
       ) : null}

@@ -237,18 +237,15 @@ describe('frozen stable client-build provenance', () => {
       linux,
       'Verify every Linux package carries the exact preflight provenance bytes',
     );
-    expect(linuxVerify.run).toContain('dpkg-deb --fsys-tarfile');
-    expect(linuxVerify.run).toContain('rpm2cpio');
-    expect(linuxVerify.run).toContain('--appimage-extract');
-    expect(
-      linuxVerify.run.match(/release-client-build-provenance\.mjs verify/g),
-    ).toHaveLength(3);
-    const linuxDependencies = linux.steps?.find(
-      (step) =>
-        typeof step.run === 'string' &&
-        step.run.includes('sudo apt-get install -y'),
+    expect(linuxVerify.run).toContain(
+      `bash scripts/verify-linux-packages.sh stable '${githubExpression('needs.preflight.outputs.sha')}'`,
     );
-    expect(linuxDependencies?.run).toContain('rpm2cpio cpio');
+    expect(linuxVerify.run).toContain(
+      'release-client-build-provenance/station-client-build.json',
+    );
+    expect(linuxVerify.run).toContain(
+      '"$bundle"/deb/*.deb "$bundle"/rpm/*.rpm "$bundle"/appimage/*.AppImage',
+    );
 
     const androidJob = workflowJob(release, 'android');
     // apkanalyzer fails on a bundle (#2473); the AAB goes through a
@@ -1592,12 +1589,17 @@ describe('native release workflow topology', () => {
 
   it('ships native Linux packages alongside the AppImage in both release paths', () => {
     const job = workflowJob(nativeCohort, 'stage-linux');
-    const build = namedStep(job, 'Build the exact reserved Linux version');
+    const verify = namedStep(job, 'Verify and stage Linux packages');
+    expectStepOrder(job, [
+      'Build the exact reserved Linux version',
+      'Verify and stage Linux packages',
+    ]);
+    expect(verify.env ?? {}).not.toHaveProperty('TAURI_SIGNING_PRIVATE_KEY');
     for (const ext of ['rpm', 'deb', 'AppImage']) {
       expect(release).toContain(
         `release-assets/station-\${RELEASE_TAG}-linux-x86_64.${ext}"`,
       );
-      expect(build.run).toContain(`"$base.${ext}"`);
+      expect(verify.run).toContain(`"$base.${ext}"`);
       expect(
         readFileSync(
           resolve(root, '.github/workflows/nightly-native-cohort.yml'),
@@ -1607,12 +1609,37 @@ describe('native release workflow topology', () => {
         `linux=station-nightly-desktop-linux-x86_64.${ext}=cohort/cohort-linux/`,
       );
     }
-    expect(build.run).toContain('--appimage-extract');
-    expect(build.run).toContain(
-      'verify --source-sha "$GITHUB_SHA" --expected "$RUNNER_TEMP/linux-build.json" --actual "$manifest"',
+    expect(verify.run).toContain(
+      'bash scripts/verify-linux-packages.sh nightly "$GITHUB_SHA" "$RUNNER_TEMP/linux-build.json"',
     );
-    expect(build.run).toContain('"$base.AppImage.sig"');
+    expect(verify.run).toContain('"$base.deb" "$base.rpm" "$base.AppImage"');
+    expect(verify.run).toContain('"$base.AppImage.sig"');
   });
+
+  it('installs the RPM digest and extraction tools for both Linux producers', () => {
+    for (const job of [
+      workflowJob(nativeCohort, 'stage-linux'),
+      workflowJob(release, 'desktop-linux'),
+    ]) {
+      const install = job.steps?.find((step) =>
+        step.run?.includes('sudo apt-get install -y'),
+      );
+      expect(install?.run).toContain('rpm libarchive-tools');
+    }
+    const verifier = readFileSync(
+      resolve(root, 'scripts/verify-linux-packages.sh'),
+      'utf8',
+    );
+    expect(verifier).toMatch(
+      /rpm --checksig "\$package"\s+bsdtar -xf "\$package" -C "\$root"/,
+    );
+    expect(verifier).not.toMatch(/^\s*rpm2cpio\b/m);
+    expect(verifier).toContain('release-client-build-provenance.mjs verify');
+    expect(verifier).toContain(
+      '--source-sha "$sha" --expected "$expected" --actual "$manifest"',
+    );
+  });
+
   it('keeps updater mode aligned with the archive assets staged for every desktop', () => {
     const effectiveReleaseConfig = createNativeReleaseConfig({
       tag: 'v0.1.0',

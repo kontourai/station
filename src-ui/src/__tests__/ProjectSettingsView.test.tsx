@@ -502,7 +502,7 @@ function renderProjectSettings(section?: string, readWorktrees = false) {
     window.history.replaceState(
       {},
       '',
-      `/projects/demo/settings?section=${section}`,
+      `/projects/demo/edit?section=${section}`,
     );
   const client = new QueryClient({
     defaultOptions: { queries: { ...stationQueryDefaults(), retry: false } },
@@ -559,7 +559,7 @@ beforeEach(() => {
 
 describe('ProjectSettingsView (#250 shell port)', () => {
   beforeEach(() => {
-    window.history.replaceState({}, '', '/projects/demo/settings');
+    window.history.replaceState({}, '', '/projects/demo/edit');
     sdkMocks.project = projectFixture;
     sdkMocks.repository = true;
     sdkMocks.isLoading = false;
@@ -874,11 +874,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
   // model it persisted resolved to nothing.
   describe('AI model section', () => {
     beforeEach(() =>
-      window.history.replaceState(
-        {},
-        '',
-        '/projects/demo/settings?section=model',
-      ),
+      window.history.replaceState({}, '', '/projects/demo/edit?section=model'),
     );
     test('disables the model field until a provider is chosen', () => {
       renderProjectSettings();
@@ -1316,7 +1312,7 @@ describe('ProjectSettingsView (#250 shell port)', () => {
       window.history.replaceState(
         {},
         '',
-        '/projects/demo/settings?section=new-chat',
+        '/projects/demo/edit?section=new-chat',
       ),
     );
     const history: ProjectChatDefaultsView = {
@@ -1894,7 +1890,7 @@ describe('ProjectSettingsView: changing the icon after creation', () => {
     window.history.replaceState(
       {},
       '',
-      '/projects/demo/settings?section=basic-info',
+      '/projects/demo/edit?section=basic-info',
     );
     sdkMocks.project = projectFixture;
     sdkMocks.isLoading = false;

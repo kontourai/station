@@ -8,6 +8,7 @@ import {
   coldLaunchBookSnapshot,
   coldLaunchFirstSnapshot,
   flatSnapshot,
+  laptopSnapshot,
 } from '../platform/fold/__tests__/nativeFoldFixtures';
 import { completeNativeCapabilityReport } from '../platform/native/__tests__/completeNativeCapabilityReportFixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
@@ -272,6 +273,12 @@ createRoot(document.getElementById('root')).render(
 `;
 
 test.each([
+  // Safari on the cover, in each multitasking window and on the inner display.
+  { width: 382, height: 580, touch: true, sideBySide: false },
+  { width: 594, height: 368, touch: true, sideBySide: false },
+  { width: 385, height: 571, touch: true, sideBySide: false },
+  { width: 669, height: 867, touch: true, sideBySide: true },
+  { width: 951, height: 585, touch: true, sideBySide: true },
   // A foldable open flat in portrait: a phone shell with room for both panes.
   { width: 669, height: 951, touch: true, sideBySide: true },
   // Narrower than 641px the split's own container rule shows list OR detail
@@ -323,13 +330,14 @@ test.each([
 );
 
 const SHELL = `
+import './src-ui/src/components/control-surfaces.css';
 import React from 'react';
 import {createRoot} from 'react-dom/client';
 document.head.insertAdjacentHTML('beforeend', '<meta name="viewport" content="width=device-width, initial-scale=1">');
 createRoot(document.getElementById('root')).render(
   <div className="app__main" style={{height:'100vh'}}>
-    <header className="app-toolbar"><button type="button" className="tap-target" style={{minHeight:44, minWidth:44}}>Menu</button></header>
-    <main className="main-content"><div className="content-view"><p data-probe="heading">What would you like to do? A long first line of the page.</p></div></main>
+    <header className="app-toolbar"><button type="button" className="app-toolbar__icon-btn">Menu</button></header>
+    <main className="main-content"><div className="content-view"><input type="search" aria-label="Search" /><p data-probe="heading">What would you like to do? A long first line of the page.</p></div></main>
   </div>);
 `;
 
@@ -356,6 +364,7 @@ test('the route outlet stays inside a side safe area (a cover display’s vertic
 });
 
 test.each([
+  { width: 951, height: 585, compact: false },
   // Tent posture's cover display, and a phone held sideways: compact chrome.
   { width: 678, height: 466, compact: true },
   // The same device upright keeps the roomier bar.
@@ -379,6 +388,11 @@ test.each([
           .getBoundingClientRect().height,
       }));
       expect(control).toBeGreaterThanOrEqual(44);
+      expect(
+        await page
+          .getByRole('searchbox')
+          .evaluate((field) => parseFloat(getComputedStyle(field).fontSize)),
+      ).toBeGreaterThanOrEqual(16);
       if (compact) expect(bar).toBeLessThanOrEqual(45);
       else expect(bar).toBeGreaterThan(45);
       expect(errors).toEqual([]);
@@ -479,3 +493,135 @@ test('a cold launch into Book reaches the split when the first reply is empty an
     await browser.close();
   }
 });
+
+const OVERLAYS = `
+import 'fold-test-shell';
+import React, {useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import {installFoldGeometry} from './src-ui/src/platform/fold/foldSources';
+import {ActionOverflowMenu} from './src-ui/src/components/ActionOverflowMenu';
+import {ResponsiveDialogSurface} from './src-ui/src/components/ResponsiveDialogSurface';
+installFoldGeometry();
+function Actions(){
+  const [open, setOpen] = useState(false);
+  return <div style={{position:'fixed',left:510,top:100}}>
+    <ActionOverflowMenu label="Actions" actions={[
+      {key:'review',label:'Review changes',onSelect:()=>setOpen(true)},
+      {key:'copy',label:'Copy link',onSelect:()=>{}},
+    ]}/>
+    {open && <ResponsiveDialogSurface ariaLabel="Review" layer="dialog"
+      overlayClassName="modal-overlay" panelStyle={{width:600}}
+      onClose={()=>setOpen(false)}><button>Continue</button></ResponsiveDialogSurface>}
+  </div>
+}
+createRoot(document.getElementById('root')).render(<Actions/>);
+`;
+
+test('a Book menu stays on the trigger side and its dialog keeps a full scrim', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(
+    OVERLAYS,
+    [testShell(NATIVE_SETUP)],
+    { viewport: { width: 951, height: 669 }, hasTouch: true },
+  );
+  try {
+    await page.addStyleTag({ content: CSS });
+    await page.waitForSelector('html[data-fold-posture="folded"]');
+    await page.getByRole('button', { name: 'Actions' }).click();
+    const menu = page.getByRole('menu');
+    await menu.waitFor();
+    expect((await menu.boundingBox())!.x).toBeGreaterThanOrEqual(495);
+    await page.getByRole('menuitem', { name: 'Review changes' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Review' });
+    await dialog.waitFor();
+    await settle(page);
+    const box = (await dialog.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(495);
+    expect(box.x + box.width).toBeLessThanOrEqual(951);
+    expect((await page.locator('.modal-overlay').boundingBox())!.width).toBe(
+      951,
+    );
+    await page.setViewportSize({ width: 669, height: 951 });
+    await page.evaluate((laptop) => {
+      Reflect.set(window, '__foldState', laptop);
+      Reflect.get(window, '__foldNudge')();
+    }, laptopSnapshot);
+    await page.waitForSelector('.modal-overlay[data-fold-split="horizontal"]');
+    await settle(page);
+    expect(
+      await dialog.evaluate((el) => el.getBoundingClientRect().bottom),
+    ).toBeLessThanOrEqual(456);
+    await page.mouse.click(100, 600);
+    await dialog.waitFor({ state: 'detached' });
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+const PARTIAL_DOCK = `
+import React from 'react';
+import {createRoot} from 'react-dom/client';
+import './src-ui/src/components/chat-dock/DockShell.css';
+createRoot(document.getElementById('root')).render(
+  <div className="app" data-chat-workspace="">
+    <div className="app__main">
+      <header className="app-toolbar">Toolbar</header>
+      <main className="main-content">Route</main>
+      <section id="chat-dock" className="chat-dock chat-dock--bottom" data-region="bottom">Chat</section>
+    </div>
+  </div>
+);
+`;
+
+test.each([
+  { axis: 'vertical', width: 700, start: 330, end: 330 },
+  { axis: 'horizontal', width: 830, start: 456, end: 455 },
+  { axis: 'horizontal', width: 669, start: 456, end: 455 },
+])(
+  'the partial $axis dock follows the keyboard once at $width px',
+  async ({ axis, width, start, end }) => {
+    const { browser, page, errors } = await scrollBrowserFixture(
+      PARTIAL_DOCK,
+      [],
+      { viewport: { width, height: 951 }, hasTouch: true, isMobile: true },
+    );
+    try {
+      await page.addStyleTag({ content: CSS });
+      const main = page.locator('.app__main');
+      await main.evaluate(
+        (el, { axis, start, end }) => {
+          el.setAttribute('data-workspace-split', axis);
+          el.setAttribute(
+            'style',
+            `height:951px;--fold-split-start:${start}px;--fold-split-gap:40px;--fold-split-end:${end}px;--region-bottom-size:300px`,
+          );
+        },
+        { axis, start, end },
+      );
+      const dock = page.locator('#chat-dock');
+      for (const inset of [0, 311, 0]) {
+        await main.evaluate((el, inset) => {
+          const style = (el as HTMLElement).style;
+          style.setProperty('--visual-viewport-bottom-inset', `${inset}px`);
+          style.setProperty('--chat-visual-viewport-bottom', `${inset}px`);
+          style.setProperty(
+            '--chat-visual-viewport-height',
+            `${951 - inset}px`,
+          );
+        }, inset);
+        await settle(page);
+        await dock.evaluate((el) =>
+          Promise.all(el.getAnimations().map((a) => a.finished)),
+        );
+        const rect = (await dock.boundingBox())!;
+        expect(rect.y + rect.height).toBeCloseTo(951 - inset, 0);
+        expect(rect.y).toBeGreaterThan(0);
+        if (axis === 'horizontal' && !inset) expect(rect.y).toBeCloseTo(496, 0);
+        if (axis === 'vertical') expect(rect.x).toBeCloseTo(370, 0);
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);
