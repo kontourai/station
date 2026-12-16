@@ -36,6 +36,23 @@
   padding-block: 0;
 }
 
+.global-find .command-palette__option:has(.global-find__match) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 0;
+  padding-block: var(--k-space-1);
+}
+
+.global-find__match {
+  grid-column: 1 / -1;
+}
+
+.global-find__match + .command-palette__option-label {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.global-find__match,
 .global-find .command-palette__option-label {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -79,6 +96,12 @@
 
 .global-find__filters button {
   min-height: 44px;
+  min-width: 44px;
+}
+
+.global-find__overlay[data-sheet] .global-find__filters button {
+  flex: 1 0 auto;
+  padding-inline: var(--k-space-1);
 }
 
 .workspace-search .command-palette__option {

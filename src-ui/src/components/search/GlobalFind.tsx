@@ -77,6 +77,7 @@ interface Row {
   kind?: string;
   exactId?: string;
   workMatch?: boolean;
+  messageExcerpt?: string;
   secondary?: boolean;
   disabled?: boolean;
   /** Linked pull requests preview: the chat's linked pull request mark. */
@@ -93,6 +94,51 @@ function highlight(text: string, query: string) {
   return text
     .split(pattern)
     .map((part, index) => (index % 2 ? <mark key={index}>{part}</mark> : part));
+}
+
+function resultLabel(row: Row, needle: string, showGroup: boolean) {
+  if (row.messageExcerpt) {
+    return (
+      <>
+        <span className="global-find__match">
+          {highlight(row.messageExcerpt, needle)}
+        </span>
+        <span className="command-palette__option-label">
+          {row.group}
+          {!row.messageExcerpt.startsWith(row.title) && ` · ${row.title}`}
+        </span>
+      </>
+    );
+  }
+  return (
+    <span className="command-palette__option-label">
+      {highlight(row.title, needle)}
+      {showGroup && (
+        <small className="global-find__context"> {row.group}</small>
+      )}
+      {row.pullRequest && (
+        <small
+          className="global-find__context"
+          title={linkedPullRequestDescription(row.pullRequest.link)}
+        >
+          {' '}
+          <LinkedPullRequestMark
+            link={row.pullRequest.link}
+            extra={row.pullRequest.extra}
+          />
+          <span className="sr-only">
+            {linkedPullRequestDescription(row.pullRequest.link)}
+          </span>
+        </small>
+      )}
+      {row.detail && (
+        <small className="global-find__context">
+          {' '}
+          {highlight(row.detail, needle)}
+        </small>
+      )}
+    </span>
+  );
 }
 
 export function GlobalFind({
@@ -330,7 +376,9 @@ export function GlobalFind({
       exactId:
         row.openIntent.kind === 'task' ? row.openIntent.taskId : undefined,
       title: row.title,
-      detail: row.snippet,
+      ...(row.kind === 'message'
+        ? { messageExcerpt: row.snippet }
+        : { detail: row.snippet }),
       group: [
         row.kind === 'message' ? 'Message' : 'Task',
         row.scope?.projectId && projectName(row.scope.projectId),
@@ -699,38 +747,11 @@ export function GlobalFind({
                     aria-disabled={row.disabled || opening || undefined}
                     onClick={() => open(row)}
                   >
-                    <span className="command-palette__option-label">
-                      {highlight(row.title, needle)}
-                      {!guided && !prefixed && row.id !== ask?.id && (
-                        <small className="global-find__context">
-                          {' '}
-                          {row.group}
-                        </small>
-                      )}
-                      {row.pullRequest && (
-                        <small
-                          className="global-find__context"
-                          title={linkedPullRequestDescription(
-                            row.pullRequest.link,
-                          )}
-                        >
-                          {' '}
-                          <LinkedPullRequestMark
-                            link={row.pullRequest.link}
-                            extra={row.pullRequest.extra}
-                          />
-                          <span className="sr-only">
-                            {linkedPullRequestDescription(row.pullRequest.link)}
-                          </span>
-                        </small>
-                      )}
-                      {row.detail && (
-                        <small className="global-find__context">
-                          {' '}
-                          {highlight(row.detail, needle)}
-                        </small>
-                      )}
-                    </span>
+                    {resultLabel(
+                      row,
+                      needle,
+                      !guided && !prefixed && row.id !== ask?.id,
+                    )}
                     {row.shortcut && shell.keyboardLegend ? (
                       <kbd className="command-palette__key">{row.shortcut}</kbd>
                     ) : (guided ? row.kind : (row.action ?? row.kind)) ? (
