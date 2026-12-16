@@ -650,11 +650,13 @@ and need registry access; a local catalog does not promise a network-free build.
 
 Releases using the default catalog also show **Kontour AI** in
 **Apps → Discover**. This separate source is a [local copy](../../examples/registry/kontour.json)
-of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/d54812faad2c6f4894dd3f3db31ab726d40463e9/distributions/kontour-default/manifest.json).
-Browsing the listings works offline. Installing downloads the selected Git
-tag and may need npm access. Review the preview and grant only the permissions
-you want. The source has no bundled trust exemption. Managed registry limits
-still apply. Disable the source under **Manage sources** to hide its listings.
+of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/6de97c01e7bee83947eb1f0cd6f54dfc10021ae1/distributions/kontour-default/manifest.json).
+Browsing works offline. Desktop and portable server releases include the
+Project Board package for offline installation. Other listings and source
+checkouts use Git tags and may need npm access. Review each installation
+and grant only the permissions you want. The source has no bundled trust
+exemption. Managed registry limits still apply.
+Disable the source under **Manage sources** to hide its listings.
 A configured `registryUrl` replaces both default catalogs.
 
 - [Meeting Notes](https://github.com/kontourai/station-plugins/tree/main/plugins/meeting-notes)
@@ -675,8 +677,18 @@ A configured `registryUrl` replaces both default catalogs.
 - [Knowledge Library](https://github.com/kontourai/station-plugins/tree/main/plugins/knowledge-library)
   adds a read-only Project layout. Filter records in a registered Knowledge
   root and follow links to their sources and the records that cite them.
+- [Project Board](https://github.com/kontourai/station-plugins/tree/main/plugins/project-board)
+  shows Builder tasks in a read-only Project layout. After installation, add
+  it to a Project. Choose a stage or **Needs attention** to find blocked work.
+  The original Board and its saved placements stay available.
 - [Drops](https://github.com/kontourai/drops) helps prepare for timed product
   releases. Checkout stays manual.
+
+To build your own Project view, copy the
+[Project Snapshot starter](https://github.com/kontourai/station-plugins/tree/main/templates/plugin-starter).
+It reads the current Project and its tasks using published SDK hooks.
+[Project Board](https://github.com/kontourai/station-plugins/tree/main/plugins/project-board/src)
+adds stage grouping, filtering and responsive styles in the plugin.
 
 A plugin listing can include a [publisher walkthrough](https://github.com/kontourai/station-plugins/blob/d54812faad2c6f4894dd3f3db31ab726d40463e9/docs/listings.md).
 Choose **How it works** to see the steps and setup without fetching the

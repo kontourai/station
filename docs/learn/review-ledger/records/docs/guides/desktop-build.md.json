@@ -284,7 +284,11 @@
 
     "src-ui/src/components/first-run/DesktopSetupAction.tsx",
 
-    "src-ui/src/__tests__/settings-catalog-completeness.test.tsx"
+    "src-ui/src/__tests__/settings-catalog-completeness.test.tsx",
+
+    "scripts/desktop-host/activation.ts",
+
+    "packages/shared/src/station-home-restore-record.ts"
   ],
 
   "checks": [
