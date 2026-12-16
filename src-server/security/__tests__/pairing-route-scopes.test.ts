@@ -1245,6 +1245,16 @@ describe('pairing-route-scopes: table-driven lookups', () => {
       '/api/tasks/task-1/room/agent-requests/shared/operationId',
       'orchestration:operate',
     ],
+    [
+      'GET',
+      '/api/tasks/task-1/room/agent-decisions/shared',
+      'orchestration:operate',
+    ],
+    [
+      'POST',
+      '/api/tasks/task-1/room/agent-decisions/shared',
+      'orchestration:operate',
+    ],
     ['POST', '/api/tasks/task-1/room/messages', 'orchestration:operate'],
     ['POST', '/api/tasks/task-1/room/live', 'orchestration:operate'],
     ['POST', '/api/tasks/task-1/room/edit-plan', 'orchestration:operate'],

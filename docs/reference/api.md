@@ -1414,7 +1414,7 @@ effects and delivery. Membership changes wake subscribed streams; an invalid
 captured admission closes the stream, and the 15-second idle recheck remains.
 
 Account-bound Devices cannot settle `/room/batches` or reach attachments,
-memory, review or personal agent requests. Discovery omits document writing.
+memory, personal review or personal agent requests. Discovery omits document writing.
 [Shared Task agent requests](#shared-task-agent-requests) use a separate
 preview, publication check and execute permission. General member history
 and live history updates exclude these answers. The default-off
@@ -2040,6 +2040,15 @@ also return 404. A failed response cannot establish a command's outcome.
 | DELETE | `/agent-requests/shared/:operationId` | Send the matching `SharedWithdrawalCommand` as JSON. Only a waiting request can be withdrawn. |
 | GET | `/agent-results/shared` | Published answer references, Agent, model and requester IDs. |
 | GET | `/agent-results/:sessionId/:turnId` | Add `sequence`, `proposalDigest` and `contentDigest` from that reference to read the exact Markdown answer. |
+| GET | `/agent-decisions/shared` | With Task review enabled, return `canApprove` and the accepted references, approvers and timestamps for this share. |
+| POST | `/agent-decisions/shared` | Send only `expectedActorId` and the exact published `reference`. Requires Project approve permission as well as execute. |
+
+A decision accepts one answer per shared conversation. The host verifies the
+published bytes and rejects an older answer or an unsettled successor.
+An identical retry while that answer is current returns the original receipt.
+A conflicting decision, lost permission or disabled review returns 404.
+Read the decisions again after a lost acknowledgement. Acceptance starts no
+run, grants no tool permission and leaves Task status unchanged.
 
 A POST can return `not-sent` for a new request when the selected context
 no longer matches (`context`) or the request exceeds the journal limits
