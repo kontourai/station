@@ -446,4 +446,102 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
     expect(accepted.status).toBe(200);
     await accepted.text();
   });
+
+  test('the picture read follows both live choices, keeps notes while off and keeps each saved choice across a restart', async () => {
+    const hidden = new Set<string>();
+    const orchestration = {
+      canUserReadSession: (id: string) => !hidden.has(id),
+      canUserReadConversation: (id: string) => !hidden.has(id),
+    };
+    const first = await setup({ orchestration });
+    const notes = first.store.coordinatorStore();
+    for (const conversationId of ['work-a', 'work-b'])
+      expect(
+        notes.setPictureItem({
+          userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+          conversationId,
+          status: 'waiting',
+          summary: `Note for ${conversationId}`,
+          now: Date.now(),
+        }).outcome,
+      ).toBe('saved');
+    const readPicture = async (base: string) => {
+      const response = await fetch(
+        `${base}/api/orchestration/coordinator/picture`,
+        { headers: { authorization: `Bearer ${OPERATOR_CREDENTIAL}` } },
+      );
+      return { status: response.status, body: await response.json() };
+    };
+    const refusedBy = (previewId: string) => ({
+      status: 404,
+      body: expect.objectContaining({
+        code: 'feature_preview_disabled',
+        previewId,
+      }),
+    });
+    const shown = (...ids: string[]) => ({
+      status: 200,
+      body: {
+        success: true,
+        data: {
+          items: expect.arrayContaining(
+            ids.map((conversationId) =>
+              expect.objectContaining({ conversationId }),
+            ),
+          ),
+        },
+      },
+    });
+    const combinations = [
+      {
+        session: false,
+        picture: false,
+        expected: refusedBy('coordinator-session'),
+      },
+      {
+        session: false,
+        picture: true,
+        expected: refusedBy('coordinator-session'),
+      },
+      {
+        session: true,
+        picture: false,
+        expected: refusedBy('coordinator-picture'),
+      },
+      { session: true, picture: true, expected: shown('work-a', 'work-b') },
+    ];
+    for (const { session, picture, expected } of combinations) {
+      await first.registry.setEnabled('coordinator-session', session);
+      await first.registry.setEnabled('coordinator-picture', picture);
+      expect(await readPicture(first.base), `${session}/${picture}`).toEqual(
+        expected,
+      );
+      // Off keeps the notes; nothing is cleared by a refused read.
+      expect(notes.pictureItems(LOCAL_OPERATOR_PRINCIPAL_ID)).toHaveLength(2);
+    }
+    // Losing access to a source hides its note without deleting it.
+    hidden.add('work-b');
+    const narrowed = await readPicture(first.base);
+    expect(
+      narrowed.body.data.items.map(
+        (item: { conversationId: string }) => item.conversationId,
+      ),
+    ).toEqual(['work-a']);
+    expect(notes.pictureItems(LOCAL_OPERATOR_PRINCIPAL_ID)).toHaveLength(2);
+    hidden.delete('work-b');
+
+    // A saved "picture off" with Coordinator chat on survives a restart.
+    await first.registry.setEnabled('coordinator-picture', false);
+    await first.closeServer?.();
+    const second = await setup({
+      reuse: { homeDir: first.homeDir, store: first.store },
+      orchestration,
+    });
+    expect(await readPicture(second.base)).toEqual(
+      refusedBy('coordinator-picture'),
+    );
+    // Turning it back on restores the same notes.
+    await second.registry.setEnabled('coordinator-picture', true);
+    expect(await readPicture(second.base)).toEqual(shown('work-a', 'work-b'));
+  });
 });
