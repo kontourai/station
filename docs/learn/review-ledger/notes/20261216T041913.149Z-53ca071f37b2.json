@@ -1,0 +1,43 @@
+{
+  "revision": "b04f3b295ec7b97035067e48e13f8fa9e61af524",
+
+  "notes": [
+    {"path":"docs/guides/visual-assistance.md","note":"Verified the Browser chip and Device control line offer handoff while a conversation stays open. Taking control returns input to the person without ending sharing.","inputs":["docs/guides/visual-assistance.md","src-ui/src/components/visual-assistance/LiveConversation.css","src-ui/src/live-surface/LiveSurfaceCanvas.tsx","tests/helpers/live-conversation.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Verified the live Device toolbar shows one action for the current lease, with the existing palette command and immersive controls unchanged.","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/live-surface/LiveSurfaceCanvas.css","src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"Handoff beside the live Device status uses the existing lease and does not change recorded action replay.","inputs":["docs/guides/mobile-device-workspace.md"]},
+
+    {"path":"docs/README.md","note":"Checked the preview-only handoff routes through releaseControl on a writable surface. Browser retains its host controls and dialog checks. Transport, input mapping, keyboard shortcuts, and ownership rules are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked the preview-only handoff routes through releaseControl on a writable surface. Browser retains its host controls and dialog checks. Transport, input mapping, keyboard shortcuts, and ownership rules are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the preview-only handoff routes through releaseControl on a writable surface. Browser retains its host controls and dialog checks. Transport, input mapping, keyboard shortcuts, and ownership rules are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked the preview-only handoff routes through releaseControl on a writable surface. Browser retains its host controls and dialog checks. Transport, input mapping, keyboard shortcuts, and ownership rules are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the preview-only handoff routes through releaseControl on a writable surface. Browser retains its host controls and dialog checks. Transport, input mapping, keyboard shortcuts, and ownership rules are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked the preview-only handoff routes through releaseControl on a writable surface. Browser retains its host controls and dialog checks. Transport, input mapping, keyboard shortcuts, and ownership rules are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked the preview-only handoff routes through releaseControl on a writable surface. Browser retains its host controls and dialog checks. Transport, input mapping, keyboard shortcuts, and ownership rules are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked the preview-only handoff routes through releaseControl on a writable surface. Browser retains its host controls and dialog checks. Transport, input mapping, keyboard shortcuts, and ownership rules are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the preview-only handoff routes through releaseControl on a writable surface. Browser retains its host controls and dialog checks. Transport, input mapping, keyboard shortcuts, and ownership rules are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the preview-only handoff routes through releaseControl on a writable surface. Browser retains its host controls and dialog checks. Transport, input mapping, keyboard shortcuts, and ownership rules are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the preview-only handoff routes through releaseControl on a writable surface. Browser retains its host controls and dialog checks. Transport, input mapping, keyboard shortcuts, and ownership rules are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked the preview-only handoff routes through releaseControl on a writable surface. Browser retains its host controls and dialog checks. Transport, input mapping, keyboard shortcuts, and ownership rules are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"The controlled stream exercises handoff and take-back from the visible Browser and Device controls. It uses fixture lease responses and does not establish live agent control of a physical device.","inputs":["tests/helpers/live-conversation.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the preview toolbar in compact and standard layouts. Its control and the two conversation rows share an inset. The frame and marker stay in the same zoom layer.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.css"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the preview toolbar in compact and standard layouts. Its control and the two conversation rows share an inset. The frame and marker stay in the same zoom layer.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.css"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Inspected a wide, shallow Device drawer in WebKit. The picture sits beside the actions there, keeping the controls and input visible. Phone and tall desktop layouts retain the stacked controls.","inputs":["src-ui/src/components/visual-assistance/LiveConversation.css"]}
+  ]
+}
