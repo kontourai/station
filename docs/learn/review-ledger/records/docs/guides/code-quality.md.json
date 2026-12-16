@@ -132,7 +132,9 @@
 
     "scripts/__tests__/implementation-check.test.ts",
 
-    "scripts/__tests__/agent-hook-doctor.test.ts"
+    "scripts/__tests__/agent-hook-doctor.test.ts",
+
+    "scripts/__tests__/run-repo-scan-suites.test.ts"
   ],
 
   "checks": [
