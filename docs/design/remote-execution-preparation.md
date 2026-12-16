@@ -149,12 +149,14 @@ about what is offered.
 The order below is the slice 1 path in `delegateTask`. Every refusal happens
 before a session exists or a provider is invoked.
 
-1. **Route seam.** A prepared intent without an `attemptId` refuses
-   (`execution_preparation_attempt_required`): preparation is a phase of an
-   attempt (decision 1).
+1. **Route seam.** The executing receiver requires an `attemptId` for every
+   prepared intent (`execution_preparation_attempt_required`). A verified
+   caller sending to a paired Station can let the coordinator reserve and
+   attach that ID with the Remote delegation recovery preview enabled.
 2. **Sender gate** (when this Station forwards to a peer). The peer's
    handshake must advertise `portableExecutionOffers`,
-   `delegationAttemptClaims` and `executionPreparation`. An older receiver
+   `delegationAttemptClaims` and `executionPreparation`. Preview-managed
+   attempts also require `delegationAttemptSettlement`. An older receiver
    refuses at the sender (`execution_preparation_unsupported`) without a
    wire round-trip; if the gate were skipped, the older receiver's schema
    would still refuse the unknown variant.
@@ -199,8 +201,12 @@ before a session exists or a provider is invoked.
 
 A refused claim records its refusal code and drops any bound preparation
 receipt, because a refused attempt never ran. The attempt lookup reports the
-code, so a caller that lost the reply learns why the attempt refused. Two
-refusals are never on a claim: `execution_preparation_attempt_required`
+code, so a caller that lost the reply learns why the attempt refused. For
+an accepted prepared claim the lookup includes the admitted resource ID, Git
+commit and timestamp from the bound check. The coordinator retains the evidence
+only when the resource, version scheme and commit match its recorded request.
+The Task Overview shows an unverified revision when that evidence is absent.
+Two refusals are never on a claim: `execution_preparation_attempt_required`
 (there is no attempt) and a sender's `execution_preparation_unsupported`
 (nothing was sent). Continuation turns on an already-running prepared task
 are not re-verified.
@@ -263,6 +269,36 @@ detached checkout at the exact commit that no other session shares.
   checkout needs an execution admission that is not directory-shaped. Refused
   by name until then.
 - **Setup scripts and dependency installation.** Not preparation effects.
+
+## Review a published commit on a paired Station
+
+To reproduce the paired path with Muse on `PATH`, run
+`npm run test:e2e:smoke-live -- --spec=tests/portable-receiver-live-proof.spec.ts`.
+The suite starts two isolated Stations and uses Muse's keyless echo provider.
+
+1. A publishes one branch in a local Git bundle. B clones it before A
+   delegates. The fixture uses a single root commit. In general a bundled
+   branch includes reachable history, so inspect what you publish. Station
+   sends no checkout and A's later private commit stays on A.
+2. B attaches the same portable Project identity, offers the resource and
+   approves a delegation pairing. A saves the peer credential and requests
+   B's Agent with a prompt, resource ID, exact commit and attempt ID.
+   B checks its checkout at admission. The preparation receipt omits paths,
+   but the full handle includes B's working directory.
+3. A reads the Agent's reply through the [Agent SDK](../reference/sdk.md#agent-development-entry).
+   The test matches the initial turn to B's accepted claim and checked
+   revision. Reusing the attempt for a replacement commit conflicts.
+   Revoking the peer Device blocks further claim reads. It cannot retract
+   Git objects or replies already received.
+
+This exercises a paired execution grant. It has no single-revision invitation
+or review expiry. The test controls both operators and echo repeats the prompt.
+It establishes neither independent Agent selection and funding nor findings,
+citations or uncertainty from a reviewer. The reply belongs to the delegated
+conversation. [Human feedback on a Task output](../reference/api.md#review-an-immutable-task-output)
+is a separate action. There is no automatic return for acceptance on the
+source Task. For a GitHub review, [review the pull request](../user/pull-request-guides.md)
+under the forge account's permissions. Pairing grants no GitHub authority.
 
 ## Evidence limits
 

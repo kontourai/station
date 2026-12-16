@@ -40,6 +40,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { subscribeCenterChatPageRequests } from '../../app-shell/chat-placement';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
@@ -51,6 +52,7 @@ import {
 } from '../../contexts/KeyboardShortcutsContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useShowSurface } from '../../contexts/useShowSurface';
+import { useFoldSplit } from '../../hooks/useFoldSplit';
 import { useDockSlotDevice, useIsMobile } from '../../hooks/useIsMobile';
 import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import { useLayoutSessionPanels } from '../../hooks/useLayoutSessionPanels';
@@ -944,6 +946,9 @@ export function CodingWorkbench({
   // height, each clamped so Chat keeps its floor. A drag holds a draft and
   // commits once on release; the keyboard commits each step.
   const pagesRef = useRef<HTMLDivElement>(null);
+  const { enabled: chatWorkspace, bookPanels } = useChatWorkspacePreview();
+  const pagesFold = useFoldSplit(pagesRef);
+  const snapSide = bookPanels && pagesFold?.axis === 'vertical';
   const [room, setRoom] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
     if (!wide) return;
@@ -1034,7 +1039,7 @@ export function CodingWorkbench({
   /** The inbox's width when the layout folded it, for judging the unfold (0: unmeasured, the rule applies). */
   const foldedInboxWidth = useRef(0);
   useEffect(() => {
-    if (!wide) return;
+    if (!wide || bookPanels) return;
     if (!sideOpen) {
       // A tool the session remembers is about to be restored (the arrival
       // effect writes the URL a commit later): its fold stands, rather
@@ -1083,6 +1088,7 @@ export function CodingWorkbench({
       updatePanels({ inbox: null });
     }
   }, [
+    bookPanels,
     committedSideWidth,
     foldRoomWidth,
     holds,
@@ -1137,7 +1143,8 @@ export function CodingWorkbench({
   // pointers past the fold only — a coarse pointer has no hover to widen it.
   const [inboxNeedsYou, setInboxNeedsYou] = useState(0);
   const coarsePointer = useDockSlotDevice().coarsePointer;
-  const inboxEdge = wide && centerChat && !inboxOpen && !coarsePointer;
+  const inboxEdge =
+    !chatWorkspace && wide && centerChat && !inboxOpen && !coarsePointer;
   const inboxEdgeName = inboxToggleLabel(false, inboxNeedsYou);
   const chatBar = centerChat && page === 'chat';
   const mobileChatPage = isMobile && centerChat && page === 'chat';
@@ -1300,6 +1307,7 @@ export function CodingWorkbench({
     <div
       ref={rootRef}
       className="coding-workbench"
+      data-fold-aware={(bookPanels && wide) || undefined}
       data-mobile={isMobile || undefined}
       data-mode={wide ? 'panels' : 'stack'}
       style={
@@ -1356,19 +1364,23 @@ export function CodingWorkbench({
             </nav>
           ) : (
             <nav
-              className="coding-workbench__nav"
+              className={
+                bookPanels && chatBar ? 'sr-only' : 'coding-workbench__nav'
+              }
               aria-label={`${stackName} navigation`}
             >
               <ol className="coding-workbench__crumbs" aria-label="Breadcrumb">
-                <li className="coding-workbench__crumb">
-                  <button
-                    type="button"
-                    className="coding-workbench__crumb-link"
-                    onClick={openInbox}
-                  >
-                    Chats
-                  </button>
-                </li>
+                {!chatWorkspace && (
+                  <li className="coding-workbench__crumb">
+                    <button
+                      type="button"
+                      className="coding-workbench__crumb-link"
+                      onClick={openInbox}
+                    >
+                      Chats
+                    </button>
+                  </li>
+                )}
                 {(!isMobile || page === 'drill-in') && (
                   <li className="coding-workbench__crumb">
                     {page === 'drill-in' ? (
@@ -1461,6 +1473,7 @@ export function CodingWorkbench({
         ) : null}
         <div
           ref={pagesRef}
+          data-book={snapSide || undefined}
           className="coding-workbench__pages"
           style={
             {
@@ -1531,7 +1544,7 @@ export function CodingWorkbench({
                 </Tooltip>
               ) : null}
             </section>
-            {wide && sideOpen ? (
+            {wide && sideOpen && !snapSide ? (
               <PanelSeparator
                 orientation="vertical"
                 label={`Resize ${drillInLabel} panel`}

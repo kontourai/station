@@ -5,14 +5,19 @@ export const SETTINGS_PAGES = [
   {
     id: 'general',
     title: 'General',
-    sections: ['account-preferences', 'permissions', 'agent-runs'],
+    sections: ['account-preferences', 'agent-runs'],
+  },
+  {
+    id: 'permissions',
+    title: 'Permissions and safety',
+    sections: ['permissions'],
   },
   { id: 'appearance', title: 'Appearance', sections: ['appearance'] },
-  { id: 'chat', title: 'Chat', sections: ['chat'] },
+  { id: 'chat', title: 'Chat and voice', sections: ['chat', 'voice'] },
   {
     id: 'alerts',
-    title: 'Notifications & voice',
-    sections: ['notifications', 'voice'],
+    title: 'Notifications',
+    sections: ['notifications'],
   },
   {
     id: 'keyboard-shortcuts',
@@ -29,7 +34,7 @@ export const SETTINGS_PAGES = [
     title: 'Privacy & sharing',
     sections: ['telemetry', 'answer-shares', 'plugin-visibility'],
   },
-  { id: 'knowledge', title: 'My knowledge', sections: ['knowledge'] },
+  { id: 'knowledge', title: 'Your knowledge', sections: ['knowledge'] },
   {
     id: 'advanced',
     title: 'Advanced',

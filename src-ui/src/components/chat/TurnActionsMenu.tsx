@@ -7,12 +7,13 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
+import { useOptionalVoiceProviderContext } from '../../contexts/VoiceProviderContext';
 import { useFixedMenuPlacement } from '../../hooks/useFixedMenuPlacement';
-import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
+import { useTTS } from '../../hooks/useTTS';
 import { countWords } from '../../utils/text-display';
 import type { OverflowMenuHandle } from '../ActionOverflowMenu';
+import { AnchoredMenu } from '../AnchoredMenu';
 import { Dialog } from '../Dialog';
 import { LazyBoundary } from '../LazyBoundary';
 import type { ForkTurnSource } from './fork-turn-source';
@@ -25,6 +26,13 @@ import './TurnActionsMenu.css';
 const loadConnectedAttachUserInputToTaskButton = () =>
   import('./AttachAnswerToTaskButton').then((module) => ({
     default: module.ConnectedAttachUserInputToTaskButton,
+  }));
+const loadReplySignatureCustomization = () =>
+  import('./ReplySignatureCustomization');
+
+const loadFollowUp = () =>
+  import('../../views/work-follow-up/WorkEditor').then((m) => ({
+    default: m.WorkEditor,
   }));
 const ANSWER_TASK_LABEL = 'Add to Task';
 const ANSWER_TASK_UNAVAILABLE = 'Add to Task is unavailable.';
@@ -92,6 +100,7 @@ const TURN_MENU_PLACEMENT = {
 
 export interface TurnActionsMenuProps {
   taskTarget?: {
+    followUpMessageId?: string;
     sessionId: string;
     turnId: string;
     projectId?: string;
@@ -104,6 +113,8 @@ export interface TurnActionsMenuProps {
    * keeps this answer where it is.
    */
   onRegenerate?: () => void;
+  readText?: string;
+  readAgent?: string;
   /**
    * #2211: the per-turn record surfaces. The transcript stays focused on the
    * answer; provenance and reasoning open as dialogs from this menu instead
@@ -119,6 +130,7 @@ export interface TurnActionsMenuProps {
     shareContent?: React.ReactNode;
   };
   reasoning?: { content: string };
+  customizeSignature?: boolean;
   /** Opens the menu from the bubble it belongs to (a right-click on it). */
   handleRef?: Ref<OverflowMenuHandle>;
   /**
@@ -129,35 +141,78 @@ export interface TurnActionsMenuProps {
   inline?: boolean;
 }
 
+function ReadAnswer({
+  agent,
+  text,
+  close,
+  role,
+}: {
+  agent?: string;
+  text: string;
+  close: () => void;
+  role?: 'menuitem';
+}) {
+  const tts = useTTS(agent);
+  if (!tts.supported) return null;
+  return (
+    <button
+      type="button"
+      role={role}
+      onClick={() => {
+        close();
+        if (tts.speaking) tts.cancel();
+        else tts.speak(text);
+      }}
+    >
+      {tts.speaking ? 'Stop reading' : 'Read aloud'}
+    </button>
+  );
+}
+
 /** Lazy per-turn overflow, using the same focus primitive as app header menus. */
 export default function TurnActionsMenu({
+  readText,
+  readAgent,
   taskTarget,
   forkSource,
   onForkFromTurn,
   onRegenerate,
   provenance,
   reasoning,
+  customizeSignature,
   handleRef,
   inline = false,
 }: TurnActionsMenuProps) {
   const [view, setView] = useState<
-    'closed' | 'menu' | 'picker' | 'provenance' | 'reasoning'
+    | 'closed'
+    | 'menu'
+    | 'picker'
+    | 'provenance'
+    | 'reasoning'
+    | 'customize'
+    | 'follow'
   >('closed');
   const open = view === 'menu';
   const triggerRef = useRef<HTMLButtonElement>(null);
   const close = () =>
     setView((current) => (current === 'menu' ? 'closed' : current));
   const closeDialog = () => setView('closed');
-  const menuRef = useMenuFocus<HTMLDivElement>(open, close);
   // Inside the phone's answer sheet: Regenerate leaves the chat, so it
   // closes the sheet too.
   const closeSheet = useContext(MessageDetailsCloseContext);
 
   const reasoningWordCount = reasoning ? countWords(reasoning.content) : 0;
+  const voice = useOptionalVoiceProviderContext();
+  const canRead =
+    voice?.stationVoice && voice.activeTTS?.isSupported && readText;
+  const follow = taskTarget?.followUpMessageId;
   const rowCount =
+    (canRead ? 1 : 0) +
+    (customizeSignature ? 1 : 0) +
     (provenance ? 1 : 0) +
     (reasoning && reasoningWordCount > 0 ? 1 : 0) +
     (taskTarget ? 1 : 0) +
+    (follow ? 1 : 0) +
     (onRegenerate ? 1 : 0) +
     (forkSource && onForkFromTurn ? 1 : 0);
   const { position, place } = useFixedMenuPlacement(triggerRef, open, {
@@ -217,6 +272,18 @@ export default function TurnActionsMenu({
       />
     ) : null;
     return [
+      canRead ? (
+        <ReadAnswer
+          agent={readAgent}
+          key="listen"
+          role={itemRole}
+          close={close}
+          text={canRead}
+        />
+      ) : null,
+      customizeSignature
+        ? item('customize', 'Customize', () => setView('customize'))
+        : null,
       provenance
         ? item('provenance', itemRole ? 'Answer details' : 'Provenance', () =>
             setView('provenance'),
@@ -228,6 +295,9 @@ export default function TurnActionsMenu({
             `Reasoning (${reasoningWordCount.toLocaleString()} ${reasoningWordCount === 1 ? 'word' : 'words'})`,
             () => setView('reasoning'),
           )
+        : null,
+      follow
+        ? item('follow', 'Keep follow-up…', () => setView('follow'))
         : null,
       inline && taskAction ? (
         <div key="task" className="message-details__task-row">
@@ -260,9 +330,33 @@ export default function TurnActionsMenu({
 
   const dialogs = (
     <>
+      {view === 'follow' && follow && taskTarget && (
+        <LazyBoundary
+          load={loadFollowUp}
+          pending={null}
+          componentProps={{
+            source: {
+              sessionId: taskTarget.sessionId,
+              turnId: taskTarget.turnId,
+              messageId: follow,
+            },
+            excerpt: taskTarget.excerpt,
+            onClose: closeDialog,
+          }}
+        />
+      )}
+      {view === 'customize' && (
+        <LazyBoundary
+          load={loadReplySignatureCustomization}
+          pending={null}
+          componentProps={{
+            onClose: closeDialog,
+            returnFocusTarget: triggerRef.current ?? undefined,
+          }}
+        />
+      )}
       {view === 'provenance' && provenance && (
         <Dialog
-          eyebrow="This turn"
           title="Provenance"
           subtitle="What Station observed about how this answer was produced."
           closeLabel="Close provenance"
@@ -281,7 +375,6 @@ export default function TurnActionsMenu({
       )}
       {view === 'reasoning' && reasoning && (
         <Dialog
-          eyebrow="This turn"
           title="Reasoning"
           subtitle={`${reasoningWordCount.toLocaleString()} ${reasoningWordCount === 1 ? 'word' : 'words'} recorded for this turn.`}
           closeLabel="Close reasoning"
@@ -335,26 +428,18 @@ export default function TurnActionsMenu({
           settles. */}
       {view !== 'closed' && (
         <>
-          {createPortal(
-            <div
-              hidden={!open}
-              ref={menuRef}
-              className="turn-footer__overflow-menu"
-              style={position}
-              role="menu"
-              aria-label="Answer actions"
-              tabIndex={-1}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') {
-                  event.preventDefault();
-                  close();
-                }
-              }}
-            >
-              {rows('menuitem')}
-            </div>,
-            document.body,
-          )}
+          <AnchoredMenu
+            open={open}
+            keepMounted
+            anchorRef={triggerRef}
+            retainAnchorFocus={false}
+            className="turn-footer__overflow-menu"
+            label="Answer actions"
+            style={position}
+            onClose={close}
+          >
+            {rows('menuitem')}
+          </AnchoredMenu>
           {dialogs}
         </>
       )}
@@ -423,7 +508,6 @@ export function UserMessageActionsMenu({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const close = () =>
     setView((current) => (current === 'menu' ? 'closed' : current));
-  const menuRef = useMenuFocus<HTMLDivElement>(open, close);
   const closeSheet = useContext(MessageDetailsCloseContext);
   const canFork = Boolean(forkSource && onForkFromTurn);
   const pinsToTask = Boolean(taskTarget) && !inline;
@@ -543,28 +627,20 @@ export function UserMessageActionsMenu({
       >
         <MoreActionsGlyph />
       </button>
-      {/* Portalled for the same reason as the answer menu above. */}
-      {view !== 'closed' &&
-        createPortal(
-          <div
-            hidden={!open}
-            ref={menuRef}
-            className="turn-footer__overflow-menu"
-            style={position}
-            role="menu"
-            aria-label="Message actions"
-            tabIndex={-1}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                event.preventDefault();
-                close();
-              }
-            }}
-          >
-            {rows(close, 'menuitem')}
-          </div>,
-          document.body,
-        )}
+      {view !== 'closed' && (
+        <AnchoredMenu
+          open={open}
+          keepMounted
+          anchorRef={triggerRef}
+          retainAnchorFocus={false}
+          className="turn-footer__overflow-menu"
+          label="Message actions"
+          style={position}
+          onClose={close}
+        >
+          {rows(close, 'menuitem')}
+        </AnchoredMenu>
+      )}
     </span>
   );
 }

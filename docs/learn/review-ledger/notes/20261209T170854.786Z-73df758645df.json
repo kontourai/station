@@ -1,0 +1,15 @@
+{
+  "revision": "8e2e2e41371c4e50649372c08311f5cdfbbbe9c5",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"#5463: the reorder refusal now answers a fixed sentence with code invalid_order rather than the service's reason; api.md names only the code, and the other Board routes are unchanged.","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"#5463: the reorder refusal now answers a fixed sentence with code invalid_order rather than the service's reason; api.md names only the code, and the other Board routes are unchanged.","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#5463: the reorder refusal now answers a fixed sentence with code invalid_order rather than the service's reason; api.md names only the code, and the other Board routes are unchanged.","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/reviews/personal-boards-20261016/README.md","note":"#5463: the reorder refusal now answers a fixed sentence with code invalid_order rather than the service's reason; api.md names only the code, and the other Board routes are unchanged.","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"#5463: the reorder refusal now answers a fixed sentence with code invalid_order rather than the service's reason; api.md names only the code, and the other Board routes are unchanged.","inputs":["src-server/routes/me/personal-layouts.ts"]}
+  ]
+}

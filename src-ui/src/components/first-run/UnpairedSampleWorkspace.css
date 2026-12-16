@@ -22,14 +22,14 @@
 .unpaired-sample__banner-copy {
   margin: 0;
   flex: 1 1 16rem;
-  font-size: 13px;
+  font-size: var(--st-body);
   line-height: 1.45;
   color: var(--text-secondary);
 }
 
 .unpaired-sample__eyebrow {
   margin: 0 0 8px;
-  font-size: 12px;
+  font-size: var(--st-meta);
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--text-tertiary, var(--text-secondary));
@@ -54,7 +54,7 @@
 
 .unpaired-sample__done p {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--st-prose);
   line-height: 1.45;
   color: var(--text-secondary);
 }
@@ -81,10 +81,10 @@
 }
 .unpaired-sample__nav > span {
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--st-body);
 }
 .unpaired-sample__nav h2 {
-  font-size: 17px;
+  font-size: var(--st-lead);
   margin: 0 0 16px;
 }
 .unpaired-sample__conversation {
@@ -106,7 +106,7 @@
 .unpaired-sample__conversation header p {
   margin: 4px 0 0;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--st-body);
 }
 .unpaired-sample__messages {
   display: flex;
@@ -135,7 +135,7 @@
   padding: 16px;
   border-top: 1px solid var(--border-primary);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--st-meta);
 }
 .unpaired-sample__composer textarea {
   width: 100%;
@@ -156,7 +156,7 @@
   line-height: 1.5;
 }
 .unpaired-sample__inspector h2 {
-  font-size: 20px;
+  font-size: var(--st-title);
   margin: 8px 0 16px;
 }
 .unpaired-sample__inspector > p {

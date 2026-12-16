@@ -21,6 +21,7 @@ export {
   useProjectS3ProfilesQuery,
   useProjectS3SourcesQuery,
 } from './query-domains/projectS3Sources';
+export { useTaskRemoteDelegationsQuery } from './query-domains/taskRemoteDelegations';
 export {
   fetchTaskWriteBack,
   type TaskWriteBackEntry,
@@ -83,6 +84,7 @@ export {
   type AgentTemplate,
   type AwsProfilesResult,
   agentMcpPromptsQueryKey,
+  confirmLanListenerNetwork,
   createAgent,
   createAgentDetailed,
   deleteAgent,
@@ -104,6 +106,7 @@ export {
   useAwsProfilesQuery,
   useConfigProvenanceQuery,
   useConfigQuery,
+  useConfirmLanListenerNetworkMutation,
   useConnectAndMaterializeEngineMutation,
   useCreateAgentDetailedMutation,
   useCreateAgentMutation,
@@ -161,6 +164,7 @@ export {
   useRevokeAnswerShareMutation,
 } from './query-domains/answerShares';
 export {
+  useAnswerAutomationStep,
   useAutomationDeliveries,
   useAutomationEpisodes,
   useAutomationRules,
@@ -180,6 +184,8 @@ export {
   type LayoutRegistryActionInput,
   materializeKitProjectLayout,
   type RegistryCatalogTab,
+  useAddReviewedRegistryToolServerMutation,
+  useAddReviewedToolServerMutation,
   useApplyIntegrationToolsMutation,
   useDecideIntegrationTrustReviewMutation,
   useDeleteIntegrationMutation,
@@ -201,9 +207,12 @@ export {
   useRegistryLayoutActionMutation,
   useRegistrySkillActionMutation,
   useRegistrySkillContentQuery,
+  useRegistrySkillReviewQuery,
   useRegistrySourceActionMutation,
   useRegistrySourcesQuery,
+  useReviewedRegistryToolServerQuery,
   useSaveIntegrationMutation,
+  useSaveToolServerEnvironmentMutation,
   useSetIntegrationEnabledMutation,
   useSetIntegrationRenderPermissionMutation,
   useStartIntegrationOAuthMutation,
@@ -373,8 +382,10 @@ export {
   useCustomAppearanceMutation,
 } from './query-domains/customAppearanceMutation';
 export {
+  fetchAllowedAddresses,
   fetchPairedDevices,
   pairedDeviceQueries,
+  useAllowedAddressesQuery,
   usePairedDevicesQuery,
 } from './query-domains/devicePairingRequests';
 export {
@@ -531,6 +542,7 @@ export {
   useAddLayoutFromPluginMutation,
   useAddProjectLayoutFromPluginMutation,
   useDismissPluginLifecycleProposalMutation,
+  usePluginAgentEnginesCapability,
   usePluginChangelogQuery,
   usePluginInstallMutation,
   usePluginLifecycleProposalQuery,
@@ -539,6 +551,7 @@ export {
   usePluginProviderToggleMutation,
   usePluginRecoveryMutation,
   usePluginRecoveryPreviewQuery,
+  usePluginRegistryAgentEnginesCapability,
   usePluginRegistryInstallMutation,
   usePluginRegistryPreviewMutation,
   usePluginRemoveMutation,
@@ -1075,6 +1088,7 @@ export {
   ProjectIdentityIncarnationMismatchError,
   type ProjectIdentityReadFailure,
   type ProjectReadQueryConfig,
+  ProviderFormatsUnsupportedError,
   projectChatDefaultsQueryKey,
   projectIdentityReadFailure,
   type ReorderProjectsInput,
@@ -1091,6 +1105,7 @@ export {
   useAvailableProjectLayoutsQuery,
   useBindProjectResourceMutation,
   useCheckModelConnectionMutation,
+  useCheckProviderFormatsMutation,
   useClearAppHomeProfileMutation,
   useConnectionQuery,
   useConnectionsQuery,

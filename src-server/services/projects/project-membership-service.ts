@@ -238,12 +238,18 @@ export class ProjectMembershipService {
   ): Promise<
     readonly { scope: ProjectMembershipScope; member: ProjectMemberView }[]
   > {
-    const scopes = await this.readableProjectScopes(authority);
+    const admittedScopes = await this.readableProjectScopes(authority);
     const actor = await authority.current();
-    return scopes.map((scope) => ({
-      scope,
-      member: this.members.require(scope, actor.principal, 'view'),
-    }));
+    return this.members
+      .readableProjectAdmissions(actor.principal)
+      .filter(({ scope }) =>
+        admittedScopes.some(
+          (admitted) =>
+            admitted.localProjectId === scope.localProjectId &&
+            admitted.portableProjectId === scope.portableProjectId &&
+            admitted.localProjectSlug === scope.localProjectSlug,
+        ),
+      );
   }
 
   /**
@@ -255,6 +261,42 @@ export class ProjectMembershipService {
     principalId: string,
   ): readonly { scope: ProjectMembershipScope; member: ProjectMemberView }[] {
     return this.members.readableProjectAdmissionsForPrincipalId(principalId);
+  }
+
+  /** Resolve both assignments against the current local Project and its portable identity. */
+  assignedReviewTeam(
+    project: { id: string; slug: string },
+    team: {
+      portableProjectId: string;
+      owner: { principalId: string; revision: number };
+      reviewer: { principalId: string; revision: number };
+    },
+  ) {
+    const manifest = this.manifests.readRecord(project.slug);
+    if (
+      !manifest ||
+      parseProjectPortableIdentity(manifest).id !== team.portableProjectId
+    )
+      return undefined;
+    const scope = {
+      stationId: this.stationId,
+      localProjectId: project.id,
+      localProjectSlug: project.slug,
+      portableProjectId: team.portableProjectId,
+    };
+    const owner = this.members.assignedHuman(
+      scope,
+      team.owner.principalId,
+      team.owner.revision,
+      'execute',
+    );
+    const reviewer = this.members.assignedHuman(
+      scope,
+      team.reviewer.principalId,
+      team.reviewer.revision,
+      'approve',
+    );
+    return owner && reviewer ? { owner, reviewer } : undefined;
   }
 
   /** Only inside an operation the caller was admitted to on this exact scope. */

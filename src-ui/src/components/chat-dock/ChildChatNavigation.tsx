@@ -25,11 +25,9 @@ import {
   childWorkSummaryLabel,
 } from '../../utils/child-work-display';
 import { Button } from '../Button';
-import {
-  type ChildInstructionDrafts,
-  ChildWorkInstructionPanel,
-} from '../chat/ChildWorkInstructionPanel';
+import type { ChildInstructionDrafts } from '../chat/ChildWorkInstructionPanel';
 import type { ChildTranscriptInstructions } from '../chat/childInstructionTimeline';
+import { LazyChildWorkInstructionPanel } from '../chat/LazyChildWorkInstructionPanel';
 import { ConversationConnectionProvider } from '../conversation/ConversationConnectionContext';
 import { registerDialogHistory } from '../dialog-history';
 import { ArrowLeftGlyph } from '../icons/Glyph';
@@ -63,6 +61,7 @@ export function ChildChatNavigation({
   onCoveredChange,
   onBeforeChildOpen,
   onInitialChildConsumed,
+  onSearchChats,
   dockOutlet = false,
   writableParent,
 }: {
@@ -75,6 +74,7 @@ export function ChildChatNavigation({
   onCoveredChange?: (covered: boolean) => void;
   onBeforeChildOpen?: () => void;
   onInitialChildConsumed?: () => void;
+  onSearchChats?: (trigger: HTMLElement) => void;
   controllerRef?: RefObject<ChildChatController | null>;
 }) {
   const [state, setState] = useState<{
@@ -188,6 +188,16 @@ export function ChildChatNavigation({
           )}
           {index < entries.length ? (
             <Button variant="ghost" onClick={() => pop(index)}>
+              <span className="child-chat-trail__label">{entry.title}</span>
+            </Button>
+          ) : onSearchChats ? (
+            <Button
+              variant="ghost"
+              aria-current="page"
+              aria-label={`Switch chat: ${entry.title}`}
+              aria-haspopup="dialog"
+              onClick={(event) => onSearchChats(event.currentTarget)}
+            >
               <span className="child-chat-trail__label">{entry.title}</span>
             </Button>
           ) : (
@@ -391,7 +401,7 @@ function LiveChildReader({
         />
       </div>
       {item ? (
-        <ChildWorkInstructionPanel
+        <LazyChildWorkInstructionPanel
           key={JSON.stringify([
             entry.connection.station?.runtimeKey,
             entry.connection.requestScope?.authorityKey,

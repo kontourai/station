@@ -55,6 +55,10 @@
   border: 1px solid var(--k-line);
 }
 
+.sidebar:not(.sidebar--collapsed) .sidebar__quiet-new-chat {
+  padding-inline: calc(var(--k-space-2) - 1px);
+}
+
 .sidebar__quiet-hint {
   margin-left: auto;
   padding: 0 var(--k-space-1);

@@ -80,7 +80,7 @@ function evaluateGithubIf(expression: string, github: Record<string, unknown>) {
  * than read from one workflow so the three cannot drift together.
  */
 const HEAVY_PR_LANE_GUARD =
-  "github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]'))";
+  "github.event_name != 'pull_request_target' || (!github.event.pull_request.draft && (github.event.pull_request.head.ref != 'changeset-release/main' || github.event.pull_request.head.repo.full_name != github.repository || github.event.pull_request.user.login != 'station-automation[bot]') && (vars.STATION_PR_HEAVY_CHECKS != 'when-armed' || github.event.pull_request.head.repo.full_name != github.repository || github.event.action == 'auto_merge_enabled' || github.event.pull_request.auto_merge != null || github.run_attempt > 1 || contains(github.event.pull_request.labels.*.name, 'full-checks')))";
 
 /**
  * Evaluates a job-level `if:` made of `github.*` and `needs.*` properties,
@@ -93,29 +93,47 @@ function evaluateJobIf(
   context: {
     github: Record<string, unknown>;
     needs?: Record<string, unknown>;
+    steps?: Record<string, unknown>;
     cancelled?: boolean;
+    vars?: Record<string, string>;
   },
 ) {
-  const body = expression.trim().replace(/^\$\{\{([\s\S]*)\}\}$/, '$1');
+  const labels = (
+    context.github as {
+      event?: { pull_request?: { labels?: Array<{ name: string }> } };
+    }
+  ).event?.pull_request?.labels;
+  const body = expression
+    .replace(
+      "contains(github.event.pull_request.labels.*.name, 'full-checks')",
+      String(labels?.some((label) => label.name === 'full-checks') ?? false),
+    )
+    .trim()
+    .replace(/^\$\{\{([\s\S]*)\}\}$/, '$1');
   const stripped = body
     .replace(/'[^']*'/g, '')
-    .replace(/(?:github|needs)(?:\.[A-Za-z_]+)+/g, '')
-    .replace(/\b(?:always|cancelled)\(\)|\btrue\b|\bfalse\b/g, '')
-    .replace(/==|!=|&&|\|\||[()!\s]/g, '');
+    .replace(/(?:github|needs|steps|vars)(?:\.[A-Za-z_-]+)+/g, '')
+    .replace(
+      /\b(?:always|cancelled)\(\)|\btrue\b|\bfalse\b|\bnull\b|\b1\b/g,
+      '',
+    )
+    .replace(/==|!=|&&|\|\||[()!>\s]/g, '');
   if (stripped) throw new Error(`unsupported expression syntax: ${stripped}`);
   const js = body
     .replace(/\balways\(\)/g, 'true')
     .replace(/\bcancelled\(\)/g, String(Boolean(context.cancelled)))
     .replace(
-      /\b(github|needs)((?:\.[A-Za-z_]+)+)/g,
+      /\b(github|needs|steps|vars)((?:\.[A-Za-z_-]+)+)/g,
       (_m, root: string, path: string) =>
-        `${root}${path.replaceAll('.', '?.')}`,
+        `${root}${path.replace(/\.([A-Za-z_-]+)/g, "?.['$1']")}`,
     )
     .replace(/==/g, '===')
     .replace(/!===/g, '!==');
-  return new Function('github', 'needs', `return (${js});`)(
+  return new Function('github', 'needs', 'steps', 'vars', `return (${js});`)(
     context.github,
     context.needs ?? {},
+    context.steps ?? {},
+    context.vars ?? {},
   ) as boolean;
 }
 
@@ -355,12 +373,17 @@ describe('CI verification workflow contracts', () => {
       >;
     };
 
-    // Runs on every push and PR to main, never with a privileged trigger.
+    // Scan every candidate, including the final composition in the queue.
     expect(Object.keys(parsed.on).sort()).toEqual([
+      'merge_group',
       'pull_request',
       'push',
       'workflow_dispatch',
     ]);
+    expect(parsed.on.merge_group).toEqual({
+      branches: ['main'],
+      types: ['checks_requested'],
+    });
     expect(parsed.on.push?.branches).toEqual(['main']);
     expect(parsed.on.pull_request?.branches).toEqual(['main']);
     expect(parsed.permissions).toEqual({ contents: 'read' });
@@ -400,6 +423,7 @@ describe('CI verification workflow contracts', () => {
       '.github/workflows/nightly-gallery.yml',
       '.github/workflows/qualification-health.yml',
       '.github/workflows/container-smoke.yml',
+      '.github/workflows/daily-driver.yml',
       '.github/workflows/secret-scan.yml',
       '.github/workflows/android-test.yml',
       '.github/workflows/dependency-advisory.yml',
@@ -1717,7 +1741,13 @@ describe('CI verification workflow contracts', () => {
     // (the ready-gating suite below owns that behavior).
     expect(pr.on?.pull_request_target).toEqual({
       branches: ['main'],
-      types: ['opened', 'synchronize', 'reopened', 'ready_for_review'],
+      types: [
+        'opened',
+        'synchronize',
+        'reopened',
+        'ready_for_review',
+        'auto_merge_enabled',
+      ],
     });
     expect(pr.permissions).toEqual({ contents: 'read' });
     // The nightly stays a nightly: this check is additive, not a move.
@@ -1736,7 +1766,10 @@ describe('CI verification workflow contracts', () => {
     ]);
     const classifierRuns = (eventName: string) =>
       evaluateJobIf(String(pr.jobs.classify.if ?? 'true'), {
-        github: { event_name: eventName },
+        github: {
+          event_name: eventName,
+          event: { pull_request: { draft: false, head: { ref: 'feature' } } },
+        },
       });
     expect(classifierRuns('pull_request_target')).toBe(true);
     expect(classifierRuns('merge_group')).toBe(false);
@@ -1756,6 +1789,21 @@ describe('CI verification workflow contracts', () => {
     expect(classifyRun).toContain('--scope gallery --mode candidate');
     const job = pr.jobs['gallery-diff'];
     expect(job.needs).toBe('classify');
+    expect(pr.jobs.classify).toMatchObject({
+      outputs: { slot: `\${{ steps.slot.outputs.slot }}` },
+    });
+    const slot = pr.jobs.classify.steps.find((step) => step.id === 'slot');
+    expect(slot?.env?.PR_NUMBER).toBe(
+      `\${{ github.event.pull_request.number }}`,
+    );
+    expect(slot?.run).toContain('slot=$((PR_NUMBER % 4))');
+    expect(job).toMatchObject({
+      concurrency: {
+        group: `gallery-capture-\${{ needs.classify.outputs.slot || '0' }}`,
+        queue: 'max',
+        'cancel-in-progress': false,
+      },
+    });
     expect(job.if).toBe(
       `!cancelled() && github.event_name == 'pull_request_target' && (${HEAVY_PR_LANE_GUARD}) && (needs.classify.result != 'success' || needs.classify.outputs.relevant != 'false')`,
     );
@@ -1853,10 +1901,13 @@ describe('CI verification workflow contracts', () => {
     // Capture, then the exact diff, as separate steps so a failure names its
     // half; nothing up to the upload may swallow a failure.
     const diffIndex = job.steps.findIndex((step) => step.id === 'diff');
-    expect(job.steps[captureIndex]?.run).toBe('npm run test:e2e:screenshot');
+    expect(job.steps[captureIndex]?.run).toContain(
+      'npm run test:e2e:screenshot -- --screens="$screens"',
+    );
     expect(job.steps[diffIndex]?.if).toBe("steps.capture.outcome == 'success'");
     expect(job.steps[diffIndex]?.run).toBe(
-      'npm run screenshot:diff -- --report-only --summary="$GITHUB_STEP_SUMMARY"',
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal bash expansion.
+      'npm run screenshot:diff -- --report-only --summary="$GITHUB_STEP_SUMMARY" ${SCREENS:+--screens="$SCREENS"}',
     );
     expect(nightlyJob.steps[nightlyCaptureIndex]?.run).toContain(
       'npm run screenshot:diff -- --report-only --summary="$GITHUB_STEP_SUMMARY"',
@@ -1870,7 +1921,8 @@ describe('CI verification workflow contracts', () => {
     );
     expect(assertionsIndex).toBe(diffIndex + 1);
     expect(job.steps[assertionsIndex]?.run).toBe(
-      'node scripts/gallery-ui-findings.mjs check --summary="$GITHUB_STEP_SUMMARY"',
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal bash expansion.
+      'node scripts/gallery-ui-findings.mjs check --summary="$GITHUB_STEP_SUMMARY" ${SCREENS:+--screens="$SCREENS"}',
     );
     expect(job.steps[assertionsIndex]?.if).toBe(
       "always() && steps.capture.outcome == 'success'",
@@ -1922,6 +1974,7 @@ describe('CI verification workflow contracts', () => {
       BASE_SHA: `\${{ steps.compose.outputs.base }}`,
       CAPTURE: `\${{ steps.capture.outcome }}`,
       NODE_BIN: `\${{ steps.compose.outputs.node }}`,
+      SCREENS: `\${{ steps.capture.outputs.screens }}`,
     });
     expect(attribution?.run).toContain('export GIT_NO_REPLACE_OBJECTS=1');
     // gallery-pr-composition.test.ts proves the replace-ref, base-checkout
@@ -1995,7 +2048,7 @@ describe('CI verification workflow contracts', () => {
     expect(suite).toContain('STATION_E2E_SUPPRESS_NATIVE_ENGINE_ADOPTION');
   });
 
-  it('runs browser smoke once, inside fast-checks, on every event', () => {
+  it('keeps browser smoke inside fast-checks on every queue candidate', () => {
     // A second smoke job gated on full-regression (without always()) was
     // skipped on every push and merge_group run and only repeated this step
     // on dispatch. fast-checks runs on dispatch too, so dispatch keeps it.
@@ -2036,6 +2089,18 @@ describe('CI verification workflow contracts', () => {
     );
     expect(smoke).toBeGreaterThanOrEqual(0);
     expect(steps[smoke]['timeout-minutes']).toBe(10);
+    for (const [event, relevant, expected] of [
+      ['merge_group', 'false', true],
+      ['pull_request_target', undefined, true],
+      ['pull_request_target', 'false', false],
+    ] as const) {
+      expect(
+        evaluateJobIf(steps[smoke].if ?? 'true', {
+          github: { event_name: event },
+          steps: { feedback: { outputs: { relevant } } },
+        }),
+      ).toBe(expected);
+    }
     // The upload must follow the smoke and run on its failure, or a red smoke
     // leaves no Playwright report or traces to diagnose.
     const upload = steps.findIndex(
@@ -2048,7 +2113,7 @@ describe('CI verification workflow contracts', () => {
     expect(paths).toContain('test-results/');
   });
 
-  it('reports the UI bundle delta in its own non-blocking, PR-only job (#1703)', () => {
+  it('reports the UI bundle delta in a PR-only job and forwards only the confirmed regression signal (#1703)', () => {
     type Step = {
       name?: string;
       run?: string;
@@ -2068,6 +2133,12 @@ describe('CI verification workflow contracts', () => {
       >;
     };
     const job = document.jobs['ui-bundle-delta'];
+    expect(job).toMatchObject({
+      outputs: { regression: `\${{ steps.delta.outputs.regression }}` },
+    });
+    expect(
+      job.steps.find((step) => step.name === 'Report UI entry bundle delta'),
+    ).toMatchObject({ id: 'delta' });
     expect(job.if).toBe(
       "${{ always() && !cancelled() && needs.pr-admission.outputs.heavy != 'false' && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository }}",
     );
@@ -2147,6 +2218,32 @@ describe('CI verification workflow contracts', () => {
     }
   });
 
+  it('checks for a rejected queue candidate before setup and again before expensive work', () => {
+    type Step = { run?: string; name?: string; if?: string };
+    const { jobs } = load(workflow('ci.yml')) as {
+      jobs: Record<string, { steps: Step[] }>;
+    };
+    for (const id of ['fast-checks-shard', 'fast-checks-statics']) {
+      const steps = jobs[id].steps;
+      const guards = steps.filter(
+        (step) => step.run === 'node scripts/check-queue-failure.mjs',
+      );
+      const shard = id === 'fast-checks-shard';
+      expect(guards).toHaveLength(shard ? 2 : 3);
+      for (const guard of guards)
+        expect(guard.if).toBe("github.event_name == 'merge_group'");
+      expect(steps.indexOf(guards[0])).toBeLessThan(
+        steps.findIndex((step) => step.run === 'npm run dependencies:ci'),
+      );
+      const run = steps.findIndex(
+        (step) =>
+          step.name === (shard ? 'Run fast-checks shard' : 'Run fast CI lane'),
+      );
+      expect(steps.indexOf(guards[1])).toBe(run - 1);
+      if (!shard) expect(steps.indexOf(guards[2])).toBeGreaterThan(run);
+    }
+  });
+
   it('shards the affected selection behind the required fast-checks aggregator (#2709)', () => {
     type Step = {
       name?: string;
@@ -2162,7 +2259,7 @@ describe('CI verification workflow contracts', () => {
       needs?: string | string[];
       if?: string;
       'timeout-minutes'?: number;
-      strategy?: { 'fail-fast'?: boolean; matrix?: { shard?: unknown } };
+      strategy?: { 'fail-fast'?: string; matrix?: { shard?: unknown } };
       steps?: Step[];
     };
     const jobs = (load(workflow('ci.yml')) as { jobs: Record<string, Job> })
@@ -2181,6 +2278,7 @@ describe('CI verification workflow contracts', () => {
       'fast-checks-plan',
       'fast-checks-shard',
       'fast-checks-statics',
+      'ui-bundle-delta',
     ]);
     // TRANSITIONAL legacy path (#2709): detection comes before any candidate
     // command, exposes its answer as the job output the shards and the
@@ -2242,7 +2340,19 @@ describe('CI verification workflow contracts', () => {
     expect(jobs['full-regression'].needs).toEqual(['classify', 'fast-checks']);
 
     const shard = jobs['fast-checks-shard'];
-    expect(shard.strategy?.['fail-fast']).toBe(false);
+    for (const event of [
+      'pull_request_target',
+      'merge_group',
+      'push',
+      'workflow_dispatch',
+    ]) {
+      expect(
+        evaluateJobIf(String(shard.strategy?.['fail-fast']), {
+          github: { event_name: event },
+        }),
+        event,
+      ).toBe(event === 'merge_group');
+    }
     expect(shard.strategy?.matrix?.shard).toEqual(
       // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
       "${{ fromJSON(needs.fast-checks-plan.outputs.shards || '[1,2,3,4]') }}",
@@ -3274,7 +3384,7 @@ describe('CI verification workflow contracts', () => {
     expect(ios.step.run).toContain('fail_closed');
   });
 
-  it('runs the bounded Windows floor on every PR head from base-controlled hosted policy', () => {
+  it('runs the Windows floor for queue candidates and relevant PRs from base-controlled hosted policy', () => {
     const windows = workflow('windows-pr-verification.yml');
     const document = load(windows) as {
       jobs: Record<
@@ -3344,11 +3454,8 @@ describe('CI verification workflow contracts', () => {
       'run: npm run gate:naming && npm run gate:ui-contracts',
     );
     // The cargo compile is skipped only on an exact base-controlled `false`.
-    // The job's only condition is the shared draft/release-PR guard: it never
-    // depends on who opened the PR or on the classifier, so a skipped
-    // required `Windows PR portable floor` check exists only for a draft (which
-    // cannot be merged or queued) and the automation app's release PR, and
-    // the merge group runs the floor for both (see the ready-gating suite).
+    // The shared readiness and arming guard controls PR admission.
+    // Merge groups always run the floor (see the ready-gating suite).
     const floorJob = document.jobs['windows-pr-portable'] as {
       if?: string;
       steps: Array<{ id?: string; name?: string; if?: string; run?: string }>;
@@ -3360,7 +3467,22 @@ describe('CI verification workflow contracts', () => {
     expect(resourceStaging?.run).toBe(
       'npm run test:focused -- scripts/__tests__/windows-resource-staging.test.ts scripts/__tests__/tauri-context.test.ts',
     );
-    expect(resourceStaging?.if).toBeUndefined();
+    for (const step of floorJob.steps.filter((step) =>
+      step.run?.startsWith('npm run '),
+    )) {
+      const runs = (event: string, relevant?: string, rust = 'false') =>
+        evaluateJobIf(step.if ?? 'true', {
+          github: { event_name: event },
+          steps: {
+            feedback: { outputs: { relevant } },
+            rust_relevance: { outputs: { relevant: rust } },
+          },
+        });
+      expect(runs('merge_group', 'false')).toBe(true);
+      expect(runs('pull_request_target')).toBe(true);
+      expect(runs('pull_request_target', 'false', 'true')).toBe(true);
+      expect(runs('pull_request_target', 'false')).toBe(false);
+    }
     const relevance = floorJob.steps.find(
       (step) => step.id === 'rust_relevance',
     );
@@ -3489,7 +3611,42 @@ describe('every pinned Playwright image matches the lockfile', () => {
       }))
       .filter(({ versions }) => versions.length > 0);
 
-  it('pins both Gallery workflows to the resolved playwright-core version', () => {
+  it('runs and retains both weekly browser jobs independently', () => {
+    const { jobs } = load(workflow('daily-driver.yml')) as {
+      jobs: Record<
+        string,
+        {
+          strategy: unknown;
+          steps: Array<{
+            run?: string;
+            uses?: string;
+            with?: Record<string, unknown>;
+          }>;
+        }
+      >;
+    };
+    const job = jobs['ui-journeys'];
+    expect(job.strategy).toMatchObject({
+      'fail-fast': false,
+      matrix: { browser: ['chromium', 'webkit'] },
+    });
+    expect(job.steps).toContainEqual({
+      run: `npm run test:ui:journeys -- --browser=\${{ matrix.browser }}`,
+    });
+    expect(
+      job.steps.find((step) =>
+        step.uses?.startsWith('actions/upload-artifact@'),
+      ),
+    ).toMatchObject({
+      if: 'always()',
+      with: {
+        path: '.kontourai/browser-evidence/ui-journeys/*/*.json',
+        'if-no-files-found': 'error',
+      },
+    });
+  });
+
+  it('pins each browser workflow to the resolved playwright-core version', () => {
     const lockfile = readPnpmLockfile(root) as {
       importers: Record<
         string,
@@ -3511,6 +3668,7 @@ describe('every pinned Playwright image matches the lockfile', () => {
     // A workflow that drops its pin must fail here, not silently narrow the
     // set this loop checks.
     expect(pins.map(({ name }) => name).sort()).toEqual([
+      'daily-driver.yml',
       'gallery-pr-check.yml',
       'nightly-gallery.yml',
     ]);
@@ -4609,6 +4767,7 @@ describe('hosted qualification workflow covers the full regression', () => {
       'paths-ignore': [
         'docs/reference/deploy-ledger.json',
         'docs/reference/deploy-ledger.md',
+        'docs/user/whats-new.md',
       ],
     });
     expect(qualification).toMatchObject({
@@ -4743,9 +4902,12 @@ describe('heavy platform lanes wait for ready-for-review on PR events', () => {
     return {
       event_name: 'pull_request_target',
       repository,
+      run_attempt: 1,
       event: {
         action,
         pull_request: {
+          auto_merge: null,
+          labels: [] as Array<{ name: string }>,
           draft,
           head: { ref, repo: { full_name: headRepository } },
           user: { login },
@@ -4765,6 +4927,7 @@ describe('heavy platform lanes wait for ready-for-review on PR events', () => {
       'synchronize',
       'reopened',
       'ready_for_review',
+      'auto_merge_enabled',
     ]);
   });
 
@@ -4809,6 +4972,46 @@ describe('heavy platform lanes wait for ready-for-review on PR events', () => {
           event: { merge_group: {} },
         }),
       ).toBe(lane.mergeGroupRuns);
+    },
+  );
+
+  it.each(lanes)(
+    '$file admits armed, opted-in, rerun and fork PRs in when-armed mode',
+    (lane) => {
+      const condition = String(
+        (load(workflow(lane.file)) as Doc).jobs[lane.job].if,
+      );
+      const runs = (github: Record<string, unknown>) =>
+        evaluateJobIf(condition, {
+          github,
+          needs: relevantNeeds,
+          vars: { STATION_PR_HEAVY_CHECKS: 'when-armed' },
+        });
+      expect(runs(pullRequest({}))).toBe(false);
+      expect(runs(pullRequest({ action: 'ready_for_review' }))).toBe(false);
+      expect(runs(pullRequest({ action: 'auto_merge_enabled' }))).toBe(true);
+      expect(
+        runs(pullRequest({ ...releasePr, action: 'auto_merge_enabled' })),
+      ).toBe(false);
+      expect(
+        runs(pullRequest({ draft: true, action: 'auto_merge_enabled' })),
+      ).toBe(false);
+      expect(runs(pullRequest({ headRepository: 'other/station' }))).toBe(true);
+      expect(runs({ ...pullRequest({}), run_attempt: 2 })).toBe(true);
+      const optIn = pullRequest({});
+      optIn.event.pull_request.labels.push({ name: 'full-checks' });
+      expect(runs(optIn)).toBe(true);
+      const armed = pullRequest({});
+      expect(
+        runs({
+          ...armed,
+          event: {
+            ...armed.event,
+            pull_request: { ...armed.event.pull_request, auto_merge: {} },
+          },
+        }),
+      ).toBe(true);
+      expect(runs({ event_name: 'merge_group' })).toBe(lane.mergeGroupRuns);
     },
   );
 

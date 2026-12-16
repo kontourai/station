@@ -194,16 +194,61 @@ composes the current account-bound Device and Project membership with the exact
 Task incarnation, share and portable Project identity. `view` admits discovery,
 history, document and presence reads; `discuss` admits messages; `edit` admits
 edit planning. The account-bound route inventory does not admit batch settlement,
-attachments, Task memory, review or agent requests in this slice. The member's
+attachments, Task memory, review or personal agent requests. The
+[Shared Task agents preview](task-room-agent-requests.md#shared-work-negotiation)
+has separate, publication-bound routes requiring `execute` and a participating
+browser. The member's
 revision is captured and rechecked, including on delivery. The service notifies
 in-process subscribers synchronously after a committed membership change, with
 the Project, principal and committed revision. Listener errors are isolated;
 notifications are not durable across a process failure. A stream whose captured
 admission is no longer current closes, with a 15-second idle recheck as a
-fallback. A missing or
-unshared Task is not found. Membership grants no host execution or private
-Session access. Local account and route tests exercise two principals; the
-real two-person/device journey remains unverified.
+fallback. Missing and unpublished Tasks give the same response. Membership
+grants no host execution or private Session access. The local account and
+route tests exercise two principals. Independent human use remains unverified.
+
+**Shared Task Agent configuration.** The private
+[configuration check](../../src-server/services/projects/task-room-shared-agent.ts)
+requires `execute`, the Agent's audience and an explicit model-only policy.
+It compares the current publication, member revision and account before and
+after loading the Agent. It accepts only a named, enabled Ollama connection
+with default local settings and an exact model on the allowlist. The EventStore
+tracks Agent and provider generations across Station writes. Restoring
+identical settings through Station still invalidates the original grant.
+Offline file replacements outside Station are outside that guarantee. A local URL alone cannot establish where a model runs.
+
+For direct browser sign-in, the
+[authentication owner](../../src-server/services/identity/deployment-authentication-service.ts)
+can capture a private reference to the original provider session. After
+restart it compares the issuer, principal, session ID and timestamps with
+the live provider. A new login by the same person cannot replace the original.
+Browser and native application continuations have another revocable grant
+that this reference cannot verify. Both remain unsupported for shared work.
+
+The private [standing check](../../src-server/services/identity/shared-task-standing.ts)
+pairs that session with the approved Device on the same request. Both
+must name the same local account. The [pairing service](../../src-server/services/ssh/device-pairing-service.ts)
+checks account status and effective Device access again on recovery.
+
+| What changed | Can earlier work continue past this check? |
+| --- | --- |
+| Restart with the original session and Device | Yes, while both remain current |
+| New sign-in or replacement Device | No |
+| Removed and restored `orchestration:read` or `orchestration:operate` | No. Removing either retires the original grant ID |
+| Personal token, relay alias or missing account directory | No |
+
+The first capture stores a random grant ID in the private
+[Device record](../../src-server/services/ssh/paired-device-record.ts).
+Ordinary pairing writes no such ID. The reference contains no bearer
+credential and grants no Project or model access.
+
+The [local provider tests](../../src-server/services/identity/__tests__/local-account-provider.test.ts)
+reopen both stores and check the original approval. The
+[configuration tests](../../src-server/services/projects/__tests__/task-room-shared-agent.test.ts)
+exercise a session revoked during the Agent read. The
+[shared requester](../../src-server/services/projects/task-room-shared-service.ts)
+retains the reference in its private journal. The inbox checks the original
+grant again before model dispatch and answer publication.
 
 Private Sessions remain private by default. New Project work must explicitly
 record whether it is Project-shared. Sharing existing work requires a review
@@ -268,7 +313,9 @@ create/edit constrained agents bound to the exact local Project ID. Owners can
 narrow the default all-shared-sources policy. Operators install sources;
 Project admins request missing permitted sources through a durable Inbox item.
 Operator installation approval does not widen a selected Project policy.
-Personal OAuth remains owned by the requesting principal and Project.
+Personal OAuth remains owned by the requesting principal and Project. **Give to
+agents** checks current Project authority and tool-source policy. The attachment
+references the installed instance and starts with Ask for that source.
 
 **My access** projects Station authority and current Project roles without
 promoting an account merely because its browser also presents an operator

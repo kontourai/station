@@ -57,8 +57,8 @@ export function WorkspacePaneBindingUnavailable({
     const target = identity.query === 'projects' ? 'Projects' : 'layouts';
     return (
       <ErrorState
-        variant="compact"
-        title={`Could not load ${target}`}
+        variant="prominent"
+        title={`Couldn't load ${target}`}
         description={`Station couldn’t read the ${target.toLowerCase()} this pane needs to know where it belongs.`}
       />
     );
@@ -69,5 +69,6 @@ export function WorkspacePaneBindingUnavailable({
       : identity.state === 'layout-unresolvable'
         ? unresolvableCopy('layout', identity.reason)
         : copy[identity.state];
-  return <Empty variant="compact" label={label} description={description} />;
+  // The whole pane body: centred, not a list row.
+  return <Empty variant="prominent" label={label} description={description} />;
 }

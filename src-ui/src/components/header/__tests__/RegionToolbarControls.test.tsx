@@ -1104,6 +1104,32 @@ describe('RegionToolbarControls', () => {
    * replaced walked the registry and would list Chat first, so a revert
    * fails on the order.
    */
+  test('the folded Regions menu moves focus with arrows and returns it on dismiss', () => {
+    harness.bottomOnly = true;
+    harness.isMobile = false;
+    Object.assign(harness.regions.bottom, {
+      visible: true,
+      panes: ['workspace-agents', 'chat'],
+      occupant: 'chat',
+    });
+    render(<RegionToolbarControls />);
+    const trigger = screen.getByRole('button', { name: 'Regions' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const menu = screen.getByRole('menu', { name: 'Region surfaces' });
+    const [first, second] = within(menu).getAllByRole('menuitemcheckbox');
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(first, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(second);
+    fireEvent.keyDown(second, { key: 'Escape' });
+    expect(screen.queryByRole('menu', { name: 'Region surfaces' })).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('button', { name: 'Close regions menu' }));
+    expect(screen.queryByRole('menu', { name: 'Region surfaces' })).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
   test('the folded menu lists a two-pane region’s panes in tab order, the selected one as the region’s Hide', () => {
     harness.bottomOnly = true;
     harness.isMobile = false;

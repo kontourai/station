@@ -1,35 +1,33 @@
+/* The status sits in a section header, in the flow, and reserves no height
+   while idle. */
 .list-refresh__status {
-  position: sticky;
-  z-index: var(--layer-sticky);
-  flex: none;
-  block-size: 0;
-  inset-block-end: 0;
-  pointer-events: none;
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
 }
 
-.list-refresh__status[data-dock-clearance] {
-  inset-block-end: var(--dock-bottom-clearance, 0px);
+.list-refresh__status:empty {
+  display: none;
 }
 
 .list-refresh__pill {
-  position: absolute;
-  inset-inline: 0;
-  inline-size: max-content;
-  margin-inline: auto;
-  inset-block-end: var(--k-space-3);
   display: inline-flex;
   align-items: center;
-  gap: var(--k-space-2);
-  max-inline-size: calc(100% - var(--k-space-6));
-  padding: var(--k-space-2) var(--k-space-3);
-  border: var(--k-border-thin) solid var(--k-line);
-  border-radius: var(--k-radius-pill, 999px);
-  background: var(--k-panel-raised);
-  box-shadow: var(--k-shadow);
-  color: var(--k-text);
-  font-size: var(--k-text-sm);
-  line-height: 1.2;
+  gap: var(--st-space-label);
+  min-inline-size: 0;
+  color: var(--st-text-muted);
+  font-size: var(--st-meta);
+  line-height: var(--st-leading-tight);
   animation: list-refresh-pill-in var(--motion-base) var(--ease-out) both;
+}
+
+/* A status is one line. Where the header is short of room it is cut with an
+   ellipsis; the words stay in the live region for a screen reader. */
+.list-refresh__pill > span:last-child {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .list-refresh__pill .live-status-glyph {
@@ -37,18 +35,19 @@
 }
 
 .list-refresh__pill[data-state="done"] .live-status-glyph {
-  color: var(--k-positive);
+  color: var(--st-success);
 }
 
-.list-refresh__pill[data-state="failed"] .live-status-glyph,
-.list-refresh__pill[data-state="offline"] .live-status-glyph {
-  color: var(--k-caution);
+/* A toolbar with no room for words: the glyph alone, at the small icon size.
+   The words stay in the DOM for screen readers and in the tooltip. */
+.list-refresh__pill[data-compact] .live-status-glyph {
+  inline-size: var(--st-icon-sm);
+  block-size: var(--st-icon-sm);
 }
 
 @keyframes list-refresh-pill-in {
   from {
     opacity: 0;
-    transform: translateY(var(--k-space-2)) scale(0.96);
   }
 }
 

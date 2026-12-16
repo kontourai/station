@@ -1,3 +1,4 @@
+import { CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE } from '@kontourai/station-contracts/orchestration';
 import {
   CONVERSATION_IMPORT_DELETED_CODE,
   PEER_CONVERSATION_HANDOFF_ACCESS_CODE,
@@ -23,10 +24,8 @@ import type { AgentData } from '../../contexts/AgentsContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import type { PreparedOutgoingText } from '../../hooks/useChatInput';
 import { useConversationStartTarget } from '../../hooks/useConversationStartTarget';
-import {
-  useExecutionStationCatalog,
-  useExecutionStations,
-} from '../../hooks/useExecutionStationCatalog';
+import { useExecutionStations } from '../../hooks/useExecutionStationCatalog';
+import { useStationModelCatalog } from '../../hooks/useStationModelCatalog';
 import {
   type DraftQuote,
   draftQuoteKeys,
@@ -209,7 +208,7 @@ export function ConversationStationHandoff({
 }) {
   const fieldId = useId();
   const target = useConversationStartTarget(environmentId, true);
-  const catalog = useExecutionStationCatalog(agent, environmentId, false);
+  const catalog = useStationModelCatalog(agent, environmentId, false);
   const gitStatus = useGitStatusQuery(
     sourceProject?.workingDirectory
       ? {
@@ -406,11 +405,17 @@ export function ConversationStationHandoff({
       });
     } catch (error) {
       if (isDefiniteFailure(error)) {
+        const code = (error as { code?: unknown }).code;
+        // A local refusal says nothing about a previous import whose reply was lost.
+        if (earlier && code === CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE) {
+          setState('indeterminate');
+          setFeedback('Wait for this chat to finish, then retry.');
+          return;
+        }
         clearPendingStationHandoff(apiBase, conversationId);
         retained.current = null;
         idempotencyKey.current = randomCorrelationId();
         setState('error');
-        const code = (error as { code?: unknown }).code;
         setFeedback(
           code === CONVERSATION_IMPORT_DELETED_CODE
             ? `That chat was removed on ${stationName}. Try again to send a fresh copy.`

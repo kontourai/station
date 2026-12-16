@@ -8,23 +8,18 @@ import {
   type PullRequestFeedbackView,
   pullRequestFeedbackKey,
 } from '@kontourai/station-contracts/pull-request-feedback';
-import { envelopeError, StationHttpError } from './api-error-message';
+import { StationHttpError } from './api-error-message';
 import { hasCapability } from './capability';
 import {
   type ClientRequestOptions,
   getJson,
   mutateJson,
-  readJsonBody,
+  readEnvelopeData,
 } from './http';
 import { fetchPublicStationCapabilities } from './publicStationCapabilities';
 
-type Envelope<T> = { success?: boolean; data?: T; error?: string };
-async function read<T>(response: Response): Promise<T> {
-  const body = (await readJsonBody(response)) as Envelope<T> | undefined;
-  if (!response.ok || !body?.success || body.data === undefined)
-    throw envelopeError(response, body, 'Pull request feedback unavailable');
-  return body.data;
-}
+const read = <T>(response: Response) =>
+  readEnvelopeData<T>(response, 'Pull request feedback unavailable');
 const path = (apiBase: string, conversationId: string, suffix = '') => {
   if (!conversationId) throw new Error('Conversation identity is required');
   return `${apiBase}/api/pull-request-feedback/conversations/${encodeURIComponent(conversationId)}${suffix}`;

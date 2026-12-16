@@ -6,6 +6,7 @@ import { isContextSafetyError } from '../../services/orchestration/context-safet
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import { parseExperienceIdentity } from '../../services/orchestration/skill-experience-model.js';
 import type { PackageMcpAdmissionJournal } from '../../services/plugins/package-mcp-admission.js';
+import type { PluginBrowserRecovery } from '../../services/plugins/plugin-browser-recovery.js';
 import {
   type PluginCommandWithdrawalCapture,
   pluginCommandEffectFields,
@@ -60,6 +61,7 @@ import {
 import { readPluginBundle } from './plugin-bundles.js';
 
 interface PluginPublicRouteDeps {
+  browserRecovery?: PluginBrowserRecovery;
   pluginsDir: string;
   packageMcpJournal?: PackageMcpAdmissionJournal;
   projectHomeDir: string;
@@ -73,6 +75,9 @@ export function registerPluginPublicRoutes(
   deps: PluginPublicRouteDeps,
 ): void {
   const { logger, pluginsDir, projectHomeDir } = deps;
+  const browserBundleDisabled = (name: string) =>
+    deps.browserRecovery?.isBootRequested() ||
+    deps.browserRecovery?.isDisabled(name);
 
   function manifestSafetyFailure(
     name: string,
@@ -98,6 +103,7 @@ export function registerPluginPublicRoutes(
     } catch (error) {
       return c.text(errorMessage(error), 400);
     }
+    if (browserBundleDisabled(name)) return c.text('Bundle disabled', 404);
     const claimed = c.req.query('experienceIdentity');
     let expected: ReturnType<typeof parseExperienceIdentity>;
     try {
@@ -117,9 +123,11 @@ export function registerPluginPublicRoutes(
       expected,
     );
     if (bundle === null) return c.text('Bundle not found', 404);
+    if (browserBundleDisabled(name)) return c.text('Bundle disabled', 404);
     c.header('Content-Type', 'application/javascript');
     c.header('Cache-Control', 'no-cache');
-    return c.text(bundle);
+    // Hono's text() overwrites the media type. Desktop refuses non-JavaScript responses.
+    return c.body(bundle);
   });
 
   app.get('/:name/bundle.css', async (c) => {
@@ -129,6 +137,7 @@ export function registerPluginPublicRoutes(
     } catch (error) {
       return c.text(errorMessage(error), 400);
     }
+    if (browserBundleDisabled(name)) return c.text('Bundle disabled', 404);
     const claimed = c.req.query('experienceIdentity');
     let expected: ReturnType<typeof parseExperienceIdentity>;
     try {
@@ -147,11 +156,11 @@ export function registerPluginPublicRoutes(
       deps.packageMcpJournal,
       expected,
     );
-    if (css === null) return c.text('', 200);
+    if (browserBundleDisabled(name)) return c.text('Bundle disabled', 404);
     c.header('Content-Type', 'text/css');
     c.header('Cache-Control', 'no-cache');
     c.header('Access-Control-Allow-Origin', '*');
-    return c.text(css);
+    return c.body(css ?? '');
   });
 
   app.get('/:name/permissions', async (c) => {

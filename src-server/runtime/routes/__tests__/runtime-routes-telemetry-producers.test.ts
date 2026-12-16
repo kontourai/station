@@ -167,9 +167,14 @@ describe('telemetry producer management over the production composition', () => 
         proof: offer.challenge,
         deviceName: 'Admin laptop',
       });
-      pairing.confirmRequest(pending.requestId, {
-        kind: 'presented-credential',
-      });
+      pairing.confirmRequest(
+        pending.requestId,
+        {
+          kind: 'presented-credential',
+        },
+        undefined,
+        { matchNumber: pending.matchNumber, mayDeny: true },
+      );
       return pairing.exchange({
         offerId: offer.offerId,
         proof: offer.challenge,

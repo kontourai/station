@@ -4,24 +4,30 @@
    token-scoping rule at the top of src-ui/src/index.css. */
 
 .shared-answer {
+  width: 100%;
   max-width: 46rem;
+  overflow-wrap: anywhere;
   margin: 0 auto;
   padding: var(--k-space-5, 2rem) var(--k-space-4, 1.5rem);
   color: var(--k-text);
 }
 
 .shared-answer__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
   margin-bottom: var(--k-space-4, 1.5rem);
   padding-bottom: var(--k-space-3);
   border-bottom: 1px solid var(--k-line);
 }
 
 .shared-answer__title {
-  margin: 0 0 var(--k-space-2);
-  font-size: var(--k-text-lg, 1.125rem);
+  margin: 0;
+  font-size: var(--k-text-lg);
 }
 
-.shared-answer__subtitle,
 .shared-answer__status,
 .shared-answer__omitted,
 .shared-answer__footer {
@@ -49,7 +55,43 @@
 }
 
 .shared-answer__body {
-  margin-bottom: var(--k-space-3);
+  margin-bottom: var(--k-space-4);
+  line-height: 1.6;
+}
+
+.shared-answer__details-title {
+  margin: 0 0 var(--k-space-2);
+  font-size: var(--k-text-sm);
+}
+
+.shared-answer :is(.turn-provenance__summary, .turn-provenance__copy) {
+  min-block-size: var(--touch-target-min, 2rem);
+  padding-inline: var(--k-space-2);
+}
+
+.shared-answer .turn-provenance__summary {
+  width: 100%;
+  padding-inline: var(--k-space-3);
+  text-align: start;
+  background: var(--k-panel);
+}
+
+.shared-answer .turn-provenance__chevron {
+  margin-inline-start: auto;
+}
+
+.shared-answer .turn-provenance__label {
+  flex-basis: min(42%, 11rem);
+}
+
+.shared-answer .turn-provenance__facts--metadata .turn-provenance__row {
+  flex-wrap: wrap;
+  row-gap: var(--k-space-1);
+}
+
+.shared-answer .turn-provenance__value--id {
+  flex: 1 1 21rem;
+  min-inline-size: 0;
 }
 
 .shared-answer__block {

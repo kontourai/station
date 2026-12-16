@@ -1,0 +1,7 @@
+{
+  "revision": "1043c8b81de7d977cf26c58ce50a109c1133194f",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Traced the watchdog marker from TurnProgress to quiet row rendering. The in-chat silence and retry presentation continues to read engine and watchdog observations independently.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-status.ts"]}
+  ]
+}

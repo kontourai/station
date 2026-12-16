@@ -32,6 +32,18 @@ type StatusMap = Record<string, ConversationStatus>;
 
 // Open chats and mounted transcript readers are retained independently.
 const INACTIVE_TRANSCRIPT_LIMIT = 20;
+// As with the event-window cache, serialized length approximates payload size.
+// Stop counting as soon as a history no longer fits, including its tool results.
+const INACTIVE_TRANSCRIPT_CHARACTERS = 4 * 1024 * 1024;
+
+function transcriptSize(messages: readonly MessageData[]) {
+  let size = messages.length ? 1 : 2;
+  for (const message of messages) {
+    size += JSON.stringify(message).length + 1;
+    if (size > INACTIVE_TRANSCRIPT_CHARACTERS) break;
+  }
+  return size;
+}
 
 class ConversationsStore {
   private conversations: ConversationsMap = {};
@@ -53,7 +65,7 @@ class ConversationsStore {
     statuses: this.statuses,
   };
 
-  private recentMessages = new Map<string, true>();
+  private recentMessages = new Map<string, number | undefined>();
   private readers = new Map<string, number>();
   private isActiveConversation: (key: string) => boolean = () => false;
 
@@ -68,7 +80,8 @@ class ConversationsStore {
   ): () => void {
     const key = conversationMessagesKey(agentSlug, conversationId, connection);
     this.readers.set(key, (this.readers.get(key) ?? 0) + 1);
-    if (this.recentMessages.has(key)) this.touchMessages(key);
+    if (this.recentMessages.has(key))
+      this.touchMessages(key, this.recentMessages.get(key));
     return () => {
       const remaining = (this.readers.get(key) ?? 1) - 1;
       if (remaining) this.readers.set(key, remaining);
@@ -77,20 +90,25 @@ class ConversationsStore {
     };
   }
 
-  private touchMessages(key: string) {
+  private touchMessages(key: string, size?: number) {
     this.recentMessages.delete(key);
-    this.recentMessages.set(key, true);
+    this.recentMessages.set(key, size);
   }
 
   private pruneMessages(): boolean {
-    const inactive = [...this.recentMessages.keys()].filter(
-      (key) => !this.readers.has(key) && !this.isActiveConversation(key),
-    );
+    let remaining = INACTIVE_TRANSCRIPT_CHARACTERS;
+    let slots = INACTIVE_TRANSCRIPT_LIMIT;
     let changed = false;
-    for (const key of inactive.slice(
-      0,
-      Math.max(0, inactive.length - INACTIVE_TRANSCRIPT_LIMIT),
-    )) {
+    for (const [key, cachedSize] of [...this.recentMessages].reverse()) {
+      if (this.readers.has(key) || this.isActiveConversation(key)) continue;
+      // Measure a published transcript only when it first becomes inactive.
+      const size = cachedSize ?? transcriptSize(this.messages[key]!);
+      if (size <= remaining && slots > 0) {
+        this.recentMessages.set(key, size);
+        remaining -= size;
+        slots--;
+        continue;
+      }
       this.recentMessages.delete(key);
       delete this.messages[key];
       changed = true;

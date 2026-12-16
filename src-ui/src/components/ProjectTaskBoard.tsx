@@ -36,7 +36,7 @@ import {
   PullRequestMergedGlyph,
 } from './icons/Glyph';
 import { Empty } from './state';
-import { LiveStatusGlyph } from './status/LiveStatusGlyph';
+import { LiveStatusGlyph, workStatusGlyph } from './status/LiveStatusGlyph';
 import { TaskPlanProgressLine, useTaskPlanProgress } from './TaskPlanProgress';
 import './ProjectTaskBoard.css';
 
@@ -77,6 +77,11 @@ export interface ProjectTaskBoardProps {
   projectBranch?: string;
   /** Tasks whose action is in flight; their button shows it. */
   pendingTaskIds?: ReadonlySet<string>;
+  /**
+   * Tasks the one dispatch decision refuses (a known claim by someone else, no
+   * agent): their Start is shown blocked rather than offered and then refused.
+   */
+  startBlockedTaskIds?: ReadonlySet<string>;
   /** Shown above the lanes, such as the pull request wait. */
   notice?: ReactNode;
   onOpenTask(taskId: string): void;
@@ -98,6 +103,7 @@ export function ProjectTaskBoard({
   settled,
   projectBranch,
   pendingTaskIds,
+  startBlockedTaskIds,
   notice,
   onOpenTask,
   onAction,
@@ -173,6 +179,7 @@ export function ProjectTaskBoard({
           }
           projectBranch={projectBranch}
           pending={pendingTaskIds?.has(taskId) ?? false}
+          startBlocked={startBlockedTaskIds?.has(taskId) ?? false}
           onOpenTask={onOpenTask}
           onAction={onAction}
         />
@@ -276,12 +283,19 @@ function TaskShelf({
   );
 }
 
-function StatusSlot({ derivation }: { derivation: TaskLaneDerivation }) {
+function StatusSlot({
+  derivation,
+  word,
+}: {
+  derivation: TaskLaneDerivation;
+  word: string;
+}) {
+  const kind = workStatusGlyph(word);
   const glyph = derivation.statusGlyph;
   return (
     <span className="task-card__status" data-glyph={glyph} aria-hidden="true">
-      {glyph === 'spinner' ? (
-        <LiveStatusGlyph kind="working" />
+      {kind ? (
+        <LiveStatusGlyph kind={kind} animate={kind === 'working'} />
       ) : glyph === 'pr-open' ? (
         <PullRequestGlyph />
       ) : glyph === 'pr-draft' ? (
@@ -303,6 +317,7 @@ function TaskCard({
   presentation,
   projectBranch,
   pending,
+  startBlocked,
   onOpenTask,
   onAction,
 }: {
@@ -311,6 +326,7 @@ function TaskCard({
   presentation: TaskStatusPresentation;
   projectBranch?: string;
   pending: boolean;
+  startBlocked: boolean;
   onOpenTask(taskId: string): void;
   onAction(taskId: string, action: TaskNextAction): void;
 }) {
@@ -354,7 +370,7 @@ function TaskCard({
       style={toneStyle(tone)}
     >
       <div className="task-card__header">
-        <StatusSlot derivation={{ ...derivation, tone }} />
+        <StatusSlot derivation={derivation} word={presentation.word} />
         <a
           className="task-card__title"
           href={href}
@@ -444,6 +460,7 @@ function TaskCard({
           <Button
             size="sm"
             pending={pending}
+            disabled={startBlocked && action.kind === 'dispatch'}
             aria-label={`${action.label.replace('…', '')} ${task.title}`}
             onClick={() => onAction(task.id, action)}
           >

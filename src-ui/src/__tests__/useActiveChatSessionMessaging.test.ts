@@ -5,14 +5,23 @@ import { readFileSync } from 'node:fs';
 import { URL as NodeURL } from 'node:url';
 import type { SkillExperienceDefinitionV1 } from '@kontourai/station-contracts/skill-experience';
 import { projectChatDefaultsQueryKey } from '@kontourai/station-sdk';
-import { ForegroundMessageQueuedError } from '@kontourai/station-sdk/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  authenticatedFetch,
+  ForegroundMessageQueuedError,
+  getJson,
+} from '@kontourai/station-sdk/client';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import {
   act,
   fireEvent,
   render,
   renderHook,
   screen,
+  waitFor,
 } from '@testing-library/react';
 import { createElement, useState } from 'react';
 import {
@@ -47,6 +56,8 @@ vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
 const accountPreferenceFixture = vi.hoisted(() => ({
   status: 'account',
   saving: false,
+  savingNonPickerPreferences: undefined as boolean | undefined,
+  whenSaved: undefined as undefined | (() => Promise<boolean>),
   requestScope: undefined as
     | { apiBase: string; authorityKey: string; isCurrent: () => boolean }
     | undefined,
@@ -73,8 +84,16 @@ vi.mock('../contexts/ManagedPolicyContext', async (importOriginal) => ({
   useManagedApprovalCeiling: () => ({ ceiling: managedCeilingFixture.current }),
 }));
 
+// Each render holds the preferences as they were at that render, so a send
+// that waited is told apart from one that read the latest.
 vi.mock('../contexts/AccountPreferencesContext', () => ({
-  useAccountPreferences: () => accountPreferenceFixture,
+  useAccountPreferences: () => ({
+    ...accountPreferenceFixture,
+    data: {
+      ...accountPreferenceFixture.data,
+      values: { ...accountPreferenceFixture.data.values },
+    },
+  }),
 }));
 const outboundQueueMode = vi.hoisted(() => ({ useActual: false }));
 /** The first send's bounded read of a Project answer it does not have. */
@@ -121,6 +140,8 @@ const queueExecutionMessageMock = vi.fn().mockImplementation(
 );
 vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
+  getJson: vi.fn(),
+  authenticatedFetch: vi.fn(),
   sendExecutionMessage: (...args: unknown[]) =>
     sendExecutionMessageMock(...args),
   queueExecutionMessage: (...args: unknown[]) =>
@@ -200,6 +221,8 @@ const sessionCache = new QueryClient({
 // expectedEngine precondition against.
 let cachedAgentCatalog: unknown;
 const queryClientMock = {
+  getQueryState: sessionCache.getQueryState.bind(sessionCache),
+  invalidateQueries: sessionCache.invalidateQueries.bind(sessionCache),
   getQueryData: (key: unknown[]) =>
     JSON.stringify(key) === JSON.stringify(['agents'])
       ? cachedAgentCatalog
@@ -377,7 +400,11 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     return storage;
   }
   beforeEach(() => {
+    accountPreferenceFixture.saving = false;
+    accountPreferenceFixture.savingNonPickerPreferences = undefined;
     accountPreferenceFixture.requestScope = undefined;
+    accountPreferenceFixture.saving = false;
+    accountPreferenceFixture.whenSaved = undefined;
     authorityFixture.status = 'verified';
     accountPreferenceFixture.data.values.interactiveApprovalModes = {};
     vi.clearAllMocks();
@@ -408,6 +435,66 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     _resetOutboundQueueStorage();
     activeChatsStore.removeChat(sessionId);
   });
+
+  it.each(['allowed', 'refused', 'changed Station'] as const)(
+    'requires a %s Autopilot grant for the exact conversation before its first send',
+    async (outcome) => {
+      const scope = {
+        apiBase: 'http://api.test',
+        authorityKey: 'owner-pairing',
+        isCurrent: () => true,
+      };
+      const stationKey = JSON.stringify([scope.apiBase, scope.authorityKey]);
+      accountPreferenceFixture.requestScope = scope;
+      activeChatsStore.updateChat(sessionId, {
+        startAutopilot: {
+          stationKey:
+            outcome === 'changed Station' ? 'old-pairing' : stationKey,
+          seconds: 14_400,
+        },
+      });
+      vi.mocked(getJson)
+        .mockReset()
+        .mockResolvedValueOnce(Response.json({ success: true, data: [] }));
+      vi.mocked(authenticatedFetch)
+        .mockReset()
+        .mockResolvedValueOnce(
+          outcome === 'refused'
+            ? Response.json({ error: 'Autopilot is managed.' }, { status: 403 })
+            : Response.json({ success: true }, { status: 201 }),
+        );
+      const { result } = renderHook(() => useSendMessage(scope.apiBase));
+
+      await act(async () => {
+        await result.current(sessionId, 'codex', undefined, 'hello');
+      });
+
+      if (outcome === 'changed Station') {
+        expect(vi.mocked(authenticatedFetch)).not.toHaveBeenCalled();
+        expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+        return;
+      }
+      const request = vi.mocked(authenticatedFetch).mock.calls[0];
+      expect(request?.[0]).toBe(`${scope.apiBase}/config/autopilot-grants`);
+      expect(JSON.parse(String(request?.[1]?.body))).toEqual({
+        scope: { kind: 'conversation-tree', rootConversationId: sessionId },
+        expiry: { kind: 'duration', seconds: 14_400 },
+      });
+      if (outcome === 'refused') {
+        expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+        expect(
+          activeChatsStore.getSnapshot()[sessionId]?.startAutopilot?.seconds,
+        ).toBe(14_400);
+        return;
+      }
+      expect(sendExecutionMessageMock.mock.calls[0]?.[1].conversationId).toBe(
+        sessionId,
+      );
+      expect(
+        vi.mocked(authenticatedFetch).mock.invocationCallOrder[0],
+      ).toBeLessThan(sendExecutionMessageMock.mock.invocationCallOrder[0]!);
+    },
+  );
 
   const authoredAgent = {
     slug: 'codex',
@@ -459,6 +546,99 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     });
   }
 
+  describe('a first send while a preference save is still going (CH-06)', () => {
+    let rerender: () => void = () => {};
+    async function sendFirst(options?: { outsideAct?: boolean }) {
+      // A chat that has not started yet: no conversation, no session.
+      activeChatsStore.updateChat(sessionId, {
+        conversationId: undefined,
+        orchestrationSessionStarted: false,
+      });
+      const rendered = renderHook(
+        () => useSendMessage('http://api.test', undefined, undefined),
+        {
+          wrapper: ({ children }) =>
+            createElement(
+              QueryClientProvider,
+              { client: sessionCache },
+              children,
+            ),
+        },
+      );
+      rerender = () => act(() => rendered.rerender());
+      let sent: unknown;
+      // A render that happens while the send waits cannot flush inside an
+      // outer act, so a test of a settled save sends outside of it.
+      if (options?.outsideAct) {
+        return rendered.result.current(sessionId, 'codex', undefined, 'hello');
+      }
+      await act(async () => {
+        sent = await rendered.result.current(
+          sessionId,
+          'codex',
+          undefined,
+          'hello',
+        );
+      });
+      return sent;
+    }
+
+    it('starts from the preferences the save settled on, not the ones it was pressed with', async () => {
+      accountPreferenceFixture.requestScope = {
+        apiBase: 'http://api.test',
+        authorityKey: 'person-a',
+        isCurrent: () => true,
+      };
+      accountPreferenceFixture.data.values.interactiveApprovalModes = {
+        codex: 'ask',
+      };
+      cachedAgentCatalog = {
+        agents: [{ slug: 'codex', execution: { agentConnectionId: 'codex' } }],
+      };
+      activeChatsStore.updateChat(sessionId, { projectSlug: undefined });
+      accountPreferenceFixture.saving = true;
+      // The save the person made is what settles: the approval default goes
+      // from Ask to Never while Start waits.
+      accountPreferenceFixture.whenSaved = vi.fn(async () => {
+        accountPreferenceFixture.data.values.interactiveApprovalModes = {
+          codex: 'never',
+        };
+        accountPreferenceFixture.saving = false;
+        rerender();
+        return true;
+      });
+      try {
+        await sendFirst({ outsideAct: true });
+        const body = sendExecutionMessageMock.mock.calls[0]?.[1];
+        expect(body).toMatchObject({ setApprovalMode: 'never' });
+      } finally {
+        accountPreferenceFixture.data.values.interactiveApprovalModes = {};
+      }
+    });
+
+    it('waits for the save, then starts the chat with the prompt', async () => {
+      accountPreferenceFixture.saving = true;
+      accountPreferenceFixture.whenSaved = vi.fn(async () => true);
+      await sendFirst();
+      expect(accountPreferenceFixture.whenSaved).toHaveBeenCalledTimes(1);
+      expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the prompt unsent, and says why, when the save does not settle in time', async () => {
+      accountPreferenceFixture.saving = true;
+      accountPreferenceFixture.whenSaved = vi.fn(async () => false);
+      expect(await sendFirst()).toBe(false);
+      expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+    });
+
+    it('does not wait when nothing is saving', async () => {
+      accountPreferenceFixture.whenSaved = vi.fn(async () => true);
+      await sendFirst();
+      expect(accountPreferenceFixture.whenSaved).not.toHaveBeenCalled();
+      expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it.each([
     [
       '/review "release notes"',
@@ -497,6 +677,8 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       await sendSlashMessage(input);
       expect(addEphemeralMessageMock).toHaveBeenCalledWith(sessionId, {
         role: 'system',
+        // Command output answers what was typed: the next send clears it.
+        endsWhen: 'next-send',
         content: expect.stringContaining(diagnostic),
       });
       expect(sendExecutionMessageMock).not.toHaveBeenCalled();
@@ -1499,6 +1681,25 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       expect(body).not.toHaveProperty('setApprovalMode');
     });
 
+    it('sends the chosen model while the picker history is saving', async () => {
+      accountPreferenceFixture.saving = true;
+      accountPreferenceFixture.savingNonPickerPreferences = false;
+      const body = await bodyAfterSend();
+      expect(body.target.model?.override).toBe('gpt-5.6-codex-requested');
+    });
+
+    it('holds the first send while personal approval defaults are saving', async () => {
+      accountPreferenceFixture.saving = true;
+      accountPreferenceFixture.savingNonPickerPreferences = true;
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        expect(await result.current(sessionId, 'codex', undefined, 'go')).toBe(
+          false,
+        );
+      });
+      expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+    });
+
     it('sends a saved personal default as a hint on the first interactive send only, never as a pick', async () => {
       const requestScope = {
         apiBase: 'http://api.test',
@@ -1809,6 +2010,57 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(activeChatsStore.getSnapshot()[sessionId].status).toBe('sending');
   });
 
+  it('a send the person makes clears notices about their last action and keeps failures', async () => {
+    activeChatsStore.addEphemeralMessage(sessionId, {
+      role: 'system',
+      endsWhen: 'next-send',
+      content: 'Model selected: **GPT**',
+    });
+    activeChatsStore.addEphemeralMessage(sessionId, {
+      role: 'system',
+      endsWhen: 'dismissed',
+      sendFailure: true,
+      content: 'Not sent: the engine refused it',
+    });
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    await act(async () => {
+      await result.current(sessionId, 'codex', undefined, 'hello');
+    });
+    expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
+    expect(
+      activeChatsStore
+        .getSnapshot()
+        [sessionId]?.ephemeralMessages?.map((m) => m.content),
+    ).toEqual(['Not sent: the engine refused it']);
+  });
+
+  it('an outbox replay is not the person sending and leaves their notices alone', async () => {
+    activeChatsStore.addEphemeralMessage(sessionId, {
+      role: 'system',
+      endsWhen: 'next-send',
+      content: 'Approval mode set to **Ask**',
+    });
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    await act(async () => {
+      await result.current(
+        sessionId,
+        'codex',
+        undefined,
+        'replayed',
+        [],
+        undefined,
+        undefined,
+        { dispatch: true } as never,
+      );
+    });
+    expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
+    expect(
+      activeChatsStore
+        .getSnapshot()
+        [sessionId]?.ephemeralMessages?.map((m) => m.content),
+    ).toEqual(['Approval mode set to **Ask**']);
+  });
+
   /**
    * archive#3782: a runtime chat is durable from its first successful turn —
    * that promotion IS what survives the reload, because `serializeActiveChats`
@@ -1929,6 +2181,139 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
     expect(onAdmission.mock.calls).toEqual([['not-invoked'], ['accepted']]);
   });
+
+  it.each(['current', 'historical'] as const)(
+    'refreshes a %s execution Session’s patch review after inbox placement',
+    async (reviewedSession) => {
+      const executionSessionId = 'current-execution-after-handoff';
+      const conversationId = 'original-conversation';
+      const historicalSessionId = 'prior-execution-before-handoff';
+      const clientTurnId = 'queued-patch-comment';
+      const scope = {
+        apiBase: 'http://api.test',
+        authorityKey: 'patch-review-owner',
+        isCurrent: () => true,
+      };
+      accountPreferenceFixture.requestScope = scope;
+      activeChatsStore.updateChat(sessionId, {
+        status: 'sending',
+        orchestrationSessionStarted: true,
+        conversationId,
+        currentSessionId: executionSessionId,
+        messages: [
+          {
+            role: 'assistant',
+            content: 'Earlier reply',
+            sessionId: historicalSessionId,
+          },
+        ],
+      });
+      const unrelatedKeys = [
+        [
+          'turn-checkpoint-diff',
+          scope.apiBase,
+          scope.authorityKey,
+          executionSessionId,
+          'reviewed-turn',
+          false,
+        ],
+        [
+          'turn-checkpoint-diff',
+          scope.apiBase,
+          scope.authorityKey,
+          'other-session',
+          'turn',
+          true,
+        ],
+        [
+          'turn-checkpoint-diff',
+          scope.apiBase,
+          'other-authority',
+          executionSessionId,
+          'turn',
+          true,
+        ],
+        [
+          'turn-checkpoint-diff',
+          'http://other-station.test',
+          scope.authorityKey,
+          executionSessionId,
+          'turn',
+          true,
+        ],
+        [
+          'conversation-transcript',
+          scope.apiBase,
+          scope.authorityKey,
+          executionSessionId,
+        ],
+      ];
+      for (const key of unrelatedKeys) sessionCache.setQueryData(key, {});
+      let sentWith: string | undefined;
+      const readReview = vi.fn(async () => ({ sentWith }));
+      const review = renderHook(() =>
+        useQuery(
+          {
+            queryKey: [
+              'turn-checkpoint-diff',
+              scope.apiBase,
+              scope.authorityKey,
+              reviewedSession === 'current'
+                ? executionSessionId
+                : historicalSessionId,
+              'reviewed-turn',
+              true,
+            ],
+            queryFn: readReview,
+            staleTime: Infinity,
+          },
+          sessionCache,
+        ),
+      );
+      await waitFor(() =>
+        expect(review.result.current.data).toEqual({ sentWith: undefined }),
+      );
+      const message = 'Please review.\n\nPatch comment fixture';
+      queueExecutionMessageMock.mockImplementationOnce(async () => {
+        sentWith = clientTurnId;
+        return {
+          outcome: 'queued',
+          conversationId,
+          clientTurnId,
+          entry: {
+            conversationId,
+            clientTurnId,
+            message,
+            kind: 'follow-up',
+            state: 'queued',
+          },
+        };
+      });
+      const { result } = renderHook(() => useSendMessage(scope.apiBase));
+      await act(async () => {
+        expect(
+          await result.current(
+            sessionId,
+            'codex',
+            conversationId,
+            message,
+            undefined,
+            undefined,
+            clientTurnId,
+            { queueOnBusy: true },
+          ),
+        ).toBe(true);
+      });
+      expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+      expect(queueExecutionMessageMock).toHaveBeenCalledOnce();
+      await waitFor(() =>
+        expect(review.result.current.data).toEqual({ sentWith: clientTurnId }),
+      );
+      for (const key of unrelatedKeys) {
+        expect(sessionCache.getQueryState(key)?.isInvalidated).toBe(false);
+      }
+    },
+  );
 
   it('reports busy form follow-up inbox admission', async () => {
     activeChatsStore.updateChat(sessionId, { status: 'sending' });

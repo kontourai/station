@@ -795,15 +795,17 @@ describe('device-settings-store', () => {
           theme: 'light',
           diffStyle: 'not-a-real-style',
           chatDockAutoHide: 'yes',
+          chatDetailsCollapsed: { setup: 'yes' },
         },
       });
 
       expect(result.droppedKeys.sort()).toEqual(
-        ['diffStyle', 'chatDockAutoHide'].sort(),
+        ['diffStyle', 'chatDockAutoHide', 'chatDetailsCollapsed'].sort(),
       );
       expect(deviceSettingsStore.get('theme')).toBe('light');
       expect(deviceSettingsStore.get('diffStyle')).toBe('unified');
       expect(deviceSettingsStore.get('chatDockAutoHide')).toBe(false);
+      expect(deviceSettingsStore.get('chatDetailsCollapsed')).toEqual({});
     });
 
     // #928 D: the record's parser is its import validation. The generic

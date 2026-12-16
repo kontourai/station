@@ -173,11 +173,12 @@ list.
 
 A configured, reachable local model is one credential-free option. Discovery, configuration, and readiness are different facts; inspect the Connections surface before assuming a detected service is ready for a conversation.
 
-Startup can adopt detected Claude, Codex, and Muse engines with their default
-Agents; with the `copilot-sdk-engine` Feature Preview on, it also adopts
-GitHub Copilot (SDK) when `copilot` is on `PATH`, from the next start. An explicitly removed engine is not silently recreated. Adoption is
-not credential or launch-readiness proof; use [Getting started](../user/getting-started.md)
-and [Connections](../guides/connections.md) for that distinction.
+Startup adopts Claude Code, Codex and Muse with their default Agents when it
+finds both the command and a local sign-in. With the `copilot-sdk-engine`
+Feature Preview on, startup also registers GitHub Copilot (SDK) when
+`copilot` is on `PATH`. That preview checks sign-in after registration.
+Removing an engine stops automatic adoption. Check chat readiness in
+[Getting started](../user/getting-started.md) or [Connections](../guides/connections.md).
 
 ## The built-in assistant, and what it needs
 
@@ -274,11 +275,16 @@ An agent on any engine can declare a pull request it opened with the Station Con
 
 A scheduled job can use a cron expression, a fixed interval (`every`), or a
 one-time timestamp (`at`); manual runs are also supported. The product calls
-these Automations. A job with a `target` runs each time as a turn in its
+these Automations. The form starts with instructions, then offers wall-clock
+presets and exact intervals with a schedule read-back. A job with a `target` runs each time as a turn in its
 conversation, on that conversation's engine and approval mode, and its result
 is in the chat; a job without one invokes a Station-engine Agent with
 unattended-deny approval policy and writes its output to a file. Either way
-the scheduler records its outcome. See [Automations](../user/automations.md).
+the scheduler records its outcome. `add_job` can create a paused built-in
+automation with `enabled: false`. `propose_job` accepts a readable
+`displayName` on its own and Station derives the stored slug on approval.
+Approval creates the exact proposed job. Editing makes a separate automation
+and leaves the proposal open. See [Automations](../user/automations.md).
 See the [scheduler API](api.md#scheduler) for exact inputs and outcomes.
 
 Previously written server logs may still contain automation names and errors.
@@ -304,29 +310,39 @@ When an engine has no channel for an authored skill, Station records that as und
 Explicit conversation engine overrides refuse undeliverable required skills
 rather than starting without them. Saved Agent defaults remain unchanged.
 
-Skills are installed and browsed from the registry, like agents and tool servers.
+Open **Customize › Skills** to write, import, browse or use a skill. **Browse**
+shows published skills from the same sources as **Apps › Discover**.
+Adding a published skill keeps it in Your skills. You can attach it to an agent
+or, for a command you own, edit it to offer it to every agent.
 
 A skill can also declare itself runnable as a slash command, which is how a reusable instruction sequence is invoked directly in a chat or assigned to a task. There is one authored concept here, not two.
 
 ## MCP tool servers, integrations, and tools
 
+Open **Customize › Tools** to see the tool servers Station manages. **Add tool
+server** opens a reviewed catalogue or your own configuration. A new server
+starts turned off. Checking a local server runs its program with the access
+Station has on this computer. **Turn on** lets attached agents receive its
+tools. Choose **Add to agent** to attach it with an Ask rule.
+
 Station speaks the Model Context Protocol for tools. An integration is an MCP server that exposes tools; a tool is one callable function from that server.
 
+Customize › Tools groups added and built-in servers. A server’s last check
+determines its connection status. Open it to choose tools, review its address,
+or manage sign-in and secrets. Save delivers tool selection changes through
+Station’s activation step, which can report that a restart is required.
+
+Used by shows agents that name the server and the built-in relationships
+provided by Station. A new attachment made from the server page asks for
+approval in ordinary interactive use on supported engines. A separate
+Autopilot grant can apply during an Autopilot run. New chats receive the
+configured server set, and withdrawal can retire a running session’s tools.
+
+
 The built-in Station Agent receives visual replies through its default
-station-control attachment. For an authored Claude/Codex Agent, attach
-station-control and select `html_preview` and `html_render`; ACP must attach the
-whole server without an `available` filter. Preview self-contained HTML, inspect the returned screenshot,
-height and console output, then publish the same HTML. Reach for `html_preview`
-then `html_render` by default for chart or visual replies; if an Artifact tool
-refuses with an auth-token message, publish the same page with `html_render`
-instead of leaving a local file. Pages appear at the tool
-result and survive reload. Use the host theme CSS variables. App/session access
-and ordinary network loads are blocked. In the published viewer, WebRTC isolation is incomplete: nested
-srcdoc can send ICE UDP, exposing viewer IP or data entered into the page. Do not
-ask viewers for secrets. Preview and publishing are bounded writes and respect
-engine tool approval. Chromium is needed only for
-preview. See the [visual replies guide](../user/html-replies.md) for byte,
-image, viewport, time and retention limits.
+Station Control access. Station provides it to Station Assistant and designated
+coordinator sessions on supported engines. Ordinary Agents and Project defaults
+cannot attach it. ACP delivery requires MCP passthrough.
 
 Two built-in servers serve different purposes here. `station-control` exposes
 Station operations as tools; `station-docs` serves static shipped prose without
@@ -565,8 +581,8 @@ Query hooks follow @tanstack/react-query: read `data`, `isLoading` and `error`, 
 
 PERMISSIONS. Declare only what the plugin uses. The complete list, by what granting it takes:
 - passive (granted automatically at install): "navigation.dock"
-- active (the person consents at install): "ui.confirm", "layout.primaryChat", "network.fetch", "agents.invoke", "tools.invoke"
-- trusted (a separate host approval after install): "events.subscribe", "events.read-payload", "providers.register", "plugin.server", "system.config"
+- active (the person consents at install): "ui.confirm", "layout.primaryChat", "network.fetch", "agents.invoke", "tools.invoke", "standing-agents.templates.register"
+- trusted (a separate host approval after install): "events.subscribe", "events.read-payload", "providers.register", "plugin.server", "system.config", "chat.channels.register", "automations.triggers.register"
 A permission Station does not recognise is treated as trusted, the strictest tier.
 
 Grants are bound to reviewed content. Changed or unreadable installed bytes can
@@ -587,6 +603,19 @@ layout and commands rather than treating a dependency list as a complete build.
 VALIDATE BEFORE ASKING FOR AN INSTALL. If you have `station-control`, call `validate_plugin` with the absolute path of the plugin folder. It checks local folders only: it refuses git URLs and network paths (UNC or /net/…), so copy a plugin to a local folder first. It runs part of what the install preview checks and reports each problem as a diagnostic: manifest errors, an io.kontourai.station extension Station would disable (which silently drops every pane), unsafe prompt files, pane ids already taken by another plugin, and a missing entrypoint. It does not resolve plugin dependencies (it warns `dependencies-not-checked` when you declare any) and it does not build the bundle, so a TypeScript or import error only shows at install; typecheck locally first. `valid: true` means no error-level diagnostic, not a guaranteed install. Fix every error and validate again before handing the plugin over.
 
 INSTALL IS A PERSON'S DECISION. Agents must not install plugins, and `install_plugin` refuses. What an agent can do is propose: call `propose_plugin_install` with the absolute folder path (or a git URL: https://host/path or git@host:path, with no credentials, port, query or fragment) and a rationale. Station records a proposal and changes nothing else. The person sees it in Needs attention, and opening it takes them to the ordinary preview, which names the agent that proposed it and warns when the folder changed after you proposed it; the person then decides. Updates and removals work the same way: `update_plugin` and `remove_plugin` record proposals the person completes from Apps › Library, and Station refuses the update and removal requests themselves from agent tools. Those refusals cover Station's agent tools only. They are not a sandbox: code with a shell that runs as the same operating-system user as Station is not stopped by them, and must not use that to act for the person. A person installs from Apps › Library → Install plugin, entering the folder path or git URL, or runs `station plugin install <path-or-url>` in a terminal. Station shows what the plugin contributes and the permissions it asks for, and installs only after the person consents. `station plugin install --yes` is that consent typed by the person, so never run it on their behalf. After installing, the person adds the pane to a Project with Add pane. When you finish a plugin, validate it, propose it, and tell the person the folder path and what you proposed.
+
+VERIFY THE SCREEN. Give the person the expected Station name and one safe,
+recognizable result to check with sample data. Check the Station menu before
+opening Apps › Library. Project panes open through Add pane. For a standalone
+pane with the Plugin apps preview enabled, choose What it adds → Add to my
+apps, then open the sidebar entry. If extensions are off, the person can
+choose Review and enable in the pane or Apps › Discover. Explain that this
+trusts every extension from that Station on this device. Leave that choice
+to the person. If multiple apps fail together, check the host version and
+bundle media types before suggesting a reinstall. Desktop expects JavaScript
+as application/javascript. Keep credentials out of diagnostics. Report what
+you verified separately for the package, the rendered pane and any Chat
+handoff. A ready package alone cannot prove the screen works.
 
 COMMON MISTAKES:
 - Destructuring useSendToChat. It returns the function itself: write `const sendToChat = useSendToChat(agent.slug); sendToChat("Summarize this");`, never `const { sendToChat } = useSendToChat(...)`. Take the slug from useAgents() rather than guessing one; an unknown slug does nothing.

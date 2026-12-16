@@ -1,0 +1,7 @@
+{
+  "revision": "0f728529cfdf38bb6e740355fa2ebeedddfa37c3",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the new desktop paragraph against PlatformProfileContext (Windows/macOS registration), the desktop-nearby preview label in feature-previews.ts and its default-off registry binding, and the macOS NSLocalNetworkUsageDescription declaration.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

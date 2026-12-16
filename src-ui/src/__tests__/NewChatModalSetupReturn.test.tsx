@@ -285,6 +285,22 @@ afterEach(() => {
   bannerStore.clear();
 });
 
+test('an untouched draft follows the dock Project until the user chooses its Project', () => {
+  const view = harness({ agents: [READY], startSurface: true });
+  expect(screen.getByRole('button', { name: 'Project: Alpha' })).toBeTruthy();
+
+  view.update({ activeProjectSlug: 'beta' });
+  expect(screen.getByRole('button', { name: 'Project: Beta' })).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'or start without a project' }),
+  );
+
+  view.update({ activeProjectSlug: 'alpha' });
+  expect(
+    screen.getByRole('button', { name: 'Project: No project' }),
+  ).toBeTruthy();
+});
+
 describe('New Chat repair and return', () => {
   test('retains source inputs, workspace and model across marketplace setup without installing or starting', async () => {
     const definition: SkillExperienceDefinitionV1 = JSON.parse(
@@ -880,7 +896,7 @@ test("a hand-off from Home's composer runs setup here and returns with the promp
     await screen.findByRole('textbox', { name: 'What would you like done?' }),
   ).toHaveProperty('value', 'Keep my Home message');
   expect(screen.getByRole('button', { name: 'Project: Beta' })).toBeTruthy();
-  // The run setup control names the kept Agent and model first.
+  // The Agent & model control names the kept Agent and model first.
   expect(
     screen.getByRole('button', { name: /^Assistant · Chosen/ }),
   ).toBeTruthy();

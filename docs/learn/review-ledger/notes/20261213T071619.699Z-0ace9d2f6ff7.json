@@ -1,0 +1,13 @@
+{
+  "revision": "bdb9752d9c6a3135f077a07afad45a60a0266dd0",
+
+  "notes": [
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Checked the retirement action against the earlier access-refusal comparisons. The message now uses instructions, the term in the proposal editor. The four historical captures illustrate access states and do not show retirement.","inputs":["src-ui/src/views/learning-review/LearningReviewPanel.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Checked the retirement action against the earlier access-refusal comparisons. The message now uses instructions, the term in the proposal editor. The four historical captures illustrate access states and do not show retirement.","inputs":["src-ui/src/views/learning-review/LearningReviewPanel.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Checked the retirement action against the earlier access-refusal comparisons. The message now uses instructions, the term in the proposal editor. The four historical captures illustrate access states and do not show retirement.","inputs":["src-ui/src/views/learning-review/LearningReviewPanel.tsx"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Checked the retirement action against the earlier access-refusal comparisons. The message now uses instructions, the term in the proposal editor. The four historical captures illustrate access states and do not show retirement.","inputs":["src-ui/src/views/learning-review/LearningReviewPanel.tsx"]}
+  ]
+}

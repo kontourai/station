@@ -308,12 +308,6 @@ describe.skipIf(process.platform === 'win32')(
           join(f.repo, 'scripts', script),
           readFileSync(`scripts/${script}`),
         );
-      // The expensive lanes run through the real heavy-check slot runner, so
-      // their stand-ins are scripts it executes, not intercepted commands.
-      writeFileSync(
-        join(f.repo, 'scripts', 'heavy-check-slot.mjs'),
-        readFileSync('scripts/heavy-check-slot.mjs'),
-      );
       for (const shared of [
         'packages/shared/src/process-identity.mjs',
         'packages/shared/src/windows-system-utility.mjs',
@@ -437,9 +431,17 @@ if (/^scripts\\/commit-message-gate/.test(args[0] ?? '')) {
       for (const gate of EXPENSIVE) expect(gates).toContain(gate);
     });
 
-    it('fails the push, naming the holder, when no heavy-check slot frees up', () => {
+    function saturatedFixture() {
       const f = hookFixture();
-      f.commit('feat.txt', 'changed feature\n', 'fix: update feature');
+      for (const script of [
+        'check-prepush-orchestration-transfer.mjs',
+        'check-prepush-static-gates.mjs',
+        'check-prepush-sdk-barrel.mjs',
+        'station-vocabulary-gate.mjs',
+      ]) {
+        const path = `scripts/${script}`;
+        f.write(path, readFileSync(path, 'utf8'));
+      }
       mkdirSync(f.slotDir, { recursive: true, mode: 0o700 });
       // A live holder: this test process, recorded without a birth
       // fingerprint so liveness rests on the pid alone.
@@ -453,27 +455,108 @@ if (/^scripts\\/commit-message-gate/.test(args[0] ?? '')) {
           label: 'docs:truth:gate',
         }),
       );
-      const { output, gates } = f.push(['feat'], {
-        expectStatus: 1,
-        slotEnv: {
-          STATION_HEAVY_CHECK_SLOTS: '1',
-          STATION_HEAVY_CHECK_SLOT_WAIT_MS: '0',
-        },
-      });
-      expect(output).toMatch(
-        new RegExp(
-          `FAIL: waited 0s for a heavy-check slot for pre-push:transfer-budgets; all 1 are held: pid ${process.pid} \\(docs:truth:gate\\)`,
-        ),
-      );
-      // The first heavy lane refused, so the hook stopped before any ran;
-      // only the push-range and docs-freshness steps, which take no slot,
-      // ran before it.
-      const unslotted = /push-range|docs-freshness/;
-      for (const gate of EXPENSIVE.filter((gate) => unslotted.test(gate)))
-        expect(gates).toContain(gate);
-      for (const gate of EXPENSIVE.filter((gate) => !unslotted.test(gate)))
-        expect(gates).not.toContain(gate);
+      return f;
+    }
+
+    const fullPool = {
+      STATION_HEAVY_CHECK_SLOTS: '1',
+      STATION_HEAVY_CHECK_SLOT_WAIT_MS: '0',
+    };
+
+    it('pushes an unrelated asset without waiting behind a full pool', () => {
+      const f = saturatedFixture();
+      f.git(['rm', '-q', 'feat.txt']);
+      const tip = f.commit('docs/diagram.png', 'asset', 'docs: add diagram');
+      const { output } = f.push(['feat'], { slotEnv: fullPool });
+      expect(output).toContain('Orchestration transfer: skipped');
+      expect(output).toContain('Static gates: skipped');
+      expect(output).toContain('SDK barrel: skipped');
+      expect(f.git(['rev-parse', 'origin/feat'])).toBe(tip);
     });
+
+    it.each([
+      ['package.json', 'transfer-budgets', 'orchestration-transfer'],
+      ['docs/guide.md', 'static-gates', 'static-gates'],
+      ['packages/sdk/src/api.ts', 'sdk-barrel', 'sdk-barrel'],
+    ])(
+      'refuses %s when the required gate cannot get a slot',
+      (path, label, gate) => {
+        const f = saturatedFixture();
+        // Isolate SDK admission from the earlier static gates.
+        if (gate === 'sdk-barrel') {
+          f.write('scripts/check-prepush-static-gates.mjs', '');
+          f.write(path, 'changed');
+          f.git(['add', '-f', path]);
+        }
+        f.commit(path, 'changed', 'fix: change input');
+        const { output, gates } = f.push(['feat'], {
+          expectStatus: 1,
+          slotEnv: fullPool,
+        });
+        expect(output).toContain(
+          `FAIL: waited 0s for a heavy-check slot for pre-push:${label}; all 1 are held: pid ${process.pid} (docs:truth:gate)`,
+        );
+        expect(output).toContain(`Infrastructure failure in pre-push:${label}`);
+        expect(output).toContain(
+          `Reproduce with: node scripts/check-prepush-${gate}.mjs`,
+        );
+        expect(gates).toContain('scripts/check-prepush-push-range.mjs');
+        expect(gates).toContain('scripts/check-prepush-docs-freshness.mjs');
+        expect(f.git(['rev-parse', 'origin/feat'])).toBe(f.gatedTip);
+      },
+    );
+
+    it.each([
+      {
+        code: 40,
+        finding: true,
+        diagnostic: 'expected sdk.fixture to be exported',
+      },
+      {
+        code: 1,
+        finding: false,
+        diagnostic: 'focused test runner could not start',
+      },
+    ])(
+      'refuses the push when the SDK test exits $code and attributes it to the right source',
+      ({ code, finding, diagnostic }) => {
+        const f = hookFixture();
+        f.commit('feat.txt', 'changed feature\n', 'fix: update feature');
+        const sdk = 'scripts/check-prepush-sdk-barrel.mjs';
+        f.write(sdk, readFileSync(sdk, 'utf8'));
+        const npm = join(f.root, 'bin', 'npm');
+        writeFileSync(
+          npm,
+          `${readFileSync(npm, 'utf8')}
+if (gate === 'packages/sdk/src/__tests__/publicBarrel.test.ts') {
+  console.error(${JSON.stringify(diagnostic)});
+  process.exitCode = ${code};
+}
+`,
+        );
+        const { output, gates } = f.push(['feat'], {
+          expectStatus: 1,
+          slotEnv: { STATION_BASE_REF: 'refs/station-test/absent' },
+        });
+        expect(gates).toContain(
+          'packages/sdk/src/__tests__/publicBarrel.test.ts',
+        );
+        expect(output).toContain(diagnostic);
+        if (finding) {
+          expect(output).toContain('the SDK public barrel does not re-export');
+          expect(output).not.toContain(
+            'Infrastructure failure in pre-push:sdk-barrel',
+          );
+        } else {
+          expect(output).toContain(
+            'Infrastructure failure in pre-push:sdk-barrel',
+          );
+          expect(output).not.toContain(
+            'the SDK public barrel does not re-export',
+          );
+        }
+      },
+    );
 
     it('runs every lane for a hand-edited merge resolution', () => {
       const f = hookFixture();

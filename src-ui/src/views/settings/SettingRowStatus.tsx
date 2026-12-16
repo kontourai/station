@@ -252,7 +252,7 @@ export function SettingRowStatus({
             }
             unavailable={(onRetry) => (
               <p className="setting-row-status__pending">
-                This explanation could not be loaded.{' '}
+                Couldn't load this explanation.{' '}
                 <button
                   type="button"
                   className="button button--link"

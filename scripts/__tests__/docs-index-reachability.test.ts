@@ -13,8 +13,15 @@ import {
   learningHref,
   renderLearningDocument,
 } from '../build-learning-guide.mjs';
-import { checkMarkdownLinks } from '../check-markdown-links.mjs';
-import { renderLedgerMarkdown } from '../deploy-ledger.mjs';
+import {
+  checkMarkdownLinks,
+  listTrackedMarkdownFiles,
+} from '../check-markdown-links.mjs';
+import {
+  renderLedgerMarkdown,
+  renderWhatsNewMarkdown,
+  WHATS_NEW_MD_PATH,
+} from '../deploy-ledger.mjs';
 import {
   compileStationDocs,
   readStationDocsBundle,
@@ -22,6 +29,7 @@ import {
   stationDocsDigest,
   validateStationDocsBundle,
 } from '../generate-station-docs.mjs';
+import { execFileSyncBounded } from '../lib/bounded-capture.mjs';
 import {
   assertDocumentationFresh,
   checkDocumentationFreshness,
@@ -29,7 +37,6 @@ import {
 } from '../lib/documentation-freshness.mjs';
 import {
   documentSections,
-  extractModules,
   validateCatalog,
 } from '../lib/documentation-model.mjs';
 import {
@@ -37,6 +44,7 @@ import {
   evaluateDocumentationReview,
 } from '../lib/documentation-review.mjs';
 import { publishImmutableSnapshot } from '../lib/immutable-snapshot.mjs';
+import { MODULE_MAP_INDEX, readModuleMap } from '../lib/module-map.mjs';
 import { readReviewState } from '../lib/review-ledger-store.mjs';
 import {
   forbidAmbientFreshnessMode,
@@ -111,6 +119,44 @@ describe('machine-maintained documentation review boundaries', () => {
       });
     return { sources, documents, record, tracked, read, update, evaluate };
   }
+
+  it('checks the public release page against its own renderer and still requires generator reviews', async () => {
+    const f = fixture();
+    const path = WHATS_NEW_MD_PATH;
+    const record = { ...f.record, path };
+    const evaluate = () =>
+      evaluateDocumentationReview(record, f.documents, f.tracked, f.read, {
+        requireFresh: true,
+      });
+    const update = (page: string) => {
+      f.sources.set(path, page);
+      f.documents.set(path, hash(page));
+    };
+    f.tracked.add(path);
+    update(
+      renderWhatsNewMarkdown({
+        entries: [entry],
+        githubRepo: 'kontourai/station',
+      }),
+    );
+    await expect(evaluate()).resolves.toMatchObject({
+      state: 'generated-validated',
+      validation: { kind: 'whats-new-projection', entryCount: 1 },
+    });
+    update(f.sources.get(document)!);
+    await expect(evaluate()).rejects.toThrow(
+      'does not match its captured data',
+    );
+    f.sources.set(owners[0], 'edited generator');
+    await expect(evaluate()).rejects.toThrow(
+      'Documentation review needs refresh',
+    );
+    f.sources.set(owners[0], `reviewed ${owners[0]}`);
+    f.sources.set(dataPath, JSON.stringify([entry, entry]));
+    await expect(evaluate()).rejects.toThrow(
+      'Duplicate generated deploy ledger identity',
+    );
+  });
 
   it('validates new generated data without refreshing historical human evidence', async () => {
     const f = fixture();
@@ -483,20 +529,45 @@ describe('immutable source publication', () => {
 // docs/README.md indexed roughly half the docs tree when this was written —
 // 17 ADRs and eight whole directories were unreachable from the map that calls
 // itself the map. Directory-level reachability is enforced here (the README
-// stays curated prose); file-level completeness for the two drift-prone
-// directories is enforced by the generated docs-index blocks.
+// stays curated prose). Check individual links for guides and user pages.
+// The generated docs-index blocks cover design and plan documents.
 
 function tracked(args: string[]): string[] {
-  return execFileSync('git', ['ls-files', '--', ...args], {
+  return execFileSyncBounded('git', ['ls-files', '-z', '--', ...args], {
     encoding: 'utf8',
     windowsHide: true,
   })
-    .split('\n')
+    .split('\0')
     .filter(Boolean);
 }
 
 describe('docs index reachability', () => {
   const index = readFileSync('docs/README.md', 'utf8');
+
+  it('links every tracked guide and user page from the rendered map', () => {
+    const files = new Set(listTrackedMarkdownFiles());
+    const { links } = renderLearningDocument(
+      index,
+      'docs/README.md',
+      files,
+      'main',
+    );
+    const destinations = new Set(
+      links
+        .filter(({ destination }) => destination.kind === 'local')
+        .map(({ destination }) => destination.file),
+    );
+    const guides = [...files].filter((file) =>
+      /^docs\/(guides|user)\//.test(file),
+    );
+    expect(guides).toEqual(
+      expect.arrayContaining([
+        'docs/guides/acp.md',
+        'docs/user/getting-started.md',
+      ]),
+    );
+    expect(guides.filter((file) => !destinations.has(file))).toEqual([]);
+  });
 
   it('mentions every top-level docs/ directory', () => {
     const directories = new Set(
@@ -541,10 +612,21 @@ describe('docs index reachability', () => {
 });
 
 describe('learning atlas', () => {
+  const startModules = [
+    {
+      title: 'StartBoundary',
+      id: 'startboundary',
+      path: 'docs/architecture/modules/fixture.md',
+      document: 'docs/architecture/modules/fixture.md#startboundary',
+      text: 'Accepts or refuses a start.',
+    },
+  ];
   it('refuses leaf and ancestor symlinks before publishing captured Markdown, source, or reader assets', async () => {
     const directory = makeTempDir('station-reader-confinement-');
     const root = join(directory, 'repo');
-    await fs.mkdir(join(root, 'docs/architecture'), { recursive: true });
+    await fs.mkdir(join(root, 'docs/architecture/modules'), {
+      recursive: true,
+    });
     await fs.mkdir(join(root, 'docs/learn'), { recursive: true });
     await fs.mkdir(join(root, 'evidence'), { recursive: true });
     await fs.mkdir(join(directory, 'outside'), { recursive: true });
@@ -564,8 +646,12 @@ describe('learning atlas', () => {
     await fs.writeFile(join(directory, 'outside/source.ts'), outside);
     await fs.writeFile(join(directory, 'outside/index.html'), outside);
     await fs.writeFile(
-      join(root, 'docs/architecture/module-map.md'),
-      '## Fixture module\n',
+      join(root, MODULE_MAP_INDEX),
+      '# Module map\n\n- [Fixture](modules/fixture.md)\n',
+    );
+    await fs.writeFile(
+      join(root, 'docs/architecture/modules/fixture.md'),
+      '# Fixture\n\n## Fixture module\n',
     );
     await fs.writeFile(
       join(root, 'docs/learn/atlas.json'),
@@ -687,7 +773,9 @@ describe('learning atlas', () => {
   it('fails the real generator on a removed local heading and passes after restoring its committed bytes', async () => {
     const root = makeTempDir('station-anchor-generator-');
     await fs.mkdir(join(root, 'docs/learn'), { recursive: true });
-    await fs.mkdir(join(root, 'docs/architecture'), { recursive: true });
+    await fs.mkdir(join(root, 'docs/architecture/modules'), {
+      recursive: true,
+    });
     const target = '# **Target** `API`\n\n<a id="stable"></a>\n';
     await fs.writeFile(join(root, 'target.md'), target);
     await fs.writeFile(
@@ -705,8 +793,12 @@ describe('learning atlas', () => {
       ].join('\n\n'),
     );
     await fs.writeFile(
-      join(root, 'docs/architecture/module-map.md'),
-      '## Fixture module\n',
+      join(root, MODULE_MAP_INDEX),
+      '# Module map\n\n- [Fixture](modules/fixture.md)\n',
+    );
+    await fs.writeFile(
+      join(root, 'docs/architecture/modules/fixture.md'),
+      '# Fixture\n\n## Fixture module\n',
     );
     writeReviewLedger(root, []);
     await fs.writeFile(
@@ -830,6 +922,14 @@ describe('learning atlas', () => {
     const advisory = formatFreshnessAdvisory(result.policy, result.advisory);
     if (advisory) console.warn(advisory);
     expect(() => assertDocumentationFresh(result)).not.toThrow();
+    const missingGuides = listTrackedMarkdownFiles().filter(
+      (file) =>
+        /^docs\/(guides|user)\//.test(file) && !result.reviews.has(file),
+    );
+    expect(
+      missingGuides,
+      'Add a review record with scope and limits for each guide',
+    ).toEqual([]);
     expect(result.reviews.size).toBe(ledger.records.length);
     expect(result.reviews.size).toBeGreaterThan(0);
     // On a change that advances coverageBaseline, the scoped check proves the
@@ -968,7 +1068,7 @@ describe('learning atlas', () => {
     const topics = compileStationDocs(
       '## Start\n\nAn automation runs work on its own.',
       catalog,
-      '## StartBoundary\n\nAccepts or refuses a start.',
+      startModules,
       atlas,
     );
     // The fields generate-station-docs.mjs reads from the real corpus.json.
@@ -1064,22 +1164,21 @@ describe('learning atlas', () => {
         },
       ],
     };
-    const modules = '## StartBoundary\n\nAccepts or refuses a start.';
     expect(() =>
-      compileStationDocs('# Manual', catalog, modules, atlas),
+      compileStationDocs('# Manual', catalog, startModules, atlas),
     ).toThrow('Missing shipped-documentation section');
     expect(() =>
       compileStationDocs(
         '## Start\n\nRun work.\n\n## Uncatalogued\n\nLost prose.',
         catalog,
-        modules,
+        startModules,
         atlas,
       ),
     ).toThrow('Uncatalogued shipped sections');
     const topics = compileStationDocs(
       '## Start\n\nRun work.',
       catalog,
-      modules,
+      startModules,
       atlas,
     );
     expect(topics[0].body).toBe('Run work.');
@@ -1091,9 +1190,7 @@ describe('learning atlas', () => {
   });
   it('assigns every actual module exactly once and keeps its reading documents tracked', () => {
     const catalog = JSON.parse(readFileSync('docs/learn/atlas.json', 'utf8'));
-    const modules = extractModules(
-      readFileSync('docs/architecture/module-map.md', 'utf8'),
-    );
+    const { modules } = readModuleMap(process.cwd());
     const files = new Set(tracked(['*.md', '*.mdx', '*.markdown']));
     expect(() => validateCatalog(catalog, modules, files)).not.toThrow();
     expect(() =>

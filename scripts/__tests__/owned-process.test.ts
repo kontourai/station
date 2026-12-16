@@ -1,6 +1,11 @@
 import { EventEmitter, once } from 'node:events';
-import { describe, expect, test } from 'vitest';
-import { execFileSyncBounded } from '../lib/bounded-capture.mjs';
+import { PassThrough } from 'node:stream';
+import { setImmediate as nextCheckPhase } from 'node:timers/promises';
+import { describe, expect, test, vi } from 'vitest';
+import {
+  execFileSyncBounded,
+  spawnSyncBounded,
+} from '../lib/bounded-capture.mjs';
 import {
   captureOwnedProcessOutput,
   executeOwnedCommand,
@@ -21,6 +26,27 @@ function mockChild(): MockChild {
   child.stdout = new EventEmitter();
   child.stderr = new EventEmitter();
   return child;
+}
+
+function launchMockWindowsCommand(
+  child: MockChild,
+  timeouts: { outputEofTimeoutMs?: number; ipcDrainTimeoutMs?: number } = {},
+) {
+  return executeOwnedCommand(
+    'phase.exe',
+    [],
+    (() => child) as never,
+    'fixture',
+    {
+      resolveParentIdentity: () => ({
+        pid: 99,
+        start: '2026-12-08T00:00:00.0000000Z',
+      }),
+      guardExecutable: 'unused',
+      ...timeouts,
+    },
+    { platform: 'win32' },
+  );
 }
 
 describe('owned process lifecycle', () => {
@@ -162,6 +188,240 @@ describe('owned process lifecycle', () => {
 
       await expect(execution.promise).resolves.toMatchObject({ status: 0 });
       expect(execution.isAlive()).toBe(false);
+    },
+  );
+
+  test('reports a missing command result when a disconnected launcher exits zero', () => {
+    const owner = new URL('../lib/owned-process.mjs', import.meta.url);
+    const output = execFileSyncBounded(
+      process.execPath,
+      [
+        '--input-type=module',
+        '--eval',
+        `
+          import { spawn } from 'node:child_process';
+          import { captureOwnedProcessOutput, executeOwnedCommand } from ${JSON.stringify(owner.href)};
+          const execution = executeOwnedCommand('fixture', [], (file, _args, options) => {
+            const child = spawn(file, ['-e', 'console.log("check finished")'], options);
+            child.disconnect();
+            return child;
+          }, 'fixture', {
+            resolveParentIdentity: () => ({ pid: process.pid, start: 'fixture' }),
+            guardExecutable: 'unused',
+            stdio: ['ignore', 'pipe', 'pipe'],
+          }, { platform: 'win32' });
+          const capture = captureOwnedProcessOutput(execution);
+          const result = await execution.completion;
+          console.log(JSON.stringify({
+            launcherStatus: execution.child.exitCode,
+            commandStatus: result.status,
+            error: result.error?.message,
+            stdout: capture.finish().stdout.text.trim(),
+            jobSettled: !execution.isAlive(),
+          }));
+        `,
+      ],
+      { encoding: 'utf8', timeout: 15_000 },
+    );
+    expect(JSON.parse(output)).toEqual({
+      launcherStatus: 0,
+      commandStatus: null,
+      error: 'Windows owned launcher exited before command completion',
+      stdout: 'check finished',
+      jobSettled: false,
+    });
+  });
+
+  test('keeps the subprocess alive for COMPLETE after launcher exit', () => {
+    const owner = new URL('../lib/owned-process.mjs', import.meta.url);
+    const result = spawnSyncBounded(
+      process.execPath,
+      [
+        '--input-type=module',
+        '--eval',
+        `
+          import { EventEmitter } from 'node:events';
+          import { executeOwnedCommand } from ${JSON.stringify(owner.href)};
+          const child = Object.assign(new EventEmitter(), { pid: 4242, connected: true, channel: {} });
+          const execution = executeOwnedCommand('fixture', [], () => child, 'fixture', {
+            resolveParentIdentity: () => ({ pid: process.pid, start: 'fixture' }),
+            guardExecutable: 'unused',
+            ipcDrainTimeoutMs: 2_000,
+          }, { platform: 'win32' });
+          child.emit('exit', 0, null);
+          // Simulate IPC that cannot keep the parent alive on its own.
+          setTimeout(() => child.emit('message', { type: 'owned-command-complete', status: 0 }), 50).unref();
+          const { status } = await execution.completion;
+          console.log(JSON.stringify({ status, jobSettled: !execution.isAlive() }));
+        `,
+      ],
+      { encoding: 'utf8', timeout: 15_000 },
+    );
+    expect(result.error).toBeUndefined();
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual({ status: 0, jobSettled: true });
+  });
+
+  test.each([
+    ['IPC is already disconnected at exit', false, false, 0, null],
+    [
+      'a defensive spawn stub has already recorded the exit code',
+      false,
+      true,
+      0,
+      null,
+    ],
+    [
+      'a defensive spawn stub has already recorded the exit signal',
+      false,
+      true,
+      null,
+      'SIGTERM',
+    ],
+    ['IPC still reports connected at exit', true, false, 0, null],
+  ] as const)(
+    'reports a missing command result without close or disconnect when %s',
+    async (_ordering, connected, alreadyReaped, status, signal) => {
+      const child = Object.assign(mockChild(), {
+        pid: 4242,
+        connected,
+        channel: connected ? {} : null,
+        exitCode: alreadyReaped ? status : null,
+        signalCode: alreadyReaped ? signal : null,
+      });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const execution = launchMockWindowsCommand(child);
+        const receive = vi.fn();
+        void execution.completion.then(receive);
+        child.stdout.emit('end');
+        child.stderr.emit('end');
+        if (!alreadyReaped) {
+          child.exitCode = status;
+          child.signalCode = signal;
+          child.emit('exit', status, signal);
+        }
+
+        if (connected) await vi.runOnlyPendingTimersAsync();
+        await nextCheckPhase();
+        await nextCheckPhase();
+        expect(receive).toHaveBeenCalledExactlyOnceWith({
+          status: null,
+          signal,
+          error: expect.objectContaining({
+            message: 'Windows owned launcher exited before command completion',
+          }),
+        });
+        await expect(execution.launcherCompletion).resolves.toEqual({
+          status,
+          signal,
+        });
+        expect(execution.isAlive()).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  test('accepts COMPLETE after exit while IPC remains connected and cancels the drain deadline', async () => {
+    const child = Object.assign(mockChild(), {
+      pid: 4242,
+      connected: true,
+      channel: {},
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const execution = launchMockWindowsCommand(child, {
+        ipcDrainTimeoutMs: 100,
+      });
+      const receive = vi.fn();
+      void execution.completion.then(receive);
+      child.stdout.emit('end');
+      child.stderr.emit('end');
+      child.emit('exit', 0, null);
+
+      await nextCheckPhase();
+      expect(receive).not.toHaveBeenCalled();
+      child.emit('message', { type: 'owned-command-complete', status: 0 });
+      await nextCheckPhase();
+
+      expect(receive).toHaveBeenCalledExactlyOnceWith({
+        status: 0,
+        signal: null,
+      });
+      expect(execution.isAlive()).toBe(false);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('keeps the first COMPLETE as Job proof when a duplicate arrives before receiver EOF', async () => {
+    const child = Object.assign(mockChild(), { pid: 4242 });
+    const execution = launchMockWindowsCommand(child);
+    child.emit('message', { type: 'owned-command-complete', status: 0 });
+    child.emit('message', {
+      type: 'owned-command-complete',
+      status: null,
+      error: 'duplicate result',
+    });
+    child.stdout.emit('end');
+    child.stderr.emit('end');
+    child.emit('close', 0, null);
+
+    await expect(execution.completion).resolves.toEqual({
+      status: 0,
+      signal: null,
+    });
+    expect(execution.isAlive()).toBe(false);
+  });
+
+  test.each([
+    ['EOF', { status: 0 }],
+    [
+      'close before EOF',
+      {
+        status: null,
+        error: expect.objectContaining({
+          message: 'Windows owned output stream closed before EOF',
+        }),
+      },
+    ],
+    [
+      'error',
+      {
+        status: null,
+        error: expect.objectContaining({ message: 'raw output failure' }),
+      },
+    ],
+  ] as const)(
+    'defensively handles receiver %s recorded before a spawn stub returns',
+    async (terminal, expected) => {
+      const stdout = new PassThrough();
+      if (terminal === 'error') {
+        const failed = once(stdout, 'error');
+        stdout.destroy(new Error('raw output failure'));
+        await failed;
+      } else {
+        const closed = once(stdout, 'close');
+        if (terminal === 'EOF') {
+          stdout.resume();
+          stdout.end();
+        } else {
+          stdout.destroy();
+        }
+        await closed;
+      }
+      const child = Object.assign(mockChild(), { pid: 4242, stdout });
+      const execution = launchMockWindowsCommand(child, {
+        outputEofTimeoutMs: 1,
+      });
+      child.emit('message', { type: 'owned-command-complete', status: 0 });
+      child.stderr.emit('end');
+      child.emit('close', 0, null);
+
+      await expect(execution.completion).resolves.toMatchObject(expected);
+      expect(execution.isAlive()).toBe(terminal !== 'EOF');
     },
   );
 

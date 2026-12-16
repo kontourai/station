@@ -4,6 +4,7 @@ import {
   parseRequiredSlotAssignments,
 } from '@kontourai/station-contracts/required-slots';
 import type { PluginActivationComposition } from '../services/plugins/plugin-activation-composition.js';
+import { assertIntegrationIdNotReserved } from '../tools/station-browser-policy.js';
 import { markRuntimeStationDocs } from '../tools/station-docs-binding.js';
 import {
   PLUGIN_AGENT_OWNER_FILE,
@@ -111,6 +112,7 @@ import {
   assertLockedSettingsUnchanged,
   overlayManagedAppSettings,
 } from './managed-settings.js';
+import type { SharedComputePublication } from './shared-compute-publication.js';
 import { validator } from './validator.js';
 
 const logger = createLogger({ name: 'config-loader' });
@@ -220,6 +222,7 @@ function relativePath(parent: string, child: string): string | null {
 }
 
 export interface ConfigLoaderOptions {
+  sharedComputePublication?: SharedComputePublication;
   projectHomeDir?: string;
   watchFiles?: boolean;
   /**
@@ -308,6 +311,7 @@ export class ConfigLoader {
     () => Pick<ToolDef, 'command' | 'args' | 'env'>
   >();
   private readonly integrationSources: IntegrationDefinitionSource[];
+  private readonly sharedComputePublication?: SharedComputePublication;
   private readonly pluginAgentAdmission?: ConfigLoaderOptions['pluginAgentAdmission'];
 
   constructor(options: ConfigLoaderOptions = {}) {
@@ -316,6 +320,7 @@ export class ConfigLoader {
     this.enforceHomeSchema = options.enforceHomeSchema === true;
     this.integrationSources = [...(options.integrationSources ?? [])];
     this.pluginAgentAdmission = options.pluginAgentAdmission;
+    this.sharedComputePublication = options.sharedComputePublication;
     this.homeSchemaReady = this.enforceHomeSchema
       ? ensureStationHomeSchema(this.projectHomeDir)
       : Promise.resolve();
@@ -440,6 +445,29 @@ export class ConfigLoader {
     return this.mutateAppConfig(() => updates);
   }
 
+  /**
+   * A check every app-config write passes before it is saved, given the stored
+   * config and the one the write would store. It runs inside the write's own
+   * serialized window, so what it asked is what is committed, and a refusal
+   * stores nothing. The runtime installs the engine-route check here: this is
+   * where every writer of an engine's proxy route converges.
+   */
+  private appConfigWriteGuard:
+    | ((
+        before: Readonly<AppConfig>,
+        after: Readonly<AppConfig>,
+      ) => Promise<void>)
+    | undefined;
+
+  setAppConfigWriteGuard(
+    guard: (
+      before: Readonly<AppConfig>,
+      after: Readonly<AppConfig>,
+    ) => Promise<void>,
+  ): void {
+    this.appConfigWriteGuard = guard;
+  }
+
   async mutateAppConfig(
     mutate: (
       current: Readonly<AppConfig>,
@@ -478,6 +506,9 @@ export class ConfigLoader {
           // the stored config back writes nothing new and passes, while a
           // change to a locked key's stored value is refused before saving.
           assertLockedSettingsUnchanged(existing, updated);
+          if (this.appConfigWriteGuard) {
+            await this.appConfigWriteGuard(existing, updated);
+          }
           if (
             this.appConfigFingerprint(updated) === sourceSnapshot.fingerprint
           ) {
@@ -576,6 +607,7 @@ export class ConfigLoader {
           this.projectHomeDir,
           spec,
           signal,
+          this.sharedComputePublication,
         );
         return {
           result: created,
@@ -593,6 +625,7 @@ export class ConfigLoader {
   async updateAgent(
     slug: string,
     updates: Parameters<typeof updateAgentConfig>[2],
+    options?: Parameters<typeof updateAgentConfig>[3],
   ) {
     await this.ensureHomeSchema();
     return this.withInternalAgentWrite(
@@ -602,6 +635,8 @@ export class ConfigLoader {
           this.projectHomeDir,
           slug,
           updates,
+          options,
+          this.sharedComputePublication,
         );
         return {
           result: updated,
@@ -637,6 +672,7 @@ export class ConfigLoader {
           slug,
           updater,
           signal,
+          this.sharedComputePublication,
         );
         return {
           result: updated,
@@ -657,7 +693,11 @@ export class ConfigLoader {
     await this.withInternalAgentWrite(
       join(this.projectHomeDir, 'agents', slug, 'agent.json'),
       async () => {
-        await deleteAgentConfig(this.projectHomeDir, slug);
+        await deleteAgentConfig(
+          this.projectHomeDir,
+          slug,
+          this.sharedComputePublication,
+        );
         return { result: undefined, expectedContentSignature: null };
       },
     );
@@ -674,7 +714,12 @@ export class ConfigLoader {
     await this.withInternalAgentWrite(
       join(this.projectHomeDir, 'agents', slug, 'agent.json'),
       async () => {
-        await saveAgentConfig(this.projectHomeDir, slug, spec);
+        await saveAgentConfig(
+          this.projectHomeDir,
+          slug,
+          spec,
+          this.sharedComputePublication,
+        );
         return {
           result: undefined,
           expectedContentSignature: this.agentConfigContentSignature(spec),
@@ -1075,12 +1120,19 @@ export class ConfigLoader {
         | 'permissions'
         | 'trustReadOnlyHints'
       )[];
+      createOnly?: boolean;
+      expectedReview?: string;
       externalDefaults?: boolean;
       stationCuratedTrust?: 'trusted' | 'untrusted';
       requireContributed?: boolean;
     } = {},
   ): Promise<void> {
+    // #6087: refused before the byte-identical skip below, so a stored
+    // integration under the reserved id is not silently "saved" either.
+    assertIntegrationIdNotReserved(id);
     if (options.requireContributed || this.isLiveContributedIntegration(id)) {
+      if (options.createOnly)
+        throw new Error('A tool server with this name already exists.');
       if (!options.personChange && !options.changedBy)
         throw new Error(
           `Integration '${id}' is supplied by an installed package and its definition is read-only; uninstall or update the owning package instead`,
@@ -1186,12 +1238,19 @@ export class ConfigLoader {
     // the exact fragility this skip removes. An externally reformatted file
     // costs one canonicalizing write, then stays byte-stable.
     if (
+      !options.createOnly &&
+      !options.expectedReview &&
       this.watchedConfigFileContentSignature(path) ===
-      this.agentConfigContentSignature(persisted)
+        this.agentConfigContentSignature(persisted)
     ) {
       return;
     }
-    await saveIntegrationConfig(this.projectHomeDir, id, persisted, options);
+    await saveIntegrationConfig(this.projectHomeDir, id, persisted, {
+      ...options,
+      expectedReview: this.isBuiltinIntegration(id)
+        ? undefined
+        : options.expectedReview,
+    });
   }
 
   /**
@@ -1283,15 +1342,6 @@ export class ConfigLoader {
    * Set up file watcher for configuration changes
    */
   private setupFileWatcher(): void {
-    // Watch the containing directories, not glob patterns: chokidar dropped
-    // glob support in v4, and a glob silently resolves to watching nothing at
-    // all (`getWatched()` returns `{}`) rather than erroring — config
-    // hot-reload would just stop firing. `isWatchedConfigPath` reproduces the
-    // pattern set as an explicit predicate instead.
-    const roots = WATCHED_ROOT_NAMES.map((name) =>
-      join(this.projectHomeDir, name),
-    );
-
     const appConfigPath = join(this.projectHomeDir, 'config', 'app.json');
     try {
       this.launchabilityFingerprints.set(
@@ -1317,10 +1367,18 @@ export class ConfigLoader {
       this.knownConfigPaths.add(path);
     }
 
-    this.watcher = watch(roots, {
+    // A missing root makes chokidar 6 wait on its parent. Once the root
+    // appears, each unrelated write in the home can then subscribe to that
+    // directory again. Watch the home once and prune unrelated subtrees
+    // before descent, including when a config directory is recreated.
+    this.watcher = watch(this.projectHomeDir, {
       persistent: true,
       ignoreInitial: true,
-      depth: 1,
+      depth: 2,
+      ignored: (path) => {
+        const [root] = relative(this.projectHomeDir, path).split(sep);
+        return root !== '' && !WATCHED_ROOT_NAMES.some((name) => name === root);
+      },
     });
 
     const forward =
@@ -1377,7 +1435,7 @@ export class ConfigLoader {
   /**
    * Every watched config file that exists on disk right now.
    *
-   * Mirrors the watcher's own reach exactly — the three roots at `depth: 1`,
+   * Mirrors the watcher's reach one level below the three config directories,
    * filtered through `isWatchedConfigPath` — so a difference against
    * `knownConfigPaths` means a notification was missed, not that the two are
    * measuring different things.

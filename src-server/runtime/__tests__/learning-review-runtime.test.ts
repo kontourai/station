@@ -5,10 +5,12 @@ import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import type { ConversationMessage } from '@kontourai/station-shared/conversation-message';
 import { afterEach, expect, test } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
+import { createProjectLearningReviewRoutes } from '../../routes/projects/learning-review-routes.js';
 import { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
 import { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { createFeedbackRatingTarget } from '../../services/feedback/feedback-target.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
+import { createTaskBriefSource } from '../../services/projects/task-brief-source.js';
 import { createLogger } from '../../utils/logger.js';
 import {
   composeLearningReviewRuntime,
@@ -112,10 +114,14 @@ test('real owner activation contributes the exact revision after restart; retire
     true,
   );
   const scope = { kind: 'project' as const, id: 'project-one' };
+  const prepared = await access.service.prepare(scope, source);
+  if (prepared.state !== 'available') throw new Error('Task source missing');
   const proposal = await access.service.propose(scope, {
+    publishToProject: true,
     intentId: 'propose-one',
     learningId: 'learning-one',
     source,
+    expectedSourceRef: prepared.ref,
     kind: 'guideline',
     title: 'Retain evidence',
     body: 'Attach immutable source references.',
@@ -146,7 +152,15 @@ test('real owner activation contributes the exact revision after restart; retire
     action: 'approve',
     rationale: 'Source and expected effect reviewed.',
   });
+  await expect(
+    access.service.apply(scope, 'learning-one', {
+      intentId: 'activate-without-audience',
+      expectedRevision: 3,
+      action: 'activate',
+    }),
+  ).rejects.toMatchObject({ code: 'conflict' });
   await access.service.apply(scope, 'learning-one', {
+    publishToProject: true,
     intentId: 'activate-one',
     expectedRevision: 3,
     action: 'activate',
@@ -158,10 +172,130 @@ test('real owner activation contributes the exact revision after restart; retire
     ),
     f.options,
   );
-  const contributed = (await restarted.forTask(f.task, 'person:operator'))
+  const laterTask = {
+    ...f.task,
+    id: 'another-task',
+    status: 'in_progress' as const,
+  };
+  const readTask = f.options.readTask;
+  f.options.readTask = (id) => (id === laterTask.id ? laterTask : readTask(id));
+  const contributed = (await restarted.forTask(laterTask, 'person:operator'))
     ?.text;
   expect(contributed).toContain('Attach immutable source references.');
   expect(contributed).toMatch(/learning learning-one, revision [a-f0-9]{64}/);
+  expect(contributed).not.toContain(prepared.body);
+  expect((await restarted.forTask(laterTask, 'person:member'))?.text).toContain(
+    'Attach immutable',
+  );
+  const app = createProjectLearningReviewRoutes({
+    enabled: restarted.enabled,
+    authorize: async (_request, slug, action) => {
+      if (slug !== 'demo' || action !== 'published') return undefined;
+      const reader = restarted.forProject(
+        scope.id,
+        'person:member',
+        () => {},
+        false,
+        undefined,
+        true,
+      );
+      return {
+        scope,
+        ...reader,
+        isCurrent: () => {
+          reader.assertCurrent();
+          return true;
+        },
+      };
+    },
+  });
+  const briefs = createTaskBriefSource({
+    learningContext: restarted.forTask,
+    readTask: f.options.readTask,
+    memory: f.memory,
+    readDocument: async () => ({
+      kind: 'available',
+      revision: '1',
+      text: 'Why was this decision made?',
+    }),
+    listTaskSessions: () => [],
+    readBinding: () => ({
+      projectId: laterTask.projectId,
+      taskId: laterTask.id,
+    }),
+    ownerOf: () => 'person:member',
+    workItemObserver: {
+      observeWorkItem: async () => {
+        throw new Error('No linked item');
+      },
+    },
+  });
+  const dispatch = () =>
+    briefs.forDispatch(laterTask, 'fresh-session', 'person:member');
+  const { brief } = await dispatch();
+  expect(brief.text).toContain('Attach immutable source references.');
+  expect(brief.text).not.toContain(prepared.body);
+  const checkPlacement = () =>
+    briefs.assertMandatoryContextCurrent(
+      'fresh-session',
+      brief.mandatoryContextDigest,
+    );
+  await checkPlacement();
+  const ref = brief.learningContributions[0];
+  if (!ref) throw new Error('Later Task has no citation');
+  const open = (revision = ref.revision, projectId = scope.id) =>
+    app.request(
+      `/demo/learning/published/lessons?id=learning-one&revision=${revision}`,
+      {
+        headers: { 'x-station-learning-project-id': projectId },
+      },
+    );
+  const response = await open();
+  expect(response.headers.get('cache-control')).toBe('no-store');
+  const data = await response.json();
+  expect(data).toEqual({
+    success: true,
+    data: {
+      projectId: scope.id,
+      lessons: [{ title: 'Retain evidence', ref }],
+      selected: {
+        title: 'Retain evidence',
+        ref,
+        body: 'Attach immutable source references.',
+        curator: 'person:operator',
+        author: 'person:operator',
+        publishedAt: expect.any(String),
+        source: {
+          taskId: source.taskId,
+          version: 1,
+          revision: prepared.ref.revision,
+          recordKind: 'decision',
+        },
+        replaces: [],
+      },
+    },
+  });
+  expect(await (await open('a'.repeat(64))).json()).not.toHaveProperty(
+    'data.selected',
+  );
+  expect((await open(ref.revision, 'another-project')).status).toBe(409);
+  const queued = await open();
+  f.options.mayReadTask = (id) => id !== source.taskId;
+  await expect(queued.text()).rejects.toThrow(/authorization ended/);
+  await expect(checkPlacement()).rejects.toMatchObject({
+    name: 'TaskContextAdmissionError',
+  });
+  expect((await dispatch()).brief.text).not.toContain('Attach immutable');
+  expect(await (await open()).json()).toEqual({
+    success: true,
+    data: { projectId: scope.id, lessons: [] },
+  });
+  const withheld = await restarted.forTask(laterTask, 'person:member');
+  expect(withheld?.contributions).toEqual([]);
+  expect(withheld?.text).not.toContain('Attach immutable');
+  expect(withheld?.text).not.toContain('learning-one');
+  f.options.mayReadTask = () => true;
+  const pending = await open();
   await access.service.apply(scope, 'learning-one', {
     intentId: 'retire-one',
     expectedRevision: 4,
@@ -169,8 +303,17 @@ test('real owner activation contributes the exact revision after restart; retire
     reason: 'Replaced by an improved practice.',
   });
   expect(
-    (await restarted.forTask(f.task, 'person:operator'))?.text,
+    (await restarted.forTask(laterTask, 'person:operator'))?.text,
   ).not.toContain('Attach immutable');
+  await expect(pending.text()).rejects.toThrow(/authorization ended/);
+  await expect(checkPlacement()).rejects.toMatchObject({
+    name: 'TaskContextAdmissionError',
+  });
+  expect((await dispatch()).brief.learningContributions).toEqual([]);
+  expect(await (await open()).json()).toEqual({
+    success: true,
+    data: { projectId: scope.id, lessons: [] },
+  });
   const retained = await access.service.get(scope, 'learning-one');
   expect(retained.state).toBe('available');
   if (retained.state !== 'available')
@@ -195,10 +338,13 @@ test('stale canonical source versions, revoked access and replacement Project id
     false,
   );
   const scope = { kind: 'project' as const, id: 'project-one' };
+  const prepared = await access.service.prepare(scope, source);
+  if (prepared.state !== 'available') throw new Error('Task source missing');
   await access.service.propose(scope, {
     intentId: 'propose-one',
     learningId: 'learning-one',
     source,
+    expectedSourceRef: prepared.ref,
     kind: 'guideline',
     title: 'Retain evidence',
     body: 'Protected guidance',
@@ -217,6 +363,34 @@ test('stale canonical source versions, revoked access and replacement Project id
       },
     }).kind,
   ).toBe('recorded');
+  const next = f.runtime.forProject(
+    'project-one',
+    'person:operator',
+    () => {},
+    true,
+  );
+  const staleDraft = {
+    intentId: 'late-proposal',
+    learningId: 'late-learning',
+    source,
+    expectedSourceRef: prepared.ref,
+    kind: 'guideline' as const,
+    title: 'Old draft',
+    body: 'Old guidance',
+    expectedEffect: 'Keep evidence',
+  };
+  await expect(next.service.propose(scope, staleDraft)).rejects.toMatchObject({
+    code: 'restricted',
+  });
+  await expect(
+    next.service.propose(scope, {
+      ...staleDraft,
+      source: { ...source, version: 2 },
+    }),
+  ).rejects.toMatchObject({ code: 'stale' });
+  expect(await next.service.get(scope, 'late-learning')).toEqual({
+    state: 'not-captured',
+  });
   expect(await access.service.get(scope, 'learning-one')).toEqual({
     state: 'restricted',
   });
@@ -290,6 +464,19 @@ test('rated source uses the verified execution/content target across position ch
     },
     { ...response, id: 'changed-positional-id' },
   ];
+  await expect(
+    access().service.propose(scope, {
+      intentId: 'publish-private',
+      learningId: 'private',
+      source: selection,
+      expectedSourceRef: prepared.ref,
+      kind: 'guideline',
+      title: 'Private',
+      body: 'Private response',
+      expectedEffect: 'Never share',
+      publishToProject: true,
+    }),
+  ).rejects.toMatchObject({ code: 'invalid' });
   const moved = await access().service.prepare(scope, selection);
   expect(moved.state).toBe('available');
   if (moved.state !== 'available')

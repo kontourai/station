@@ -35,9 +35,15 @@ import {
   useRef,
   useState,
 } from 'react';
+import {
+  AutomationStepList,
+  TeamRunDetails,
+  WhenAutomationSteps,
+} from '../components/AutomationStepList';
 import { Button } from '../components/Button';
 import { DiffPanel } from '../components/coding-layout/DiffPanel';
 import { FileContentViewer } from '../components/coding-layout/FileContentViewer';
+import { TrackerBrand, trackerFromUrl } from '../components/icons/TrackerBrand';
 import { usePageHeader } from '../components/page-frame';
 import {
   Empty,
@@ -72,6 +78,7 @@ import {
   WorkspacePaneHostOpenContext,
 } from '../workspace-panes/WorkspacePaneHostOpenContext';
 import { WorkspacePaneHostRuntime } from '../workspace-panes/workspacePaneHostRuntime';
+import { PublishedLessons } from './learning-review/PublishedLessons';
 import { TaskPullRequestRollup } from './project-page/TaskPullRequestRollup';
 import {
   observeTaskExperienceAvailability,
@@ -79,8 +86,8 @@ import {
   resolveTaskExperiences,
   type TaskExperienceId,
 } from './task-experiences';
+import { AutomationStepChoices } from './task-workspace/AutomationStepChoices';
 import { TaskCapabilityPath } from './task-workspace/TaskCapabilityPath';
-import { TaskCodeReviewPanel } from './task-workspace/TaskCodeReviewPanel';
 import { TaskLearningPanel } from './task-workspace/TaskLearningPanel';
 import { TaskMemoryPanel } from './task-workspace/TaskMemoryPanel';
 import {
@@ -89,16 +96,19 @@ import {
 } from './task-workspace/TaskOutputsSection';
 import { TaskPullRequestWatchPanel } from './task-workspace/TaskPullRequestWatchPanel';
 import { TaskRelationships } from './task-workspace/TaskRelationships';
+import { TaskRemoteDelegationSection } from './task-workspace/TaskRemoteDelegationSection';
 import { TaskResumeSection } from './task-workspace/TaskResumeSection';
 import {
   TaskRoomHeader,
   TaskRoomRail,
   TaskRoomResults,
 } from './task-workspace/TaskRoomPage';
+import { TaskRoomVerification } from './task-workspace/TaskRoomVerification';
 import { TaskSupervisionPanel } from './task-workspace/TaskSupervisionPanel';
 import { TaskTurnReferenceView } from './task-workspace/TaskTurnReferenceView';
 import { TaskUserInputReferences } from './task-workspace/TaskUserInputReferences';
 import { TaskWriteBackSection } from './task-workspace/TaskWriteBackSection';
+import { LazyWorkMap } from './work-follow-up/LazyWorkMap';
 import './page-layout.css';
 import './TaskWorkspaceView.css';
 
@@ -250,6 +260,9 @@ export function TaskWorkspaceView({ taskId }: { taskId: string }) {
   const requestedView = useNavigation(() =>
     new URLSearchParams(window.location.search).get('taskView'),
   );
+  const question = useNavigation(() =>
+    new URLSearchParams(window.location.search).get('taskQuestion'),
+  );
   const threadId = useNavigation(() =>
     new URLSearchParams(window.location.search).get('thread'),
   );
@@ -322,6 +335,11 @@ export function TaskWorkspaceView({ taskId }: { taskId: string }) {
           graph={graph}
           projectSlug={taskProject.slug}
           projectId={taskProject.id}
+          question={
+            tab === 'Plan' && previews.has('task-inbox-actions')
+              ? question
+              : null
+          }
           reviewEnabled={reviewEnabled}
           collaborationEnabled={previews.has('task-collaboration')}
           chatAppsEnabled={chatAppsEnabled}
@@ -551,6 +569,7 @@ function TaskWorkspaceContent({
   projectId,
   reviewEnabled,
   collaborationEnabled,
+  question,
   chatAppsEnabled,
   tab,
   setTab,
@@ -562,6 +581,7 @@ function TaskWorkspaceContent({
   projectId: string;
   reviewEnabled: boolean;
   collaborationEnabled: boolean;
+  question: string | null;
   chatAppsEnabled: boolean;
   tab: string;
   setTab: (tab: string) => void;
@@ -656,9 +676,8 @@ function TaskWorkspaceContent({
   const integrations = references.filter(
     (reference) => reference.kind === 'external',
   );
-  const showPullRequestRollup = useSurfaceVisibilityFlags().has(
-    'pull-request-agent-feedback',
-  );
+  const flags = useSurfaceVisibilityFlags();
+  const showPullRequestRollup = flags.has('pull-request-agent-feedback');
   const tabStripRef = useRef<HTMLDivElement>(null);
   const revealTab = useCallback((button: HTMLElement) => {
     const strip = tabStripRef.current;
@@ -791,7 +810,20 @@ function TaskWorkspaceContent({
           />
         ) : null}
         <TaskRoomEditorPane taskId={taskId} startInPreview />
-        <TaskMemoryPanel taskId={graph.task.id} />
+        <TaskMemoryPanel
+          taskId={graph.task.id}
+          target={
+            question ? { createdAt: graph.task.createdAt, question } : undefined
+          }
+          automationSteps={graph.task.automation?.steps}
+        />
+        {tab === 'Plan' && supervisionAuthority && (
+          <PublishedLessons
+            slug={projectSlug}
+            projectId={projectId}
+            authority={supervisionAuthority}
+          />
+        )}
         {graph.task.status === 'done' ? (
           <TaskLearningPanel
             taskId={graph.task.id}
@@ -809,6 +841,27 @@ function TaskWorkspaceContent({
         id="task-panel-Overview"
         aria-labelledby="task-tab-Overview"
       >
+        {/* #5869: a Needs you row opens here, so a stepped automation's
+            open question is answerable first. */}
+        {graph.task.automation?.steps?.question ? (
+          <WhenAutomationSteps>
+            <section
+              className="task-workspace__section"
+              aria-labelledby="task-automation-question"
+            >
+              <h3
+                id="task-automation-question"
+                className="task-workspace__section-title"
+              >
+                Needs your answer
+              </h3>
+              <AutomationStepChoices
+                steps={graph.task.automation.steps}
+                showQuestion
+              />
+            </section>
+          </WhenAutomationSteps>
+        ) : null}
         <TaskRoomRail task={graph.task} onBrief={() => setTab('Plan')} />
         {tab === 'Overview' && (
           <TaskCapabilityPath
@@ -825,20 +878,16 @@ function TaskWorkspaceContent({
             }}
           />
         )}
-        {reviewEnabled &&
-          supervisionAuthority &&
-          (graph.task.workspaceBinding?.repoRoot ||
-            graph.task.taskWorktree ||
-            graph.task.taskWorktreeUnknown) && (
-            <TaskCodeReviewPanel
-              key={`${supervisionAuthority.apiBase}:${supervisionAuthority.authorityKey}:${projectId}:${graph.task.id}:${graph.task.createdAt}`}
-              authority={supervisionAuthority}
-              projectId={projectId}
-              taskId={graph.task.id}
-              taskCreatedAt={graph.task.createdAt}
-              visible={tab === 'Overview'}
-            />
-          )}
+        {reviewEnabled && supervisionAuthority && (
+          <TaskRoomVerification
+            key={`${supervisionAuthority.apiBase}:${supervisionAuthority.authorityKey}:${projectId}:${graph.task.id}:${graph.task.createdAt}`}
+            authority={supervisionAuthority}
+            projectId={projectId}
+            projectSlug={projectSlug}
+            graph={graph}
+            visible={tab === 'Overview'}
+          />
+        )}
         {supervisionAuthority && (
           <TaskSupervisionPanel
             projectSlug={projectSlug}
@@ -865,11 +914,22 @@ function TaskWorkspaceContent({
             />
           </Suspense>
         )}
+        {tab === 'Overview' && (
+          <TaskRemoteDelegationSection task={graph.task} />
+        )}
         <TaskResumeSection task={graph.task} />
         <AutomationRunHistory links={graph.links} />
         <TaskRelationships task={graph.task} kind="children" />
         <div id="task-deliverables">
           <TaskRoomResults task={graph.task} />
+          {flags.has('work-follow-up') && tab === 'Overview' && (
+            <LazyWorkMap
+              task={{
+                taskId: graph.task.id,
+                taskCreatedAt: graph.task.createdAt,
+              }}
+            />
+          )}
           <TaskPullRequestWatchPanel task={graph.task} />
         </div>
       </div>
@@ -1338,6 +1398,7 @@ function TaskWorkItemHeader({
   const { data, error, isLoading } = useTaskWorkItemQuery(taskId);
   const observation = data?.status === 'observed' ? data.observation : null;
   const url = observation?.url ?? gitHubIssueUrlFromWorkItemRef(workItemRef);
+  const vendor = url && trackerFromUrl(url);
   const newComments =
     observation && data?.commentsSince !== undefined
       ? (observation.comments?.length ?? 0)
@@ -1361,6 +1422,11 @@ function TaskWorkItemHeader({
           target="_blank"
           rel="noreferrer"
         >
+          {vendor && (
+            <>
+              <TrackerBrand name={vendor} markOnly />{' '}
+            </>
+          )}
           {workItemRef}
         </a>
       ) : (
@@ -1443,6 +1509,8 @@ function AutomationMandateSection({
   const { mandate } = automation;
   const fields = mandate.event.fields;
   const action = mandate.action;
+  const team =
+    action.kind === 'dispatch-task' ? action.responsibility : undefined;
   const runUrl = fields['run.html_url'];
   return (
     <section
@@ -1465,9 +1533,23 @@ function AutomationMandateSection({
           A person took over this Task’s chat using their own permissions.
         </p>
       ) : null}
+      {automation.steps ? (
+        <AutomationStepChoices steps={automation.steps} showQuestion />
+      ) : null}
       <dl className="task-workspace__details">
         <TaskDetail label="Rule" value={mandate.ruleName} />
         <TaskDetail label="Rule ID" value={mandate.ruleId} />
+        {team && mandate.teamRun ? (
+          <WhenAutomationSteps>
+            <TeamRunDetails
+              action={action}
+              trigger={mandate.event.type}
+              sourceId={mandate.sourceId}
+              facts={mandate.teamRun}
+              task
+            />
+          </WhenAutomationSteps>
+        ) : null}
         <TaskDetail
           label="Policy version at start"
           value={mandate.policyFingerprint.slice(0, 12)}
@@ -1500,15 +1582,36 @@ function AutomationMandateSection({
           <>
             <TaskDetail
               label="Approval"
-              value={action.approvalMode ?? 'Agent default'}
+              value={
+                // #5869: a run in steps answers in text; it asks for no approval.
+                action.steps
+                  ? 'None: answers in text, no tools'
+                  : (action.approvalMode ?? 'Agent default')
+              }
             />
             <TaskDetail
               label="Budget"
-              value={`${action.budget.maxTurns} turns · ${action.budget.maxTokens.toLocaleString()} tokens · ${Math.round(action.budget.maxWallRuntimeMs / 60_000)} min`}
+              value={`${action.budget.maxTurns} turns · ${action.budget.maxTokens.toLocaleString()} tokens · ${team ? `${action.budget.maxWallRuntimeMs / 1000} s` : `${Math.round(action.budget.maxWallRuntimeMs / 60_000)} min`}`}
             />
           </>
         ) : null}
         <TaskDetail label="Instructions" value={action.instructions} />
+        {automation.steps && action.kind === 'dispatch-task' && action.steps ? (
+          <WhenAutomationSteps>
+            <div className="task-workspace__detail task-workspace__detail--wide">
+              <dt>
+                Step {automation.steps.stepIndex + 1} of{' '}
+                {automation.steps.stepCount}
+              </dt>
+              <dd>
+                <AutomationStepList
+                  steps={action.steps}
+                  answers={automation.steps.answers}
+                />
+              </dd>
+            </div>
+          </WhenAutomationSteps>
+        ) : null}
         <TaskDetail
           label="Amendments"
           value={
@@ -1926,7 +2029,7 @@ function TaskLoadError({
   return (
     <div className="page page--full task-workspace task-workspace__state">
       <ErrorState
-        title={notFound ? 'Task not found' : 'Unable to load task'}
+        title={notFound ? 'Task not found' : "Couldn't load task"}
         description={description}
         action={
           <button

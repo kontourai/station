@@ -230,6 +230,7 @@ const DECLARED_SCOPE: ReadonlyMap<string, string> = new Map(
 );
 
 const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
+  'account-status': 'account',
   'account-preference-sync': 'account',
   'chat-default-send-mode': 'account',
   // On the account preferences page, but stored on the Station (`userProfile`).
@@ -258,6 +259,8 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'default-max-turns': 'station',
   'default-max-output-tokens': 'station',
   'default-chat-font-size': 'station',
+  'chat-return-behavior': 'device',
+  'reply-signature': 'device',
   'chat-title-model': 'station',
   'terminal-history': 'station',
   'terminal-history-location': 'station',
@@ -296,6 +299,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'reset-device-defaults': 'device',
   'feature-previews': 'station',
   'enable-developer-tools': 'account',
+  'experimental-account': 'device',
   'experimental-flow': 'device',
   'experimental-readiness': 'device',
   'experimental-trust': 'device',
@@ -303,6 +307,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'experimental-station-updates': 'device',
   'experimental-sheet-gestures': 'device',
   'experimental-inbox-row-actions': 'device',
+  'experimental-linked-pull-requests': 'device',
   'shared-answers': 'station',
   'github-automations': 'station',
   'plugin-visibility': 'station',
@@ -317,8 +322,10 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'smooth-answer-reveal': 'account',
   'chat-show-reasoning': 'account',
   'chat-show-tool-details': 'account',
+  'show-estimated-costs': 'device',
   'checkout-stale-after-commits': 'station',
   'checkout-stale-after-days': 'station',
+  'chat-dock-position': 'device',
   'chat-dock-auto-hide': 'account',
   'chat-auto-float-browser': 'device',
   'diff-style': 'account',

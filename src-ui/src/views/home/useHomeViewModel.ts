@@ -48,8 +48,13 @@ import {
   stationViewReadQueryOptions,
 } from '../../lib/queryDefaults';
 import type { NavigationView } from '../../types';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { withConversationInventory } from './conversation-inventory-facts';
-import { buildHomeWorkItems, type HomeWorkItem } from './home-view-model';
+import {
+  buildHomeWorkItems,
+  type HomeWorkItem,
+  withProjectNames,
+} from './home-view-model';
 import { useWorkFacts } from './useWorkFacts';
 import type { WorkFactsById } from './work-facts';
 import {
@@ -85,6 +90,12 @@ interface HomeWorkData {
   workLoading: boolean;
   workDegraded: boolean;
   workError: boolean;
+  /** Rows are on screen from an earlier answer: when it came, and whether a refresh failed over it. */
+  workHeld?: {
+    since: number;
+    failed: boolean;
+    failedReads?: readonly unknown[];
+  };
   retryWork: () => void;
   refreshWork: ListRefresh;
   workUpdating: boolean;
@@ -102,6 +113,16 @@ function useHomeWorkData(): HomeWorkData {
   const { namespace } = useAuthorityPersistence();
   const projectsQuery = useScopedProjectsQuery();
   const projects = projectsQuery.data ?? [];
+  const projectNames = useMemo(
+    () =>
+      new Map(
+        (projectsQuery.data ?? []).map((project) => [
+          project.slug,
+          project.name,
+        ]),
+      ),
+    [projectsQuery.data],
+  );
   const sessions = useOrchestrationSessionsQuery();
   const inventory = useConversationInventoryQuery();
   const tasks = useTasksQuery();
@@ -161,10 +182,14 @@ function useHomeWorkData(): HomeWorkData {
       remoteEnvironments,
       resolveModelLabel,
     });
-    return withConversationInventory(items, inventoryById);
+    return withProjectNames(
+      withConversationInventory(items, inventoryById),
+      projectNames,
+    );
   }, [
     agents,
     inventoryById,
+    projectNames,
     openChatItems,
     remoteEnvironments,
     resolveModelLabel,
@@ -183,6 +208,43 @@ function useHomeWorkData(): HomeWorkData {
     workItems.length === 0 &&
     !workLoading &&
     (sessions.isError || tasks.isError || inventory.isError);
+  // Rows held from an earlier answer say how old they are. A read that failed
+  // over held rows dates the rows by its own last answer; offline, by the
+  // oldest of the three.
+  const answered = [sessions, tasks, inventory].filter(
+    (query) => query.dataUpdatedAt > 0,
+  );
+  const failedOverHeld = answered.filter((query) => query.isError);
+  const workHeld =
+    workItems.length > 0 && answered.length > 0
+      ? {
+          since: Math.min(
+            ...(failedOverHeld.length ? failedOverHeld : answered).map(
+              (query) => query.dataUpdatedAt,
+            ),
+          ),
+          failed: failedOverHeld.length > 0,
+          failedReads: (
+            [
+              ['chats', sessions],
+              ['tasks', tasks],
+              ['inventory', inventory],
+            ] as const
+          ).flatMap(([id, query]) =>
+            query.isError && query.dataUpdatedAt > 0
+              ? [
+                  [
+                    id,
+                    query.dataUpdatedAt,
+                    query.error
+                      ? describeStationFailure(query.error).title
+                      : undefined,
+                  ],
+                ]
+              : [],
+          ),
+        }
+      : undefined;
   const [workRetrySeq, bumpWorkRetry] = useReducer((n: number) => n + 1, 0);
   const workQueryState = useDegradedQueryState({
     isPending: workLoading,
@@ -219,6 +281,7 @@ function useHomeWorkData(): HomeWorkData {
     workLoading,
     workDegraded: workQueryState === 'degraded',
     workError,
+    workHeld,
     retryWork: () => void refreshWork.run(true),
     refreshWork,
     workUpdating:

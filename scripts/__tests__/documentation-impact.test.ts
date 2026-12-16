@@ -6,6 +6,10 @@ import { describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { renderLedgerMarkdown } from '../deploy-ledger.mjs';
 import {
+  collectFreshnessReport,
+  reportStaleCount,
+} from '../docs-freshness-sweep.mjs';
+import {
   collectDocumentationChanges,
   documentationCatchUp,
   documentationImpact,
@@ -16,11 +20,15 @@ import {
 import {
   LEGACY_REVIEW_LEDGER,
   listReviewLedgerFiles,
+  noteArchiveFile,
+  notesFileName,
   parseRecordFile,
   REVIEW_LEDGER_DIR,
   REVIEW_LEDGER_INDEX,
   readReviewStateAt,
   recordFile,
+  serializeNoteArchive,
+  serializeNotesFile,
   serializeRecordFile,
 } from '../lib/review-ledger-store.mjs';
 import { forbidAmbientFreshnessMode } from './helpers/freshness-env.js';
@@ -104,7 +112,11 @@ function fixture() {
   write('docs/reference/station-docs.md', '# Manual\n\n## Start\nRead this.\n');
   write(
     'docs/architecture/module-map.md',
-    '# Modules\n\n## Owner\nOwns the behavior.\n',
+    '# Module map\n\n- [Fixture](modules/fixture.md)\n',
+  );
+  write(
+    'docs/architecture/modules/fixture.md',
+    '# Fixture\n\n## Owner\nOwns the behavior.\n',
   );
   write(
     'docs/learn/mcp-topics.json',
@@ -174,6 +186,51 @@ function fixture() {
 // baseline. Retaining each compiled record's notes, checks and digests kept
 // ~170 ledgers of ~25 MiB alive at once and exhausted a 4 GiB heap (#2722).
 describe('historical ledgers', () => {
+  it('rechecks replaced notes and duplicate storage across history even after restoration', () => {
+    const { root, write, base } = fixture();
+    const commit = () => {
+      git(root, ['add', '.']);
+      git(root, [
+        '-c',
+        'core.hooksPath=/dev/null',
+        'commit',
+        '-qm',
+        'review fixture',
+      ]);
+      return git(root, ['rev-parse', 'HEAD']).trim();
+    };
+    const bytes = serializeNotesFile({
+      revision: base,
+      notes: [{ path: 'guide.md', note: 'Checked the guide.' }],
+    });
+    const file = notesFileName(bytes, new Date('2026-01-01T00:00:00Z'));
+    const archive = noteArchiveFile(base);
+    write(file, bytes);
+    const loose = commit();
+    write(archive, serializeNoteArchive(new Map([[file, bytes]])));
+    const duplicate = commit();
+    rmSync(join(root, file));
+    const archived = commit();
+    write(
+      archive,
+      serializeNoteArchive(
+        new Map([[file, bytes.replace('Checked', 'Edited')]]),
+      ),
+    );
+    const edited = commit();
+    git(root, ['checkout', archived, '--', archive]);
+    const restored = commit();
+    expect(historicalLedgers(root, [loose, archived, restored])).toHaveLength(
+      3,
+    );
+    expect(() =>
+      historicalLedgers(root, [loose, archived, duplicate, restored]),
+    ).toThrow('stored twice');
+    expect(() => historicalLedgers(root, [archived, edited, restored])).toThrow(
+      'content hash',
+    );
+  });
+
   it('keep only the record fields impact and catch-up read', () => {
     const f = fixture();
     const full = readReviewStateAt(f.root, 'HEAD', {
@@ -275,6 +332,42 @@ function catchUpCli(root: string, traceFile?: string) {
 }
 
 describe('documentation impact', () => {
+  it('keeps unchanged unrecorded documents and partial reviews visible to the Nightly issue', async () => {
+    const { root, write, records, base } = fixture();
+    write('docs/user/new guide.MDX', '# User guide\n');
+    write('docs/guides/example.markdown', '# Example\n');
+    writeReviewLedger(root, [{ ...records[0], state: 'partial' }], {
+      coverageBaseline: base,
+    });
+    git(root, ['add', '.']);
+    git(root, [
+      '-c',
+      'core.hooksPath=/dev/null',
+      'commit',
+      '-qm',
+      'unreviewed docs',
+    ]);
+    const result = await documentationCatchUp({ root, base: 'HEAD' });
+    expect(result.changedPaths).toEqual([]);
+    expect(result.catchUp.staleReviews).toEqual([]);
+    expect(result.catchUp.unrecordedDocuments).toEqual(
+      expect.arrayContaining([
+        'docs/user/new guide.MDX',
+        'docs/guides/example.markdown',
+      ]),
+    );
+    expect(result.catchUp.partialReviews).toEqual(['guide.md']);
+    expect(formatDocumentationImpact(result)).toContain(
+      'No review record: docs/user/new guide.MDX',
+    );
+    const report = await collectFreshnessReport({ root });
+    expect(report.body).toContain('no review record `docs/user/new guide.MDX`');
+    expect(report.body).toContain('partial review `guide.md`');
+    expect(reportStaleCount(report.body)).toBe(
+      result.catchUp.unrecordedDocuments.length + 1,
+    );
+  });
+
   it('follows recorded dependencies through documents, terminates cycles and keeps unknown coverage explicit', () => {
     const report = documentationImpact({
       changedPaths: ['code.ts', 'new.ts'],
@@ -551,15 +644,13 @@ describe('documentation impact', () => {
   );
   it('uses the actual generator catalog and refuses a missing canonical input', () => {
     const { root } = fixture();
+    const sourcePath = 'docs/architecture/modules/fixture.md';
     const report = readDocumentationImpact({
       root,
-      changedPaths: ['docs/architecture/module-map.md'],
+      changedPaths: [sourcePath],
     });
     expect(report.mcpTopics).toEqual([
-      {
-        id: 'architecture-owner',
-        sourcePath: 'docs/architecture/module-map.md',
-      },
+      { id: 'architecture-owner', sourcePath },
     ]);
     rmSync(join(root, 'docs/learn/atlas.json'));
     expect(() =>

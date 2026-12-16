@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"README.md","note":"Phone welcome now leads with Camera app steps then an inline pairing-code card; the README only routes phone users to getting-started's Connect your phone, which was updated, so no README claim changes.","inputs":["README.md","src-ui/src/components/MobileWelcomeBoundary.tsx"]}
+  ]
+}

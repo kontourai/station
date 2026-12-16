@@ -1,10 +1,12 @@
 /** Conversation-owned input: persist before claiming, and never replay an uncertain handoff. */
 import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import {
   type ConversationKeyInspection,
   type InboxCancelResult,
   type InboxEntryRecord,
   type InboxSubmitResult,
+  type InboxWriteResult,
   inboxHead,
   inboxInputIsRetired,
   type KernelCommand,
@@ -90,6 +92,23 @@ const THREAD_INBOX_KERNEL_TABLES: SqliteKernelTables = {
 
 /** No inbox command asks about owner liveness. */
 const NO_LIVENESS: OwnerLiveness = () => 'unknown';
+
+const SHARED_TASK_PREFIX = 'shared-task:v1:';
+const SHARED_DIGEST = /^[a-f0-9]{64}$/;
+
+function reservedInbox(id: string): boolean {
+  return id.startsWith(SHARED_TASK_PREFIX);
+}
+
+function sharedTaskInbox(id: string): boolean {
+  return (
+    reservedInbox(id) && SHARED_DIGEST.test(id.slice(SHARED_TASK_PREFIX.length))
+  );
+}
+
+function sharedPayload(digest: string): string {
+  return JSON.stringify({ sharedTask: 1, digest });
+}
 
 /**
  * Events after which a waiting follow-up may now be placeable: a turn's
@@ -358,7 +377,11 @@ export function decodePayload(raw: string): ThreadInboxPayload | undefined {
   }
   const value = parsed as Record<string, unknown> | null;
   const actor = value?.actor as Record<string, unknown> | undefined;
-  if (typeof value?.message !== 'string' || typeof actor?.userId !== 'string')
+  if (
+    typeof value?.message !== 'string' ||
+    typeof actor?.userId !== 'string' ||
+    'sharedTask' in value
+  )
     return undefined;
   if (
     value.serverAutomationIntentId !== undefined &&
@@ -568,8 +591,8 @@ function waitingPositions(
 
 /**
  * The storage half: Monument's inbox commands over EventStore's connection.
- * Every call is one transaction of its own, except `forget`, which joins the
- * transaction the caller holds.
+ * Shared submissions and withdrawals compare the retained row under the
+ * SQLite writer lock. The room owner publishes their changes separately.
  */
 export function createSqliteThreadInboxStore(
   db: SqliteDatabase,
@@ -602,13 +625,93 @@ export function createSqliteThreadInboxStore(
     if (
       !inHostTransaction &&
       'inboxId' in command &&
+      !reservedInbox(command.inboxId) &&
       ['accepted', 'claimed', 'applied', 'cancelled'].includes(result.kind) &&
       !(prior?.kind === 'found' && prior.entry.state === 'cancelled')
     )
       onChanged?.(command.inboxId);
     return result as KernelResults[C['type']];
   };
+  const writeShared = <T>(write: () => T): T => {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = write();
+      db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  };
   return {
+    submitShared(input: {
+      inboxId: string;
+      key: string;
+      digest: string;
+      now: number;
+    }): InboxSubmitResult {
+      const { inboxId, key, digest, now } = input;
+      if (
+        !sharedTaskInbox(inboxId) ||
+        typeof key !== 'string' ||
+        !key ||
+        typeof digest !== 'string' ||
+        !SHARED_DIGEST.test(digest)
+      )
+        return { kind: 'conflict' };
+      const payload = sharedPayload(digest);
+      return writeShared<InboxSubmitResult>(() => {
+        // Generic resubmission can requeue a refused or cancelled entry.
+        const prior = run({ type: 'inbox.read', inboxId, key }, true);
+        if (prior.kind === 'found') {
+          const { entry } = prior;
+          return entry.kind === 'follow-up' &&
+            entry.digest === digest &&
+            entry.payload === payload
+            ? { kind: 'existing', entry }
+            : { kind: 'conflict' };
+        }
+        return run(
+          {
+            type: 'inbox.submit',
+            inboxId,
+            key,
+            digest,
+            payload,
+            kind: 'follow-up',
+            now,
+          },
+          true,
+        );
+      });
+    },
+    cancelShared(expected: InboxEntryRecord, now: number): InboxWriteResult {
+      const { inboxId, key, digest } = expected;
+      if (
+        !sharedTaskInbox(inboxId) ||
+        expected.kind !== 'follow-up' ||
+        expected.state !== 'queued' ||
+        expected.placement !== null ||
+        !SHARED_DIGEST.test(digest) ||
+        expected.payload !== sharedPayload(digest)
+      )
+        return { kind: 'stale' };
+      return writeShared<InboxWriteResult>(() => {
+        const current = run({ type: 'inbox.read', inboxId, key }, true);
+        if (
+          current.kind !== 'found' ||
+          !isDeepStrictEqual(current.entry, expected)
+        )
+          return { kind: 'stale' };
+        const result = run(
+          { type: 'inbox.cancel', inboxId, key, now, retireKey: true },
+          true,
+        );
+        return result.kind === 'cancelled'
+          ? { kind: 'applied', entry: result.entry }
+          : { kind: 'stale' };
+      });
+    },
     submit(input: {
       conversationId: string;
       clientTurnId: string;
@@ -619,6 +722,8 @@ export function createSqliteThreadInboxStore(
       readHead?: () => string;
       promoteKey?: string;
     }): InboxSubmitResult | { kind: 'stale-head'; currentHead: string } {
+      if (reservedInbox(input.conversationId) || 'sharedTask' in input.payload)
+        return { kind: 'conflict' };
       const command = {
         type: 'inbox.submit',
         inboxId: input.conversationId,
@@ -711,6 +816,8 @@ export function createSqliteThreadInboxStore(
       return result;
     },
     edit(entry: InboxEntryRecord, payload: ThreadInboxPayload, now: number) {
+      if (reservedInbox(entry.inboxId) || 'sharedTask' in payload)
+        return { kind: 'conflict' } as const;
       return run({
         type: 'inbox.edit',
         inboxId: entry.inboxId,
@@ -726,6 +833,7 @@ export function createSqliteThreadInboxStore(
       neighbor: string,
       direction: 'up' | 'down',
     ) {
+      if (reservedInbox(conversationId)) return { kind: 'conflict' } as const;
       return run({
         type: 'inbox.move',
         inboxId: conversationId,
@@ -735,10 +843,35 @@ export function createSqliteThreadInboxStore(
       });
     },
     claimNext(conversationId: string, placement: string, now: number) {
+      if (reservedInbox(conversationId)) return { kind: 'empty' } as const;
       return run({
         type: 'inbox.claimNext',
         inboxId: conversationId,
         placement,
+        now,
+      });
+    },
+    claimExpected(expected: InboxEntryRecord, placement: string, now: number) {
+      return run({
+        type: 'inbox.advanceQueued',
+        inboxId: expected.inboxId,
+        expected,
+        to: 'placing',
+        placement,
+        now,
+      });
+    },
+    refuseQueued(
+      expected: InboxEntryRecord,
+      outcome: PlacementOutcome,
+      now: number,
+    ) {
+      return run({
+        type: 'inbox.advanceQueued',
+        inboxId: expected.inboxId,
+        expected,
+        to: 'refused',
+        outcome: JSON.stringify(outcome),
         now,
       });
     },
@@ -772,6 +905,7 @@ export function createSqliteThreadInboxStore(
       outcome: PlacementOutcome,
       now: number,
     ) {
+      if (reservedInbox(entry.inboxId)) return { kind: 'stale' } as const;
       return run({
         type: 'inbox.resolveUnconfirmed',
         inboxId: entry.inboxId,
@@ -786,6 +920,7 @@ export function createSqliteThreadInboxStore(
       clientTurnId: string,
       now: number,
     ): InboxCancelResult {
+      if (reservedInbox(conversationId)) return { kind: 'missing' };
       return run({
         type: 'inbox.cancel',
         inboxId: conversationId,
@@ -802,6 +937,7 @@ export function createSqliteThreadInboxStore(
       return result.kind === 'found' ? result.entry : undefined;
     },
     readPendingSubmission(conversationId: string, clientTurnId: string) {
+      if (reservedInbox(conversationId)) return undefined;
       const result = run({
         type: 'inbox.read',
         inboxId: conversationId,
@@ -832,6 +968,7 @@ export function createSqliteThreadInboxStore(
       conversationId: string,
       withinHostTransaction = false,
     ): boolean {
+      if (reservedInbox(conversationId)) return false;
       return run(
         { type: 'inbox.list', inboxId: conversationId },
         withinHostTransaction,
@@ -842,6 +979,7 @@ export function createSqliteThreadInboxStore(
     },
     /** Forget a deleted conversation's entries, inside the caller's transaction. */
     forget(conversationId: string): void {
+      if (reservedInbox(conversationId)) return;
       kernel.executeSync(
         { type: 'inbox.forget', inboxId: conversationId },
         { liveness: NO_LIVENESS },
@@ -862,6 +1000,7 @@ export type ThreadInboxStore = ReturnType<typeof createSqliteThreadInboxStore>;
 export function threadInboxRecordNonDelivery(
   record: ReturnType<ThreadInboxStore['read']>,
 ): 'refused' | 'cancelled' | undefined {
+  if (record && reservedInbox(record.inboxId)) return undefined;
   if (record?.state === 'refused') return 'refused';
   return record?.state === 'cancelled' &&
     record.placement === null &&
@@ -876,6 +1015,12 @@ export interface AutomationInboxPlacement {
     clientTurnId: string;
     payload: ThreadInboxPayload;
   }): { reasonCode: string; reason: string } | undefined;
+  /**
+   * Runs the entry's start under the automation's own authority. `start`
+   * takes `sameSessionOnly` when the turn may run only in the Session the
+   * run already has (#5869): the continuation then refuses, before any
+   * reservation or launch, rather than start a successor Session.
+   */
   runPlacement(
     input: {
       conversationId: string;
@@ -883,11 +1028,17 @@ export interface AutomationInboxPlacement {
       clientTurnId: string;
       payload: ThreadInboxPayload;
     },
-    start: () => Promise<SessionStartResult>,
+    start: (options?: {
+      readonly sameSessionOnly?: true;
+    }) => Promise<SessionStartResult>,
   ): Promise<SessionStartResult>;
 }
 
 export interface ThreadInboxDeliveryPorts {
+  /** Shared Task work has its own admission, dispatch and recovery rules. */
+  readonly sharedTask?: {
+    drive(head: InboxEntryRecord): Promise<'waiting' | 'advanced' | 'held'>;
+  };
   readonly automation?: AutomationInboxPlacement;
   readonly store: ThreadInboxStore;
   /** A Session's lifecycle fold events, oldest first (`ACTIVE_TURN_FOLD_METHODS`). */
@@ -983,6 +1134,8 @@ export interface ThreadInboxDeliveryPorts {
     readonly threadId: string;
     readonly payload: ThreadInboxPayload;
     readonly clientTurnId: string;
+    /** #5869: this turn never starts a Session (see `runPlacement`). */
+    readonly sameSessionOnly?: true;
   }): Promise<SessionStartResult>;
   /** Called after each canonical event is persisted; returns the unsubscribe. */
   subscribe(
@@ -1138,9 +1291,11 @@ export class ThreadInboxDelivery {
     return this.ports.now?.() ?? Date.now();
   }
 
-  /** The inbox id: a conversation, whichever of its Sessions a caller named. */
-  private inboxOf(conversationId: string): string {
-    return this.ports.conversationOf(conversationId);
+  /** Neither a direct id nor a Session alias grants access to a shared inbox. */
+  private personalInboxOf(conversationId: string): string | undefined {
+    if (reservedInbox(conversationId)) return undefined;
+    const inbox = this.ports.conversationOf(conversationId);
+    return reservedInbox(inbox) ? undefined : inbox;
   }
 
   /** Follow persisted events from now on. */
@@ -1153,7 +1308,8 @@ export class ThreadInboxDelivery {
     this.unsubscribe ??= this.ports.subscribe(({ threadId, method }) => {
       if (!TRIGGER_METHODS.has(method)) return;
       try {
-        this.drive(this.ports.conversationOf(threadId), false);
+        const inbox = this.personalInboxOf(threadId);
+        if (inbox !== undefined) this.drive(inbox, false);
       } catch (error) {
         this.ports.logger.warn('thread inbox delivery failed', {
           error: errorText(error),
@@ -1163,13 +1319,15 @@ export class ThreadInboxDelivery {
   }
 
   /**
-   * A Session became free without a turn event: an in-place rewind ended
-   * (applied, refused or past its deadline), and sends refused busy meanwhile
-   * may go now rather than at their next timed re-check.
+   * Resume after a Session becomes free or the shared owner publishes a
+   * receipt. Shared inboxes have no personal Session alias.
    */
   nudge(threadId: string): void {
     try {
-      this.drive(this.ports.conversationOf(threadId), false);
+      const inbox = reservedInbox(threadId)
+        ? threadId
+        : this.personalInboxOf(threadId);
+      if (inbox !== undefined) this.drive(inbox, false);
     } catch (error) {
       this.ports.logger.warn('thread inbox delivery failed', {
         error: errorText(error),
@@ -1189,8 +1347,10 @@ export class ThreadInboxDelivery {
   }
 
   private ownsPostToolTurn(threadId: string, turnId: string): boolean {
+    const inbox = this.personalInboxOf(threadId);
     return (
-      this.ports.currentSessionId(this.inboxOf(threadId)) === threadId &&
+      inbox !== undefined &&
+      this.ports.currentSessionId(inbox) === threadId &&
       activeTurnIdForEvents(
         this.ports.foldEvents(threadId).map(({ event }) => event),
       ) === turnId
@@ -1220,7 +1380,8 @@ export class ThreadInboxDelivery {
   }
 
   currentSteerTarget(conversationId: string): string | undefined {
-    const inbox = this.inboxOf(conversationId);
+    const inbox = this.personalInboxOf(conversationId);
+    if (inbox === undefined) return undefined;
     const target = this.observeSteerTurn(this.ports.currentSessionId(inbox));
     return (
       target &&
@@ -1251,7 +1412,8 @@ export class ThreadInboxDelivery {
     turnId: string,
     inject: (input: PostToolSteerInput) => void,
   ): void {
-    const conversationId = this.inboxOf(threadId);
+    const conversationId = this.personalInboxOf(threadId);
+    if (conversationId === undefined) return;
     for (;;) {
       const head = inboxHead(this.ports.store.list(conversationId));
       if (this.stopped || head?.kind !== 'steer' || head.state !== 'queued')
@@ -1270,16 +1432,12 @@ export class ThreadInboxDelivery {
         !recordPostToolSteer
       )
         return;
-      const claimed = this.ports.store.claimNext(
-        conversationId,
+      const claimed = this.ports.store.claimExpected(
+        head,
         JSON.stringify({ threadId, turnId, boundary: 'post-tool' }),
         this.now(),
       );
-      if (claimed.kind !== 'claimed') return;
-      if (claimed.entry.key !== head.key || claimed.entry.kind !== 'steer') {
-        this.ports.store.release(claimed.entry, false, this.now());
-        return;
-      }
+      if (claimed.kind === 'stale') return;
       const payload = decodePayload(claimed.entry.payload);
       const refusal = payload
         ? this.refusalFor(conversationId, payload, claimed.entry.createdAt)
@@ -1446,7 +1604,8 @@ export class ThreadInboxDelivery {
    * one never overtakes them).
    */
   mustQueue(conversationId: string): boolean {
-    const inbox = this.inboxOf(conversationId);
+    const inbox = this.personalInboxOf(conversationId);
+    if (inbox === undefined) return true;
     if (this.isBusy(this.ports.currentSessionId(inbox))) return true;
     return this.hasWaitingFollowUp(inbox);
   }
@@ -1458,16 +1617,19 @@ export class ThreadInboxDelivery {
    * alert holds on it: the waiting follow-up becomes the next turn.
    */
   hasWaitingFollowUp(conversationId: string): boolean {
-    return this.ports.store.hasWaitingFollowUp(this.inboxOf(conversationId));
+    const inbox = this.personalInboxOf(conversationId);
+    return inbox !== undefined && this.ports.store.hasWaitingFollowUp(inbox);
   }
 
   /** The same sender authority applied when a continuation is submitted. */
   mayContinue(conversationId: string, userId: string): boolean {
-    return this.ports.mayContinue(this.inboxOf(conversationId), userId);
+    const inbox = this.personalInboxOf(conversationId);
+    return inbox !== undefined && this.ports.mayContinue(inbox, userId);
   }
 
   currentHead(conversationId: string): string {
-    const inbox = this.inboxOf(conversationId);
+    const inbox = this.personalInboxOf(conversationId);
+    if (inbox === undefined) return '';
     const threadId = this.ports.currentSessionId(inbox);
     return JSON.stringify([threadId, this.ports.headSequence(threadId)]);
   }
@@ -1515,7 +1677,8 @@ export class ThreadInboxDelivery {
     message: string,
     userId: string,
   ): boolean {
-    const inbox = this.inboxOf(conversationId);
+    const inbox = this.personalInboxOf(conversationId);
+    if (inbox === undefined) return false;
     const entry = this.ports.store.read(inbox, key);
     const payload = entry && decodePayload(entry.payload);
     if (
@@ -1541,7 +1704,8 @@ export class ThreadInboxDelivery {
     direction: 'up' | 'down',
     userId: string,
   ): boolean {
-    const inbox = this.inboxOf(conversationId);
+    const inbox = this.personalInboxOf(conversationId);
+    if (inbox === undefined) return false;
     if (!this.ports.mayContinue(inbox, userId)) return false;
     for (const id of [key, neighbor]) {
       const record = this.ports.store.read(inbox, id);
@@ -1557,7 +1721,8 @@ export class ThreadInboxDelivery {
     input: ThreadInboxInput & { expectedTurn: string },
     source: string,
   ): Promise<ThreadInboxHeadSubmission | { outcome: 'steering-unavailable' }> {
-    const inbox = this.inboxOf(input.conversationId);
+    const inbox = this.personalInboxOf(input.conversationId);
+    if (inbox === undefined) return { outcome: 'conflict' };
     const record = this.ports.store.read(inbox, source);
     const payload = record && decodePayload(record.payload);
     if (
@@ -1615,7 +1780,10 @@ export class ThreadInboxDelivery {
       return { outcome: 'not-permitted' };
     if (input.payload.serverAutomationIntentId && !this.ports.automation)
       return { outcome: 'not-permitted' };
-    const inbox = this.inboxOf(input.conversationId);
+    const inbox = this.personalInboxOf(input.conversationId);
+    // A personal "not-permitted" response can fall back to a live send.
+    if (inbox === undefined || 'sharedTask' in input.payload)
+      return { outcome: 'conflict' };
     const now = this.now();
     if (this.refusalFor(inbox, input.payload, now))
       return { outcome: 'not-permitted' };
@@ -1703,7 +1871,9 @@ export class ThreadInboxDelivery {
     conversationId: string,
     viewerUserId?: string,
   ): ConversationInboxEntry[] {
-    const entries = this.ports.store.list(this.inboxOf(conversationId));
+    const inbox = this.personalInboxOf(conversationId);
+    if (inbox === undefined) return [];
+    const entries = this.ports.store.list(inbox);
     const positions = waitingPositions(entries);
     return entries.map((entry) => {
       const senderId = decodePayload(entry.payload)?.actor.userId;
@@ -1735,10 +1905,9 @@ export class ThreadInboxDelivery {
     clientTurnId: string,
     userId: string,
   ): boolean {
-    const record = this.ports.store.read(
-      this.inboxOf(conversationId),
-      clientTurnId,
-    );
+    const inbox = this.personalInboxOf(conversationId);
+    if (inbox === undefined) return true;
+    const record = this.ports.store.read(inbox, clientTurnId);
     return (
       record !== undefined &&
       (MAY_STILL_SEND.has(record.state) || inboxInputIsRetired(record)) &&
@@ -1752,10 +1921,10 @@ export class ThreadInboxDelivery {
    * would be a second send; `/chat` and `/chat/:id/continue` refuse it.
    */
   inFlight(conversationId: string, clientTurnId: string): boolean {
+    const inbox = this.personalInboxOf(conversationId);
     return (
-      this.startsInProgress
-        .get(this.inboxOf(conversationId))
-        ?.has(clientTurnId) === true
+      inbox !== undefined &&
+      this.startsInProgress.get(inbox)?.has(clientTurnId) === true
     );
   }
 
@@ -1765,7 +1934,8 @@ export class ThreadInboxDelivery {
     clientTurnId: string,
     userId: string,
   ): boolean {
-    const inbox = this.inboxOf(conversationId);
+    const inbox = this.personalInboxOf(conversationId);
+    if (inbox === undefined) return false;
     const record = this.ports.store.read(inbox, clientTurnId);
     if (!record || record.state === 'placed') return false;
     const payload = decodePayload(record.payload);
@@ -1781,7 +1951,8 @@ export class ThreadInboxDelivery {
     conversationId: string,
     clientTurnId: string,
   ): ConversationInboxEntry | undefined {
-    const inbox = this.inboxOf(conversationId);
+    const inbox = this.personalInboxOf(conversationId);
+    if (inbox === undefined) return undefined;
     const record = this.ports.store.read(inbox, clientTurnId);
     if (!record) return undefined;
     return this.project(inbox, clientTurnId) ?? projectThreadInboxEntry(record);
@@ -1792,8 +1963,10 @@ export class ThreadInboxDelivery {
     conversationId: string,
     clientTurnId: string,
   ): 'refused' | 'cancelled' | undefined {
+    const inbox = this.personalInboxOf(conversationId);
+    if (inbox === undefined) return undefined;
     return threadInboxRecordNonDelivery(
-      this.ports.store.read(this.inboxOf(conversationId), clientTurnId),
+      this.ports.store.read(inbox, clientTurnId),
     );
   }
 
@@ -1808,10 +1981,9 @@ export class ThreadInboxDelivery {
   ):
     | Extract<TurnDeliveryOutcome, 'queued' | 'received' | 'indeterminate'>
     | undefined {
-    const record = this.ports.store.read(
-      this.inboxOf(conversationId),
-      clientTurnId,
-    );
+    const inbox = this.personalInboxOf(conversationId);
+    if (inbox === undefined) return undefined;
+    const record = this.ports.store.read(inbox, clientTurnId);
     if (!record || decodePayload(record.payload)?.actor.userId !== userId)
       return undefined;
     switch (record.state) {
@@ -1838,7 +2010,8 @@ export class ThreadInboxDelivery {
     clientTurnIds: readonly string[],
     callerUserId: string,
   ): string[] {
-    const inbox = this.inboxOf(conversationId);
+    const inbox = this.personalInboxOf(conversationId);
+    if (inbox === undefined) return [];
     const cancelled: string[] = [];
     for (const key of clientTurnIds) {
       const record = this.ports.store.read(inbox, key);
@@ -1864,7 +2037,8 @@ export class ThreadInboxDelivery {
     clientTurnId: string,
     callerUserId: string,
   ): ThreadInboxCancel {
-    const inbox = this.inboxOf(conversationId);
+    const inbox = this.personalInboxOf(conversationId);
+    if (inbox === undefined) return { kind: 'missing' };
     const record = this.ports.store.read(inbox, clientTurnId);
     if (!record) return { kind: 'missing' };
     const sender = decodePayload(record.payload)?.actor.userId;
@@ -1961,6 +2135,7 @@ export class ThreadInboxDelivery {
       return;
     }
     const state = { run: Promise.resolve(), again: false };
+    this.drives.set(conversationId, state);
     state.run = (async () => {
       let first = true;
       while (first || state.again) {
@@ -1968,6 +2143,11 @@ export class ThreadInboxDelivery {
         try {
           await this.place(conversationId, first && redrive);
         } catch (error) {
+          if (reservedInbox(conversationId)) {
+            this.clearRetry(conversationId);
+            this.ports.logger.warn('shared task inbox delivery held');
+            return;
+          }
           // A store write failed mid-placement (the entry may be left
           // `placing`): look again later, re-driving it under its key.
           this.ports.logger.warn('thread inbox delivery failed', {
@@ -1980,7 +2160,6 @@ export class ThreadInboxDelivery {
         if (this.stopped) break;
       }
     })().finally(() => this.drives.delete(conversationId));
-    this.drives.set(conversationId, state);
   }
 
   /** The start, bounded: past the deadline it may still reach the engine. */
@@ -2248,14 +2427,39 @@ export class ThreadInboxDelivery {
     }
   }
 
+  private async placeShared(inboxId: string): Promise<void> {
+    const owner = this.ports.sharedTask;
+    if (!owner || !sharedTaskInbox(inboxId)) return;
+    let previous: InboxEntryRecord | undefined;
+    while (!this.stopped) {
+      const head = inboxHead(this.ports.store.list(inboxId));
+      if (!head || isDeepStrictEqual(head, previous)) {
+        this.clearRetry(inboxId);
+        return;
+      }
+      const result = await owner.drive(head);
+      if (result === 'waiting') {
+        this.scheduleRetry(inboxId);
+        return;
+      }
+      this.clearRetry(inboxId);
+      if (result !== 'advanced') return;
+      previous = head;
+    }
+  }
+
   private async place(conversationId: string, redrive: boolean): Promise<void> {
+    if (reservedInbox(conversationId)) return this.placeShared(conversationId);
     const store = this.ports.store;
     // #4003 verifier V3: an entry the inbox accepted and then did not
     // deliver (refused, or unconfirmed) is recorded on the entry, which the
     // conversation inbox read lists, and logged here, so a refused wake or
     // held follow-up is observable without reading the store.
     const settle: typeof store.settle = (entry, to, outcome, now) => {
-      const settled = store.settle(entry, to, outcome, now);
+      const settled =
+        entry.state === 'queued' && to === 'refused'
+          ? store.refuseQueued(entry, outcome, now)
+          : store.settle(entry, to, outcome, now);
       // Only a settle that applied: a stale one (another drive settled the
       // entry first) wrote nothing and is not this outcome (round 2, P3-8).
       if (to !== 'placed' && settled.kind === 'applied')
@@ -2342,23 +2546,11 @@ export class ThreadInboxDelivery {
           const fidelity = matchedBefore
             ? await this.ports.steerFidelity?.(current)
             : undefined;
+          if (this.stopped) return;
           const ended = !matchedBefore || !stillCurrent();
           if (ended || fidelity === 'none') {
-            const claimed = store.claimNext(
-              conversationId,
-              current,
-              this.now(),
-            );
-            if (claimed.kind !== 'claimed') return;
-            if (
-              claimed.entry.key !== head.key ||
-              claimed.entry.kind !== 'steer'
-            ) {
-              store.release(claimed.entry, false, this.now());
-              continue;
-            }
-            settle(
-              claimed.entry,
+            const refused = settle(
+              head,
               'refused',
               ended
                 ? STEER_TURN_ENDED
@@ -2369,6 +2561,10 @@ export class ThreadInboxDelivery {
                   },
               this.now(),
             );
+            if (refused.kind === 'stale') {
+              this.scheduleRetry(conversationId);
+              return;
+            }
             continue;
           }
           if (
@@ -2388,18 +2584,14 @@ export class ThreadInboxDelivery {
             this.scheduleRetry(conversationId);
             return;
           }
-          const claimed = store.claimNext(
-            conversationId,
+          const claimed = store.claimExpected(
+            head,
             JSON.stringify({ threadId: current, turnId }),
             this.now(),
           );
-          if (claimed.kind !== 'claimed') return;
-          if (
-            claimed.entry.key !== head.key ||
-            claimed.entry.kind !== 'steer'
-          ) {
-            store.release(claimed.entry, false, this.now());
-            continue;
+          if (claimed.kind === 'stale') {
+            this.scheduleRetry(conversationId);
+            return;
           }
           await this.placeNativeSteer(
             conversationId,
@@ -2423,8 +2615,11 @@ export class ThreadInboxDelivery {
           this.scheduleRetry(conversationId);
           return;
         }
-        const claimed = store.claimNext(conversationId, current, this.now());
-        if (claimed.kind !== 'claimed') return;
+        const claimed = store.claimExpected(head, current, this.now());
+        if (claimed.kind === 'stale') {
+          this.scheduleRetry(conversationId);
+          return;
+        }
         entry = claimed.entry;
       }
       const payload = decodePayload(entry.payload);
@@ -2536,8 +2731,12 @@ export class ThreadInboxDelivery {
               };
               if (payload.serverAutomationIntentId) {
                 if (!this.ports.automation) return { outcome: 'indeterminate' };
-                return this.ports.automation.runPlacement(input, () =>
-                  this.ports.start(input),
+                return this.ports.automation.runPlacement(input, (options) =>
+                  this.ports.start(
+                    options?.sameSessionOnly
+                      ? { ...input, sameSessionOnly: true }
+                      : input,
+                  ),
                 );
               }
               return this.ports.start(input);
@@ -2647,7 +2846,8 @@ export class ThreadInboxDelivery {
           (entry) =>
             entry.state === 'queued' ||
             entry.state === 'placing' ||
-            (entry.kind === 'steer' && entry.state === 'unconfirmed'),
+            (entry.state === 'unconfirmed' &&
+              (entry.kind === 'steer' || reservedInbox(conversationId))),
         );
     } catch {
       // The store is failing: look again on schedule.

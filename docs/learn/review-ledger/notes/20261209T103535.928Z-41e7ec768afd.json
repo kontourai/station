@@ -1,0 +1,37 @@
+{
+  "revision": "14b68f835f7b2dad7938ef20a23213f22e82386a",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"Checked the CLI change against the ingress setup instructions. The shared already-decided message applies to a missing explicit approval request and does not change addresses, ingress or any setup flags.","inputs":["deploy/public-ingress/README.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the rendered Connections handoff with the real manager and two requests. Opening a focused review retains the exact request and does not change the onboarding or Station selection behavior.","inputs":["docs/design/connections-onboarding.md","src-ui/src/__tests__/OnboardingGate.test.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the peer and Share Answer gallery hooks against the existing reduced-motion assertions. The screens use the existing capture and post-audit phases without changing the documented motion requirements.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked host-panel labeling, passkey selection and approval handling. Inline fields identify their device when several rows are listed, while the label and number input remain scoped to the same approval request.","inputs":["docs/design/operator-device-access.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the current Share Answer recovery in the Provenance dialog. It starts only a pairing request, shows its number below the status and still requires the operator’s separate approval before a later share.","inputs":["docs/design/answer-share-permalinks.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked live and terminal peer request controls and the requester paths. The mismatch retry uses the same destination and a fresh reservation ID, while recovery of an unconfirmed request still uses the original reservation.","inputs":["docs/guides/connections.md","packages/connect/src/__tests__/DevicePairingPanel.test.tsx","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the missing explicit approval request path against the deployment CLI instructions. The message comes from shared decision copy and deployment authority, routing and credentials are unchanged.","inputs":["docs/guides/deployment.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the Connect a Station decision after a mismatch. Retry creates a new request for the same verified Station. Browser Device grants, peer grants and Project consent retain their documented boundaries.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the manager’s named inline fields and account-bound Continue path. Number entry still takes place on the separate consent page when the request requires a passkey.","inputs":["docs/guides/operator-passkeys.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the peer retry after capture and fixture-only Share Answer journey in the official gallery. Both use the existing screen harness, scoped routes and teardown while testing the real controls.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the consumers of device approval, peer enrollment and CLI list responses. They use the existing endpoints and request bodies, and an explicit ID missing from the list creates no approval request.","inputs":["docs/reference/api.md","packages/cli/src/commands/environment.ts","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked explicit access approval against the request lookup and confirmation behavior. A decided or expired ID uses the same text as the other approval refusals and does not submit a confirmation.","inputs":["docs/reference/cli.md","packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked exact request focus through the real manager, the number field’s label, and retry after a peer mismatch. Consumers preserve the existing API contract while the retry selects a fresh enrollment ID.","inputs":["docs/reference/connect.md","packages/cli/src/commands/environment.ts","packages/connect/src/react/DevicePairingPanel.tsx","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/views/connections-hub/ConnectStationDialog.tsx"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the gallery’s synthetic answer events against the shared seed and timeline fixture contracts. The new scenes keep scoped conversation IDs and deterministic transcript text.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the Share Answer and peer gallery additions against telemetry contracts. The fixtures exercise existing actions and make no change to usage consent, observations or payload schemas.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Checked the approval flow’s explicit-ID refusal. It uses shared decision copy and retains the existing commands, flags and pairing setup documented in the README.","inputs":["packages/cli/README.md","packages/cli/src/commands/environment.ts"]}
+  ]
+}

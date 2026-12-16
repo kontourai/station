@@ -62,9 +62,14 @@ async function fixture(options: { hostCli?: string } = {}) {
       proof: offer.challenge,
       deviceName: name,
     });
-    security.devicePairing.confirmRequest(requested.requestId, {
-      kind: 'presented-credential',
-    });
+    security.devicePairing.confirmRequest(
+      requested.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: requested.matchNumber, mayDeny: true },
+    );
     return security.devicePairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -115,6 +120,7 @@ async function fixture(options: { hostCli?: string } = {}) {
   app.route(
     '/api/coding',
     createCodingRoutes(new FileTreeService(), {
+      memberCaller: async () => undefined,
       resolveProjectFolder: (slug) => (slug === 'acme' ? project : undefined),
     }),
   );
@@ -165,7 +171,7 @@ test('a paired device without the grant is refused with a stable code, and nothi
     body: {
       success: false,
       code: 'coding-exec-not-granted',
-      error: `This device is not allowed to run commands on this Station's computer. The Station's operator can allow it: on the Station's host, run: station environment access scope ${phone.device.id.slice(0, 8)} --add coding:exec; or in the Station desktop app on its host, select the Station name (top right) → Paired devices → this device → Change access → Run commands → Apply.`,
+      error: `This device is not allowed to run commands on this Station's computer. The Station's operator can allow it: on the Station's host, run: station environment access scope ${phone.device.id.slice(0, 8)} --add coding:exec; or in the Station desktop app on its host, open Station › Devices with access → this device → Change access → Run commands → Apply.`,
     },
     ran: false,
   });

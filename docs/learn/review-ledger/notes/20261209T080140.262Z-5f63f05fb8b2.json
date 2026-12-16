@@ -1,0 +1,9 @@
+{
+  "revision": "c8ba55f9ee6e053a5a1980b0464ae433dbba9d39",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Adds AGENT_STATION_TOOLS_UNAVAILABLE_CODE (warning class); contracts.md and sdk.md describe the module and its classification map generically, no enumerated code list changes.","inputs":["packages/contracts/src/provider-failure.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Adds AGENT_STATION_TOOLS_UNAVAILABLE_CODE (warning class); contracts.md and sdk.md describe the module and its classification map generically, no enumerated code list changes.","inputs":["packages/contracts/src/provider-failure.ts"]}
+  ]
+}

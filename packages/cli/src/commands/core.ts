@@ -84,6 +84,7 @@ import { runMcpClientsCommand } from './mcp-clients.js';
 import { collectModelOptions, resolveOnRequestMode } from './model-options.js';
 import { runOperateCommand } from './operate/index.js';
 import { runProjectIdentityCommand } from './project-identity.js';
+import { runSecurityCommand } from './security.js';
 import {
   createSessionClient,
   sendExecutionTargetChat,
@@ -1330,7 +1331,8 @@ export async function runCoreCommand(
 ): Promise<void> {
   const parsed = parseCoreArgs(normalizeTaskCreateArgs(command, args));
   const apiBase = resolveApiBase(parsed);
-  configureApiCredential(parsed, apiBase);
+  if (command !== 'mcp-clients' || parsed.positionals[0] !== 'serve')
+    configureApiCredential(parsed, apiBase);
 
   if (command === 'mcp-clients') {
     await runMcpClientsCommand(apiBase, parsed);
@@ -1350,6 +1352,12 @@ export async function runCoreCommand(
   if (command === 'activity') {
     const { runActivityCommand } = await import('./session-reads.js');
     await runActivityCommand(apiBase, parsed);
+    return;
+  }
+
+  if (command === 'milestones') {
+    const { runMilestonesCommand } = await import('./milestones.js');
+    await runMilestonesCommand(apiBase, parsed);
     return;
   }
 
@@ -1373,6 +1381,11 @@ export async function runCoreCommand(
 
   if (command === 'approvals') {
     await runApprovalsCommand(apiBase, parsed);
+    return;
+  }
+
+  if (command === 'security') {
+    await runSecurityCommand(apiBase, parsed);
     return;
   }
 

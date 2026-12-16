@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import {
   CLIENT_PROTOCOL_HEADER,
   CLIENT_PROTOCOL_UNSUPPORTED_ERROR_CODE,
+  MATCH_NUMBER_PATTERN,
   PAIRING_SCOPE_PRESETS,
   type PeerEnrollment,
   type PeerEnrollmentInput,
@@ -34,6 +35,7 @@ import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycl
 import {
   PeerCredentialMutationAuthorizationError,
   type PeerCredentialStore,
+  PeerDestinationExistsError,
 } from './peer-credential-store.js';
 
 const DELEGATION_SCOPE = PAIRING_SCOPE_PRESETS.delegation.join(' ');
@@ -47,6 +49,7 @@ const STATUSES: ReadonlySet<string> = new Set([
   'pending',
   'connected',
   'denied',
+  'mismatch',
   'expired',
   'unavailable',
   'identity-changed',
@@ -137,6 +140,7 @@ export class PeerEnrollmentService {
     private readonly stationName: string,
     home: string,
     private readonly timeoutMs = 10_000,
+    private readonly localEnvironmentId?: () => Promise<string>,
   ) {
     this.#directory = join(home, 'security', 'peer-enrollments');
     mkdirSync(this.#directory, { recursive: true, mode: 0o700 });
@@ -181,6 +185,10 @@ export class PeerEnrollmentService {
       typeof parsed.view.expiresAt !== 'number' ||
       typeof parsed.view.apiBase !== 'string' ||
       typeof parsed.view.environmentId !== 'string' ||
+      (parsed.view.matchNumber !== undefined &&
+        (parsed.view.status !== 'pending' ||
+          typeof parsed.view.matchNumber !== 'string' ||
+          !MATCH_NUMBER_PATTERN.test(parsed.view.matchNumber))) ||
       typeof parsed.view.status !== 'string' ||
       !STATUSES.has(parsed.view.status) ||
       !Number.isSafeInteger(parsed.view.expiresAt) ||
@@ -194,6 +202,7 @@ export class PeerEnrollmentService {
             'apiBase',
             'environmentId',
             'label',
+            'matchNumber',
             'status',
             'expiresAt',
             'error',
@@ -317,15 +326,15 @@ export class PeerEnrollmentService {
       const path = join(this.#directory, `${id}.json`);
       if (!existsSync(path)) throw new Error('Enrollment unavailable');
       const state = this.#readState(id);
-      if (this.#isSaved(state))
-        return { ...state.view, status: 'connected', error: undefined };
+      if (this.#isSaved(state)) return this.#finish(state, 'connected');
       if (state.phase)
-        return {
-          ...state.view,
-          status: 'outcome-unknown',
-          error:
-            'A previous remote operation has no receipt; cancel locally and reconcile the receiver grant before starting again',
-        };
+        return this.#finish(
+          state,
+          'outcome-unknown',
+          'A previous remote operation has no receipt; cancel locally and reconcile the receiver grant before starting again',
+        );
+      if (state.view.status === 'pending' && state.view.expiresAt <= Date.now())
+        return this.#finish(state, 'expired');
       return { ...state.view };
     } finally {
       await release();
@@ -419,6 +428,11 @@ export class PeerEnrollmentService {
           'outcome-unknown',
           'A previous remote operation ended without a receipt; reconcile the receiver grant',
         );
+      if (
+        existing.view.status === 'pending' &&
+        existing.view.expiresAt <= Date.now()
+      )
+        return this.#finish(existing, 'expired');
       return { ...existing.view };
     }
     if (
@@ -445,6 +459,17 @@ export class PeerEnrollmentService {
         expiresAt: Date.now() + RETENTION_MS,
       },
     };
+    const self = await this.localEnvironmentId?.();
+    if (!authorize()) throw new PeerCredentialMutationAuthorizationError();
+    if (self === input.environmentId || this.store.get(input.environmentId)) {
+      state.view.status = 'failed';
+      state.view.error =
+        self === input.environmentId
+          ? 'This is the sending Station. Choose a different Station.'
+          : 'A task connection to this Station is already saved. Review it in Other Stations.';
+      this.#save(state, true);
+      return { ...state.view };
+    }
     state.phase = 'requesting';
     this.#save(state, true);
     this.#states.set(state.view.id, state);
@@ -453,17 +478,27 @@ export class PeerEnrollmentService {
         origin,
         PUBLIC_STATION_HANDSHAKE_PATH,
       );
+      const receiver = parsePublicStationHandshake(handshake.value);
       if (
         handshake.status !== 200 ||
-        parsePublicStationHandshake(handshake.value)?.environmentId !==
-          input.environmentId
+        receiver?.environmentId !== input.environmentId
       )
         return this.#finish(state, 'identity-changed');
+      if (receiver.capabilities?.accessRequestMatchNumberV1 !== true)
+        return this.#finish(
+          state,
+          'failed',
+          'Update the receiving Station before starting a new peer request.',
+        );
       if (!authorize()) throw new PeerCredentialMutationAuthorizationError();
       const requested = await this.#request(
         origin,
         PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
-        { deviceName: this.stationName.slice(0, 64), kind: 'delegation' },
+        {
+          deviceName: this.stationName.slice(0, 64),
+          kind: 'delegation',
+          showsMatchNumber: true,
+        },
       );
       const value = requested.value;
       if (!authorize()) {
@@ -495,6 +530,16 @@ export class PeerEnrollmentService {
           'failed',
           receiverRefusal(requested.status, value, origin),
         );
+      if (
+        typeof value.matchNumber !== 'string' ||
+        !MATCH_NUMBER_PATTERN.test(value.matchNumber)
+      )
+        return this.#finish(
+          state,
+          'failed',
+          'The receiving Station did not send a number. Start a new request.',
+        );
+      state.view.matchNumber = value.matchNumber;
       state.offerId = value.offerId;
       state.proof = value.proof;
       state.requestId = value.requestId;
@@ -521,6 +566,7 @@ export class PeerEnrollmentService {
     state.phase = undefined;
     state.view.status = status;
     state.view.error = error;
+    delete state.view.matchNumber;
     state.proof = undefined;
     state.credential = undefined;
     this.#save(state);
@@ -569,6 +615,14 @@ export class PeerEnrollmentService {
     });
   }
 
+  #destinationConflict(state: EnrollmentState): PeerEnrollment {
+    return this.#finish(
+      state,
+      'failed',
+      'Another task connection was saved first. We kept it. Check the new request on the receiving Station and revoke any unused grant.',
+    );
+  }
+
   async #complete(
     state: EnrollmentState,
     authorize: () => boolean,
@@ -581,6 +635,8 @@ export class PeerEnrollmentService {
       state.view.expiresAt + (state.credential ? RETENTION_MS : 0)
     )
       return this.#finish(state, 'expired');
+    if (this.store.get(state.view.environmentId))
+      return this.#destinationConflict(state);
     if (!state.credential) {
       try {
         const handshake = await this.#request(
@@ -620,7 +676,10 @@ export class PeerEnrollmentService {
           value.error === 'request_denied' &&
           response.status === 403
         )
-          return this.#finish(state, 'denied');
+          return this.#finish(
+            state,
+            value.reason === 'match_mismatch' ? 'mismatch' : 'denied',
+          );
         if (
           record(value) &&
           value.error === 'offer_expired' &&
@@ -648,6 +707,7 @@ export class PeerEnrollmentService {
         state.credential = value.credential;
         state.phase = undefined;
         state.view.status = 'persistence-failed';
+        delete state.view.matchNumber;
         this.#save(state);
       } catch (error) {
         if (error instanceof PeerCredentialMutationAuthorizationError)
@@ -670,9 +730,12 @@ export class PeerEnrollmentService {
           ...(state.view.label ? { label: state.view.label } : {}),
         },
         authorize,
+        'add-only',
       );
       return this.#finish(state, 'connected');
     } catch (error) {
+      if (error instanceof PeerDestinationExistsError)
+        return this.#destinationConflict(state);
       state.credential = issuedCredential;
       state.view.status = 'persistence-failed';
       state.view.error =

@@ -1,0 +1,7 @@
+{
+  "revision": "ab235cf92f4143576148095bdd722481225e64c9",
+
+  "notes": [
+    {"path":"docs/design/extensibility-audit.md","note":"Reviewed runtime composition and Agent persistence after the main merge. The operational catalog still requires an installed, loadable Agent from the selected plugin. Preview, package digest, consent and host adapter registration still gate transport writes. Project tool defaults consume existing Knowledge roots, and reviewed Agent tool sources still enter through the Agent tools routes. Knowledge root registration remains Station-owned.","inputs":["docs/design/extensibility-audit.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/domain/config-loader-agents.ts"]}
+  ]
+}

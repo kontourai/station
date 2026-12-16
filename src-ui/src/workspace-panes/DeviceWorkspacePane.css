@@ -10,11 +10,11 @@
 .device-pane {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3, 12px);
+  gap: var(--k-space-3);
   height: 100%;
   min-height: 0;
   overflow: auto;
-  padding: var(--space-3, 12px);
+  padding: var(--k-space-3);
 }
 
 /* The live stage takes the whole pane; the canvas owns its scrolling. */
@@ -28,19 +28,19 @@
   align-items: center;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2, 8px);
+  gap: var(--k-space-2);
   justify-content: space-between;
 }
 
 .device-pane__picker-title {
-  font-size: 0.9375rem;
+  font-size: var(--st-heading);
   margin: 0;
 }
 
 .device-pane__picker-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2, 8px);
+  gap: var(--k-space-2);
 }
 
 /* #1973: which device host the pane lists (only with SSH device hosts). */
@@ -51,21 +51,26 @@
   padding: 0;
 }
 
-.device-pane__hosts-legend {
-  font-size: 0.75rem;
-  letter-spacing: 0.02em;
-  margin-bottom: var(--space-1, 4px);
-  opacity: 0.75;
+.device-pane__hosts-legend,
+.device-pane__group-title {
+  color: var(--k-text-muted);
+  font-size: var(--st-meta);
+  margin: 0;
   padding: 0;
-  text-transform: uppercase;
+}
+
+.device-pane__hosts-legend {
+  margin-block-end: var(--k-space-2);
 }
 
 .device-pane__hosts-options {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2, 8px);
+  gap: var(--k-space-2);
 }
 
+.device-pane__picker-actions .button,
+.device-pane__row-actions .button,
 .device-pane__host {
   min-height: 44px;
 }
@@ -73,21 +78,13 @@
 .device-pane__group {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2, 8px);
-}
-
-.device-pane__group-title {
-  font-size: 0.75rem;
-  letter-spacing: 0.02em;
-  margin: 0;
-  opacity: 0.75;
-  text-transform: uppercase;
+  gap: var(--k-space-2);
 }
 
 .device-pane__rows {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2, 8px);
+  gap: var(--k-space-2);
   list-style: none;
   margin: 0;
   padding: 0;
@@ -95,34 +92,28 @@
 
 .device-pane__row {
   align-items: center;
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-2, 8px);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-sm);
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2, 8px);
+  gap: var(--k-space-2);
   min-height: 44px;
-  padding: var(--space-2, 8px);
+  padding: var(--k-space-2) var(--k-space-3);
 }
 
-.device-pane__row-name {
-  font-weight: 600;
-}
-
-.device-pane__row-meta {
+.device-pane__row > .device-thumbnail {
   flex: 1 1 10rem;
-  font-size: 0.75rem;
-  opacity: 0.75;
 }
 
 .device-pane__row-actions {
   display: flex;
-  gap: var(--space-2, 8px);
-  margin-left: auto;
+  gap: var(--k-space-2);
+  margin-inline-start: auto;
 }
 
 .device-pane__note,
 .device-pane__loading-line {
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   margin: 0;
 }
 
@@ -156,12 +147,12 @@
 }
 
 .device-pane__identity-name {
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
   font-weight: 600;
 }
 
 .device-pane__identity-meta {
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   opacity: 0.75;
 }
 

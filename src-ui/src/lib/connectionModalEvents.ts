@@ -14,6 +14,8 @@ export type OpenConnectionsModalDetail = {
   /** Correlation for a mounted Project caller; carries no draft or authority. */
   setupRequestId?: string;
   projectName?: string;
+  /** Pair-host review for one pending request. */
+  focusRequestId?: string;
   peerOnly?: boolean;
   /**
    * `connect-station` only: a Station address already typed (the Station page's

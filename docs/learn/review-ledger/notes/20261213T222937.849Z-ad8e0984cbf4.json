@@ -1,0 +1,7 @@
+{
+  "revision": "4e997fcd28fda2e6180c600a00c0f0bff3566696",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reviewed the first-run Sign in and Cancel steps against the Home provider, engine rows and cancellation test. The dialog still opens immediately and keeps the draft. Only its panel loads on demand. In production Chromium fixtures at 390 and 1440 px in both themes, held the module request, cancelled before any sign-in read, reopened Goose and verified its status and the preserved draft. No live engine login. The documented steps remain accurate.","inputs":["docs/user/getting-started.md","src-ui/src/components/home/__tests__/FoundEngines.test.tsx","src-ui/src/components/home/__tests__/found-engines.test.ts","src-ui/src/components/home/found-engines.ts","src-ui/src/components/home/first-run-start.tsx"]}
+  ]
+}

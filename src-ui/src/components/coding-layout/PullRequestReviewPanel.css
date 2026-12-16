@@ -7,12 +7,12 @@
   min-width: 0;
   height: 100%;
   overflow: auto;
-  font-size: var(--text-md);
+  font-size: var(--st-body);
 }
 /* Section labels at the pane's text size, bold: headings, not titles. */
 .pull-request-review h3 {
   margin: var(--space-2) 0 0;
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   font-weight: 600;
 }
 .pull-request-review p {
@@ -49,7 +49,7 @@
 /* The live region is always in the flow; empty, it takes no height. */
 .pull-request-review__status {
   margin: 0;
-  font-size: var(--text-md);
+  font-size: var(--st-body);
   color: var(--text-secondary);
 }
 .pull-request-review__status--live:empty {
@@ -266,7 +266,7 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
   flex: 1 1 0;
   min-width: 0;
   margin: 0;
-  font-size: var(--text-lg);
+  font-size: var(--st-prose);
   font-weight: 600;
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -336,10 +336,76 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
 
 .pull-request-review--preview [role="tablist"] {
   flex-wrap: wrap;
+  gap: var(--k-space-1);
   overflow: visible;
 }
 
 .pull-request-review--preview [role="tab"] {
   flex: none;
   white-space: nowrap;
+}
+
+.pull-request-review--preview {
+  min-block-size: 0;
+  box-sizing: border-box;
+  overscroll-behavior: contain;
+}
+.pull-request-review__readiness {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  padding-block: var(--k-space-2);
+  background: var(--k-bg);
+  overflow-wrap: anywhere;
+}
+.pull-request-review--preview .pull-request-review__discussion li,
+.pull-request-review--preview .pull-request-review__checks li {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 44px;
+}
+.pull-request-review__details {
+  flex: 1 0 100%;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.pull-request-review__job pre {
+  max-block-size: min(40vh, 24rem);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: var(--k-space-2);
+  background: var(--k-panel);
+}
+.pull-request-review__job button {
+  min-block-size: 44px;
+}
+.pull-request-review__check-state--approval,
+.pull-request-review__check-state--blocked {
+  color: var(--st-warning-ink);
+}
+.pull-request-review--preview [role="tab"],
+.pull-request-review__readiness button {
+  min-block-size: 44px;
+}
+.pull-request-review--preview [role="tab"] {
+  padding-inline: var(--k-space-2);
+}
+.pull-request-review--preview .pull-request-review__check-tools {
+  gap: var(--k-space-4);
+}
+.pull-request-review--preview .pull-request-review__check-state {
+  min-width: 0;
+}
+.pull-request-review--preview
+  .pull-request-review__checks
+  li
+  .pull-request-review__check-tool {
+  opacity: 1;
 }

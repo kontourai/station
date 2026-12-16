@@ -73,7 +73,11 @@ export class CodexToolFamilyQualification {
   private inflight?: { binary: string; verdict: Promise<boolean> };
 
   constructor(
-    private readonly resolveBinary: () => string | null | undefined,
+    private readonly resolveBinary: () =>
+      | string
+      | null
+      | undefined
+      | Promise<string | null | undefined>,
     private readonly run: (
       command: string,
       args: string[],
@@ -82,7 +86,7 @@ export class CodexToolFamilyQualification {
   ) {}
 
   async admitted(): Promise<boolean> {
-    const binary = this.resolveBinary();
+    const binary = await this.resolveBinary();
     if (!binary) return false;
     const cached = this.cached;
     if (cached?.binary === binary && cached.expiresAt > this.now())

@@ -5,6 +5,7 @@ import type {
   AnalyticsViewDefinition,
 } from '@kontourai/station-contracts/analytics-views';
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -12,6 +13,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { setShowEstimatedCosts } from '../../lib/cost-formatting';
 
 const state = vi.hoisted(() => ({
   scope: {
@@ -106,6 +108,11 @@ vi.mock('@kontourai/station-sdk/private-insights-query', () => ({
                     { amount: 1, currency: 'USD' },
                     { amount: 2, currency: 'EUR' },
                   ],
+                  estimatedCost: {
+                    amount: 3,
+                    currency: 'USD',
+                    pricingSnapshotId: 'fixture',
+                  },
                 },
                 {
                   key: 'model:missing',
@@ -130,6 +137,7 @@ import { PersonalInsights } from './PersonalInsights';
 
 afterEach(() => {
   cleanup();
+  setShowEstimatedCosts(true);
   vi.unstubAllGlobals();
   state.duplicate = false;
   state.views = [];
@@ -140,6 +148,34 @@ afterEach(() => {
     authorityKey: 'alice',
     isCurrent: (): boolean => true,
   };
+});
+
+test('a saved estimate measure marks its amounts and hides them when this device turns estimates off', async () => {
+  state.views = [
+    {
+      id: '21234567-89ab-4cde-8fab-0123456789ab',
+      revision: 1,
+      definition: {
+        title: 'Estimates',
+        sources: [{ recipientId: sourceId }],
+        range: { kind: 'relative', days: 7 },
+        groupBy: 'model',
+        measure: 'estimatedCost',
+        timeZone: 'UTC',
+      },
+      updatedAt: new Date().toISOString(),
+    },
+  ];
+  render(<PersonalInsights />);
+  await screen.findByText('$3.0000 est.');
+  act(() => setShowEstimatedCosts(false));
+  expect(screen.queryByText('$3.0000 est.')).toBeNull();
+  expect(screen.getByRole('option', { name: 'Estimated cost' })).toHaveProperty(
+    'disabled',
+    true,
+  );
+  act(() => setShowEstimatedCosts(true));
+  await screen.findByText('$3.0000 est.');
 });
 test('the mounted view saves scoped controls, restores a server definition, and hides results until changed selections are applied', async () => {
   const webCrypto = globalThis.crypto;
@@ -175,7 +211,7 @@ test('the mounted view saves scoped controls, restores a server definition, and 
       expect.objectContaining({ kind: 'create', definition }),
     ),
   );
-  await screen.findByText('1 USD · 2 EUR');
+  await screen.findByText('$1.0000 · 2.0000 EUR');
   expect(screen.getAllByText('—').length).toBeGreaterThan(0);
   // The legend names the glyph the table actually renders for a gap.
   expect(screen.getByText(/A dash \(—\) means not reported\./)).toBeTruthy();
@@ -186,12 +222,12 @@ test('the mounted view saves scoped controls, restores a server definition, and 
   fireEvent.change(screen.getByLabelText('Group by'), {
     target: { value: 'day' },
   });
-  expect(screen.queryByText('1 USD · 2 EUR')).toBeNull();
+  expect(screen.queryByText('$1.0000 · 2.0000 EUR')).toBeNull();
   expect(
     screen.getByText('Apply the changed selection before displaying results.'),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Apply view' }));
-  await screen.findByText('1 USD · 2 EUR');
+  await screen.findByText('$1.0000 · 2.0000 EUR');
   expect(
     state.queries.mock.calls.some(([, input]) => input.groupBy === 'day'),
   ).toBe(true);
@@ -203,7 +239,7 @@ test('the mounted view saves scoped controls, restores a server definition, and 
       'Cost trend',
     ),
   );
-  await screen.findByText('1 USD · 2 EUR');
+  await screen.findByText('$1.0000 · 2.0000 EUR');
 });
 test('a changed principal or lost host authority does not retain another scope results', async () => {
   const definition: AnalyticsViewDefinition = {
@@ -223,12 +259,12 @@ test('a changed principal or lost host authority does not retain another scope r
     },
   ];
   const view = render(<PersonalInsights />);
-  await screen.findByText('1 USD · 2 EUR');
+  await screen.findByText('$1.0000 · 2.0000 EUR');
   state.scope = { ...state.scope, authorityKey: 'bob' };
   state.duplicate = false;
   state.views = [];
   view.rerender(<PersonalInsights />);
-  expect(screen.queryByText('1 USD · 2 EUR')).toBeNull();
+  expect(screen.queryByText('$1.0000 · 2.0000 EUR')).toBeNull();
   await waitFor(() =>
     expect((screen.getByLabelText('View name') as HTMLInputElement).value).toBe(
       'Personal usage',
@@ -257,11 +293,11 @@ test('measure controls use contract values and keep a reported zero separate fro
     },
   ];
   render(<PersonalInsights />);
-  await screen.findByText('1 USD · 2 EUR');
+  await screen.findByText('$1.0000 · 2.0000 EUR');
   fireEvent.change(screen.getByLabelText('Measure'), {
     target: { value: 'inputTokens' },
   });
-  expect(screen.queryByText('1 USD · 2 EUR')).toBeNull();
+  expect(screen.queryByText('$1.0000 · 2.0000 EUR')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Apply view' }));
   await screen.findByText('0');
   expect(screen.getAllByText('—').length).toBeGreaterThan(0);
@@ -312,7 +348,7 @@ test('an old combined saved view with duplicate source identity cannot preview t
     'disabled',
     true,
   );
-  expect(screen.queryByText('1 USD · 2 EUR')).toBeNull();
+  expect(screen.queryByText('$1.0000 · 2.0000 EUR')).toBeNull();
   expect(screen.getByLabelText('Saved view')).toHaveProperty(
     'value',
     state.views[0].id,

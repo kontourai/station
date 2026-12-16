@@ -77,11 +77,33 @@ const OBSERVATION: SessionAnswerabilityObservation = {
 const recoveryTemp = trackTempDirs();
 
 test.each([
-  'withdrawn source',
-  'corrupt policy',
-  'missing definition',
-  'unsupported approval',
-])('recovery refuses %s without starting the engine', async (failure) => {
+  {
+    failure: 'withdrawn source',
+    projectName: undefined,
+    message: /^This project doesn't allow reports\.$/,
+  },
+  {
+    failure: 'withdrawn source',
+    projectName: 'Research',
+    message: /^Research doesn't allow reports\.$/,
+  },
+  {
+    failure: 'corrupt policy',
+    projectName: undefined,
+    message: 'permissions could not be verified',
+  },
+  {
+    failure: 'missing definition',
+    projectName: undefined,
+    message: 'could not be resolved',
+  },
+  {
+    failure: 'unsupported approval',
+    projectName: undefined,
+    message: "can't ask before running this agent's tools.",
+  },
+])('recovery refuses $failure ($projectName)', async (row) => {
+  const { failure, projectName, message } = row;
   const home = recoveryTemp('recovered-tool-policy-');
   const policy = new ToolLibraryService(home);
   await policy.bindAgent('analyst', 'design-id', 'design', async () => {});
@@ -110,7 +132,7 @@ test.each([
     resolveToolServer: async () => null,
     resolveSkillDir: async () => null,
     validateProjectTools: async (slug, spec) =>
-      policy.assertAgent(slug, spec, 'design-id'),
+      policy.assertAgent(slug, spec, 'design-id', [], projectName),
   });
   const session: ProviderSession = {
     provider,
@@ -151,15 +173,7 @@ test.each([
         resolveSessionAgent: resolver,
       },
     }),
-  ).rejects.toThrow(
-    failure === 'withdrawn source'
-      ? 'does not allow reports'
-      : failure === 'corrupt policy'
-        ? 'permissions could not be verified'
-        : failure === 'missing definition'
-          ? 'could not be resolved'
-          : 'cannot enforce',
-  );
+  ).rejects.toThrow(message);
   expect(startSession).not.toHaveBeenCalled();
 });
 
@@ -647,7 +661,13 @@ describe('orchestration-session-state', () => {
       },
     });
 
-    expect(assertAdapterReady).toHaveBeenCalledWith(adapter, 'opencode');
+    // #5869: the Session being restarted is passed too, for an adapter that
+    // reads it (a stepped run's saved provider).
+    expect(assertAdapterReady).toHaveBeenCalledWith(
+      adapter,
+      'opencode',
+      'thread-opencode',
+    );
   });
 
   test('recovery applies the shared launch gate before ACP readiness or adapter start', async () => {

@@ -388,7 +388,10 @@ describe('useDockShellChrome', () => {
       expect(localStorage.getItem('station.chatDock.snap')).toBe('tall');
     });
 
-    test('closes a dock that was maximized while closed', async () => {
+    // Restore size never hides the dock: that is the chevron's job. A dock
+    // maximized from its collapsed bar restoring to Collapsed read as the
+    // maximize control toggling between collapsed and maximized.
+    test('opens a dock that was maximized while closed at the default level', async () => {
       isDockOpen = false;
       const { result, rerender } = await mountDocked();
 
@@ -397,14 +400,15 @@ describe('useDockShellChrome', () => {
       rerender();
       act(() => result.current.toggleDockMaximize());
 
-      expect(setDockState).toHaveBeenLastCalledWith(false, false);
-      expect(result.current.dockSnap).toBe('collapsed');
-      expect(localStorage.getItem('station.chatDock.snap')).toBe('collapsed');
+      expect(setDockState).toHaveBeenLastCalledWith(true, false);
+      expect(result.current.dockSnap).toBe('half');
+      expect(localStorage.getItem('station.chatDock.snap')).toBe('half');
     });
 
-    test('does not bring back a level from before the dock was collapsed', async () => {
+    test('opens a dock maximized from its collapsed bar at its last open level', async () => {
       const { result, rerender } = await mountDocked();
       act(() => result.current.applyDockSnap('tall'));
+      const tallHeight = result.current.dockHeight;
       act(() => result.current.applyDockSnap('collapsed'));
       // The mock setter does not move navigation's flags; mirror the close.
       isDockOpen = false;
@@ -415,8 +419,9 @@ describe('useDockShellChrome', () => {
       rerender();
       act(() => result.current.toggleDockMaximize());
 
-      expect(setDockState).toHaveBeenLastCalledWith(false, false);
-      expect(result.current.dockSnap).toBe('collapsed');
+      expect(setDockState).toHaveBeenLastCalledWith(true, false);
+      expect(result.current.dockSnap).toBe('tall');
+      expect(result.current.dockHeight).toBe(tallHeight);
     });
   });
 

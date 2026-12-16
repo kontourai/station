@@ -2,24 +2,104 @@
 
 `tests/project-task-room-collaboration.spec.ts` is the retained real-browser acceptance fixture for the personal Station Task room. It starts an isolated production server/UI, creates a Project and Task through shipped HTTP/UI entry points, pairs a second browser as a distinct device, and targets the rendered Task workspace rather than injected pane props.
 
-The [guest Task journey](../../tests/project-guest-shared-task-live.spec.ts) uses an
-operator browser to publish a Task and invite a Commenter. A second browser
-creates its own account, accepts the invitation, requests approval and lands on
-the brief. The fixture approves the browser and promotes its scope through the
-operator API. After that, both browsers exchange messages. The guest keeps an
-unsent draft through an incoming reply, reopens the Task after reload and loses
-access after revocation. This is a controlled one-host journey. First-time
-participants still need to try the approval screens themselves.
+In the [guest Task journey](../../tests/project-guest-shared-task-live.spec.ts),
+the operator sends a message and edits the brief in a private Task.
+**Share** opens setup. **Enable sharing** must leave the Project’s invitation
+and publication lists empty. With Task collaboration enabled, the operator
+reviews the Project name, Task title and current members in both themes.
+At 390 and 1440 pixels, **Share Task** stays visible on the right.
+The test closes one review and checks that the Task remains private.
+It then confirms by keyboard, checks the review sent to the host and
+verifies that only this Task was published. The operator opens **Invite**,
+compares roles by keyboard and invites a Commenter. They check which of two
+published Tasks the link opens. An unpublished Task in the same Project
+stays out of the list. The recipient sees the role before sign-in without
+any of the three Task titles. The operator also copies a member link. Its
+fragment must contain only the Project and publication IDs. Before joining,
+a signed-out browser sees sign-in and no invitation or Brief. A second browser creates an account, accepts the invitation and
+requests access. The operator reviews the request in **Devices** and selects
+the guest's Project access. The isolated home has no trusted consent origin.
+The test checks the command offered by the dialog and runs the host CLI with
+the displayed number, explicit local endpoint and noninteractive confirmation.
+This leaves the [owner passkey path](../guides/operator-passkeys.md) untested.
+The guest lands on the brief, checks reply access with Enter and still sees
+a read-only Task. The operator finds the browser by its approved account,
+checks its current grant and chooses **Participate in shared Projects**.
+The test saves each theme through Appearance and reopens Devices at 390 and
+1440 pixels. The list and editor must agree on the saved grant each time.
+Select **Read-only** and choose **Cancel**. Focus must return to **Change
+access** and reopening must show the saved participation grant.
+The operator uses a paired browser here. It can change the guest’s device
+access, but **Allowed addresses** remains read-only. Check that the list
+shows who can edit it and offers no address field, **Add** or **Remove**.
+At both widths, keep **Copy link** and **Invite** together on the right.
+For a loopback address, show **This computer only** and the settings action
+before copying or creating a link. Check that the final action in each
+row aligns with the right inset and keeps a 44-pixel touch target on phones.
+The waiting Commenter must see **Can reply** and an editable composer
+without a reload or another click.
+
+A third browser accepts a Viewer invitation to the same publication with
+a different account. Reopen the used invitation and choose **Open shared
+Projects** with Enter. Reloading must leave the Viewer in the Project list
+without showing the invitation or its former Task.
+The Viewer can reopen the member link without another
+invitation or approval. Both browsers get participation permission. A Viewer
+must see who can change their role, have no reply field and receive
+`404 Room not found` for a well-formed write to the visible Task.
+The Commenter sends a reply and keeps an unsent draft through the
+operator's response. The Viewer must see both messages. The Commenter
+returns from the Task to its Project and the Project list, then reopens
+the same Brief with the keyboard. The unpublished Task must stay absent.
+The Project must offer **My access** without making an administration request
+or showing a panel about controls the Commenter cannot use.
+
+Closing the invitation returns focus to the sharing button and leaves the
+operator's Brief editor reachable. Save a new time while both guests read
+the Brief. Both must see the change within 15 seconds without reloading.
+The Commenter's unsent text and keyboard focus must survive the update.
+Before saving, the Commenter cancels navigation and keeps the draft.
+A later withdrawal must clear the view even with an unsent reply, without
+asking whether to discard it. After a fresh access check, the Viewer can
+choose **Browse shared Tasks** to find the other publication. Losing Project
+membership must also remove that action and the Project name.
+
+| When the operator chooses **Revoke sharing** | What must disappear before navigation |
+| --- | --- |
+| Commenter reading Chat | Visible messages and the editable reply field |
+| Viewer reading Brief | Visible brief text |
+
+The test gives each open view 15 seconds to clear, less than one idle
+heartbeat. Both browsers reopen their saved links and see the recovery state. History
+requests from the Commenter return 404. The other published Task stays in
+the list. Removing the Commenter from the Project separately leaves the
+account and approved Device active.
+
+Run the [multiplayer checks](../plans/multiplayer-validation.md#run-the-local-checks).
+The fixture uses the operator API to create the Project and Tasks,
+publish the second Task, invite the Viewer, change the Viewer’s
+browser permission, check Device identity and remove membership.
+The guest accounts and browser approvals are real. Automation leaves
+first-time human use, offline clients and suspended browsers unverified.
 
 The recipient sees the Project name, Task title and brief before the reply box.
+The following captures show the November 17 layout.
 [Phone capture](../reviews/project-sharing-20261117/task-brief-phone.png) ·
 [Desktop capture](../reviews/project-sharing-20261117/task-brief-desktop.png)
 
 The separate `renders Task collaboration member names and avatars` case in
-that file uses an explicit browser history and SSE fixture to render two member
+the [personal Task room suite](../../tests/project-task-room-collaboration.spec.ts)
+uses an explicit browser history and SSE fixture to render two member
 names and the header stack at 390 and 1440 pixels in both themes. It checks
 presentation only; those fixture actors are not a real two-account browser
 journey or a deployed/native acceptance receipt.
+
+The brief review case uses two tabs of the same operator account. One tab edits
+and saves the brief. In the other, **Preview brief** reads the saved content.
+After another edit, Send must show the updated text before any delegation.
+The case supplies a selectable agent through a discovery fixture and blocks
+delegation. It checks the decision in both themes at 390 and 1440 pixels.
+It does not exercise provider delivery or an invited member's compute access.
 
 The workspace opens on **Overview**. **Conversation**, **Work chats**, **Plan**
 and **Details** remain directly accessible. The selected view is retained in
@@ -79,3 +159,22 @@ described in `interactive-workspace-performance.md`; an absent target or bridge
 is `NOT_VERIFIED`, never a substitute PASS.
 
 The [revision evidence composition suite](../../src-server/services/orchestration/__tests__/project-task-room-revision-evidence-bridge.test.ts) and composed Task Review routes own exact plan-reference freezing. Saving alone no longer publishes an immutable revision link; the [freeze policy](../decisions/revision-evidence-freeze-policy.md) separates those outcomes.
+
+## Shared agent extension
+
+Leave `STATION_GUEST_AGENT_PILOT_MODEL` unset for the ordinary guest journey.
+To exercise [two real model requests](../../tests/helpers/guest-agent-handoff.ts),
+set it to an exact installed local Ollama tag for the guest suite. Use an
+isolated Station, approved compute and synthetic content. The operator API sets
+the provider, preview and roles. The operator creates the Agent in Project
+settings and checks the saved audience, connection and model.
+
+| Step | Required observation |
+| --- | --- |
+| Preview off, then on | The disabled host identifies the preview. The Viewer and Commenter still cannot discover models or read answers when it is enabled. |
+| Both promoted to Contributor | Each account can open **Ask agent**. One asks about the edited Brief. Both read the same published answer naming Friday at 11. |
+| Second person refines | **Refine** keeps the original thread, changes the turn and attributes the new answer to the other requester. Both browsers read the same revision. |
+| Roles restored | The demoted Viewer loses answer access while the remaining Contributor retains it. Both can still read the Brief after the preview is disabled. |
+
+Report the model, host, actual browser locations, assistance, revision and
+outcome. This extension cannot establish unassisted setup or two human users.

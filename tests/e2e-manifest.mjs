@@ -395,6 +395,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/model-visibility.spec.ts',
     'tests/pull-request-review.spec.ts',
     'tests/conversation-pull-request-links.spec.ts',
+    'tests/work-follow-up.spec.ts',
     'tests/image-preview-inspection.spec.ts',
     'tests/pdf-canvas-preview.spec.ts',
     'tests/diagnostics-bundle.spec.ts',
@@ -419,7 +420,6 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/text-ramp-contrast.spec.ts',
     'tests/overlay-elevation-tokens.spec.ts',
     'tests/builtin-runtime-workflow.spec.ts',
-    'tests/pending-message-queue.spec.ts',
     'tests/composer-capabilities.spec.ts',
     'tests/skills.spec.ts',
     'tests/registry.spec.ts',
@@ -502,6 +502,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/paired-device-presentation.spec.ts',
     'tests/agents-copy-existing.spec.ts',
     'tests/agents-editor-roundtrip.spec.ts',
+    // Registers a real ACP engine and releases its turns from the browser test.
+    'tests/pending-message-queue.spec.ts',
     'tests/skills-command-surface.spec.ts',
     'tests/mobile-surface-sweep.spec.ts',
     'tests/device-pairing-mobile.spec.ts',
@@ -513,6 +515,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     // Creates and repairs one invalid plugin directory in the runner-owned
     // temporary home, then removes it and reloads before yielding the server.
     'tests/plugin-rejection-visibility.spec.ts',
+    'tests/shell-safe-mode.spec.ts',
     // Seeds exact historical/current-child events only in the managed temporary home.
     'tests/workspace-search-exact-message.spec.ts',
     'tests/survey-review-workbench.spec.ts',
@@ -764,7 +767,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'UX audit E5 (DESIGN §3): a CLI-engine agent\'s editor renders §3.4 Model options and none of §3.3 — no Model heading, no model-connection picker, no "Add provider" repair (Y2: nothing contradicts the chosen engine); a description edit round-trips through the PUT, the cleared pending state, a reload and a fresh API read; and at 390 the shared DetailHeader sticky footer keeps Save reachable and clickable at the bottom of a long form.',
+      'Check the CLI engine surface, save and reload a description, and reach Save on a phone. A separate approval edit preserves an existing shared model policy on an unsupported engine. Keyboard and touch open the saved list in both themes. This spec runs no shared model turns.',
     exceptions: [],
   },
   {
@@ -1371,7 +1374,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      '#613: proves mid-turn queue reorder, inline edit, and boundary drain (in the reordered order) for a runtime chat session via the mock orchestration SSE harness.',
+      '#613: proves mid-turn queue reorder, inline edit, and boundary drain (in the reordered order) through a real Station and a controllable ACP engine.',
     exceptions: [],
   },
   {
@@ -1618,6 +1621,16 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale: 'Promoted plugin update lane.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/shell-safe-mode.spec.ts',
+    bucket: 'product',
+    surface: 'Plugins',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'A production shell with an unavailable required Home module opens recovery before plugin browser requests and can disable a broken installed bundle.',
     exceptions: [],
   },
   {
@@ -2018,6 +2031,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/answer-share-live.spec.ts',
+    bucket: 'extended',
+    surface: 'Chat / Share answer',
+    tierTarget: 'full',
+    primary: false,
+    rationale:
+      'An isolated Station shares a local model answer with an unpaired browser. The reader sees plain text and limited provenance, loses access after revocation in Settings, and sees a distinct expiry notice for a short-lived link.',
+    exceptions: [],
+  },
+  {
     path: 'tests/basis-answer-lifecycle.spec.ts',
     bucket: 'extended',
     surface: 'Basis / exact answer retention',
@@ -2114,7 +2137,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'Real isolated Station and synthetic one-host operator/guest browsers prove invitation registration and acceptance, account-bound Device approval and promotion through the operator API, landing on the exact shared brief, two-way Task discussion, draft preservation, return after reload, private and management denial, unshare, and independent membership revocation. This is diagnostic one-host evidence, not two-human, two-machine, provider, mail, model, or native acceptance.',
+      'An isolated Station hosts an operator, a Commenter and a Viewer in separate browsers. The default run uses one host. Optional Playwright endpoints put the guests on other computers. Covers invitation sign-up, host number matching, Device grants through the editor and API, exact member links, discussion and live Brief updates, draft preservation, withdrawal and independent membership removal. Automated browsers cannot establish human usability, native access or shared Agent execution.',
     exceptions: [],
   },
   {
@@ -2165,6 +2188,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'Production review panel, shared diff renderer, SDK and confirmation dialog; exact provider HTTP fixtures verify revision-bound writes, uncertainty and retained drafts in desktop dark and phone light presentations. No live forge or shared writes.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/work-follow-up.spec.ts',
+    bucket: 'product',
+    surface: 'Personal Work map and Task room navigation',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Production Work map with HTTP fixtures covers reminder persistence, desktop and phone navigation, and explicit Task creation from a GitHub board. The host captures chat and room targets. No live tracker writes.',
     exceptions: [],
   },
   {

@@ -469,7 +469,8 @@ export interface RuntimeHttpSecurityOptions {
    */
   allowedOrigins?: readonly string[];
   /** The Station's one browser-origin policy (`stationOriginPolicy`). */
-  originPolicy?: Pick<StationOriginPolicy, 'admits'>;
+  originPolicy?: Pick<StationOriginPolicy, 'admits'> &
+    Partial<Pick<StationOriginPolicy, 'admitsForPairing' | 'isAddedOnly'>>;
   /**
    * Test seam for the client-protocol range this host enforces. Production
    * omits it and enforces the same block the public handshake advertises
@@ -1004,6 +1005,19 @@ export class RuntimeAuthFailureLimiter {
     }
     if (entry.count < this.#maxFailures) return undefined;
     return Math.max(1, Math.ceil((entry.expiresAt - now) / 1_000));
+  }
+
+  /** Reserve before an asynchronous check. Only the owner of that attempt
+   * can refund it, once, without affecting a later window for the peer. */
+  reserveAttempt(key: string): () => void {
+    this.recordFailure(key);
+    const reserved = this.#entries.get(key);
+    let released = false;
+    return () => {
+      if (released || !reserved || this.#entries.get(key) !== reserved) return;
+      released = true;
+      if (--reserved.count === 0) this.#entries.delete(key);
+    };
   }
 
   recordFailure(key: string): void {

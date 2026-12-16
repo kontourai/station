@@ -61,6 +61,8 @@ interface RuntimeInitializationContext {
   getReviewedTariffConfiguration?: InitializeRuntimeDeps['getReviewedTariffConfiguration'];
   validateProjectTools?: InitializeRuntimeDeps['validateProjectTools'];
   resolveProjectToolServers?: InitializeRuntimeDeps['resolveProjectToolServers'];
+  pluginGatewaySource?: InitializeRuntimeDeps['pluginGatewaySource'];
+  resolvePluginGateways?: InitializeRuntimeDeps['resolvePluginGateways'];
   codexBoundToolsEnabled?: InitializeRuntimeDeps['codexBoundToolsEnabled'];
   codexToolFamiliesAdmitted?: InitializeRuntimeDeps['codexToolFamiliesAdmitted'];
   stationControlCallerRecords?: InitializeRuntimeDeps['stationControlCallerRecords'];
@@ -123,6 +125,9 @@ interface RuntimeInitializationContext {
   /** The `chat-host-images` Feature Preview selector (station-runtime binds it). */
   hostImagesPreview?: FeaturePreviewSelector;
   coordinatorSessionPreview?: FeaturePreviewSelector;
+  /** Station tools from chat (`chat-station-tools`). */
+  chatStationToolsPreview?: FeaturePreviewSelector;
+  stationAgentPromptPolicy?: InitializeRuntimeDeps['stationAgentPromptPolicy'];
   /** #5062/#5065: the Project brief and memory every new Session starts from. */
   projectSessionContext?: ProjectSessionContextSource;
   projectCoordinatorEffort?: (projectSlug: string) => string | undefined;
@@ -218,6 +223,8 @@ export function createRuntimeInitializationDeps(
     storageAdapter: context.storageAdapter,
     validateProjectTools: context.validateProjectTools,
     resolveProjectToolServers: context.resolveProjectToolServers,
+    pluginGatewaySource: context.pluginGatewaySource,
+    resolvePluginGateways: context.resolvePluginGateways,
     codexBoundToolsEnabled: context.codexBoundToolsEnabled,
     codexToolFamiliesAdmitted: context.codexToolFamiliesAdmitted,
     stationControlCallerRecords: context.stationControlCallerRecords,
@@ -230,6 +237,8 @@ export function createRuntimeInitializationDeps(
     orchestrationEventStore: context.orchestrationEventStore,
     hostImagesPreview: context.hostImagesPreview,
     coordinatorSessionPreview: context.coordinatorSessionPreview,
+    chatStationToolsPreview: context.chatStationToolsPreview,
+    stationAgentPromptPolicy: context.stationAgentPromptPolicy,
     projectSessionContext: context.projectSessionContext,
     projectCoordinatorEffort: context.projectCoordinatorEffort,
     openCodeNativeEnginePreview: context.openCodeNativeEnginePreview,

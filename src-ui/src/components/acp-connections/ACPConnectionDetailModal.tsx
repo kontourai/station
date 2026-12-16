@@ -214,12 +214,14 @@ export function ACPConnectionDetailModal({
           size={32}
         />
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={{ fontSize: '18px', fontWeight: 600 }}>{conn.name}</div>
+          <div style={{ fontSize: 'var(--st-lead)', fontWeight: 600 }}>
+            {conn.name}
+          </div>
         </div>
         <span
           className="acp-badge"
           style={{
-            fontSize: '12px',
+            fontSize: 'var(--st-meta)',
             padding: '4px 10px',
             background: `color-mix(in srgb, ${statusColor} 12%, transparent)`,
             color: statusColor,
@@ -277,25 +279,23 @@ export function ACPConnectionDetailModal({
               <div style={sectionLabel}>Command</div>
               <code
                 style={{
-                  fontSize: '13px',
+                  fontSize: 'var(--st-body)',
                   color: 'var(--text-primary)',
                   background: 'var(--bg-tertiary)',
                   padding: '8px 12px',
                   borderRadius: '6px',
                   display: 'block',
-                  fontFamily: 'monospace',
+                  fontFamily: 'var(--font-mono)',
                   overflowWrap: 'anywhere',
                 }}
               >
                 {conn.command}
               </code>
-              {(conn.argsConfigured || Boolean(conn.args?.length)) && (
-                <div>Arguments set</div>
-              )}
+              {conn.argsConfigured && <div>Arguments set</div>}
               {conn.cwd && (
                 <div
                   style={{
-                    fontSize: '12px',
+                    fontSize: 'var(--st-meta)',
                     color: 'var(--text-muted)',
                     marginTop: '4px',
                   }}
@@ -311,7 +311,7 @@ export function ACPConnectionDetailModal({
               </legend>
               <div
                 style={{
-                  fontSize: '12px',
+                  fontSize: 'var(--st-meta)',
                   color: 'var(--text-muted)',
                   marginBottom: '8px',
                 }}
@@ -326,7 +326,12 @@ export function ACPConnectionDetailModal({
                 </div>
               )}
               {stdioToolServers.length === 0 ? (
-                <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+                <div
+                  style={{
+                    fontSize: 'var(--st-body)',
+                    color: 'var(--text-muted)',
+                  }}
+                >
                   No stdio tool servers installed yet. Add one in Customize ›
                   Tools.
                 </div>
@@ -392,7 +397,7 @@ export function ACPConnectionDetailModal({
                     <div
                       key={agent.slug}
                       style={{
-                        fontSize: '13px',
+                        fontSize: 'var(--st-body)',
                         padding: '8px 10px',
                         borderRadius: '6px',
                         background: 'var(--bg-tertiary)',
@@ -413,7 +418,7 @@ export function ACPConnectionDetailModal({
                         <span
                           style={{
                             color: 'var(--text-muted)',
-                            fontFamily: 'monospace',
+                            fontFamily: 'var(--font-mono)',
                             fontSize: 'var(--k-text-sm)',
                             overflowWrap: 'anywhere',
                           }}
@@ -424,7 +429,7 @@ export function ACPConnectionDetailModal({
                       {agent.description && (
                         <div
                           style={{
-                            fontSize: '12px',
+                            fontSize: 'var(--st-meta)',
                             color: 'var(--text-muted)',
                             marginTop: '4px',
                           }}
@@ -452,7 +457,7 @@ export function ACPConnectionDetailModal({
                     <div
                       key={index}
                       style={{
-                        fontSize: '13px',
+                        fontSize: 'var(--st-body)',
                         padding: '6px 10px',
                         borderRadius: '6px',
                         background: 'var(--bg-tertiary)',
@@ -468,8 +473,8 @@ export function ACPConnectionDetailModal({
                       </span>
                       <span
                         style={{
-                          fontFamily: 'monospace',
-                          fontSize: '12px',
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: 'var(--st-meta)',
                           overflowWrap: 'anywhere',
                           textAlign: 'right',
                         }}
@@ -498,7 +503,7 @@ export function ACPConnectionDetailModal({
                     <div
                       key={command.name}
                       style={{
-                        fontSize: '13px',
+                        fontSize: 'var(--st-body)',
                         padding: '8px 10px',
                         borderRadius: '6px',
                         background: 'var(--bg-tertiary)',
@@ -512,7 +517,7 @@ export function ACPConnectionDetailModal({
                       {command.description && (
                         <div
                           style={{
-                            fontSize: '12px',
+                            fontSize: 'var(--st-meta)',
                             color: 'var(--text-muted)',
                             marginTop: '4px',
                           }}
@@ -533,7 +538,7 @@ export function ACPConnectionDetailModal({
                   style={{
                     fontSize: 'var(--k-text-sm)',
                     color: 'var(--text-muted)',
-                    fontFamily: 'monospace',
+                    fontFamily: 'var(--font-mono)',
                     overflowWrap: 'anywhere',
                     display: 'block',
                   }}

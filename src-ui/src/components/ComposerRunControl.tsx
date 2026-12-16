@@ -14,6 +14,7 @@ import { ComposerChoice } from './ComposerChoice';
 import {
   ComposerChoiceSummary,
   ComposerRunSetupClose,
+  ComposerRunSetupTrigger,
   ComposerTextarea,
 } from './ComposerChoiceSummary';
 import { AgentIcon, agentIconEngineId } from './icons/AgentIcon';
@@ -33,6 +34,8 @@ import './ComposerRunControl.css';
 /** One setup entry point for replies and every start surface. Picker owners stay mounted. */
 export function ComposerRunControl({
   label,
+  agentLabel,
+  modelLabel,
   effort,
   icon,
   engineId,
@@ -42,8 +45,11 @@ export function ComposerRunControl({
   description,
   closeHandle,
   textareaRef,
+  triggerRef,
 }: {
   label: string;
+  agentLabel?: string;
+  modelLabel?: string;
   /** The requested reasoning effort, shown after the model; absent when the engine default applies. */
   effort?: string;
   icon: ReactNode;
@@ -60,6 +66,7 @@ export function ComposerRunControl({
    */
   textareaRef?: RefObject<HTMLTextAreaElement | null>;
   closeHandle?: { current: (() => void) | null };
+  triggerRef?: RefObject<HTMLButtonElement | null>;
 }) {
   const agent =
     isValidElement<React.ComponentProps<typeof AgentIcon>>(icon) &&
@@ -79,8 +86,11 @@ export function ComposerRunControl({
       ? cloneElement(icon, { fallbackGlyph: true })
       : icon || <AgentGlyph />;
   const separator = label.lastIndexOf(' · ');
+  const displayedModel =
+    modelLabel ?? (separator < 0 ? undefined : label.slice(separator + 3));
+  const displayedAgent = modelLabel ? agentLabel : label.slice(0, separator);
   // Effort qualifies a Model, so it is shown only beside one.
-  const shownEffort = separator < 0 ? undefined : effort;
+  const shownEffort = displayedModel ? effort : undefined;
   const contentId = useId();
   const descriptionId = useId();
   const [open, setOpen] = useState(false);
@@ -92,7 +102,8 @@ export function ComposerRunControl({
       closeHandle.current = null;
     };
   }, [closeHandle, close]);
-  const trigger = useRef<HTMLButtonElement>(null);
+  const ownTrigger = useRef<HTMLButtonElement>(null);
+  const trigger = triggerRef ?? ownTrigger;
   const [summaries, setSummaries] = useState<
     Record<string, { label: string; safety?: string; changed?: boolean }>
   >({});
@@ -158,20 +169,20 @@ export function ComposerRunControl({
           className="composer-run-control"
           caption={null}
           value={
-            separator < 0 ? (
+            !displayedModel ? (
               label
             ) : (
               <span className="composer-run-control__label">
                 {/* The Agent's own mark names it; the scarce text goes to the
                     Model. The accessible name keeps the full label. */}
-                {!icon && (
+                {!icon && displayedAgent && (
                   <span className="composer-run-control__agent">
-                    {label.slice(0, separator)}
+                    {displayedAgent}
                     {' · '}
                   </span>
                 )}
                 <span className="composer-run-control__model">
-                  {label.slice(separator + 3)}
+                  {displayedModel}
                 </span>
                 {shownEffort && (
                   <span className="composer-run-control__effort">
@@ -237,7 +248,7 @@ export function ComposerRunControl({
         // A picker opened from a choice here replaces this panel rather than
         // stacking on it.
         yieldToChildPopover
-        ariaLabel="Agent & model"
+        ariaLabel="Run settings"
         onClose={() => setOpen(false)}
         anchorRef={trigger}
         returnFocusTarget={trigger.current}
@@ -245,16 +256,18 @@ export function ComposerRunControl({
         panelClassName="composer-popover-panel composer-run-panel"
       >
         <ResponsiveDialogHeader
-          title="Agent & model"
+          title="Run settings"
           closeLabel="Close settings"
           onClose={() => setOpen(false)}
         />
         <ComposerChoiceSummary.Provider value={publish}>
           <ComposerRunSetupClose.Provider value={close}>
             <div id={contentId} className="composer-run-panel__choices">
-              <ComposerTextarea.Provider value={textareaRef}>
-                {children}
-              </ComposerTextarea.Provider>
+              <ComposerRunSetupTrigger.Provider value={trigger}>
+                <ComposerTextarea.Provider value={textareaRef}>
+                  {children}
+                </ComposerTextarea.Provider>
+              </ComposerRunSetupTrigger.Provider>
             </div>
           </ComposerRunSetupClose.Provider>
         </ComposerChoiceSummary.Provider>

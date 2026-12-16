@@ -2408,6 +2408,94 @@ const sealIntent = {
   targetHomeRef: 'target-home',
 };
 
+it('fences Task memory and learning at source closure while other Tasks stay writable', async () => {
+  const path = databasePath();
+  const events = new EventStore(path);
+  const source = history(path);
+  const writer = {
+    projectId: scope.projectId,
+    taskId: scope.taskId,
+    taskCreatedAt: '2026-10-20T00:00:00.000Z',
+    author: { kind: 'person' as const, principalId: 'operator' },
+    beforeCommit: () => true,
+  };
+  const summary = { ...writer, text: 'First', baseRevision: 0 };
+  const candidate = {
+    ...writer,
+    kind: 'decision' as const,
+    key: 'design',
+    version: 1,
+    principalId: 'operator',
+  };
+  try {
+    const memory = events.taskMemoryStore();
+    expect(memory.updateSummary(summary).kind).toBe('updated');
+    expect(
+      memory.writeRecord({
+        ...writer,
+        write: { kind: 'decision', key: 'design', text: 'Keep history' },
+      }).kind,
+    ).toBe('recorded');
+    await source.open({ grant: grant('discover') });
+    expect(
+      (
+        await source.sealSource({
+          grant: grant('home-transfer'),
+          ...sealIntent,
+        })
+      ).kind,
+    ).toBe('sealed');
+    expect(
+      memory.updateSummary({ ...writer, text: 'Late', baseRevision: 1 }),
+    ).toEqual({ kind: 'stale' });
+    expect(
+      memory.writeRecord({
+        ...writer,
+        write: { kind: 'question', key: 'next', text: 'What now?' },
+      }),
+    ).toEqual({ kind: 'stale' });
+    expect(
+      memory.writeAutomationQuestion({
+        ...writer,
+        key: 'automation-step-1',
+        mark: { runId: 'a'.repeat(64), waitId: 'b'.repeat(32) },
+        write: { text: 'Continue?' },
+      }),
+    ).toEqual({ kind: 'stale' });
+    expect(memory.dismissLearningCandidate(candidate)).toEqual({
+      kind: 'stale',
+    });
+    expect(
+      memory.claimLearningPromotion({
+        ...candidate,
+        rootId: 'root',
+        adapterId: 'local',
+        storeRoot: 'knowledge',
+      }),
+    ).toEqual({ kind: 'stale' });
+    expect(memory.readSummary(writer)?.text).toBe('First');
+    expect(memory.listRecords(writer)).toHaveLength(1);
+    expect(memory.listLearningDismissals(writer)).toEqual([]);
+    expect(memory.listLearningPromotions(writer)).toEqual([]);
+    expect(
+      memory.updateSummary({ ...summary, taskId: 'another-task' }).kind,
+    ).toBe('updated');
+  } finally {
+    await source.close();
+    await events.close();
+  }
+  const restarted = new EventStore(path);
+  try {
+    expect(
+      restarted
+        .taskMemoryStore()
+        .updateSummary({ ...writer, baseRevision: 1, text: 'After restart' }),
+    ).toEqual({ kind: 'stale' });
+  } finally {
+    await restarted.close();
+  }
+});
+
 it('source seal fences already-running history and document workers and survives restart', async () => {
   const path = databasePath();
   const source = history(path);
@@ -3536,5 +3624,96 @@ it('writes member records as v5 and permanently fences older writers after reten
   } finally {
     db?.close();
     await room.close();
+  }
+});
+
+it('preserves trimmed proposal receipts and refuses a nonempty target or revoked import without partial rows', async () => {
+  const source = history();
+  const existing = history();
+  const target = history();
+  const authorized = {
+    grant: grant('home-transfer'),
+    ...sealIntent,
+    current: () => true,
+  };
+  const read = { grant: grant('history-read') };
+  try {
+    for (const room of [source, existing, target])
+      expect((await room.open({ grant: grant('discover') })).kind).toBe(
+        'opened',
+      );
+    const first = await source.append(message('original'));
+    expect(first.kind).toBe('committed');
+    for (let index = 0; index < TEST_RETENTION; index++)
+      expect((await source.append(message(`next-${index}`))).kind).toBe(
+        'committed',
+      );
+    const check = await target.transferReplica({
+      ...authorized,
+      replica: { action: 'check' },
+    });
+    if (check.kind !== 'ready') throw new Error('Expected an empty target');
+    expect(
+      await source.transferReplica({
+        ...authorized,
+        replica: { action: 'export', scopeDigest: '0'.repeat(64) },
+      }),
+    ).toEqual({ kind: 'conflict' });
+    expect(await source.readSourceSeal(read)).toEqual({ kind: 'unsealed' });
+    const archive = await source.transferReplica({
+      ...authorized,
+      replica: { action: 'export', scopeDigest: check.scopeDigest },
+    });
+    if (archive.kind !== 'exported')
+      throw new Error('Expected a sealed room archive');
+    const replica = { action: 'import' as const, packet: archive.packet };
+    expect((await existing.append(message('do not overwrite'))).kind).toBe(
+      'committed',
+    );
+    expect(await existing.transferReplica({ ...authorized, replica })).toEqual({
+      kind: 'conflict',
+    });
+    expect(await existing.read(read)).toMatchObject({
+      kind: 'available',
+      records: [{ body: { text: 'do not overwrite' } }],
+    });
+    expect(await existing.readSourceSeal(read)).toEqual({ kind: 'unsealed' });
+    let checks = 0;
+    expect(
+      await target.transferReplica({
+        ...authorized,
+        replica,
+        current: () => ++checks === 1,
+      }),
+    ).toEqual({ kind: 'denied' });
+    expect(checks).toBe(2);
+    expect(await target.readSourceSeal(read)).toEqual({ kind: 'unsealed' });
+    expect(await target.read(read)).toMatchObject({
+      kind: 'available',
+      records: [],
+    });
+    expect(
+      await target.transferReplica({
+        ...authorized,
+        operationId: 'other-operation',
+        replica,
+      }),
+    ).toEqual({ kind: 'conflict' });
+    expect(await target.transferReplica({ ...authorized, replica })).toEqual({
+      kind: 'imported',
+    });
+    expect(await target.transferReplica({ ...authorized, replica })).toEqual({
+      kind: 'imported',
+    });
+    expect(await target.readSourceSeal(read)).toEqual(
+      await source.readSourceSeal(read),
+    );
+    expect(await target.append(message('original'))).toMatchObject({
+      ...first,
+      kind: 'duplicate',
+    });
+    expect(await target.append(message('another'))).toEqual({ kind: 'denied' });
+  } finally {
+    await Promise.all([source.close(), existing.close(), target.close()]);
   }
 });

@@ -102,7 +102,7 @@ describe('KeyboardShortcutsSection', () => {
   test('captures, explains conflicts, cancels, and replaces atomically', () => {
     renderEditor();
     const alpha = screen.getByRole('button', {
-      name: 'Shortcut for Open Alpha',
+      name: /^Shortcut for Open Alpha — /,
     });
     fireEvent.click(alpha);
     fireEvent.keyDown(alpha, { key: 'w', ctrlKey: true });
@@ -170,7 +170,11 @@ describe('KeyboardShortcutsSection', () => {
 
     rerender(<Editor when="terminalFocused" />);
     fireEvent.click(within(alphaRow).getByRole('button', { name: 'Clear' }));
-    expect(within(alphaRow).getByText('Not set')).toBeTruthy();
+    expect(
+      within(alphaRow).getByRole('button', {
+        name: 'Shortcut for Open Alpha — Not set',
+      }),
+    ).toBeTruthy();
     fireEvent.keyDown(terminal, options);
     expect(alphaHandler).toHaveBeenCalledTimes(2);
     rerender(<Editor when="terminalFocused" available={false} />);
@@ -180,7 +184,7 @@ describe('KeyboardShortcutsSection', () => {
   test('Space takes standard keyboard events while preserving bare-key input ownership', () => {
     const firstEditor = renderEditor();
     const alpha = screen.getByRole('button', {
-      name: 'Shortcut for Open Alpha',
+      name: /^Shortcut for Open Alpha — /,
     });
     fireEvent.click(alpha);
     fireEvent.keyDown(alpha, { key: ' ', code: 'Space' });
@@ -193,7 +197,7 @@ describe('KeyboardShortcutsSection', () => {
     const binding = { key: ' ', code: 'Space' };
     fireEvent.keyDown(composer, binding);
     fireEvent.keyDown(
-      screen.getByRole('button', { name: 'Shortcut for Open Alpha' }),
+      screen.getByRole('button', { name: /^Shortcut for Open Alpha — / }),
       binding,
     );
     expect(alphaHandler).not.toHaveBeenCalled();
@@ -208,7 +212,7 @@ describe('KeyboardShortcutsSection', () => {
     fireEvent.click(within(alphaRow).getByRole('button', { name: 'Clear' }));
     expect(
       within(alphaRow).getByRole('button', {
-        name: 'Shortcut for Open Alpha',
+        name: /^Shortcut for Open Alpha — /,
       }).textContent,
     ).toBe('Not set');
 
@@ -217,7 +221,7 @@ describe('KeyboardShortcutsSection', () => {
     );
     expect(
       within(alphaRow).getByRole('button', {
-        name: 'Shortcut for Open Alpha',
+        name: /^Shortcut for Open Alpha — /,
       }).textContent,
     ).not.toBe('Not set');
   });
@@ -238,7 +242,7 @@ describe('KeyboardShortcutsSection', () => {
     ).toBeTruthy();
     expect(
       screen
-        .getByRole('button', { name: 'Shortcut for Open Alpha' })
+        .getByRole('button', { name: /^Shortcut for Open Alpha — / })
         .hasAttribute('disabled'),
     ).toBe(true);
     expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();

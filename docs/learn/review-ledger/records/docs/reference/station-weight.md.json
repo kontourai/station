@@ -26,7 +26,15 @@
 
     "scripts/__tests__/station-weight.end-to-end.process.test.ts",
 
-    "scripts/bench/station-weight-wakeups.mjs"
+    "scripts/bench/station-weight-wakeups.mjs",
+
+    ".github/workflows/nightly.yml",
+
+    ".github/workflows/station-weight.yml",
+
+    "scripts/bench/station-weight-report.mjs",
+
+    "scripts/__tests__/station-weight-report.test.ts"
   ],
 
   "checks": [

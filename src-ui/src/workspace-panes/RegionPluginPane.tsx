@@ -32,7 +32,7 @@ function Placeholder({
 }) {
   return (
     <div className="dock-slot__body">
-      <Empty variant="compact" label={label} description={description} />
+      <Empty variant="prominent" label={label} description={description} />
     </div>
   );
 }
@@ -153,7 +153,7 @@ function PluginOccurrence({
   if (catalog.isError && catalog.data === undefined)
     return (
       <Placeholder
-        label="Station could not load this Project’s panes"
+        label="Couldn't load this Project's panes"
         description="The plugin pane stays here and loads when Station answers again."
       />
     );

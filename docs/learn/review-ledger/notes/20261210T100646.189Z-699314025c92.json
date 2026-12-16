@@ -1,0 +1,7 @@
+{
+  "revision": "89bf2db56fa3f6ba40b49b3e39504d811808e5fe",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked that the Task worktree reason is a read projection after cleanup. It does not change Task dispatch or the composer workspace binding.","inputs":["docs/design/chat-composer.md","packages/contracts/src/task-graph.ts"]}
+  ]
+}

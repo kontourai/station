@@ -6,6 +6,7 @@ import {
 } from '../../hooks/useCoordinator';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { COORDINATOR_PRODUCT_NAME } from '../../lib/productNames';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { Button } from '../Button';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 
@@ -103,7 +104,7 @@ export function HomeCoordinatorCard() {
                 <li key={item.conversationId}>
                   <strong>
                     {item.status === 'waiting'
-                      ? 'Waiting on you'
+                      ? WORK_STATUS_WORDS.needsYou
                       : item.status === 'finished'
                         ? 'Just finished'
                         : 'In flight'}

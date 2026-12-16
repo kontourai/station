@@ -1,3 +1,4 @@
+import { isConnectionUsable } from '@kontourai/station-contracts/connection-usability';
 import { modelProviderDisplayLabel } from '../../utils/modelProviderDisplay';
 import type { ProviderConnection } from './types';
 
@@ -47,7 +48,7 @@ export function defaultConfig(type: string): Record<string, unknown> {
  * server refuses a save without one (`connection_address_required`).
  */
 export function hasConnectionAddress(config: Record<string, unknown>): boolean {
-  return typeof config.baseUrl === 'string' && config.baseUrl.trim().length > 0;
+  return isConnectionUsable({ type: 'openai-compat', config });
 }
 
 /**

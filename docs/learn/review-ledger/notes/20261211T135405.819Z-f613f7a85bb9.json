@@ -1,0 +1,23 @@
+{
+  "revision": "12cb0b61c92960cfa2ac326278fef4564beef139",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked Run settings in New Chat against the model button. Selecting the displayed model opens Agent & model; the accessible name still includes the Agent and reports an unreported model.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the desktop New Chat location row and the start model control. The compact setup guidance keeps the location row visible in the short desktop dock, with the setup actions available. Reply composer Model behavior is unaffected.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/chat-start/ChatStart.css","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the shared start owner and the New Chat/Project start captures. The change aligns the model button’s visible label and accessible name inside the opened Run settings panel, leaving the captured start and launch states intact.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the shared start owner and the New Chat/Project start captures. The change aligns the model button’s visible label and accessible name inside the opened Run settings panel, leaving the captured start and launch states intact.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Reviewed the shared start owner and the New Chat/Project start captures. The change aligns the model button’s visible label and accessible name inside the opened Run settings panel, leaving the captured start and launch states intact.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Reviewed the shared start owner and the New Chat/Project start captures. The change aligns the model button’s visible label and accessible name inside the opened Run settings panel, leaving the captured start and launch states intact.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Reviewed the shared start owner and the New Chat/Project start captures. The change aligns the model button’s visible label and accessible name inside the opened Run settings panel, leaving the captured start and launch states intact.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Reviewed the shared start owner and the New Chat/Project start captures. The change aligns the model button’s visible label and accessible name inside the opened Run settings panel, leaving the captured start and launch states intact.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the shared start owner and the New Chat/Project start captures. The change aligns the model button’s visible label and accessible name inside the opened Run settings panel, leaving the captured start and launch states intact.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]}
+  ]
+}

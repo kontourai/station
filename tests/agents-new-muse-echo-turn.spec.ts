@@ -3,9 +3,9 @@ import {
   type AgentConnectionRecord,
   createButton,
   deleteAgent,
+  openAgentCreationEngine,
   openChatWithAgent,
   readyAgentConnections,
-  startingPoint,
 } from './helpers/agents-journey';
 import {
   type AuthenticatedE2ERequest,
@@ -76,20 +76,9 @@ async function createMuseAgent(
   engine: AgentConnectionRecord,
 ): Promise<string> {
   await page.goto('/agents/new');
-  await startingPoint(page, 'cli').click();
-
-  // The CLI branch binds nothing until an engine is named, so Create refuses
-  // until the second radio list has an answer (DESIGN §4).
+  await openAgentCreationEngine(page, engine.id);
   const create = createButton(page);
-  await expect(create).toBeDisabled({ timeout: 20_000 });
-
-  const engineRadio = page.getByRole('radio', {
-    name: new RegExp(`^${engine.name}\\b`),
-  });
-  await expect(engineRadio).toBeVisible();
-  await engineRadio.check();
-
-  await page.locator('#ae-name').fill(name);
+  await page.getByLabel('Name', { exact: true }).fill(name);
   await expect(create).toBeEnabled({ timeout: 20_000 });
 
   await create.click();

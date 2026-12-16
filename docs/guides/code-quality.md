@@ -51,9 +51,10 @@ historical measurements, not deadlines or guarantees on the current host. The ho
 
 Repository-wide Veritas readiness and all typecheck lanes belong to hosted
 `fast-checks-statics`, via `FAST_STATIC_COMMANDS` in
-`scripts/run-ci-fast.mjs`. The `fast-checks` aggregate rejects any
-non-success statics result, and the required `Source verification policy`
-context reconciles that aggregate. Local pushes retain cheap lint/governance,
+`scripts/run-ci-fast.mjs`. On full runs, the `fast-checks` aggregate
+requires statics to succeed. When an unarmed push
+[defers heavy checks](testing.md#heavy-checks-when-armed), the aggregate
+records the deferral and `Source verification policy` stays pending. Local pushes retain cheap lint/governance,
 whitespace, test temp-dir, documentation-freshness and commit checks plus
 scoped transfer, static and SDK checks; the new-export check only warns.
 
@@ -145,72 +146,37 @@ On 2026-08-17 `main` sat red for hours on one unformatted parameter list, with
 two lanes independently applying the identical three-second fix because
 neither could merge without carrying it (#3141).
 
-**Why the UI bundle build left.** It used to run here too (#3033), which meant
-`build:ui` ran three times per change: at push, in `fast-checks`, and on the
-merge-queue candidate. With headroom ceilings
-([#1703](https://github.com/kontourai/station/issues/1703)) the CI
-enforcement is sufficient: `fast-checks-statics` builds the candidate and fails over
-the ceiling, and the merge queue does the same on latest `main` plus the
-change. A separate, non-required `ui-bundle-delta` job reports each
-same-repository pull request's entry-bundle delta against its merge base,
-in parallel with `fast-checks` and exiting zero once started, so growth
-stays attributed to the change that added it. It does not run in the merge
-queue, and under `STATION_PR_HEAVY_CHECKS=when-armed` it waits for arming.
+**Why the UI bundle build left.** Running `build:ui` at push duplicated
+the build in `fast-checks` and in the merge queue (#3033).
+The [cold Home check](development.md#cold-home-first-paint) measures the
+JavaScript requests and encoded bytes started before the composer paints on
+the composed queue candidate. The web build still enforces the entry CSS
+ceiling and reports normalized and raw gzip entry sizes. The 450,000-byte
+normalized JS reference stays visible in every ordinary build. [#6061](https://github.com/kontourai/station/issues/6061)
 
-### What the entry-bundle ceiling is for
+### Attribute entry bundle growth
 
-The entry bundle contributes to cold-load download, parse and execution cost.
-Actual waiting also depends on caches, connection speed, device and other work;
-bundle bytes alone are not a latency measurement. The ceiling makes growth
-visible while reuse and lazy loading are still practical choices.
+The [entry bundle delta report](../../scripts/ui-bundle-delta-report.mjs)
+runs on same-repository PRs alongside `fast-checks`. It scopes itself before
+installing, using UI sources, workspace dependencies and build inputs. It
+compares the fetched `main` tip with the PR merged into that tip, falling
+back to the event base if the tip is missing or unrelated. Each build has
+its own dependency install. The hosted job reports the normalized gzip
+delta and reuses both builds for the
+[cold Home probe](development.md#cold-home-first-paint). The aggregate blocks
+confirmed growth in pre-paint requests or bytes without owner approval.
+The gzip delta stays advisory. Measurement failures appear in the job log. With `STATION_PR_HEAVY_CHECKS=when-armed`, the report waits for arming.
 
-The ceiling makes that cost visible at the moment an addition is made, while
-reuse is still cheap to choose. When it reds, the question to ask first is not
-*may I raise this* but *what does a user get for these bytes* — and then the
-DRY questions, which are the ones that shrink the tree instead of relocating
-it:
+```bash
+STATION_UI_BUNDLE_DELTA_BASE=origin/main node scripts/ui-bundle-delta-report.mjs
+```
 
-- Does a primitive for this already ship? (See
-  [State primitives](../../src-ui/src/components/state/index.ts) and
-  [Shell skeletons](../design/shell-skeletons.md) — both exist because bespoke
-  duplicates accumulated.)
-- Does the first paint need this surface, or can it lazy-load?
-- Is there a dead sibling next to the live one to delete in the same change?
-
-Raising is legitimate and it is the **last** step, after those. Raise to the
-next round number (JS in steps of 10000, CSS 1000) that restores the headroom
-(8 KB JS, 2 KB CSS). The lane that crosses the ceiling pays for growth since
-the last raise, so say in the commit message what grew and what the bytes buy
-— the next reader can only tell a considered raise from a reflexive one by
-what you wrote down, and a reflexive one teaches every later lane that the
-number is paperwork. `scripts/ui-bundle-budget.mjs` prints the same three
-steps when it fails.
-
-The ceilings are round numbers with headroom, not the tree's exact size
-([#1703](https://github.com/kontourai/station/issues/1703)). The merge queue
-builds latest `main` plus each queued pull request, so an exact ceiling failed
-whichever entry built next on bytes a sibling had just merged. Headroom does
-not hide growth: every build prints the measurement against the ceiling.
-
-The delta report (`scripts/ui-bundle-delta-report.mjs`) scopes itself before
-installing anything, so a pull request that touches no UI build input ends
-in seconds. It measures only when the change touches something the UI build
-reads: `src-ui/`, `src-shared/`,
-the `packages/{sdk,connect,contracts}/src/` sources the Vite aliases resolve,
-`vite.config.ts`, either manifest (a dependency bump moves the bundle without
-touching a source file), `patches/`, or the budget script and its ceiling.
-It builds both trees in observe mode, so an over-ceiling tree still yields a
-number. When it cannot measure, it says so and why in a notice rather than
-skipping silently. To measure your share locally, run
-`STATION_UI_BUNDLE_DELTA_BASE=origin/main node scripts/ui-bundle-delta-report.mjs`
-in your worktree: it installs and builds your branch there and the merge base
-in a temporary worktree with its own `node_modules`, both in observe mode. Locally the
-branch side is your working tree as it stands, uncommitted edits included.
-
-A conflict on `scripts/ui-bundle-budget.json` is resolved by hand: keep the
-higher of each field. There is deliberately no escape hatch for the ceiling
-itself; a bypass would reproduce the unowned-raise loop #3033 exists to close.
-Diagnose and fix the failing gate; do not bypass the pre-push hooks.
+Locally the report compares the current working tree, including uncommitted
+edits, with its merge base. The report builds both trees in CSS observe mode so it can print the
+measured delta when CSS exceeds the ceiling. When CSS grows, check whether
+the first paint needs those styles and reuse existing styles where possible.
+If the CSS ceiling needs more room, raise it in 1,000-byte steps to restore
+2 KB of headroom and explain the growth in the commit.
 
 ### Composition freshness belongs to the merge queue
 
@@ -380,7 +346,7 @@ bound to the plan and source revision. Local `ci:fast` still runs its whole
 bounded lane; `STATION_CI_FAST_SCOPE=statics` is the hosted split's explicit
 scope, not a substitute for local affected-test evidence.
 
-Documentation checks run on every fast-checks path. The fixed checks include
+Documentation checks run with the static checks on every full run. The fixed checks include
 CLI parity, source references, links, public-content hygiene, generated issue
 lifecycle content and contract examples. Veritas readiness also selects the
 full `docs:truth:gate` as required evidence, including recorded review

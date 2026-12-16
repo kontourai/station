@@ -1,0 +1,17 @@
+{
+  "revision": "6bbb87fc49706251813acc58795f557632a632d0",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Traced the reachability operation through the host panel and pairing routes. Serving the address prepares a connection path. The shared invitation helper then uses request-time approval from both the new address and Use another address. The operator enters the six digits shown on the device.","inputs":["docs/guides/connections.md","packages/connect/src/__tests__/DevicePairingPanel.test.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the Connect a device, QR, and typed-code claims against the panel and request client. New tailnet offers, manual offers, and replacement offers use the same request-time decision. The requester must still negotiate matching-number capability and display the returned number.","inputs":["docs/reference/connect.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the three host reachability endpoints and the pairing offer policy. The UI sends on-request, while the CLI can explicitly request on-create. The ordinary public code request, decision, and exchange routes continue to own the matching-number result and refusals.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked that publishing and removing a tailnet listener remain host operations and do not select an offer approval policy. The UI creates a normal request-time offer. The existing decision boundary requires the requester number, and a mismatch ends the pending request.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the order of operations in the Connect a device host panel. Creating a code prepares the invitation, and the host types the six digits after the phone requests access. This applies after publishing on the tailnet and for the manual route.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the 141-topic Station docs bundle from the merged canonical documents and checked it with docs:mcp:check. The compiled material keeps the tailnet reachability and matching-number instructions.","inputs":["docs/reference/station-docs.md"]}
+  ]
+}

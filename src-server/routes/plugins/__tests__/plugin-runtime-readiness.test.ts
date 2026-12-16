@@ -643,3 +643,34 @@ test('a grant revoked while an asynchronous content check yields cannot survive 
   }
   expect((await reading).granted).not.toContain('plugin.server');
 });
+
+test('#5462: the inventory row says what the installed app is, as Discover does', async () => {
+  const f = await fixture();
+  await f.ready();
+  const app = new Hono();
+  registerPluginInstallRoutes(app, {
+    projectVisiblePlugins: () => (installed) => installed,
+    pluginsDir: f.plugins,
+    projectHomeDir: f.home,
+    agentsDir: join(f.home, 'agents'),
+    packageMcpJournal: f.journal,
+    logger,
+  });
+  const response = (await (await app.request('/')).json()) as {
+    plugins: Array<{ name: string; app?: unknown; capabilities?: unknown }>;
+  };
+  const row = response.plugins.find(
+    (plugin) => plugin.name === f.manifest.name,
+  );
+  // The fixture's one pane needs a project, so it opens there, as a view.
+  expect(row?.app).toEqual(
+    expect.objectContaining({
+      kind: 'app',
+      panes: ['Review'],
+      opensAs: ['project-view'],
+      inProcessScreen: false,
+    }),
+  );
+  // It declares no capabilities, so the row claims none.
+  expect(row).not.toHaveProperty('capabilities');
+});

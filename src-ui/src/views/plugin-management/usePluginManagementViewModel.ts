@@ -24,6 +24,7 @@ import {
   usePluginUpdateCheckQuery,
   usePluginUpdateMutation,
   useReloadPluginsMutation,
+  useRemovePluginPaneAppsMutation,
   useRevokePluginPermissionMutation,
   waitForAgentHealth,
 } from '@kontourai/station-sdk';
@@ -42,6 +43,8 @@ import {
 } from '../../core/permission-vocabulary';
 import { useUrlSelection } from '../../hooks/useUrlSelection';
 import { installMatchesProposal } from '../../utils/pluginProposal';
+import { type AppPlacement, usePlaceInstalledApp } from './appPlacement';
+import { appsKeptMessage } from './RemovePluginModal';
 import {
   installedDependencyPermissions,
   isRejectedPlugin,
@@ -204,6 +207,7 @@ export function usePluginManagementViewModel() {
   const installMutation = usePluginInstallMutation();
   const createProjectMutation = useCreateProjectMutation();
   const addLayoutFromPluginMutation = useAddProjectLayoutFromPluginMutation();
+  const placeInstalledApp = usePlaceInstalledApp();
   const reloadPluginsMutation = useReloadPluginsMutation();
   const revokePermissionMutation = useRevokePluginPermissionMutation();
   // archive#3815: the permission being withdrawn, so its own row shows the
@@ -225,6 +229,7 @@ export function usePluginManagementViewModel() {
   } | null>(null);
   const updateMutation = usePluginUpdateMutation();
   const removeMutation = usePluginRemoveMutation();
+  const removeAppsMutation = useRemovePluginPaneAppsMutation();
   const toggleProviderMutation = usePluginProviderToggleMutation();
 
   const { data: providerDetails, isLoading: loadingProviderDetails } =
@@ -394,7 +399,13 @@ export function usePluginManagementViewModel() {
   async function install(
     skipList?: string[],
     dataPolicy: 'preserve' | 'retain-and-reset' = 'preserve',
-    options?: { installAgainWhileInactive?: boolean },
+    options?: {
+      installAgainWhileInactive?: boolean;
+      /** #5995: the engine each contributed Agent runs on. */
+      agentEngines?: Record<string, string | null>;
+      /** #5462: where the review said to put the app; absent if it did not ask. */
+      placement?: AppPlacement;
+    },
   ) {
     const source = installSource.trim();
     if (!source) return;
@@ -471,6 +482,7 @@ export function usePluginManagementViewModel() {
           label: 'Install again anyway',
           invoke: () => {
             void install(skipList, dataPolicy, {
+              ...options,
               installAgainWhileInactive: true,
             });
           },
@@ -516,6 +528,9 @@ export function usePluginManagementViewModel() {
         ...(proposalId ? { proposalId } : {}),
         skip: skipList || Array.from(previewSkips),
         dataPolicy,
+        ...(options?.agentEngines
+          ? { agentEngines: options.agentEngines }
+          : {}),
         expectedInstallation: basis.installationRevision,
         consent: {
           registryTrustRevision: basis.registryTrustRevision,
@@ -597,6 +612,23 @@ export function usePluginManagementViewModel() {
           const pluginName =
             installedPlugin.displayName || installedPlugin.name;
           const pending = data.permissions?.pendingConsent;
+          // #5462: the app is installed whatever is answered about its
+          // trusted permissions, so where the review said it goes still
+          // holds. A failed placement is reported after `prefix`.
+          const placement = reinstalling ? undefined : options?.placement;
+          const placeAsReviewed = async (prefix?: string) => {
+            if (!placement) return;
+            const failures = await placeInstalledApp(
+              installedPlugin.name,
+              pluginName,
+              placement,
+            );
+            if (failures.length > 0)
+              setMessage({
+                type: 'error',
+                text: [prefix, ...failures].filter(Boolean).join(' '),
+              });
+          };
 
           if (pending?.length) {
             const approved = await requestConsent(
@@ -605,14 +637,13 @@ export function usePluginManagementViewModel() {
               pending,
             );
             if (!approved) {
-              setMessage({
-                type: 'error',
-                text: consentFailureMessage(pluginName, pending),
-              });
+              const declined = consentFailureMessage(pluginName, pending);
+              setMessage({ type: 'error', text: declined });
               await reloadPluginsMutation.mutateAsync().catch((error) => {
                 console.warn('Plugin reload failed', error);
               });
               await reloadClientPluginRegistry();
+              await placeAsReviewed(declined);
               return;
             }
           }
@@ -638,15 +669,14 @@ export function usePluginManagementViewModel() {
               dependencyPending,
             );
             if (!approved) {
-              setMessage({
-                type: 'error',
-                text: consentFailureMessage(
-                  `Dependency ${dependency.id}`,
-                  dependencyPending,
-                ),
-              });
+              const declined = consentFailureMessage(
+                `Dependency ${dependency.id}`,
+                dependencyPending,
+              );
+              setMessage({ type: 'error', text: declined });
               await reloadPluginsMutation.mutateAsync().catch(() => {});
               await reloadClientPluginRegistry();
+              await placeAsReviewed(declined);
               return;
             }
           }
@@ -682,7 +712,9 @@ export function usePluginManagementViewModel() {
               : `${pluginName} is ready.`,
           });
 
-          if (data.layout?.slug && !reinstalling) {
+          if (placement) {
+            await placeAsReviewed();
+          } else if (data.layout?.slug && !reinstalling) {
             setQuickProjectName(pluginName);
             setSelectedProjects(new Set());
             setLayoutAssignment({
@@ -823,7 +855,8 @@ export function usePluginManagementViewModel() {
     setActiveProposal(null);
   }
 
-  function remove(name: string) {
+  /** `appSlugs`: the apps the remove question said go with the plugin. */
+  function remove(name: string, appSlugs: readonly string[] = []) {
     setRemoveConfirm(null);
     const proposalId =
       activeProposal?.kind === 'remove' && activeProposal.pluginName === name
@@ -859,6 +892,14 @@ export function usePluginManagementViewModel() {
           );
         } else setMessage(removed);
         deselectPlugin();
+        if (appSlugs.length > 0)
+          removeAppsMutation.mutate(
+            { plugin: name, slugs: [...appSlugs] },
+            {
+              onError: () =>
+                setMessage({ type: 'error', text: appsKeptMessage(name) }),
+            },
+          );
         await reloadClientPluginRegistry();
       },
       onError: (error) => setMessage({ type: 'error', text: error.message }),

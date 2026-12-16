@@ -1,0 +1,11 @@
+{
+  "revision": "97fb5ff0d4fa2fabffd842d837d9095f3548a9a6",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the citing module, host-distribution, and plugin contracts against the mounted ChatDock test. It still opens Details and Changes and clears stale actions when a new chat route fails. The counted Changes tab now has an exact accessible-name assertion.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the citing module, host-distribution, and plugin contracts against the mounted ChatDock test. It still opens Details and Changes and clears stale actions when a new chat route fails. The counted Changes tab now has an exact accessible-name assertion.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the citing module, host-distribution, and plugin contracts against the mounted ChatDock test. It still opens Details and Changes and clears stale actions when a new chat route fails. The counted Changes tab now has an exact accessible-name assertion.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]}
+  ]
+}

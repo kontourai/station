@@ -1,0 +1,49 @@
+{
+  "revision": "33eaf78b43547ba75a09914f3a47142d2522c842",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Compared the upstream stepped-automation paragraph with ConversationLineage and its automation runtime caller. A mismatched expected inbox Session refuses before continuation. Same-Session admission refuses a child before reservation, retirement, or start. Updated links point to the implementation and automation steps design.","inputs":["docs/architecture/modules/orchestration.md","src-server/runtime/automation-actions-runtime.ts","src-server/services/orchestration/conversation-lineage.ts","src-server/services/orchestration/conversation-same-session.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Compared the upstream stepped-automation paragraph with the engine and automation runtime, including the durable wait and operator answer that admits the next step. Traced the mutation proof through the operation routes and runtime composition. Updated links point to the design and proof owner.","inputs":["docs/architecture/modules/background-services.md","src-server/routes/operations/automation-operator-proof.ts","src-server/routes/operations/automations.ts","src-server/runtime/automation-actions-runtime.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/automation/stepped-engine.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the split index after merging the upstream automation documentation. The same-Session and scheduler sections still resolve through the existing index and now carry both upstream paragraphs in their subsystem files.","inputs":["docs/architecture/module-map.md"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Verified the loader still supplies the index and all linked subsystem sources to ownership reporting. Unlinked subsystem files now cause the shared loader to fail before reporting ownership.","inputs":["docs/guides/code-hygiene.md","package.json#/scripts","scripts/lib/hygiene/checks.mjs"]},
+
+    {"path":"docs/guides/documentation-review-ledger.md","note":"Checked the impact reader resolves subsystem sources against its selected checkout and keeps the documented review and reverse-dependency routes.","inputs":["docs/guides/documentation-review-ledger.md","scripts/documentation-impact.mjs"]},
+
+    {"path":"docs/guides/documentation.md","note":"Checked the requirement to link new subsystem maps from the canonical index. The shared loader checks the on-disk inventory, and the generator and impact reader use the same paths.","inputs":["docs/guides/documentation.md","scripts/documentation-impact.mjs"]},
+
+    {"path":"docs/learn/README.md","note":"Checked that the directory inventory validates map links while the Learning Atlas still loads published text through its tracked source snapshot.","inputs":["docs/learn/README.md","scripts/build-learning-guide.mjs","scripts/documentation-impact.mjs"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked that the added pre-push scopes still dispatch the existing plugin validation and identity gates for their current input paths.","inputs":["docs/reference/agent-plugins.md","scripts/check-prepush-static-gates.mjs"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated and validated all 140 topics. Verified that both moved automation paragraphs appear under the existing module topic IDs and that the portable input inventory covers the index and subsystem sources.","inputs":["docs/reference/station-docs.md","scripts/generate-station-docs.mjs"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Checked the verification scripts after wiring the existing architecture ratchet and provider protocol command into the CI policy gate. The documented npm command names, hook installation, receipt paths and dependency routines retain their interfaces.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Checked the verification scripts after wiring the existing architecture ratchet and provider protocol command into the CI policy gate. The documented npm command names, hook installation, receipt paths and dependency routines retain their interfaces.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the verification scripts after wiring the existing architecture ratchet and provider protocol command into the CI policy gate. The documented npm command names, hook installation, receipt paths and dependency routines retain their interfaces.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the verification scripts after wiring the existing architecture ratchet and provider protocol command into the CI policy gate. The documented npm command names, hook installation, receipt paths and dependency routines retain their interfaces.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the verification scripts after wiring the existing architecture ratchet and provider protocol command into the CI policy gate. The documented npm command names, hook installation, receipt paths and dependency routines retain their interfaces.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"Checked the verification scripts after wiring the existing architecture ratchet and provider protocol command into the CI policy gate. The documented npm command names, hook installation, receipt paths and dependency routines retain their interfaces.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the verification scripts after wiring the existing architecture ratchet and provider protocol command into the CI policy gate. The documented npm command names, hook installation, receipt paths and dependency routines retain their interfaces.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Checked the verification scripts after wiring the existing architecture ratchet and provider protocol command into the CI policy gate. The documented npm command names, hook installation, receipt paths and dependency routines retain their interfaces.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Checked the verification scripts after wiring the existing architecture ratchet and provider protocol command into the CI policy gate. The documented npm command names, hook installation, receipt paths and dependency routines retain their interfaces.","inputs":["package.json#/scripts"]},
+
+    {"path":".veritas/README.md","note":"Checked the fixture and catalog cases after the loader change. The build cases still run the real Learning Atlas loader beside tracked files, and the standalone topic fixtures provide explicit module inputs to the MCP compiler.","inputs":["scripts/__tests__/docs-index-reachability.test.ts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the fixture and catalog cases after the loader change. The build cases still run the real Learning Atlas loader beside tracked files, and the standalone topic fixtures provide explicit module inputs to the MCP compiler.","inputs":["scripts/__tests__/docs-index-reachability.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the fixture and catalog cases after the loader change. The build cases still run the real Learning Atlas loader beside tracked files, and the standalone topic fixtures provide explicit module inputs to the MCP compiler.","inputs":["scripts/__tests__/docs-index-reachability.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the fixture and catalog cases after the loader change. The build cases still run the real Learning Atlas loader beside tracked files, and the standalone topic fixtures provide explicit module inputs to the MCP compiler.","inputs":["scripts/__tests__/docs-index-reachability.test.ts"]}
+  ]
+}

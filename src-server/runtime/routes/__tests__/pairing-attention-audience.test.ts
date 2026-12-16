@@ -64,6 +64,7 @@ async function harness(kind: 'device' | 'delegation' = 'device') {
       pending.requestId,
       { kind: 'presented-credential' },
       person ? { principalId: person.id } : undefined,
+      { matchNumber: pending.matchNumber, mayDeny: true },
     );
     const granted = pairing.exchange({
       offerId: offer.offerId,

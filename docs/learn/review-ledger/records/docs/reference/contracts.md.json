@@ -34,6 +34,8 @@
 
     "packages/contracts/src/conversation-pull-request-links.ts",
 
+    "packages/contracts/src/linked-pull-request-search.ts",
+
     "packages/contracts/src/deployment-authentication.ts",
 
     "packages/contracts/src/enriched-agent.ts",
@@ -418,7 +420,45 @@
 
     "packages/contracts/src/project-room-coordinator.ts",
 
-    "packages/contracts/src/delegation-group.ts"
+    "packages/contracts/src/delegation-group.ts",
+
+    "packages/contracts/src/automation.ts",
+
+    "src-server/services/automation/automation-intent.ts",
+
+    "src-server/services/automation/__tests__/automation-intent.test.ts",
+
+    "packages/contracts/src/setup-bundle.ts",
+
+    "packages/contracts/src/__tests__/setup-bundle.test.ts",
+
+    "packages/contracts/src/work-item-provider.ts",
+
+    "src-server/services/pull-requests/github-pull-request-provider.ts",
+
+    "src-server/services/pull-requests/pull-request-identity-read.ts",
+
+    "src-server/services/projects/task-close-out.ts",
+
+    "src-server/services/projects/__tests__/task-close-out.test.ts",
+
+    "packages/contracts/src/pull-request-watch.ts",
+
+    "packages/contracts/src/pull-request-feedback.ts",
+
+    "src-server/services/pull-requests/github-feedback-observation.ts",
+
+    "src-server/services/pull-requests/github-check-details.ts",
+
+    "src-server/services/pull-requests/gitlab-pull-request-provider.ts",
+
+    "packages/contracts/src/work-follow-up.ts",
+
+    "packages/contracts/src/__tests__/work-follow-up.test.ts",
+
+    "src-server/services/projects/work-map.ts",
+
+    "packages/contracts/src/installation-analytics.ts"
   ],
 
   "checks": [

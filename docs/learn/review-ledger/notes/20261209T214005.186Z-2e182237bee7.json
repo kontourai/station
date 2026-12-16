@@ -1,0 +1,7 @@
+{
+  "revision": "21c481459fbad2391034c1fd4481278a6e68c48b",
+
+  "notes": [
+    {"path":"packages/contracts/AGENTS.md","note":"The contract additions are additive and carry a changeset; the instructions about the contracts reference and changesets still hold.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

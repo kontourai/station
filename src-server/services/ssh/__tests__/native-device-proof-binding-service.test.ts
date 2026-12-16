@@ -61,7 +61,10 @@ function pairForBindings(service: DevicePairingService) {
     deviceName: 'Native shell',
     clientInstanceId: CLIENT_INSTANCE_ID,
   });
-  service.confirmRequest(request.requestId, OPERATOR_APPROVAL);
+  service.confirmRequest(request.requestId, OPERATOR_APPROVAL, undefined, {
+    matchNumber: request.matchNumber,
+    mayDeny: true,
+  });
   const { device } = service.exchange({
     offerId: offer.offerId,
     proof: offer.challenge,

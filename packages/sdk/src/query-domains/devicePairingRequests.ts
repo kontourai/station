@@ -1,4 +1,7 @@
-import type { PairedDevice } from '@kontourai/station-contracts/environment-security';
+import {
+  MATCH_NUMBER_PATTERN,
+  type PairedDevice,
+} from '@kontourai/station-contracts/environment-security';
 import { useCallback, useMemo, useRef } from 'react';
 import {
   authenticatedFetch,
@@ -40,6 +43,76 @@ export async function fetchPairedDevices(
     throw new Error('Paired devices response is missing its device list');
   }
   return body.devices;
+}
+
+/** Where an allowed address came from: only `added` ones can be removed. */
+export type AllowedAddressKind = 'own' | 'startup' | 'added';
+
+export interface AllowedAddress {
+  origin: string;
+  kind: AllowedAddressKind;
+  /** When an `added` address was added, in epoch milliseconds. */
+  addedAt?: number;
+}
+
+export interface AllowedAddresses {
+  addresses: AllowedAddress[];
+  /** The most addresses a Station keeps in its own list. */
+  limit: number;
+  /** Whether the reader may add or remove addresses. */
+  viewerCanChange: boolean;
+}
+
+/** Read the web addresses this Station accepts requests from. */
+export async function fetchAllowedAddresses(
+  apiBase?: string,
+  options?: ClientRequestOptions,
+): Promise<AllowedAddresses> {
+  const resolvedApiBase = await resolveApiBase(apiBase);
+  const response = await getJson(
+    `${resolvedApiBase}/api/pairing/allowed-addresses`,
+    options,
+  );
+  if (!response.ok) {
+    throw new StationHttpError(
+      response.status,
+      `Allowed addresses request failed (HTTP ${response.status})`,
+    );
+  }
+  const body = (await response.json()) as Partial<AllowedAddresses>;
+  if (!Array.isArray(body.addresses)) {
+    throw new Error('Allowed addresses response is missing its list');
+  }
+  return {
+    addresses: body.addresses,
+    limit: typeof body.limit === 'number' ? body.limit : body.addresses.length,
+    viewerCanChange: body.viewerCanChange === true,
+  };
+}
+
+/**
+ * The Station's allowed addresses, from `GET /api/pairing/allowed-addresses`.
+ * A Station that does not have the list, or refuses this reader, is a query
+ * error, never an empty list.
+ */
+export function useAllowedAddressesQuery(
+  apiBase?: string,
+  config?: QueryConfig<AllowedAddresses>,
+) {
+  return useApiQuery(
+    ['allowed-addresses', apiBase ?? 'default'],
+    (signal) => fetchAllowedAddresses(apiBase, { signal }),
+    {
+      staleTime: 15_000,
+      retry: false,
+      refetchIntervalForError: (error) =>
+        error instanceof StationHttpError &&
+        [401, 403, 404].includes(error.status)
+          ? false
+          : undefined,
+      ...config,
+    },
+  );
 }
 
 export const pairedDeviceQueries = {
@@ -168,23 +241,40 @@ async function pairingActionError(
  * promotion, or the documented attested-local floor for off-box requests)
  * decides at the HTTP boundary. This client function grants nothing.
  */
+type ConfirmDevicePairingRequestInput = {
+  requestId: string;
+  scope?: string;
+} & (
+  | { matchNumber: string; stage?: never }
+  | { stage: true; matchNumber?: never }
+);
+
 export async function confirmDevicePairingRequest(
-  requestId: string,
+  input: ConfirmDevicePairingRequestInput,
   apiBase?: string,
-  /** What the approver keeps of the requested scope; omitted keeps all. */
-  scope?: string,
 ): Promise<void> {
+  const { requestId, scope, matchNumber, stage } = input;
+  if (
+    stage === true
+      ? matchNumber !== undefined
+      : typeof matchNumber !== 'string' ||
+        !MATCH_NUMBER_PATTERN.test(matchNumber)
+  )
+    throw new DevicePairingRequestActionError(
+      400,
+      matchNumber === undefined
+        ? 'match_number_required'
+        : 'match_number_invalid',
+    );
   const resolvedApiBase = await resolveApiBase(apiBase);
   const response = await authenticatedFetch(
     `${resolvedApiBase}/api/pairing/requests/${encodeURIComponent(requestId)}/confirm`,
-    scope === undefined
-      ? { method: 'POST', credentials: 'include' }
-      : {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ scope }),
-        },
+    {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(stage === true ? { scope } : { scope, matchNumber }),
+    },
   );
   if (response.status === 202) {
     const body: unknown = await response.json();
@@ -234,10 +324,8 @@ export async function denyDevicePairingRequest(
  */
 export function useConfirmDevicePairingRequestMutation(apiBase?: string) {
   return useApiMutation(
-    (input: string | { requestId: string; scope?: string }) =>
-      typeof input === 'string'
-        ? confirmDevicePairingRequest(input, apiBase)
-        : confirmDevicePairingRequest(input.requestId, apiBase, input.scope),
+    (input: ConfirmDevicePairingRequestInput) =>
+      confirmDevicePairingRequest(input, apiBase),
     { invalidateKeys: [['attention'], ['notifications']] },
   );
 }

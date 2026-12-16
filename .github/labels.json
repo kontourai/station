@@ -72,9 +72,19 @@
       "description": "Strategic container; order executable child issues separately"
     },
     {
+      "name": "first-paint-approved",
+      "color": "0E8A16",
+      "description": "Owner-approved increase in cold Home first-paint JavaScript"
+    },
+    {
       "name": "github_actions",
       "color": "000000",
       "description": "Pull requests that update GitHub Actions code"
+    },
+    {
+      "name": "go",
+      "color": "16e2e2",
+      "description": "Pull requests that update go code"
     },
     {
       "name": "good first issue",
@@ -145,6 +155,11 @@
       "name": "stage:stable",
       "color": "0E8A16",
       "description": "Available through the stable delivery stage"
+    },
+    {
+      "name": "ui-refresh",
+      "color": "5319E7",
+      "description": "UI refresh v1 and follow-ups"
     },
     {
       "name": "wontfix",

@@ -1,0 +1,7 @@
+{
+  "revision": "ff8e635cda34d37c195c07af383a51a27ce8913e",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Traced the registry entry to the sidebar projection, the Chats deep link parser, and App preview hydration. Updated the navigation contract to identify App as the owner of preview-gated rendering. The focused route cases cover preview admission and pending preview settings. Live watch-mode capture is separate.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/app-shell/destination-registry.ts","src-ui/src/App.tsx","src-ui/src/app-shell/routing.ts"]}
+  ]
+}

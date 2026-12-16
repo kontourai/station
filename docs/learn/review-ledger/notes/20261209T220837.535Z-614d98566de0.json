@@ -1,0 +1,7 @@
+{
+  "revision": "fe3e74781607b189a25893711281d51c7cfe41b8",
+
+  "notes": [
+    {"path":"docs/architecture/modules/background-services.md","note":"The deliveries route computes next poll times from configuration; the poll scheduler's tick and ownership are unchanged.","inputs":["docs/architecture/modules/background-services.md","src-server/routes/operations/automations.ts"]}
+  ]
+}

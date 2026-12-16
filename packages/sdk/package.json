@@ -77,6 +77,8 @@
     "./quote-source": "./src/client/quote-source.ts",
     "./pull-request-review": "./src/client/pull-request-review.ts",
     "./conversation-pull-request-links": "./src/client/conversation-pull-request-links.ts",
+    "./project-worktrees": "./src/client/project-worktrees.ts",
+    "./worktree-settlement": "./src/client/worktree-settlement.ts",
     "./pull-request-feedback": "./src/client/pull-request-feedback.ts",
     "./pull-request-watch": "./src/client/pull-request-watch.ts",
     "./input-reply": "./src/client/input-reply.ts",
@@ -95,6 +97,7 @@
     "./engine-sign-in": "./src/engine-sign-in.ts",
     "./action-control": "./src/components/ActionControl.tsx",
     "./action-control.css": "./src/components/ActionControl.css",
+    "./choice-tile.css": "./src/components/ChoiceTile.css",
     "./client/project-working-configuration": "./src/client/project-working-configuration.ts",
     "./client/learning-review": "./src/client/learning-review.ts",
     "./learning-review-query": "./src/query-domains/learningReview.ts"
@@ -132,7 +135,7 @@
   "dependencies": {
     "@kontourai/console-core": "^0.4.0",
     "@kontourai/flow": "6.0.0",
-    "@kontourai/flow-agents": "11.2.1",
+    "@kontourai/flow-agents": "11.3.0",
     "@kontourai/station-contracts": "^0.15.0",
     "@kontourai/station-shared": "^0.15.0",
     "@kontourai/surface": "^6.3.0",

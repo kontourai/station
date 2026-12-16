@@ -133,6 +133,53 @@ test('launcher wires its settlement controller and rejects partial control EOF',
 });
 
 describe('Windows owned guard build', () => {
+  test('the compiler bound is a liveness bound: it rises with the published scale and stays finite', () => {
+    const root = makeTempDir('station-guard-build-scale-');
+    const seen: number[] = [];
+    const attempt = () => {
+      try {
+        buildWindowsOwnedGuard({
+          source: join(root, 'missing-source.cs'),
+          tempDirectory: root,
+          spawnProcess: (
+            _file: string,
+            _args: string[],
+            options: { timeout?: number },
+          ) => {
+            seen.push(options.timeout ?? Number.NaN);
+            return {
+              pid: 1,
+              status: null,
+              signal: 'SIGTERM',
+              error: Object.assign(new Error('stalled'), { code: 'ETIMEDOUT' }),
+              stdout: '',
+            };
+          },
+        });
+      } catch (error) {
+        return error;
+      }
+      return undefined;
+    };
+    const saved = process.env.STATION_LIVENESS_SCALE;
+    try {
+      delete process.env.STATION_LIVENESS_SCALE;
+      attempt();
+      // A saturated host (the pre-push publishes x4 under CPU pressure).
+      process.env.STATION_LIVENESS_SCALE = '4';
+      const scaled = attempt();
+      expect(seen).toEqual([10_000, 40_000]);
+      // The diagnostic names the bound that was actually applied.
+      expect(
+        String((scaled as AggregateError | Error)?.message ?? scaled),
+      ).toMatch(
+        /compiler timed out after 40000ms|Windows Job guard compilation failed/,
+      );
+    } finally {
+      if (saved === undefined) delete process.env.STATION_LIVENESS_SCALE;
+      else process.env.STATION_LIVENESS_SCALE = saved;
+    }
+  });
   test('preserves compiler timeout details when private output cleanup also fails', () => {
     const root = makeTempDir('station-guard-build-test-');
     const compilerFailure = Object.assign(new Error('compiler stalled'), {

@@ -84,7 +84,7 @@
 }
 
 .workspace-pane-availability-list__preview-glyph {
-  font-size: 1.5rem;
+  font-size: var(--st-title);
   font-weight: 600;
   line-height: 1;
 }
@@ -93,7 +93,7 @@
    accent tile — same footprint as the text glyph above, stroked in the tile's
    accent via currentColor. */
 .workspace-pane-availability-list__preview-icon {
-  font-size: 1.75rem;
+  font-size: var(--st-hero);
 }
 
 .workspace-pane-availability-list__body {
@@ -111,7 +111,7 @@
 }
 
 .workspace-pane-availability-list__name {
-  font-size: 0.9rem;
+  font-size: var(--st-prose);
   font-weight: 500;
   color: var(--text-primary, #e0e0e0);
 }
@@ -135,7 +135,7 @@
 }
 
 .workspace-pane-availability-list__state {
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   font-weight: 500;
   letter-spacing: 0.02em;
   color: var(--text-muted, #999);
@@ -183,7 +183,7 @@
 
 .workspace-pane-availability-list__summary {
   display: block;
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   line-height: 1.45;
   color: var(--text-muted, #999);
 }
@@ -198,7 +198,7 @@
 .workspace-pane-availability-list__open,
 .workspace-pane-availability-list__remedy {
   font-family: inherit;
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   padding: 4px 12px;
   border-radius: 6px;
   cursor: pointer;
@@ -227,7 +227,7 @@
   margin-top: 4px;
   padding-top: 8px;
   border-top: 1px solid var(--border-primary, #333);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   line-height: 1.45;
   color: var(--text-secondary, #9aa0a6);
 }

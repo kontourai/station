@@ -20,6 +20,7 @@ import { projectReviewLayoutHref } from '@kontourai/station-contracts/layout';
 import {
   type Notification,
   notificationSessionHref,
+  publishedNotificationApprovalDecisions,
 } from '@kontourai/station-contracts/notification';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { pluginProposalHref } from '@kontourai/station-contracts/plugin';
@@ -358,7 +359,11 @@ export class AttentionProjectionService {
         kind: 'device' | 'delegation';
         scope: string;
         requireAccountBinding?: boolean;
-      }) => { approve: boolean; deny: boolean };
+      }) => {
+        approve: boolean;
+        deny: boolean;
+        numberEntry?: 'here' | 'passkey-page';
+      };
       /**
        * #2323 S5 review M6: whether the caller is the Station operator.
        * Plugin lifecycle proposals are addressed to the operator alone;
@@ -465,13 +470,11 @@ export class AttentionProjectionService {
     const lifecycleCandidates = sessions.filter(
       (session) => !suppressedSessions.has(session.threadId),
     );
-    const lifecycle = (
-      await Promise.all(
-        lifecycleCandidates.map((session) =>
-          this.projectLifecycle(session, readAuthority, viewer),
-        ),
-      )
-    ).filter((item): item is AttentionItem => item !== null);
+    const lifecycle = await Promise.all(
+      lifecycleCandidates.map((session) =>
+        this.projectLifecycle(session, readAuthority, viewer),
+      ),
+    );
 
     const pairingItems = this.projectDevicePairingItems(
       readAuthority,
@@ -496,7 +499,7 @@ export class AttentionProjectionService {
 
     const undecorated = [
       ...approvals,
-      ...lifecycle,
+      ...foldSupersededFailures(lifecycle, sessionsById),
       ...gateItems,
       ...proposedChangeItems,
       ...pluginProposalItems,
@@ -1025,6 +1028,12 @@ export class AttentionProjectionService {
             ...(typeof peerRequest.callerCanRespond === 'boolean'
               ? { callerCanRespond: peerRequest.callerCanRespond }
               : {}),
+            ...(peerRequest.allowedDecisions
+              ? { allowedDecisions: peerRequest.allowedDecisions }
+              : {}),
+            ...(peerRequest.approvalOnceUnavailable === true
+              ? { approvalOnceUnavailable: true as const }
+              : {}),
           }
         : undefined;
     const viewerCanRespond =
@@ -1159,6 +1168,7 @@ export class AttentionProjectionService {
         notificationSource: notification.source,
       },
       actions: notification.actions ?? [],
+      allowedDecisions: publishedNotificationApprovalDecisions(notification),
       ...(requestReference ? { requestReference } : {}),
     };
   }
@@ -1423,7 +1433,11 @@ export class AttentionProjectionService {
       kind: 'device' | 'delegation';
       scope: string;
       requireAccountBinding?: boolean;
-    }) => { approve: boolean; deny: boolean },
+    }) => {
+      approve: boolean;
+      deny: boolean;
+      numberEntry?: 'here' | 'passkey-page';
+    },
   ): DevicePairingAttentionItem[] {
     if (isHostedSessionReadAuthority(authority)) return [];
     const pairing = this.resolvePairingRequests?.();
@@ -1470,7 +1484,7 @@ export class AttentionProjectionService {
             kind: 'device-pairing' as const,
             title: request.requireAccountBinding
               ? 'A browser is asking for access'
-              : 'A device is asking to pair',
+              : 'A device is asking to connect',
             body: request.requireAccountBinding
               ? 'A browser is waiting for approval on this Station.'
               : decidable
@@ -1504,6 +1518,11 @@ export class AttentionProjectionService {
             // instead of dead buttons.
             viewerCanDecide: decidable,
             viewerCanApprove: decision.approve,
+            ...(decision.approve &&
+            'numberEntry' in decision &&
+            decision.numberEntry
+              ? { numberEntry: decision.numberEntry }
+              : {}),
             viewerCanDeny: decision.deny,
             openHref: `/notifications?pairing=${encodeURIComponent(request.requestId)}`,
             source: {
@@ -1705,6 +1724,9 @@ function peerOpenRequestForPresentation(
     requestId: request.id,
     requestType: request.type,
     title: request.title ?? '',
+    ...(request.allowedDecisions
+      ? { allowedDecisions: request.allowedDecisions }
+      : {}),
   };
 }
 
@@ -1861,7 +1883,49 @@ export function buildSessionFailedItem(
     source: { threadId: session.threadId },
     engine: session.provider,
     ...(agent ? { agent } : {}),
+    ...(session.blockedReason && session.terminalFailure
+      ? { failure: session.terminalFailure }
+      : {}),
   };
+}
+
+/**
+ * Only a readable current Session can supersede a failure. If it recovered,
+ * the old failure leaves attention. If it failed too, its row also represents
+ * the earlier threads' stored notifications. Keep the current id and version
+ * for acknowledgement and snooze.
+ */
+function foldSupersededFailures(
+  items: readonly (AttentionItem | null)[],
+  sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
+): AttentionItem[] {
+  const earlier = new Map<string, string[]>();
+  const visible: AttentionItem[] = [];
+  for (const item of items) {
+    if (!item) continue;
+    if (item.kind === 'session-failed') {
+      const { threadId } = item.source;
+      const current = sessionsById.get(threadId)?.currentSessionId;
+      if (current && current !== threadId && sessionsById.has(current)) {
+        const previous = earlier.get(current) ?? [];
+        previous.push(threadId);
+        earlier.set(current, previous);
+        continue;
+      }
+    }
+    visible.push(item);
+  }
+  return visible.map((item) => {
+    if (item.kind !== 'session-failed') return item;
+    const ids = earlier.get(item.source.threadId);
+    return ids
+      ? {
+          ...item,
+          earlierFailureCount: ids.length,
+          earlierFailureThreadIds: ids,
+        }
+      : item;
+  });
 }
 
 /**

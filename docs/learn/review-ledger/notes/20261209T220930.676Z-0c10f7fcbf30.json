@@ -1,0 +1,7 @@
+{
+  "revision": "fe3e74781607b189a25893711281d51c7cfe41b8",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Poll spacing still follows the source interval with a 15 minute floor for credential-free item streams; no settings wording changes.","inputs":["docs/user/settings.md","src-server/services/automation/github-poll.ts"]}
+  ]
+}

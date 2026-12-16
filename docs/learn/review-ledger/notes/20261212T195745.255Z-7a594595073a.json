@@ -1,0 +1,7 @@
+{
+  "revision": "fac19fa648de67aa348da91eb06337cedfaaf963",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Reviewed confirmation roles, dialog lifecycle, cancellation and button actions. The explicit focus return prop delegates to Dialog; the lazy prompt error uses the shared actions and message. Existing consumers keep their default focus capture.","inputs":["src-ui/src/components/modals/ConfirmModal.tsx"]}
+  ]
+}

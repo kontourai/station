@@ -1,25 +1,53 @@
 import type { LayoutReadView } from './layout.js';
 
+export const PERSONAL_BOARD_SURFACE = {
+  version: 1,
+  sectionKinds: {
+    tasks: 'tasks',
+    attention: 'attention',
+    recentWork: 'recent-work',
+    projects: 'projects',
+    note: 'note',
+    links: 'links',
+  },
+  widths: ['half', 'full'],
+  maxSections: 24,
+  itemsPerSection: { min: 1, max: 30 },
+  maxLinksPerSection: 30,
+  link: {
+    maxLength: 2048,
+    protocols: ['https:', 'http:'],
+    stationPath: {
+      prefix: '/',
+      forbiddenPrefix: '//',
+      forbiddenCharacter: '\\',
+      maxForbiddenAsciiCode: 32,
+    },
+  },
+} as const;
+
+const kinds = PERSONAL_BOARD_SURFACE.sectionKinds;
+
 export type PersonalBoardSection = {
   id: string;
   title: string;
-  width: 'half' | 'full';
+  width: (typeof PERSONAL_BOARD_SURFACE.widths)[number];
 } & (
   | {
-      kind: 'tasks';
+      kind: typeof kinds.tasks;
       projectSlug?: string;
       includeCompleted?: boolean;
       limit: number;
     }
-  | { kind: 'attention'; projectSlug?: string; limit: number }
-  | { kind: 'recent-work'; projectSlug?: string; limit: number }
-  | { kind: 'projects'; limit: number }
-  | { kind: 'note'; body: string }
-  | { kind: 'links'; links: { label: string; href: string }[] }
+  | { kind: typeof kinds.attention; projectSlug?: string; limit: number }
+  | { kind: typeof kinds.recentWork; projectSlug?: string; limit: number }
+  | { kind: typeof kinds.projects; limit: number }
+  | { kind: typeof kinds.note; body: string }
+  | { kind: typeof kinds.links; links: { label: string; href: string }[] }
 );
 
 export interface PersonalBoardDefinition {
-  version: 1;
+  version: typeof PERSONAL_BOARD_SURFACE.version;
   name: string;
   description: string;
   sections: PersonalBoardSection[];
@@ -31,6 +59,22 @@ export interface PersonalBoardDocument {
   revision: string;
   definition: PersonalBoardDefinition | null;
   proposal: PersonalBoardDefinition | null;
+  /** Present on a read that requested surface inspection. */
+  inspection?: PersonalBoardInspection;
+}
+
+export interface PersonalBoardValidationIssue {
+  path: (string | number)[];
+  message: string;
+}
+
+export interface PersonalBoardInspection {
+  surface: typeof PERSONAL_BOARD_SURFACE;
+  revisionStatus: 'not-requested' | 'current' | 'stale';
+  issues: {
+    definition: PersonalBoardValidationIssue[];
+    proposal: PersonalBoardValidationIssue[];
+  };
 }
 
 export interface PersonalBoardProposalInput {

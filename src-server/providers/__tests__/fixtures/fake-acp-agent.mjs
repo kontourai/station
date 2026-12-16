@@ -40,7 +40,8 @@
 //   exitOnConfigOptions  config ids whose session/set_config_option ends
 //                        the process unanswered
 //   --prompt-steps <path>  a JSON step list replacing the default turn. Extra
-//                        step kinds: `client-request` {method, params},
+//                        wait-file {prefix} releases turn N at prefix + N.
+//                        Other step kinds: `client-request` {method, params},
 //                        `user-message-id` (a Kiro `user_message_id_assigned`
 //                        session_info_update, ids `msg-1`, `msg-2`, ...),
 //                        `wait-ms` {ms}, `session-update` {update} (one
@@ -62,7 +63,13 @@
 //   --authenticate-stderr <text> write text to stderr while authenticating
 //   --authenticate-delay-ms <ms> take that long to authenticate
 //   --authenticate-fail          refuse authenticate with an internal error
-import { appendFileSync, readFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  readFileSync,
+  unwatchFile,
+  watchFile,
+} from 'node:fs';
 import { Readable, Writable } from 'node:stream';
 import * as acp from '@agentclientprotocol/sdk/unstable';
 
@@ -139,6 +146,7 @@ const state = {
   sessions: 0,
   toolCalls: 0,
   userMessages: 0,
+  prompts: 0,
   modes: new Map(),
   config: new Map(),
 };
@@ -184,7 +192,25 @@ async function clientRequest(client, phase, request, sessionId) {
   }
 }
 
-async function runStep(step, sessionId, client) {
+function waitForReleaseFile(path) {
+  return new Promise((resolve, reject) => {
+    const deadline = setTimeout(() => {
+      unwatchFile(path, check);
+      reject(new Error(`Queue fixture did not release ${path}`));
+    }, 90_000);
+    function check() {
+      if (!existsSync(path)) return;
+      clearTimeout(deadline);
+      unwatchFile(path, check);
+      resolve();
+    }
+    // Directory notifications can miss marker creation on macOS.
+    watchFile(path, { interval: 50 }, check);
+    check();
+  });
+}
+
+async function runStep(step, sessionId, client, promptNumber) {
   const update = (payload) =>
     client.notify(acp.methods.client.session.update, {
       sessionId,
@@ -215,6 +241,8 @@ async function runStep(step, sessionId, client) {
           },
         },
       });
+    case 'wait-file':
+      return waitForReleaseFile(`${step.prefix}${promptNumber}`);
     case 'wait-ms':
       return new Promise((resolve) => setTimeout(resolve, step.ms));
     case 'session-update':
@@ -416,7 +444,11 @@ const app = acp
     };
   })
   .onRequest('session/prompt', async ({ params, client }) => {
-    record({ method: 'session/prompt', prompt: params.prompt });
+    record({
+      method: 'session/prompt',
+      prompt: params.prompt,
+      sessionId: params.sessionId,
+    });
     if (fail === 'auth-required-on-prompt') throw authRequired();
     if (fail === 'internal-error-on-prompt')
       throw acp.RequestError.internalError(
@@ -429,8 +461,9 @@ const app = acp
       return new Promise(() => {});
     }
 
+    const promptNumber = ++state.prompts;
     for (const step of promptSteps ?? defaultSteps())
-      await runStep(step, params.sessionId, client);
+      await runStep(step, params.sessionId, client, promptNumber);
     return { stopReason: 'end_turn', ...(profile.promptResponse ?? {}) };
   })
   .onRequest('*', async ({ method, params }) => {

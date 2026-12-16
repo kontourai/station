@@ -4,7 +4,7 @@ import {
   describeFlowRunFreshness,
   isFlowRunUngated,
 } from '../../utils/flowRunFreshness';
-import './flow-events.css';
+import { StatusChip } from '../StatusChip';
 
 interface FlowGatedChipProps {
   binding: FlowRunBinding;
@@ -18,13 +18,13 @@ interface FlowGatedChipProps {
  */
 function chipState(binding: FlowRunBinding): {
   label: string;
-  modifier: string;
+  tone: 'neutral' | 'active';
   detail: string;
 } {
   if (!binding.freshness) {
     return {
       label: 'Flow-attached, evaluation unknown',
-      modifier: ' flow-gated-chip--unknown',
+      tone: 'neutral',
       detail: 'evaluation state not reported',
     };
   }
@@ -32,14 +32,14 @@ function chipState(binding: FlowRunBinding): {
   return isFlowRunUngated(binding)
     ? {
         label: 'Flow-attached, ungated',
-        modifier: ' flow-gated-chip--ungated',
+        tone: 'neutral',
         detail: freshness,
       }
-    : { label: 'Flow-gated', modifier: '', detail: freshness };
+    : { label: 'Flow-gated', tone: 'active', detail: freshness };
 }
 
 export function FlowGatedChip({ binding }: FlowGatedChipProps) {
-  const { label, modifier, detail } = chipState(binding);
+  const { label, tone, detail } = chipState(binding);
   const title = [
     `${flowRunDisplayIdentity(binding.definitionId, binding.runId)}${binding.resumed ? ', resumed' : ''}`,
     detail,
@@ -47,8 +47,8 @@ export function FlowGatedChip({ binding }: FlowGatedChipProps) {
     .filter(Boolean)
     .join(' — ');
   return (
-    <span className={`flow-gated-chip${modifier}`} title={title}>
-      {label}
+    <span title={title}>
+      <StatusChip tone={tone}>{label}</StatusChip>
     </span>
   );
 }

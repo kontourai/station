@@ -1,3 +1,5 @@
+import type { McpAppPreviewReference } from '@kontourai/station-contracts/board';
+import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import { parseMcpToolRef } from '@kontourai/station-contracts/layout';
 import { runtimeEventContentForDisplay } from '@kontourai/station-contracts/runtime-event-content';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
@@ -10,15 +12,11 @@ import {
   hasHiddenCharacters,
   revealHiddenCharacters,
 } from '@kontourai/station-shared/display-reveal';
-import { approvalDecisionBody } from '@kontourai/station-shared/input-request';
+import { publishedApprovalDecisionBody } from '@kontourai/station-shared/input-request';
 import {
-  SESSION_ALL_GRANT_LABEL,
-  STATION_BROWSER_SERVER_GRANT_LABEL,
   type ToolRequestRuleGrant,
   type ToolRequestServerGrant,
   type ToolRequestSessionGrant,
-  toolRequestGrantLabel,
-  toolRequestSessionGrant,
 } from '@kontourai/station-shared/tool-request-preview';
 import {
   memo,
@@ -53,6 +51,7 @@ import {
 } from '../icons/Glyph';
 import { StationMarkGlyph } from '../icons/StationMarkGlyph';
 import { LazyBoundary } from '../LazyBoundary';
+import { StatusChip } from '../StatusChip';
 import { ErrorState, SkeletonBlock } from '../state';
 import { useApprovalSheet } from './ApprovalSheetContext';
 import { OutgoingSessionMessage } from './agent-message/OutgoingSessionMessage';
@@ -88,7 +87,9 @@ import {
   classifyToolCall,
   isToolCallActive,
   isToolCallAwaitingApproval,
+  TOOL_CALL_OUTCOME_WORDS,
   type ToolCallKind,
+  toolCallOutcomes,
   toolCallPhase,
 } from './tool-call-labels';
 import type { ToolCallLike } from './tool-call-runs';
@@ -136,6 +137,7 @@ export interface ToolCallData {
   /** A Claude Code Artifact publish's page; see `claude-artifact-link.ts`. */
   claudeArtifact?: unknown;
   appearanceProposal?: unknown;
+  mcpAppPreview?: McpAppPreviewReference;
   state?: string;
   progressMessage?: string;
   /** When the call started (ISO), for a running row's elapsed time. */
@@ -154,6 +156,8 @@ export interface ToolCallData {
   approvalToolName?: string;
   /** #2915/#2916: what a session answer grants; see `MessagePart`. */
   approvalSessionGrant?: ToolRequestSessionGrant;
+  approvalOnceUnavailable?: true;
+  allowedDecisions?: AllowedApprovalDecision[];
   approvalServerGrant?: ToolRequestServerGrant;
   approvalRuleGrant?: ToolRequestRuleGrant;
   approvalAllGrant?: true;
@@ -343,18 +347,13 @@ function ToolCallRow({
     server,
   });
   const sessionTitle = useStationSessionTitle();
-  const denied =
-    approvalStatus === 'user-denied' || approvalStatus === 'policy-denied';
   const phase = toolCallPhase(toolCall);
   // The one "executing now" rule (`isToolCallActive`): verb, highlight and
   // live progress line all follow it.
   const running = isToolCallActive(toolCall);
-  // Every other unresolved outcome already carries a badge below (Cancelled,
-  // User denied, Blocked by Station; a plain failure is its own `failed`
-  // phase with a Failed badge). This is the one that does not: dispatched,
-  // and no completion event ever arrived.
-  const unresolvedWithoutOutcome =
-    phase === 'unresolved' && !failed && !cancelled && !denied && !unresolved;
+  // The flags beside the label (Failed, Cancelled, No result recorded, User
+  // denied, Blocked by Station) come from `toolCallOutcomes`: one derivation.
+  const outcomes = toolCallOutcomes({ ...toolCall, outputTruncated });
   const label = useMemo(
     () => callLabel(kind, toolName, args, phase, { server, sessionTitle }),
     [kind, toolName, args, phase, server, sessionTitle],
@@ -398,52 +397,15 @@ function ToolCallRow({
         {isolateRightToLeft(label, 0)}
       </span>
       {purpose && <span className="tool-call__purpose">Why: {purpose}</span>}
-      {failed &&
-        approvalStatus !== 'policy-denied' &&
-        approvalStatus !== 'user-denied' && (
-          <span className="tool-call__status-badge tool-call__status-badge--error">
-            Failed
-          </span>
-        )}
-      {cancelled && !failed && (
-        <span className="tool-call__status-badge">Cancelled</span>
-      )}
-      {unresolved && !failed && !cancelled && (
-        // station#1558: distinct from "No result recorded" below, which is
-        // inferred from a start with no terminal event at all. This one is
-        // REPORTED: the engine session ended with the call open, so the
-        // absence is a fact Station observed rather than one it noticed.
-        <span className="tool-call__status-badge">No result was reported</span>
-      )}
-      {approvalStatus === 'user-denied' && (
-        <span className="tool-call__status-badge tool-call__status-badge--error">
-          User denied
-        </span>
-      )}
-      {approvalStatus === 'policy-denied' && (
-        // archive#3117: worded for the AUTHORITY that refused the call, not
-        // the verdict — `deny` (pre-tool-policy.ts) stamps this same
-        // marker on all eight `ToolDenialReason` values, and two of them (a
-        // stale-generation race, a fail-closed evaluator crash) are not a
-        // deliberate policy verdict. "Blocked by Station" is true for every
-        // one of the eight; "Policy denied" was not.
-        <span className="tool-call__status-badge tool-call__status-badge--warning">
-          Blocked by Station
-        </span>
-      )}
-      {unresolvedWithoutOutcome && (
-        // A call the transcript saw START and never saw end — a turn
-        // interrupted by a disconnect leaves `state: 'call'` in the durable
-        // events. Without this the row would read as a proposal that was
-        // never acted on, which is a different (and equally untrue) claim
-        // from the one the past tense used to make.
-        <span className="tool-call__status-badge">No result recorded</span>
-      )}
-      {outputTruncated && (
-        <span className="tool-call__status-badge tool-call__status-badge--warning">
-          Output truncated
-        </span>
-      )}
+      {outcomes.map((outcome) => (
+        <StatusChip
+          key={outcome.word}
+          tone={outcome.tone}
+          className="tool-call__flag"
+        >
+          {outcome.word}
+        </StatusChip>
+      ))}
       {running && !awaitingApproval ? (
         // The same elapsed time a batch's running rows show.
         <ToolCallElapsed startedAt={toolCall.startedAt} />
@@ -461,13 +423,6 @@ function ToolCallRow({
     </>
   );
 
-  // What a session grant would be for: the tool name the REQUEST reported
-  // (projected as `approvalToolName`), never the row's `toolName`, which for a
-  // nameless ACP or Codex call is display text — a whole command line. A
-  // registry-route part carries no request binding and names its own tool.
-  const grantToolName = toolCall.approvalThreadId
-    ? toolCall.approvalToolName
-    : toolCall.toolName;
   // The header approval pill brings the user here: an answerable
   // card names the request it answers.
   const answerable = awaitingApproval && Boolean(onApprove);
@@ -548,6 +503,7 @@ function ToolCallRow({
             toolCallId: id,
             args,
             result: toolCall.output ?? toolCall.result,
+            source: toolCall.mcpAppPreview,
           }}
         />
       )}
@@ -561,31 +517,12 @@ function ToolCallRow({
               requestEventId: toolCall.approvalEventId,
             }}
             onApprove={onApprove}
+            toolCall={toolCall}
             contentGate={contentGate}
-            grantToolName={grantToolName}
-            serverGrant={
-              contentGate.serverGrant ?? toolCall.approvalServerGrant ?? 'none'
-            }
-            ruleGrant={
-              contentGate.ruleGrant === undefined
-                ? toolCall.approvalRuleGrant
-                : (contentGate.ruleGrant ?? undefined)
-            }
-            allGrant={
-              contentGate.allGrant ?? toolCall.approvalAllGrant === true
-            }
-            sessionGrant={
-              // Grants derive from the resolved request once it is loaded.
-              // A registry-route part (no request binding) is judged by its
-              // tool name alone. An orchestration request without the
-              // projected grant offers none: the adapter judges it from
-              // fields the name does not carry, so the name could offer a
-              // grant the adapter refuses.
-              contentGate.sessionGrant ??
-              toolCall.approvalSessionGrant ??
-              (toolCall.approvalThreadId
-                ? 'none'
-                : toolRequestSessionGrant({ toolName: grantToolName }))
+            allowedDecisions={
+              contentGate.status === 'ready'
+                ? contentGate.allowedDecisions
+                : toolCall.allowedDecisions
             }
             summary={label}
             details={
@@ -634,23 +571,12 @@ type ApprovalPhase =
  */
 function gatedDecisionBody(
   gate: ApprovalContentGate | undefined,
-  grantLabel: string | undefined,
-  serverGrant: ToolRequestServerGrant,
-  ruleGrant: ToolRequestRuleGrant | undefined,
-  allGrant: boolean,
+  allowedDecisions: AllowedApprovalDecision[] | undefined,
 ) {
-  const body = approvalDecisionBody(
-    grantLabel,
-    serverGrant === 'server' ? STATION_BROWSER_SERVER_GRANT_LABEL : undefined,
-    ruleGrant?.label,
-    allGrant ? SESSION_ALL_GRANT_LABEL : undefined,
+  return publishedApprovalDecisionBody(
+    allowedDecisions,
+    !gate || gate.allowable,
   );
-  return !gate || gate.allowable
-    ? body
-    : {
-        ...body,
-        options: body.options.filter((option) => option.effect === 'deny'),
-      };
 }
 
 /** Loading and failure of an approval's out-of-line content. */
@@ -671,7 +597,7 @@ function ApprovalContentStatus({ gate }: { gate?: ApprovalContentGate }) {
   return (
     <ErrorState
       variant="compact"
-      title="The full request could not be loaded"
+      title="Couldn't load the full request"
       description="It cannot be allowed until it has loaded. You can still deny it."
       action={<Button onClick={gate.retry}>Retry</Button>}
     />
@@ -908,34 +834,22 @@ interface ToolApprovalControlProps {
   onApprove: ToolApprovalHandler;
   /** Allow is offered only once `contentGate.allowable` (see useApprovalContent). */
   contentGate?: ApprovalContentGate;
-  serverGrant: ToolRequestServerGrant;
-  /** The command-prefix choice, where the request offers one. */
-  ruleGrant?: ToolRequestRuleGrant;
-  /** Whether the request offers the session-wide grant. */
-  allGrant?: boolean;
+  allowedDecisions?: AllowedApprovalDecision[];
   reference?: ApprovalAnswerReference;
   onCheck?: () => Promise<'pending' | 'already-settled'>;
-  /** The request's reported tool name — never the row's display name. */
-  grantToolName?: string;
-  sessionGrant: ToolRequestSessionGrant;
 }
 
-/**
- * #3331: a desktop answers in the row; a phone answers in the shared request
- * sheet, with the row itself as the persistent card. Only an awaiting row
- * mounts this, so the viewport subscription is per open request, not per
- * transcript row — and a request that settles unmounts it, closing any open
- * sheet with it.
- */
 function ToolApprovalControls({
   summary,
   details,
   request,
+  toolCall,
   ...props
 }: ToolApprovalControlProps & {
   summary: ReactNode;
   details: ReactNode;
   request: { requestId: string; threadId?: string; requestEventId?: string };
+  toolCall: ToolCallData;
 }) {
   const isMobile = useIsMobile();
   const approvalSheet = useApprovalSheet();
@@ -951,6 +865,12 @@ function ToolApprovalControls({
         }
       : undefined;
   const check = approvalSheet ? () => approvalSheet.check(request) : undefined;
+  if (!props.allowedDecisions && props.contentGate?.status === 'not-needed')
+    return request.threadId ? (
+      <a href={`/?chat=${encodeURIComponent(request.threadId)}&dock=open`}>
+        Open
+      </a>
+    ) : null;
   if (approvalSheet?.insideSheet)
     return (
       <ToolApprovalSheet
@@ -963,6 +883,36 @@ function ToolApprovalControls({
         grouped
       />
     );
+  const review = approvalSheet?.review;
+  if (
+    review &&
+    request.requestEventId &&
+    !review.requiresIndividualApproval(toolCall)
+  ) {
+    const first = review.first;
+    if (
+      first?.requestId !== request.requestId ||
+      first.threadId !== request.threadId ||
+      first.requestEventId !== request.requestEventId
+    )
+      return null;
+    return (
+      <div className="approval-review-card">
+        {review.approvalCount > 1 && (
+          <Button
+            size="sm"
+            variant="ghost"
+            tone="link"
+            aria-haspopup="dialog"
+            onClick={() => approvalSheet.show(request)}
+          >
+            {`1 of ${review.approvalCount} · Review all`}
+          </Button>
+        )}
+        <ToolApprovalButtons {...props} reference={reference} onCheck={check} />
+      </div>
+    );
+  }
   return isMobile ? (
     <ToolApprovalSheet
       {...props}
@@ -978,15 +928,11 @@ function ToolApprovalControls({
 }
 
 function ToolApprovalSheet({
-  serverGrant,
-  ruleGrant,
-  allGrant = false,
+  allowedDecisions,
   contentGate,
   reference,
   onApprove,
   onCheck,
-  grantToolName,
-  sessionGrant,
   summary,
   details,
   openGrouped,
@@ -1011,7 +957,6 @@ function ToolApprovalSheet({
   // Accepted but not yet settled reads as in progress, not as a frozen
   // sheet: the row stays until the durable `request.resolved` removes it.
   const inFlight = phase === 'sending' || phase === 'sent';
-  const grantLabel = toolRequestGrantLabel(grantToolName, sessionGrant);
   const status = (
     <ApprovalDecisionStatus
       phase={phase}
@@ -1023,13 +968,7 @@ function ToolApprovalSheet({
   );
   const actions = (
     <DecisionActionRow
-      body={gatedDecisionBody(
-        contentGate,
-        grantLabel,
-        serverGrant,
-        ruleGrant,
-        allGrant,
-      )}
+      body={gatedDecisionBody(contentGate, allowedDecisions)}
       busy={busy}
       inFlight={inFlight}
       chosen={chosen}
@@ -1072,15 +1011,11 @@ function ToolApprovalSheet({
 }
 
 function ToolApprovalButtons({
+  allowedDecisions,
   reference,
   onCheck,
   onApprove,
   contentGate,
-  grantToolName,
-  serverGrant,
-  ruleGrant,
-  allGrant = false,
-  sessionGrant,
 }: ToolApprovalControlProps) {
   const {
     phase,
@@ -1093,7 +1028,6 @@ function ToolApprovalButtons({
     busy,
   } = useApprovalDecision(onApprove, onCheck, reference);
   // #2915/#2916: undefined where no session grant is offered.
-  const grantLabel = toolRequestGrantLabel(grantToolName, sessionGrant);
   // #3390: the options come from the approval's decision body. #2316: the
   // session option's label is the same words as the toast and the inbox
   // card for the same grant, and names the REQUEST's tool, never the row's
@@ -1102,13 +1036,7 @@ function ToolApprovalButtons({
     <>
       <ApprovalContentStatus gate={contentGate} />
       <DecisionButtons
-        body={gatedDecisionBody(
-          contentGate,
-          grantLabel,
-          serverGrant,
-          ruleGrant,
-          allGrant,
-        )}
+        body={gatedDecisionBody(contentGate, allowedDecisions)}
         busy={busy}
         inFlight={phase === 'sending' || phase === 'sent'}
         chosen={chosen}
@@ -1230,16 +1158,16 @@ function ToolCallDetails({
   // status line rather than an invented one.
   const status =
     error || failed
-      ? 'Failed'
+      ? TOOL_CALL_OUTCOME_WORDS.failed
       : cancelled
-        ? 'Cancelled'
+        ? TOOL_CALL_OUTCOME_WORDS.cancelled
         : // station#1558: checked BEFORE the `result` arm — the unresolved
           // row's `result` is the sentence explaining that there is no
           // result, and reading it as one would print "Success".
           unresolved
-          ? 'No result was reported'
+          ? TOOL_CALL_OUTCOME_WORDS.noResult
           : result !== undefined
-            ? 'Success'
+            ? TOOL_CALL_OUTCOME_WORDS.success
             : null;
 
   const showArgs = blockKeys.size === 0 || hasRemainingArgs;
@@ -1269,7 +1197,7 @@ function ToolCallDetails({
             {fullResult ?? boundedResult.head}
             {!showFullResult && boundedResult.truncated && (
               <>
-                <span className="tool-call__status-badge tool-call__status-badge--warning">
+                <span className="tool-call__preview-note">
                   {/* Names its subject: a row can also carry the upstream
                       "Output truncated" badge, which says the engine withheld
                       data before it ever arrived. This one says only that the
@@ -1293,7 +1221,7 @@ function ToolCallDetails({
       )}
       {error && (
         <div className="tool-call__section tool-call__section--error">
-          <strong>Error:</strong>
+          <strong>Tool error</strong>
           <pre className="tool-call__code tool-call__code--error">{error}</pre>
         </div>
       )}
@@ -1474,7 +1402,10 @@ function ToolCallDisplayComponent(
     !isToolCallAwaitingApproval(props.toolCall) &&
     props.toolCall.approvalStatus !== 'user-denied' &&
     props.toolCall.approvalStatus !== 'policy-denied' ? (
-    <OutgoingSessionMessage toolCall={props.toolCall} />
+    <OutgoingSessionMessage
+      toolCall={props.toolCall}
+      senderSessionId={props.sessionId}
+    />
   ) : (
     <ToolCallRow {...props} />
   );

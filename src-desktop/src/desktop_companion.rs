@@ -103,8 +103,24 @@ fn write(home: &Path, registration: &Registration) -> Result<(), String> {
     result
 }
 
-fn service_birth(app: &AppHandle, home: &Path) -> Result<Option<String>, String> {
-    let resource = crate::desktop_runtime_resource_dir(app).map_err(|error| error.to_string())?;
+fn service_birth<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+    home: &Path,
+) -> Result<Option<String>, String> {
+    // The client bundle has no registry bridge. Only use the runtime
+    // selected by startup after the installer verified it.
+    let resource = if cfg!(feature = "managed-host") {
+        app.try_state::<crate::DesktopServerState>()
+            .map(|state| state.supervisor.context.launch.resource_dir.clone())
+    } else {
+        crate::desktop_runtime_resource_dir(app).ok()
+    };
+    #[cfg(all(test, not(feature = "managed-host")))]
+    let resource = app
+        .try_state::<tests::RegistryResources>()
+        .map(|root| root.0.clone())
+        .or(resource);
+    let resource = resource.ok_or("Cannot read service ownership")?;
     let entries = crate::read_registry_bridge(&resource, home)
         .map_err(|_| "Cannot read service ownership")?;
     let services = entries
@@ -190,13 +206,15 @@ pub(crate) fn register(
     }
 }
 
-pub(crate) const QUIT_MENU_ID: &str = "station-desktop-quit";
+#[cfg(target_os = "macos")]
+const QUIT_MENU_ID: &str = "station-desktop-quit";
 
 /// Preserve the platform's standard menu, replacing only its native Quit
 /// action: on macOS terminate: can bypass Tauri's ExitRequested callback.
-#[cfg(any(target_os = "macos", target_os = "windows"))]
-pub(crate) fn desktop_menu<R: tauri::Runtime>(
+#[cfg(target_os = "macos")]
+fn desktop_menu<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
+    custom_frontend: bool,
 ) -> tauri::Result<tauri::menu::Menu<R>> {
     use tauri::menu::{Menu, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu};
     fn replace<R: tauri::Runtime>(
@@ -225,35 +243,124 @@ pub(crate) fn desktop_menu<R: tauri::Runtime>(
             replace(app, &submenu, &quit_text)?;
         }
     }
+    if custom_frontend {
+        add_custom_frontend_items(app, &menu)?;
+    }
     Ok(menu)
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-pub(crate) fn desktop_menu<R: tauri::Runtime>(
+/// #6060: the only way to choose or clear a custom frontend is from the
+/// native View menu, which works even when the custom interface is blank.
+#[cfg(target_os = "macos")]
+fn add_custom_frontend_items<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
-) -> tauri::Result<tauri::menu::Menu<R>> {
-    tauri::menu::Menu::default(app)
+    menu: &tauri::menu::Menu<R>,
+) -> tauri::Result<()> {
+    use crate::custom_frontend::{RESTORE_MENU_ID, RESTORE_MENU_TEXT, USE_MENU_ID, USE_MENU_TEXT};
+    use tauri::menu::{MenuItem, MenuItemKind, PredefinedMenuItem, Submenu};
+    let existing = menu.items()?.into_iter().find_map(|item| match item {
+        MenuItemKind::Submenu(submenu) if submenu.text().ok().as_deref() == Some("View") => {
+            Some(submenu)
+        }
+        _ => None,
+    });
+    let view = match existing {
+        Some(view) => view,
+        None => {
+            let view = Submenu::new(app, "View", true)?;
+            menu.append(&view)?;
+            view
+        }
+    };
+    view.append(&PredefinedMenuItem::separator(app)?)?;
+    view.append(&MenuItem::with_id(
+        app,
+        USE_MENU_ID,
+        USE_MENU_TEXT,
+        true,
+        None::<&str>,
+    )?)?;
+    view.append(&MenuItem::with_id(
+        app,
+        RESTORE_MENU_ID,
+        RESTORE_MENU_TEXT,
+        true,
+        None::<&str>,
+    )?)?;
+    Ok(())
 }
 
-pub(crate) fn request_quit(app: &AppHandle) {
-    use tauri_plugin_dialog::DialogExt;
-    match pause(app) {
-        Ok(()) => app.exit(0),
-        Err(error) => {
-            log::error!("Could not pause desktop companion: {error}");
-            app.dialog()
+pub(crate) fn with_desktop_menu<R: tauri::Runtime>(
+    builder: tauri::Builder<R>,
+    custom_frontend: bool,
+) -> tauri::Builder<R> {
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .menu(move |app| desktop_menu(app, custom_frontend))
+        .on_menu_event(|app, event| {
+            if event.id().as_ref() == QUIT_MENU_ID {
+                let _ = request_quit_or_dialog(app);
+            } else {
+                crate::custom_frontend::on_menu_event(app, event.id().as_ref());
+            }
+        });
+    #[cfg(not(target_os = "macos"))]
+    let _ = custom_frontend;
+    builder
+}
+
+pub(crate) fn desktop_window_action_allowed(label: &str) -> bool {
+    label == "main"
+        || label.starts_with("workspace-pane-pop-out-")
+        || label.starts_with("browser-preview-chrome-")
+}
+
+#[tauri::command]
+pub(crate) async fn station_desktop_quit<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+) -> Result<(), String> {
+    if !desktop_window_action_allowed(webview.label()) {
+        return Err("Quit is unavailable in this view".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || request_quit_or_dialog(webview.app_handle()))
+        .await
+        .map_err(|error| error.to_string())?
+}
+
+#[cfg(target_os = "linux")]
+#[tauri::command]
+pub(crate) fn station_desktop_open_devtools(webview: tauri::Webview) -> Result<(), String> {
+    #[cfg(any(debug_assertions, feature = "native-devtools"))]
+    if desktop_window_action_allowed(webview.label()) {
+        webview.open_devtools();
+        return Ok(());
+    }
+    let _ = webview;
+    Err("Developer tools are unavailable in this view".into())
+}
+
+fn request_quit<R: tauri::Runtime>(app: &AppHandle<R>) -> Result<(), String> {
+    pause(app).inspect_err(|error| log::error!("Could not pause desktop companion: {error}"))?;
+    app.exit(0);
+    Ok(())
+}
+
+pub(crate) fn request_quit_or_dialog<R: tauri::Runtime>(app: &AppHandle<R>) -> Result<(), String> {
+    request_quit(app).inspect_err(|_| {
+        if let Some(dialog) = app.try_state::<tauri_plugin_dialog::Dialog<R>>() {
+            dialog
                 .message(
                     "Station could not save its background preference. Please try quitting again.",
                 )
                 .title("Could not quit Station")
                 .show(|_| {});
         }
-    }
+    })
 }
 
 /// Pause restoration for this service run. A new service process (including
 /// after login) may restore the tray again; manual app opening also resumes it.
-pub(crate) fn pause(app: &AppHandle) -> Result<(), String> {
+pub(crate) fn pause<R: tauri::Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     let state = app.state::<DesktopCompanion>();
     if state.paused.load(Ordering::SeqCst) {
         return Ok(());
@@ -279,6 +386,102 @@ pub(crate) fn pause(app: &AppHandle) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(not(feature = "managed-host"))]
+    pub(super) struct RegistryResources(pub(super) PathBuf);
+
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[test]
+    fn desktop_starts_without_an_app_menu() {
+        let app = with_desktop_menu(tauri::test::mock_builder(), true)
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .unwrap();
+        assert!(app.menu().is_none());
+    }
+
+    #[test]
+    fn quit_ipc_refuses_to_exit_when_the_service_pause_cannot_be_saved() {
+        let home = tempfile::tempdir().unwrap();
+        std::fs::write(home.path().join("instances.json"), "invalid registry").unwrap();
+        let runtime = home.path().join("runtime");
+        std::fs::create_dir(&runtime).unwrap();
+        let registration_path = runtime.join("desktop-companion.json");
+        let registration = Registration {
+            version: 1,
+            enabled: true,
+            executable: PathBuf::from("test-app"),
+            pid: 42,
+            birth: "test-birth".into(),
+            paused_for_service: None,
+        };
+        std::fs::write(
+            &registration_path,
+            serde_json::to_vec(&registration).unwrap(),
+        )
+        .unwrap();
+        let companion = DesktopCompanion::default();
+        *companion.registration.lock().unwrap() = Some((home.path().into(), registration));
+        // A cargo test binary has no macOS bundle. Record the actual bridge
+        // request so a missing executable or resource cannot pass this test.
+        let resources = tempfile::tempdir().unwrap();
+        crate::tests::stage_fixture_node(resources.path());
+        std::fs::create_dir(resources.path().join("dist-server")).unwrap();
+        std::fs::write(
+            crate::registry_bridge_script_path(resources.path()),
+            r#"
+              const fs = require('node:fs');
+              const path = require('node:path');
+              const { home } = JSON.parse(fs.readFileSync(0, 'utf8'));
+              if (process.argv[2] !== 'read') throw Error('unexpected operation');
+              const contents = fs.readFileSync(path.join(home, 'instances.json'));
+              fs.writeFileSync(path.join(home, 'bridge-read'), contents);
+              process.stdout.write(JSON.stringify({ok:false,error:{code:'REGISTRY_UNTRUSTED'}}));
+            "#,
+        )
+        .unwrap();
+        let builder = tauri::test::mock_builder().manage(companion);
+        #[cfg(feature = "managed-host")]
+        let builder = builder.manage(crate::tests::sidecar_state_fixture(resources.path()));
+        #[cfg(not(feature = "managed-host"))]
+        let builder = builder.manage(RegistryResources(resources.path().to_owned()));
+        let app = builder
+            .invoke_handler(tauri::generate_handler![station_desktop_quit])
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .unwrap();
+        let window = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+            .build()
+            .unwrap();
+        let response = tauri::test::get_ipc_response(
+            &window,
+            tauri::webview::InvokeRequest {
+                cmd: "station_desktop_quit".into(),
+                callback: tauri::ipc::CallbackFn(0),
+                error: tauri::ipc::CallbackFn(1),
+                url: if cfg!(windows) {
+                    "http://tauri.localhost"
+                } else {
+                    "tauri://localhost"
+                }
+                .parse()
+                .unwrap(),
+                body: tauri::ipc::InvokeBody::default(),
+                headers: Default::default(),
+                invoke_key: tauri::test::INVOKE_KEY.to_string(),
+            },
+        );
+        assert_eq!(response.unwrap_err(), "Cannot read service ownership");
+        assert_eq!(
+            std::fs::read_to_string(home.path().join("bridge-read")).unwrap(),
+            "invalid registry"
+        );
+        let saved: Registration =
+            serde_json::from_slice(&std::fs::read(registration_path).unwrap()).unwrap();
+        assert!(saved.enabled);
+        assert!(!app
+            .state::<DesktopCompanion>()
+            .paused
+            .load(Ordering::SeqCst));
+    }
     #[cfg(unix)]
     #[test]
     fn registration_is_private_atomic_and_preserves_explicit_quit() {

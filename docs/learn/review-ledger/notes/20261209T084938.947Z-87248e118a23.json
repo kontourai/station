@@ -1,0 +1,15 @@
+{
+  "revision": "9733d2ac865e8b618baf484a3c93a08f38b44ae3",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"#6048 slice 6: only the PairingEndpointSuggestions import and its renderPairingEndpointSuggestions prop were removed from the connection modal mount; no onboarding, telemetry or native behaviour changed.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"#6048 slice 6: only the PairingEndpointSuggestions import and its renderPairingEndpointSuggestions prop were removed from the connection modal mount; no onboarding, telemetry or native behaviour changed.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"#6048 slice 6: only the PairingEndpointSuggestions import and its renderPairingEndpointSuggestions prop were removed from the connection modal mount; no onboarding, telemetry or native behaviour changed.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"#6048 slice 6: only the PairingEndpointSuggestions import and its renderPairingEndpointSuggestions prop were removed from the connection modal mount; no onboarding, telemetry or native behaviour changed.","inputs":["src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"#6048 slice 6: only the PairingEndpointSuggestions import and its renderPairingEndpointSuggestions prop were removed from the connection modal mount; no onboarding, telemetry or native behaviour changed.","inputs":["src-ui/src/components/OnboardingGate.tsx"]}
+  ]
+}

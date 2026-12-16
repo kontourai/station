@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"docs/guides/mobile-release.md","note":"Rewrote the iOS smoke expectations for the new welcome: Camera app steps as the startup receipt, inline Pairing code/Station address fields with focus checks, Scan a QR code and Find nearby Stations touch targets after scrolling, then Manage Stations → Connect a Station; matches StationRuntimeSmokeTests.swift.","inputs":["docs/guides/mobile-release.md"]}
+  ]
+}

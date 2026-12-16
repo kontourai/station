@@ -1,0 +1,17 @@
+{
+  "revision": "ce922666b2db9c94c13c99938d00193c5b1e6723",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the current Station binding through NewChatModal and the scoped Project defaults query. The dialog now consumes the service's worktree result. Settings still uses the shared isolation resolver for its own selected value.","inputs":["docs/architecture/module-map.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the server worktree result, the current Station check, and the existing receipt gate. A missing or no-commits result hides Add model. An unchecked result can offer it and still requires a worktree receipt before the next send.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatDockSeveralModelStart.test.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the dock handoff after engine setup. The Project worktree check runs before chat dispatch and uses the existing first-commit status and recovery. Connection setup and the ordinary chat launch paths retain their documented owners.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the same-Station offer and first-commit guidance against the defaults response and the dock. An already selected several-model draft remains in the composer while the first-commit reason is shown.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Reviewed the unchanged historical composer capture and the new eligibility rule. Add model is gated behind the preview, so this ordinary older start capture is still historical evidence.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Reviewed the unchanged historical composer capture and the new eligibility rule. The preview and its no-commit state are outside what this capture illustrates.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}

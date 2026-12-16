@@ -38,26 +38,35 @@ const snapshot = vi.hoisted(() => ({
   current: undefined as unknown as PullRequestReviewSnapshot,
   workspacePreview: false,
   canApprove: false,
+  canComment: false,
 }));
 
 vi.mock('../../../platform/openExternalLink', () => ({
   openExternalLink: (url: string) => openExternalLink(url),
 }));
 vi.mock('@kontourai/station-sdk/pull-request-review', () => ({
-  getPullRequestReview: async () => ({
+  getPullRequestReview: async (
+    _base: string,
+    _target: unknown,
+    _options: unknown,
+    part?: string,
+  ) => ({
     available: true,
     effectiveCapabilities: {
       list: true,
       detail: true,
       open: false,
-      comment: false,
+      comment: snapshot.canComment,
       approve: snapshot.canApprove,
       merge: false,
       autoMerge: false,
     },
     effectiveMergeMethods: [],
     mergeMethodsSource: 'provider-default',
-    data: snapshot.current,
+    data:
+      part === 'conversation' && snapshot.current.part
+        ? { ...snapshot.current, part }
+        : snapshot.current,
   }),
   mergeReviewedPullRequest: vi.fn(),
   submitPullRequestReview: vi.fn(),
@@ -171,6 +180,7 @@ afterEach(() => {
   vi.clearAllMocks();
   snapshot.workspacePreview = false;
   snapshot.canApprove = false;
+  snapshot.canComment = false;
 });
 
 describe('pull request status', () => {
@@ -202,6 +212,47 @@ describe('pull request status', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Files' }));
     expect(screen.getByRole('heading', { name: 'Changed files' })).toBeTruthy();
+  });
+
+  test('a checks refresh cannot clear a lost comment acknowledgement', async () => {
+    snapshot.workspacePreview = true;
+    snapshot.canComment = true;
+    snapshot.current = base({ part: 'checks' });
+    vi.mocked(submitPullRequestReview).mockRejectedValueOnce(Error('lost'));
+    mount();
+    const field = await screen.findByRole('textbox', { name: 'Comment' });
+    fireEvent.change(field, { target: { value: 'Keep this draft' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Post comment',
+      }),
+    );
+    const again = await screen.findByRole('button', { name: 'Review again' });
+    fireEvent.click(screen.getByRole('tab', { name: 'Checks' }));
+    const refresh = screen.getByRole('button', { name: 'Refresh' });
+    snapshot.current = base({
+      part: 'checks',
+      checks: {
+        state: 'available',
+        partial: false,
+        checks: [{ name: 'New result', state: 'failure' }],
+      },
+    });
+    fireEvent.click(refresh);
+    await screen.findByText('New result');
+    expect(again.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('tab', { name: 'Conversation' }));
+    expect(
+      (
+        (await screen.findByRole('textbox', {
+          name: 'Comment',
+        })) as HTMLTextAreaElement
+      ).value,
+    ).toBe('Keep this draft');
+    expect(again.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(refresh);
+    await waitFor(() => expect(again.hasAttribute('disabled')).toBe(false));
   });
 
   test('reports approval while the Head review tab is selected', async () => {
@@ -349,11 +400,9 @@ describe('pull request status', () => {
     });
     mount();
     const state = await screen.findByText('Open');
-    expect(state.className).toContain('pull-request-chip');
-    expect(state.getAttribute('data-tone')).toBe('success');
+    expect(state.classList.contains('status-pill--positive')).toBe(true);
     const decision = screen.getByText('Changes requested');
-    expect(decision.className).toContain('pull-request-chip');
-    expect(decision.getAttribute('data-tone')).toBe('failure');
+    expect(decision.classList.contains('status-pill--negative')).toBe(true);
     // Never the raw enum.
     expect(screen.queryByText(/CHANGES_REQUESTED/)).toBeNull();
     expect(screen.queryByText(/\bOPEN\b/)).toBeNull();
@@ -377,15 +426,13 @@ describe('pull request status', () => {
       pullRequest: { ...base().pullRequest, state },
     });
     mount();
-    expect(
-      (await screen.findByText(label)).getAttribute('data-tone'),
-    ).toBeTruthy();
+    expect(await screen.findByText(label)).toBeTruthy();
   });
 
   test.each([
-    ['requested_changes', 'Changes requested', 'failure'],
+    ['requested_changes', 'Changes requested', 'negative'],
     ['PENDING', 'Review pending', 'neutral'],
-    ['not_approved', 'Review required', 'pending'],
+    ['not_approved', 'Review required', 'caution'],
     ['ci_must_pass', 'CI must pass', 'neutral'],
     ['discussions_not_resolved', 'Discussions not resolved', 'neutral'],
   ])(
@@ -396,8 +443,7 @@ describe('pull request status', () => {
       });
       mount();
       const chip = await screen.findByText(label);
-      expect(chip.className).toContain('pull-request-chip');
-      expect(chip.getAttribute('data-tone')).toBe(tone);
+      expect(chip.classList.contains(`status-pill--${tone}`)).toBe(true);
       expect(screen.queryByText(reviewStatus)).toBeNull();
     },
   );
@@ -410,7 +456,7 @@ describe('pull request status', () => {
       });
       mount();
       await screen.findByText('Open');
-      expect(document.querySelectorAll('.pull-request-chip')).toHaveLength(1);
+      expect(document.querySelectorAll('.status-pill')).toHaveLength(1);
       expect(screen.queryByText(/mergeable|checking|unchecked/i)).toBeNull();
     },
   );
@@ -752,7 +798,7 @@ diff --git a/src/inc.ts b/src/inc.ts
     });
     mount();
     const caveat = await screen.findByText(
-      /Some checks not shown — see GitHub/,
+      /Some checks are missing\. See GitHub/,
     );
     // The count and the caveat share one static line; a partial read is
     // never "all passed".

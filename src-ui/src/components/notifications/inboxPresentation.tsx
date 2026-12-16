@@ -1,6 +1,11 @@
+import {
+  type EngineId,
+  parseEngineId,
+} from '@kontourai/station-contracts/agent-identity';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import type { AttentionItem } from '@kontourai/station-sdk';
 import type { ComponentType } from 'react';
+import { BrandIcon, hasBundledEngineMark } from '../icons/BrandIcon';
 import {
   BellGlyph,
   CheckGlyph,
@@ -30,6 +35,20 @@ export type InboxTone = 'caution' | 'negative' | 'active' | 'neutral';
 export interface InboxMark {
   Glyph: ComponentType<{ className?: string }>;
   tone: InboxTone;
+  /**
+   * The engine that ran the row's work. When this build bundles its mark, the
+   * tile draws the engine and shrinks the kind glyph to a toned corner badge,
+   * so rows of one kind stay tellable apart at a glance.
+   */
+  engineId?: EngineId;
+}
+
+/** A kind's mark, led by the engine that ran it when the engine is known. */
+export function withEngineMark(mark: InboxMark, engine?: string): InboxMark {
+  const engineId = parseEngineId(engine);
+  return engineId && hasBundledEngineMark(engineId)
+    ? { ...mark, engineId }
+    : mark;
 }
 
 export function attentionKindMark(kind: AttentionItem['kind']): InboxMark {
@@ -78,7 +97,21 @@ export function notificationMark(notification: Notification): InboxMark {
 /** The tinted glyph tile at the start of every inbox row. Decorative: the
  * row's kind label carries the same meaning as text. */
 export function InboxMarkTile({ mark }: { mark: InboxMark }) {
-  const { Glyph, tone } = mark;
+  const { Glyph, tone, engineId } = mark;
+  if (engineId) {
+    return (
+      <span
+        className="inbox-mark inbox-mark--engine"
+        aria-hidden="true"
+        data-testid="inbox-mark-engine"
+      >
+        <BrandIcon name={engineId} engineId={engineId} size={24} />
+        <span className={`inbox-mark__badge inbox-mark--${tone}`}>
+          <Glyph />
+        </span>
+      </span>
+    );
+  }
   return (
     <span className={`inbox-mark inbox-mark--${tone}`} aria-hidden="true">
       <Glyph />

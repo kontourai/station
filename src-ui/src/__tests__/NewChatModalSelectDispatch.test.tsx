@@ -1148,20 +1148,20 @@ describe('intent-first preparation', () => {
 });
 
 describe('visual skill selection through the New Chat picker', () => {
-  function installedExperience(): InstalledSkillExperienceV1 {
+  function installedExperience(
+    source = new NodeURL(
+      '../../../examples/visual-skill-experience/io.kontourai.station/experiences/stress-test-idea.json',
+      import.meta.url,
+    ),
+    pluginId = 'example',
+  ): InstalledSkillExperienceV1 {
     const definition: SkillExperienceDefinitionV1 = JSON.parse(
-      readFileSync(
-        new NodeURL(
-          '../../../examples/visual-skill-experience/io.kontourai.station/experiences/stress-test-idea.json',
-          import.meta.url,
-        ),
-        'utf8',
-      ),
+      readFileSync(source, 'utf8'),
     );
     return {
       definition,
       identity: {
-        pluginId: 'example',
+        pluginId,
         pluginVersion: '1.0.0',
         experienceId: definition.id,
         incarnation: 'installation-1',
@@ -1176,6 +1176,51 @@ describe('visual skill selection through the New Chat picker', () => {
     authorityKey: 'authority-1',
     isCurrent: () => true,
   };
+  test('the installed workshop supplies the focus picker and keeps the original idea for explicit Start', async () => {
+    const { definition, identity } = installedExperience(
+      new NodeURL(
+        '../../../examples/product-workshop/io.kontourai.station/experiences/product-workshop.json',
+        import.meta.url,
+      ),
+      'product-workshop',
+    );
+    experienceInventory.current = {
+      executionContract: '1.0',
+      experiences: [{ definition, identity }],
+      diagnostics: [],
+    };
+    const onSelect = vi.fn();
+    render(
+      <NewChatModal
+        projectIconBySlug={new Map()}
+        startSurface
+        initialPrompt="Appointment calendar"
+        agents={[AGENT]}
+        projects={[]}
+        onSelect={onSelect}
+        onClose={vi.fn()}
+        requestAuthority={authority}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'More start options' }));
+    fireEvent.click(await screen.findByText('Use a visual skill'));
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Product workshop/ }),
+    );
+    const focus = screen.getByRole('combobox', { name: /Focus/ });
+    expect(
+      screen.getByRole('option', { name: 'Prototype an interaction' }),
+    ).toHaveProperty('value', 'prototype');
+    fireEvent.change(focus, { target: { value: 'prototype' } });
+    expect(onSelect).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+    await waitFor(() => expect(onSelect).toHaveBeenCalledOnce());
+    expect(onSelect.mock.calls[0][3]).toBe('Appointment calendar');
+    expect(onSelect.mock.calls[0].at(-1)).toMatchObject({
+      start: { identity, inputs: { focus: 'prototype' } },
+    });
+  });
+
   test('prepares edited source-bound intent without dispatching until an Agent is chosen', () => {
     const experience = installedExperience();
     experienceInventory.current = {
@@ -1219,73 +1264,6 @@ describe('visual skill selection through the New Chat picker', () => {
         inputs: { idea: 'My edited proposal' },
       },
     });
-  });
-  test('with the visual-skills preview off, an installed visual skill is neither fetched nor offered', () => {
-    const experience = installedExperience();
-    experienceInventory.current = {
-      executionContract: '1.0',
-      experiences: [experience],
-      diagnostics: [],
-    } as SkillExperienceInventoryV1;
-    featurePreviews.current = [{ id: 'visual-skills', enabled: false }];
-    render(
-      <NewChatModal
-        projectIconBySlug={new Map()}
-        agents={[AGENT]}
-        projects={[]}
-        onSelect={vi.fn()}
-        onClose={vi.fn()}
-        requestAuthority={authority}
-      />,
-    );
-    expect(experienceInventory.queried).toBe(false);
-    expect(screen.queryByRole('region', { name: 'Visual skills' })).toBeNull();
-    expect(
-      screen.queryByRole('button', {
-        name: new RegExp(experience.definition.title),
-      }),
-    ).toBeNull();
-  });
-  test('turning the visual-skills preview off after choosing a skill starts without it', () => {
-    const experience = installedExperience();
-    experienceInventory.current = {
-      executionContract: '1.0',
-      experiences: [experience],
-      diagnostics: [],
-    } as SkillExperienceInventoryV1;
-    const onSelect = vi.fn();
-    // A fresh element each time, so React re-renders with the new flags.
-    const modal = () => (
-      <NewChatModal
-        projectIconBySlug={new Map()}
-        agents={[AGENT]}
-        projects={[]}
-        onSelect={onSelect}
-        onClose={vi.fn()}
-        requestAuthority={authority}
-      />
-    );
-    const view = render(modal());
-    fireEvent.click(
-      screen.getByRole('button', {
-        name: new RegExp(experience.definition.title),
-      }),
-    );
-    featurePreviews.current = [{ id: 'visual-skills', enabled: false }];
-    view.rerender(modal());
-    fireEvent.click(
-      document.querySelector(
-        'button[data-agent-slug="assistant"]',
-      ) as HTMLButtonElement,
-    );
-    expect(onSelect).toHaveBeenCalledTimes(1);
-    const carriesSkill = onSelect.mock.calls[0].some(
-      (argument: unknown) =>
-        typeof argument === 'object' &&
-        argument !== null &&
-        'start' in argument,
-    );
-    expect(carriesSkill).toBe(false);
   });
   test('inventory-only hosts retain the inputs and visibly refuse preparing a start', () => {
     const experience = installedExperience();
@@ -2141,20 +2119,6 @@ describe('the start composer in the dock', () => {
     expect(
       screen.getByRole('button', { name: 'More start options' }),
     ).toBeTruthy();
-    expect(message().value).toBe('From Home');
-  });
-
-  test('with the visual-skills preview off, the composer offers no visual skills, even on a skills hand-off', () => {
-    featurePreviews.current = [];
-    start(vi.fn(), {
-      initialPrompt: 'From Home',
-      handoff: { kind: 'skills' },
-    });
-    expect(screen.queryByRole('region', { name: 'Visual skills' })).toBeNull();
-    // "Use a visual skill" is the menu's only action, so no menu at all.
-    expect(
-      screen.queryByRole('button', { name: 'More start options' }),
-    ).toBeNull();
     expect(message().value).toBe('From Home');
   });
 

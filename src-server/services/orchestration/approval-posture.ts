@@ -217,6 +217,13 @@ export interface ApprovalPostureProjectStart {
   mayGrantFullAccess: boolean;
 }
 
+interface AppliedApprovalPosture {
+  mode: ApprovalMode;
+  startConfinement?: StationConfinement;
+  fromAutopilot?: true;
+  preAutopilotMode?: ApprovalMode;
+}
+
 export class ApprovalPosture {
   /**
    * Threads to which Station itself passed a concrete posture (a start or a
@@ -230,14 +237,18 @@ export class ApprovalPosture {
    * process did not start it), which `reconfinedMode` compares a turn's
    * confinement against.
    */
-  private readonly stationApplied = new Map<
-    string,
-    { mode: ApprovalMode; startConfinement?: StationConfinement }
-  >();
+  private readonly stationApplied = new Map<string, AppliedApprovalPosture>();
 
   constructor(
     private readonly deps: {
       store?: ApprovalPostureStore;
+      /**
+       * Whether an active, operator-signed Autopilot grant covers `threadId`
+       * (either directly/via conversation-tree lineage or via a user-wide
+       * grant). Evaluated live so expiry or revocation takes effect on the
+       * next turn without mutating saved defaults.
+       */
+      autopilotActive?: (threadId: string) => boolean;
       /** This Station's `AppConfig.defaultApprovalMode`. Loaded per call. */
       resolveStationDefault?: () => Promise<ApprovalMode | undefined>;
       /** The Agent's own default (`AgentSpec.execution.approvalMode`). */
@@ -523,6 +534,11 @@ export class ApprovalPosture {
     confinement: StationConfinement;
     /** #3290: an ACP thread's connection answer (`acpApprovalControl`). */
     acpControl?: AcpApprovalControl;
+    /**
+     * Explicit start-time Autopilot verdict when the thread's `session.started`
+     * metadata (carrying parent delegation lineage) has not yet been written.
+     */
+    autopilotActive?: boolean;
   }): Promise<Record<string, unknown> | undefined> {
     if (!approvalKnobSupported(input.provider, input.acpControl))
       return input.modelOptions;
@@ -538,14 +554,45 @@ export class ApprovalPosture {
       managedCeilingRefuses(decision.approvalMode)
     )
       throw new ManagedApprovalCeilingRefusedError();
+    const prior = this.stationApplied.get(input.threadId);
     const { approvalMode: carried, ...rest } = input.modelOptions ?? {};
+    const autopilot =
+      !ceilingRulesOutFullAccess() &&
+      (input.autopilotActive !== undefined
+        ? input.autopilotActive
+        : this.deps.autopilotActive?.(input.threadId) === true);
     let mode: ApprovalMode | undefined;
-    if (decision) {
+    let fromAutopilot = false;
+    let preAutopilotMode: ApprovalMode | undefined;
+    if (autopilot) {
+      mode = 'never';
+      fromAutopilot = true;
+      preAutopilotMode = prior?.fromAutopilot
+        ? prior.preAutopilotMode
+        : (prior?.mode ??
+          concreteWithinCeiling(carried) ??
+          (input.phase === 'start'
+            ? await this.defaultPosture(input)
+            : concreteWithinCeiling(input.inherited)));
+    } else if (decision) {
       mode = await this.decidedMode(decision, {
         ...input,
         durableTakeover:
           input.provider === PROVIDER_ACP && input.acpControl === 'station',
       });
+    } else if (input.phase === 'turn' && prior?.fromAutopilot) {
+      // Autopilot ended or was revoked: snap back to the pre-grant posture
+      // (or carried/default posture) immediately rather than remaining at `never`.
+      mode =
+        concreteWithinCeiling(prior.preAutopilotMode) ??
+        concreteWithinCeiling(carried) ??
+        (await this.defaultPosture({
+          ...(input.agentSlug ? { agentSlug: input.agentSlug } : {}),
+          ...(input.capturedAgent
+            ? { capturedAgent: input.capturedAgent }
+            : {}),
+        })) ??
+        'ask';
     } else {
       // #4518: a carried posture is the default channel (a client's default,
       // an automation's or a webhook's), so it is lowered, not refused.
@@ -571,12 +618,12 @@ export class ApprovalPosture {
       mode = 'ask';
     if (!mode) return Object.keys(rest).length > 0 ? rest : undefined;
     const startConfinement =
-      input.phase === 'start'
-        ? input.confinement
-        : this.stationApplied.get(input.threadId)?.startConfinement;
+      input.phase === 'start' ? input.confinement : prior?.startConfinement;
     this.stationApplied.set(input.threadId, {
       mode,
       ...(startConfinement ? { startConfinement } : {}),
+      ...(fromAutopilot ? { fromAutopilot: true as const } : {}),
+      ...(fromAutopilot && preAutopilotMode ? { preAutopilotMode } : {}),
     });
     return {
       ...rest,
@@ -626,9 +673,13 @@ export class ApprovalPosture {
     agentSlug?: string;
   }): Promise<ApprovalMode | undefined> {
     const decision = this.decision(input.threadId);
+    const applied = this.stationApplied.get(input.threadId);
+    const appliedMode = applied?.fromAutopilot
+      ? applied.preAutopilotMode
+      : applied?.mode;
     const mode = decision
       ? await this.decidedMode(decision, input)
-      : this.stationApplied.get(input.threadId)?.mode;
+      : appliedMode;
     return concrete(mode);
   }
 
@@ -752,17 +803,13 @@ export class ApprovalPosture {
    * runs what it ran before, and a Default pick must resolve against that,
    * not against the mode that never applied.
    */
-  appliedOf(
-    threadId: string,
-  ): { mode: ApprovalMode; startConfinement?: StationConfinement } | undefined {
+  appliedOf(threadId: string): AppliedApprovalPosture | undefined {
     return this.stationApplied.get(threadId);
   }
 
   restoreApplied(
     threadId: string,
-    prior:
-      | { mode: ApprovalMode; startConfinement?: StationConfinement }
-      | undefined,
+    prior: AppliedApprovalPosture | undefined,
   ): void {
     if (prior) this.stationApplied.set(threadId, prior);
     else this.stationApplied.delete(threadId);

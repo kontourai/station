@@ -100,12 +100,6 @@
       "evidence": "src-ui/src/__tests__/ShareTargetPickerModal.test.tsx"
     },
     {
-      "path": "src-ui/src/components/chat/ToolCallBatchSheet.tsx",
-      "strategy": "covered",
-      "contract": "ResponsiveDialogSurface",
-      "evidence": "src-ui/src/__tests__/ToolCallBatch.test.tsx opens the batch sheet, asserts every individual call is revealed, and pins the close control as a named button"
-    },
-    {
       "path": "src-ui/src/components/coding-layout/NewTerminalModal.tsx",
       "strategy": "covered",
       "contract": "Dialog",
@@ -169,8 +163,8 @@
     {
       "path": "src-ui/src/components/modals/PromptModal.tsx",
       "strategy": "covered",
-      "contract": "ResponsiveDialogSurface",
-      "evidence": "src-ui/src/__tests__/responsive-dialog-contract.test.ts"
+      "contract": "Dialog",
+      "evidence": "src-ui/src/__tests__/PromptModal.test.tsx; src-ui/src/core/__tests__/SDKAdapter.hostServices.test.tsx"
     },
     {
       "path": "src-ui/src/components/modals/SessionPickerModal.tsx",
@@ -197,8 +191,8 @@
     {
       "path": "src-ui/src/components/review/IndependentReviewRunModal.tsx",
       "strategy": "covered",
-      "contract": "ResponsiveDialogSurface",
-      "evidence": "src-ui/src/components/review/__tests__/ReviewLayout.test.tsx drives the dialog end to end (Project locked to the layout's owner, Implementing Agent, Reviewer Agent slugs, Run review) and asserts the POST shape; src-ui/src/__tests__/responsive-dialog-contract.test.ts holds the shared surface contract"
+      "contract": "Dialog",
+      "evidence": "src-ui/src/components/review/__tests__/ReviewLayout.test.tsx drives the dialog end to end (Project locked to the layout's owner, Implementing Agent, Reviewer Agent slugs, Run review) and asserts the POST shape"
     },
     {
       "path": "src-ui/src/components/scheduler/JobFormModal.tsx",

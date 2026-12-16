@@ -1,0 +1,19 @@
+{
+  "revision": "352008343b563b93899de1ec60c47d29a8ecd564",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the picker’s import change against the chat setup and Agent model selection paths. The selected catalog, reviewed provider grouping, and alias-reported controls remain the same. This move changes bundle placement only and does not change routing, authority, or Session API behavior.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the picker’s import change against the chat setup and Agent model selection paths. The selected catalog, reviewed provider grouping, and alias-reported controls remain the same. This move changes bundle placement only and does not change routing, authority, or Session API behavior.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the picker’s import change against the chat setup and Agent model selection paths. The selected catalog, reviewed provider grouping, and alias-reported controls remain the same. This move changes bundle placement only and does not change routing, authority, or Session API behavior.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the picker’s import change against the chat setup and Agent model selection paths. The selected catalog, reviewed provider grouping, and alias-reported controls remain the same. This move changes bundle placement only and does not change routing, authority, or Session API behavior.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the picker’s import change against the chat setup and Agent model selection paths. The selected catalog, reviewed provider grouping, and alias-reported controls remain the same. This move changes bundle placement only and does not change routing, authority, or Session API behavior.","inputs":["src-ui/src/components/session/SessionModelPicker.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the moved model grouping and capability lookup against the composer’s Model picker contract. Grouping still uses reviewed canonical identity and the alias fallback still requires one applicable advertised model. The picker, start, and reply tests passed.","inputs":["src-ui/src/settings/modelPickerSelection.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the retained display labels and runtime-option helpers after moving picker-only functions. The shell still resolves the same labels, and the deferred picker and composer share the same capability alias lookup. No change to the documented selection workflow.","inputs":["src-ui/src/utils/modelCapabilities.ts"]}
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "revision": "88fdbdc66c574ae11e3958d97eae26eeb0cdf117",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Wave 2 merge with main: Home's failed workspace read is the family's prominent ErrorState, 'Couldn't load your workspace', with one Retry; the sidebar names which read failed. workspace-surfaces.md describes the Home route's ownership, not this copy; its claims hold.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Wave 2 merge with main: Home's failed workspace read is the family's prominent ErrorState, 'Couldn't load your workspace', with one Retry; the sidebar names which read failed. workspace-surfaces.md describes the Home route's ownership, not this copy; its claims hold.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Wave 2 merge with main: Home's failed workspace read is the family's prominent ErrorState, 'Couldn't load your workspace', with one Retry; the sidebar names which read failed. workspace-surfaces.md describes the Home route's ownership, not this copy; its claims hold.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Wave 2 merge with main: Home's failed workspace read is the family's prominent ErrorState, 'Couldn't load your workspace', with one Retry; the sidebar names which read failed. workspace-surfaces.md describes the Home route's ownership, not this copy; its claims hold.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Wave 2 merge with main: the Help menu controller now forwards returnFocusTarget to HelpMenu, so focus returns to the opener when the Help menu closes after main moved Help into the controller. chat-composer.md's Help and menu passages hold.","inputs":["src-ui/src/components/header/HelpMenuController.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Wave 2 merge: the deferred-menu test asserts the shipped wording 'Couldn't load this part of Station.'. chat-composer.md's claims hold.","inputs":["src-ui/src/__tests__/HeaderActionsDeferredMenus.test.tsx"]},
+
+    {"path":"docs/guides/nightly.md","note":"Wave 2 merge with main: a failed release-notes read says 'Couldn't load…' in the one failed-read phrase. nightly.md and settings.md describe the Updates dialog and its single release-notes entry and quote no failure text; they hold. The three updates captures show the dialog's normal state, not the failed read, so they stay dated evidence of the layout; none recaptured.","inputs":["src-ui/src/components/updates/UpdatesReleaseNotes.tsx"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Wave 2 merge with main: a failed release-notes read says 'Couldn't load…' in the one failed-read phrase. nightly.md and settings.md describe the Updates dialog and its single release-notes entry and quote no failure text; they hold. The three updates captures show the dialog's normal state, not the failed read, so they stay dated evidence of the layout; none recaptured.","inputs":["src-ui/src/components/updates/UpdatesReleaseNotes.tsx"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Wave 2 merge with main: a failed release-notes read says 'Couldn't load…' in the one failed-read phrase. nightly.md and settings.md describe the Updates dialog and its single release-notes entry and quote no failure text; they hold. The three updates captures show the dialog's normal state, not the failed read, so they stay dated evidence of the layout; none recaptured.","inputs":["src-ui/src/components/updates/UpdatesReleaseNotes.tsx"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Wave 2 merge with main: a failed release-notes read says 'Couldn't load…' in the one failed-read phrase. nightly.md and settings.md describe the Updates dialog and its single release-notes entry and quote no failure text; they hold. The three updates captures show the dialog's normal state, not the failed read, so they stay dated evidence of the layout; none recaptured.","inputs":["src-ui/src/components/updates/UpdatesReleaseNotes.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Wave 2 merge with main: a failed release-notes read says 'Couldn't load…' in the one failed-read phrase. nightly.md and settings.md describe the Updates dialog and its single release-notes entry and quote no failure text; they hold. The three updates captures show the dialog's normal state, not the failed read, so they stay dated evidence of the layout; none recaptured.","inputs":["src-ui/src/components/updates/UpdatesReleaseNotes.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Wave 2 merge with main: safe mode's failed read says 'Couldn't load…'. plugins.md's safe-mode passage and its 'Couldn't load extensions' wording hold.","inputs":["src-ui/src/views/SafeModeView.tsx"]}
+  ]
+}

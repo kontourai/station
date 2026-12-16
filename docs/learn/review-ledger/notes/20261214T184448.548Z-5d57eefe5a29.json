@@ -1,0 +1,11 @@
+{
+  "revision": "ab563b2effd6be8acc935ed06dc358162577dc98",
+
+  "notes": [
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"The shared page header opens the same host pairing dialog. The change to its placement leaves the device scope, principal and rename guards intact.","inputs":["docs/architecture/modules/identity-and-access.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the host pairing action and the adjacent guest access controls. The approved account and Change access, Participate and Save sequence still match the guide.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked PageCreateAction and the Computers and Customize callers. Creation still defaults to the floating plus on phones. Devices uses the shared labelled header button at both widths.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/PageCreateAction.tsx"]}
+  ]
+}

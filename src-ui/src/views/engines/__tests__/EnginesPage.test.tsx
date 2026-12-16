@@ -7,8 +7,17 @@
  */
 
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { _setApiBase } from '@kontourai/station-sdk';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  fireEvent,
+  render as mount,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const navigate = vi.fn();
 const state = vi.hoisted(() => ({
@@ -67,7 +76,8 @@ vi.mock('../../../hooks/useACPConnections', () => ({
 vi.mock('../../customize/NewChatDefaultLine', () => ({
   NewChatDefaultLine: () => <p>New chats start on the default.</p>,
 }));
-vi.mock('@kontourai/station-sdk', () => ({
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useEngineConnectionsQuery: () => ({
     data: state.engines,
     isLoading: state.enginesLoading,
@@ -105,6 +115,22 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
 }));
 
 import { EnginesPage } from '../EnginesPage';
+
+const API = 'https://station.example.test';
+
+function render(element: ReactElement) {
+  const queryClient = new QueryClient({
+    defaultOptions: { mutations: { retry: false } },
+  });
+  return mount(
+    <QueryClientProvider client={queryClient}>{element}</QueryClientProvider>,
+  );
+}
+
+afterEach(() => {
+  _setApiBase('');
+  vi.unstubAllGlobals();
+});
 
 function engine(
   id: string,
@@ -200,6 +226,73 @@ describe('EnginesPage', () => {
       addFails: false,
       managed: {},
     });
+  });
+
+  test.each([
+    {
+      id: 'claude',
+      name: 'Claude Code',
+      route: '/api/connections/claude',
+      acp: false,
+    },
+    {
+      id: 'opencode',
+      name: 'OpenCode',
+      route: '/acp/connections/opencode',
+      acp: true,
+    },
+  ])(
+    'the $name switch saves exactly once through its owner',
+    async ({ id, name, route, acp }) => {
+      _setApiBase(API);
+      if (acp) state.acp = [{ id }];
+      const loaded = acp ? OPENCODE : CLAUDE;
+      const fetch = vi.fn(async () =>
+        Response.json({ success: true, data: { ...loaded, enabled: false } }),
+      );
+      vi.stubGlobal('fetch', fetch);
+      const { rerender } = render(<EnginesPage />);
+      fireEvent.click(screen.getByRole('switch', { name: `${name} on` }));
+      await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+      const [[url, options]] = fetch.mock.calls as unknown as [
+        [string, RequestInit],
+      ];
+      expect(url).toBe(API + route);
+      expect(options.method).toBe('PUT');
+      expect(JSON.parse(String(options.body))).toMatchObject({
+        enabled: false,
+      });
+      if (acp)
+        expect(JSON.parse(String(options.body))).toEqual({ enabled: false });
+      state.engines = [{ ...loaded, enabled: false, status: 'disabled' }];
+      rerender(
+        <QueryClientProvider client={new QueryClient()}>
+          <EnginesPage />
+        </QueryClientProvider>,
+      );
+      const switchInOff = within(group('Off')).getByRole('switch', {
+        name: `${name} on`,
+      });
+      expect(switchInOff.getAttribute('aria-checked')).toBe('false');
+    },
+  );
+
+  test('a refused switch reports the error and preserves the saved setting', async () => {
+    _setApiBase(API);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json(
+          { success: false, error: 'The engine could not be saved.' },
+          { status: 400 },
+        ),
+      ),
+    );
+    render(<EnginesPage />);
+    const toggle = screen.getByRole('switch', { name: 'Claude Code on' });
+    fireEvent.click(toggle);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
   });
 
   test('lists engines in their groups, so only a checked sign-in reads as able to run', () => {

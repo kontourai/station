@@ -257,7 +257,9 @@ async function openChatWith(
   });
   if (viewport.width < DESKTOP.width) {
     await page.setViewportSize(viewport);
-    await expect(page.locator('#chat-dock')).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: 'Chat dock', exact: true }),
+    ).toBeVisible();
   }
   return posted;
 }

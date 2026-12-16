@@ -68,9 +68,9 @@ describe('provider catalog presentation', () => {
   test.each([
     [
       'a CLI that is not installed',
-      { id: 'muse-cli', name: 'Muse Code CLI' },
-      'Setup required',
-      'Set up',
+      { id: 'claude-cli', name: 'Claude Code CLI' },
+      'Not installed',
+      'Install',
     ],
     [
       'an engine that is not signed in',
@@ -164,7 +164,10 @@ describe('provider catalog presentation', () => {
         })),
       });
 
-      expect(presentation.readiness).toBe('Setup required');
+      expect(presentation).toMatchObject({
+        readiness: 'Not installed',
+        actionLabel: 'Install',
+      });
     },
   );
 
@@ -196,12 +199,12 @@ describe('provider catalog presentation', () => {
     [
       true,
       { state: 'configured' as const, detected: true, configured: true },
-      'Setup required',
+      'Not installed',
     ],
     [
       true,
       { state: 'available' as const, detected: false, configured: false },
-      'Setup required',
+      'Not installed',
     ],
   ])(
     'gives disabled, setup state, and missing-prerequisite facts one precedence (%s, %j)',

@@ -1,0 +1,13 @@
+{
+  "revision": "43ebc6d18354ee9dbc31bd4f376811e25506ab9b",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Verified through the authenticated chat-defaults route that a managed Current checkout default supersedes a stored worktree default and is reported locked. Fault injection confirmed the assertion detects loss of the lock.","inputs":["docs/design/isolated-agent-runs.md","src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified the preview-only Workspace control shows its full label and clears the chevron in both themes. The border box is 28 px at 1440 px and 44 px at 390 px. The matched 390 px location row remains at 793 px. The preview-off learning captures omit this selector.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Verified the preview-only Workspace control shows its full label and clears the chevron in both themes. The border box is 28 px at 1440 px and 44 px at 390 px. The matched 390 px location row remains at 793 px. The preview-off learning captures omit this selector.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Verified the preview-only Workspace control shows its full label and clears the chevron in both themes. The border box is 28 px at 1440 px and 44 px at 390 px. The matched 390 px location row remains at 793 px. The preview-off learning captures omit this selector.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]}
+  ]
+}

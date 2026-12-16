@@ -379,6 +379,7 @@ export interface ModelGenerationObservation {
   outputTokens: number;
   cacheReadInputTokens?: number;
   cacheWriteInputTokens?: number;
+  promptTokenBreakdown?: import('@kontourai/station-contracts/conversation-context-boundary').ConversationPromptTokenBreakdown;
 }
 
 // ── Framework Adapter ──────────────────────────────────
@@ -405,6 +406,7 @@ export interface ModelGenerationObservation {
  * call in try/catch and degrades to an empty map rather than throwing).
  */
 export interface DispatchEvidenceSource {
+  modelConnectionFailover?: import('./conversation/provider-failover.js').ModelConnectionFailover;
   getConnectionReadinessEvidence(
     connectionIds: readonly string[],
   ): Promise<ReadonlyMap<string, ConnectionReadinessEvidence>>;
@@ -539,6 +541,7 @@ export interface IAgentFramework {
     agentId?: string;
     name: string;
     instructions: string | (() => string);
+    templatePrompt?: import('./agents/runtime-template-variables.js').StationTemplatePrompt;
     model: any;
     tools?: ITool[];
     maxSteps?: number;
@@ -695,6 +698,11 @@ export interface RuntimeContext {
   acpProviderSecretResolver?: ACPProviderSecretResolver;
   providerService: ProviderService;
   knowledgeService: KnowledgeService;
+  memoryPitfall?: (
+    request: Request,
+    sessionId: string,
+    action: import('../knowledge-store/memory-pitfall.js').MemoryToolAction,
+  ) => Promise<boolean>;
   /**
    * The briefing from the signed-in person's private memory, for a new
    * session's first turn. Set only when the Private memory preview is on. It
@@ -703,15 +711,7 @@ export interface RuntimeContext {
    */
   memoryBrief?: (
     request: Request,
-    session?: {
-      /**
-       * `undefined`: a direct caller. A string: Station's own relay, which
-       * recorded this person as the session's owner. `null`: Station's own relay
-       * with no owner recorded.
-       */
-      relayOwner?: string | null;
-      conversationId?: string;
-    },
+    session?: import('../knowledge-store/memory-brief-provider.js').MemoryBriefSession,
   ) => Promise<{
     text: string | null;
     entries: number;

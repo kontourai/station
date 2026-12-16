@@ -10,8 +10,13 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { PROVIDER_TURN_TRIGGER } from '@kontourai/station-contracts/runtime-events';
+import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { MAX_EVENT_STORE_INGRESS_BYTES } from '../../../services/orchestration/event-store.js';
+import {
+  EventStore,
+  MAX_EVENT_STORE_INGRESS_BYTES,
+} from '../../../services/orchestration/event-store.js';
 import { projectSessionLifecycle } from '../../../services/orchestration/session-lifecycle-service.js';
 import { ClaudeTranscriptSessionSource } from '../claude-transcript-session-source.js';
 
@@ -1480,6 +1485,679 @@ describe('ClaudeTranscriptSessionSource', () => {
       arguments: { path: '/private/path' },
     });
   });
+
+  test.each([
+    [
+      '<task-notification>\n<status>completed</status>\n</task-notification>',
+      undefined,
+      'Background task finished',
+    ],
+    [
+      '<task-notification>\n<status>failed</status>\n</task-notification>',
+      undefined,
+      'Background task failed',
+    ],
+    [
+      '<task-notification>\n<status>killed</status>\n</task-notification>',
+      undefined,
+      'Background task stopped',
+    ],
+    [
+      '<task-notification>\n<status>stopped</status>\n</task-notification>',
+      undefined,
+      'Background task stopped',
+    ],
+    [
+      'Monitor reported an update',
+      { kind: 'task-notification' },
+      'Background task update',
+    ],
+  ])(
+    'projects a trailing notice (%s) without adding a message bubble',
+    async (content, origin, label) => {
+      const root = fixtureDir();
+      const directory = join(root, 'projects', 'encoded-project');
+      mkdirSync(directory, { recursive: true });
+      const metadata = {
+        sessionId: 'session-a',
+        cwd: '/workspace/project',
+        timestamp: '2026-07-22T00:00:00.000Z',
+      };
+      const prompt = '<task-notification>Sample markup</task-notification>';
+      writeFileSync(
+        join(directory, 'session-a.jsonl'),
+        [
+          {
+            ...metadata,
+            type: 'user',
+            uuid: 'user-1',
+            origin: { source: 'unrecognized' },
+            message: { role: 'user', content: prompt },
+          },
+          {
+            ...metadata,
+            type: 'assistant',
+            uuid: 'assistant-1',
+            parentUuid: 'user-1',
+            message: { content: [{ type: 'text', text: 'Checked.' }] },
+          },
+          {
+            ...metadata,
+            type: 'system',
+            subtype: 'turn_duration',
+            uuid: 'done-1',
+            parentUuid: 'assistant-1',
+          },
+          {
+            ...metadata,
+            type: 'user',
+            uuid: 'notice-1',
+            parentUuid: 'done-1',
+            promptSource: 'system',
+            origin,
+            message: { role: 'user', content },
+          },
+        ]
+          .map(record)
+          .join(''),
+      );
+      const source = new ClaudeTranscriptSessionSource({ configDir: root });
+      const [session] = (await source.discover()).sessions;
+      const { events } = await source.read(session);
+
+      expect(projectRuntimeEventsToMessages(events)).toMatchObject([
+        { role: 'user', parts: [{ text: prompt }] },
+        { role: 'assistant', parts: [{ text: 'Checked.' }] },
+        { role: 'system', parts: [{ type: 'transcript-marker', text: label }] },
+      ]);
+    },
+  );
+
+  test('reuses an empty provider turn for consecutive notices across a resumed read', async () => {
+    const root = fixtureDir();
+    const directory = join(root, 'projects', 'encoded-project');
+    mkdirSync(directory, { recursive: true });
+    const transcript = join(directory, 'session-a.jsonl');
+    const base = {
+      sessionId: 'session-a',
+      cwd: '/workspace/project',
+      timestamp: '2026-07-22T00:00:00.000Z',
+    };
+    const notice = {
+      ...base,
+      type: 'user',
+      origin: { kind: 'task-notification' },
+      message: { role: 'user', content: 'Background task update' },
+    };
+    writeFileSync(transcript, record({ ...notice, uuid: 'notice-1' }));
+    const source = new ClaudeTranscriptSessionSource({ configDir: root });
+    const [session] = (await source.discover()).sessions;
+    const first = await source.read(session);
+    writeFileSync(
+      transcript,
+      [
+        { ...notice, uuid: 'notice-2', parentUuid: 'notice-1' },
+        {
+          ...base,
+          type: 'assistant',
+          uuid: 'reply-1',
+          parentUuid: 'notice-2',
+          message: { content: [{ type: 'text', text: 'Both jobs finished.' }] },
+        },
+        {
+          ...base,
+          type: 'system',
+          subtype: 'turn_duration',
+          uuid: 'done-1',
+          parentUuid: 'reply-1',
+        },
+      ]
+        .map(record)
+        .join(''),
+      { flag: 'a' },
+    );
+
+    const resumed = new ClaudeTranscriptSessionSource({ configDir: root });
+    const [resumedSession] = (await resumed.discover()).sessions;
+    const second = await resumed.read(
+      resumedSession,
+      JSON.parse(JSON.stringify(first.cursor)),
+    );
+    const events = [...first.events, ...second.events];
+    expect(events).toMatchObject([
+      { method: 'extension.notification', type: 'background-task-update' },
+      {
+        method: 'turn.started',
+        turnId: 'notice-1',
+        metadata: { trigger: PROVIDER_TURN_TRIGGER },
+      },
+      { method: 'extension.notification', type: 'background-task-update' },
+      {
+        method: 'content.text-delta',
+        turnId: 'notice-1',
+        delta: 'Both jobs finished.',
+      },
+      { method: 'turn.completed', turnId: 'notice-1' },
+    ]);
+    expect(projectRuntimeEventsToMessages(events.slice(0, 3))).toMatchObject([
+      { role: 'system', parts: [{ text: 'Background task update' }] },
+      { role: 'system', parts: [{ text: 'Background task update' }] },
+    ]);
+  });
+
+  test('closes a displaced provider turn once across a cursor split and late durations', async () => {
+    const root = fixtureDir();
+    const directory = join(root, 'projects', 'encoded-project');
+    mkdirSync(directory, { recursive: true });
+    const transcript = join(directory, 'session-a.jsonl');
+    const base = {
+      sessionId: 'session-a',
+      cwd: '/workspace/project',
+      timestamp: '2026-07-22T00:00:00.000Z',
+    };
+    const notice = {
+      ...base,
+      type: 'user',
+      origin: { kind: 'task-notification' },
+      message: { role: 'user', content: 'Background task update' },
+    };
+    const duration = (parentUuid: string) => ({
+      ...base,
+      type: 'system',
+      subtype: 'turn_duration',
+      uuid: `done-${parentUuid}`,
+      parentUuid,
+    });
+    writeFileSync(
+      transcript,
+      [
+        { ...notice, uuid: 'notice-1' },
+        { ...notice, uuid: 'notice-2', parentUuid: 'notice-1' },
+        {
+          ...base,
+          type: 'user',
+          uuid: 'typed',
+          parentUuid: 'notice-2',
+          message: { role: 'user', content: 'My question' },
+        },
+        duration('notice-1'),
+        duration('notice-2'),
+        {
+          ...base,
+          type: 'assistant',
+          uuid: 'reply',
+          parentUuid: 'typed',
+          message: { content: [{ type: 'text', text: 'My answer' }] },
+        },
+        duration('reply'),
+      ]
+        .map(record)
+        .join(''),
+    );
+    const source = new ClaudeTranscriptSessionSource({
+      configDir: root,
+      maxEvents: 4,
+    });
+    const [session] = (await source.discover()).sessions;
+    const first = await source.read(session);
+    expect(first.hasMore).toBe(true);
+    expect(first.events.at(-1)).toMatchObject({
+      method: 'turn.completed',
+      turnId: 'notice-1',
+      metadata: { claudeProviderDisplaced: true },
+    });
+    const second = await source.read(
+      session,
+      JSON.parse(JSON.stringify(first.cursor)),
+    );
+    const events = [...first.events, ...second.events];
+    expect(
+      events
+        .filter(({ method }) => method === 'turn.completed')
+        .map(({ turnId }) => turnId),
+    ).toEqual(['notice-1', 'typed']);
+    const fresh = new ClaudeTranscriptSessionSource({ configDir: root });
+    const [freshSession] = (await fresh.discover()).sessions;
+    expect(events).toEqual((await fresh.read(freshSession)).events);
+    expect(
+      projectRuntimeEventsToMessages(events, { markEndedTurns: true }),
+    ).toMatchObject([
+      { role: 'system', parts: [{ text: 'Background task update' }] },
+      { role: 'system', parts: [{ text: 'Background task update' }] },
+      { role: 'user', parts: [{ text: 'My question' }] },
+      {
+        role: 'assistant',
+        parts: [{ text: 'My answer' }],
+        metadata: { turnId: 'typed', turnEnded: 'completed' },
+      },
+    ]);
+  });
+
+  test.each([
+    { direction: undefined, followingReply: false },
+    { direction: undefined, followingReply: true },
+    { direction: 'newest' as const, followingReply: false },
+    { direction: 'newest' as const, followingReply: true },
+  ])(
+    'replays a late Claude terminal with direction $direction and following reply $followingReply',
+    async ({ direction, followingReply }) => {
+      const root = fixtureDir();
+      const directory = join(root, 'projects', 'encoded-project');
+      mkdirSync(directory, { recursive: true });
+      const records = [
+        {
+          type: 'user',
+          uuid: 'person-1',
+          sessionId: 'session-a',
+          cwd: '/workspace/project',
+          message: { role: 'user', content: 'Check links.' },
+        },
+        {
+          type: 'assistant',
+          uuid: 'reply-1',
+          parentUuid: 'person-1',
+          message: { content: [{ type: 'text', text: 'Checking.' }] },
+        },
+        {
+          type: 'system',
+          subtype: 'turn_duration',
+          uuid: 'done-1',
+          parentUuid: 'reply-1',
+        },
+        {
+          type: 'user',
+          uuid: 'notice',
+          parentUuid: 'done-1',
+          promptSource: 'system',
+          origin: { kind: 'task-notification' },
+          message: {
+            role: 'user',
+            content:
+              '<task-notification>\n<status>completed</status>\n</task-notification>',
+          },
+        },
+        {
+          type: 'assistant',
+          uuid: 'background-reply',
+          parentUuid: 'notice',
+          message: { content: [{ type: 'text', text: 'Links checked.' }] },
+        },
+        {
+          type: 'user',
+          uuid: 'person-2',
+          parentUuid: 'background-reply',
+          promptSource: 'typed',
+          message: { role: 'user', content: 'What changed?' },
+        },
+        ...(followingReply
+          ? [
+              {
+                type: 'assistant',
+                uuid: 'reply-2',
+                parentUuid: 'person-2',
+                message: { content: [{ type: 'text', text: 'The links.' }] },
+              },
+            ]
+          : []),
+        {
+          type: 'system',
+          subtype: 'turn_duration',
+          uuid: 'background-done',
+          parentUuid: 'background-reply',
+        },
+        {
+          type: 'system',
+          subtype: 'turn_duration',
+          uuid: 'done-2',
+          parentUuid: followingReply ? 'reply-2' : 'person-2',
+        },
+      ];
+      writeFileSync(
+        join(directory, 'session-a.jsonl'),
+        records
+          .map((entry, index) =>
+            record({
+              ...entry,
+              timestamp: new Date(
+                Date.UTC(2026, 11, 12, 0, 0, index),
+              ).toISOString(),
+            }),
+          )
+          .join(''),
+      );
+      const source = new ClaudeTranscriptSessionSource({ configDir: root });
+      const [session] = (await source.discover()).sessions;
+      const { events: completeEvents } = await source.read(session);
+      const events = completeEvents.slice(0, -1);
+      const followingTerminal = completeEvents.at(-1)!;
+      expect(followingTerminal).toMatchObject({
+        method: 'turn.completed',
+        turnId: 'person-2',
+      });
+      expect(events.map(({ method, turnId }) => [method, turnId])).toEqual([
+        ['turn.started', 'person-1'],
+        ['content.text-delta', 'person-1'],
+        ['turn.completed', 'person-1'],
+        ['extension.notification', 'person-1'],
+        ['turn.started', 'notice'],
+        ['content.text-delta', 'notice'],
+        ['turn.started', 'person-2'],
+        ...(followingReply ? [['content.text-delta', 'person-2']] : []),
+        ['turn.completed', 'notice'],
+      ]);
+
+      const store = new EventStore(join(root, 'events.sqlite'));
+      try {
+        for (const event of events) store.appendEvent(event);
+        const latest = store.listEventWindowByTurn(session.threadId, {
+          direction,
+          turnLimit: 2,
+        });
+        expect(latest.nextCursor).toEqual(expect.any(String));
+        const older = store.listEventWindowByTurn(session.threadId, {
+          direction,
+          turnLimit: 2,
+          cursor: latest.nextCursor,
+        });
+        const full = store.listEventWindowByTurn(session.threadId, {
+          direction,
+          turnLimit: 3,
+        });
+        expect(latest.events.map(({ payload }) => payload)).toEqual(
+          events.slice(3),
+        );
+        expect(older.events.map(({ payload }) => payload)).toEqual(
+          events.slice(0, 3),
+        );
+        expect(older.hasMore).toBe(false);
+        expect(full.events).toEqual([...older.events, ...latest.events]);
+        const notice = [
+          'system',
+          'Background task finished',
+          undefined,
+          undefined,
+          undefined,
+        ];
+        const followingPrompt = [
+          'user',
+          'What changed?',
+          'person-2',
+          undefined,
+          undefined,
+        ];
+        const summarize = (page: typeof events, markEndedTurns: boolean) =>
+          projectRuntimeEventsToMessages(
+            page,
+            markEndedTurns ? { markEndedTurns } : undefined,
+          ).map(({ role, parts, metadata }) => [
+            role,
+            parts.map(({ text }) => text).join(''),
+            role === 'system' ? undefined : metadata?.turnId,
+            metadata?.turnEnded,
+            metadata?.answerEligible,
+          ]);
+        for (const markEnded of [false, true]) {
+          const ended = markEnded ? 'completed' : undefined;
+          const earlier = [
+            ['user', 'Check links.', 'person-1', undefined, undefined],
+            ['assistant', 'Checking.', 'person-1', ended, true],
+          ];
+          const following = followingReply
+            ? [['assistant', 'The links.', 'person-2', undefined, undefined]]
+            : [];
+          const later = [
+            notice,
+            ['assistant', 'Links checked.', 'notice', ended, true],
+            followingPrompt,
+            ...following,
+          ];
+          expect(
+            summarize(
+              older.events.map(({ payload }) => payload),
+              markEnded,
+            ),
+          ).toEqual(earlier);
+          expect(
+            summarize(
+              latest.events.map(({ payload }) => payload),
+              markEnded,
+            ),
+          ).toEqual(later);
+          expect(
+            summarize(
+              full.events.map(({ payload }) => payload),
+              markEnded,
+            ),
+          ).toEqual([...earlier, ...later]);
+
+          // The terminal can be present in a window with its owner's reply missing.
+          const followingOnly = latest.events
+            .map(({ payload }) => payload)
+            .filter(
+              ({ turnId, method }) =>
+                turnId === 'person-2' ||
+                (turnId === 'notice' && method === 'turn.completed'),
+            );
+          expect(summarize(followingOnly, markEnded)).toEqual([
+            followingPrompt,
+            ...following,
+          ]);
+          expect(summarize(followingOnly.slice(-1), markEnded)).toEqual([]);
+        }
+
+        store.appendEvent(followingTerminal);
+        const closed = store.listEventWindowByTurn(session.threadId, {
+          direction,
+          turnLimit: 2,
+        });
+        for (const markEnded of [false, true]) {
+          const ended = markEnded ? 'completed' : undefined;
+          expect(
+            summarize(
+              closed.events.map(({ payload }) => payload),
+              markEnded,
+            ),
+          ).toEqual([
+            notice,
+            ['assistant', 'Links checked.', 'notice', ended, true],
+            followingPrompt,
+            ...(followingReply || markEnded
+              ? [
+                  [
+                    'assistant',
+                    followingReply ? 'The links.' : '',
+                    'person-2',
+                    ended,
+                    true,
+                  ],
+                ]
+              : []),
+          ]);
+        }
+      } finally {
+        store.close();
+      }
+    },
+  );
+
+  test.each(['turn_duration', 'stop_hook_summary'])(
+    'keeps the reply to a task notice in its own provider turn after %s',
+    async (subtype) => {
+      const root = fixtureDir();
+      const directory = join(root, 'projects', 'encoded-project');
+      mkdirSync(directory, { recursive: true });
+      const transcript = join(directory, 'session-a.jsonl');
+      writeFileSync(
+        transcript,
+        [
+          {
+            type: 'user',
+            uuid: 'user-1',
+            sessionId: 'session-a',
+            cwd: '/workspace/project',
+            promptSource: 'typed',
+            message: {
+              role: 'user',
+              content: 'Check the links in the background.',
+            },
+          },
+          {
+            type: 'assistant',
+            uuid: 'assistant-1',
+            parentUuid: 'user-1',
+            message: {
+              content: [{ type: 'text', text: 'The link checker is running.' }],
+              usage: { input_tokens: 10, output_tokens: 2 },
+            },
+          },
+          {
+            type: 'system',
+            subtype,
+            uuid: 'done-1',
+            parentUuid: 'assistant-1',
+          },
+          {
+            type: 'user',
+            uuid: 'notice-1',
+            parentUuid: 'done-1',
+            promptSource: 'system',
+            origin: { kind: 'task-notification' },
+            message: {
+              role: 'user',
+              content:
+                '<task-notification>\n<status>completed</status>\n</task-notification>',
+            },
+          },
+        ]
+          .map(record)
+          .join(''),
+      );
+      const source = new ClaudeTranscriptSessionSource({ configDir: root });
+      const [session] = (await source.discover()).sessions;
+      const beforeReply = await source.read(session);
+
+      writeFileSync(
+        transcript,
+        [
+          {
+            type: 'assistant',
+            uuid: 'tool-use',
+            parentUuid: 'notice-1',
+            message: {
+              content: [
+                {
+                  type: 'tool_use',
+                  id: 'read-links',
+                  name: 'Read',
+                  input: { file_path: 'links.txt' },
+                },
+              ],
+              usage: { input_tokens: 20, output_tokens: 3 },
+            },
+          },
+          {
+            type: 'user',
+            uuid: 'tool-result',
+            parentUuid: 'tool-use',
+            message: {
+              role: 'user',
+              content: [
+                {
+                  type: 'tool_result',
+                  tool_use_id: 'read-links',
+                  content: 'All links passed.',
+                },
+              ],
+            },
+          },
+          {
+            type: 'assistant',
+            uuid: 'assistant-2',
+            parentUuid: 'tool-result',
+            message: {
+              content: [{ type: 'text', text: 'All links passed.' }],
+              usage: { input_tokens: 30, output_tokens: 4 },
+            },
+          },
+          {
+            type: 'system',
+            subtype: 'turn_duration',
+            uuid: 'done-2',
+            parentUuid: 'assistant-2',
+          },
+        ]
+          .map(record)
+          .join(''),
+        { flag: 'a' },
+      );
+      const resumed = new ClaudeTranscriptSessionSource({ configDir: root });
+      const [resumedSession] = (await resumed.discover()).sessions;
+      const afterReply = await resumed.read(
+        resumedSession,
+        JSON.parse(JSON.stringify(beforeReply.cursor)),
+      );
+      const events = [...beforeReply.events, ...afterReply.events];
+
+      expect(
+        events.filter((event) => event.method === 'turn.completed'),
+      ).toMatchObject([
+        ...(subtype === 'turn_duration' ? [{ turnId: 'user-1' }] : []),
+        { turnId: 'notice-1', metadata: { trigger: PROVIDER_TURN_TRIGGER } },
+      ]);
+      expect(
+        events.filter((event) => event.method === 'token-usage.updated'),
+      ).toMatchObject([
+        { turnId: 'user-1', totalTokens: 12 },
+        { turnId: 'notice-1', totalTokens: 57 },
+      ]);
+      expect(
+        events.slice(
+          events.findIndex(
+            (event) => event.method === 'extension.notification',
+          ),
+          -2,
+        ),
+      ).toMatchObject([
+        { method: 'extension.notification', type: 'background-task-finished' },
+        {
+          method: 'turn.started',
+          turnId: 'notice-1',
+          metadata: { trigger: PROVIDER_TURN_TRIGGER },
+        },
+        { method: 'tool.started', turnId: 'notice-1', toolName: 'Read' },
+        { method: 'tool.completed', turnId: 'notice-1' },
+        { method: 'content.text-delta', turnId: 'notice-1' },
+      ]);
+      expect(projectRuntimeEventsToMessages(events)).toMatchObject([
+        {
+          role: 'user',
+          parts: [{ text: 'Check the links in the background.' }],
+        },
+        {
+          role: 'assistant',
+          parts: [{ text: 'The link checker is running.' }],
+        },
+        {
+          role: 'system',
+          parts: [
+            { type: 'transcript-marker', text: 'Background task finished' },
+          ],
+        },
+        {
+          role: 'assistant',
+          metadata: { turnId: 'notice-1', sender: { kind: 'provider' } },
+          parts: [
+            {
+              type: 'tool-invocation',
+              toolName: 'Read',
+              args: { file_path: 'links.txt' },
+            },
+            { type: 'text', text: 'All links passed.' },
+          ],
+        },
+      ]);
+    },
+  );
 
   test('continues a multi-event JSONL line without dropping events at the cap', async () => {
     const root = fixtureDir();

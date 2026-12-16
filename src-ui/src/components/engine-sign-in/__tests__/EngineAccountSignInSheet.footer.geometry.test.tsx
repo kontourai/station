@@ -12,6 +12,7 @@ import {
   chromiumIsInstalled,
   resolveCssImports,
 } from '../../../../../tests/helpers/css-cascade-fixture';
+import { minimumMeasuredSize } from '../../../../../tests/helpers/touch-target';
 import { Button } from '../../Button';
 import { Dialog } from '../../Dialog';
 
@@ -124,7 +125,9 @@ describe.skipIf(!chromiumAvailable)(
 
     test('on a desktop the line is level with the middle of Cancel, at the footer’s start', async () => {
       const result = await measure(1024, false);
-      expect(result.cancelHeight).toBeGreaterThanOrEqual(32);
+      expect(result.cancelHeight).toBeGreaterThanOrEqual(
+        minimumMeasuredSize(32),
+      );
       expect(Math.abs(result.keptMiddle - result.cancelMiddle)).toBeLessThan(1);
       expect(result.keptRight).toBeLessThanOrEqual(result.cancelLeft);
       expect(result.keptLeft - result.footerLeft).toBeLessThan(40);

@@ -1,18 +1,17 @@
-import {
-  INBOX_SECTION_IDS,
-  type InboxSectionId,
-} from '@kontourai/station-contracts/device-settings';
+import { linkedPullRequestDescription } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { GitReadLocation } from '@kontourai/station-sdk';
 import {
   type CSSProperties,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
+import { activeChatsStore } from '../../contexts/active-chats-store';
 import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { useConversationOnScreen } from '../../contexts/conversation-on-screen-store';
 import { useSessionWorkClaims } from '../../contexts/WorkClaimsContext';
@@ -22,12 +21,12 @@ import {
   useContextMenuGesture,
 } from '../../hooks/useContextMenuGesture';
 import { useDocumentFocused } from '../../hooks/useDocumentFocused';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
 import { agentMark, workIdentityMarks } from '../../utils/identity-marks';
 import { clockTime, relativeTime } from '../../utils/relativeTime';
 import type { SessionIconAgent } from '../../utils/sessionDisplay';
 import {
-  isCurrentInboxItem,
   rowReadStateUnknown,
   rowReadsUnread,
 } from '../../views/home/conversation-read-state';
@@ -35,25 +34,32 @@ import {
   draftDiscardThreadId,
   draftSessionIds,
 } from '../../views/home/draft-lane';
-import { workAttentionCount } from '../../views/home/home-lane-model';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { useObservedWorkStatus } from '../../views/home/useObservedWorkStatus';
-import type { WorkFacts, WorkFactsById } from '../../views/home/work-facts';
+import type { WorkFacts } from '../../views/home/work-facts';
 import { type WorkStatus, workStatusText } from '../../views/home/work-status';
-import { ActionOverflowMenu } from '../ActionOverflowMenu';
+import {
+  type AnchoredMenuAction,
+  AnchoredMenuActions,
+} from '../AnchoredMenuActions';
 import { Button } from '../Button';
 import {
   ContextMenu,
   type ContextMenuAction,
   contextMenuAnchor,
 } from '../ContextMenu';
-import { DisclosureToggle } from '../DisclosureToggle';
+import {
+  comparisonModelEffort,
+  comparisonModelLabel,
+  ModelComparisonPreview,
+} from '../chat-start/startChatSelection';
 import { DiscardDraftButton } from '../drafts/DiscardDraftButton';
 import {
   CheckGlyph,
   CopyGlyph,
   DiscardGlyph,
   EditGlyph,
+  FolderGlyph,
   MessageGlyph,
   MoreGlyph,
   PinGlyph,
@@ -77,23 +83,18 @@ import {
   inboxRowActions,
 } from '../inbox-row/inbox-row-actions';
 import { inboxRowChips } from '../inbox-row/inbox-row-chips';
-import { rowProjectMarks } from '../inbox-row/row-project-marks';
 import { UnconfirmedDeliveryFlag } from '../inbox-row/UnconfirmedDeliveryFlag';
 import { useInboxRowIdentityActions } from '../inbox-row/useInboxRowIdentityActions';
-import { WorkGroupLabel } from '../inbox-row/WorkGroupLabel';
-import { WorkItemFamily } from '../inbox-row/WorkItemFamily';
+import { WorkRunDuration } from '../inbox-row/WorkRunDuration';
 import { LazyBoundary } from '../LazyBoundary';
-import { RowMenu, type RowMenuItem } from '../notifications/RowMenu';
+import { LinkedPullRequestMark } from '../pull-requests/LinkedPullRequestMark';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
-import { ErrorState } from '../state';
+import { Tag } from '../Tag';
 import { InboxLinkedPullRequest } from './InboxLinkedPullRequest';
 import { discardUnsentDraft } from './inbox-dismissals';
-import type { MobileActivityGroup } from './mobile-activity-groups';
-import { inboxResolutionId } from './mobile-inbox-selection';
-import { useConversationWorkState } from './useConversationWorkState';
 import './ChatDockInboxPanel.css';
 import {
   endConversationReferenceDrag,
@@ -103,8 +104,8 @@ import {
 import '../inbox-row/InboxRow.css';
 // The danger row treatment the sheet's Discard shares with every overflow.
 import '../ActionOverflowMenu.css';
-
-const SETTLED_PAGE_SIZE = 20;
+import { ChatRowCorners, ChatRowFacts } from '../inbox-row/ChatRowCorners';
+import { useChatRowDetails } from '../inbox-row/ChatRowDetails';
 
 /**
  * kontourai/station#3312 — the one inbox, two chromes split.
@@ -313,7 +314,7 @@ const loadChatInboxDetailsSheet = () =>
  * The row's snooze control (D7): ONE button that opens the duration choice,
  * never a one-tap default. A snoozed row shows Wake now instead.
  */
-function SnoozeActions({
+export function SnoozeActions({
   action,
   showLabel = false,
 }: {
@@ -397,8 +398,10 @@ function SnoozeActions({
  * list (each choice with the time it ends), then Discard draft. A Draft's
  * server discard keeps its own in-place button beside the menu.
  */
-function inboxRowMenuItems(actions: readonly InboxRowAction[]): RowMenuItem[] {
-  return actions.flatMap((action): RowMenuItem[] => {
+function inboxRowMenuItems(
+  actions: readonly InboxRowAction[],
+): AnchoredMenuAction[] {
+  return actions.flatMap((action): AnchoredMenuAction[] => {
     if (action.kind === 'discard') return [];
     if (action.kind === 'snooze')
       return action.isSnoozed
@@ -531,8 +534,18 @@ function InboxCommandButton({
 }
 
 interface InboxRowProps {
+  rowDetails?: ReturnType<typeof useChatRowDetails>;
   inlineApproval?: boolean;
   item: HomeWorkItem;
+  chatList?: {
+    sideChatParent?: string;
+    option?: {
+      id: string;
+      selected: boolean;
+      match: string;
+      onHover: () => void;
+    };
+  };
   isCurrent: boolean;
   isSnoozed: boolean;
   now: number;
@@ -668,6 +681,53 @@ function useHasUnsentComposerDraft(item: HomeWorkItem): boolean {
   );
 }
 
+function ComparedChatModel({ item }: { item: HomeWorkItem }) {
+  const enabled = useContext(ModelComparisonPreview);
+  if (!enabled || !item.chatSessionId) return null;
+  return (
+    <ComparedChatLabelForChat
+      sessionId={item.chatSessionId}
+      model={item.modelLabel}
+    />
+  );
+}
+
+function ComparedChatLabelForChat({
+  sessionId,
+  model,
+}: {
+  sessionId: string;
+  model: string;
+}) {
+  const comparison = useSyncExternalStore(
+    activeChatsStore.subscribe,
+    () => {
+      const chat = activeChatsStore.getSnapshot()[sessionId];
+      return comparisonModelEffort(chat);
+    },
+    () => undefined,
+  );
+  return (
+    comparison !== undefined && (
+      <ComparedChatModelLabel model={model} effort={comparison} />
+    )
+  );
+}
+
+function ComparedChatModelLabel({
+  model,
+  effort,
+}: {
+  model: string;
+  effort?: string;
+}) {
+  const previews = useSurfaceVisibilityFlags();
+  const label = comparisonModelLabel(model, effort);
+  return previews.has('several-model-start') && label ? (
+    <span className="inbox-row__comparison-model">{label}</span>
+  ) : null;
+}
+
 /**
  * The row title. Unread sets it bold (#3075), and a weight change must not
  * move anything: a bolder title is wider, so it could re-wrap a two-line
@@ -675,14 +735,36 @@ function useHasUnsentComposerDraft(item: HomeWorkItem): boolean {
  * size of its bold rendering (an invisible bold copy, `data-title`, laid in
  * the same grid cell by CSS), whichever weight is showing.
  */
-function InboxRowTitle({ title, pinned }: { title: string; pinned: boolean }) {
+function InboxRowTitle({
+  title,
+  pinned,
+  match,
+}: {
+  title: string;
+  pinned: boolean;
+  match?: string;
+}) {
+  const start = match
+    ? title.toLocaleLowerCase().indexOf(match.toLocaleLowerCase())
+    : -1;
+  const end = start + (match?.length ?? 0);
   return (
     <strong
       className="chat-dock-inbox__title inbox-row__title"
       title={title}
       data-title={title}
     >
-      <span className="inbox-row__title-text">{title}</span>
+      <span className="inbox-row__title-text">
+        {start < 0 ? (
+          title
+        ) : (
+          <>
+            {title.slice(0, start)}
+            <mark>{title.slice(start, end)}</mark>
+            {title.slice(end)}
+          </>
+        )}
+      </span>
       {pinned && <InboxPinIndicator />}
     </strong>
   );
@@ -698,16 +780,17 @@ function InboxRowProjectLine({
   hasUnsentDraft,
   compact = true,
   remoteProject = false,
+  folder = false,
   children,
-  showTaskPrefix = true,
 }: Pick<InboxRowProps, 'item' | 'projectIcon' | 'projectAccent' | 'compact'> & {
   statusId: string;
   contextLabel: string;
+  /** The label names the folder the chat runs in, not a project. */
+  folder?: boolean;
   stationLabel?: string;
   hasUnsentDraft?: boolean;
   remoteProject?: boolean;
   children?: ReactNode;
-  showTaskPrefix?: boolean;
 }) {
   return (
     <span
@@ -719,7 +802,6 @@ function InboxRowProjectLine({
           : undefined
       }
     >
-      {showTaskPrefix && item.kind === 'task' && 'Task · '}
       {(!compact || item.projectSlug || item.projectLabel !== 'No project') && (
         <ProjectAccentSwatch
           size={compact ? 16 : 12}
@@ -728,6 +810,9 @@ function InboxRowProjectLine({
           name={contextLabel}
           fallback={compact || remoteProject ? 'initials' : 'dot'}
         />
+      )}
+      {folder && (
+        <FolderGlyph className="inbox-row__folder-glyph" aria-hidden="true" />
       )}
       <span className="inbox-row__project">{contextLabel}</span>
       {stationLabel && (
@@ -756,6 +841,7 @@ function InboxRowSummary({
   statusId: string;
   children: ReactNode;
 }) {
+  const quietSince = status.rung === 'quiet' ? status.since : undefined;
   return (
     <>
       <InboxRowTitle title={item.title} pinned={pinned} /> {children}{' '}
@@ -773,7 +859,14 @@ function InboxRowSummary({
               : status.word}
           </span>
         </span>{' '}
-        {status.since !== undefined ? (
+        {status.turnStartedAt !== undefined || quietSince !== undefined ? (
+          <WorkRunDuration
+            startedAt={status.turnStartedAt}
+            quietSince={quietSince}
+            className="inbox-row__elapsed"
+            descriptionId={`${statusId}-duration`}
+          />
+        ) : status.since !== undefined ? (
           <InboxRowDuration
             since={status.since}
             now={now}
@@ -782,7 +875,9 @@ function InboxRowSummary({
           />
         ) : status.rung === 'scheduled' && item.nextWakeUpAt ? (
           <span>Check at {clockTime(Date.parse(item.nextWakeUpAt), now)}</span>
-        ) : item.updatedAt > 0 ? (
+        ) : status.rung !== 'running' &&
+          status.childWorkCount === undefined &&
+          item.updatedAt > 0 ? (
           <span className="inbox-row__time">
             {relativeTime(
               status.rung === 'done' || status.rung === 'cutOff'
@@ -803,8 +898,10 @@ function InboxRowSummary({
 }
 
 export function InboxRow({
+  rowDetails,
   onCloseChat,
   item,
+  chatList,
   inlineApproval,
   isCurrent,
   isSnoozed,
@@ -863,7 +960,7 @@ export function InboxRow({
     pinned,
     pinAction,
     copyActions,
-  } = useInboxRowIdentityActions(item);
+  } = useInboxRowIdentityActions(item, facts);
   // A sheet that stays open across shelf changes needs the new row’s anchor.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -881,13 +978,23 @@ export function InboxRow({
   const claims = useSessionWorkClaims(facts?.hostDetails === false ? {} : item);
   const remoteProject = Boolean(item.environmentId || facts?.station);
   const stationLabel = facts?.station?.label ?? item.environmentLabel;
-  const chips = inboxRowChips(item, { isWoken, claims, stationLabel });
+  const chips = inboxRowChips(item, {
+    isWoken,
+    claims,
+    stationLabel,
+    unread,
+  });
   // Provider identity does not establish which app originated a transcript.
-  const agentText = item.agentLabel;
+  // A Task no agent is assigned to carries the word "Task" as its agent label,
+  // which is the kind again, not an agent: the status line already says it.
+  const agentText =
+    item.kind === 'task' && item.agentLabel === 'Task'
+      ? undefined
+      : item.agentLabel;
   const directoryContext =
     !item.projectSlug && item.projectLabel === 'No project' && item.cwdLabel;
   const contextLabel = directoryContext
-    ? `Directory · ${directoryContext}`
+    ? directoryContext
     : compact &&
         !remoteProject &&
         facts?.hostDetails !== false &&
@@ -919,7 +1026,7 @@ export function InboxRow({
     element: HTMLElement,
     point: ContextMenuPoint | null,
   ) => {
-    if (!rowActionsEnabled || detailsOpen || !rowButtonRef.current)
+    if (chatList || !rowActionsEnabled || detailsOpen || !rowButtonRef.current)
       return false;
     rowButtonRef.current.focus();
     hoverQuiet.current = true;
@@ -973,7 +1080,8 @@ export function InboxRow({
         : undefined,
   });
   // Open chat alone is the row itself: no menu for it.
-  const hasActions = details || actions.some((action) => action.id !== 'open');
+  const hasActions =
+    !chatList && (details || actions.some((action) => action.id !== 'open'));
   const serverDiscard = actions.find(
     (action): action is Extract<InboxRowAction, { kind: 'discard' }> =>
       action.kind === 'discard',
@@ -1131,6 +1239,7 @@ export function InboxRow({
       item={item}
       statusId={statusId}
       contextLabel={contextLabel}
+      folder={Boolean(directoryContext)}
       compact={summary}
       projectAccent={projectAccent}
       projectIcon={projectIcon}
@@ -1149,6 +1258,7 @@ export function InboxRow({
   );
   const spokenContext = [
     pinned && 'Pinned',
+    chatList?.sideChatParent && `side chat of ${chatList.sideChatParent}`,
     size === 'slim' && contextLabel,
     size === 'slim' && agentText,
     item.controlMode === 'read-only-attached' && 'third-party session',
@@ -1157,13 +1267,21 @@ export function InboxRow({
   ]
     .filter(Boolean)
     .join(', ');
+  const quietSince = status.rung === 'quiet' ? status.since : undefined;
+  const hasRunDuration =
+    status.turnStartedAt !== undefined || quietSince !== undefined;
+  const showRelativeTime =
+    hasTime && status.rung !== 'running' && status.rung !== 'quiet';
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: hover/focus host for the metadata card; the keyboard paths are the row button (focus opens the card) and Escape (the card closes itself).
     <div
       className={[
         'chat-dock-inbox__row',
         'inbox-row',
+        rowDetails && 'chat-row',
+        rowDetails && actionsOnHold && 'chat-row--phone',
         `inbox-row--${size}`,
+        chatList && 'inbox-row--chat-list',
         `inbox-row--${chrome}`,
         hasActions && !actionsOnHold ? 'inbox-row--has-actions' : '',
         isCurrent ? 'is-current' : '',
@@ -1178,9 +1296,11 @@ export function InboxRow({
       data-testid="inbox-row"
       data-unread={unread ? '' : undefined}
       data-read-unknown={readUnknown ? '' : undefined}
+      data-side-chat={chatList?.sideChatParent ? '' : undefined}
       data-row-key={rowKey ?? item.id}
       data-status-rung={status.rung}
       data-lane={status.lane}
+      onPointerMoveCapture={chatList?.option?.onHover}
       {...gesture}
       onPointerDown={(event) => {
         gesture.onPointerDown(event);
@@ -1287,13 +1407,33 @@ export function InboxRow({
         // The visible row supplies its name in reading order. Only the
         // off-screen reason and coarse duration belong in its description.
         ref={rowButtonRef}
-        aria-describedby={describedBy}
+        id={chatList?.option?.id}
+        role={chatList?.option ? 'option' : undefined}
+        {...(chatList?.option && { 'aria-selected': chatList.option.selected })}
+        tabIndex={chatList?.option ? -1 : undefined}
+        onMouseDown={
+          chatList?.option ? (event) => event.preventDefault() : undefined
+        }
+        data-working-chat-origin={chatList && !chatList.option ? '' : undefined}
+        aria-describedby={
+          rowDetails
+            ? [
+                explanation && reasonId,
+                (hasRunDuration || status.since !== undefined) && durationId,
+                facts?.unconfirmedDelivery && flagId,
+              ]
+                .filter(Boolean)
+                .join(' ') || undefined
+            : size === 'slim' && hasRunDuration
+              ? [describedBy, durationId].filter(Boolean).join(' ')
+              : describedBy
+        }
         aria-pressed={selectedIds ? selectedIds.has(item.id) : undefined}
         aria-current={isCurrent ? 'true' : undefined}
         onClick={() =>
           selectedIds && onSelectRow ? onSelectRow(item) : onActivate(item)
         }
-        {...(referenceable?.ids.has(item.id)
+        {...(!chatList?.option && referenceable?.ids.has(item.id)
           ? {
               draggable: true,
               onDragStart: (event: React.DragEvent<HTMLElement>) =>
@@ -1311,7 +1451,31 @@ export function InboxRow({
             {selectedIds.has(item.id) ? <CheckGlyph /> : null}
           </span>
         )}
-        {summary && size !== 'slim' ? (
+        {rowDetails ? (
+          <ChatRowCorners
+            item={item}
+            now={now}
+            status={status}
+            statusId={statusId}
+            reasonId={reasonId}
+            durationId={durationId}
+            facts={facts}
+            chips={chips}
+            station={stationLabel ?? facts?.chatBinding?.stationName}
+            title={<InboxRowTitle title={item.title} pinned={pinned} />}
+            project={
+              <InboxRowProjectLine
+                item={item}
+                statusId={statusId}
+                contextLabel={contextLabel}
+                projectIcon={projectIcon}
+                projectAccent={projectAccent}
+                folder={Boolean(directoryContext)}
+                hasUnsentDraft={hasUnsentDraft}
+              />
+            }
+          />
+        ) : summary && size !== 'slim' ? (
           <>
             <InboxRowSummary
               item={item}
@@ -1328,27 +1492,51 @@ export function InboxRow({
           </>
         ) : size === 'slim' ? (
           <>
-            <span className="inbox-row__slim-status" data-tone={status.tone}>
-              <InboxRowStatusGlyph rung={status.rung} />
+            <span
+              className="inbox-row__slim-status"
+              data-tone={status.tone}
+              title={
+                chatList && !chatList.option
+                  ? workStatusText(status)
+                  : undefined
+              }
+            >
+              {chatList && status.rung === 'running' ? (
+                <span className="button__spinner" aria-hidden="true" />
+              ) : (
+                <InboxRowStatusGlyph rung={status.rung} />
+              )}
             </span>
-            <ProjectAccentSwatch
-              accent={projectAccent}
-              icon={projectIcon}
-              fallback={remoteProject ? 'initials' : 'dot'}
-              name={contextLabel}
-            />
-            <InboxRowTitle title={item.title} pinned={pinned} />{' '}
+            {!chatList && (
+              <ProjectAccentSwatch
+                accent={projectAccent}
+                icon={projectIcon}
+                fallback={remoteProject ? 'initials' : 'dot'}
+                name={contextLabel}
+              />
+            )}
+            <InboxRowTitle
+              title={item.title}
+              pinned={pinned}
+              match={chatList?.option?.match}
+            />{' '}
             {hasUnsentDraft && <DraftMarker />}
             {/* Provenance survives the one-line size: a remote row must
                 never read as local work. */}
-            {stationLabel && (
+            {stationLabel && !chatList && (
               <span className="inbox-row__slim-remote">
                 <bdi>{stationLabel}</bdi>
               </span>
             )}{' '}
             <span
               id={statusId}
-              className="inbox-row__slim-word"
+              className={
+                chatList &&
+                (!chatList.option ||
+                  (status.lane !== 'needsYou' && status.rung !== 'failed'))
+                  ? 'sr-only'
+                  : 'inbox-row__slim-word'
+              }
               data-testid="inbox-row-status"
               // No duration in the tooltip: it would be frozen at the
               // list's coarse clock beside a ticking number.
@@ -1364,11 +1552,18 @@ export function InboxRow({
                 </span>
               )}
             </span>{' '}
-            {hasTime && (
-              <span className="inbox-row__time">
+            {hasRunDuration ? (
+              <WorkRunDuration
+                startedAt={status.turnStartedAt}
+                quietSince={quietSince}
+                className="inbox-row__time"
+                descriptionId={durationId}
+              />
+            ) : showRelativeTime ? (
+              <span className="inbox-row__time inbox-row__time--relative">
                 {relativeTime(item.updatedAt, now)}
               </span>
-            )}
+            ) : null}
           </>
         ) : (
           <>
@@ -1377,13 +1572,18 @@ export function InboxRow({
                 hover actions take over. */}
             <span className="inbox-row__headline">
               <InboxRowTitle title={item.title} pinned={pinned} />{' '}
-              {/* Never a fabricated duration: an item with no real
-                  timestamp shows no time. */}
-              {hasTime && (
+              {hasRunDuration ? (
+                <WorkRunDuration
+                  startedAt={status.turnStartedAt}
+                  quietSince={quietSince}
+                  className="inbox-row__time"
+                  descriptionId={durationId}
+                />
+              ) : showRelativeTime ? (
                 <span className="inbox-row__time">
                   {relativeTime(item.updatedAt, now)}
                 </span>
-              )}
+              ) : null}
             </span>{' '}
             <span className="inbox-row__state">
               <InboxRowStatusLine
@@ -1398,6 +1598,22 @@ export function InboxRow({
             <InboxRowChips chips={chips} />
           </>
         )}
+        {(chatList?.option || actionsOnHold) &&
+          !rowDetails &&
+          facts?.matchedPullRequest && (
+            <span
+              title={linkedPullRequestDescription(facts.matchedPullRequest)}
+            >
+              <LinkedPullRequestMark
+                link={facts.matchedPullRequest}
+                extra={(facts.pullRequests?.length ?? 1) - 1}
+              />
+              <span className="sr-only">
+                {linkedPullRequestDescription(facts.matchedPullRequest)}
+              </span>
+            </span>
+          )}
+        <ComparedChatModel item={item} />
         {spokenContext && (
           <>
             {' '}
@@ -1405,13 +1621,13 @@ export function InboxRow({
           </>
         )}
       </button>
-      {!actionsOnHold && facts?.pullRequests?.length ? (
+      {!chatList && !actionsOnHold && facts?.pullRequests?.length ? (
         <InboxLinkedPullRequest
           links={facts?.pullRequests}
           projectSlug={item.projectSlug}
         />
       ) : null}
-      {facts?.observedWorkspace?.diffStat && (
+      {!chatList && facts?.observedWorkspace?.diffStat && (
         <span
           className="inbox-row__diff-stat inbox-row__chip"
           role="img"
@@ -1441,7 +1657,7 @@ export function InboxRow({
               <MoreGlyph />
             </button>
           ) : (
-            <RowMenu
+            <AnchoredMenuActions
               items={() => inboxRowMenuItems(actions)}
               label={`Actions for ${item.title}`}
               onOpenChange={onMenuOpenChange}
@@ -1459,7 +1675,7 @@ export function InboxRow({
               : null}
         </div>
       )}
-      {facts?.unconfirmedDelivery && (
+      {!chatList && facts?.unconfirmedDelivery && (
         <UnconfirmedDeliveryFlag
           turns={facts.unconfirmedDelivery}
           checkable={!remoteProject && facts.hostDetails !== false}
@@ -1562,6 +1778,17 @@ export function InboxRow({
             }}
           />
         )}
+      {rowDetails && (
+        <ChatRowFacts
+          details={rowDetails}
+          item={item}
+          facts={facts}
+          identity={identity}
+          status={status}
+          phone={actionsOnHold}
+          canOpenPullRequest={!chatList && !actionsOnHold}
+        />
+      )}
     </div>
   );
 }
@@ -1576,6 +1803,7 @@ export function InboxTaskRow({
   facts,
   onActivate,
   onOpenTaskQuestions,
+  preview = false,
   onSnoozeWake,
   done,
   isSnoozed,
@@ -1605,6 +1833,7 @@ export function InboxTaskRow({
   | 'isSnoozed'
 > & {
   onOpenTaskQuestions?: (item: HomeWorkItem) => void;
+  preview?: boolean;
   attention?: { reason: string; actions: ReactNode };
 }) {
   const id = useId();
@@ -1616,7 +1845,7 @@ export function InboxTaskRow({
     pinned,
     pinAction,
     copyActions,
-  } = useInboxRowIdentityActions(item);
+  } = useInboxRowIdentityActions(item, facts);
   const openContext = (
     element: HTMLElement,
     point: ContextMenuPoint | null,
@@ -1656,7 +1885,7 @@ export function InboxTaskRow({
   const questionCount = facts?.taskOpenQuestionCount ?? 0;
   return (
     <div
-      className={`chat-dock-inbox__row inbox-row inbox-row--card inbox-row--${chrome}${menu && !attention ? ' inbox-row--has-actions' : ''}${attention ? ' inbox-row--task-attention' : ''}`}
+      className={`chat-dock-inbox__row inbox-row inbox-row--card inbox-row--${chrome}${menu && !attention ? ' inbox-row--has-actions' : ''}${preview || attention ? ' inbox-row--task-preview' : ''}${attention ? ' inbox-row--task-attention' : ''}`}
       data-row-key={item.id}
       {...gesture}
     >
@@ -1678,7 +1907,7 @@ export function InboxTaskRow({
           if (chrome === 'hover') openContext(event.currentTarget, null);
           else onHoldRow?.(item);
         }}
-        aria-describedby={`${id}-project ${id}`}
+        aria-describedby={`${id}-project ${id}${attention ? ` ${id}-reason` : ''}`}
         onClick={() =>
           selectedIds && onSelectRow ? onSelectRow(item) : onActivate(item)
         }
@@ -1696,7 +1925,6 @@ export function InboxTaskRow({
           pinned={pinned}
         >
           <InboxRowProjectLine
-            showTaskPrefix={!attention}
             item={item}
             statusId={id}
             contextLabel={projectName ?? item.projectLabel}
@@ -1704,8 +1932,10 @@ export function InboxTaskRow({
             projectIcon={projectIcon}
             stationLabel={facts?.station?.label ?? item.environmentLabel}
           />
-          {attention && <span className="inbox-row__task-kind">Task</span>}
         </InboxRowSummary>
+        {(preview || attention) && (
+          <Tag className="inbox-row__task-kind">Task</Tag>
+        )}
       </button>
       {rowActionsEnabled && context && rowButtonRef.current && (
         <ContextMenu
@@ -1751,7 +1981,7 @@ export function InboxTaskRow({
       )}
       {attention ? (
         <div className="inbox-row__task-attention-details">
-          <p>{attention.reason}</p>
+          <p id={`${id}-reason`}>{attention.reason}</p>
           <div className="inbox-row__task-attention-actions">
             {attention.actions}
           </div>
@@ -1759,7 +1989,7 @@ export function InboxTaskRow({
       ) : (
         menu && (
           <div className="inbox-row__actions">
-            <RowMenu
+            <AnchoredMenuActions
               items={() => inboxRowMenuItems(actions)}
               label={`Actions for task ${item.title}`}
               triggerClassName="chat-dock-inbox__row-action inbox-row__action"
@@ -1768,594 +1998,5 @@ export function InboxTaskRow({
         )
       )}
     </div>
-  );
-}
-
-/**
- * What a row's Mark done does, decided once: the person's settlement where
- * it reaches the row (synced across their devices), otherwise this device's
- * dismissal (or, for a third-party Session, hiding it on the host). A row
- * already done offers Reopen, which undoes whichever it was.
- */
-function inboxRowDone(
-  groupId: MobileActivityGroup['id'],
-  item: HomeWorkItem,
-  conversationId: string | undefined,
-  {
-    settled,
-    pending,
-    onSettle,
-    onDismiss,
-    onRestore,
-  }: {
-    settled: Readonly<Record<string, string>>;
-    pending: boolean;
-    onSettle: NonNullable<InboxGroupListProps['onSettle']>;
-    onDismiss?: InboxGroupListProps['onDismiss'];
-    onRestore?: InboxGroupListProps['onRestore'];
-  },
-): InboxRowProps['done'] {
-  if (groupId === 'dismissed')
-    return onRestore
-      ? {
-          done: true,
-          onSelect: (action) => onRestore(item, action),
-        }
-      : undefined;
-  if (conversationId) {
-    const isSettled = Object.hasOwn(settled, conversationId);
-    return {
-      done: isSettled,
-      pending,
-      onSelect: (action) => onSettle(conversationId, !isSettled, action),
-    };
-  }
-  return onDismiss
-    ? {
-        done: false,
-        onSelect: (action) => onDismiss(item, action),
-      }
-    : undefined;
-}
-
-export type CollapsibleInboxSectionId = InboxSectionId;
-
-export interface InboxGroupListProps {
-  requestedDetails?: string | null;
-  onConsumeDetails?: () => void;
-  groups: MobileActivityGroup[];
-  /** Namespace for the group-label element ids (two hosts, one document). */
-  idPrefix: string;
-  activeChatSessionId: string | null;
-  now: number;
-  /**
-   * Desktop chrome: the snoozed/earlier sections toggle collapsed, persisted
-   * by the host. Absent (sheet chrome) renders plain labeled groups.
-   */
-  collapsible?: {
-    sections: Partial<Record<CollapsibleInboxSectionId, boolean>>;
-    onToggle: (id: CollapsibleInboxSectionId) => void;
-    order?: readonly InboxSectionId[];
-    onReorder?: (order: InboxSectionId[]) => void;
-  };
-  /** Sheet chrome: each group label says how many ("Needs you · 2"). */
-  showGroupCounts?: boolean;
-  onCloseChat?: InboxRowProps['onCloseChat'];
-  canCloseChat?: (item: HomeWorkItem) => boolean;
-  onActivate: (item: HomeWorkItem) => void;
-  onOpenTaskQuestions?: (item: HomeWorkItem) => void;
-  actionsOnHold?: boolean;
-  onSelectRow?: (item: HomeWorkItem) => void;
-  onHoldRow?: (item: HomeWorkItem) => void;
-  selectedIds?: ReadonlySet<string> | null;
-  onSnoozeWake: InboxRowProps['onSnoozeWake'];
-  /**
-   * Mark done on this device (a dismissal, or hiding a third-party Session
-   * on the host): the row's Mark done where the person's settlement does not
-   * reach it. Absent, such rows offer no Mark done.
-   */
-  onDismiss?: (item: HomeWorkItem, action: HTMLButtonElement) => void;
-  /** Reopen a row marked done that way. */
-  onRestore?: (item: HomeWorkItem, action: HTMLButtonElement) => void;
-  /** Mark done (or Reopen) through the person's settlement. */
-  onSettle?: (
-    conversationId: string,
-    settled: boolean,
-    action: HTMLButtonElement,
-  ) => void;
-  swipeActions?: boolean;
-  onDraftDiscarded?: InboxRowProps['onDraftDiscarded'];
-  /** Live agent catalog for the rows' leading icons — see `InboxRowProps`. */
-  agents?: InboxRowProps['agents'];
-  /**
-   * Local session git locations by thread id — the host's session
-   * records, passed once. Rows resolve their own `gitLocation` from their
-   * `orchestrationThreadId`; a row that resolves nothing gets no git
-   * section (see `InboxRowProps.gitLocation`). Must be referentially stable
-   * across renders for the same reason `agents` is.
-   */
-  gitLocationByThreadId?: ReadonlyMap<string, GitReadLocation>;
-  /**
-   * Project accents by slug (`useProjectAccents`). Rows resolve their own
-   * `projectAccent` through `rowProjectMarks`. Referentially stable, like
-   * the other shared props.
-   */
-  projectNames?: ReadonlyMap<string, string>;
-  projectAccentBySlug?: ReadonlyMap<string, string>;
-  /** Project icons by slug (`useProjectIcons`), resolved like the accents. */
-  projectIconBySlug?: ReadonlyMap<string, string>;
-  /** See `InboxRowProps.chrome`. */
-  chrome?: InboxRowProps['chrome'];
-  actionsInDetails?: InboxRowProps['actionsInDetails'];
-  /**
-   * Status facts by item id (`buildWorkFacts`), the host's session and chat
-   * records read once. Referentially stable, like the other shared props.
-   */
-  workFacts?: WorkFactsById;
-}
-
-/** Snoozed and settled ("Earlier") work renders as the slim one-line row. */
-const SLIM_GROUPS: ReadonlySet<MobileActivityGroup['id']> = new Set([
-  'snoozed',
-  'earlier',
-]);
-
-export function InboxGroupList({
-  groups,
-  idPrefix,
-  activeChatSessionId,
-  now,
-  collapsible,
-  showGroupCounts = false,
-  onActivate,
-  onOpenTaskQuestions,
-  actionsOnHold = false,
-  onSelectRow,
-  onHoldRow,
-  selectedIds,
-  requestedDetails,
-  onConsumeDetails,
-  onSnoozeWake,
-  onDismiss,
-  onRestore,
-  onSettle,
-  onCloseChat,
-  canCloseChat,
-  swipeActions,
-  onDraftDiscarded,
-  agents,
-  gitLocationByThreadId,
-  projectNames,
-  projectAccentBySlug,
-  projectIconBySlug,
-  chrome,
-  actionsInDetails,
-  workFacts,
-}: InboxGroupListProps) {
-  const [expandedFamilies, setExpandedFamilies] = useState<ReadonlySet<string>>(
-    new Set(),
-  );
-  const resolutionState = useConversationWorkState();
-  const [settledVisibleCount, setSettledVisibleCount] =
-    useState(SETTLED_PAGE_SIZE);
-  // Shelves whose rows past the recency window the person asked to see.
-  const [olderShown, setOlderShown] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
-  // Owned here, by item id, so the sheet outlives the row's remount when
-  // the item moves to another lane.
-  const [detailsFor, setDetailsFor] = useState<string | null>(null);
-  useEffect(() => {
-    if (requestedDetails) {
-      setDetailsFor(requestedDetails);
-      onConsumeDetails?.();
-    }
-  }, [requestedDetails, onConsumeDetails]);
-  const [swipedFor, setSwipedFor] = useState<string | null>(null);
-  const isCurrent = (item: HomeWorkItem) =>
-    isCurrentInboxItem(item, activeChatSessionId);
-  /** The row holds the open chat itself or, folded under it, as a member. */
-  const holdsCurrent = (group: MobileActivityGroup, item: HomeWorkItem) =>
-    isCurrent(item) ||
-    Boolean(group.childrenById?.get(item.id)?.some(isCurrent));
-  /**
-   * The rows a group actually renders, including the current row beyond page
-   * one. A collapsed section still shows the open chat's row under its
-   * header, so the chat on screen is never hidden from the list.
-   */
-  /** The shelf's rows within reach: its window, then older ones once asked. */
-  const reachableItems = (group: MobileActivityGroup): HomeWorkItem[] =>
-    group.older?.length
-      ? olderShown.has(group.id)
-        ? [...group.items, ...group.older]
-        : [
-            ...group.items,
-            ...group.older.filter((item) => holdsCurrent(group, item)),
-          ]
-      : group.items;
-  const renderedItems = (group: MobileActivityGroup): HomeWorkItem[] => {
-    const collapsed =
-      collapsible &&
-      group.id !== 'dismissed' &&
-      collapsible.sections[group.id] === false;
-    const reachable = reachableItems(group);
-    if (collapsed) return reachable.filter((item) => holdsCurrent(group, item));
-    if (group.id === 'earlier' || group.id === 'settled')
-      return reachable.filter(
-        (item, index) =>
-          index < settledVisibleCount || holdsCurrent(group, item),
-      );
-    return reachable;
-  };
-  // A sheet belongs to a row that is on screen. Once its row is gone
-  // (collapsed, folded away, discarded, snoozed) the open state is cleared,
-  // so the sheet cannot reopen unprompted when the row comes back.
-  const rowRendered = (rowId: string | null) =>
-    rowId !== null &&
-    groups.some((group) =>
-      renderedItems(group).some(
-        (item) =>
-          item.id === rowId ||
-          group.childrenById?.get(item.id)?.some((child) => child.id === rowId),
-      ),
-    );
-  const detailsRowRendered = rowRendered(detailsFor);
-  const swipedRowRendered = rowRendered(swipedFor);
-  useEffect(() => {
-    if (detailsFor !== null && !detailsRowRendered) setDetailsFor(null);
-  }, [detailsFor, detailsRowRendered]);
-  useEffect(() => {
-    if (swipedFor !== null && !swipedRowRendered) setSwipedFor(null);
-  }, [swipedFor, swipedRowRendered]);
-  const renderItem = (group: MobileActivityGroup, item: HomeWorkItem) => {
-    const facts = workFacts?.get(item.id);
-    const conversationId = inboxResolutionId(
-      item,
-      facts,
-      resolutionState.supported,
-    );
-    const done = inboxRowDone(group.id, item, conversationId, {
-      settled: resolutionState.settled,
-      pending: resolutionState.change.isPending,
-      // A host without its own (and its Undo) settles directly.
-      onSettle:
-        onSettle ??
-        ((id, settledNow) =>
-          resolutionState.change.mutate({
-            conversationId: id,
-            settled: settledNow,
-          })),
-      onDismiss,
-      onRestore,
-    });
-    const project =
-      facts?.hostDetails === false ||
-      facts?.station ||
-      item.environmentId ||
-      item.delegationEnvironmentKind === 'peer'
-        ? {}
-        : {
-            ...rowProjectMarks(item, projectAccentBySlug, projectIconBySlug),
-            projectName: item.projectSlug
-              ? projectNames?.get(item.projectSlug)
-              : undefined,
-          };
-    return item.kind === 'task' ? (
-      <InboxTaskRow
-        {...project}
-        chrome={chrome}
-        onHoldRow={onHoldRow}
-        onSelectRow={onSelectRow}
-        selectedIds={selectedIds}
-        detailsOpen={detailsFor === item.id}
-        onDetailsOpenChange={(open) => setDetailsFor(open ? item.id : null)}
-        item={item}
-        now={now}
-        facts={facts}
-        onActivate={onActivate}
-        onOpenTaskQuestions={
-          (group.id === 'needsYou' || group.id === 'pinned') &&
-          !item.environmentId &&
-          facts?.hostDetails !== false
-            ? onOpenTaskQuestions
-            : undefined
-        }
-        onSnoozeWake={group.id === 'dismissed' ? undefined : onSnoozeWake}
-        isSnoozed={group.id === 'snoozed'}
-        done={done}
-      />
-    ) : (
-      <InboxRow
-        key={item.id}
-        {...project}
-        compact
-        onCloseChat={canCloseChat?.(item) ? onCloseChat : undefined}
-        actionsOnHold={actionsOnHold}
-        onSelectRow={onSelectRow}
-        onHoldRow={onHoldRow}
-        selectedIds={selectedIds}
-        inlineApproval={group.id === 'needsYou' || group.id === 'pinned'}
-        item={item}
-        isCurrent={isCurrent(item)}
-        isSnoozed={group.id === 'snoozed'}
-        now={now}
-        onActivate={onActivate}
-        onSnoozeWake={group.id === 'dismissed' ? undefined : onSnoozeWake}
-        done={done}
-        swipeActions={swipeActions}
-        swipeOpen={swipedFor === item.id}
-        onSwipeOpenChange={(open) =>
-          setSwipedFor((current) =>
-            open ? item.id : current === item.id ? null : current,
-          )
-        }
-        onDraftDiscarded={onDraftDiscarded}
-        agents={agents}
-        chrome={chrome}
-        actionsInDetails={actionsInDetails}
-        facts={facts}
-        detailsOpen={detailsFor === item.id}
-        onDetailsOpenChange={(open) => setDetailsFor(open ? item.id : null)}
-        size={!actionsOnHold && SLIM_GROUPS.has(group.id) ? 'slim' : 'card'}
-        gitLocation={
-          gitLocationByThreadId?.get(
-            item.orchestrationThreadId ?? item.chatSessionId ?? '',
-          ) ?? undefined
-        }
-      />
-    );
-  };
-  const renderRow = (group: MobileActivityGroup, item: HomeWorkItem) => (
-    <WorkItemFamily
-      key={item.id}
-      root={item}
-      members={group.childrenById?.get(item.id)}
-      now={now}
-      forceExpanded={group.childrenById?.get(item.id)?.some(isCurrent)}
-      expanded={expandedFamilies.has(item.id)}
-      onExpandedChange={(open) =>
-        setExpandedFamilies((previous) => {
-          const next = new Set(previous);
-          if (open) next.add(item.id);
-          else next.delete(item.id);
-          return next;
-        })
-      }
-      onMembersHidden={() => {
-        if (
-          group.childrenById
-            ?.get(item.id)
-            ?.some((child) => child.id === detailsFor)
-        )
-          setDetailsFor(null);
-      }}
-      renderRow={(member) => renderItem(group, member)}
-    />
-  );
-  const isGroupExpanded = (group: MobileActivityGroup) =>
-    group.id === 'dismissed' ||
-    !collapsible ||
-    collapsible.sections[group.id] !== false;
-  const savedOrder = collapsible?.order ?? [];
-  const orderWithPin: readonly InboxSectionId[] = savedOrder.includes('pinned')
-    ? savedOrder
-    : ['pinned', ...savedOrder];
-  const sectionOrder = [
-    ...new Set([
-      ...orderWithPin,
-      ...groups.flatMap((group) =>
-        group.id === 'dismissed' ? [] : [group.id],
-      ),
-      ...INBOX_SECTION_IDS,
-    ]),
-  ];
-  const shelfRank = (group: MobileActivityGroup) =>
-    group.id === 'pinned'
-      ? -1
-      : !collapsible?.order?.length &&
-          (group.id === 'earlier' ||
-            (group.id === 'settled' && resolutionState.supported))
-        ? 2
-        : isGroupExpanded(group)
-          ? 0
-          : 1;
-  const visibleGroups = groups
-    .filter((group) => group.items.length > 0 || Boolean(group.older?.length))
-    .sort(
-      (left, right) =>
-        shelfRank(left) - shelfRank(right) ||
-        (left.id === 'dismissed'
-          ? sectionOrder.length
-          : sectionOrder.indexOf(left.id)) -
-          (right.id === 'dismissed'
-            ? sectionOrder.length
-            : sectionOrder.indexOf(right.id)),
-    );
-  const peersOf = (group: MobileActivityGroup) =>
-    visibleGroups.filter(
-      (peer) =>
-        peer.id !== 'dismissed' &&
-        peer.id !== 'pinned' &&
-        isGroupExpanded(peer) === isGroupExpanded(group),
-    );
-  const moveSection = (group: MobileActivityGroup, offset: -1 | 1) => {
-    if (group.id === 'dismissed') return;
-    const peers = peersOf(group);
-    const adjacent = peers[peers.indexOf(group) + offset];
-    if (!adjacent || adjacent.id === 'dismissed') return;
-    const order = [...sectionOrder];
-    const from = order.indexOf(group.id);
-    const to = order.indexOf(adjacent.id);
-    [order[from], order[to]] = [order[to], order[from]];
-    collapsible?.onReorder?.(order);
-  };
-  // Collapsed shelves dock at the bottom below expanded work. With nothing
-  // expanded there is nothing to dock below, so they stack from the top
-  // rather than leaving the list empty above them.
-  const firstCollapsed = visibleGroups.some(isGroupExpanded)
-    ? visibleGroups.find((group) => !isGroupExpanded(group))
-    : undefined;
-  return (
-    <>
-      {resolutionState.query.isError && (
-        <ErrorState
-          variant="compact"
-          title="Conversation resolution unavailable"
-          action={
-            <Button
-              variant="secondary"
-              onClick={() => void resolutionState.query.refetch()}
-            >
-              Retry
-            </Button>
-          }
-        />
-      )}
-      {visibleGroups.map((group) => {
-        const collapsibleId: CollapsibleInboxSectionId | null =
-          collapsible && group.id !== 'dismissed' ? group.id : null;
-        const isExpanded = isGroupExpanded(group);
-        // Whether a count shows is this host's choice (`showGroupCounts`, and
-        // a collapsed Snoozed always says how many it hides); how it reads is
-        // the shared label's: "Snoozed · 2", visible text, never a badge.
-        const count =
-          !isExpanded ||
-          group.id === 'dismissed' ||
-          resolutionState.supported ||
-          (collapsible && group.id === 'snoozed') ||
-          showGroupCounts
-            ? group.id === 'needsYou'
-              ? workAttentionCount(
-                  group.items,
-                  now,
-                  group.childrenById,
-                  workFacts,
-                )
-              : group.items.length + (group.older?.length ?? 0)
-            : undefined;
-        const label = <WorkGroupLabel label={group.label} count={count} />;
-        const labelId = `${idPrefix}-${group.id}`;
-
-        return (
-          <section
-            key={group.id}
-            className={`chat-dock-inbox__group${!isExpanded ? ' chat-dock-inbox__group--collapsed' : ''}${group === firstCollapsed ? ' chat-dock-inbox__group--shelf-start' : ''}`}
-            aria-labelledby={labelId}
-          >
-            {collapsibleId ? (
-              <div className="chat-dock-inbox__section-header">
-                <DisclosureToggle
-                  id={labelId}
-                  className="chat-dock-inbox__section-toggle"
-                  expanded={isExpanded}
-                  onToggle={() => collapsible!.onToggle(collapsibleId)}
-                >
-                  {label}
-                </DisclosureToggle>
-                {group.id !== 'pinned' &&
-                  collapsible?.onReorder &&
-                  peersOf(group).length > 1 && (
-                    <ActionOverflowMenu
-                      label={`Arrange ${group.label} section`}
-                      actions={[
-                        {
-                          key: 'up',
-                          label: 'Move up',
-                          disabled: peersOf(group).indexOf(group) === 0,
-                          onSelect: () => moveSection(group, -1),
-                        },
-                        {
-                          key: 'down',
-                          label: 'Move down',
-                          disabled: peersOf(group).at(-1) === group,
-                          onSelect: () => moveSection(group, 1),
-                        },
-                      ]}
-                    />
-                  )}
-              </div>
-            ) : (
-              <h3 id={labelId} className="chat-dock-inbox__group-label">
-                {label}
-              </h3>
-            )}
-
-            {renderedItems(group).map((item) => renderRow(group, item))}
-            {isExpanded &&
-              (group.id === 'earlier' || group.id === 'settled') &&
-              settledVisibleCount < reachableItems(group).length && (
-                <Button
-                  variant="ghost"
-                  className="chat-dock-inbox__show-more"
-                  aria-label="Show more earlier chats and tasks"
-                  onClick={(event) => {
-                    const container = event.currentTarget.closest('section');
-                    const previous = new Set(
-                      container?.querySelectorAll('.chat-dock-inbox__item'),
-                    );
-                    const lastPage =
-                      settledVisibleCount + SETTLED_PAGE_SIZE >=
-                      group.items.length;
-                    const restoreFocus =
-                      document.activeElement === event.currentTarget;
-                    setSettledVisibleCount(
-                      (count) => count + SETTLED_PAGE_SIZE,
-                    );
-                    if (lastPage && restoreFocus)
-                      requestAnimationFrame(() => {
-                        Array.from(
-                          container?.querySelectorAll<HTMLButtonElement>(
-                            '.chat-dock-inbox__item',
-                          ) ?? [],
-                        )
-                          .find((row) => !previous.has(row))
-                          ?.focus();
-                      });
-                  }}
-                >
-                  Show more
-                </Button>
-              )}
-            {isExpanded &&
-              Boolean(group.older?.length) &&
-              !olderShown.has(group.id) &&
-              (group.id !== 'settled' ||
-                settledVisibleCount >= group.items.length) && (
-                <Button
-                  variant="ghost"
-                  className="chat-dock-inbox__show-more"
-                  aria-label={`Show ${group.older!.length} older ${group.label} ${group.older!.length === 1 ? 'item' : 'items'}`}
-                  onClick={(event) => {
-                    const container = event.currentTarget.closest('section');
-                    const previous = new Set(
-                      container?.querySelectorAll('.chat-dock-inbox__item'),
-                    );
-                    const restoreFocus =
-                      document.activeElement === event.currentTarget;
-                    setOlderShown((shown) => new Set(shown).add(group.id));
-                    // The first page of older rows shows at once.
-                    if (group.id === 'settled')
-                      setSettledVisibleCount((count) =>
-                        Math.max(count, group.items.length + SETTLED_PAGE_SIZE),
-                      );
-                    if (restoreFocus)
-                      requestAnimationFrame(() => {
-                        Array.from(
-                          container?.querySelectorAll<HTMLButtonElement>(
-                            '.chat-dock-inbox__item',
-                          ) ?? [],
-                        )
-                          .find((row) => !previous.has(row))
-                          ?.focus();
-                      });
-                  }}
-                >
-                  Show older
-                </Button>
-              )}
-          </section>
-        );
-      })}
-    </>
   );
 }

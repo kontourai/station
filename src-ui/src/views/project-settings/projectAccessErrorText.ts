@@ -13,8 +13,7 @@ const REFUSALS: Readonly<Record<string, string>> = {
   project_access_conflict:
     'This Project changed while you were working. Refresh access and try again.',
   project_access_invitation_invalid: 'That invitation is no longer valid.',
-  project_access_unavailable:
-    'Project access is unavailable right now. Try again in a moment.',
+  project_access_unavailable: 'Project access is unavailable right now.',
   project_sharing_unavailable:
     'Project sharing is not enabled on this Station.',
   invalid_project_access_request:

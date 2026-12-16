@@ -192,7 +192,55 @@
 
     "src-server/runtime/bootstrap/station-runtime.ts",
 
-    "src-server/routes/system/configuration-activation.ts"
+    "src-server/routes/system/configuration-activation.ts",
+
+    "src-server/services/plugins/agent-plugin-loader.ts",
+
+    "src-server/services/plugins/tool-server-oauth.ts",
+
+    "src-ui/src/app-shell/ShellBootBoundary.tsx",
+
+    "src-ui/src/views/SafeModeView.tsx",
+
+    "src-server/routes/plugins/plugin-safe-mode-routes.ts",
+
+    "src-server/services/plugins/plugin-browser-recovery.ts",
+
+    "tests/shell-safe-mode.spec.ts",
+
+    "src-server/services/plugins/plugin-operational-contributions.ts",
+
+    "src-server/services/chat-apps/chat-app-core.ts",
+
+    "src-server/services/chat-apps/chat-identity-links.ts",
+
+    "src-ui/src/app-shell/RequiredSlotRenderRecovery.tsx",
+
+    "src-ui/src/components/chat-dock/ChatDock.tsx",
+
+    "src-ui/src/views/HomeView.tsx",
+
+    "config/feature-previews/plugin-tool-gateway.json",
+
+    "src-server/services/plugins/plugin-tool-gateway.ts",
+
+    "src-server/routes/mcp/plugin-tool-gateway-route.ts",
+
+    "src-server/routes/mcp/__tests__/plugin-tool-gateway.test.ts",
+
+    "src-server/providers/adapters/claude-mcp-passthrough.ts",
+
+    "src-server/providers/adapters/codex-mcp-passthrough.ts",
+
+    "src-server/providers/adapters/opencode-native-mcp.ts",
+
+    "src-server/runtime/bootstrap/runtime-initialize-deps.ts",
+
+    "src-desktop/src/plugin_bundle_protocol.rs",
+
+    "src-ui/src/layouts/index.tsx",
+
+    "src-server/routes/plugins/__tests__/plugin-public-routes.test.ts"
   ],
 
   "checks": [

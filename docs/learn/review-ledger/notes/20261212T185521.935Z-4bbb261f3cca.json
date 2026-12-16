@@ -1,0 +1,15 @@
+{
+  "revision": "6bdebaad5dc75657e34da7c4aca7a402eee0f5ae",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Scoped review of Claude notice provenance and empty provider-turn displacement. Checked the affected source delta against the cited architecture, configuration, history, authority and transcript claims. The behavior and limits are documented in the Session API, monitoring guide and background-services map.","inputs":["src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Scoped review of Claude notice provenance and empty provider-turn displacement. Checked the affected source delta against the cited architecture, configuration, history, authority and transcript claims. The behavior and limits are documented in the Session API, monitoring guide and background-services map.","inputs":["src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Scoped review of Claude notice provenance and empty provider-turn displacement. Checked the affected source delta against the cited architecture, configuration, history, authority and transcript claims. The behavior and limits are documented in the Session API, monitoring guide and background-services map.","inputs":["src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Scoped review of Claude notice provenance and empty provider-turn displacement. Checked the affected source delta against the cited architecture, configuration, history, authority and transcript claims. The behavior and limits are documented in the Session API, monitoring guide and background-services map.","inputs":["src-server/providers/sessions/claude-transcript-session-source.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Scoped review of Claude notice provenance and empty provider-turn displacement. Checked the affected source delta against the cited architecture, configuration, history, authority and transcript claims. The behavior and limits are documented in the Session API, monitoring guide and background-services map.","inputs":["src-server/providers/sessions/claude-transcript-session-source.ts"]}
+  ]
+}

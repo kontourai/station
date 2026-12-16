@@ -1,0 +1,9 @@
+{
+  "revision": "8e1296d1f762a2bc0e22b8c0114142d9c2347698",
+
+  "notes": [
+    {"path":"docs/guides/managed-policy.md","note":"Reviewed the managed policy and automation examples against the documentation foundations test. The test still discovers every tracked page and passes fenced JSON to the existing renderer, JSON parser and policy and action validators. It skips rendering only pages without either Markdown fence marker. All 134 examples retained their content and locations. Malformed JSON in a nested tilde fence failed at the expected file and line and the restored suite passed.","inputs":["scripts/__tests__/documentation-foundations.test.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Reviewed the managed policy and automation examples against the documentation foundations test. The test still discovers every tracked page and passes fenced JSON to the existing renderer, JSON parser and policy and action validators. It skips rendering only pages without either Markdown fence marker. All 134 examples retained their content and locations. Malformed JSON in a nested tilde fence failed at the expected file and line and the restored suite passed.","inputs":["scripts/__tests__/documentation-foundations.test.ts"]}
+  ]
+}

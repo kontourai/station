@@ -57,8 +57,7 @@ export function useTelemetryStatus(enabled = true) {
         : await authenticatedFetch(`${targetBase}/api/usage-telemetry/status`, {
             signal,
           });
-      if (!response.ok)
-        throw new Error('Telemetry status could not be loaded.');
+      if (!response.ok) throw new Error("Couldn't load the telemetry status.");
       return (await response.json()).data;
     },
     staleTime: 0,

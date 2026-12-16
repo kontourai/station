@@ -1,0 +1,13 @@
+{
+  "revision": "5de85402440156ad49719e755332e20e95581abd",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"The API reference adds the Agent file-history source. Terminal socket framing, transport and linked anchors are unaffected by that route addition.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the API/SDK links and the client/server version guidance. The Agent inventory adds one explicit personal source while the listed integration paths and the S3 source API anchor are unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the self-configuring-agent guide change. Its new Agent inbox inventory guidance does not change referenced Session control, dispatch authority, or work discovery anchors.","inputs":["docs/reference/session-api.md","docs/guides/self-configuring-agent.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The SDK reference now documents the public Agent inventory client source option. The scoped contribution instructions and SDK reference link still hold.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

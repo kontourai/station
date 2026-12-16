@@ -1,0 +1,7 @@
+{
+  "revision": "a5dea9bd1d69b51c21469daf9b53f56d0a5fbf88",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the context and cache inspector after its labels changed to Context window used, Input tokens, and Estimated input tokens. The guide still accurately distinguishes the provider measurement from the estimated breakdown and the meter remains conditional on model capacity.","inputs":["docs/guides/agent-efficiency.md","src-ui/src/components/conversation-stats/ContextCacheInspector.tsx"]}
+  ]
+}

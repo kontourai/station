@@ -2,6 +2,7 @@ import {
   NOTIFICATION_SOUND_CATEGORIES,
   type NotificationSound,
 } from '@kontourai/station-contracts/device-settings';
+import { Select } from '@kontourai/ui/react';
 import { useFeatureSettings } from '../../hooks/useFeatureSettings';
 import {
   NOTIFICATION_SOUND_OPTIONS,
@@ -13,10 +14,10 @@ const CATEGORY_LABELS: Record<
   string
 > = {
   'approval-request': 'Approval requests',
-  'pairing-request': 'Pairing requests',
+  'pairing-request': 'Access requests',
   'job-failure': 'Job failures',
   'job-missed': 'Missed jobs',
-  'scheduler-unhealthy': 'Scheduler health',
+  'scheduler-unhealthy': 'Automations not running',
   'turn-failed': 'Failed turns',
   'turn-completed': 'Completed turns',
   'turn-stopped': 'Stopped turns',
@@ -32,15 +33,19 @@ export function NotificationSoundSettings() {
       <fieldset className="settings__notification-sounds">
         <legend className="sr-only">Notification sounds</legend>
         <p className="settings__notification-sounds-help">
-          Changes play a preview on this device without sending a notification.
+          Choose a sound to preview it on this device.
         </p>
         <div className="settings__notification-sounds-grid">
           {NOTIFICATION_SOUND_CATEGORIES.map((category) => {
             const id = `notification-sound-${category}`;
             return (
-              <label key={category} className="settings__notification-sound">
+              <label
+                key={category}
+                htmlFor={id}
+                className="settings__notification-sound"
+              >
                 <span>{CATEGORY_LABELS[category]}</span>
-                <select
+                <Select
                   id={id}
                   aria-label={`${CATEGORY_LABELS[category]} sound`}
                   value={settings.notificationSounds[category]}
@@ -61,7 +66,7 @@ export function NotificationSoundSettings() {
                       {sound.label}
                     </option>
                   ))}
-                </select>
+                </Select>
               </label>
             );
           })}

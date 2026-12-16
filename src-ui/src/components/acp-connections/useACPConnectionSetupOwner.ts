@@ -1,3 +1,4 @@
+import { normalizeACPArgs } from '@kontourai/station-contracts/acp';
 import {
   splitACPArgs,
   useCheckACPConnectionMutation,
@@ -61,23 +62,25 @@ export function useACPConnectionSetupOwner(): Pick<
       install.mutateAsync(confirmCommand ? { id, confirmCommand } : id),
     onRefreshConnections: refetch,
     // Edit setup saves through PUT, which re-probes and registers on success.
-    onUpdate: (id: string, draft: ACPConnectionDraft) =>
-      update.mutateAsync({
+    onUpdate: (id: string, draft: ACPConnectionDraft) => {
+      const args = normalizeACPArgs(splitACPArgs(draft.args ?? ''));
+      return update.mutateAsync({
         id,
         updates: {
           name: draft.name,
           command: draft.command,
           ...(draft.args === null
             ? { argsClearRequested: true }
-            : draft.args
-              ? { args: splitACPArgs(draft.args) }
+            : args.length > 0
+              ? { args }
               : {}),
           // Sent even when empty: the server reads an empty folder as none
           // and an empty icon as the default, so an edit can clear them.
           icon: draft.icon,
           cwd: draft.cwd,
         },
-      }),
+      });
+    },
     onCheck: (id: string) => check.mutateAsync(id),
     probeStatuses,
     probeStatusesUpdatedAt,

@@ -95,7 +95,7 @@ describe('secret binding operator UI', () => {
   test('keeps advanced secret-binding management collapsed by default', () => {
     render(<SecretBindingsSection />);
 
-    const heading = screen.getByText('Advanced: Secret bindings');
+    const heading = screen.getByText('Secret bindings');
     const disclosure = heading.closest('details');
     expect(disclosure).toBeInstanceOf(HTMLDetailsElement);
     expect((disclosure as HTMLDetailsElement).open).toBe(false);

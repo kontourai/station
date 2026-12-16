@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { URL as FileURL } from 'node:url';
 import type {
   AttentionRequestReference,
   NeedsInputAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { assert, beforeEach, expect, test, vi } from 'vitest';
 import { PreviewProvider } from '../../../contexts/PreviewContext';
 import { mountedDecisionSurfaces } from '../../../lib/custom-appearance/decision-surfaces';
 import { NeedsInputReply } from '../NeedsInputReply';
@@ -79,6 +81,26 @@ beforeEach(() => {
   });
   api.send.mockReset();
 });
+test('an inline reply composer can grow inside an attention card', () => {
+  const style = document.createElement('style');
+  // jsdom has no mobile viewport. Apply the phone composer limits from index.css.
+  const inlineStyles = readFileSync(
+    new FileURL('../NeedsInputReply.css', import.meta.url),
+    'utf8',
+  );
+  style.textContent = `.chat-input { max-height: 100%; overflow: hidden; }\n${inlineStyles}`;
+  document.head.append(style);
+  try {
+    mount();
+    const composer = screen.getByRole('textbox').closest('.chat-input');
+    assert(composer);
+    expect(getComputedStyle(composer).maxHeight).toBe('none');
+    expect(getComputedStyle(composer).overflow).toBe('visible');
+  } finally {
+    style.remove();
+  }
+});
+
 test('real shared composer locks an uncertain draft and retries the identical bound answer', async () => {
   api.send
     .mockRejectedValueOnce(new TypeError('private_machine_connection_reset'))

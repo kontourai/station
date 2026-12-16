@@ -125,7 +125,9 @@ async function fixture(
     });
     security.devicePairing.confirmRequest(
       requested.requestId,
-      hostBrowser ? { kind: 'ui-bootstrap' } : { kind: 'presented-credential' },
+      { kind: 'presented-credential' },
+      undefined,
+      { matchNumber: requested.matchNumber, mayDeny: true },
     );
     return security.devicePairing.exchange({
       offerId: offer.offerId,

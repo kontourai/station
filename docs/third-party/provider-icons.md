@@ -57,6 +57,12 @@ Hermes Agent uses `website/static/img/favicon.svg` from the
 `NousResearch/hermes-agent` repository at commit
 `05348a3094a2356b9a271a2f22cdd6711c9952b8`.
 
+The issue importer and Task views use the GitHub, Jira and Linear marks from
+the same Simple Icons 16.28.0 revision cited above (`icons/github.svg`,
+`icons/jira.svg`, `icons/linear.svg`, CC0-1.0). Station bundles these files
+locally and renders them as foreground masks alongside text. A vendor mark
+identifies the source of a link. It does not establish account access.
+
 The names and marks remain the property of their respective owners; their use
 identifies compatible engines and does not imply endorsement or identical
 capabilities.
@@ -72,6 +78,6 @@ and serves `X-Content-Type-Options: nosniff`. Missing or rejected assets return
 no image and the shared renderer deterministically uses a bundled mark or
 initials instead.
 
-The composer Run setup trigger requests the generic Agent glyph instead of
+The composer settings trigger requests the generic Agent glyph instead of
 initials when Agent artwork and a bundled mark are unavailable. Other callers
 retain their existing fallback. Matching Agent and engine marks appear once.

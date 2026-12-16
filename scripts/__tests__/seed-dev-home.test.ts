@@ -98,6 +98,9 @@ function buildSourceHome() {
     "CREATE TABLE rules(id TEXT); INSERT INTO rules VALUES ('r');",
   ).close();
   write(home, 'task-room-work.json', '{"pending":true}');
+  write(home, 'work-follow-up.json', '{"settings":{"alerts":true}}');
+  write(home, 'work-follow-up.json.previous', '{"settings":{"digestHour":8}}');
+  write(home, 'work-follow-up.json.mutation', 'lock');
   write(home, 'data/agent-runtime/steps.sqlite', 'journal');
   // Links to other machines.
   write(home, 'devices/setup.json', '{}');
@@ -196,6 +199,9 @@ describe('seedDevHome', () => {
       'scheduler',
       'automation',
       'task-room-work.json',
+      'work-follow-up.json',
+      'work-follow-up.json.previous',
+      'work-follow-up.json.mutation',
       'data/agent-runtime',
       'devices',
       'environments',
@@ -223,6 +229,9 @@ describe('seedDevHome', () => {
         'scheduler',
         'automation',
         'task-room-work.json',
+        'work-follow-up.json',
+        'work-follow-up.json.previous',
+        'work-follow-up.json.mutation',
       ]),
     );
     expect(marker.dropped['other-machines']).toEqual(

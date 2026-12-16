@@ -33,10 +33,10 @@ async function goToNotificationsSettings(
   // #1552 D1: "Open settings" is a row of the account menu; the footer no
   // longer has a standalone Settings gear.
   await openHeaderSettings(page);
-  await page.waitForSelector('.settings__section-nav', { timeout: 10_000 });
-  await page
-    .getByRole('link', { name: 'Notifications & voice', exact: true })
-    .click();
+  await expect(
+    page.getByRole('heading', { name: 'Settings', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'Notifications', exact: true }).click();
 }
 
 test.describe('Web Push subscribe/unsubscribe', () => {
@@ -114,10 +114,10 @@ test.describe('Web Push subscribe/unsubscribe', () => {
       });
       Object.defineProperty(navigator, 'serviceWorker', {
         configurable: true,
-        value: {
+        value: Object.assign(new EventTarget(), {
           register: async () => fakeRegistration,
           getRegistration: async () => fakeRegistration,
-        },
+        }),
       });
     });
 

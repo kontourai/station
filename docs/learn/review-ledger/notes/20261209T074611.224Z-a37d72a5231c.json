@@ -1,0 +1,7 @@
+{
+  "revision": "0f728529cfdf38bb6e740355fa2ebeedddfa37c3",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the desktop-nearby row against feature-previews.ts (label, updated Windows or macOS description, default off), desktop.rs bounds and the PlatformProfileContext gate; Linux remains excluded. Local Network denial wording follows Apple's documented behaviour; not observed on a packaged build.","inputs":["docs/user/settings.md","src-server/routes/system/feature-previews.ts"]}
+  ]
+}

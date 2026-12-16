@@ -185,10 +185,11 @@ not a candidate.
 
 ## Review and use a learning
 
-In **Project settings → Sources → Learning review**, choose an exact standing
-record from a done Task, or a rated response whose canonical turn belongs to
-this Project. Edit the candidate's wording and expected effect, inspect its
-supporting and conflicting evidence, then submit an evaluation and decision.
+Choose **Review as learning** on a standing record in a done Task or on a
+rated response whose turn belongs to this Project. Edit the wording and expected
+effect, then [review the source revision and audience](knowledge.md#reviewed-learning-lifecycle)
+before submitting. In **Project settings → Sources → Learning review**, inspect
+the supporting and conflicting evidence, then submit an evaluation and decision.
 Knowledge Kit owns the revisioned lifecycle through its published API. Station
 stores no parallel candidate index or activation state.
 
@@ -237,6 +238,40 @@ capacity must match the actual connection; configured capacity or cumulative
 billing totals cannot supply that evidence. Unsupported or unknown combinations
 stay unavailable. Safe-turn admission, coalescing and retained backoff prevent
 repeated summary attempts on the turn's critical path.
+
+### Reuse the prompt prefix
+
+Station Agent on VoltAgent puts stable instructions and tool definitions
+ahead of the conversation. Live template values, memory and briefs join the
+current user turn. If the active model, instructions or tool roster changes,
+the provider sees a different prefix. Each provider decides whether it can
+reuse cached input.
+
+### Fold completed tool work
+
+Enable **Tool folding** in **Settings → Advanced → Feature previews** to
+shorten Station Agent prompts on VoltAgent. On a later turn, a completed client
+tool call and its result become a one-line status summary. Authored messages,
+assistant replies, and the full transcript stay intact. Active tool exchanges
+still reach the model in full. Folding makes no model call and works alongside
+summary compaction. Changing the switch affects the next turn.
+
+### Inspect context and cache
+
+Enable **Context and cache inspector** on a personal Station and open the
+Usage tab from the context meter in a Station Agent chat. **Context and cache**
+refreshes while Usage is open and shows the latest observed model step for the current turn. The token
+breakdown estimates prompt parts independently of the provider's token count.
+Delegated work counts delegation tool content included in the prompt. The
+child conversation's own model usage remains in the usage tree.
+
+A positive reported cache read is **Warm**. A reported zero is **Cold**.
+Missing cache read data stays **Unknown**. The hit rate is the reported share
+of input tokens read from cache. A context percentage requires a matching
+capacity observation for the model that served the request. The panel also
+shows the enabled compaction mode and automatic summary threshold. Live prompt
+observations are held in memory and refill as the model serves new requests
+after a restart.
 
 ## Retain supervision and question delivery
 
@@ -288,7 +323,9 @@ or causal cost savings. Those remain separate acceptance observations.
 [Controlled visual captures](../learn/media/agent-efficiency-captures.json) retain
 390/1440 light/dark examples. The learning comparisons show access granted →
 read refused in the same captured component, with synthetic owner data. They do
-not establish a live account, installed app or causal savings result.
+not establish a live account, installed app or causal savings result. They predate
+the formatted source time, shared dialog layout and **Review proposal** step.
+Use them to compare access states. Follow the current review steps above.
 
 ## Run an isolated GitHub repair
 

@@ -1,0 +1,29 @@
+{
+  "revision": "46ded0ea743c54f6378df59cdd318e11debc96e8",
+
+  "notes": [
+    {"path":"README.md","note":"Only one sentence added to the dynamic-route-publications Nearby paragraph (loopback-only hosts advertise through the hint with transport=https); citing pages' claims are unaffected.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"deployment/telemetry/README.md","note":"Only one sentence added to the dynamic-route-publications Nearby paragraph (loopback-only hosts advertise through the hint with transport=https); citing pages' claims are unaffected.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Only one sentence added to the dynamic-route-publications Nearby paragraph (loopback-only hosts advertise through the hint with transport=https); citing pages' claims are unaffected.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"docs/design/automations.md","note":"Only one sentence added to the dynamic-route-publications Nearby paragraph (loopback-only hosts advertise through the hint with transport=https); citing pages' claims are unaffected.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only one sentence added to the dynamic-route-publications Nearby paragraph (loopback-only hosts advertise through the hint with transport=https); citing pages' claims are unaffected.","inputs":["docs/guides/deployment.md"]},
+
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Only one sentence added to Nearby Station discovery (transport=https kept only with valid appOrigin); citing pages' claims are unaffected.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Only one sentence added to Nearby Station discovery (transport=https kept only with valid appOrigin); citing pages' claims are unaffected.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Only one sentence added to Nearby Station discovery (transport=https kept only with valid appOrigin); citing pages' claims are unaffected.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Only one sentence added to Nearby Station discovery (transport=https kept only with valid appOrigin); citing pages' claims are unaffected.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Only one sentence added to Nearby Station discovery (transport=https kept only with valid appOrigin); citing pages' claims are unaffected.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"Only one sentence added to Nearby Station discovery (transport=https kept only with valid appOrigin); citing pages' claims are unaffected.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/design/automations.md","note":"Only the Nearby discovery paragraph gained the loopback-only advertisement; citing pages' claims are unaffected.","inputs":["docs/security/remote-access-threat-model.md"]}
+  ]
+}

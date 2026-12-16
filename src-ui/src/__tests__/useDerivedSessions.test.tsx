@@ -474,6 +474,7 @@ describe('useDerivedSessions — ChatDock identity stability (station#726)', () 
     act(() => {
       activeChatsStore.addEphemeralMessage(SESSION_A, {
         role: 'system',
+        endsWhen: 'dismissed',
         content: 'Something went wrong: Retry',
         action: { label: 'Retry', handler: () => {} },
       });
@@ -505,6 +506,7 @@ describe('useDerivedSessions — ChatDock identity stability (station#726)', () 
     act(() => {
       activeChatsStore.addEphemeralMessage(SESSION_A, {
         role: 'system',
+        endsWhen: 'dismissed',
         content: 'Something went wrong: Retry',
       });
     });
@@ -631,6 +633,7 @@ describe('useDerivedSessions — ChatDock identity stability (station#726)', () 
         });
         activeChatsStore.addEphemeralMessage(SESSION_A, {
           role: 'system',
+          endsWhen: 'dismissed',
           content: 'Something went wrong: Retry',
         });
       });

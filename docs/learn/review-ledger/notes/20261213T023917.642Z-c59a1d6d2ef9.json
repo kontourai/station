@@ -1,0 +1,9 @@
+{
+  "revision": "aa7da393456f5e4b0bab4d86269d8f218822910c",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"The follow-up replaces the First message disclosure label with an expandable Task title. No change to the preview scope, working configuration or eligibility.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The follow-up replaces the First message disclosure label with an expandable Task title. No change to the preview scope, working configuration or eligibility.","inputs":["docs/user/settings.md"]}
+  ]
+}

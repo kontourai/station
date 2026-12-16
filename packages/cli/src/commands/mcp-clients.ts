@@ -10,6 +10,7 @@ import {
   parseStationControlExternalClientLease,
   STATION_CONTROL_EXTERNAL_CLIENT_TOOLS,
 } from '@kontourai/station-contracts/station-control-external-client';
+import { bindConversationTargets } from './conversation-mcp-targets.js';
 import {
   getResolvedApiBase,
   optionalValueFlag,
@@ -30,11 +31,17 @@ export async function runMcpClientsCommand(
   apiBase: string,
   parsed: ParsedCoreArgs,
 ): Promise<void> {
+  const action = parsed.positionals[0];
+  if (action === 'serve') {
+    const targets = bindConversationTargets(apiBase, parsed);
+    const { serveConversationMcp } = await import('./conversation-mcp.js');
+    await serveConversationMcp(targets);
+    return;
+  }
   if (!isLoopbackSelfAuthEndpoint(apiBase))
     throw new Error(
       'External-client setup requires a saved Station with an IP-literal loopback address.',
     );
-  const action = parsed.positionals[0];
   if (action === 'authorize') {
     const selected = getResolvedApiBase()?.station;
     const profile = selected ? findProfile(selected) : undefined;
@@ -88,7 +95,8 @@ export async function runMcpClientsCommand(
     printJson({ revoked: true, leaseId: id });
     return;
   }
-  if (action !== 'create') throw new Error('Use authorize, create or revoke.');
+  if (action !== 'create')
+    throw new Error('Use authorize, create, revoke or serve.');
   if (process.platform === 'win32')
     throw new Error(
       'Private client-config output currently requires POSIX file permissions. No lease was requested.',

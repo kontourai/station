@@ -325,9 +325,11 @@ export class TaskRoomConversationModule {
   async answers({
     sessionId,
     ownerOperatorId,
+    alreadyPublished,
   }: {
     sessionId: string;
     ownerOperatorId: string;
+    alreadyPublished?(turnId: string): Promise<boolean>;
   }) {
     const detail = await this.deps.sessions.readSession(
       sessionId,
@@ -363,8 +365,12 @@ export class TaskRoomConversationModule {
         { type: 'assistant-turn', threadId: sessionId, turnId: event.turnId! },
         this.deps.authorityForOwner(ownerOperatorId),
       );
-      if (answer.status === 'unavailable')
+      if (answer.status === 'unavailable') {
+        // An unreadable earlier turn must not block later replies if the room
+        // already has its exact publication receipt.
+        if (await alreadyPublished?.(event.turnId!)) continue;
         throw new TaskRoomAnswerUnavailableError(sessionId, event.turnId!);
+      }
       if (answer.status !== 'found') continue;
       const text = answer.message.parts
         .flatMap((part) => (part.type === 'text' ? [part.text] : []))

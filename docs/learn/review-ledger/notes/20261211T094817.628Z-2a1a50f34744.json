@@ -1,0 +1,17 @@
+{
+  "revision": "d5700924281207f824429cf9a0a224df17254000",
+
+  "notes": [
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Reviewed the home storage and backup claims against the registered patch-comment directory. The directory is durable state covered by the existing snapshot classification; the existing engine, speech, configuration, and distribution roots keep their classifications.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the home storage and backup claims against the registered patch-comment directory. The directory is durable state covered by the existing snapshot classification; the existing engine, speech, configuration, and distribution roots keep their classifications.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Reviewed the home storage and backup claims against the registered patch-comment directory. The directory is durable state covered by the existing snapshot classification; the existing engine, speech, configuration, and distribution roots keep their classifications.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Reviewed the home storage and backup claims against the registered patch-comment directory. The directory is durable state covered by the existing snapshot classification; the existing engine, speech, configuration, and distribution roots keep their classifications.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed the home storage and backup claims against the registered patch-comment directory. The directory is durable state covered by the existing snapshot classification; the existing engine, speech, configuration, and distribution roots keep their classifications.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the home storage and backup claims against the registered patch-comment directory. The directory is durable state covered by the existing snapshot classification; the existing engine, speech, configuration, and distribution roots keep their classifications.","inputs":["packages/shared/src/station-home-store-registry.ts"]}
+  ]
+}

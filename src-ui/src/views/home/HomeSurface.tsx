@@ -117,7 +117,7 @@ export function HomeSurface({
   // First run: what Station found on the computer stands where the action
   // cards do, and its lede sits under the heading. Read only on a first
   // session, so a Home with work asks nothing about engines.
-  const found = useFoundEngines(model.firstSession);
+  const found = useFoundEngines(model.firstSession, hasRunnableAgent);
   const awaitingFirstRun =
     !hasEstablishedWork &&
     (model.workLoading ||
@@ -183,7 +183,9 @@ export function HomeSurface({
   // it leaves that item out rather than show it twice. Counts in the chart
   // still read every item.
   const continued =
-    !model.actionsLoading && model.primaryWorkItem
+    !model.actionsLoading &&
+    model.primaryWorkItem &&
+    !lanes.snoozedUntil.has(model.primaryWorkItem.id)
       ? model.primaryWorkItem.id
       : undefined;
   const listedLanes = continued ? withoutItem(lanes, continued) : lanes;
@@ -227,6 +229,7 @@ export function HomeSurface({
       workLoading={model.workLoading}
       workDegraded={model.workDegraded}
       workError={model.workError}
+      workHeld={model.workHeld}
       agents={model.agents}
       remoteReadError={model.remoteReadError}
       remoteUnavailable={model.remoteUnavailable}

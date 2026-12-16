@@ -45,7 +45,7 @@
   display: contents;
 }
 .new-project-modal__intent:has(input:checked) {
-  border-color: var(--k-action);
+  border-color: var(--st-accent);
   background: var(--k-panel-raised);
 }
 .new-project-modal__intent > input {
@@ -94,10 +94,10 @@
   padding: var(--k-space-4);
   /* The surface the editor hints were measured against; --k-bg drops their
      contrast below AA in the gallery's axe check. */
-  background: var(--bg-primary);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-overlay);
-  box-shadow: var(--k-elevation-overlay);
+  background: var(--st-overlay);
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  box-shadow: var(--st-elev-2);
 }
 
 .new-project-modal__header {
@@ -199,8 +199,10 @@
   gap: var(--k-space-3);
   margin-top: var(--k-space-1);
   padding-top: var(--k-space-3);
-  border-top: 1px solid var(--border-primary);
-  background: var(--bg-primary);
+  border-top: 1px solid var(--st-line);
+  /* The footer is part of the panel: it takes the panel's surface instead of
+     painting the page canvas as a darker strip across the bottom. */
+  background: var(--st-overlay);
 }
 
 .new-project-modal__error {
@@ -216,8 +218,8 @@
    not in the form-wide error block, so the message names the field. */
 .new-project-modal__field-error {
   margin: var(--k-space-1) 0 0;
-  color: var(--error-text);
-  font-size: var(--k-text-sm);
+  color: var(--st-danger-ink);
+  font-size: var(--st-meta);
 }
 
 /* A refused duplicate name: the chip, then the free name to take instead. */
@@ -458,8 +460,4 @@
 }
 .new-project-modal__clone-failure .empty__action {
   justify-self: stretch;
-}
-.new-project-modal .editor-input[aria-invalid="true"] {
-  border-color: var(--k-negative);
-  box-shadow: inset 0 0 0 1px var(--k-negative);
 }

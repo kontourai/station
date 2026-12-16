@@ -1,0 +1,4 @@
+.access-request-review {
+  display: grid;
+  gap: var(--k-space-4);
+}

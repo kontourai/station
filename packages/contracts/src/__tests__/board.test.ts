@@ -1,5 +1,23 @@
 import { describe, expect, test } from 'vitest';
-import { isBoardReference } from '../board.js';
+import { isBoardReference, isMcpAppPreviewReference } from '../board.js';
+
+test('MCP App references accept bounded Session and event ids without caller-supplied content or authority', () => {
+  const source = {
+    version: 1,
+    sessionId: 'chat:session:1',
+    eventId: 'codex/ü',
+  };
+  expect(isMcpAppPreviewReference(source)).toBe(true);
+  for (const malformed of [
+    { ...source, version: 2 },
+    { ...source, eventId: 'ü'.repeat(257) },
+    { ...source, eventId: '' },
+    { ...source, sessionId: 'other\u0000session' },
+    { ...source, uri: 'ui://caller/supplied' },
+    { ...source, result: { content: [] } },
+  ])
+    expect(isMcpAppPreviewReference(malformed)).toBe(false);
+});
 
 /**
  * Fix round B1 (independent review, BLOCKING): `isBoardReference` is layer

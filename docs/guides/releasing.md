@@ -4,6 +4,18 @@ Station integrates small changes quickly, qualifies the combined application
 after main pushes and on a six-hour schedule, and publishes deliberate releases from an immutable source.
 A merged PR is integration evidence. It does not establish release readiness.
 
+## Desktop compatibility for host releases
+
+Stable and Nightly host publication sign a v2 installer manifest and a
+versioned v3 companion named `station-server-client-manifest-v3.json`.
+The [signer](../../scripts/ecosystem-manifest.mjs) reads
+`STATION_COMPAT_MIN_CLIENT_PROTOCOL` from the contracts source at the
+host's exact `sourceSha`. The signing checkout must contain that commit.
+A missing or ambiguous value stops publication. The app can check the
+signed minimum before it installs the host. Keep the rolling pointer on
+v2 for installed clients. See the [compatibility decision](../decisions/desktop-host-lifecycle.md)
+and [host release procedure](release-rings.md#signed-host-stream-manifests).
+
 ## Release flow
 
 Nightly publishes usable main-edge builds after its source and artifact gates.
@@ -82,7 +94,7 @@ publication or all-artifact acceptance.
 
 | Stage | Evidence | Failure consequence |
 | --- | --- | --- |
-| Pull request | Affected tests, all typecheck lanes, lint, governance, security, critical browser smoke, and relevant platform checks | Blocks that PR |
+| Pull request | Affected tests, all typecheck lanes, lint, governance, security, [browser smoke for runtime changes](../testing/browser-smoke.md), and relevant platform checks | Blocks that PR |
 | Merge queue | Affected tests, static/browser invariants, security and relevant platform checks against the synthesized combined candidate | Blocks incompatible integration |
 | Main source qualification | Every full-regression phase and Android viewport tests | Opens or updates one repair episode; source remains unqualified |
 | Scheduled delivery validation | All five packaging/platform families after successful source qualification | Retains delivery failure; does not turn the source receipt into artifact proof |
@@ -196,10 +208,10 @@ not full release qualification and does not replace RC/final receipts.
 [Main: Qualification](../../.github/workflows/main-qualification.yml) runs at
 each main push, minute 17 every six UTC hours, or by manual dispatch. It tests
 one exact workflow-event SHA from `main`, independently of platform publishing.
-A push that changes only `docs/reference/deploy-ledger.json` and `.md` (the
-release bot's ledger commits) starts no run, so it cannot displace a pending
-source run; that commit stays unqualified until a scheduled or manual run
-tests it. Tests read the ledger, so a pass on its parent is never reused for
+A push limited to the release bot's ledger commits
+(`docs/reference/deploy-ledger.json`, `.md`, and `docs/user/whats-new.md`)
+starts no run, so it cannot displace a pending source run; that commit stays
+unqualified until a scheduled or manual run tests it. Tests read the ledger, so a pass on its parent is never reused for
 it; only a recent test failure on the parent can stop a scheduled re-run (see
 below).
 Push runs qualify source only; scheduled/manual success also runs delivery
@@ -230,7 +242,7 @@ prior green evidence for that source. An API lookup failure also runs fresh;
 it cannot admit publication.
 The source status publisher and the qualification evidence resolver share a
 30-second deadline per REST request. Evidence reads can make two additional
-attempts after HTTP 502, 503 or 504 within that deadline. If a read still fails,
+attempts after HTTP 500, 502, 503 or 504 within that deadline. If a read still fails,
 the source publisher reports pending and the qualification resolver requires
 fresh evidence. Writes, authentication failures and malformed evidence receive
 no transport retries.
@@ -380,7 +392,7 @@ The resolver validates its profile and exact-source reuse without waiting on
 an occupancy snapshot. `release-pipeline.mjs observe` remains available as a
 single diagnostic inventory of configured repositories; its output explicitly
 reports observed headroom, not admission. An API error fails the observation,
-with no retry loop or work allocation. Native staging starts Android, macOS
+with no retry loop or work allocation. Native staging starts Android, Linux, macOS
 and Windows from the same cohort plan. iOS waits for the macOS job to finish,
 so one Nightly requests only one hosted macOS runner at a time. This adds the
 iOS build to the macOS critical path. Other workflows still compete for the
@@ -520,15 +532,28 @@ and the final merge.
 
 When the queue removes a PR, the same workflow's `dequeue` job explains it on
 the PR. Each reported removal gets a new comment, so the owner is notified, and the
-app's earlier reports are minimized as outdated; a removal already reported is
-not reported again. Reports for one PR run one at a time, and each run reports
-the PR's latest removal on its timeline rather than the one that triggered it.
-GitHub also keeps only the newest waiting run. So a quick burst of removals can
-skip a middle one, and a latest removal that needs no report (a manual dequeue,
-for example) leaves the earlier report as the newest comment. A failing-checks removal names the merge group's failing checks, their
-error annotations (each failing `fast-checks` shard annotates its failed tests)
-and the run's artifacts, including the shard's redacted Vitest JSON report. A
-conflict removal runs `git merge-tree` against current main without checking out
+app's earlier reports are minimized as outdated. Each run reports the PR's
+latest removal on its timeline. The repository-wide dequeue job serializes
+reports and retry decisions and permits up to 100 pending jobs. A removal
+that needs no report, such as a manual dequeue, leaves the earlier comment
+as the newest report. A failing-checks removal names the merge group's
+failing checks, useful annotations, and available artifacts, including the
+redacted Vitest JSON report from a failing `fast-checks` shard.
+
+On a confirmed iOS runner-acquisition failure, the same job can enqueue the
+human-enqueued head again through the existing Station Automation GitHub App.
+It uses the enqueue actor in the GitHub timeline and matches the dequeue
+workflow run to the recorded removal and PR head. It reserves each of the
+two attempts in the app's report before calling GitHub. An app-origin enqueue
+can continue only when the app's report links it to the preceding automatic
+iOS retry. App-armed (`station-autoland`) PRs receive no automatic iOS retries.
+While another merge group is classifying iOS changes, the job checks again
+after 30, 60 and 90 seconds. Both eligibility checks share the three-minute
+wait budget. A skipped iOS build leaves room for the retry. An active iOS build, unresolved
+classification, or existing app queue entry skips the retry for this removal.
+Read the report before requeuing manually. Convert the PR to draft to opt out.
+
+A conflict removal runs `git merge-tree` against current main without checking out
 the candidate: real conflicts are listed for the owner. A PR that merges cleanly
 with main conflicted only with an entry ahead of it, so an opted-in PR is
 re-armed once per head, pinned to the head that was checked, and other PRs get
@@ -646,6 +671,13 @@ would not peel. A failure of `record-cli-ledger` counts against the CLI leg in
 health monitoring. Stable releases and package publication still write one
 record per commit.
 
+Before minting the ledger token, the Nightly cohort gives the oldest active
+main merge group one 90-second window to land if its current attempt passed
+`fast-checks`, first paint and the diff and shows no failure or cancellation.
+This costs at most 90 seconds of runner time plus an eight-second lookup.
+An unavailable queue or an unfinished check skips the wait. A group can still
+rebuild if it misses the window. The ledger writer always proceeds.
+
 If the combined commit fails for any reason, the record job falls back to the
 earlier behaviour. It records the Android and then the desktop row in their own
 commits, using exactly the earlier invocation, and leaves the npm row to
@@ -673,8 +705,9 @@ on a checkout of `main`, with a token allowed to push there.
 RC publication
 and Stable promotion are evidence-driven owner decisions, not automatic calendar releases.
 No public release is created merely by merging a normal PR. Package-version
-PR maintenance runs on main pushes except those changing only the generated
-`docs/reference/deploy-ledger.json` and `docs/reference/deploy-ledger.md` outputs.
+PR maintenance runs on main pushes except those limited to the generated
+`docs/reference/deploy-ledger.json`, `docs/reference/deploy-ledger.md`, and
+`docs/user/whats-new.md` outputs.
 Those receipt updates do not change the package release plan; regenerating the
 version PR would replace any review notes added to it. Its generated output
 needs none: `npm run version-packages` writes changelogs through

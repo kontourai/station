@@ -201,9 +201,9 @@ describe('TaskRow', () => {
     const { container } = renderRows({ finished: [finishedEntry()] });
     // An agent card's completed turn reads as child-work rows do: the run
     // finished, which is not a claim that the work succeeded.
-    const chip = container.querySelector('.work-status-pill');
+    const chip = container.querySelector('.work-status');
     expect(chip?.textContent).toBe('Run finished');
-    expect(chip?.classList.contains('status-pill--positive')).toBe(true);
+    expect(chip?.classList.contains('status-pill--neutral')).toBe(true);
     expect(screen.queryByText('Completed')).toBeNull();
   });
 
@@ -216,26 +216,28 @@ describe('TaskRow', () => {
         finishedEntry({ id: 'call-whole' }),
       ],
     });
-    const chips = [...container.querySelectorAll('.work-status-pill')];
+    const chips = [...container.querySelectorAll('.work-status')];
     expect(chips.map((chip) => chip.textContent)).toEqual([
       'Cut off',
       'Run finished',
     ]);
     expect(chips[0]?.classList.contains('status-pill--caution')).toBe(true);
-    const marks = container.querySelectorAll('.work-status-mark');
+    const marks = container.querySelectorAll(
+      '.work-status [data-kind="cut-off"]',
+    );
     expect(marks).toHaveLength(1);
     expect(marks[0]?.querySelector('svg')?.outerHTML).toBe(
       renderToStaticMarkup(<WarningGlyph />),
     );
   });
 
-  test('a settled tool card reads "Completed"; a running card carries no chip', () => {
+  test('a settled tool card reads "Idle"; a running card carries no chip', () => {
     const { container } = renderRows({
       running: [runningEntry()],
       finished: [finishedEntry({ id: 'call-9', kind: 'tool' })],
     });
-    const chips = [...container.querySelectorAll('.work-status-pill')];
-    expect(chips.map((chip) => chip.textContent)).toEqual(['Completed']);
+    const chips = [...container.querySelectorAll('.work-status')];
+    expect(chips.map((chip) => chip.textContent)).toEqual(['Idle']);
   });
 
   // station#1558: an entry whose session ended before its tool reported must
@@ -300,7 +302,7 @@ describe('TaskRow', () => {
       Task: 'Run tests',
       Tool: 'local_bash',
       Input: 'pnpm vitest run',
-      Status: 'Running',
+      Status: 'Working',
     });
 
     const finished = facts(
@@ -897,13 +899,13 @@ describe('cards from the real stores', () => {
     });
     const view = render(<StoreRows />);
     const chips = () =>
-      [...view.container.querySelectorAll('.work-status-pill')].map(
+      [...view.container.querySelectorAll('.work-status')].map(
         (chip) => chip.textContent,
       );
     expect(chips()).toEqual(['Cut off']);
-    expect(view.container.querySelectorAll('.work-status-mark')).toHaveLength(
-      1,
-    );
+    expect(
+      view.container.querySelectorAll('.work-status [data-kind="cut-off"]'),
+    ).toHaveLength(1);
 
     view.unmount();
     live({
@@ -920,13 +922,13 @@ describe('cards from the real stores', () => {
     });
     const after = render(<StoreRows />);
     expect(
-      [...after.container.querySelectorAll('.work-status-pill')].map(
+      [...after.container.querySelectorAll('.work-status')].map(
         (chip) => chip.textContent,
       ),
     ).toEqual(['Run finished']);
-    expect(after.container.querySelectorAll('.work-status-mark')).toHaveLength(
-      0,
-    );
+    expect(
+      after.container.querySelectorAll('.work-status [data-kind="cut-off"]'),
+    ).toHaveLength(0);
   });
 
   test('a missing delegate is retained as uncertain recent activity rather than a finished result', () => {
@@ -941,7 +943,7 @@ describe('cards from the real stores', () => {
     });
     applyOrchestrationSnapshot({ sessions: [] }, { apiBase: API });
     const { container } = render(<StoreRows />);
-    const chips = [...container.querySelectorAll('.work-status-pill')];
+    const chips = [...container.querySelectorAll('.work-status')];
     // Settled (a chip), never still running, and never "Run finished".
     expect(chips.map((chip) => chip.textContent)).toEqual(['No result']);
     expect(screen.queryByText('Run finished')).toBeNull();

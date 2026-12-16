@@ -1,0 +1,15 @@
+{
+  "revision": "970736587368c9342f18843874709df842ad9009",
+
+  "notes": [
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Traced the turn browser through ChatMessageList and its existing scroll restoration and reader guards. Only an explicit Load earlier in the preview asks for an in-dialog retry. The Chromium reader test confirms a failed page keeps the loaded replies visible and Retry resumes at that cursor. Composer actions, form submission, turn navigation and pane placement remain unchanged.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the turn browser through ChatMessageList and its existing scroll restoration and reader guards. Only an explicit Load earlier in the preview asks for an in-dialog retry. The Chromium reader test confirms a failed page keeps the loaded replies visible and Retry resumes at that cursor. Composer actions, form submission, turn navigation and pane placement remain unchanged.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Traced the turn browser through ChatMessageList and its existing scroll restoration and reader guards. Only an explicit Load earlier in the preview asks for an in-dialog retry. The Chromium reader test confirms a failed page keeps the loaded replies visible and Retry resumes at that cursor. Composer actions, form submission, turn navigation and pane placement remain unchanged.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Compared the history and older-page read paths, including a held gap, interrupted reloads and stale responses. The turn browser can retry a failed page locally. The transcript still receives the error, and automatic reads retain their existing recovery behavior. The window cache, offline capture policy, target identity and startup read scope described in the queue and concept guides remain unchanged.","inputs":["src-ui/src/hooks/orchestration/useSessionEventWindow.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Compared the history and older-page read paths, including a held gap, interrupted reloads and stale responses. The turn browser can retry a failed page locally. The transcript still receives the error, and automatic reads retain their existing recovery behavior. The window cache, offline capture policy, target identity and startup read scope described in the queue and concept guides remain unchanged.","inputs":["src-ui/src/hooks/orchestration/useSessionEventWindow.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "c5c8aa48858707d5514413fe812e778e05762257",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the compact Ask label and full Ask first accessible name against the shared approval copy. The chip still uses the confirmed session mode, its requested next-mode overlay and the adapter capability checks. The existing Autopilot button remains a separate composer action.","inputs":["src-ui/src/components/badges/ApprovalModeChip.tsx"]}
+  ]
+}

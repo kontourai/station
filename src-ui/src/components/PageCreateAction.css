@@ -20,6 +20,7 @@
   display: flex;
   padding-block-end: var(--k-space-4);
 }
+/* The touch floor on a phone; the control height everywhere else. */
 .page-create-action--inline > button {
-  min-block-size: var(--touch-target-min, 0px);
+  min-block-size: var(--touch-target-min, var(--st-control-h));
 }

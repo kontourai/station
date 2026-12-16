@@ -1,0 +1,253 @@
+{
+  "revision": "ae6bb6d719910b43108f6dd11026394843e4aa2e",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked Coordinator inline admission and accepted-turn persistence and the authenticated Board inspect query. Existing methods retain their route authority and response envelopes.","inputs":["docs/reference/api.md","packages/contracts/src/runtime-events.ts","packages/sdk/src/personal-board.ts","src-server/routes/me/personal-layouts.ts","src-server/routes/orchestration/orchestration.ts","src-server/services/layouts/personal-board-authoring.ts","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the optional clientObservation input and turn.started field, the serialized UTF-8 bound, and the distinction between reported identifiers and server authorization.","inputs":["docs/reference/contracts.md","packages/contracts/src/runtime-events.ts","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked SDK request types for foreground observations and the Board GET inspectSurface and expectedRevision options against the routes and tool-side candidate validation.","inputs":["docs/reference/sdk.md","packages/contracts/src/personal-board.ts","packages/sdk/src/client/execution.ts","packages/sdk/src/client/personal-boards.ts","packages/sdk/src/personal-board.ts","src-server/routes/orchestration/__tests__/turn-delivery.routes.test.ts","src-server/routes/orchestration/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the edit and owner review journey against get_personal_board inspection and proposal writes. A dry run has no write and applying still requires a person.","inputs":["docs/user/personal-boards.md","packages/contracts/src/personal-board.ts","packages/sdk/src/client/personal-boards.ts","packages/sdk/src/personal-board.ts","src-server/routes/me/personal-layouts.ts","src-server/services/layouts/personal-board-authoring.ts","src-server/tools/station-control-personal-board-tools.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked Coordinator inline admission and accepted-turn persistence and the authenticated Board inspect query. Existing methods retain their route authority and response envelopes.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked Coordinator inline admission and accepted-turn persistence and the authenticated Board inspect query. Existing methods retain their route authority and response envelopes.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked the optional clientObservation input and turn.started field, the serialized UTF-8 bound, and the distinction between reported identifiers and server authorization.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the optional clientObservation input and turn.started field, the serialized UTF-8 bound, and the distinction between reported identifiers and server authorization.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the optional clientObservation input and turn.started field, the serialized UTF-8 bound, and the distinction between reported identifiers and server authorization.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked SDK request types for foreground observations and the Board GET inspectSurface and expectedRevision options against the routes and tool-side candidate validation.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked SDK request types for foreground observations and the Board GET inspectSurface and expectedRevision options against the routes and tool-side candidate validation.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the edit and owner review journey against get_personal_board inspection and proposal writes. A dry run has no write and applying still requires a person.","inputs":["docs/user/personal-boards.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed both foreground send handlers, validation after the local Coordinator designation check, and busy follow-up handling. Ordinary turns, command admission, delegation, and event reads retain their existing scope checks. The delivery fixture exercised rejection, context storage, and foreign-session read and send denial.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the optional observation at ambient context and turn-start attribution. The verified personal authority and stored destination owner are required, and current Coordinator designation is rechecked. Session authorization, approval policy, tool delivery, and background recovery still use their existing inputs.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed original observation capture across the two local foreground entries, the ordinary dispatch context, and unchanged remote forwarding fields. Native admitted invocation inputs refuse the observation and no delegation or portable authority changes.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Reviewed original observation capture across the two local foreground entries, the ordinary dispatch context, and unchanged remote forwarding fields. Native admitted invocation inputs refuse the observation and no delegation or portable authority changes.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"Reviewed original observation capture across the two local foreground entries, the ordinary dispatch context, and unchanged remote forwarding fields. Native admitted invocation inputs refuse the observation and no delegation or portable authority changes.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed original observation capture across the two local foreground entries, the ordinary dispatch context, and unchanged remote forwarding fields. Native admitted invocation inputs refuse the observation and no delegation or portable authority changes.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed original observation capture across the two local foreground entries, the ordinary dispatch context, and unchanged remote forwarding fields. Native admitted invocation inputs refuse the observation and no delegation or portable authority changes.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed original observation capture across the two local foreground entries, the ordinary dispatch context, and unchanged remote forwarding fields. Native admitted invocation inputs refuse the observation and no delegation or portable authority changes.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed original observation capture across the two local foreground entries, the ordinary dispatch context, and unchanged remote forwarding fields. Native admitted invocation inputs refuse the observation and no delegation or portable authority changes.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed original observation capture across the two local foreground entries, the ordinary dispatch context, and unchanged remote forwarding fields. Native admitted invocation inputs refuse the observation and no delegation or portable authority changes.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed original observation capture across the two local foreground entries, the ordinary dispatch context, and unchanged remote forwarding fields. Native admitted invocation inputs refuse the observation and no delegation or portable authority changes.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed original observation capture across the two local foreground entries, the ordinary dispatch context, and unchanged remote forwarding fields. Native admitted invocation inputs refuse the observation and no delegation or portable authority changes.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed original observation capture across the two local foreground entries, the ordinary dispatch context, and unchanged remote forwarding fields. Native admitted invocation inputs refuse the observation and no delegation or portable authority changes.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed original observation capture across the two local foreground entries, the ordinary dispatch context, and unchanged remote forwarding fields. Native admitted invocation inputs refuse the observation and no delegation or portable authority changes.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed original observation capture across the two local foreground entries, the ordinary dispatch context, and unchanged remote forwarding fields. Native admitted invocation inputs refuse the observation and no delegation or portable authority changes.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed original observation capture across the two local foreground entries, the ordinary dispatch context, and unchanged remote forwarding fields. Native admitted invocation inputs refuse the observation and no delegation or portable authority changes.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed original observation capture across the two local foreground entries, the ordinary dispatch context, and unchanged remote forwarding fields. Native admitted invocation inputs refuse the observation and no delegation or portable authority changes.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed original observation capture across the two local foreground entries, the ordinary dispatch context, and unchanged remote forwarding fields. Native admitted invocation inputs refuse the observation and no delegation or portable authority changes.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed original observation capture across the two local foreground entries, the ordinary dispatch context, and unchanged remote forwarding fields. Native admitted invocation inputs refuse the observation and no delegation or portable authority changes.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed original observation capture across the two local foreground entries, the ordinary dispatch context, and unchanged remote forwarding fields. Native admitted invocation inputs refuse the observation and no delegation or portable authority changes.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed original observation capture across the two local foreground entries, the ordinary dispatch context, and unchanged remote forwarding fields. Native admitted invocation inputs refuse the observation and no delegation or portable authority changes.","inputs":["src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed snapshot capture and optional sendTurn context through authorized execution-target resolution. Ordinary target, workspace, continuation, and handoff selection keep their existing inputs.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed snapshot capture and optional sendTurn context through authorized execution-target resolution. Ordinary target, workspace, continuation, and handoff selection keep their existing inputs.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed snapshot capture and optional sendTurn context through authorized execution-target resolution. Ordinary target, workspace, continuation, and handoff selection keep their existing inputs.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Reviewed snapshot capture and optional sendTurn context through authorized execution-target resolution. Ordinary target, workspace, continuation, and handoff selection keep their existing inputs.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed snapshot capture and optional sendTurn context through authorized execution-target resolution. Ordinary target, workspace, continuation, and handoff selection keep their existing inputs.","inputs":["src-server/services/execution-target/execution-target-execution.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked route coverage through real event persistence and dispatch authority. The foreign Session is seeded by its owner before testing both denied operations. Existing delivery receipts and their assertions remain.","inputs":["src-server/routes/orchestration/__tests__/turn-delivery.routes.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked route coverage through real event persistence and dispatch authority. The foreign Session is seeded by its owner before testing both denied operations. Existing delivery receipts and their assertions remain.","inputs":["src-server/routes/orchestration/__tests__/turn-delivery.routes.test.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked route coverage through real event persistence and dispatch authority. The foreign Session is seeded by its owner before testing both denied operations. Existing delivery receipts and their assertions remain.","inputs":["src-server/routes/orchestration/__tests__/turn-delivery.routes.test.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Checked route coverage through real event persistence and dispatch authority. The foreign Session is seeded by its owner before testing both denied operations. Existing delivery receipts and their assertions remain.","inputs":["src-server/routes/orchestration/__tests__/turn-delivery.routes.test.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Checked route coverage through real event persistence and dispatch authority. The foreign Session is seeded by its owner before testing both denied operations. Existing delivery receipts and their assertions remain.","inputs":["src-server/routes/orchestration/__tests__/turn-delivery.routes.test.ts"]},
+
+    {"path":"docs/adr/0011-enforce-the-trusted-producer-pin-station-side.md","note":"Checked the optional Coordinator context on turn.started and attribution from server-owned dispatch state. Event methods, correlation, and producer authority retain their existing contracts.","inputs":["packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the optional Coordinator context on turn.started and attribution from server-owned dispatch state. Event methods, correlation, and producer authority retain their existing contracts.","inputs":["packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the optional Coordinator context on turn.started and attribution from server-owned dispatch state. Event methods, correlation, and producer authority retain their existing contracts.","inputs":["packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the optional Coordinator context on turn.started and attribution from server-owned dispatch state. Event methods, correlation, and producer authority retain their existing contracts.","inputs":["packages/contracts/src/runtime-events.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed inspection on the existing principal-scoped Board GET. A stale revision is reported as a read result; apply, dismiss, and ordinary Layout operations preserve their access checks.","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed inspection on the existing principal-scoped Board GET. A stale revision is reported as a read result; apply, dismiss, and ordinary Layout operations preserve their access checks.","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed inspection on the existing principal-scoped Board GET. A stale revision is reported as a read result; apply, dismiss, and ordinary Layout operations preserve their access checks.","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/reviews/personal-boards-20261016/README.md","note":"Reviewed inspection on the existing principal-scoped Board GET. A stale revision is reported as a read result; apply, dismiss, and ordinary Layout operations preserve their access checks.","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed inspection on the existing principal-scoped Board GET. A stale revision is reported as a read result; apply, dismiss, and ordinary Layout operations preserve their access checks.","inputs":["src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked inspection against the stored Layout, its full revision fingerprint, and the same schema used for proposals. The inspect path only reads and existing propose, apply, and dismiss operations keep their revision checks.","inputs":["src-server/services/layouts/personal-board-authoring.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked inspection against the stored Layout, its full revision fingerprint, and the same schema used for proposals. The inspect path only reads and existing propose, apply, and dismiss operations keep their revision checks.","inputs":["src-server/services/layouts/personal-board-authoring.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked inspection against the stored Layout, its full revision fingerprint, and the same schema used for proposals. The inspect path only reads and existing propose, apply, and dismiss operations keep their revision checks.","inputs":["src-server/services/layouts/personal-board-authoring.ts"]},
+
+    {"path":"docs/reviews/personal-boards-20261016/README.md","note":"Checked inspection against the stored Layout, its full revision fingerprint, and the same schema used for proposals. The inspect path only reads and existing propose, apply, and dismiss operations keep their revision checks.","inputs":["src-server/services/layouts/personal-board-authoring.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked inspection against the stored Layout, its full revision fingerprint, and the same schema used for proposals. The inspect path only reads and existing propose, apply, and dismiss operations keep their revision checks.","inputs":["src-server/services/layouts/personal-board-authoring.ts"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Verified the optional Coordinator field crosses the existing foreground request as data. Ordinary client bodies, key allocation, receipt outcomes, and authority resolution use their existing paths.","inputs":["packages/sdk/src/client/execution.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Verified the optional Coordinator field crosses the existing foreground request as data. Ordinary client bodies, key allocation, receipt outcomes, and authority resolution use their existing paths.","inputs":["packages/sdk/src/client/execution.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the optional Coordinator field crosses the existing foreground request as data. Ordinary client bodies, key allocation, receipt outcomes, and authority resolution use their existing paths.","inputs":["packages/sdk/src/client/execution.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Verified the optional Coordinator field crosses the existing foreground request as data. Ordinary client bodies, key allocation, receipt outcomes, and authority resolution use their existing paths.","inputs":["packages/sdk/src/client/execution.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified that Board inspection uses the same authenticated GET and adds query fields only when requested. Existing authoring traffic still uses the established paths.","inputs":["packages/sdk/src/client/personal-boards.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Verified that Board inspection uses the same authenticated GET and adds query fields only when requested. Existing authoring traffic still uses the established paths.","inputs":["packages/sdk/src/client/personal-boards.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked that widths, section kinds, limits and link policies come from the authoring surface consumed by the runtime schema. Existing definitions and whole-Layout revision values retain their wire shapes.","inputs":["packages/contracts/src/personal-board.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked that widths, section kinds, limits and link policies come from the authoring surface consumed by the runtime schema. Existing definitions and whole-Layout revision values retain their wire shapes.","inputs":["packages/contracts/src/personal-board.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Compared existing Board validation to the shared surface limits and link rules. Dry-run diagnostics come from the same runtime schema as proposal admission.","inputs":["packages/sdk/src/personal-board.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Compared existing Board validation to the shared surface limits and link rules. Dry-run diagnostics come from the same runtime schema as proposal admission.","inputs":["packages/sdk/src/personal-board.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Compared existing Board validation to the shared surface limits and link rules. Dry-run diagnostics come from the same runtime schema as proposal admission.","inputs":["packages/sdk/src/personal-board.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed read-only get_personal_board surface and dry-run inputs through the real MCP callback. The dry run is local schema validation; when a Board is requested the tool uses its existing scoped GET. Proposals still require the owner to apply them.","inputs":["src-server/tools/station-control-personal-board-tools.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed read-only get_personal_board surface and dry-run inputs through the real MCP callback. The dry run is local schema validation; when a Board is requested the tool uses its existing scoped GET. Proposals still require the owner to apply them.","inputs":["src-server/tools/station-control-personal-board-tools.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed read-only get_personal_board surface and dry-run inputs through the real MCP callback. The dry run is local schema validation; when a Board is requested the tool uses its existing scoped GET. Proposals still require the owner to apply them.","inputs":["src-server/tools/station-control-personal-board-tools.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked that the same accepted-turn attribution stamps the observation across invocation and legacy event forms. Adapter-supplied observations are removed and Skill Experience attribution still follows the accepted invocation.","inputs":["src-server/services/orchestration/client-origin-propagation.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that an admitted snapshot is included in keyed foreground intent and the old digest document remains byte-compatible when the field is absent.","inputs":["src-server/services/orchestration/turn-submission-digest.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked that an admitted snapshot is included in keyed foreground intent and the old digest document remains byte-compatible when the field is absent.","inputs":["src-server/services/orchestration/turn-submission-digest.ts"]}
+  ]
+}

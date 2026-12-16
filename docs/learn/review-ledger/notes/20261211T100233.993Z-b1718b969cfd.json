@@ -1,0 +1,9 @@
+{
+  "revision": "9e18d51d9aae46dbd2c710f83c087decd4fcf0ca",
+
+  "notes": [
+    {"path":"docs/guides/ui-copy.md","note":"Checked the retired-label diagnostic against the two destination surfaces. Run setup now points to Run settings; the scan scope and exact case-sensitive retired labels are unchanged.","inputs":["scripts/ui-copy-style.mjs"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the retired-label diagnostic against the two destination surfaces. Run setup now points to Run settings; the scan scope and exact case-sensitive retired labels are unchanged.","inputs":["scripts/ui-copy-style.mjs"]}
+  ]
+}

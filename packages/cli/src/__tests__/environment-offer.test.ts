@@ -9,8 +9,8 @@ import {
   pairingScopePresetString,
   STATION_PROOF_PROTOCOL_VERSION,
 } from '@kontourai/station-contracts/environment-security';
+import { publishActiveLocalStation } from '@kontourai/station-shared/active-local-station';
 import { afterAll, describe, expect, test, vi } from 'vitest';
-import { publishActiveLocalStation } from '../commands/active-local-station.js';
 import { runEnvironmentCommand } from '../commands/environment.js';
 
 const API_BASE = 'http://127.0.0.1:43141';
@@ -592,8 +592,9 @@ describe('environment offer', () => {
       expect(String(failure)).not.toContain('--https=443 off');
       if (originForbidden) {
         expect(String(failure)).toContain(
-          '--allowed-origin=https://station.tailnet.ts.net:8444',
+          'Add https://station.tailnet.ts.net:8444 under Station › Devices with access › Allowed addresses',
         );
+        expect(String(failure)).not.toContain('--allowed-origin=');
         expect(
           request.mock.calls.some(([, path]) => path === '/api/pairing/offers'),
         ).toBe(false);

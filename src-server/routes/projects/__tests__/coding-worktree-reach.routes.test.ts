@@ -72,6 +72,7 @@ const app = () => {
   mounted.route(
     '/',
     createCodingRoutes(new FileTreeService(), {
+      memberCaller: async () => undefined,
       resolveProjectFolder: (slug) =>
         slug === 'simple'
           ? simpleProject
@@ -83,9 +84,9 @@ const app = () => {
   return mounted;
 };
 
-const read = async (slug: string, path: string) =>
+const read = async (slug: string, path: string, compareProjectBase = false) =>
   (await app().request(
-    `/git/status?projectSlug=${slug}&path=${encodeURIComponent(path)}`,
+    `/git/status?projectSlug=${slug}&path=${encodeURIComponent(path)}${compareProjectBase ? '&compareProjectBase=1' : ''}`,
   )) as Response;
 
 const create = async (slug: string, path: string, target: string) =>
@@ -157,6 +158,60 @@ beforeAll(() => {
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 describe('registered worktrees of the Project repository', () => {
+  test('compares the remote base independently of the checkout upstream', async () => {
+    git(
+      customWorktree,
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@t.dev',
+      'commit',
+      '--allow-empty',
+      '-qm',
+      'ahead',
+    );
+    git(simpleProject, 'update-ref', 'refs/remotes/origin/main', 'main');
+    git(
+      simpleProject,
+      'update-ref',
+      'refs/remotes/origin/session-a',
+      'session-a',
+    );
+    git(
+      simpleProject,
+      'symbolic-ref',
+      'refs/remotes/origin/HEAD',
+      'refs/remotes/origin/main',
+    );
+    git(
+      simpleProject,
+      'config',
+      'remote.origin.url',
+      'https://example.com/acme/repo.git',
+    );
+    git(
+      simpleProject,
+      'config',
+      'remote.origin.fetch',
+      '+refs/heads/*:refs/remotes/origin/*',
+    );
+    git(customWorktree, 'branch', '--set-upstream-to=origin/session-a');
+    const response = await read('simple', customWorktree, true);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      data: {
+        ahead: 0,
+        behind: 0,
+        projectBase: { ref: 'refs/remotes/origin/main', ahead: 1, behind: 0 },
+      },
+    });
+
+    git(simpleProject, 'update-ref', '-d', 'refs/remotes/origin/main');
+    const missing = await read('simple', customWorktree, true);
+    expect(missing.status).toBe(200);
+    expect(await missing.json()).toMatchObject({ data: { projectBase: null } });
+  });
+
   test('a worktree under a custom base dir is read and edited', async () => {
     expect((await read('simple', customWorktree)).status).toBe(200);
     const res = await create('simple', customWorktree, 'made-here.txt');

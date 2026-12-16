@@ -47,7 +47,7 @@ createRoot(document.getElementById('root')).render(<>
   </DialogHistoryHostBoundary>
   <div className="composer-choices" style={{width: 372}} data-testid="chips">
     <ComposerChoice aria-label="Agent" caption="Agent" icon={icon} value="Muse Code"/>
-    <ComposerChoice aria-label="Engine & model" caption="Muse Code" value="Model" valueClassName="chat-input__model-name"/>
+    <ComposerChoice aria-label="Agent & model" caption="Muse Code" value="Model" valueClassName="chat-input__model-name"/>
     <ComposerChoice aria-label="Approval" caption="Approval" value="Default"/>
   </div>
   <div className="app-toolbar__actions">

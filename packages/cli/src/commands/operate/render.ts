@@ -36,7 +36,11 @@ import {
   unknownAnswerabilityNotice,
 } from '@kontourai/station-contracts/orchestration';
 import { isUnevaluatedFlowGateObservation } from '@kontourai/station-contracts/runtime-events';
-import { OPERATE_KEYBINDINGS } from './keys.js';
+import {
+  APPROVAL_DECISION_BY_BINDING,
+  OPERATE_KEYBINDINGS,
+  terminalApprovalDecisions,
+} from './keys.js';
 import type {
   OperateApproval,
   OperateBuilderRun,
@@ -62,7 +66,7 @@ export function render(state: OperateState): string[] {
     '',
     ...renderFleetRouting(state),
     '',
-    ...renderFooter(),
+    ...renderFooter(state),
   ];
 }
 
@@ -528,9 +532,22 @@ function coalesceTranscriptLines(
   return lines;
 }
 
-function renderFooter(): string[] {
-  const legend = OPERATE_KEYBINDINGS.map(
-    (entry) => `${entry.keys}:${entry.binding}`,
-  ).join('  ');
-  return ['FOOTER', `  ${legend}`];
+function renderFooter(state: OperateState): string[] {
+  const session = state.focusedThreadId
+    ? state.sessions[state.focusedThreadId]
+    : undefined;
+  const selected = session?.approvals[session.selectedApprovalIndex];
+  const decisions = terminalApprovalDecisions(selected ?? {});
+  const legend = OPERATE_KEYBINDINGS.filter(({ binding }) => {
+    const decision = APPROVAL_DECISION_BY_BINDING[binding];
+    return (
+      !decision || decisions.some((choice) => choice.decision === decision)
+    );
+  })
+    .map((entry) => `${entry.keys}:${entry.binding}`)
+    .join('  ');
+  return [
+    'FOOTER',
+    `  ${legend}${selected && !decisions.length ? '  Open the request in Station.' : ''}`,
+  ];
 }

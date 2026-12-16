@@ -1,0 +1,17 @@
+{
+  "revision": "554f210c5884a626f1200fded662145c291adaee",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed the three merged preview rows against their runtime bindings. Portable Setup Bundles retains its operator-only gated CLI workflow. The local gateway retains the inference-scoped direct-loopback requirement and uses the shared streaming response helper. Native Project turns receive LSP tools only when the preview and the authorized workspace allow them.","inputs":["docs/user/settings.md","src-server/routes/inference/local-v1-gateway.ts","src-server/runtime/tools/lsp-tools.ts","src-server/routes/chat/chat.ts","src-server/services/lsp/lsp-pool-service.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed local gateway admission after switching its streaming responses to the shared proxy-buffering guard. The constructor adds the response header after the existing principal, scope and loopback checks. The documented authority and secret boundaries still apply.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/inference/local-v1-gateway.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the merged Settings table and gateway caller. Both Track 5 previews remain off by default, and changing the streaming response constructor leaves the canonical preview refusal and composition binding in place.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the merged Feature Previews table and gateway change against this guide. The Settings entry still leads to the default-off controls. The shared SSE response helper does not change disclosure of authorized Project tools, context limits or usage evidence.","inputs":["docs/guides/agent-efficiency.md"]},
+
+    {"path":"docs/design/automations.md","note":"Reviewed the gateway constructor substitution against the retained Automation design. The personal gateway admission still excludes operator sessions and has no effect on unattended dispatch authority, attribution or lifecycle claims.","inputs":["docs/design/automations.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the merged Settings table and gateway response change against the UX inventory. Setup Bundles has its own preview row, and the shared SSE response adds a transport header only. The campaign scope and acceptance status still apply.","inputs":["docs/plans/whole-app-ux-campaign.md"]}
+  ]
+}

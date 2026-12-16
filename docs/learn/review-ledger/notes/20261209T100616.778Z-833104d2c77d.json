@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"docs/guides/android-build.md","note":"tray.rs changed only the device item text to Devices with access; Android build steps are unaffected.","inputs":["docs/guides/android-build.md","src-desktop/src/tray.rs"]}
+  ]
+}

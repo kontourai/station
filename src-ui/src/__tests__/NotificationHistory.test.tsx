@@ -3,14 +3,20 @@
  */
 
 import type { AttentionProjection } from '@kontourai/station-contracts/attention';
-import type { Notification } from '@kontourai/station-contracts/notification';
+import { AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE } from '@kontourai/station-contracts/managed-model-binding';
+import type {
+  Notification,
+  NotificationAction,
+} from '@kontourai/station-contracts/notification';
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import {
   act,
   createEvent,
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { undoLatestAction } from '../components/undo/UndoableActionShortcut';
@@ -33,6 +39,17 @@ let listsLoading = false;
 // panel asserted "All caught up" over a read that never answered. These are
 // independent, matching `NotificationHistory`'s own `notificationsError ??
 // attentionError` OR: either source alone must surface the failure.
+function approvalChoiceFixture(actions: readonly NotificationAction[] = []) {
+  const accept = actions.find(({ id }) => id === 'accept' || id === 'allow');
+  return approvalDecisions({
+    canAllow: !!accept,
+    onceLabel: accept?.label,
+  }).filter(
+    ({ decision }) =>
+      decision === 'accept' || actions.some(({ id }) => id === decision),
+  );
+}
+
 let notificationsError: unknown;
 let attentionError: unknown;
 
@@ -59,13 +76,30 @@ vi.mock('../contexts/ProjectsContext', () => ({
 vi.mock('@kontourai/station-sdk', () => ({
   LIVE_NOTIFICATION_STATUSES: ['pending', 'delivered'],
   useNotificationsQuery: () => ({
-    data: notifications,
+    data: notifications.map((notification) =>
+      notification.source === 'approval-inbox'
+        ? {
+            ...notification,
+            metadata: {
+              ...notification.metadata,
+              allowedDecisions: approvalChoiceFixture(notification.actions),
+            },
+          }
+        : notification,
+    ),
     error: notificationsError,
     isLoading: listsLoading,
     refetch: refetchNotifications,
   }),
   useAttentionQuery: () => ({
-    data: attention,
+    data: {
+      ...attention,
+      items: attention.items?.map((item) =>
+        item.kind === 'approval'
+          ? { ...item, allowedDecisions: approvalChoiceFixture(item.actions) }
+          : item,
+      ),
+    },
     error: attentionError,
     isLoading: listsLoading,
     refetch: refetchAttention,
@@ -118,6 +152,13 @@ vi.mock('@kontourai/station-sdk', () => ({
 }));
 
 const phone = vi.hoisted(() => ({ isMobile: false }));
+const swipePreview = vi.hoisted(() => ({ on: false }));
+vi.mock('../hooks/useSheetGesturesPreview', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../hooks/useSheetGesturesPreview')
+  >()),
+  useSheetGesturesPreview: () => swipePreview.on,
+}));
 vi.mock('../hooks/useIsMobile', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../hooks/useIsMobile')>()),
   useIsMobile: () => phone.isMobile,
@@ -139,6 +180,7 @@ import { NotificationHistory } from '../components/notifications/NotificationHis
  */
 beforeEach(() => {
   phone.isMobile = false;
+  swipePreview.on = false;
   identityCatalog.agents = [];
   identityCatalog.projects = [];
   notifications = [];
@@ -587,6 +629,33 @@ describe('NotificationHistory keeps the Arrow keys it never asked for', () => {
     expect(document.activeElement).toBe(allow);
     fireEvent.keyDown(panel, { key: 'End' });
     expect(document.activeElement).toBe(allow);
+  });
+});
+
+describe('NotificationHistory dismisses on Escape (SH-07)', () => {
+  test('Escape from a row control closes the desktop bell once', () => {
+    notifications = [
+      {
+        id: 'notif-1',
+        source: 'approval-inbox',
+        category: 'approval-request',
+        title: 'Approval needed',
+        body: 'Workspace Agent wants to use fs.read.',
+        priority: 'high',
+        status: 'delivered',
+        actions: [{ id: 'allow', label: 'Allow' }],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ];
+    const onClose = vi.fn();
+    render(
+      <NotificationHistory isOpen onClose={onClose} onViewAll={vi.fn()} />,
+    );
+    const allow = screen.getByRole('button', { name: 'Allow' });
+    allow.focus();
+    fireEvent.keyDown(allow, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -1065,7 +1134,7 @@ describe('NotificationHistory error state (Review H1)', () => {
     );
 
     expect(screen.getByRole('alert')).toBeTruthy();
-    expect(screen.getByText('Unable to load notifications')).toBeTruthy();
+    expect(screen.getByText("Couldn't load notifications")).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.queryByText('All caught up')).toBeNull();
   });
@@ -1080,7 +1149,7 @@ describe('NotificationHistory error state (Review H1)', () => {
     );
 
     expect(screen.getByRole('alert')).toBeTruthy();
-    expect(screen.getByText('Unable to load notifications')).toBeTruthy();
+    expect(screen.getByText("Couldn't load notifications")).toBeTruthy();
     expect(screen.getByText('Try again in a moment.')).toBeTruthy();
     expect(screen.queryByText('All caught up')).toBeNull();
   });
@@ -1244,8 +1313,8 @@ describe('NotificationHistory snooze (Feature Preview)', () => {
     render(
       <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />,
     );
-    expect(screen.getByRole('button', { name: 'Mark done' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+    expect(openRowAction('Mark done')).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: /^In 1 hour/ })).toBeNull();
   });
 
   test('a preset snoozes the attention item until that instant', () => {
@@ -1427,6 +1496,90 @@ test('shows the project and agent display identities beside a session failure', 
   );
 });
 
+describe('a failed-session row leads with its next step', () => {
+  const stamp = new Date().toISOString();
+  const failed = (extra: Record<string, unknown> = {}) => ({
+    id: 'session-failed:next',
+    kind: 'session-failed' as const,
+    title: 'Ship the fix',
+    body: 'Command execution failed',
+    engine: 'claude',
+    openHref: '/?chat=next&dock=open',
+    source: { threadId: 'next' },
+    createdAt: stamp,
+    updatedAt: stamp,
+    ...extra,
+  });
+
+  test('its footer offers Open session, and Mark done lives only in the row menu', () => {
+    attention = { pendingCount: 1, items: [failed()] };
+    render(
+      <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />,
+    );
+    expect(screen.getByRole('link', { name: 'Open session' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Mark done' })).toBeNull();
+    expect(openRowAction('Mark done').getAttribute('role')).toBe('menuitem');
+  });
+
+  test('a failure with its own recovery offers that recovery instead of Open session', () => {
+    attention = {
+      pendingCount: 1,
+      items: [failed({ body: AMBIGUOUS_DEFAULT_MODEL_CONNECTION_MESSAGE })],
+    };
+    render(
+      <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />,
+    );
+    const recovery = screen.getByRole('link', { name: 'Open providers' });
+    expect(recovery.getAttribute('href')).toBe('/customize/providers');
+    expect(
+      screen.getAllByRole('link', { name: 'Open providers' }),
+    ).toHaveLength(1);
+    expect(screen.queryByRole('link', { name: 'Open session' })).toBeNull();
+  });
+
+  test('the row mark draws the engine that ran it, with the failure as its badge', () => {
+    attention = { pendingCount: 1, items: [failed()] };
+    render(
+      <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />,
+    );
+    const mark = screen.getByTestId('inbox-mark-engine');
+    expect(mark.querySelector('[data-brand-key="claude"]')).not.toBeNull();
+    expect(mark.querySelector('.inbox-mark--negative')).not.toBeNull();
+  });
+
+  test('on a phone with swipe actions on, the swipe shortcut offers Mark done with Undo', () => {
+    phone.isMobile = true;
+    swipePreview.on = true;
+    attention = { pendingCount: 1, items: [failed()] };
+    render(
+      <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />,
+    );
+    // The phone bell is a sheet portalled onto the document.
+    const rail = document.querySelector<HTMLElement>(
+      '.notification-history__swipe-actions',
+    );
+    expect(rail).not.toBeNull();
+    const done = within(rail!).getByRole('button', {
+      name: 'Mark done',
+      hidden: true,
+    });
+    fireEvent.click(done);
+    expect(screen.queryByText('Ship the fix')).toBeNull();
+    expect(screen.getByText('Marked done')).toBeTruthy();
+    expect(acknowledge).not.toHaveBeenCalled();
+    resetUndoableActionsForTest();
+    toastStore.clear();
+  });
+
+  test('an engine this build has no mark for keeps the plain kind tile', () => {
+    attention = { pendingCount: 1, items: [failed({ engine: 'acp' })] };
+    render(
+      <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />,
+    );
+    expect(screen.queryByTestId('inbox-mark-engine')).toBeNull();
+  });
+});
+
 /**
  * Mark done in the bell is the Notifications page's Mark done: the write waits
  * behind the notice's Undo, and the failed run's notification goes with its row.
@@ -1474,7 +1627,7 @@ describe('NotificationHistory Mark done offers Undo', () => {
       <NotificationHistory isOpen onClose={onClose} onViewAll={vi.fn()} />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+    chooseRowAction('Mark done');
 
     expect(screen.queryByText('Upgrade the test runner')).toBeNull();
     expect(screen.getByText('Marked done')).toBeTruthy();
@@ -1489,7 +1642,7 @@ describe('NotificationHistory Mark done offers Undo', () => {
     render(
       <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+    chooseRowAction('Mark done');
     expect(undoNotices()).toHaveLength(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
@@ -1507,7 +1660,7 @@ describe('NotificationHistory Mark done offers Undo', () => {
     render(
       <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+    chooseRowAction('Mark done');
 
     act(() => {
       expect(undoLatestAction()).toBe(true);
@@ -1537,8 +1690,9 @@ describe('NotificationHistory Mark done offers Undo', () => {
       <NotificationHistory isOpen onClose={onClose} onViewAll={vi.fn()} />,
     );
 
-    for (const button of screen.getAllByRole('button', { name: 'Mark done' }))
-      fireEvent.click(button);
+    // Each marked row collapses in place, so the next menu is the next row's.
+    chooseRowAction('Mark done');
+    chooseRowAction('Mark done');
 
     expect(screen.getAllByText('Marked done')).toHaveLength(2);
     expect(screen.getAllByRole('button', { name: 'Undo' })).toHaveLength(2);
@@ -1550,7 +1704,7 @@ describe('NotificationHistory Mark done offers Undo', () => {
     render(
       <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+    chooseRowAction('Mark done');
 
     act(() => {
       expect(undoLatestAction()).toBe(true);
@@ -1564,11 +1718,38 @@ describe('NotificationHistory Mark done offers Undo', () => {
     expect(dismiss).not.toHaveBeenCalled();
   });
 
+  test('the Activity tab omits both folded failure notices and keeps unrelated activity', () => {
+    attention.items = [
+      {
+        ...failure,
+        earlierFailureCount: 1,
+        earlierFailureThreadIds: ['previous'],
+      },
+    ];
+    notifications = [
+      turnFailed,
+      { ...turnFailed, id: 'earlier', metadata: { threadId: 'previous' } },
+      {
+        ...turnFailed,
+        id: 'other',
+        title: 'Other chat failed',
+        metadata: { threadId: 'other' },
+      },
+    ];
+    render(
+      <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />,
+    );
+    expect(screen.getByText('Failed 2 times in this chat')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));
+    expect(screen.queryByText('Your agent needs attention')).toBeNull();
+    expect(screen.getByText('Other chat failed')).toBeTruthy();
+  });
+
   test('when the notice closes, the failed run and its notification are marked done together', async () => {
     render(
       <NotificationHistory isOpen onClose={vi.fn()} onViewAll={vi.fn()} />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+    chooseRowAction('Mark done');
 
     await act(async () => {
       for (const notice of undoNotices()) toastStore.dismiss(notice.id);

@@ -1,0 +1,7 @@
+{
+  "revision": "8daf6fb1dc6a8814e278510971752fb4562af800",
+
+  "notes": [
+    {"path":"docs/guides/ui-copy.md","note":"Reviewed the Gates table, which lists UI copy ratchets. The added docs script is not a copy gate and changes none of them.","inputs":["docs/guides/ui-copy.md","package.json#/scripts"]}
+  ]
+}

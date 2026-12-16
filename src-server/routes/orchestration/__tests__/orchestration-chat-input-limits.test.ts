@@ -166,6 +166,10 @@ describe('every string field on the orchestration seam is bounded or carries a r
       'inline attachment bytes — the #2828 declared budget (CHAT_ATTACHMENT_MAX_*), not the prompt budget',
     ],
     [
+      'continueForegroundMessageSchema.clientObservation',
+      'Only the person’s enabled Coordinator accepts this field. The route applies a strict nested schema and a 16 KiB serialized UTF-8 cap before dispatch.',
+    ],
+    [
       'foregroundMessageObjectSchema.target.model.options<key>',
       'provider option names, not model-facing prompt text; bounded by the request body cap',
     ],

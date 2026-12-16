@@ -7,6 +7,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { type Alias, defineConfig, type ProxyOptions } from 'vite';
 import {
+  UI_PROXY_BACKEND_NAVIGATION_PREFIXES,
   UI_PROXY_BACKEND_PREFIXES,
   UI_PROXY_EXCLUDED_PREFIXES,
 } from './packages/cli/src/commands/ui-proxy-prefixes';
@@ -252,9 +253,10 @@ export function stationDevProxy(
     changeOrigin: true,
     ws: true,
     bypass(req) {
+      const rawPath = (req.url ?? '/').split('?')[0]!;
       let pathname: string;
       try {
-        pathname = decodeURIComponent((req.url ?? '/').split('?')[0]!);
+        pathname = decodeURIComponent(rawPath);
       } catch {
         return false;
       }
@@ -268,7 +270,10 @@ export function stationDevProxy(
       const accept = String(req.headers.accept ?? '');
       if (
         (method === 'GET' || method === 'HEAD') &&
-        accept.startsWith('text/html')
+        accept.startsWith('text/html') &&
+        !UI_PROXY_BACKEND_NAVIGATION_PREFIXES.some(
+          (prefix) => rawPath === prefix || rawPath.startsWith(`${prefix}/`),
+        )
       ) {
         return req.url;
       }
@@ -345,6 +350,8 @@ export default defineConfig(({ command, mode }) => {
                 'src-ui/src/components/chat-dock/ChatDock.tsx',
                 'src-ui/src/components/chat/ChatMessageList.tsx',
                 'src-ui/src/components/chat/ChatInputArea.tsx',
+                'src-ui/src/lib/custom-appearance/controller.ts',
+                'src-ui/src/lib/compatibility.ts',
               ].map((module) => path.resolve(__dirname, module)),
             }),
           ]),

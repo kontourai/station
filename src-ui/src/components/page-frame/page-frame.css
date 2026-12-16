@@ -83,14 +83,14 @@
 
 .page__title {
   font-family: var(--font-sans);
-  font-size: 1.75rem;
+  font-size: var(--st-hero);
   font-weight: 700;
   color: var(--text-primary);
   margin: 0;
 }
 
 .page__subtitle {
-  font-size: 0.85rem;
+  font-size: var(--st-prose);
   color: var(--text-muted);
   margin: 0.35rem 0 0;
   font-weight: 400;
@@ -113,7 +113,41 @@
   }
 
   .page__title {
-    font-size: 1.35rem;
+    font-size: var(--st-title);
+  }
+
+  .page__actions:has(> .action-overflow__trigger--primary),
+  .page__actions > .action-overflow__trigger--primary {
+    width: 100%;
+  }
+
+  .page-frame--mobile-inline-actions .page__header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--k-space-3);
+    row-gap: var(--k-space-1);
+  }
+
+  .page-frame--mobile-inline-actions .page__header-text {
+    display: contents;
+  }
+
+  .page-frame--mobile-inline-actions .page__label {
+    grid-area: 1 / 1 / auto / -1;
+    margin-block-end: 0;
+  }
+
+  .page-frame--mobile-inline-actions .page__title {
+    grid-area: 2 / 1;
+  }
+
+  .page-frame--mobile-inline-actions .page__actions {
+    grid-area: 2 / 2;
+  }
+
+  .page-frame--mobile-inline-actions .page__subtitle {
+    grid-area: 3 / 1 / auto / -1;
   }
 }
 
@@ -203,7 +237,7 @@
  */
 .page__btn-primary {
   font-family: var(--font-sans);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   font-weight: 600;
   padding: 0.5rem 1.25rem;
   background: var(--accent-primary);
@@ -226,7 +260,7 @@
 
 .page__btn-secondary {
   font-family: var(--font-sans);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   font-weight: 600;
   padding: 0.5rem 0.9rem;
   background: var(--bg-secondary);

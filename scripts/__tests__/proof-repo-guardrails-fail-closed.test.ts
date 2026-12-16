@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, test } from 'vitest';
+import { scaleLivenessMs } from '../lib/liveness-scale.mjs';
 
 /**
  * station#2299: this proof used to read every required source with a bare
@@ -228,6 +229,18 @@ describe('proof:repo-guardrails fails closed on a missing source', () => {
 
   test.each([
     [
+      'IntegrationsView',
+      'src-ui/src/views/IntegrationsView.tsx',
+      'onClick={() => void list.refetch()}',
+      "onClick={() => void fetch('/api/integrations')}",
+    ],
+    [
+      'KnowledgeConnectionView',
+      'src-ui/src/views/KnowledgeConnectionView.tsx',
+      'void connectionsQuery.refetch();',
+      "void fetch('/api/connections');",
+    ],
+    [
       'AgentConnectionView',
       'src-ui/src/views/AgentConnectionView.tsx',
       'void refetchRuntime();',
@@ -246,10 +259,28 @@ describe('proof:repo-guardrails fails closed on a missing source', () => {
       "onClick={() => void fetch('/api/monitoring/events')}",
     ],
     [
+      'KnowledgeConnectionView',
+      'src-ui/src/views/KnowledgeConnectionView.tsx',
+      'void connectionsQuery.refetch();',
+      "void fetch('/api/connections');",
+    ],
+    [
+      'SessionPickerModal',
+      'src-ui/src/components/modals/SessionPickerModal.tsx',
+      'void inventoryQuery.refetch();',
+      "void fetch ('/api/conversations');",
+    ],
+    [
       'ProjectSettingsView',
       'src-ui/src/views/ProjectSettingsView.tsx',
       'onClick={() => void modelConnectionsQuery.refetch()}',
       "onClick={() => void fetch('/api/model-connections')}",
+    ],
+    [
+      'KnowledgeConnectionView',
+      'src-ui/src/views/KnowledgeConnectionView.tsx',
+      'void connectionsQuery.refetch();',
+      "void fetch('/api/connections');",
     ],
     [
       'PluginManagementView',
@@ -277,6 +308,7 @@ describe('proof:repo-guardrails fails closed on a missing source', () => {
       expect(output).toContain('Repo guardrail proof failed');
       expect(status).toBe(1);
     },
+    scaleLivenessMs(30_000),
   );
 
   test('Push must call its imported registration owner', () => {

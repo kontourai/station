@@ -32,6 +32,7 @@ import {
   type ContextSafetyFinding,
   scanContextText,
 } from '../orchestration/context-safety.js';
+import { isStationPluginStorageEntry } from './installed-plugin-inventory.js';
 import { readPluginManifestFileSyncWithFormat } from './plugin-manifest-loader.js';
 
 /**
@@ -277,7 +278,10 @@ export function scanPluginCommandSkills(
   let entries: string[];
   try {
     entries = readdirSync(pluginsRoot, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
+      .filter(
+        (entry) =>
+          entry.isDirectory() && !isStationPluginStorageEntry(entry.name),
+      )
       .map((entry) => entry.name);
   } catch (error) {
     logger.warn('Plugin command-skill scan could not read the plugins root', {

@@ -1,0 +1,45 @@
+{
+  "revision": "8c43cd546eb6d8adb97dcdce87170b63eaf8b144",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked Task graph dispatch preparation, dispatcher outcomes, and HTTP projection. The retained Task worktree path is present on the refusal before the engine starts.","inputs":["docs/architecture/module-map.md","src-server/routes/orchestration/tasks.ts","src-server/services/projects/task-dispatcher.ts","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked TaskDispatcher preparation and failed outcomes against channel-home custody. The added worktree-path detail follows the existing local dispatch authority.","inputs":["docs/design/channel-home-authority.md","src-server/services/projects/task-dispatcher.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the changed Task dispatch route and the composer-wired Task operations. The typed submodule detail is specific to dispatch refusal and leaves the composer route and inputs intact.","inputs":["docs/design/chat-composer.md","src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked real Git stale records, submodule retention, broken branch lookup, and the separate durable cleanup reason. The exact locked-record fallback is documented.","inputs":["docs/design/isolated-agent-runs.md","packages/contracts/src/workspace-isolation.ts","src-server/routes/orchestration/worktree-output-settlement.ts","src-server/services/orchestration/worktree-output-settlement-store.ts","src-server/services/projects/__tests__/worktree-output-settlement.test.ts","src-server/services/projects/project-kept-worktrees.ts","src-server/services/projects/worktree-output-settlement-service.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Traced retained submodule refusal through prepare before ordinary reservation and through start refusal for recurring execution. The normal dispatch phase order and failure classification still match the design.","inputs":["docs/design/task-dispatcher.md","src-server/services/projects/task-dispatcher.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the changed API reference sections and the terminal anchor. The worktree and Task refusal updates leave the terminal operator transport described here accurate.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/work-plane-composition.md","note":"Checked the TaskDispatcher adapter and route owner. Only a typed path is carried on a definite worktree refusal. Work-plane reservation and Session attribution retain their existing owner.","inputs":["docs/design/work-plane-composition.md","src-server/services/projects/task-dispatcher.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked worktree and Task API additions against the integration reading route. The existing endpoint and authority examples still apply.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the changed ProjectSettingsView fixture. It updates worktree inventory and refusal test data. The Knowledge settings and its witnessed controls are unaffected.","inputs":["docs/guides/knowledge.md","src-ui/src/__tests__/ProjectSettingsView.test.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked Project Task selection, details and dispatch. Only the dispatch error presentation adds a path. The existing starter actions and fresh Task view still use their original control paths.","inputs":["docs/guides/starter-work.md","src-server/services/projects/task-graph-service.ts","src-ui/src/views/ProjectPage.css","src-ui/src/views/project-page/ProjectTasksSection.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the Project page CSS delta. It applies to refused dispatch feedback, absent from the normal Project Task walkthrough.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/ProjectPage.css"]},
+
+    {"path":"docs/reference/api.md","note":"Checked kept worktrees' optional cleanup preservation reason and discard's unreadable and on-disk states against the schemas, store, and callers. Task dispatch sends the old path as a separate detail.","inputs":["docs/reference/api.md","src-server/routes/orchestration/tasks.ts","src-server/routes/orchestration/worktree-output-settlement.ts","src-server/services/projects/project-kept-worktrees.ts","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the additive cleanup preservation and branch-unreadable contracts against real Git and the durable store. Task dispatch remains permitted only by the existing owner path.","inputs":["docs/reference/contracts.md","packages/contracts/src/workspace-isolation.ts","src-server/services/projects/task-graph-service.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Traced the new Task worktree refusal to the existing dispatch authority and preparation seam. Task room collaboration and Session admission semantics retain their documented behavior.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked that the worktree inventory still uses the existing SDK response contract and the Task dispatch SDK preserves the separate path detail through its envelope reader.","inputs":["docs/reference/sdk.md","src-server/routes/orchestration/tasks.ts","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the cited dispatcher and graph surfaces. A structured Task preparation refusal adds a locator to the API and leaves the Docs corpus and retrieval interfaces accurate.","inputs":["docs/reference/station-docs.md","src-server/services/projects/task-dispatcher.ts","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/task-basis-mcp-app.md","note":"Checked the tasks route diff against the Task basis read and rendering owner. The added response applies only to Task dispatch refusal.","inputs":["docs/reference/task-basis-mcp-app.md","src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Kept for submodules label and the retained Task worktree instructions against the live inventory, typed refusal and real Git recovery steps.","inputs":["docs/user/getting-started.md","src-server/routes/orchestration/tasks.ts","src-ui/src/views/ProjectPage.css","src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the Task route and existing SDK error envelope. Task dispatch keeps its endpoint and typing and may now include the previous worktree path as a detail.","inputs":["packages/sdk/README.md","src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Checked the capture's Project page CSS input. The new rule only styles a dispatch refusal, which is absent from this normal Task example.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/views/ProjectPage.css"]}
+  ]
+}

@@ -90,6 +90,7 @@ function pair(
     tailnetLogin
       ? { principalId: LOCAL_OPERATOR_PRINCIPAL_ID, kind: 'verified-ingress' }
       : undefined,
+    { matchNumber: request.matchNumber, mayDeny: true },
   );
   return pairing.exchange({
     offerId: offer.offerId,

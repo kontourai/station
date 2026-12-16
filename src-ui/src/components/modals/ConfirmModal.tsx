@@ -2,6 +2,8 @@ import {
   type MouseEvent,
   type PointerEvent,
   type ReactNode,
+  useId,
+  useLayoutEffect,
   useRef,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -12,8 +14,8 @@ import { Dialog } from '../Dialog';
 export interface ConfirmModalProps {
   isOpen: boolean;
   title: string;
-  /** Small line above the title, e.g. who is asking. */
-  eyebrow?: ReactNode;
+  /** Host-supplied name of the pane asking for confirmation. */
+  requester?: string;
   message: string;
   /** Structured detail under the message, e.g. what a deletion removes. */
   details?: ReactNode;
@@ -27,6 +29,7 @@ export interface ConfirmModalProps {
   cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
+  returnFocusTarget?: HTMLElement | null;
   variant?: 'danger' | 'warning' | 'default';
   /**
    * `alertdialog` when the prompt interrupts to guard something — unsaved
@@ -40,8 +43,8 @@ export interface ConfirmModalProps {
   /** A failed confirmation stays in context and is announced in the dialog. */
   error?: string | null;
   /**
-   * Extra overlay classes, e.g. `responsive-sheet` to dock as the shared
-   * bottom sheet on a phone.
+   * Extra overlay classes. Every dialog is already the shared bottom sheet on
+   * a phone (`Dialog`), so this is for a caller's own overlay styling.
    */
   overlayClassName?: string;
 }
@@ -81,10 +84,29 @@ export function ConfirmModal({
   role = variant === 'danger' ? 'alertdialog' : 'dialog',
   pending = false,
   error = null,
-  eyebrow,
+  requester,
   overlayClassName,
+  returnFocusTarget,
 }: ConfirmModalProps) {
+  const messageId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const confirmHeldFocus = useRef(false);
+
+  // A focused button that becomes disabled gives its focus to the page, and
+  // says so with no blur event. Escape and Tab then no longer reach the
+  // dialog, and Tab walks the page behind it. Cancel is always there: it
+  // takes the focus the confirm button can no longer hold.
+  useLayoutEffect(() => {
+    if (!isOpen || !confirmDisabled) return;
+    if (
+      !confirmHeldFocus.current &&
+      document.activeElement !== confirmRef.current
+    )
+      return;
+    confirmHeldFocus.current = false;
+    cancelRef.current?.focus();
+  }, [isOpen, confirmDisabled]);
 
   if (!isOpen) return null;
 
@@ -116,12 +138,13 @@ export function ConfirmModal({
     <div className="confirm-modal-portal" onPointerDown={containToPortal}>
       <Dialog
         title={title}
-        {...(eyebrow ? { eyebrow } : {})}
+        ariaDescribedBy={message ? messageId : undefined}
+        subtitle={requester && `From ${requester}`}
         closeLabel={`Close ${title}`}
         onClose={onCancel}
         role={role}
         size="sm"
-        {...(overlayClassName ? { overlayClassName } : {})}
+        overlayClassName={overlayClassName}
         panelClassName={`station-dialog--${variant}`}
         initialFocusRef={cancelRef}
         initialFocusPolicy="always"
@@ -131,6 +154,7 @@ export function ConfirmModal({
         // guard — which is itself intercepting a navigation — from pushing a
         // history entry while it decides whether that navigation may proceed.
         historyMode="none"
+        returnFocusTarget={returnFocusTarget}
         footer={
           <>
             <Button
@@ -144,8 +168,15 @@ export function ConfirmModal({
               {cancelLabel}
             </Button>
             <Button
+              ref={confirmRef}
               variant={variant === 'danger' ? 'danger' : 'primary'}
               disabled={confirmDisabled}
+              onFocus={() => {
+                confirmHeldFocus.current = true;
+              }}
+              onBlur={() => {
+                confirmHeldFocus.current = false;
+              }}
               className={pending ? 'is-pending' : undefined}
               aria-busy={pending || undefined}
               aria-disabled={pending || undefined}
@@ -164,7 +195,9 @@ export function ConfirmModal({
           </>
         }
       >
-        <p className="station-dialog__message">{message}</p>
+        <p id={messageId} className="station-dialog__message">
+          {message}
+        </p>
         {details}
         {error && (
           <p className="editor-error" role="alert">

@@ -1,0 +1,153 @@
+{
+  "revision": "5cd55e151299df15f292a0d3c16c169b5ba7391e",
+
+  "notes": [
+    {"path":"README.md","note":"The CLI overview still links to the reference and uses the documented public invocation. The reference now describes chat-only and delegated approvals.","inputs":["README.md","docs/reference/cli.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Managed chat still uses the accepted Session and its canonical stream. The terminal formatter now distinguishes the static command vocabulary from the choices of a tracked request.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","packages/cli/src/commands/session-client.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Request inspection still evaluates answerability at read time. It adds a digest for the content the decision needs, while the authorization check remains part of the command path.","inputs":["docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"The stream still feeds the adapter and the same OrchestrationService. The registry frame and the host canonical opening now each carry the choices appropriate to that publication edge.","inputs":["docs/architecture.md","src-server/runtime/conversation/stream-orchestrator.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The orchestration command continues to own the request decision and receipt. The inspector binds that command to the exact viewed content, and the CLI command keeps its documented arguments.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The canonical EventStore decoder now serves message replay too. The map still attributes Session reads to EventStore and decision submission to the existing orchestration command.","inputs":["docs/architecture/module-map.md","src-server/services/orchestration/event-store.ts","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-control-delegation.ts","src-ui/src/components/conversation/useApprovalAnswering.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The inbox still keeps tool scope from the host. Its notification list excludes owner-chat-only server logs and the posture-setting Claude choice, matching what this path can execute.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/services/approvals/approval-inbox.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"The runtime still owns engine invocation and command cancellation. Canonical request replay and choice publication share the existing runtime event path.","inputs":["docs/contexts/agent-runtime/CONTEXT.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Checked that the owner direct chat can still record approval posture. The delegated route filters and refuses the edit-mode decision because it cannot change this posture.","inputs":["docs/design/approval-posture-server-ordered.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/automations.md","note":"The changed notification design only affects approval decisions and their routing to chat. Automation failure and scheduling notices still come through their existing delivery contract.","inputs":["docs/design/automations.md","docs/design/notification-delivery.md"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The changed orchestration branches concern approval publication and exact inspection. Channel Home writer admission and verified closing checks still precede the same transfer operations.","inputs":["docs/design/channel-home-authority.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the shared approval answer hook. The optional content digest binds an existing exact request; the composer still submits turns and form answers through their prior authority.","inputs":["docs/design/chat-composer.md","src-ui/src/components/conversation/useApprovalAnswering.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked the CLI reference update against the static help and delegate response formatter. Triage still owns its headless restrictions in its own command path.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The orchestrator still uses the existing engine readiness and connection paths. Choice filtering begins only when a Session has produced an approval.","inputs":["docs/design/connections-onboarding.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"The replay change applies the canonical opening decoder to stored payload reads, with no storage schema, checkpoint, or receipt migration.","inputs":["docs/design/event-store-ledger-migration.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Canonical request replay restores choices for older approval openings. The MCP UI host continues to show actual tool results and structured MCP requests use their own input pathway.","inputs":["docs/design/mcp-ui-host.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the producer table for the registry, relayed approvals, desktop feed and sealed push. The guide now explains that server-log alerts lead to the owner decision in chat.","inputs":["docs/design/notification-delivery.md","src-server/services/approvals/approval-inbox.ts","src-server/services/notifications/agent-activity-publisher.ts","src-server/services/notifications/delivery/apns-alert-channel.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Canonical publication and EventStore decoding retain their responsibilities, and the exact inspector reads content through the existing service. The docs map still applies to those owning modules.","inputs":["docs/design/orchestration-decomposition-map.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Event reading restores an approval list without changing Session or conversation placement. The stored identity remains the portable placement key.","inputs":["docs/design/placement.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"The server-log and inspection changes do not change how a Project directory or identity is bound to the Session. The approval command still uses the authority for its bound Session.","inputs":["docs/design/portable-project-identity.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"The canonical read enriches old approval openings in the message view. It keeps the event IDs and sequence bounds that task-room checkpoints use.","inputs":["docs/design/project-task-room-history.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Delegated status reports the host choices supported by the delegated response route. The saved-environment argument is added to commands only, and task selection keeps its existing preparation and placement.","inputs":["docs/design/remote-execution-preparation.md","packages/cli/src/commands/delegate.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"The exact inspector and transcript preserve the opened event ID. The inspected content digest further binds an Allow to the specific stored request and tool calls.","inputs":["docs/design/revision-bound-evidence.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The approval registry still provides the distribution flow with a binary approval. It now also publishes the corresponding explicit list on the existing lifecycle event.","inputs":["docs/design/shell-plugins-distributions.md","src-server/services/approvals/approval-registry.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"The answer hook uses its captured Station scope even while loading content. The content proof belongs to that exact Session and the visible connection remains the authority.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/useApprovalAnswering.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"Paired status carries the responding host’s filtered list and exact request identity. The delegated respond path still applies peer and task boundaries before a command can be dispatched.","inputs":["docs/design/station-peer-pairing.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The Task Room continues to dispatch via the delegation owner. Pending choices apply to the resulting child request, after the Task binding has been verified.","inputs":["docs/design/task-room-agent-requests.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the truth of the session-grant labels against the Claude edit fixture. A delegated child offers the actual one-call choice when its route cannot set the owner’s approval posture.","inputs":["docs/guides/agent-configuration.md","src-server/services/orchestration/orchestration-service.ts","src-server/services/projects/attention-projection.ts","src-server/tools/station-control-delegation.ts","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Connections and pairing access still determine what a reader may do. A Station receiving paired status now presents only the choices the responding host says that route can apply.","inputs":["docs/guides/connections.md","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Delegation attempt identity and claim release still apply at dispatch. The modified pending status describes choices for an already accepted Session request.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The delegation module still leaves Home transfer decisions to their dedicated authority and exchange. The added check concerns the options on a pending delegated task request.","inputs":["docs/guides/home-transfer-controller.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The CLI reference now clarifies older peer and chat-only requests. Existing client setup, authentication and invocation examples use the same entry points.","inputs":["docs/guides/integrating-station.md","docs/reference/cli.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked that the status and response code still uses the exact delegated task and Environment binding. A choice omitted by the host cannot be selected through a forwarded action.","inputs":["docs/guides/machine-relationships.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"The activity publisher omits chat-only decisions from the card list while the native action stays Open. Host fixtures cover the payload shape, and no platform packaging instructions changed.","inputs":["docs/guides/mobile-release.md","src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"The EventStore parse change operates on canonical request openings. Analytics invalidation cursors and their reading authority retain the documented shape.","inputs":["docs/guides/monitoring.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"The activity publisher forwards only the choices supported away from owner chat. The optional choice IDs remain compatible with the native release and registration formats.","inputs":["docs/guides/native-releases.md","src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/nightly.md","note":"The activity publisher keeps the existing native startup and registration path. The optional decision list has no bearing on Nightly ship promotion or platform gates.","inputs":["docs/guides/nightly.md","src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"The changed delegation response branch verifies the host’s choices after loading the bound task. Private runner admission, placement and visibility keep their existing checks.","inputs":["docs/guides/private-runner-partition.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"The delegation availability and response paths keep their usual tool and authority boundaries. The new tests assert real payloads, which fits the existing requirement for independently observable behavior.","inputs":["docs/guides/product-law-authoring.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Both mobile activity and desktop feed payload adaptations are additive or narrow their choices. Release rings and compatibility selection continue through the existing deploy path.","inputs":["docs/guides/release-rings.md","src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"The delegated choice projection stays in the server tools layer with the canonical package types. The documented module roots continue to own their current interfaces.","inputs":["docs/guides/repository-layout.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The registry publishing the decision list leaves layout at the renderer. The exact inspector fixture verifies a disabled Allow while loading at desktop and phone widths.","inputs":["docs/guides/responsive-ui.md","src-server/services/approvals/approval-registry.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Agent instructions and the delegation commands stay the same. A child request now reports session grants only when the host’s delegated response path can apply them.","inputs":["docs/guides/self-configuring-agent.md","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The illustrated ordinary exact review remains available. The loaded-content test adds the separate case where Approve once is disabled until the full request is ready.","inputs":["docs/guides/starter-work.md","src-ui/src/components/attention/RequestInspectionDialog.css","src-ui/src/components/attention/RequestInspectionDialog.tsx","tests/helpers/exact-request-backend.ts"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Activity cards still open Station for the approval. The publisher forwards decision IDs independently from registration and no signed device journey was inferred from host tests.","inputs":["docs/guides/store-entry.md","src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/store-listing.md","note":"The mobile experience still opens a Session from activity. The listing does not promise that a lock-screen action submits an approval.","inputs":["docs/guides/store-listing.md","src-server/services/notifications/agent-activity-publisher.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"The registry emits data, while the existing inspector kit renders the loading and ready controls. Its text and actions remain visible in light and dark fixtures.","inputs":["docs/guides/theming.md","src-server/services/approvals/approval-registry.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The Web Push composer still sends host decision IDs and the browser opens Station. The related desktop feed now carries the same IDs while navigation still points to the exact Session.","inputs":["docs/guides/web-push-notifications.md","packages/contracts/src/notification-preferences.ts","src-server/services/notifications/notification-service.ts","src-server/services/projects/attention-projection.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The delegated request check does not grant a Home role or pane scope. The request still belongs to its recorded task, target and the reader’s authorization.","inputs":["docs/guides/work-board-security.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Workspace transfer and unpack still use the previous authority and file contracts. Pending choice filtering happens in a later Session decision.","inputs":["docs/guides/workspace-packages.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the ordinary exact inspection sequence and the spilled request variant. The illustrated fixture read takes the ordinary Approve once path under the same exact event binding.","inputs":["docs/learn/walkthroughs.md","src-server/services/orchestration/orchestration-service.ts","src-ui/src/components/attention/RequestInspectionDialog.css","src-ui/src/components/attention/RequestInspectionDialog.tsx","tests/helpers/exact-request-backend.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"The registry now emits its decision list from the owning publication boundary. A structured request still keeps its answers bound to the appropriate input route.","inputs":["docs/patterns/backend.md","src-server/services/approvals/approval-registry.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The existing decision controls read the explicit registry choices and the exact inspector uses the existing query and freshness guard. The frontend continues to present the host data.","inputs":["docs/patterns/frontend.md","src-server/services/approvals/approval-registry.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The provider declaration and approved wire choice assertions are fixture evidence. No new claim about a live provider or device was added to the smoke guide.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The exact inspection open response now carries the digest when needed, and its accept uses the existing viewedContentDigest field. Delegated choice validation keeps the request route and IDs.","inputs":["docs/reference/api.md","src-server/services/notifications/notification-service.ts","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"The reference now describes owner-chat-only requests and positional quoting. The HTTP fixtures and older-peer fallback confirm that actual prompts use only executable choices.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/operate-shell.test.ts","packages/cli/src/commands/delegate.ts","packages/cli/src/commands/session-client.ts","packages/sdk/src/client/request-inspection.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The EventStore decoder applies the new approval data on reads. It neither changes content-spill configuration nor puts full request bodies into routine event windows.","inputs":["docs/reference/config.md","src-server/services/orchestration/event-store.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The exact inspection type adds an optional approval content digest. The canonical, registry and delegated responses keep their current shapes and present explicit decisions when their policy is known.","inputs":["docs/reference/contracts.md","packages/cli/src/commands/delegate.ts","packages/contracts/src/attention.ts","src-server/runtime/conversation/stream-orchestrator.ts","src-server/services/orchestration/orchestration-service.ts","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The approval restoration and exact content check use current orchestration services. Neither adds a variable or changes the documented Session environment settings.","inputs":["docs/reference/env-vars.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The SDK inspection parser retains valid content digests. The SDK binding reader loads and verifies the full request before the answer echoes its digest.","inputs":["docs/reference/sdk.md","packages/contracts/src/notification.ts","packages/sdk/src/client/request-inspection.ts","src-server/runtime/conversation/stream-orchestrator.ts","src-server/services/notifications/notification-service.ts","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/request-inspection.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Exact Session inspection still pins the event ID. The new optional digest pins the related tool content while the paired observation continues to use the host’s choices.","inputs":["docs/reference/session-api.md","src-server/services/orchestration/orchestration-service.ts","src-server/services/projects/attention-projection.ts","src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Station Docs still describes the same workflow for Session ownership and answering. The new content guard determines when the Approve once button in that workflow is enabled.","inputs":["docs/reference/station-docs.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Verified the orchestration diff introduces no telemetry field. Approval choices and content digests travel with the request rather than usage events.","inputs":["docs/reference/usage-telemetry.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The ordinary inspect-and-answer flow matches the browser fixture. Requests with spilled material stay at the same entry point and enable Allow once the inspected content loads.","inputs":["docs/user/getting-started.md","src-server/services/orchestration/orchestration-service.ts","src-ui/src/components/attention/RequestInspectionDialog.css","src-ui/src/components/attention/RequestInspectionDialog.tsx","tests/helpers/exact-request-backend.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The stream change is limited to naming a registry approval or structured ask. Existing settings still set the permissions policy that produces those requests.","inputs":["docs/user/settings.md","src-server/runtime/conversation/stream-orchestrator.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The added request proof covers the opening and bound tool calls. It uses its own digest and does not change the workspace restore checkpoint or its confirmation.","inputs":["docs/user/workspace-checkpoints.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The example’s existing bounded delegation commands and task identity still work through the same tool. The requested action gets a narrower list when it needs owner chat authority.","inputs":["examples/self-configuring-agent/README.md","src-server/tools/station-control-delegation.ts"]},
+
+    {"path":"packages/cli/README.md","note":"The CLI package’s command overview remains accurate. The quoting fixture keeps ordinary response IDs bare and actual older requests produce an Open instruction.","inputs":["packages/cli/README.md","docs/reference/cli.md","packages/cli/src/commands/session-client.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Monument recovery and identity remain separate from the EventStore approval view, which now reads legacy openings through the canonical decoder.","inputs":["packages/monument/CONTEXT.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"The incremental EventStore read enriches the Station projection. The Monument package entry points and its ledger representation retain their existing contracts.","inputs":["packages/monument/README.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The UI approval hook still captures its host authority. The new content read uses the SDK query path and the answer stays on the exact same request scope.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/useApprovalAnswering.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The screenshot depicts an ordinary inline fixture read. The browser test confirms the same inspector identity and Approve once and Deny choices for that case.","inputs":["docs/learn/media/inspect-request.png","src-server/services/orchestration/orchestration-service.ts","src-ui/src/components/attention/RequestInspectionDialog.css","src-ui/src/components/attention/RequestInspectionDialog.tsx","tests/helpers/exact-request-backend.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The recording follows the same exact request through inspection and a single recorded reply. A separate browser case covers the loading state for spilled tool content.","inputs":["docs/learn/media/inspect-request.webm","src-server/services/orchestration/orchestration-service.ts","src-ui/src/components/attention/RequestInspectionDialog.css","src-ui/src/components/attention/RequestInspectionDialog.tsx","tests/helpers/exact-request-backend.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The approval inbox reads legacy log notification identity before projecting its public list, so a saved alert still opens Station without exposing a decision. Generic notification providers keep their action contract.","inputs":["docs/reference/shared.md","packages/contracts/src/notification.ts","src-server/services/notifications/notification-service.ts"]}
+  ]
+}

@@ -43,7 +43,7 @@
 .system-tab__facts dt,
 .system-tab__muted {
   color: var(--text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--st-body);
 }
 .system-tab__facts dd {
   margin: 0.2rem 0 0;
@@ -64,13 +64,13 @@
   flex-wrap: wrap;
   gap: 0.45rem;
   align-items: center;
-  font-size: 0.875rem;
+  font-size: var(--st-prose);
 }
 .system-tab__cause,
 .system-tab__derived {
   border-radius: 999px;
   padding: 0.1rem 0.4rem;
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   background: var(--bg-tertiary);
 }
 .system-tab__derived {

@@ -131,7 +131,7 @@ export function OverviewNotificationsSection({
       {preferences.isError ? (
         <ErrorState
           variant="compact"
-          title="Could not load notification settings"
+          title="Couldn't load notification settings"
           description={userFacingErrorMessage(preferences.error)}
           action={
             <Button onClick={() => void preferences.refetch()}>Retry</Button>

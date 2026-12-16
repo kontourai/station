@@ -75,6 +75,7 @@ names what the module owns. Read the module before depending on it.
 - `/enriched-agent`: the enriched Agent catalog projection and its capability list.
 - `/managed-model-binding`: the one rule for which model connection the managed engine binds.
 - `/openai-compat-catalog-semantics`: which OpenAI-compatible hosts enumerate their models, and what an empty list means.
+- `/connection-usability`: whether a saved model connection has the settings it needs to be used, and the sentence that says what is missing.
 - `/skill-command`: the command word a skill answers to, and its naming rule and refusals.
 - `/skill-markdown`: the single `SKILL.md` serializer shared by server and UI.
 - `/skill-variables`: the `{{placeholder}}` variables a skill body substitutes.
@@ -111,6 +112,7 @@ names what the module owns. Read the module before depending on it.
 - `/work-reference`: correlation-only identities for work owned elsewhere.
 - `/work-item-provider`: the provider-neutral work-item listing seam.
 - `/work-claims`: a Session's work claim as Station's routes answer it (information, not a lock), its parser and labels.
+- `/milestone-feed`: the milestone feed's wire shapes (ids and times only), kinds, limits and parsers.
 - `/pull-request-provider`: provider-neutral pull request capabilities and merge methods.
 - `/conversation-pull-request-links`: pull requests linked to a conversation and how each link was found.
 - `/pull-request-feedback`: pull request agent feedback: switches, the forge observation, status and delivery history.

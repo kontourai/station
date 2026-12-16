@@ -1,4 +1,5 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import type { ConversationForkProvenance as ForkProvenance } from '@kontourai/station-contracts/orchestration';
 import { MS_PER_DAY } from '@kontourai/station-contracts/time';
 import { getAgentDisplayName } from '@kontourai/station-sdk';
 import {
@@ -45,16 +46,6 @@ interface Conversation {
   };
 }
 
-interface ForkProvenance {
-  sourceConversationId: string;
-  targetConversationId: string;
-  targetAgent: string;
-  forkedAt: string;
-  branchPointTurnId?: string;
-  sourceSessionId?: string;
-  continuation?: 'native' | 'replay-seed';
-}
-
 interface SessionConversationItemProps {
   conversation: Conversation;
   projectLabel?: string;
@@ -73,6 +64,27 @@ interface SessionConversationItemProps {
   onOpenForkSource?: (conversationId: string) => void;
   onOpenForkConversation?: (conversationId: string) => void;
   resolveConversationTitle?: (conversationId: string) => string | undefined;
+  /**
+   * Delete a side chat listed on this row: the History row's own delete, for
+   * the side chat's conversation. A side chat has no row of its own to carry
+   * it. Offered only for a side chat `canDeleteSideChat` accepts, as an
+   * ordinary row offers Delete only for a conversation that is mutable.
+   */
+  onDeleteSideChat?: (conversationId: string) => void;
+  canDeleteSideChat?: (conversationId: string) => boolean;
+  /**
+   * A listed side chat's title and its Open, resolved by the host from the same
+   * scoped inventory it draws its rows from: a child that would have no row in
+   * this scope has no entry here. They stand in for `resolveConversationTitle`
+   * and `onOpenForkConversation`, which ordinary forks keep.
+   */
+  resolveSideChatTitle?: (conversationId: string) => string | undefined;
+  onOpenSideChat?: (conversationId: string) => void;
+  /**
+   * The Side chats preview is on: this row lists its side chats apart from
+   * its forks. Off, a side chat reads as any other fork.
+   */
+  sideChats?: boolean;
   onTitleChange: (value: string) => void;
 }
 
@@ -100,6 +112,34 @@ function getShortId(conversationId: string): string {
   return conversationId.slice(-6);
 }
 
+/**
+ * The one Delete of a History row: the conversation's own, and each side chat
+ * listed on it. `label` names the conversation where the button is not on its
+ * own row.
+ */
+function DeleteAction({
+  onDelete,
+  label,
+}: {
+  onDelete: () => void;
+  label?: string;
+}) {
+  return (
+    <button
+      type="button"
+      className="session-item__action-btn session-item__action-btn--delete"
+      onClick={(event) => {
+        event.stopPropagation();
+        onDelete();
+      }}
+      title="Delete"
+      aria-label={label}
+    >
+      ×
+    </button>
+  );
+}
+
 export function SessionConversationItem({
   conversation: conv,
   projectLabel,
@@ -118,11 +158,29 @@ export function SessionConversationItem({
   onOpenForkSource,
   onOpenForkConversation,
   resolveConversationTitle,
+  onDeleteSideChat,
+  canDeleteSideChat,
+  resolveSideChatTitle,
+  onOpenSideChat,
+  sideChats = false,
   onTitleChange,
 }: SessionConversationItemProps) {
   const contextPct = conv.metadata?.stats?.contextWindowPercentage;
   const forkedFrom = conv.forkProvenance?.forkedFrom;
-  const forkedTo = conv.forkProvenance?.forkedTo ?? [];
+  const everyFork = conv.forkProvenance?.forkedTo ?? [];
+  const isSideChat = (fork: ForkProvenance) =>
+    sideChats && fork.relation === 'side-chat';
+  const forkedTo = everyFork.filter((fork) => !isSideChat(fork));
+  // Only the side chats that still exist: one closed before it was sent is
+  // gone, and its recorded fork fact names nothing to open.
+  const openSideChats = everyFork.flatMap((fork) => {
+    const title = isSideChat(fork)
+      ? (resolveSideChatTitle ?? resolveConversationTitle)?.(
+          fork.targetConversationId,
+        )
+      : undefined;
+    return title ? [{ id: fork.targetConversationId, title }] : [];
+  });
   const sourceTitle = forkedFrom
     ? resolveConversationTitle?.(forkedFrom.sourceConversationId)
     : undefined;
@@ -269,7 +327,8 @@ export function SessionConversationItem({
                   onOpenForkSource?.(forkedFrom.sourceConversationId);
                 }}
               >
-                Forked from {sourceTitle}
+                {isSideChat(forkedFrom) ? 'Side chat of' : 'Forked from'}{' '}
+                {sourceTitle}
               </button>
             ) : (
               <span>Forked from earlier conversation (unavailable)</span>
@@ -280,6 +339,39 @@ export function SessionConversationItem({
                 ? ` · from turn ${forkedFrom.branchPointTurnId}`
                 : ''}
             </span>
+          </div>
+        )}
+        {openSideChats.length > 0 && (
+          <div className="session-item__provenance">
+            <span>Side chats</span>
+            <ul>
+              {openSideChats.map((sideChat) => (
+                <li key={sideChat.id} className="session-item__side-chat">
+                  {(onOpenSideChat ?? onOpenForkConversation) ? (
+                    <button
+                      type="button"
+                      className="session-item__provenance-link"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        (onOpenSideChat ?? onOpenForkConversation)?.(
+                          sideChat.id,
+                        );
+                      }}
+                    >
+                      {sideChat.title}
+                    </button>
+                  ) : (
+                    sideChat.title
+                  )}
+                  {onDeleteSideChat && canDeleteSideChat?.(sideChat.id) && (
+                    <DeleteAction
+                      label={`Delete ${sideChat.title}`}
+                      onDelete={() => onDeleteSideChat(sideChat.id)}
+                    />
+                  )}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
         {forkedTo.length > 0 && (
@@ -380,17 +472,7 @@ export function SessionConversationItem({
                 ↻
               </button>
             )}
-            <button
-              type="button"
-              className="session-item__action-btn session-item__action-btn--delete"
-              onClick={(e) => {
-                e.stopPropagation();
-                onDelete();
-              }}
-              title="Delete"
-            >
-              ×
-            </button>
+            <DeleteAction onDelete={onDelete} />
           </>
         )}
       </div>

@@ -29,6 +29,35 @@ export function hasOAuthCredential(value: unknown): boolean {
   );
 }
 
+/** Reads the selected engine login and returns only its sign-in state. */
+export function readKeychainSignIn(
+  service: string,
+  account: string,
+  hasCredential: (value: unknown) => boolean,
+): Promise<CliAuthState | undefined> {
+  return new Promise((complete) => {
+    execFile(
+      '/usr/bin/security',
+      ['find-generic-password', '-a', account, '-w', '-s', service],
+      { timeout: 5000, maxBuffer: 65536, encoding: 'utf8', windowsHide: true },
+      (error, stdout) => {
+        if (error) {
+          // security returns errSecItemNotFound (-25300) as exit 44.
+          complete(error.code === 44 && !error.killed ? undefined : 'unknown');
+          return;
+        }
+        try {
+          complete(
+            hasCredential(JSON.parse(stdout)) ? 'authenticated' : 'unknown',
+          );
+        } catch {
+          complete('unknown');
+        }
+      },
+    );
+  });
+}
+
 async function secureAuthState(
   env: NodeJS.ProcessEnv,
   configDir: string,
@@ -48,29 +77,7 @@ async function secureAuthState(
   const service = defaultNamespace
     ? 'Claude Code-credentials'
     : `Claude Code-credentials-${suffix}`;
-  return new Promise((complete) => {
-    execFile(
-      '/usr/bin/security',
-      ['find-generic-password', '-a', account, '-w', '-s', service],
-      { timeout: 5000, maxBuffer: 65536, encoding: 'utf8', windowsHide: true },
-      (error, stdout) => {
-        if (error) {
-          // security returns errSecItemNotFound (-25300) as exit 44.
-          complete(error.code === 44 && !error.killed ? undefined : 'unknown');
-          return;
-        }
-        try {
-          complete(
-            hasOAuthCredential(JSON.parse(stdout))
-              ? 'authenticated'
-              : 'unknown',
-          );
-        } catch {
-          complete('unknown');
-        }
-      },
-    );
-  });
+  return readKeychainSignIn(service, account, hasOAuthCredential);
 }
 
 /**
@@ -121,7 +128,7 @@ export async function detectClaudeAuthState(
   /**
    * Consulted only when neither the environment nor the credentials file
    * established auth. Omit it (the credential-profile route does) to keep the
-   * file-only answer.
+   * local credential answer.
    */
   probe?: ClaudeAuthStatusProbe,
 ): Promise<CliAuthState> {

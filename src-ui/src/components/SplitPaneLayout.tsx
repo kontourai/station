@@ -81,16 +81,7 @@ export interface SplitPaneItem {
   icon?: React.ReactNode;
   /** Small inline marker rendered next to the name (e.g. an agent-type badge). */
   badge?: React.ReactNode;
-  /**
-   * Row-level content rendered OUTSIDE the row button, on its trailing edge.
-   *
-   * Outside, because `badge`/`icon` render inside a `<button>` and a button
-   * may not contain interactive content — a control here (the Sessions list's
-   * project-filter pill, archive#3027) has to be a sibling of the row button,
-   * not a descendant. A row without this prop renders exactly the markup it
-   * always did; the flex wrapper only appears when there is something to put
-   * in it.
-   */
+  /** An independent action outside the title button's stretched hit area. */
   trailing?: React.ReactNode;
   swipeAction?: { label: string; onSelect: () => void };
   /**
@@ -434,7 +425,7 @@ function SwipeableSplitPaneRow({
         event.preventDefault();
         event.stopPropagation();
         event.currentTarget
-          .querySelector<HTMLButtonElement>('.split-pane__item')
+          .querySelector<HTMLButtonElement>('.split-pane__item-name-text')
           ?.focus();
         close();
       }}
@@ -1409,7 +1400,7 @@ export function SplitPaneLayout({
           ) : error && items.length === 0 ? (
             <ErrorState
               variant="compact"
-              title={listErrorTitle ?? `Unable to load ${label}`}
+              title={listErrorTitle ?? `Couldn't load ${label}`}
               description={describeReadFailure(error)}
               action={
                 onRetry ? (
@@ -1465,11 +1456,6 @@ export function SplitPaneLayout({
                 const groupExpanded = group ? isGroupExpanded(group) : true;
                 const itemKey = `item:${item.id}`;
                 const selected = selectedId === item.id;
-                // The row's name is its name. Icons (initials, brand marks),
-                // badges and the subtitle used to concatenate into it
-                // ("RPSLOW refactor… Delegated task · Running · 1m ago");
-                // badge and subtitle are its description instead.
-                const nameId = `${rowIdPrefix}-${i}-name`;
                 const badgeId = `${rowIdPrefix}-${i}-badge`;
                 const subtitleId = `${rowIdPrefix}-${i}-subtitle`;
                 const describedBy =
@@ -1480,49 +1466,44 @@ export function SplitPaneLayout({
                     .filter(Boolean)
                     .join(' ') || undefined;
                 const row = (
-                  <button
+                  <div
                     key={`row:${item.id}`}
-                    ref={(node) => {
-                      if (node) itemButtonRefs.current.set(item.id, node);
-                      else itemButtonRefs.current.delete(item.id);
-                    }}
-                    type="button"
                     className={`split-pane__item${selected ? ' split-pane__item--selected' : ''}`}
-                    onClick={() => selectItem(item.id)}
-                    tabIndex={itemKey === tabStopKey ? 0 : -1}
-                    aria-current={selected ? 'true' : undefined}
-                    aria-labelledby={nameId}
-                    aria-describedby={describedBy}
-                    data-split-pane-nav={itemKey}
-                    data-split-pane-line={
-                      item.trailing || item.swipeAction ? undefined : itemKey
-                    }
-                    {...(item.onDragStart
-                      ? {
-                          draggable: true,
-                          onDragStart: item.onDragStart,
-                          onDragEnd: item.onDragEnd,
-                        }
-                      : {})}
                   >
                     {item.icon && (
-                      <div className="split-pane__item-icon">{item.icon}</div>
+                      <div className="split-pane__item-icon" aria-hidden="true">
+                        {item.icon}
+                      </div>
                     )}
                     <div className="split-pane__item-text">
-                      {/* #1582 D10: the name and the badge are separate boxes.
-                          Rendered as one `text-overflow: ellipsis` run they
-                          shared a single truncation, so a status pill's length
-                          decided where the NAME was cut — the Agents rail
-                          printed "Station…" at its default width. The badge
-                          gives way first (see the shrink rule in the CSS), so
-                          the name keeps the row's remaining width. */}
                       <div className="split-pane__item-name">
-                        <span
-                          id={nameId}
+                        <button
+                          ref={(node) => {
+                            if (node) itemButtonRefs.current.set(item.id, node);
+                            else itemButtonRefs.current.delete(item.id);
+                          }}
+                          type="button"
                           className="split-pane__item-name-text"
+                          onClick={() => selectItem(item.id)}
+                          tabIndex={itemKey === tabStopKey ? 0 : -1}
+                          aria-current={selected ? 'true' : undefined}
+                          aria-describedby={describedBy}
+                          data-split-pane-nav={itemKey}
+                          data-split-pane-line={
+                            item.trailing || item.swipeAction
+                              ? undefined
+                              : itemKey
+                          }
+                          {...(item.onDragStart
+                            ? {
+                                draggable: true,
+                                onDragStart: item.onDragStart,
+                                onDragEnd: item.onDragEnd,
+                              }
+                            : {})}
                         >
                           {item.name}
-                        </span>
+                        </button>
                         {item.badge ? (
                           <span
                             id={badgeId}
@@ -1541,7 +1522,7 @@ export function SplitPaneLayout({
                         </div>
                       )}
                     </div>
-                  </button>
+                  </div>
                 );
                 const rowContent = item.trailing ? (
                   <div

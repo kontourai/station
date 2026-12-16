@@ -2761,6 +2761,109 @@ const inbox: KernelConformanceCase[] = [
       }),
   },
   {
+    name: 'inbox: a guarded claim or refusal requires the exact queued head',
+    areas: ['inbox'],
+    run: (harness) =>
+      withSession(harness, async (session) => {
+        await session.run(submit('a'));
+        const [expected] = await inboxEntries(session);
+        const advance = {
+          type: 'inbox.advanceQueued',
+          inboxId: 'conversation',
+          expected,
+          now: 2,
+        } as const;
+        const claim = {
+          ...advance,
+          to: 'placing',
+          placement: 'session',
+        } as const;
+        const refuse = {
+          ...advance,
+          to: 'refused',
+          outcome: 'denied',
+        } as const;
+        for (const change of [
+          { inboxId: 'other' },
+          { key: 'b' },
+          { kind: 'steer' },
+          { sequence: 2 },
+          { digest: 'changed' },
+          { payload: 'changed' },
+          { state: 'placing' },
+          { placement: 'earlier' },
+          { outcome: 'earlier' },
+          { createdAt: 0 },
+          { updatedAt: 0 },
+        ] as const) {
+          for (const command of [claim, refuse])
+            assert.deepEqual(
+              await session.run({
+                ...command,
+                expected: { ...expected, ...change },
+              }),
+              { kind: 'stale' },
+            );
+        }
+        assert.deepEqual(await inboxEntries(session), [expected]);
+        await session.run({ ...submit('priority'), kind: 'steer' });
+        for (const command of [claim, refuse])
+          assert.deepEqual(await session.run(command), { kind: 'stale' });
+        const [, steer] = await inboxEntries(session);
+        assert.equal(
+          claimedKey(await session.run({ ...refuse, expected: steer })),
+          'applied:priority:refused',
+        );
+        assert.equal(claimedKey(await session.run(claim)), 'applied:a:placing');
+        for (const command of [claim, refuse])
+          assert.deepEqual(await session.run(command), { kind: 'stale' });
+        await session.store.reopen();
+        assert.deepEqual(await inboxEntries(session), [
+          { ...expected, state: 'placing', placement: 'session', updatedAt: 2 },
+          { ...steer, state: 'refused', outcome: 'denied', updatedAt: 2 },
+        ]);
+      }),
+  },
+  {
+    name: 'inbox: guarded placement retains an earlier pin and queued refusal cannot retire it',
+    areas: ['inbox'],
+    run: (harness) =>
+      withSession(harness, async (session) => {
+        await session.run(submit('a'));
+        await session.run(claimNext('original'));
+        await session.run({
+          type: 'inbox.release',
+          inboxId: 'conversation',
+          key: 'a',
+          keepPlacement: true,
+          now: 3,
+        });
+        const [expected] = await inboxEntries(session);
+        const advance = {
+          type: 'inbox.advanceQueued',
+          inboxId: 'conversation',
+          expected,
+          now: 4,
+        } as const;
+        assert.deepEqual(
+          await session.run({ ...advance, to: 'refused', outcome: 'denied' }),
+          { kind: 'stale' },
+        );
+        assert.deepEqual(
+          await session.run({ ...advance, to: 'placing', placement: 'new' }),
+          {
+            kind: 'applied',
+            entry: {
+              ...expected,
+              state: 'placing',
+              placement: 'original',
+              updatedAt: 4,
+            },
+          },
+        );
+      }),
+  },
+  {
     name: 'inbox: only a placing entry settles or releases; release keeps the pin only when asked',
     areas: ['inbox'],
     run: (harness) =>

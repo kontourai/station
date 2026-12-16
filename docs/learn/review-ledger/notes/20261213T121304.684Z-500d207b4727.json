@@ -1,0 +1,15 @@
+{
+  "revision": "1e685618f2768e8c92f896baba96575ed9770f64",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the chat composer, SDK catalog, Skill preparation and getting-started guidance against useChatInput and the active chat store. The store still resets and navigates input history, and the subscribed composer still reads current input and saves drafts before send. Option handlers read the latest session state, while the conversation renders the model source, effort and mode. Removing unused local state leaves command, picker, send and approval behavior unchanged.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the chat composer, SDK catalog, Skill preparation and getting-started guidance against useChatInput and the active chat store. The store still resets and navigates input history, and the subscribed composer still reads current input and saves drafts before send. Option handlers read the latest session state, while the conversation renders the model source, effort and mode. Removing unused local state leaves command, picker, send and approval behavior unchanged.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the chat composer, SDK catalog, Skill preparation and getting-started guidance against useChatInput and the active chat store. The store still resets and navigates input history, and the subscribed composer still reads current input and saves drafts before send. Option handlers read the latest session state, while the conversation renders the model source, effort and mode. Removing unused local state leaves command, picker, send and approval behavior unchanged.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Reviewed the chat composer, SDK catalog, Skill preparation and getting-started guidance against useChatInput and the active chat store. The store still resets and navigates input history, and the subscribed composer still reads current input and saves drafts before send. Option handlers read the latest session state, while the conversation renders the model source, effort and mode. Removing unused local state leaves command, picker, send and approval behavior unchanged.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the chat composer, SDK catalog, Skill preparation and getting-started guidance against useChatInput and the active chat store. The store still resets and navigates input history, and the subscribed composer still reads current input and saves drafts before send. Option handlers read the latest session state, while the conversation renders the model source, effort and mode. Removing unused local state leaves command, picker, send and approval behavior unchanged.","inputs":["src-ui/src/hooks/useChatInput.ts"]}
+  ]
+}

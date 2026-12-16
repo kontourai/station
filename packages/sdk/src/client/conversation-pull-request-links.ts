@@ -2,27 +2,15 @@ import type {
   ConversationPullRequestLinksProjection,
   PullRequestLinkIdentity,
 } from '@kontourai/station-contracts/conversation-pull-request-links';
-import { envelopeError } from './api-error-message';
 import {
   type ClientRequestOptions,
   getJson,
   mutateJson,
-  readJsonBody,
+  readEnvelopeData,
 } from './http';
 
-type Envelope<T> = { success?: boolean; data?: T; error?: string };
-async function read<T>(response: Response): Promise<T> {
-  // A refusal whose body is not JSON keeps its status; an unreadable 2xx is
-  // refused the same way, with nothing to return.
-  const body = (await readJsonBody(response)) as Envelope<T> | undefined;
-  if (!response.ok || !body?.success || body.data === undefined)
-    throw envelopeError(
-      response,
-      body,
-      'Conversation pull requests unavailable',
-    );
-  return body.data;
-}
+const read = <T>(response: Response) =>
+  readEnvelopeData<T>(response, 'Conversation pull requests unavailable');
 const path = (apiBase: string, conversationId: string) => {
   if (!conversationId) throw new Error('Conversation identity is required');
   return `${apiBase}/api/conversation-pull-requests/${encodeURIComponent(conversationId)}`;

@@ -72,6 +72,30 @@ function writeManifest(directory: string, manifest: Record<string, unknown>) {
 const emptyFillers = [null, '', 'none'] as const;
 
 describe('required-slot boundaries', () => {
+  test('refuses the shell recovery identity before installing a plugin', async () => {
+    const { app, deps } = fixture();
+    const source = join(deps.projectHomeDir, 'source');
+    writeManifest(source, { name: 'safe-mode', version: '1.0.0' });
+    const install = await app.request('/install', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        source,
+        consent: {
+          permissions: [],
+          dependencies: [],
+          contentDigest: 'sha256:reserved-identity',
+        },
+      }),
+    });
+    expect(install.status).toBe(400);
+    expect(await install.json()).toMatchObject({
+      success: false,
+      error: expect.stringContaining("Plugin name 'safe-mode' is reserved"),
+    });
+    expect(existsSync(join(deps.pluginsDir, 'safe-mode'))).toBe(false);
+  });
+
   test.each(emptyFillers)(
     'parser, installer and configuration reject slot filler %j',
     async (value) => {

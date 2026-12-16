@@ -1,0 +1,7 @@
+{
+  "revision": "6bcde76c4af8b7abf3421f5f8183e4e2df554276",
+
+  "notes": [
+    {"path":"docs/guides/local-speech.md","note":"Checked the shared server address and speaker fields against the Speaches setup instructions. The URL policy, labels, request destinations and explicit consent controls are unchanged.","inputs":["src-ui/src/views/providers/SpeechEndpoint.tsx"]}
+  ]
+}

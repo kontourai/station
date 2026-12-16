@@ -13,11 +13,18 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { serve } from '@hono/node-server';
+import {
+  AUTOMATIC_DELEGATION_TOOL_NAME,
+  isClientOrigin,
+} from '@kontourai/station-contracts/client-origin';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
+import { assembleTurnProvenanceEnvelopes } from '@kontourai/station-shared/turn-provenance-fold';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { NotificationService } from '../../../services/notifications/notification-service.js';
 import { FileDelegationAttemptClaimStore } from '../../../services/orchestration/delegation-attempt-claim-store.js';
@@ -26,12 +33,14 @@ import {
   EventStore,
   type PersistedRuntimeEvent,
 } from '../../../services/orchestration/event-store.js';
+import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 import { STATION_CONTROL_CALLER_TOKEN_HEADER } from '../../../tools/station-control-shared.js';
 import {
   getInternalApiToken,
   INTERNAL_API_TOKEN_HEADER,
   INTERNAL_PROXY_CALLER_HEADER,
 } from '../../../utils/internal-api-token.js';
+import { createLogger } from '../../../utils/logger.js';
 import { HOSTED_TENANT_REGISTRY_FILE_ENV } from '../../bootstrap/hosted-tenant-mode.js';
 import { shutdownRuntimeServices } from '../../bootstrap/runtime-shutdown.js';
 import {
@@ -42,6 +51,8 @@ import { configureRuntimeRoutes } from '../runtime-routes.js';
 
 const PARENT = 'op-caller-global';
 const CHILD = 'task:child-runtime-1';
+const TASK = 'remote-delegation-task';
+const OPERATOR = 'test-only-remote-delegation-operator';
 
 const support = vi.hoisted(() => ({
   notificationService: undefined as unknown,
@@ -59,6 +70,7 @@ const support = vi.hoisted(() => ({
     | undefined,
   /** Paired devices still allowed to send (#3568 A2). */
   devices: new Set<string>(),
+  taskLead: undefined as string | undefined,
   /** What the orchestration service's own `shutdown()` does (it ends Sessions). */
   orchestrationShutdown: undefined as (() => void) | undefined,
 }));
@@ -118,6 +130,10 @@ function deepStub<T extends object>(overrides: T): T {
 }
 
 const makeTempDir = trackTempDirs();
+const previewLogger = createLogger({
+  name: 'delegation-result-runtime-test',
+  level: 'error',
+});
 let sequence = 0;
 
 function event(
@@ -155,6 +171,13 @@ async function composeOver(
   support.notificationService = notifications;
   __resetStationServerSelfAttestationForTests();
   const bus = new EventBus();
+  const publisher = new OrchestrationService({
+    adapterRegistry: { register() {}, get: () => undefined, list: () => [] },
+    eventBus: bus,
+    eventStore: store,
+    logger: { debug: vi.fn(), warn: vi.fn() },
+  });
+  closers.unshift(() => publisher.shutdown());
   const app = new Hono();
   const context = deepStub({
     delegationAttemptClaims: new FileDelegationAttemptClaimStore(homeDir),
@@ -165,6 +188,7 @@ async function composeOver(
     app,
     port: 4321,
     appConfig: {},
+    featurePreviews: new FeaturePreviewRegistry(homeDir, previewLogger),
     eventBus: bus,
     configLoader: {
       getProjectHomeDir: () => homeDir,
@@ -190,6 +214,9 @@ async function composeOver(
           store.sessionTurnBoundaryAuthority().hasPossibleEffect(threadId),
       }),
       delegationResultStore,
+      peerDelegationAttemptStore: () => store.peerDelegationAttemptStore(),
+      readGlobalSequence: (eventId: string) =>
+        store.readGlobalSequence(eventId),
       listEventsByMethods: (threadId: string, methods: readonly string[]) =>
         store.listEventsByMethods(threadId, methods),
       listTurnEventsByMethods: (
@@ -235,6 +262,8 @@ async function composeOver(
         store.readSteerInput(input),
     }),
     orchestrationService: deepStub({
+      publishAutomaticDelegationResult:
+        publisher.publishAutomaticDelegationResult.bind(publisher),
       resolveSessionActingPrincipal: () => ({
         id: LOCAL_OPERATOR_PRINCIPAL_ID,
         source: 'session-owner' as const,
@@ -243,6 +272,7 @@ async function composeOver(
       hasSessionStartRecord: () => true,
       currentConversationSessionId: (conversationId: string) => conversationId,
       canUserReadSession: () => true,
+      canUserReadConversation: (id: string) => id === PARENT,
       inspectTurnDelivery: (conversationId: string, clientTurnId: string) =>
         support.inspect?.(conversationId, clientTurnId),
       hasActiveTurn: (threadId: string) => support.busy.has(threadId),
@@ -291,16 +321,25 @@ async function composeOver(
       },
     }),
     projectMembership: deepStub({ admissionsForResolvedPrincipal: () => [] }),
-    taskGraphService: { listTasks: () => [] },
+    taskGraphService: {
+      listTasks: () => [],
+      readTaskView: (id: string) =>
+        id === TASK && support.taskLead
+          ? { id, sessionId: support.taskLead }
+          : null,
+    },
     projectService: {
       listProjects: () => [],
       getProject: (slug: string) => ({ slug }),
     },
     environmentSecurityService: deepStub({
-      verifyCredential: () => false,
-      authorizeCredential: () => false,
-      verifyOperatorCredential: () => false,
-      resolveGrantedScope: () => undefined,
+      verifyCredential: (credential: string) => credential === OPERATOR,
+      authorizeCredential: (credential: string) => credential === OPERATOR,
+      verifyOperatorCredential: (credential: string) => credential === OPERATOR,
+      resolveGrantedScope: (credential: string) =>
+        credential === OPERATOR
+          ? 'orchestration:read orchestration:operate'
+          : undefined,
       identifyDevice: () => undefined,
       deviceMaySendChat: (deviceId: string) => support.devices.has(deviceId),
       devicePairing: deepStub({}),
@@ -334,16 +373,13 @@ async function composeOver(
     store.appendEvent(persisted);
     bus.emit('orchestration:event', { event: persisted });
   };
-  return {
-    base: `http://127.0.0.1:${await listening}`,
-    emit,
-    delegationResultStore,
-    /**
-     * The runtime's own shutdown step, handed the orchestration service this
-     * composition was built over, as `StationRuntime.shutdown` hands its own.
-     */
-    shutdown: () =>
-      shutdownRuntimeServices({
+  // Run the runtime shutdown at most once, even if a test calls it before cleanup.
+  let shutdown: ReturnType<typeof shutdownRuntimeServices> | undefined;
+  const stopRuntime = () =>
+    (shutdown ??= (async () => {
+      result.stopWorktreeSizes?.();
+      await result.projectRoomRuntime.close();
+      await shutdownRuntimeServices({
         logger: context.logger,
         timers: [],
         orchestrationService: context.orchestrationService,
@@ -353,7 +389,17 @@ async function composeOver(
         feedbackService: { stop: () => {} },
         voiceService: { stop: async () => {} },
         configLoader: { dispose: async () => {} },
-      }),
+      });
+    })());
+  closers.splice(1, 0, stopRuntime);
+  return {
+    base: `http://127.0.0.1:${await listening}`,
+    emit,
+    bus,
+    publisher,
+    delegationResultStore,
+    featurePreviews: context.featurePreviews,
+    shutdown: stopRuntime,
   };
 }
 
@@ -370,6 +416,7 @@ describe('configureRuntimeRoutes: delegated result delivery wiring (#3158)', () 
     support.inboxNativeSteer = false;
     support.inspect = undefined;
     support.devices.clear();
+    support.taskLead = undefined;
     support.orchestrationShutdown = undefined;
     for (const close of closers.splice(0)) await close();
   });
@@ -463,8 +510,72 @@ describe('configureRuntimeRoutes: delegated result delivery wiring (#3158)', () 
     engine: 'claude',
   };
 
+  test('Task recovery reads are preview-gated and scoped to the operator and current Task lead', async () => {
+    support.taskLead = PARENT;
+    const { base, store, featurePreviews } = await setup();
+    const binding = {
+      environmentId: 'remote-runner',
+      intentDigest: 'private-intent',
+      grantBinding: 'private-grant',
+    };
+    const { attempt } = store.peerDelegationAttemptStore().reserve(
+      {
+        actor: {
+          userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+          attribution: 'verified-bound',
+        },
+        parentConversationId: PARENT,
+        clientTurnId: 'private-client-key',
+      },
+      binding,
+    );
+    const url = `${base}/api/tasks/${TASK}/remote-delegations`;
+    const headers = { authorization: `Bearer ${OPERATOR}` };
+    const off = await fetch(url, { headers });
+    expect([off.status, await off.json()]).toEqual([
+      404,
+      expect.objectContaining({
+        code: 'feature_preview_disabled',
+      }),
+    ]);
+    await featurePreviews.setEnabled('peer-delegation-recovery', true);
+    const asAgent = await fetch(url, {
+      headers: callerHeaders('sdk-in-process'),
+    });
+    expect(asAgent.status).toBe(403);
+    const response = await fetch(url, { headers });
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect([response.status, await response.json()]).toEqual([
+      200,
+      {
+        success: true,
+        data: {
+          attempts: [
+            {
+              attemptId: attempt.attemptId,
+              environmentId: binding.environmentId,
+              evidence: { state: 'unknown' },
+            },
+          ],
+          more: false,
+        },
+      },
+    ]);
+    support.taskLead = 'unreadable-conversation';
+    expect((await fetch(url, { headers })).status).toBe(404);
+  });
+
   test("a bound caller's child result starts a parent turn through the production port, as the dispatch was attributed", async () => {
-    const { base, emit, store } = await setup();
+    const { base, emit, store, bus, publisher } = await setup();
+    const live: CanonicalRuntimeEvent[] = [];
+    const unsubscribe = bus.subscribe((frame) => {
+      if (frame.event === 'orchestration:event') {
+        const event = frame.data?.event as CanonicalRuntimeEvent | undefined;
+        if (event?.method === 'tool.completed' && event.stationDelivery)
+          live.push(event);
+      }
+    });
+    closers.push(unsubscribe);
     recordChild(store);
     await delegate(base, 'sdk-in-process');
     settleChild(emit);
@@ -485,6 +596,75 @@ describe('configureRuntimeRoutes: delegated result delivery wiring (#3158)', () 
     // The engine is told the same as before this was recorded: its text has
     // no title, so a re-drive repeats the bytes an earlier attempt started.
     expect(String(support.continued[0]!.message)).not.toContain(CHILD_TITLE);
+
+    const continued = support.continued[0];
+    if (
+      !isClientOrigin(continued?.clientOrigin) ||
+      typeof continued.message !== 'string'
+    )
+      throw new Error(
+        'The production delivery port did not supply a projected input.',
+      );
+    emit(PARENT, 'turn.started', {
+      turnId: 'parent-turn-1',
+      prompt: continued.message,
+      clientOrigin: continued.clientOrigin,
+    });
+    const transcript = (threadId: string) =>
+      projectRuntimeEventsToMessages(
+        store.listEvents(threadId).map(({ payload }) => payload),
+      );
+    const outgoing = () =>
+      transcript(CHILD).flatMap((message) =>
+        message.parts.flatMap((part) =>
+          part.type === 'tool-invocation' &&
+          part.toolName === AUTOMATIC_DELEGATION_TOOL_NAME
+            ? [part]
+            : [],
+        ),
+      );
+    await vi.waitFor(() => expect(outgoing()).toHaveLength(1));
+    expect(live).toHaveLength(1);
+    const [childTurn] = assembleTurnProvenanceEnvelopes(
+      store.listEvents(CHILD).map(({ payload }) => payload),
+    );
+    expect(childTurn?.tools).toMatchObject({
+      state: 'unavailable',
+      reason: 'not-reported-by-engine',
+    });
+    const incoming = transcript(PARENT).filter(
+      (message) =>
+        message.role === 'user' &&
+        message.metadata?.sender?.kind === 'delegation-result',
+    );
+    expect(incoming).toHaveLength(1);
+    const requestKey = incoming[0]?.metadata?.sender?.requestKey;
+    expect(requestKey).toMatch(/^delegation-result:dr-[0-9a-f]+$/u);
+    expect(incoming[0]?.metadata?.sender?.sessionId).toBe(CHILD);
+    expect(outgoing()[0]).toMatchObject({
+      args: { sessionId: PARENT, requestKey },
+      state: 'result',
+      result: JSON.stringify({ success: true, data: { outcome: 'started' } }),
+    });
+    const receiptStore = store.delegationResultStore();
+    const [receipt] = receiptStore.listForChild(CHILD);
+    const markDelivered = vi.fn(() => false);
+    expect(
+      publisher.publishAutomaticDelegationResult(
+        receipt,
+        {
+          outcome: 'started',
+          sessionId: PARENT,
+          conversationId: PARENT,
+          turnId: 'parent-turn-1',
+        },
+        true,
+        markDelivered,
+      ),
+    ).toBe(true);
+    expect(markDelivered).not.toHaveBeenCalled();
+    expect(outgoing()).toHaveLength(1);
+    expect(live).toHaveLength(1);
   });
 
   test("a copied-token (url-token) caller's child result is replayed unattributed, never verified-bound", async () => {
@@ -517,6 +697,110 @@ describe('configureRuntimeRoutes: delegated result delivery wiring (#3158)', () 
     expect(support.continued).toHaveLength(0);
     emit(PARENT, 'turn.completed', { turnId: 'parent-turn-a' });
     await vi.waitFor(() => expect(support.continued).toHaveLength(1));
+  });
+
+  const automaticEvents = (store: EventStore) =>
+    store
+      .listEventsByMethods(CHILD, ['tool.completed'])
+      .map(({ payload }) => payload)
+      .filter(
+        (event) =>
+          event.method === 'tool.completed' &&
+          event.toolName === AUTOMATIC_DELEGATION_TOOL_NAME,
+      );
+
+  test('a confirmed automatic steer records one outgoing result', async () => {
+    support.inboxNativeSteer = true;
+    const { base, emit, store } = await setup();
+    recordChild(store);
+    await delegate(base, 'sdk-in-process');
+    emit(PARENT, 'turn.started', { turnId: 'parent-turn-a' });
+    settleChild(emit);
+    await vi.waitFor(() =>
+      expect(automaticEvents(store)).toEqual([
+        expect.objectContaining({
+          stationDelivery: {
+            sessionId: PARENT,
+            requestKey: expect.stringMatching(/^delegation-result:/u),
+            text: expect.any(String),
+          },
+          output: { success: true, data: { outcome: 'steered' } },
+        }),
+      ]),
+    );
+    expect(support.continued).toHaveLength(0);
+  });
+
+  test('a quarantined child records the receipt without publishing a transcript event', async () => {
+    const { base, emit, store, publisher, bus } = await setup();
+    const published = vi.fn();
+    closers.push(
+      bus.subscribe((frame) => {
+        if (
+          frame.event === 'orchestration:event' &&
+          frame.data?.event &&
+          'stationDelivery' in Object(frame.data.event)
+        )
+          published();
+      }),
+    );
+    recordChild(store);
+    publisher['quarantinedThreads'].add(CHILD);
+    await delegate(base, 'sdk-in-process');
+    settleChild(emit);
+    await vi.waitFor(() =>
+      expect(store.delegationResultStore().listForChild(CHILD)[0]?.state).toBe(
+        'delivered',
+      ),
+    );
+    expect(automaticEvents(store)).toEqual([]);
+    expect(published).not.toHaveBeenCalled();
+  });
+
+  test('a failed append rolls back the receipt and restart reuses the already accepted input', async () => {
+    const { base, emit, store, homeDir, shutdown } = await setup();
+    recordChild(store);
+    const append = store.appendEvent.bind(store);
+    const failed = vi.fn();
+    const spy = vi
+      .spyOn(store, 'appendEvent')
+      .mockImplementation((fact, outputs, coCommit) =>
+        append(
+          fact,
+          outputs,
+          fact.method === 'tool.completed' && fact.stationDelivery
+            ? () => {
+                coCommit?.();
+                failed();
+                throw new Error('Injected outgoing transcript write failure');
+              }
+            : coCommit,
+        ),
+      );
+    await delegate(base, 'sdk-in-process');
+    settleChild(emit);
+    await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce());
+    expect(store.delegationResultStore().listForChild(CHILD)[0]?.state).toBe(
+      'claimed',
+    );
+    expect(automaticEvents(store)).toEqual([]);
+    expect(support.continued).toHaveLength(1);
+    await shutdown();
+    spy.mockRestore();
+    support.inspect = () => ({
+      outcome: 'started',
+      sessionId: PARENT,
+      turnId: 'parent-turn-1',
+    });
+    await composeOver(homeDir, store, closers);
+    await vi.waitFor(() => expect(automaticEvents(store)).toHaveLength(1));
+    expect(automaticEvents(store)[0]).toMatchObject({
+      stationDelivery: { recipientAnchor: false },
+    });
+    expect(store.delegationResultStore().listForChild(CHILD)[0]?.state).toBe(
+      'delivered',
+    );
+    expect(support.continued).toHaveLength(1);
   });
 
   test('startup reconcile delivers a result a previous process left undelivered', async () => {
@@ -603,6 +887,7 @@ describe('configureRuntimeRoutes: delegated result delivery wiring (#3158)', () 
   test('a steer whose dispatch throws stays unconfirmed and is not sent again as a start', async () => {
     support.steerThrows = true;
     const { base, emit, store } = await setup();
+    recordChild(store);
     await delegate(base, 'sdk-in-process');
     emit(PARENT, 'turn.started', { turnId: 'parent-turn-a' });
     settleChild(emit);
@@ -614,6 +899,7 @@ describe('configureRuntimeRoutes: delegated result delivery wiring (#3158)', () 
     emit(PARENT, 'turn.completed', { turnId: 'parent-turn-a' });
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(support.continued).toHaveLength(0);
+    expect(automaticEvents(store)).toEqual([]);
     expect(store.delegationResultStore().listForChild(CHILD)[0]!.decision).toBe(
       `steer:${PARENT}`,
     );

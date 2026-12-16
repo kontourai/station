@@ -28,42 +28,62 @@ including narrow desktop windows.
 Press **⌘K** on macOS or **Ctrl+K** on Windows and Linux to open the command
 palette from anywhere in Station, including while you are typing in a field. It
 does not open while another dialog is open, and you can rebind it under
-**Settings → Keyboard shortcuts**. You can also choose **Search or jump to…**
+**Settings → Keyboard shortcuts**. You can also choose **Search or run a command**
 in the header, which shows the current shortcut. On a phone it is a search
 icon, so a touch device without a keyboard can open the palette too.
 
-When the **Global find** Feature Preview is enabled in Settings → Advanced,
-the header and keyboard shortcut open one search for chats, Tasks, messages,
-places and commands. An empty search shows recent work and suggested actions.
-Type two characters to search Task and message content. Choose **Commands**
-or start with `>` to search commands. Use **Project scope** to narrow your
-search. Search from a Project starts there, and **All Projects** widens it.
-Choose **Read matched message** to inspect the exact text. **Back to search**
-returns to the selected result. Under **Messages**, **Search connected Stations**
-opens the connected message search.
+With nothing typed, **Go to** lists Home, Automations, Projects, apps, Customize
+and its items, the Station by name, Discover apps and Settings. It uses two
+columns on a wide screen and one on a phone. **Actions** starts with New chat,
+New project, Connect a device and Add a provider. **Chats** follows.
 
-With the preview off and nothing typed, the palette starts with **Suggestions** (such as New chat
-and New Board), then **Recent** (up to five items you ran on this device,
-newest first), then **Places** to go. Every other command follows under its
-usual group. Rows with a shortcut show it.
+Type to search a ranked list of places, actions and chats. When an unfiltered
+search has no matches, **Ask Station about …** opens a new chat with your text
+as a draft. Start with `>` for actions only. Typing `>` on its own keeps
+the four common actions at the top. Among close matches, items you use often
+rank higher. **Reset command history** clears that preference on this device.
 
-Type to search. Results are grouped into commands, actions (such as opening the
-chat dock, a new Board, the tour, **Troubleshoot an issue** or **Report a problem**), places to go,
-plugins, Settings rows, open chats, Projects, workspace panes, Agents and
-skills. After two characters it also searches chat messages.
-Among close matches, items you use often rank higher; **Reset command history**
-clears that. Choose
-**Search Tasks and messages** at the top to switch to workspace search.
+With the **Chat workspace** Feature Preview enabled, you can search Settings
+pages and controls by title or terms such as `sandbox`. In the command palette,
+Settings and Actions appear in labeled groups. If nothing matches, select
+**Ask Station** or press **⌘Enter** (**Ctrl+Enter**) to open a new chat draft.
+When a chat is open,
+**Change this chat’s permission mode** opens its permission picker if the
+engine supports it. **Review pending approvals** opens Notifications when
+approvals are waiting. It counts distinct chats when every waiting approval
+can be linked to a known chat. **Copy link**, or **⌘C** (**Ctrl+C**) with no text
+selected, copies a link to the current chat or page.
 
-A command row shows its current shortcut, if it has one, so the palette doubles
-as a way to learn them.
+Enable the **Global find** Feature Preview in Settings → Advanced to include
+chat titles, Tasks and messages in the same ranked list. Type two characters to
+search Task and message content. The **Chats**, **Tasks**, **Messages** and
+**Commands** filters narrow the list. With no query, **Tasks** shows recent
+Tasks. Search from a Project starts there. Use **Project scope** to switch
+Projects or choose **All Projects**.
 
-Use the arrow keys to move, Return to run the highlighted item, and Escape or a
-click outside to close; a key legend at the bottom repeats this unless the
-device's main pointer is touch. Running an item usually closes the palette and returns
-focus to where you were, including to the header entry if you opened it there. Some items keep it open, such as
-**Reset command history**, which shows whether the reset worked, and a message
-found on another Station, which explains that it cannot be opened here.
+Choose **Read matched message** to inspect the exact historical text. **Back
+to search** restores the selected result and scroll position. From **Messages**,
+choose **Search connected Stations** to search other Stations. With Global find
+off, choose **Search tasks and messages** in the palette to open workspace search.
+
+Use the arrow keys to move and Enter to open the highlighted item. **⌘Enter**
+(or **Ctrl+Enter**) opens an app beside the page in a dock region. For other
+rows, it works like Enter. Escape or a click outside closes the palette.
+Phones use a bottom sheet with one column and 44px rows. Row shortcuts and the
+keyboard footer appear on wider layouts with a fine pointer.
+
+Running an item usually closes the palette and returns focus to the opener.
+**Reset command history** keeps the palette open to show the result. A message
+from another Station shows where it was found if it cannot open here.
+
+With the [Chat workspace preview](https://github.com/kontourai/station/blob/main/docs/design/chat-composer.md#chat-workspace-preview)
+enabled, **⌘O** on macOS or **Ctrl+O** on Windows and Linux opens the chat
+palette. Use the arrow keys to move and Enter to open the selected chat.
+Ctrl+Enter opens it in the dock. Escape closes the palette.
+
+On the desktop Chats page, **⌥↑** and **⌥↓** move through the displayed chats.
+**⌘J** opens the next chat that needs you and **⌘\** shows or hides the list.
+On Windows and Linux, use Alt for Option and Ctrl for Command.
 
 ## Shortcut list
 
@@ -78,6 +98,15 @@ other text box, the editing chords (copy, cut, paste, undo, redo and select all)
 field: a Station command bound to the same chord does not run. Copy and cut
 also stay with any selected text elsewhere on the page, so copying part of a
 transcript does not cancel a running turn.
+
+## Close a chat tab
+
+In the Station desktop app, press **⌘W** on macOS or **Ctrl+W** on Windows
+and Linux to close the visible chat tab. When the Browser pane has focus,
+the shortcut goes to Browser. On macOS, **⌘W** uses the normal window-close
+behavior when neither tab shortcut handles it. **⌘X** and **Ctrl+X** still
+cut selected text. In a web browser, use the chat’s **Close** button if the
+browser captures the shortcut.
 
 ## Return in chat
 
@@ -118,8 +147,9 @@ anything; rebind **Undo last action** in Keyboard shortcuts instead.
 
 The registry orders matching shortcuts by priority, then registry order.
 It checks the registered `when` expression and current input/modal state before
-running a handler. An active modal suppresses global registry shortcuts;
-Escape and chat shortcuts have additional input-ownership rules. A visible
+running a handler. An active modal suppresses global registry shortcuts,
+with the exception of **Quit Station** on Windows and Linux desktop. Escape
+and chat shortcuts have additional input-ownership rules. A visible
 row or saved binding does not bypass those conditions or a browser-reserved key.
 A handler that returns `false` declines the key: it is not prevented, the next
 matching shortcut is tried, and otherwise the browser keeps it. The Coding
@@ -144,9 +174,25 @@ or native shell.
 
 ## Browser shortcuts
 
-With the Browser experience Feature Preview enabled, Mod+Shift+J opens or focuses Browser from Coding. When Browser has focus, Mod+L focuses the address, Mod+R reloads, Mod+Shift+R reloads without cache, Mod+[/] moves through history, and Alt+Left/Right moves through history on non-macOS platforms. Mod+=, Mod+- and Mod+0 change or reset page zoom. Mod+T, Mod+W and Mod+Shift+T open, close and reopen Browser tabs in the desktop shell; web browsers reserve these keys. Mod means Command on macOS and Control elsewhere.
+With the Browser experience Feature Preview enabled, Mod+Shift+J opens or focuses Browser from Coding. When Browser has focus, Mod+L focuses the address, Mod+R reloads, Mod+Shift+R reloads without cache, Mod+[/] moves through history, and Alt+Left/Right moves through history on non-macOS platforms. Mod+=, Mod+- and Mod+0 change or reset page zoom. Mod means Command on macOS and Control elsewhere.
 
-Mod+Shift+S takes a Browser screenshot even with the preview off and while the live page has focus. Screenshot to chat is a separate menu and palette action. The command palette also offers take control and hand back without default bindings. While the live page has focus, Station shortcuts, including kernel shortcuts such as Mod+K, are suppressed except the screenshot shortcut; Tab moves focus out of the page. Find in page is not available on the streamed host yet.
+With this preview on in the desktop app, **Mod+T** opens a Browser tab and
+**Mod+Shift+T** reopens one. **Mod+W** asks before ending the selected Browser session for everyone.
+Choose **Cancel** to keep the tab open or **End session** to close it. To stop
+watching while others continue, choose **⋯ → Close view**. Web browsers
+reserve these shortcuts.
+
+Mod+Shift+S takes a Browser screenshot even with the preview off and while the live page has focus. Screenshot to chat is available in the screenshot tray and command palette. The command palette also offers take control and hand back without default bindings. While the live page has focus, Station suppresses shortcuts such as Mod+K. Screenshot and Browser Close Tab can still run. Tab moves focus out of the page. Find in page is not available on the streamed host yet.
+
+## Device commands
+
+With a Device pane focused, Mod+Shift+S saves its screenshot, including while
+the streamed keyboard input has focus. With **Browser experience** enabled,
+the command palette offers the same Capture and more-actions entries as the
+pane, plus Home, Back (Android), Rotate, Take control and Hand control back to
+agent. Actions use the pane's current host, session, permissions and busy state.
+Commands retire when focus leaves the pane or the pane closes. Tab leaves the
+streamed keyboard input before opening the palette with Mod+K.
 
 ## Plugin shortcuts
 
@@ -161,7 +207,8 @@ plugin. Only a verified plugin's pane can register shortcuts.
 
 The command palette (⌘K), Settings (⌘,) and the shortcut list (⌘/) are
 reserved, so a user can always get back in control of a misbehaving plugin.
-So are the text-editing chords: ⌘C, ⌘V, ⌘X, ⌘Z, ⇧⌘Z and ⌘A, which are Ctrl
+On Windows and Linux desktop, **Quit Station** (default **Ctrl+Q**) is also
+reserved. So are the text-editing chords: ⌘C, ⌘V, ⌘X, ⌘Z, ⇧⌘Z and ⌘A, which are Ctrl
 off a Mac, and Ctrl+Y.
 Station refuses a plugin chord that equals one of their defaults or their
 current bindings. If you later move a reserved shortcut onto a plugin's chord,

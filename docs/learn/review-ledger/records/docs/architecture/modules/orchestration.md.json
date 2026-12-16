@@ -1,0 +1,55 @@
+{
+  "path": "docs/architecture/modules/orchestration.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "The orchestration subsystem map describes conversation, session, and execution lineage. The stepped-automation update documents the same-Session admission fence and the expected inbox Session.",
+
+  "limits": "This entry records the source review of the relocated same-Session guard. Live provider execution has separate evidence.",
+
+  "sources": [
+    "src-server/services/orchestration/conversation-lineage.ts",
+
+    "src-server/services/orchestration/conversation-same-session.ts",
+
+    "src-server/runtime/automation-actions-runtime.ts",
+
+    "src-server/domain/migrations/sqlite-upgrades.ts",
+
+    "src-server/domain/migrations/orchestration-upgrades.ts",
+
+    "src-server/services/orchestration/session-inventory-reader.ts",
+
+    "src-server/services/orchestration/session-inventory-worker.ts",
+
+    "src-server/domain/__tests__/sqlite-upgrades.test.ts",
+
+    "src-server/services/orchestration/__tests__/session-inventory-reader.test.ts",
+
+    "src-server/services/orchestration/session-projection-reader.ts",
+
+    "src-server/domain/migrations/003-orchestration-events.ts",
+
+    "src-server/services/orchestration/session-inventory.ts",
+
+    "src-server/services/orchestration/conversation-station-handoff.ts",
+
+    "src-server/routes/orchestration/__tests__/conversation-import.qualification.test.ts",
+
+    "src-server/services/orchestration/session-listing-facts.ts",
+
+    "src-server/services/orchestration/session-draft-methods.ts",
+
+    "src-server/services/orchestration/conversation-history-query.ts",
+
+    "src-server/services/orchestration/conversation-history-read-service.ts",
+
+    "src-server/services/orchestration/session-summary-facts.ts",
+
+    "src-server/services/orchestration/__tests__/conversation-history-read-service.test.ts"
+  ],
+
+  "checks": []
+}

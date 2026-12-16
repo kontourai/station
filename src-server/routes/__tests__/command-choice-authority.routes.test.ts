@@ -67,9 +67,14 @@ async function fixture() {
       proof: offer.challenge,
       deviceName: preset,
     });
-    security.devicePairing.confirmRequest(requested.requestId, {
-      kind: 'presented-credential',
-    });
+    security.devicePairing.confirmRequest(
+      requested.requestId,
+      {
+        kind: 'presented-credential',
+      },
+      undefined,
+      { matchNumber: requested.matchNumber, mayDeny: true },
+    );
     const paired = security.devicePairing.exchange({
       offerId: offer.offerId,
       proof: offer.challenge,
@@ -1002,6 +1007,7 @@ describe("/api/secret-bindings: a bound value is a launched command's environmen
     const f = await fixture();
     const device = f.pair('default-grant');
     const body = {
+      executionReview: 'e'.repeat(64),
       bindings: { TOKEN: { bindingId: 'b-1', expectedRevision: 1 } },
     };
     for (const prefix of [

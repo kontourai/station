@@ -1,0 +1,9 @@
+{
+  "revision": "d4613ef42f18d3122c22559f5be76bb3a8c626b4",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed pre-push gate routing. A glossary edit now routes through the static gate because the Station title-case check consumes its product labels; test and plugin commands are unchanged.","inputs":["scripts/check-prepush-static-gates.mjs"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Reviewed pre-push gate routing. A glossary edit now routes through the static gate because the Station title-case check consumes its product labels; test and plugin commands are unchanged.","inputs":["scripts/check-prepush-static-gates.mjs"]}
+  ]
+}

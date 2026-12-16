@@ -401,6 +401,7 @@ test('phone first run recovers from no provider to a real streamed reply', async
     ollamaServer = ollama.server;
 
     await page.setViewportSize({ width: 390, height: 844 });
+    const journeyStart = performance.now();
     await recordSurfaceTiming(page, 'phone-first-home', async () => {
       await page.goto(baseURL);
       await assertFirstRunEngineChoice(page, {
@@ -494,7 +495,7 @@ test('phone first run recovers from no provider to a real streamed reply', async
         viewName: 'The Coding layout view',
         target: chatDock,
         failures: [
-          // "Failed to load layout", with its own Retry.
+          // "Couldn't load layout", with its own Retry.
           page.locator(FULL_SCREEN_ERROR_SELECTOR),
           // "Layout not found", and the settled-but-unrenderable state beside it.
           page.locator(SETTLED_ERROR_STATE_SELECTOR),
@@ -564,7 +565,9 @@ test('phone first run recovers from no provider to a real streamed reply', async
       .getByRole('region', { name: 'Run your own' })
       .getByRole('button', { name: 'Ollama', exact: true })
       .click();
-    await page.getByLabel('Address').fill(ollama.origin);
+    await page
+      .getByRole('textbox', { name: 'Address', exact: true })
+      .fill(ollama.origin);
     await page.getByRole('button', { name: 'Advanced' }).click();
     await page.getByLabel('Name').fill('First Run Ollama');
     await page.getByRole('button', { name: 'Check and add' }).click();
@@ -627,7 +630,7 @@ test('phone first run recovers from no provider to a real streamed reply', async
     );
     await taskDialog
       .getByRole('button', {
-        name: 'Station Assistant Chat Idle Station Assistant Mobile Dogfood',
+        name: 'Station Assistant Chat Mobile Dogfood Station Assistant Idle',
         exact: true,
       })
       .click();
@@ -700,6 +703,7 @@ test('phone first run recovers from no provider to a real streamed reply', async
     await expect(page.getByText(REPLY, { exact: true })).toBeVisible({
       timeout: STREAMED_REPLY_TIMEOUT_MS,
     });
+    const firstReplyMs = performance.now() - journeyStart;
     expect(chatRequests).toHaveLength(1);
     expect(chatRequests[0]).toMatchObject({
       model: MODEL,
@@ -713,8 +717,18 @@ test('phone first run recovers from no provider to a real streamed reply', async
 
     const currentChat = new URL(page.url()).searchParams.get('chat');
     expect(currentChat).toBeTruthy();
+    console.log(
+      '[first-run-journey]',
+      JSON.stringify({
+        sourceRevision,
+        trackedFilesDirty,
+        surface: 'phone-home-to-fixture-reply',
+        firstReplyMs,
+      }),
+    );
     const taskSwitcher = page.getByRole('button', {
-      name: /^(Inbox|Back to chat)$/,
+      name: 'Chats',
+      exact: true,
     });
     // Await the inbox's lazy boundary before acting on its rows.
     const openTaskSwitcher = async (occasion: string) => {
@@ -769,8 +783,11 @@ test('phone first run recovers from no provider to a real streamed reply', async
     await expect(taskDialog).toBeHidden();
     await openTaskSwitcher('reopened to read back the restored selection');
     await expect(originalChat).toHaveAttribute('aria-current', 'true');
+    await chatDock
+      .getByRole('button', { name: 'Actions for Chats', exact: true })
+      .click();
     await page
-      .getByRole('button', { name: 'Back to chat', exact: true })
+      .getByRole('menuitem', { name: 'Back to chat', exact: true })
       .click();
 
     await expect(page.getByText(REPLY, { exact: true })).toBeVisible();

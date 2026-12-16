@@ -108,6 +108,27 @@ function literalStyles(file, source) {
   );
 }
 
+export function literalSpacingFindings(root) {
+  const paths = execFileSyncBounded(
+    'git',
+    ['ls-files', '-co', '--exclude-standard', '-z', '--', ...SOURCE_PATHS],
+    { cwd: root, encoding: 'utf8' },
+  ).split('\0');
+  const findings = new Map();
+  for (const file of [...new Set(paths)].sort()) {
+    if (!file || EXCLUDED.test(file)) continue;
+    const source = readFileSync(resolve(root, file), 'utf8');
+    const spacing = literalStyles(file, source)
+      .filter(({ property }) => property !== 'font-size')
+      .map(({ first, property, value }) => ({
+        kind: 'literal-spacing',
+        declaration: `line ${first}: ${property}: ${value}`,
+      }));
+    if (spacing.length) findings.set(file, spacing);
+  }
+  return findings;
+}
+
 function changedFiles(diff) {
   const files = new Map();
   let oldPath;
@@ -219,10 +240,12 @@ export function reportLiteralStyles(root = process.cwd()) {
     const current = literalStyles(
       file,
       readFileSync(resolve(root, file), 'utf8'),
-    );
+    ).filter(({ property }) => property === 'font-size');
     if (current.length === 0) continue;
     const previous = oldPath
-      ? literalStyles(oldPath, git(['show', `${base}:${oldPath}`]))
+      ? literalStyles(oldPath, git(['show', `${base}:${oldPath}`])).filter(
+          ({ property }) => property === 'font-size',
+        )
       : [];
     for (const {
       line,
@@ -232,9 +255,7 @@ export function reportLiteralStyles(root = process.cwd()) {
       count,
     } of newLiteralStyles(current, previous, lines)) {
       const guidance =
-        property === 'font-size'
-          ? 'Check the shared text role or published --k-text-* size token in both density modes.'
-          : 'Check the owning component’s spacing recipe or published --k-space-* token.';
+        'Check the shared text role or published --k-text-* size token in both density modes.';
       if (candidateLines) {
         const noun = count === 1 ? 'declaration' : 'declarations';
         const singleLine = candidateLines.length === 1;

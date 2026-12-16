@@ -59,7 +59,9 @@ vi.mock('../hooks/useExecutionStationCatalog', () => ({
       },
     ],
   }),
-  useExecutionStationCatalog: () => ({
+}));
+vi.mock('../hooks/useStationModelCatalog', () => ({
+  useStationModelCatalog: () => ({
     stations: [],
     stationName: 'Receiver',
     loading: false,
@@ -248,6 +250,40 @@ describe('continuing a chat on a paired Station', () => {
     );
     // Settled: nothing is left to replay.
     expect(Object.keys(sessionStorage)).toEqual([]);
+  });
+
+  test('a busy source during recovery keeps the unconfirmed import key', async () => {
+    handoffConversationToStation
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Lost reply'), {
+          status: 502,
+          outcome: 'indeterminate',
+        }),
+      )
+      .mockRejectedValueOnce(
+        Object.assign(new Error('Busy'), {
+          status: 409,
+          code: 'conversation_handoff_predecessor_busy',
+        }),
+      )
+      .mockResolvedValueOnce(receipt);
+    const { onContinuedOnStation } = renderDialog();
+    await chooseReceiver();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Continue on Receiver' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Retry safely' }),
+    );
+    expect(
+      await screen.findByText('Wait for this chat to finish, then retry.'),
+    ).toBeTruthy();
+    expect(onContinuedOnStation).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry safely' }));
+    await waitFor(() => expect(onContinuedOnStation).toHaveBeenCalledTimes(1));
+    expect(handoffConversationToStation.mock.calls[2]![2]).toEqual(
+      handoffConversationToStation.mock.calls[0]![2],
+    );
   });
 
   test("the source Station's definite refusal, read by the real client, is shown and the next attempt is a new request", async () => {

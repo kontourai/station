@@ -35,6 +35,7 @@ export {
   ConnectionCandidateProviderError,
   connectionCandidateProviderCount,
   connectionCandidateProviderRevision,
+  countAvailableConnectionCandidateProviders,
   discoverConnectionCandidates,
   registerConnectionCandidateProvider,
   subscribeConnectionCandidateProviders,
@@ -60,6 +61,10 @@ export {
   connectionRouteRemovable,
 } from './core/connectionRoutes';
 export {
+  DEVICE_ACCESS_LEVELS,
+  describeConnectedAccess,
+} from './core/deviceAccessLevels';
+export {
   describeDeviceAccountBinding,
   describeDeviceActivity,
   describeDeviceScope,
@@ -70,13 +75,16 @@ export type {
   PendingPairingExchange,
 } from './core/devicePairing';
 export {
+  accessRequestNeedsOwnAddress,
   clearPendingExchange,
   decodeDevicePairingPayload,
   encodeDevicePairingPayload,
   exchangeDevicePairing,
   isTransportFailure,
+  knownOperatorCli,
   loadPendingExchange,
   observePendingPairingApproval,
+  PENDING_EXCHANGE_CHANGE_EVENT,
   requestCurrentStationAccess,
   requestDevicePairing,
   retirePendingExchangeAfterReview,
@@ -113,6 +121,7 @@ export {
   retryLocalSelfProvisionAfterRejection,
 } from './core/localSelfProvision';
 export type {
+  PairingCodeReading,
   PairingDeepLinkChannel,
   PairingDeepLinkParseResult,
 } from './core/pairingDeepLink';
@@ -122,7 +131,12 @@ export {
   PAIRING_LINK_REMEDY,
   pairingDeepLinkScheme,
   parsePairingDeepLink,
+  readPairingCode,
 } from './core/pairingDeepLink';
+export {
+  describeAccessRequestFailure,
+  stationAddressForDisplay,
+} from './core/pairingFailureCopy';
 export type {
   CompletePaired,
   CompletePendingPairingOptions,
@@ -207,6 +221,7 @@ export {
 } from './react/DevicePairingPanel';
 export { HttpsPreferenceHint } from './react/HttpsPreferenceHint';
 export type {
+  PairedDeviceSummary,
   PairingCompletionDeps,
   PairingCompletionTarget,
 } from './react/pairingCompletion';
@@ -220,6 +235,9 @@ export {
   describeDeviceGrant,
   elevatedLabels,
   keptScopeForApproval,
+  MatchNumber,
+  MatchNumberApprovalLocations,
+  MatchNumberField,
   RequestedScopeChecklist,
   requestedScopeTokens,
 } from './react/RequestedAccess';
@@ -228,7 +246,10 @@ export {
   type RequestAuthorityScopeOptions,
   requestAuthorityScopeFromCredentialEvidence,
 } from './react/request-authority';
-export type { UseConnectionCandidatesResult } from './react/useConnectionCandidates';
+export type {
+  UseConnectionCandidatesOptions,
+  UseConnectionCandidatesResult,
+} from './react/useConnectionCandidates';
 export { useConnectionCandidates } from './react/useConnectionCandidates';
 export type {
   ConnectionStatusResult,
@@ -242,4 +263,5 @@ export type {
   UseNetworkDiscoveryResult,
 } from './react/useNetworkDiscovery';
 export { useNetworkDiscovery } from './react/useNetworkDiscovery';
+export { usePairedDeviceCompletion } from './react/usePairedDeviceCompletion';
 export { usePendingPairingApproval } from './react/usePendingPairingApproval';

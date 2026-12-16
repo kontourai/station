@@ -1,3 +1,5 @@
+@import "./task-workspace/TaskOverview.css";
+
 .task-workspace {
   min-width: 0;
 }
@@ -84,13 +86,13 @@
 .task-workspace__experience-heading h3 {
   margin: 0;
   color: var(--text-primary);
-  font-size: 1rem;
+  font-size: var(--st-heading);
 }
 
 .task-workspace__experience-heading p {
   margin: 0.35rem 0 0;
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   line-height: 1.45;
 }
 
@@ -128,7 +130,7 @@
 }
 
 .task-workspace__experience-name {
-  font-size: 0.86rem;
+  font-size: var(--st-prose);
   font-weight: 650;
 }
 
@@ -167,7 +169,7 @@
   border-radius: 4px 8px 8px 4px;
   background: color-mix(in srgb, var(--accent-primary) 7%, var(--bg-secondary));
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
   line-height: 1.5;
 }
 
@@ -184,7 +186,7 @@
   margin: 0 0 0.4rem !important;
   color: var(--accent-primary) !important;
   font-family: var(--font-mono);
-  font-size: 0.68rem !important;
+  font-size: var(--st-label) !important;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -205,7 +207,7 @@
 .task-workspace__experience-boundary-note {
   margin: 0;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
   line-height: 1.5;
 }
 
@@ -237,13 +239,13 @@
 .task-workspace__section-title {
   margin: 0;
   color: var(--text-primary);
-  font-size: 0.95rem;
+  font-size: var(--st-heading);
 }
 
 .task-workspace__section-heading p {
   margin: 0.35rem 0 0;
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   line-height: 1.45;
 }
 
@@ -256,6 +258,11 @@
 
 .task-workspace__detail {
   min-width: 0;
+}
+
+/* A value that is prose (an automation's steps) takes the whole row. */
+.task-workspace__detail--wide {
+  grid-column: 1 / -1;
 }
 
 .task-workspace__detail dt,
@@ -271,7 +278,7 @@
   margin: 0.25rem 0 0;
   color: var(--text-primary);
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -311,7 +318,7 @@
   margin-top: 0.35rem;
   overflow-wrap: anywhere;
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
   line-height: 1.4;
 }
 
@@ -341,7 +348,7 @@
   margin-bottom: 0.15rem;
   padding: 0;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
 }
 
 .task-workspace__answer-reference {
@@ -419,7 +426,7 @@
 .task-workspace__answer-support-boundary {
   margin: 0;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
   line-height: 1.5;
 }
 
@@ -430,7 +437,7 @@
   border-radius: 8px;
   background: var(--bg-primary);
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
   line-height: 1.5;
 }
 
@@ -455,7 +462,7 @@
 .task-workspace__surface-answer-bucket h5 {
   margin: 0;
   color: var(--text-primary);
-  font-size: 0.82rem;
+  font-size: var(--st-body);
 }
 
 .task-workspace__answer-support-heading p,
@@ -464,7 +471,7 @@
 .task-workspace__answer-support-dialog-copy {
   margin: 0.25rem 0 0;
   color: var(--text-muted);
-  font-size: 0.76rem;
+  font-size: var(--st-meta);
   line-height: 1.5;
 }
 
@@ -517,7 +524,7 @@
   margin: 0.2rem 0 0;
   overflow-wrap: anywhere;
   color: var(--text-primary);
-  font-size: 0.76rem;
+  font-size: var(--st-meta);
   line-height: 1.4;
 }
 
@@ -596,7 +603,7 @@
 .task-workspace__surface-answer-details summary {
   cursor: pointer;
   color: var(--text-primary);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
   font-weight: 650;
 }
 
@@ -610,7 +617,7 @@
 .task-workspace__answer-support-dialog-error {
   margin: 0 0 0.75rem;
   color: var(--error-text);
-  font-size: 0.8rem;
+  font-size: var(--st-body);
   line-height: 1.45;
 }
 
@@ -719,8 +726,7 @@
 .task-outputs__feedback,
 .task-outputs__query-error,
 .task-outputs__download-only,
-.task-outputs__preview,
-.task-outputs__confirmation {
+.task-outputs__preview {
   margin: 0.85rem 0 0;
   padding: 0.8rem;
   border: 1px solid var(--border-primary);
@@ -728,13 +734,25 @@
   background: var(--bg-primary);
 }
 
+/* The delete confirmation is a portaled alert dialog, so it is an overlay: the
+   shared overlay surface, line, radius and shadow. Its geometry stays the
+   card's. It has no danger border of its own any more: the destructive
+   action is the confirming button. */
+.task-outputs__confirmation {
+  margin: 0.85rem 0 0;
+  padding: 0.8rem;
+  border: 1px solid var(--st-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
+  box-shadow: var(--st-elev-2);
+}
+
 .task-outputs__feedback--success {
   border-color: var(--success-border);
 }
 
 .task-outputs__feedback--error,
-.task-outputs__query-error,
-.task-outputs__confirmation {
+.task-outputs__query-error {
   /* `--error-border`, not a `--danger` that no theme root defines: the
      literal fallback was the only value this ever rendered, so the border was
      unthemed in both palettes and unmeasured for contrast (station#3050). */
@@ -813,7 +831,7 @@
   overflow-wrap: anywhere;
   color: var(--text-primary);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: var(--st-meta);
   line-height: 1.5;
 }
 
@@ -821,7 +839,7 @@
   display: grid;
   gap: 0.35rem;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: var(--st-meta);
 }
 
 .task-outputs__confirmation input {
@@ -836,6 +854,24 @@
   .task-room-running__actions .button,
   .task-room-expand {
     min-height: calc(var(--k-space-6) + var(--k-space-3));
+  }
+
+  .page-frame--workspace .page__header:has(.task-room-title) {
+    gap: var(--k-space-1);
+  }
+  .page__actions:has(.task-room-status) {
+    width: 100%;
+  }
+  .page__actions .task-room-avatars {
+    margin-inline: 0 auto;
+  }
+  .task-room-tabs.page__tabs {
+    gap: 0;
+  }
+  .task-room-tabs .button.page__tab {
+    flex-grow: 1;
+    justify-content: center;
+    padding-inline: clamp(2px, 5vw - 14px, var(--k-space-1));
   }
 
   .task-room-composer .task-room-brief-long {
@@ -1286,12 +1322,15 @@
   color: var(--k-text);
   background: var(--k-panel);
 }
+.page__actions:has(.task-room-status) {
+  align-self: center;
+}
 .task-room-title > span > button {
   color: inherit;
   background: transparent;
   border: 0;
   font: inherit;
-  font-weight: 600;
+  font-weight: var(--st-w-strong);
   text-align: start;
   cursor: text;
   overflow-wrap: anywhere;
@@ -1328,7 +1367,8 @@
   display: flex;
   flex-shrink: 0;
   gap: var(--k-space-1);
-  padding: 0 var(--k-space-3);
+  /* Include the focus ring at both ends of the scrollable strip. */
+  padding: 0 var(--k-space-1);
   border-bottom: 1px solid var(--k-line);
 }
 .task-room-tabs .button {
@@ -1341,6 +1381,49 @@
   min-height: 44px;
   min-width: 44px;
   font-size: var(--k-text-sm);
+}
+/* Give the first message the same focus as a new chat. The real room
+   composer stays mounted when the first row arrives or history reloads. */
+.project-task-room-conversation .task-room-messages:has(.task-room-welcome) {
+  flex: 0 1 auto;
+  margin-block-start: auto;
+}
+.task-room-messages:has(.task-room-welcome) ~ .task-room-composer {
+  width: min(100%, 48rem);
+  margin-inline: auto;
+  margin-block-end: auto;
+}
+.task-room-messages:has(.task-room-welcome)
+  ~ .task-room-composer
+  .room-composer__frame {
+  background: var(--k-panel-raised);
+  border-radius: var(--k-radius-md);
+}
+.task-room-messages:has(.task-room-welcome)
+  ~ .task-room-composer
+  textarea.room-composer__field {
+  min-height: clamp(44px, 24dvh - 108px, calc(var(--k-space-6) * 3));
+}
+.task-room-welcome.empty--prominent {
+  padding-block: clamp(0px, 5dvh - 32px, var(--k-space-2));
+  gap: clamp(var(--k-space-1), 5dvh - 24px, var(--k-space-3));
+}
+.task-room-welcome.empty--prominent > .empty__label {
+  font-size: var(--k-text-xl);
+  text-wrap: balance;
+}
+.task-room-welcome.empty--prominent > .empty__icon {
+  width: clamp(0px, 25dvh - 156px, calc(var(--k-space-6) + var(--k-space-3)));
+  aspect-ratio: 1;
+  height: auto;
+  overflow: hidden;
+  font-size: var(--k-text-xl);
+  background: var(--k-panel-raised);
+  color: var(--st-accent);
+}
+.task-room-welcome.empty--prominent > .empty__description {
+  max-width: 36ch;
+  text-wrap: balance;
 }
 .task-room-tabs [aria-selected="true"] {
   color: var(--k-text);
@@ -1369,30 +1452,6 @@
   border-left: 1px solid var(--k-line);
   padding: var(--k-space-5) var(--k-space-4);
   overflow-y: auto;
-}
-.task-room-rail-content {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-5);
-  font-size: var(--k-text-sm);
-  overflow-wrap: anywhere;
-}
-.task-room-rail-content > section > h3 {
-  font-size: var(--k-text-sm);
-  color: var(--k-text-faint);
-  text-transform: uppercase;
-  letter-spacing: var(--k-tracking-wide);
-  margin: 0 0 var(--k-space-2);
-}
-.task-room-rail-content p {
-  margin: 0;
-  line-height: var(--k-leading-normal);
-}
-.task-room-rail-content footer {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--k-space-2);
-  color: var(--k-text-faint);
 }
 .task-room-checklist,
 .task-room-here ul,
@@ -1474,13 +1533,6 @@
   display: flex;
   gap: var(--k-space-2);
   flex-wrap: wrap;
-}
-.task-room-agent-badge {
-  font-size: var(--k-text-sm);
-  color: var(--k-text-muted);
-  border: 1px solid var(--k-line);
-  padding: 0 var(--k-space-1);
-  border-radius: var(--k-radius-control);
 }
 .task-room-system {
   text-align: center;
@@ -1591,8 +1643,8 @@
   vertical-align: middle;
 }
 .task-room-status-pill {
-  min-height: calc(var(--k-space-6) + var(--k-space-3));
-  border-radius: var(--k-radius-md);
+  min-height: max(var(--touch-target-min, 0px), var(--k-space-6));
+  border-radius: var(--k-radius-control);
   font-size: var(--k-text-sm);
 }
 
@@ -1624,60 +1676,9 @@
 .task-room-panel .task-room-editor > aside:has(p:only-child) {
   display: none;
 }
-.task-room-results > ul {
-  list-style: none;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-3);
-}
-.task-room-results > ul > li {
-  padding: var(--k-space-4);
-  border-bottom: 1px solid var(--k-line);
-  display: flex;
-  align-items: start;
-  gap: var(--k-space-3);
-  flex-wrap: wrap;
-  overflow-wrap: anywhere;
-}
-.task-room-results .task-outputs__summary {
-  min-width: 0;
-}
-.task-room-result-kind {
-  color: var(--k-text-faint);
-  font-size: var(--k-text-sm);
-  min-width: calc(var(--k-space-6) * 2);
-}
 .task-workspace :is(button, select, input, textarea):focus-visible {
   outline: 2px solid var(--k-focus);
   outline-offset: 2px;
-}
-.task-room-share {
-  position: relative;
-  font-size: var(--k-text-sm);
-}
-.task-room-share > summary {
-  cursor: pointer;
-  list-style: none;
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 var(--k-space-3);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-sm);
-}
-.task-room-share > div {
-  position: absolute;
-  right: 0;
-  top: 100%;
-  z-index: var(--k-z-popover);
-  width: 300px;
-  max-width: calc(100vw - var(--k-space-5));
-  padding: var(--k-space-4);
-  background: var(--k-panel-raised);
-  border: 1px solid var(--k-line-strong);
-  border-radius: var(--k-radius-overlay);
-  box-shadow: var(--k-elevation-overlay);
 }
 .task-room-count {
   margin-left: var(--k-space-2);
@@ -1777,11 +1778,6 @@
   overflow-x: auto;
 }
 
-.task-room-rail-content :is(h1, h2, h3, h4, h5, h6) {
-  font-size: inherit;
-  font-weight: 600;
-  margin: 0;
-}
 .task-workspace__body
   :is(h2, h3, h4):not(.task-workspace__answer-content *, .task-room-history *) {
   font: 600 var(--k-text-sm) / var(--k-leading-normal) var(--k-font-ui);
@@ -1864,9 +1860,6 @@
   min-width: var(--touch-target-min, auto);
   min-height: var(--touch-target-min, var(--k-space-6));
 }
-.task-room-status .button {
-  border-radius: var(--k-radius-md);
-}
 .task-workspace__answer-content :is(p, ul, ol) {
   margin-block: var(--k-space-3);
 }
@@ -1930,45 +1923,6 @@
   .account-entry__shared-history
   .task-room-guest-message--grouped {
   padding-block: var(--k-space-1);
-}
-
-.task-overview {
-  display: grid;
-  gap: var(--k-space-6);
-  align-content: start;
-}
-.task-overview[hidden] {
-  display: none;
-}
-.task-overview .task-room-rail-content {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: var(--k-space-5);
-}
-.task-relationships {
-  padding: var(--k-space-5);
-}
-.task-relationships ul {
-  list-style: none;
-  padding: 0;
-}
-.task-relationships li,
-.task-relationships form {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--k-space-3);
-  padding-block: var(--k-space-2);
-}
-.task-relationships input,
-.task-relationships select {
-  box-sizing: border-box;
-  min-height: calc(var(--k-space-6) + var(--k-space-3));
-  color: var(--k-text);
-  background: var(--k-panel);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-sm);
-  padding: var(--k-space-2);
 }
 
 /* Task room on the shared room list (#4790). */
@@ -2071,4 +2025,12 @@
 /* Controls under a collapsed answer's fold are not targets until Show more. */
 .task-room-answer--clamped .code-block-actions .button {
   visibility: hidden;
+}
+.task-workspace__remote-delegations dd,
+.task-workspace__remote-delegations blockquote {
+  overflow-wrap: anywhere;
+}
+
+.task-workspace__remote-delegations blockquote {
+  white-space: pre-wrap;
 }

@@ -138,6 +138,26 @@
 
     "src-ui/src/workspace-panes/PaneOverflowMenu.tsx",
 
+    "src-ui/src/hooks/useChatInput.ts",
+
+    "src-ui/src/hooks/useComposerAttachments.ts",
+
+    "src-ui/src/contexts/chat-drafts-store.ts",
+
+    "src-ui/src/lib/conversation-file-intake.ts",
+
+    "src-ui/src/workspace-panes/browser-pane/useBrowserArtifactIntake.ts",
+
+    "src-ui/src/workspace-panes/browser-pane/BrowserSessionList.tsx",
+
+    "src-ui/src/views/settings/BrowserLocalTargetsPanel.tsx",
+
+    "src-ui/src/views/settings/BrowserDevicesSection.tsx",
+
+    "src-ui/src/views/SettingsView.tsx",
+
+    "src-ui/src/views/settings/settings-pages.ts",
+
     "src-ui/src/components/browser-activity/InlineBrowserActivity.tsx",
 
     "src-ui/src/components/chat/BrowserActivityRun.tsx",
@@ -156,7 +176,23 @@
 
     "tests/inline-browser-activity.spec.ts",
 
-    "src-ui/src/components/chat/BrowserTurnActivity.tsx"
+    "src-ui/src/components/chat/BrowserTurnActivity.tsx",
+
+    "src-ui/src/float-over-chat/EndSession.tsx",
+
+    "src-ui/src/workspace-panes/browser-pane/BrowserAnnotation.tsx",
+
+    "src-ui/src/workspace-panes/browser-pane/BrowserAnnotationFlow.tsx",
+
+    "src-ui/src/workspace-panes/browser-pane/__tests__/BrowserAnnotationFlow.test.tsx",
+
+    "src-ui/src/__tests__/useChatInput.browserIntake.test.tsx",
+
+    "src-ui/src/workspace-panes/browser-pane/NativeProjectBrowser.tsx",
+
+    "src-desktop/src/project_browser.rs",
+
+    "src-desktop/plugins/project-browser/ios/Sources/ProjectBrowser.swift"
   ],
 
   "checks": [

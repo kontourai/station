@@ -36,7 +36,12 @@ test('every credential type crosses every MCP family through runtime admission a
     source: 'pairing-code',
     requesterPosition: 'unproven',
   });
-  pairing.confirmRequest(pending.requestId, { kind: 'presented-credential' });
+  pairing.confirmRequest(
+    pending.requestId,
+    { kind: 'presented-credential' },
+    undefined,
+    { matchNumber: pending.matchNumber, mayDeny: true },
+  );
   const device = pairing.exchange({
     offerId: offer.offerId,
     proof: offer.challenge,

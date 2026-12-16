@@ -31,37 +31,45 @@ export interface SavedTerminalQuote {
 }
 
 /** What a draft can quote: part of an answer, or terminal output. */
-export type DraftQuote = SavedAnswerQuote | SavedTerminalQuote;
-
-export function isTerminalQuote(
-  quote: DraftQuote,
-): quote is SavedTerminalQuote {
-  return 'kind' in quote && quote.kind === 'terminal';
+export interface SavedPatchCommentQuote {
+  version: 1;
+  kind: 'patch-comment';
+  origin: string;
+  label: string;
+  excerpt: string;
 }
+
+export type DraftQuote =
+  | SavedAnswerQuote
+  | SavedTerminalQuote
+  | SavedPatchCommentQuote;
 
 export function parseDraftQuote(value: unknown): DraftQuote | null {
   if (
     value &&
     typeof value === 'object' &&
-    (value as { kind?: unknown }).kind === 'terminal'
+    'kind' in value &&
+    (value.kind === 'terminal' || value.kind === 'patch-comment')
   ) {
     const row = value as Record<string, unknown>;
-    const cwd = row.cwd;
-    return row.version === 1 &&
-      typeof row.origin === 'string' &&
-      row.origin.length <= 2048 &&
-      (cwd === undefined ||
-        (typeof cwd === 'string' && cwd.length > 0 && cwd.length <= 4096)) &&
-      typeof row.excerpt === 'string' &&
-      row.excerpt.trim() &&
-      row.excerpt.length <= MAX_TERMINAL_QUOTE_CHARS
-      ? {
-          version: 1,
-          kind: 'terminal',
-          origin: row.origin,
-          ...(typeof cwd === 'string' ? { cwd } : {}),
-          excerpt: row.excerpt,
-        }
+    if (
+      row.version !== 1 ||
+      typeof row.origin !== 'string' ||
+      row.origin.length > 2048 ||
+      typeof row.excerpt !== 'string' ||
+      !row.excerpt.trim() ||
+      row.excerpt.length > MAX_TERMINAL_QUOTE_CHARS
+    )
+      return null;
+    const { origin, excerpt, cwd, label } = row;
+    const literal = { version: 1 as const, origin, excerpt };
+    if (value.kind === 'patch-comment')
+      return typeof label === 'string' && label.length <= 4096
+        ? { ...literal, kind: value.kind, label }
+        : null;
+    if (cwd === undefined) return { ...literal, kind: value.kind };
+    return typeof cwd === 'string' && cwd && cwd.length <= 4096
+      ? { ...literal, kind: value.kind, cwd }
       : null;
   }
   return parseSavedAnswerQuote(value);
@@ -164,7 +172,8 @@ export function composeQuotedReply(
   return [
     text,
     ...quotes.map((quote) => {
-      if (isTerminalQuote(quote)) {
+      if ('kind' in quote) {
+        if (quote.kind === 'patch-comment') return quote.excerpt;
         const fence = literalFence(quote.excerpt);
         return [
           quote.cwd

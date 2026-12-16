@@ -14,6 +14,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { type PaneMenuItem, PaneOverflowMenu } from '../PaneOverflowMenu';
 
@@ -92,6 +93,24 @@ describe('PaneOverflowMenu', () => {
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Screenshot' }));
     expect(onScreenshot).toHaveBeenCalledOnce();
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  test('the pane trigger opens the keyboard menu and gets focus back on dismissal', async () => {
+    const user = userEvent.setup();
+    mount(false);
+    const trigger = screen.getByRole('button', { name: 'More actions' });
+    trigger.focus();
+    await user.keyboard('{Enter}{ArrowDown}');
+    expect(document.activeElement).toBe(
+      screen.getByRole('menuitem', { name: 'Console: 2 new' }),
+    );
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    await user.keyboard('{Enter}');
+    await user.click(screen.getByRole('button', { name: 'Close menu' }));
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
   });
 
   test.each([

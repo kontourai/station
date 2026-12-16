@@ -1,8 +1,4 @@
 import { ATTACHMENT_STAGING_MAX_CONCURRENT_UPLOADS } from '@kontourai/station-contracts/attachment-staging';
-import {
-  CHAT_ATTACHMENT_MAX_COUNT,
-  CHAT_ATTACHMENT_MAX_TOTAL_BYTES,
-} from '@kontourai/station-contracts/chat-attachment';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComposerAttachmentStageUpdate } from '../lib/attachment-staging-queue';
@@ -11,6 +7,7 @@ import type {
   FileIntakeResult,
 } from '../lib/conversation-file-intake';
 import type { ComposerAttachmentStageSnapshot, FileAttachment } from '../types';
+import type { RefusedAttachment } from '../utils/chatAttachments';
 import { describeStationFailure } from '../utils/stationFailure';
 
 interface ComposerAttachmentCapabilities {
@@ -90,14 +87,15 @@ function applyUpdate(
   });
 }
 
+const NO_REFUSALS: RefusedAttachment[] = [];
+
 const STAGE_EXPIRED_MESSAGE =
   'Attachment stage expired. Retry or choose the file again.';
 
 function unavailable(
   stage: ComposerAttachmentStageSnapshot,
   hasBytes: boolean,
-  message: string,
-  expired = false,
+  reason: 'expired' | 'pending' | 'missing',
 ): ComposerAttachmentStageSnapshot {
   const { reference: _reference, delivery: _delivery, ...rest } = stage;
   return {
@@ -105,8 +103,13 @@ function unavailable(
     state: hasBytes ? 'retryable' : 'failed',
     progress: 0,
     needsFile: !hasBytes,
-    error: message,
-    ...(expired ? { expired: true } : {}),
+    error:
+      reason === 'expired'
+        ? STAGE_EXPIRED_MESSAGE
+        : reason === 'pending'
+          ? 'Attachment upload did not finish. Retry or choose the file again.'
+          : 'Choose this file again to retry.',
+    ...(reason === 'expired' ? { expired: true } : {}),
   };
 }
 
@@ -125,7 +128,7 @@ export function useComposerAttachments(options: {
   getCurrentStages?: () => ComposerAttachmentStageSnapshot[];
   stages: ComposerAttachmentStageSnapshot[];
   capabilities: ComposerAttachmentCapabilities;
-  onAddAttachments: (attachments: FileAttachment[]) => void;
+  onAddAttachments: (attachments: FileAttachment[], draftText?: string) => void;
   onReplaceAttachment?: (attachment: FileAttachment) => void;
   onStagesChange: (stages: ComposerAttachmentStageSnapshot[]) => void;
 }) {
@@ -141,6 +144,32 @@ export function useComposerAttachments(options: {
     message: string | null;
   }>({ key: ownerKey, message: null });
   const error = errorState.key === ownerKey ? errorState.message : null;
+  const [refusalBatch, setRefusalBatch] = useState<{
+    key: string;
+    files: RefusedAttachment[];
+  }>();
+  const refusedAttachments =
+    refusalBatch?.key === ownerKey ? refusalBatch.files : NO_REFUSALS;
+  const dismissRefusedAttachment = useCallback(
+    (id: string) => {
+      const file = refusedAttachments.find((entry) => entry.id === id);
+      if (!file || currentOwner.current !== ownerKey) return;
+      setRefusalBatch((batch) =>
+        batch?.key === ownerKey
+          ? {
+              key: ownerKey,
+              files: batch.files.filter((entry) => entry.id !== id),
+            }
+          : batch,
+      );
+      setErrorState((state) =>
+        state.key === ownerKey && state.message === file.reason
+          ? { key: ownerKey, message: null }
+          : state,
+      );
+    },
+    [ownerKey, refusedAttachments],
+  );
   const setError = useCallback(
     (message: string | null) => {
       if (currentOwner.current === ownerKey)
@@ -367,64 +396,35 @@ export function useComposerAttachments(options: {
       const epoch = owned.generation.current;
       const scope = operation?.requestScope ?? options.requestScope;
       const current = () =>
+        currentOwner.current === ownerKey &&
         owned.generation.current === epoch &&
         !operation?.signal.aborted &&
         operation?.isCurrent?.() !== false &&
+        operation?.stagingScope?.isCurrent?.() !== false &&
         scope?.isCurrent?.() !== false;
       if (!current())
         return {
           added: 0,
           errors: ['Station access changed before file intake.'],
         };
-      const { readChatAttachmentFiles } = await import(
-        '../utils/chatAttachments'
-      );
-      const result = await readChatAttachmentFiles(
+      const { selectComposerFiles } = await import('./composer-file-selection');
+      return selectComposerFiles(
         files,
-        options.getCurrentAttachments?.() ?? options.attachments,
-        options.capabilities,
+        options,
+        operation,
+        current,
+        (refused) =>
+          setRefusalBatch(
+            refused.length ? { key: ownerKey, files: refused } : undefined,
+          ),
+        setError,
+        (attachments) => {
+          replaceStages([...currentStages(), ...attachments.map(snapshotFor)]);
+          enqueue(attachments, operation?.stagingScope ?? scope);
+        },
       );
-      if (!current())
-        return {
-          added: 0,
-          errors: ['The target changed before file intake completed.'],
-        };
-      if (
-        operation?.allOrNothing &&
-        (result.errors.length || result.attachments.length !== files.length)
-      ) {
-        const errors = result.errors.length
-          ? result.errors
-          : ['The files could not all be attached.'];
-        setError(errors[0]!);
-        return { added: 0, errors };
-      }
-      const existing = options.getCurrentAttachments?.() ?? options.attachments;
-      if (
-        existing.length + result.attachments.length >
-          CHAT_ATTACHMENT_MAX_COUNT ||
-        [...existing, ...result.attachments].reduce(
-          (sum, file) => sum + file.size,
-          0,
-        ) > CHAT_ATTACHMENT_MAX_TOTAL_BYTES
-      ) {
-        const message =
-          'The destination attachments changed while reading these files. Check its current files and try again.';
-        setError(message);
-        return { added: 0, errors: [message] };
-      }
-      if (result.attachments.length) {
-        replaceStages([
-          ...currentStages(),
-          ...result.attachments.map(snapshotFor),
-        ]);
-        options.onAddAttachments(result.attachments);
-        enqueue(result.attachments, scope);
-      }
-      setError(result.errors[0] ?? null);
-      return { added: result.attachments.length, errors: result.errors };
     },
-    [enqueue, options, replaceStages, owned, setError, currentStages],
+    [enqueue, options, ownerKey, replaceStages, owned, setError, currentStages],
   );
   const selectFiles = useCallback(
     async (files: File[]) => {
@@ -437,14 +437,8 @@ export function useComposerAttachments(options: {
     async (clientAttachmentId: string, files: File[]) => {
       const epoch = owned.generation.current;
       if (options.requestScope?.isCurrent?.() === false) return;
-      const { readChatAttachmentFiles } = await import(
-        '../utils/chatAttachments'
-      );
-      const result = await readChatAttachmentFiles(
-        files,
-        [],
-        options.capabilities,
-      );
+      const { readReplacement } = await import('./composer-file-selection');
+      const result = await readReplacement(files, options);
       if (
         owned.generation.current !== epoch ||
         options.requestScope?.isCurrent?.() === false
@@ -486,7 +480,7 @@ export function useComposerAttachments(options: {
         replaceStages(
           currentStages().map((stage) =>
             stage.clientAttachmentId === clientAttachmentId
-              ? unavailable(stage, false, 'Choose this file again to retry.')
+              ? unavailable(stage, false, 'missing')
               : stage,
           ),
         );
@@ -571,73 +565,25 @@ export function useComposerAttachments(options: {
     if (stageIds.length === 0) return;
     for (const stageId of stageIds)
       owned.reconciledStageIds.current.add(stageId);
-    void import('@kontourai/station-sdk/client')
-      .then(({ reconcileAttachmentStages }) =>
-        reconcileAttachmentStages(options.apiBase, stageIds, {
-          requestScope: options.requestScope,
-        }),
+    void import('./reconcile-composer-attachments')
+      .then(({ reconcileComposerAttachments }) =>
+        reconcileComposerAttachments(
+          options.apiBase,
+          stageIds,
+          options.requestScope,
+          {
+            currentStages,
+            replaceStages,
+            update,
+            unavailable: (stage, reason) =>
+              unavailable(
+                stage,
+                owned.filesById.current.has(stage.clientAttachmentId),
+                reason,
+              ),
+          },
+        ),
       )
-      .then((statuses) => {
-        for (const status of statuses) {
-          const current = currentStages().find(
-            (stage) => stage.stageId === status.stageId,
-          );
-          if (!current) continue;
-          if (status.state === 'complete') {
-            update({
-              clientAttachmentId: current.clientAttachmentId,
-              state: 'complete',
-              progress: 1,
-              stageId: status.stageId,
-              reference: status.reference,
-              delivery: 'staged',
-            });
-          } else if (status.state === 'accepted') {
-            // The exact bound turn was accepted and the server released its
-            // bytes. This is not an expired upload the user may re-stage: a
-            // retry here could create a second turn after an uncertain reply.
-            replaceStages(
-              currentStages().map((stage) => {
-                if (stage.clientAttachmentId !== current.clientAttachmentId)
-                  return stage;
-                const { reference: _reference, error: _error, ...rest } = stage;
-                return {
-                  ...rest,
-                  state: 'accepted' as const,
-                  progress: 1,
-                  delivery: 'staged' as const,
-                  needsFile: false,
-                };
-              }),
-            );
-          } else if (status.state === 'pending') {
-            replaceStages(
-              currentStages().map((stage) =>
-                stage.clientAttachmentId === current.clientAttachmentId
-                  ? unavailable(
-                      stage,
-                      owned.filesById.current.has(stage.clientAttachmentId),
-                      'Attachment upload did not finish. Retry or choose the file again.',
-                    )
-                  : stage,
-              ),
-            );
-          } else {
-            replaceStages(
-              currentStages().map((stage) =>
-                stage.clientAttachmentId === current.clientAttachmentId
-                  ? unavailable(
-                      stage,
-                      owned.filesById.current.has(stage.clientAttachmentId),
-                      STAGE_EXPIRED_MESSAGE,
-                      true,
-                    )
-                  : stage,
-              ),
-            );
-          }
-        }
-      })
       .catch(() => undefined);
   }, [
     options.apiBase,
@@ -671,8 +617,7 @@ export function useComposerAttachments(options: {
               ? unavailable(
                   stage,
                   owned.filesById.current.has(stage.clientAttachmentId),
-                  STAGE_EXPIRED_MESSAGE,
-                  true,
+                  'expired',
                 )
               : stage,
           ),
@@ -728,6 +673,8 @@ export function useComposerAttachments(options: {
 
   return {
     error,
+    refusedAttachments,
+    dismissRefusedAttachment,
     selectFiles,
     selectFilesWithResult,
     stageFiles,

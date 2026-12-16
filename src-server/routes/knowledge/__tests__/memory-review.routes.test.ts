@@ -1,3 +1,5 @@
+import { unlink, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import {
   INJECTED_MEMORY_CLOSE,
   INJECTED_MEMORY_OPEN,
@@ -50,6 +52,7 @@ async function setup() {
     manager,
     home,
     now: () => new Date(state.clock),
+    workspaceForProject: (slug) => (slug === 'widget' ? home : undefined),
   });
   const guard = vi.fn(
     async (
@@ -119,8 +122,129 @@ async function setup() {
     app.request(path, { method: 'POST', headers, body: JSON.stringify(body) });
   const json = async <T = any>(response: Response): Promise<T> =>
     ((await response.json()) as { data: T }).data;
-  return { app, manager, store, root, state, guard, seed, get, post, as, json };
+  return {
+    app,
+    home,
+    manager,
+    store,
+    root,
+    review,
+    state,
+    guard,
+    seed,
+    get,
+    post,
+    as,
+    json,
+  };
 }
+
+test('recall and brief flag modified and missing anchored files until the owner confirms again', async () => {
+  const h = await setup();
+  const memory = postgres();
+  await h.seed(memory);
+  const file = join(h.home, 'widget.conf');
+  const url = `/memory/queue/${itemOf(memory.id)}/decision`;
+  const decide = (requestKey: string) =>
+    h.post(url, {
+      outcome: 'accept',
+      requestKey,
+      fileAnchors: { projectSlug: 'widget', paths: ['widget.conf'] },
+    });
+  await writeFile(file, 'database=postgres\n');
+  expect((await decide('initial')).status).toBe(201);
+
+  await writeFile(file, 'database=sqlite\n');
+  const recall = async () =>
+    (await h.json(await h.get('/memory/recall?q=postgres'))).entries[0];
+  const brief = async () => (await h.json(await h.get('/memory/brief'))).text;
+  expect((await recall()).fileWarnings).toEqual([
+    expect.stringContaining('widget.conf changed since confirmation'),
+  ]);
+  expect(await brief()).toContain('widget.conf changed since confirmation');
+
+  expect((await decide('initial')).status).toBe(201);
+  expect(await brief()).toContain('changed since confirmation');
+  expect((await decide('reconfirmed')).status).toBe(201);
+  expect((await recall()).fileWarnings).toBeUndefined();
+  const worktree = makeTempDir('station-memory-worktree-');
+  await writeFile(join(worktree, 'widget.conf'), 'database=postgres\n');
+  const worktreeBrief = await h.review.brief(owner, h.root, () => {}, {
+    workspace: { projectSlug: 'widget', cwd: worktree },
+  });
+  expect(worktreeBrief.text).toContain(
+    'widget.conf changed since confirmation',
+  );
+  await unlink(file);
+  expect(await brief()).toContain('widget.conf is missing');
+});
+
+test.each(['missing', 'oversized', 'no-workspace'] as const)(
+  'an automatic %s file anchor does not block confirmation',
+  async (condition) => {
+    const h = await setup();
+    const sourceRef = 'workspace:settings.conf';
+    const memory = claim({
+      subject: 'Widget service',
+      property: 'database',
+      value: 'Postgres',
+      excerpt: 'Use Postgres for Widget.',
+      sourceRef,
+      qualifiers: {
+        projectSlug: condition === 'no-workspace' ? 'unknown' : 'widget',
+      },
+    });
+    await h.seed(memory);
+    if (condition === 'oversized')
+      await writeFile(
+        join(h.home, 'settings.conf'),
+        Buffer.alloc(256 * 1024 + 1),
+      );
+    const decision = await h.post(
+      `/memory/queue/${itemOf(memory.id)}/decision`,
+      { outcome: 'accept' },
+    );
+    expect(decision.status, await decision.clone().text()).toBe(201);
+    const brief = await h.review.brief(owner, h.root, () => {});
+    expect(brief.text).toContain('Postgres');
+    expect(brief.text).toContain(
+      condition === 'missing'
+        ? 'settings.conf is missing'
+        : 'settings.conf could not be checked',
+    );
+  },
+);
+
+test('pitfall matching requires a human confirmation, the same Project and the exact command', async () => {
+  const h = await setup();
+  const note = claim({
+    subject: 'Widget service',
+    property: 'test invocation',
+    claimType: 'pitfall',
+    qualifiers: { projectSlug: 'widget' },
+    value: 'Use the focused suite instead of `npm test` in this Project.',
+    excerpt: 'Use the focused suite instead of npm test in this Project.',
+  });
+  await h.seed(note);
+  const action = { toolName: 'bash', command: 'npm test' };
+  const hints = (projectSlug: string, command = action.command) =>
+    h.review.matchingPitfallIds(owner, h.root, () => {}, projectSlug, {
+      ...action,
+      command,
+    });
+
+  expect(await hints('widget')).toEqual([]);
+  expect(
+    (
+      await h.post(`/memory/queue/${itemOf(note.id)}/decision`, {
+        outcome: 'accept',
+      })
+    ).status,
+  ).toBe(201);
+  expect(await hints('other')).toEqual([]);
+  expect(await hints('widget', 'npm test -- --watch')).toEqual([]);
+  expect(await hints('widget')).toEqual([note.id]);
+});
 
 const postgres = () =>
   claim({

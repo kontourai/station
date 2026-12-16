@@ -1,0 +1,16 @@
+.invitation-access {
+  display: grid;
+  gap: var(--k-space-2);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.invitation-access span {
+  display: flex;
+  gap: var(--k-space-2);
+}
+
+.invitation-access svg {
+  flex: none;
+  margin-block-start: var(--k-space-1);
+}

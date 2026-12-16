@@ -17,6 +17,34 @@ fresh preview of the affected paths. Review it, then
 choose **Restore workspace**. Cancel closes the preview without changing files.
 The preview lists at most 200 paths and tells you when more are omitted.
 
+With **Parallel worktree changes** enabled in **Settings → Advanced → Feature previews**,
+expand a turn’s changed-file list and choose **Diff** to compare its two checkpoints.
+With **Chat workspace** also enabled, choose **Open turn patch** to open
+the patch in Changes. Use the line’s comment marker to open its thread.
+**Comment and attach** adds feedback to the next message. Remove it in
+the composer to send the message without that comment. A comment can show
+**Sent** even when the chat has switched Agents since the reviewed turn.
+
+To follow one file with **Chat workspace** on, open **More → Work** in Chats
+or **More → Jump to a turn… → Files**. Expand a path for the requests and
+replies in order. Work marks the last observed change as added (A), modified
+(M), renamed (R) or deleted (D). Station reads
+one checkpoint list per execution session in the loaded turns. A missing
+checkpoint leaves a gap. A file can change between checkpoints for reasons
+outside the chat.
+
+With **Parallel worktree changes** also on, choose **View patch** for the
+whole turn. **Mark reviewed** remembers this patch revision on this device
+for this person, Station and chat. A different revision shows **Changed since
+review**. **Undo review** clears the mark. Neither action approves work,
+changes a file or sends a message. Turning off **Chat workspace** hides these
+views and leaves saved marks in place.
+
+**Undo turn changes…** previews restoring the turn’s baseline. Station offers
+that preview when the files still match the turn’s settled checkpoint. It
+checks again when you confirm and keeps the replaced tree under a recovery
+reference recorded in the restore audit.
+
 Station refuses the restore if another turn is starting or active in the same
 Git working tree, if its files changed after the preview, if your Station or
 session authority changed, or if the short-lived preview expired. Create a new

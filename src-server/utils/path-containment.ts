@@ -63,15 +63,51 @@ export function assertExistingPathInside(
 export function canonicalPathThroughExistingAncestor(
   candidate: string,
 ): string {
+  const search = existingAncestorSearch(candidate);
+  let step = search.next();
+  while (!step.done) step = search.next(lstatExists(step.value));
+  const { existing, missing } = step.value;
+  return join(realpathSync.native(existing), ...missing);
+}
+
+export async function canonicalPathThroughExistingAncestorAsync(
+  candidate: string,
+  probes: {
+    lstat(path: string): Promise<unknown>;
+    realpath(path: string): Promise<string>;
+  },
+  signal: AbortSignal,
+): Promise<string> {
+  const search = existingAncestorSearch(candidate);
+  let step = search.next();
+  while (!step.done) {
+    signal.throwIfAborted();
+    const exists = await probes.lstat(step.value).then(
+      () => true,
+      (error: unknown) => {
+        if (isMissingPathError(error)) return false;
+        throw error;
+      },
+    );
+    step = search.next(exists);
+  }
+  signal.throwIfAborted();
+  const { existing, missing } = step.value;
+  return join(await probes.realpath(existing), ...missing);
+}
+
+function* existingAncestorSearch(
+  candidate: string,
+): Generator<string, { existing: string; missing: string[] }, boolean> {
   let existing = expandTilde(candidate);
   const missing: string[] = [];
-  while (!lstatExists(existing)) {
+  while (!(yield existing)) {
     const parent = dirname(existing);
     if (parent === existing) throw new Error('no existing ancestor');
     missing.unshift(basename(existing));
     existing = parent;
   }
-  return join(realpathSync.native(existing), ...missing);
+  return { existing, missing };
 }
 
 function isAbsent(path: string): boolean {
@@ -87,10 +123,14 @@ function lstatExists(path: string): boolean {
     lstatSync(path);
     return true;
   } catch (error) {
-    const code = errorCode(error);
-    if (code === 'ENOENT' || code === 'ENOTDIR') return false;
+    if (isMissingPathError(error)) return false;
     throw error;
   }
+}
+
+export function isMissingPathError(error: unknown): boolean {
+  const code = errorCode(error);
+  return code === 'ENOENT' || code === 'ENOTDIR';
 }
 
 function errorCode(error: unknown): string {

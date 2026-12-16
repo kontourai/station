@@ -1,0 +1,9 @@
+{
+  "revision": "cfd6bd29402e6f58b8862b8b118082e2cf8b5071",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Reviewed the Work map API after merging the session listing changes. The event store reads metadata for named non-ephemeral sessions and checks turn identity. The runtime checks session and conversation access before returning a source. Snapshot, edit and revision semantics remain unchanged.","inputs":["docs/reference/api.md","src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/user/html-replies.md","note":"Checked the merged draft target against Add page to draft. A current editable host chat with draft references enabled can still append to a draft. Replay and read-only sessions have no draft target, and paired chats do not receive draft references. Loading conversation stats on demand leaves these checks in place.","inputs":["docs/user/html-replies.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

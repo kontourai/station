@@ -112,6 +112,34 @@ function build(
     ...extra,
   });
 }
+test('puts missing programs and adopted signed-out engines under Not set up', () => {
+  const muse = connection({
+    id: 'muse',
+    name: 'Muse Code',
+    status: 'missing_prerequisites',
+    prerequisites: [prerequisite('muse-cli', 'missing')],
+  });
+  const codex = connection({
+    id: 'codex',
+    name: 'Codex',
+    status: 'missing_prerequisites',
+    addedBy: 'station',
+    prerequisites: [
+      prerequisite('codex-cli', 'installed'),
+      prerequisite('codex-auth', 'missing'),
+    ],
+  });
+  expect(
+    rowsInGroup(build([muse, codex]), 'setup').map(({ status, attention }) => ({
+      label: status.label,
+      fix: attention?.fix?.label,
+    })),
+  ).toEqual([
+    { label: 'Sign in required', fix: 'Sign in' },
+    { label: 'Not installed', fix: 'Install' },
+  ]);
+});
+
 const groupOf = (rows: EngineRowModel[], id: string) =>
   rows.find((row) => row.id === id)?.group;
 

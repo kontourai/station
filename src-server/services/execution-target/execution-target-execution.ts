@@ -12,6 +12,7 @@ import type { AttentionRequestReference } from '@kontourai/station-contracts/att
 import type { ChatAttachmentInput } from '@kontourai/station-contracts/chat-attachment';
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
 import type { ConversationContextBoundaryProjection } from '@kontourai/station-contracts/conversation-context-boundary';
+import type { CoordinatorForegroundTurnContext } from '@kontourai/station-contracts/coordinator';
 import type {
   ExecutionResolutionReceipt,
   ExecutionTarget,
@@ -41,6 +42,7 @@ import {
 import type { TurnDispatchOrigin } from '@kontourai/station-contracts/runtime-events';
 import type { SkillExperienceStartInputV1 } from '@kontourai/station-contracts/skill-experience';
 import type {
+  ParallelWriterDecision,
   WorkspaceIsolationConfig,
   WorktreeSessionMetadata,
 } from '@kontourai/station-contracts/workspace-isolation';
@@ -59,6 +61,7 @@ import { createLogger } from '../../utils/logger.js';
 import { canonicalPath } from '../../utils/path-containment.js';
 import type { InitialConversationForkContext } from '../orchestration/conversation-fork-context.js';
 import type { ConversationContextSeedPin } from '../orchestration/conversation-handoff-module.js';
+import { ConversationSameSessionRequiredError } from '../orchestration/conversation-same-session.js';
 import { markCreateRequestStarting } from '../orchestration/create-request-claims.js';
 import {
   assertInheritedDelegationToolBinding,
@@ -116,6 +119,7 @@ export async function provisionProjectWorktree(
     'provisionWorktree' | 'admitWorktreeProvisioning'
   >,
   signal?: AbortSignal,
+  options?: { excludeUncommittedSource?: true },
 ): Promise<WorktreeSessionMetadata | null> {
   await assertProjectWorktreeDirectory(workspace.projectSlug, workspace.cwd);
   const provision = () =>
@@ -125,10 +129,37 @@ export async function provisionProjectWorktree(
       providerKind,
       isolation: workspace.workspaceIsolation,
       signal,
+      ...(options?.excludeUncommittedSource
+        ? { excludeUncommittedSource: true as const }
+        : {}),
     });
   return await (deps.admitWorktreeProvisioning
     ? deps.admitWorktreeProvisioning(threadId, provision)
     : provision());
+}
+
+/**
+ * A conversation's worktree holds work in progress, committed or not, and the
+ * conversation's next message runs in it. A Session exit is not a decision
+ * about that work (#5957): the worktree and its branch stay until a person
+ * discards them, unless the start's own policy says in so many words to
+ * remove them. This covers every conversation a person can open again (a
+ * chat, a scheduled chat, one an agent or a channel started). An ephemeral
+ * start is hidden and never continued, so the caller leaves its policy alone;
+ * a Task or a delegation states its own policy where it provisions.
+ */
+function keptAtSessionExit(
+  workspace: Extract<ResolvedWorkspaceTarget, { kind: 'project' }>,
+): Extract<ResolvedWorkspaceTarget, { kind: 'project' }> {
+  const policy = workspace.workspaceIsolation.policy;
+  if (policy?.cleanupOnCompletion !== undefined) return workspace;
+  return {
+    ...workspace,
+    workspaceIsolation: {
+      ...workspace.workspaceIsolation,
+      policy: { ...policy, cleanupOnCompletion: false },
+    },
+  };
 }
 
 /**
@@ -139,11 +170,18 @@ export interface ForegroundMessageContext {
   submissionDigest?: string;
   inboxPlacement?: true;
   expectedInboxSessionId?: string;
+  /**
+   * #5869: the turn runs in the conversation's current Session as itself,
+   * or not at all. A continuation that would start a Session (a reserved
+   * child, a handoff's, a successor) is refused before anything starts.
+   */
+  sameSessionOnly?: true;
   /** #4512: forwarded to `sendTurn` and stamped on `turn.started`. */
   dispatchOrigin?: TurnDispatchOrigin;
 }
 
-export interface ForegroundMessageInput {
+export interface ForegroundMessageInput
+  extends CoordinatorForegroundTurnContext {
   skillExperience?: SkillExperienceStartInputV1;
   expectedInputRequest?: AttentionRequestReference;
   target: ExecutionTarget;
@@ -489,8 +527,29 @@ export interface ExecutionTargetExecutionDependencies
     context?: {
       resourceAdmissionIntent?: 'queued_background';
       pendingStartClientTurnId?: string;
+      /** #5960: recorded on the new Session's start (`placeNewWriter`). */
+      parallelWriterDecision?: ParallelWriterDecision;
     },
   ) => Promise<{ commandId: string; sessionId: string } | undefined>;
+  /**
+   * #5960: where a new conversation an agent Session started writes, when
+   * its Project resolves to a shared folder. Applies the Project's
+   * parallel-writer policy the way a delegated start does: another writer
+   * active there isolates it into its own worktree, warns, or refuses (by
+   * throwing). Supplied only for an agent-started new conversation, so a
+   * person's own start keeps the folder they chose.
+   */
+  placeNewWriter?: (
+    workspace: Extract<ResolvedWorkspaceTarget, { kind: 'project' }>,
+    sessionId: string,
+    writer: {
+      provider: EngineId;
+      modelOptions: Record<string, unknown> | undefined;
+    },
+  ) => Promise<{
+    workspace: Extract<ResolvedWorkspaceTarget, { kind: 'project' }>;
+    decision?: ParallelWriterDecision;
+  }>;
   sendTurn: (
     access: EnvironmentAccess,
     input: ProviderSendTurnInput,
@@ -498,6 +557,7 @@ export interface ExecutionTargetExecutionDependencies
       clientOrigin?: ClientOrigin;
       principal?: PrincipalRef;
       submissionDigest?: string | null;
+      clientObservation?: ForegroundMessageInput['clientObservation'];
       mcpPromptOrigin?: import('@kontourai/station-contracts/mcp-prompts').VerifiedMcpPromptOrigin;
       dispatchOrigin?: TurnDispatchOrigin;
       /**
@@ -616,6 +676,7 @@ export interface ExecutionTargetExecutionDependencies
       connectionId?: string;
       modelOverride?: string;
       expectedInboxSessionId?: string;
+      sameSessionOnly?: true;
     },
   ) => Promise<{
     sessionId: string;
@@ -784,6 +845,7 @@ export async function executeForegroundMessage(
       'expectedInputRequest',
       'skillExperience',
       'mcpPromptOrigin',
+      'clientObservation',
     ]);
   }
   const message = input.message.trim();
@@ -836,6 +898,23 @@ export async function executeForegroundMessage(
     throw new Error('The conversation changed while this message was waiting.');
   if (!input.handoffIntent?.stagedHandoff)
     resolved = keepConversationProvider(resolved, binding);
+  // #5869: a turn bound to its own Session (`sameSessionOnly`, a stepped
+  // automation's) runs on the engine that Session started on. The Agent
+  // resolves to Station's own engine; its stepped runs start on the adapter
+  // that answers from its saved model provider, and stay there. Only an
+  // adapter that declares it serves such runs is kept, and only for an
+  // Agent bound to no engine connection. Whether the engine still
+  // qualifies is the run's own check, before this and at the handoff.
+  if (
+    context?.sameSessionOnly &&
+    binding?.provider &&
+    binding.provider !== resolved.provider &&
+    resolved.engine.kind === 'station' &&
+    !binding.connectionId &&
+    deps.getProviderAdapter(binding.provider)?.metadata.steppedAutomation
+      ?.modelProviderTypes
+  )
+    resolved = { ...resolved, provider: binding.provider };
   const initialContext = binding
     ? undefined
     : await deps.readInitialConversationContext(resolved.access, {
@@ -892,15 +971,30 @@ export async function executeForegroundMessage(
     );
   }
   if (binding) {
-    validateContinuationWorkspace(
-      binding,
-      resolved.workspace,
-      // #3429: the request named its project and nothing more (the dock's
-      // follow-up), so it asks to continue the conversation where it is.
+    const projectOnly =
       input.target.workspace?.kind === 'project' &&
-        input.target.workspace.cwd === undefined &&
-        input.target.workspace.workspaceIsolation === undefined,
-    );
+      input.target.workspace.cwd === undefined &&
+      input.target.workspace.workspaceIsolation === undefined;
+    // A Project-only reply omits the first send's worktree choice. Keep
+    // validating today's repository root, but report and use the owned mode.
+    if (
+      projectOnly &&
+      binding.worktree &&
+      resolved.workspace?.kind === 'project'
+    ) {
+      const workspace = {
+        ...resolved.workspace,
+        workspaceIsolation: binding.workspaceIsolation ?? {
+          mode: 'worktree' as const,
+        },
+      };
+      resolved = {
+        ...resolved,
+        workspace,
+        receipt: { ...resolved.receipt, workspace },
+      };
+    }
+    validateContinuationWorkspace(binding, resolved.workspace, projectOnly);
   }
   // Resolution checks today's target; a validated continuation still executes
   // in its server-read binding. Keep worktree receipts' repository-root form.
@@ -1264,6 +1358,7 @@ export async function executeForegroundMessage(
           {
             provider: resolved.provider,
             expectedInboxSessionId: context?.expectedInboxSessionId,
+            ...(context?.sameSessionOnly ? { sameSessionOnly: true } : {}),
             ...(resolved.engine.kind === 'connection'
               ? { connectionId: resolved.engine.connectionId }
               : {}),
@@ -1279,6 +1374,11 @@ export async function executeForegroundMessage(
             transcriptSeed: initialContext.seed.text,
           }
         : undefined;
+  // #5869: whatever chose it (the resolver refuses before reserving; a
+  // staged handoff or a first-context start is caught here), a turn bound
+  // to its own Session never starts one. Nothing has been launched yet.
+  if (context?.sameSessionOnly && continuation?.startRequired)
+    throw new ConversationSameSessionRequiredError();
   const sessionId = continuation?.sessionId ?? conversationId;
   if (binding && !continuation?.startRequired) {
     const retained = deps.readSessionStartMetadata?.(
@@ -1405,6 +1505,20 @@ export async function executeForegroundMessage(
       throw new FullAccessNotGrantedError();
     if (personal.outcome === 'recorded') approvalMode = personal.result;
   }
+  let parallelWriterDecision: ParallelWriterDecision | undefined;
+  if (
+    !binding &&
+    deps.placeNewWriter &&
+    resolved.workspace?.kind === 'project' &&
+    resolved.workspace.workspaceIsolation.mode === 'shared'
+  ) {
+    const placed = await deps.placeNewWriter(resolved.workspace, sessionId, {
+      provider: resolved.provider,
+      modelOptions: resolved.modelOptions,
+    });
+    resolved = { ...resolved, workspace: placed.workspace };
+    parallelWriterDecision = placed.decision;
+  }
   const conversationWorkspaceIsolation =
     binding?.workspaceIsolation ??
     (resolved.workspace?.kind === 'project'
@@ -1469,11 +1583,15 @@ export async function executeForegroundMessage(
       if (needsWorktree) {
         try {
           worktree = await provisionProjectWorktree(
-            workspace,
+            input.ephemeral ? workspace : keptAtSessionExit(workspace),
             sessionId,
             resolved.provider,
             deps,
             cancel?.signal,
+            // #5960: isolated from another writer, as a delegated writer is.
+            parallelWriterDecision?.policy === 'isolate'
+              ? { excludeUncommittedSource: true }
+              : undefined,
           );
         } catch (cause) {
           if (cancel?.signal.aborted && cause === cancel.signal.reason)
@@ -1619,6 +1737,7 @@ export async function executeForegroundMessage(
         ...(input.automaticBackground
           ? { resourceAdmissionIntent: 'queued_background' as const }
           : {}),
+        ...(parallelWriterDecision ? { parallelWriterDecision } : {}),
       };
       await markCreateRequestStarting(sessionId);
       const startReceipt = await (Object.keys(startContext).length > 0
@@ -1803,6 +1922,7 @@ export async function executeForegroundMessage(
       input.principal ||
       input.mcpPromptOrigin ||
       input.personAuthored ||
+      input.clientObservation ||
       submissionDigest ||
       context?.inboxPlacement ||
       context?.dispatchOrigin ||
@@ -1825,6 +1945,9 @@ export async function executeForegroundMessage(
             ? { mcpPromptOrigin: input.mcpPromptOrigin }
             : {}),
           ...(input.personAuthored ? { personAuthored: true as const } : {}),
+          ...(input.clientObservation
+            ? { clientObservation: input.clientObservation }
+            : {}),
         }
       : undefined,
   );

@@ -1,0 +1,61 @@
+{
+  "revision": "4797c2c4251cb0fdbaf2efd2298b7e4f0a479e7f",
+
+  "notes": [
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Added Autopilot grant resolver with owner binding, attested delegation lineage, and interactive/delegation dispatch-origin allowlist without elevating confinement to host; existing orchestration flows are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

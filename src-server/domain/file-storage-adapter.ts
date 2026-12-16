@@ -56,6 +56,7 @@ import {
   isSameLayoutOwner,
   layoutOwnerDirectory,
   normalizeProjectLayoutRecord,
+  principalLayoutStorageKey,
 } from './layout-owner-storage.js';
 import { withoutLockedProjectOverrides } from './managed-settings.js';
 import {
@@ -68,6 +69,7 @@ import {
   type StoredFileRevision,
 } from './project-file-transactions.js';
 import { parseProjectPortableIdentity } from './project-identity-record.js';
+import type { SharedComputePublication } from './shared-compute-publication.js';
 import {
   assertSafeLayoutPathSegment,
   type ConversationRecord,
@@ -104,6 +106,8 @@ const MISSING_LAYOUT: unique symbol = Symbol('missing layout record');
 
 /** The read bound `getOwnedLayout` already applies, shared with the updater. */
 const OWNED_LAYOUT_MAX_BYTES = 2 * 1024 * 1024;
+/** A person's app order holds at most a few hundred slugs. */
+const OWNED_LAYOUT_ORDER_MAX_BYTES = 64 * 1024;
 
 /**
  * What an update may not change on an existing owned Layout. `slug` and
@@ -113,12 +117,19 @@ const OWNED_LAYOUT_MAX_BYTES = 2 * 1024 * 1024;
  */
 const OWNED_LAYOUT_IMMUTABLE_FIELDS = ['id', 'createdAt'] as const;
 
+// Keep legacy omissions distinct from explicit empty arrays without serializing
+// the distinction through the provider API or writing it back to disk.
+export const MISSING_PROVIDER_CAPABILITIES = Symbol(
+  'missing provider capabilities',
+);
+
 export class FileStorageAdapter implements IStorageAdapter {
   readonly #transactions: ProjectFileTransactions;
 
   constructor(
     private readonly projectHomeDir: string,
     faults?: ProjectFileTransactionFaults,
+    private readonly sharedComputePublication?: SharedComputePublication,
   ) {
     this.#transactions = new ProjectFileTransactions(
       projectHomeDir,
@@ -159,10 +170,13 @@ export class FileStorageAdapter implements IStorageAdapter {
           hasKnowledge: hasLocalKnowledgeMetadata(this.projectHomeDir, name),
           defaultProviderId:
             withoutLockedProjectOverrides(config).defaultProviderId,
+          defaultApprovalMode: config.defaultApprovalMode,
+          defaultApprovalModeSelection: config.defaultApprovalModeSelection,
           ...(config.position !== undefined
             ? { position: config.position }
             : {}),
           ...(config.lifecycle ? { lifecycle: config.lifecycle } : {}),
+          ...(config.agents !== undefined ? { agents: config.agents } : {}),
         } satisfies ProjectMetadata,
       ];
     });
@@ -587,6 +601,49 @@ export class FileStorageAdapter implements IStorageAdapter {
     return config;
   }
 
+  /**
+   * The order a person put their apps in (#5463): Board slugs, first first.
+   * Kept beside, not inside, the person's layout directory, whose every
+   * `.json` file is read as a layout record. A slug no longer held is ignored
+   * by the reader; an unreadable file reads as no order.
+   */
+  readOwnedLayoutOrder(owner: LayoutOwner): string[] {
+    const path = this.#ownedLayoutOrderPath(owner);
+    if (!path) return [];
+    let raw: unknown;
+    try {
+      raw = readJsonFile<unknown>(path, [], {
+        maxBytes: OWNED_LAYOUT_ORDER_MAX_BYTES,
+        label: 'app order',
+      });
+    } catch {
+      return [];
+    }
+    return Array.isArray(raw)
+      ? raw.filter((slug): slug is string => typeof slug === 'string')
+      : [];
+  }
+
+  async writeOwnedLayoutOrder(
+    owner: LayoutOwner,
+    slugs: readonly string[],
+  ): Promise<void> {
+    const path = this.#ownedLayoutOrderPath(owner);
+    if (!path) throw new Error('Only a person orders their own apps');
+    for (const slug of slugs) assertSafeLayoutPathSegment('layout slug', slug);
+    await writeJsonFile(path, [...slugs]);
+  }
+
+  #ownedLayoutOrderPath(owner: LayoutOwner): string | undefined {
+    if (owner.kind !== 'principal') return undefined;
+    return join(
+      this.projectHomeDir,
+      'layouts',
+      'personal-order',
+      `${principalLayoutStorageKey(owner.principal)}.json`,
+    );
+  }
+
   #ownedLayoutPath(owner: LayoutOwner, layoutSlug: string): string {
     return join(
       layoutOwnerDirectory(this.projectHomeDir, owner),
@@ -692,6 +749,14 @@ export class FileStorageAdapter implements IStorageAdapter {
         maxBytes: 2 * 1024 * 1024,
         label: 'provider config',
       }),
+    ).map((provider) =>
+      provider.capabilities == null
+        ? {
+            ...provider,
+            capabilities: [],
+            [MISSING_PROVIDER_CAPABILITIES]: true,
+          }
+        : provider,
     );
   }
 
@@ -708,37 +773,75 @@ export class FileStorageAdapter implements IStorageAdapter {
   async saveProviderConnection(
     config: ProviderConnectionConfig,
   ): Promise<void> {
-    await mutateJsonFile<unknown>(
-      this.providersPath,
-      [],
-      (value) => {
-        const providers = this.validateProviders(value);
-        const index = providers.findIndex(
-          (provider) => provider.id === config.id,
-        );
-        if (index >= 0) providers[index] = config;
-        else providers.push(config);
-        return this.validateProviders(providers);
-      },
-      { maxBytes: 2 * 1024 * 1024, label: 'provider config' },
-    );
+    await this.updateProviderConnection(config.id, () => config);
+  }
+
+  async updateProviderConnection(
+    id: string,
+    update: (
+      current: ProviderConnectionConfig | undefined,
+    ) => ProviderConnectionConfig | undefined,
+  ): Promise<boolean> {
+    return this.mutateProvider(id, update);
   }
 
   async deleteProviderConnection(id: string): Promise<void> {
+    await this.mutateProvider(id, 'delete');
+  }
+
+  private async mutateProvider(
+    id: string,
+    update:
+      | 'delete'
+      | ((
+          current: ProviderConnectionConfig | undefined,
+        ) => ProviderConnectionConfig | undefined),
+  ): Promise<boolean> {
+    let written = false;
     await mutateJsonFile<unknown>(
       this.providersPath,
       [],
       (value) => {
         const providers = this.validateProviders(value);
         const index = providers.findIndex((provider) => provider.id === id);
-        if (index < 0) {
-          throw new Error(`Provider connection '${id}' not found`);
+        if (update === 'delete') {
+          if (index < 0)
+            throw new Error(`Provider connection '${id}' not found`);
+          providers.splice(index, 1);
+        } else {
+          // An updater may edit its input and then decline the write.
+          const next = update(
+            index < 0 ? undefined : structuredClone(providers[index]),
+          );
+          if (!next) return providers;
+          if (next.id !== id)
+            throw new Error(
+              'Provider connection identity changed during update.',
+            );
+          if (index < 0) providers.push(next);
+          else providers[index] = next;
         }
-        providers.splice(index, 1);
-        return providers;
+        written = true;
+        return this.validateProviders(providers);
       },
-      { maxBytes: 2 * 1024 * 1024, label: 'provider config' },
+      {
+        maxBytes: 2 * 1024 * 1024,
+        label: 'provider config',
+        beginPublication: (serialized) => {
+          if (!written || !this.sharedComputePublication) return;
+          const matches = this.validateProviders(JSON.parse(serialized)).filter(
+            (provider) => provider.id === id,
+          );
+          if (matches.length !== (update === 'delete' ? 0 : 1))
+            throw new Error(
+              'Provider connection identity changed before publication.',
+            );
+          const finish = this.sharedComputePublication.begin('provider', id);
+          return () => finish(matches[0] ?? null);
+        },
+      },
     );
+    return written;
   }
 
   // Knowledge store roots (K2) — root METADATA only (id/scope/adapterId/storeRoot

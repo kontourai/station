@@ -1,0 +1,17 @@
+{
+  "revision": "9ce2a5286137f19b35f84f44a9007867d106639d",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Checked signing and publication instructions and the Homebrew and installer consumers. Only test-mode signing accepts an explicit test table. Publishing still verifies the configured ring and its pinned production key, and the stable fixture checks rejection under those pins.","inputs":["scripts/ecosystem-manifest.mjs"]},
+
+    {"path":"docs/guides/ecosystem-packaging.md","note":"Checked signing and publication instructions and the Homebrew and installer consumers. Only test-mode signing accepts an explicit test table. Publishing still verifies the configured ring and its pinned production key, and the stable fixture checks rejection under those pins.","inputs":["scripts/ecosystem-manifest.mjs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked signing and publication instructions and the Homebrew and installer consumers. Only test-mode signing accepts an explicit test table. Publishing still verifies the configured ring and its pinned production key, and the stable fixture checks rejection under those pins.","inputs":["scripts/ecosystem-manifest.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked signing and publication instructions and the Homebrew and installer consumers. Only test-mode signing accepts an explicit test table. Publishing still verifies the configured ring and its pinned production key, and the stable fixture checks rejection under those pins.","inputs":["scripts/ecosystem-manifest.mjs"]},
+
+    {"path":"packaging/homebrew/README.md","note":"Checked signing and publication instructions and the Homebrew and installer consumers. Only test-mode signing accepts an explicit test table. Publishing still verifies the configured ring and its pinned production key, and the stable fixture checks rejection under those pins.","inputs":["scripts/ecosystem-manifest.mjs"]},
+
+    {"path":"packaging/manifest/README.md","note":"Checked signing and publication instructions and the Homebrew and installer consumers. Only test-mode signing accepts an explicit test table. Publishing still verifies the configured ring and its pinned production key, and the stable fixture checks rejection under those pins.","inputs":["scripts/ecosystem-manifest.mjs"]}
+  ]
+}

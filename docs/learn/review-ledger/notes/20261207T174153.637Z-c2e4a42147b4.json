@@ -1,0 +1,7 @@
+{
+  "revision": "798e892f53e30c9a5c4154bdbecf3618708bbed5",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"Linked pull requests is a UI-only device developer preview with no server authority, matching this guide's device-preview scope; docs:feature-previews:check passes.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]}
+  ]
+}

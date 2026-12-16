@@ -31,6 +31,13 @@ working tree, so removing a source link
 does not silently erase the old review lead. An unreadable base or malformed
 input fails the report rather than returning an empty impact list.
 
+Catch-up also lists Markdown documents without a record
+(`catchUp.unrecordedDocuments`) and those with a partial review
+(`catchUp.partialReviews`). This inventory includes unchanged files, staged
+additions and unignored new files even when you supply `--base`. Review
+coverage and freshness are separate. A partial review can be current for
+the inputs it covers.
+
 Catch-up derives outstanding reviews from Git history since the ledger's
 `coverageBaseline`. Each first-parent landing commit that changes a document
 or a cited source needs an added note covering that document and input. Squash
@@ -54,6 +61,9 @@ coverage baseline. Main-history reader state uses one first-parent
 `git log --name-status` stream and one batched read of relevant notes, record
 changes and JSON values. Catch-up reads the historical dependency projections
 once per invocation and uses them for both removed citations and impact leads.
+During that walk it validates a note or archive once while its path and Git
+object ID stay the same. It checks for duplicate storage at every revision.
+The working tree and freshness checks still read the full notes.
 Generated release output also batches its Git object
 reads and resolves each Changeset note's adding commit with Git's rename-aware
 history search, up to three searches at a time. Replay uses HEAD's source lists
@@ -103,6 +113,11 @@ JSON layout was reformatted in an intermediate commit. It retains that record's
 source links rather than dropping them. This tolerance belongs only to the
 advisory impact report: current records, default historical reads, capture
 reviews and append-only note hashes still require their canonical bytes.
+
+Ledger files are generated, and a note's canonical bytes are hashed, so
+formatting one breaks its record. `biome.json` excludes
+`docs/learn/review-ledger` from every Biome run, including a changed-file
+format or lint pass; never reformat a note by hand or with a tool.
 Malformed JSON, unknown fields, misplaced records and invalid source bindings
 remain errors. Collecting an old dependency never approves a current claim or
 refreshes a review hash.
@@ -162,6 +177,44 @@ serves `docs:truth:gate`, Veritas readiness, `docs:learn:check`, captures and
   block. Shallow history, a missing or invalid baseline, or a baseline that is
   absent or unreachable fails with an explicit unavailable-history error.
 
+### Explain a freshness result
+
+For the current invocation's machine-readable decisions, use:
+
+```sh
+npm run docs:freshness:check -- --json --explain
+```
+
+`--explain` requires `--json`. It adds `explanation` (schema version 1), while
+keeping the normal mode, entry rules, paths, changed inputs, counts and exit
+status. Without it, ordinary JSON and human output stay unchanged. A refusal
+still exits 1; an explanation does not approve a review.
+
+The context reports the selected and effective mode, the base selector and
+the commit identities the resolver actually observed. HEAD stays
+`not-observed` with a null commit on early returns and supplied policies.
+Symbolic refs can move between reads: `atomicSnapshot` is false, and a resolved
+base observation does not identify the commit used by a later symbolic ledger
+read. Explanation adds no Git, history or comparator calls.
+
+For touched review and capture inputs, stored candidates name exclusions at
+the merge base or on the base branch. Visited candidates report missing input
+coverage, dirty bindings, context validity, later input changes or acceptance.
+Later candidates skipped after acceptance are `unevaluated-short-circuit`,
+not rejected. A later-change witness is the first commit whose comparison
+actually changed that input, not every commit that touched its file.
+
+Only safe repository coordinates, validated commit/note identities and fixed
+reason codes are projected. Redaction is labeled. Free-form problem and error
+details, arbitrary base spellings, note prose, source contents, private hosts
+and environment values are omitted or replaced with fixed safe text. An
+evaluation error remains a nonzero error, with unavailable decisions marked
+explicitly. This diagnoses the current invocation; it cannot recover an older
+worker's environment or intermediate ref reads. It neither rewrites notes nor
+advances the coverage baseline.
+
+### Record the review
+
 After inspecting the changed claims and their callers:
 
 ```sh
@@ -186,9 +239,16 @@ only a new uniquely named notes file, plus a record edit if the dependency list
 really changes. It refuses empty notes, unknown paths, invalid or duplicate
 sources, uncommitted reviewed inputs, captures whose image identity changed, and
 an `--input` that no record or capture cites.
-It validates the entire batch before writing. New records still need their
-kind, state, summary and limits decided by a reviewer. A deliberate review of
-unchanged inputs is allowed (`--rereview` remains accepted for compatibility).
+
+Before writing notes, the command validates the entire batch and checks
+generated release pages against the deploy ledger. Matching Nightly output
+needs no manual review. A changed renderer still needs review. The closing
+report lists stale reviews across the repository, including changes outside
+the batch.
+
+A reviewer decides each new record's kind, state, summary and limits.
+You can also record a deliberate review of unchanged inputs. The command
+still accepts `--rereview` for compatibility.
 `--verify-bindings` applies only to legacy digest records; path-only records
 have no bindings to verify.
 
@@ -364,16 +424,20 @@ writing anything, so you resolve that field and rerun. It judges bindings to
 `media.json` against the bytes it writes, not the conflicted working copy.
 
 Nightly's [freshness sweep](../../.github/workflows/docs-freshness-sweep.yml)
-tracks outstanding reviews on main in one issue. It never fails a required
-check. Land broad semantic audits in subsystem slices to keep review scope
+tracks stale reviews and captures, removed citations, unrecorded documents
+and partial reviews on main in one issue. It keeps the issue open while any
+of these remain. When history is unavailable the report fails before updating
+the issue. The sweep is advisory. Land broad semantic audits in subsystem slices to keep review scope
 manageable; passing a note-coverage gate does not certify prose accuracy.
 
 ## Generated release records and removed notes
 
 Automatic release bookkeeping must not masquerade as a new human review. The
-review compiler recognizes one named generated-output contract: the deploy
-ledger. It validates the current JSON entries, rejects duplicate release
-identities, and requires the exact Markdown projection for this repository.
+review compiler checks two Markdown outputs of the deploy ledger. It
+validates the current JSON entries, rejects duplicate release identities
+and runs the corresponding renderer for the [full ledger](../reference/deploy-ledger.md)
+and [What’s new](../user/whats-new.md). Each page must match its own renderer
+exactly.
 The generator and validator owners must have no outstanding input review gaps. Current
 output receives a separate generated-validation status; the human review decisions remain intact. This validates data shape and rendering,
 not publication outcomes, history completeness, artifact availability or platform

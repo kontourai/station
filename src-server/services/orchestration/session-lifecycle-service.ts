@@ -2,6 +2,10 @@ import crypto from 'node:crypto';
 import type { TerminalAttribution } from '@kontourai/station-contracts/orchestration';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import {
+  type SessionFailureClassification,
+  sessionFailureClassification,
+} from '@kontourai/station-contracts/provider-failure';
+import {
   type CanonicalRuntimeEvent,
   interpretAcpTurnStop,
   isDeferredRetriableTurnError,
@@ -38,7 +42,7 @@ export type TurnIdentityAnchor =
   | string
   | { readonly turnId: string; readonly invocationId: string };
 
-interface LifecycleProjection {
+export interface LifecycleProjection {
   lifecycleState: SessionLifecycleState;
   previousLifecycleState?: SessionLifecycleState;
   /** See `OrchestrationSessionSummary.lifecycleChangedAt`. */
@@ -47,6 +51,7 @@ interface LifecycleProjection {
   transitionSource?: SessionTransitionSource;
   pendingReview: boolean;
   blockedReason?: string;
+  terminalFailure?: SessionFailureClassification;
   terminalAttribution?: TerminalAttribution;
   projectSlug?: string;
   projectLayoutSlug?: string;
@@ -186,8 +191,10 @@ export function* projectReadTurnOutcomes(
   }
 }
 
-export function projectSessionLifecycle(options: {
-  session: ProviderSession;
+export function projectSessionLifecycle<
+  T extends Pick<ProviderSession, 'status'>,
+>(options: {
+  session: T;
   events: CanonicalRuntimeEvent[];
 }): LifecycleProjection {
   let lifecycleState = providerStatusToLifecycleState(options.session.status);
@@ -344,11 +351,18 @@ export function projectSessionLifecycle(options: {
             .reverse()
             .find(
               (event) =>
-                event.method === 'runtime.error' && !isRetryingCodexTurn(event),
+                event.method === 'turn.started' ||
+                (event.method === 'runtime.error' &&
+                  !isRetryingCodexTurn(event)),
             )
         : undefined;
+  let terminalFailure: SessionFailureClassification | undefined;
   if (!blockedReason && lastBlockingError?.method === 'runtime.error') {
     blockedReason = lastBlockingError.message;
+    // A fallback message from a previous turn cannot classify a later exit.
+    if (blockedReason && lastBlockingError === terminalEvent) {
+      terminalFailure = sessionFailureClassification(lastBlockingError);
+    }
   }
   // archive#3451: a `session.exited` crash (a defined, nonzero
   // exitCode — the same observation `deriveLifecycleTransition`'s
@@ -402,6 +416,7 @@ export function projectSessionLifecycle(options: {
     ...(transitionSource ? { transitionSource } : {}),
     pendingReview,
     ...(blockedReason ? { blockedReason } : {}),
+    ...(terminalFailure ? { terminalFailure } : {}),
     ...(terminalAttribution ? { terminalAttribution } : {}),
     ...(projectSlug ? { projectSlug } : {}),
     ...(projectLayoutSlug ? { projectLayoutSlug } : {}),

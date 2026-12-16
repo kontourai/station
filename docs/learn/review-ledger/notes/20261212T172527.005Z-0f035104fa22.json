@@ -1,0 +1,29 @@
+{
+  "revision": "0034efc9cfc50f6b29d84719f798b7d6d8d9e5ce",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Verified both deferred Active work callbacks still pass the selected Chat project slug and file path to setLayout. Chapter claims about placement, focus return, project file opening, conversation ownership and API behavior remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Verified both deferred Active work callbacks still pass the selected Chat project slug and file path to setLayout. Chapter claims about placement, focus return, project file opening, conversation ownership and API behavior remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Verified both deferred Active work callbacks still pass the selected Chat project slug and file path to setLayout. Chapter claims about placement, focus return, project file opening, conversation ownership and API behavior remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Verified both deferred Active work callbacks still pass the selected Chat project slug and file path to setLayout. Chapter claims about placement, focus return, project file opening, conversation ownership and API behavior remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Verified both deferred Active work callbacks still pass the selected Chat project slug and file path to setLayout. Chapter claims about placement, focus return, project file opening, conversation ownership and API behavior remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Verified both deferred Active work callbacks still pass the selected Chat project slug and file path to setLayout. Chapter claims about placement, focus return, project file opening, conversation ownership and API behavior remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Verified both deferred Active work callbacks still pass the selected Chat project slug and file path to setLayout. Chapter claims about placement, focus return, project file opening, conversation ownership and API behavior remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Verified both deferred Active work callbacks still pass the selected Chat project slug and file path to setLayout. Chapter claims about placement, focus return, project file opening, conversation ownership and API behavior remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Verified both deferred Active work callbacks still pass the selected Chat project slug and file path to setLayout. Chapter claims about placement, focus return, project file opening, conversation ownership and API behavior remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Verified both deferred Active work callbacks still pass the selected Chat project slug and file path to setLayout. Chapter claims about placement, focus return, project file opening, conversation ownership and API behavior remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified both deferred Active work callbacks still pass the selected Chat project slug and file path to setLayout. Chapter claims about placement, focus return, project file opening, conversation ownership and API behavior remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Verified both deferred Active work callbacks still pass the selected Chat project slug and file path to setLayout. Chapter claims about placement, focus return, project file opening, conversation ownership and API behavior remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

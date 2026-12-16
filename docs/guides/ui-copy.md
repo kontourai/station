@@ -38,9 +38,17 @@ of telling the user what happened.
    that name in `title`.
    - Bad: `<button title="Save">Save</button>`
    - Good: `<button>Save</button>`
-5. **Sentence case** for buttons, headings, toast eyebrows and labels ("Chat
-   settings", not "Chat Settings"). Use `…`, not `...`. Write settings paths
-   with `›` ("Settings › Privacy").
+5. **Sentence case** throughout Station, including buttons, headings, toast
+   eyebrows and labels. Write "Chat settings" and preserve the spelling of
+   proper names such as GitHub and Claude Code. Keep the capitalization of
+   keyboard names and the proper nouns from the glossary’s casing row and roles
+   clause. These are Task, Project, Station, Viewer, Contributor, Admin and Owner,
+   including their plurals. Preserve the product names Basis and Do Not Track.
+   The only uppercase copy treatment is one label rule for live lists. Its
+   `.st-list-label` rule is reserved in `src-ui/src/index.css` and must use
+   `font-size: var(--st-label)` with sentence-case source text. Use `…` for
+   ellipses and `›` for settings paths ("Settings › Privacy").
+   [Glossary](../glossary.md#user-facing-labels)
 6. **No filler or hype:** "Let's", "just", "simply", "please", exclamation
    marks, taglines as headings, "not X, it's Y", "not just" and em-dash
    punchlines. Prefer a full stop to an em-dash aside.
@@ -48,6 +56,35 @@ of telling the user what happened.
    - Good: "A scheduled job records the same evidence as work you start."
 7. **Don't anthropomorphize system behavior.** A label for reported model
    reasoning ("Thinking…") is fine.
+
+### One phrase per read state
+
+A failed read says **Couldn't load {thing}**, with an apostrophe that is
+straight, and offers **Retry**: the shared `ReadFailure` (or `ErrorState` with
+`onRetry`) draws it, and `useRetainedReadFailure` decides whether Retry is
+offered at all. A refresh that fails over rows already held says **Couldn't
+refresh**, and the held rows say how old they are (**From 4:52 PM** · Refresh, or
+**Offline · from 4:52 PM**) in `HeldReadNote`. Do not write "Could not load",
+"Unable to load", "Failed to load" or a sentence telling the reader to try again
+in a moment: the Retry control already says it. "could not be loaded" and
+"couldn't be loaded" count as the same slip.
+
+A narrow list such as the sidebar passes `mark="glyph"` to the family
+(`ReadFailure`, `ErrorState`, `Empty`): a bare mark, no badge box, and the label
+in body type. An empty row in such a list has no mark and reads as one more
+muted line. The rule lives in `state-family.css`; a list does not write its own
+`.error-state` or `.empty` overrides. On a phone the family's Retry and the held
+note's Refresh are 44px targets.
+
+### Work status
+
+Use the shared work words and marks on chats, runs and Task status displays.
+Working uses an orbit, Needs you uses an exclamation mark, Idle uses a muted
+dot, Archived uses an archive box, Canceled uses a square, Failed uses a cross,
+and Cut off uses a warning triangle. Keep approval and question details in the
+existing actions and details views. Use the resting mark for dense rows and
+chips. Automation schedules, Task lane headings and engine health use their
+own labels. [Shared glyphs](../../src-ui/src/components/status/LiveStatusGlyph.tsx)
 
 ### Keep load-bearing copy
 
@@ -69,9 +106,10 @@ and the pre-push static gates.
 | Gate | Fails when a file gains |
 | --- | --- |
 | `npm run ui-copy-length:ratchet` ([script](../../scripts/ui-copy-length.mjs)) | copy over 140 characters or over two sentences |
-| `npm run ui-copy-style:ratchet` ([script](../../scripts/ui-copy-style.mjs)) | internal vocabulary (`jargon:<word>`), an issue reference, filler or `!`, "not just", `...`, emoji, an em-dash aside, or a `title` that repeats the element's own visible text (`title-dup`) |
-| `npm run ui-css-slop:ratchet` ([script](../../scripts/ui-css-slop.mjs)) | a gradient, backdrop blur, infinite animation, literal `z-index` other than -1, 0 or 1, or a hex color outside a custom-property definition or a legacy-token `var()` fallback, which `lint:component-style` already counts (masks are exempt from the gradient and hex kinds); also a literal `font-size` (any unit, `1em` and `120%` included, or the size in a `font` shorthand), a `font-weight` of 650 or more or bold, a literal `border-radius` (even beside a token) and a literal `box-shadow`, each also when it is the fallback of a `var()`, which move to the `--st-*` roles (counts start at today's and only fall) |
-| `npm run lint:component-style` ([script](../../scripts/component-style-hygiene.mjs)) | a reference to a pre-`--k-*` token (`legacy-token`, now including `--health-*` and `--status-error`), the kit's `Badge`/`StatusBadge` in the shell (`state-badge`: use `StatusChip`, `Tag` or `Count`) and a retired Button variant or size (`retired-button`), among its other kinds |
+| `npm run ui-copy-style:ratchet` ([script](../../scripts/ui-copy-style.mjs)) | title-case copy (`title-case`), internal vocabulary (`jargon:<word>`), an issue reference, filler or `!`, "not just", `...`, emoji, an em-dash aside, a `title` that repeats the element's own visible text (`title-dup`), a failed read worded other than "Couldn't load" (`load-variant`), "Try again in a moment" (`retry-filler`), a string that opens with "Error:" or "Warning:" (`status-prefix`: the icon and tone carry severity), "HTTP 503" in rendered text (`http-status`), or visible text that is a kebab-case id on its own (`built-in`) or an id of three or more parts inside a sentence (`Failure for built-in-coding`) (`slug`: show the name), or a retired label in a work-status display (`retired-work-status`) |
+| `npm run state-primitives:ratchet` ([script](../../scripts/state-primitives-ratchet.mjs)) | a bespoke empty, loading or error treatment, and a CSS rule that frames an empty state with a dashed border (the baseline's `dashedEmptyFrameExceptions` names the one allowed rule): an empty state is a row in a list and centred text in a pane |
+| `npm run ui-css-slop:ratchet` ([script](../../scripts/ui-css-slop.mjs)) | a gradient, backdrop blur, infinite animation, literal `z-index` other than -1, 0 or 1, or a hex color outside a custom-property definition or a legacy-token `var()` fallback, which `lint:component-style` already counts (masks are exempt from the gradient and hex kinds); also a `font-weight` of 650 or more or bold, a literal `border-radius` (even beside a token) and a literal `box-shadow`, each also when it is the fallback of a `var()`, which move to the `--st-*` roles (counts start at today's and only fall). Type is stricter and has no baseline: a `px`, `rem` or viewport `font-size`, a size keyword (`x-large`, `larger`), viewport-only math (`calc(2vw + 1vh)`) and a `font-family` that is not a family token fail outright, in CSS, in a `font` shorthand, and in `.ts`/`.tsx` style objects, CSS strings, `el.style.*` assignments and `setProperty`, and `--update` cannot record them; `em` and `%` sizes are baselined and only fall ([theming](theming.md#station-roles)) |
+| `npm run lint:component-style` ([script](../../scripts/component-style-hygiene.mjs)) | a reference to a pre-`--k-*` token (`legacy-token`, now including `--health-*` and `--status-error`), the kit's `Badge`/`StatusBadge` in the shell (`state-badge`: use `StatusChip`, `Tag` or `Count`), a retired Button variant or size (`retired-button`), a native `<select>` (`raw-select`: use `Select`, or a `.choice-trigger` for a menu) and a solid fill that reads the kit action token instead of `--st-accent` (`kit-accent-fill`: a custom accent never reached it) and a callout whose action is a primary button or holds a second control (`callout-action`: one link), among its other kinds |
 | `npm run noun-consistency:gate` ([script](../../scripts/noun-consistency-gate.mjs)) | zero tolerance: a retired noun in UI copy |
 
 `ui-copy-length` and `ui-copy-style` read the same copy from the TypeScript
@@ -83,7 +121,14 @@ reader speaks them. Comments, identifiers, class names, `code`/`pre`/`kbd`
 text, log calls and test files are not copy. Known gap: a single-word string
 outside those slots, such as `const label = 'Legacy'`, is not read, because
 there it is usually an identifier.
-`ui-css-slop` skips the token sheet, font faces and generated theme CSS.
+The title-case check also covers Basis, Board, Connect and SDK UI source.
+`ui-css-slop` skips the token sheet, font faces and generated theme CSS. In
+stylesheets and literal inline styles it counts uppercase and capitalize
+transforms, small-caps variants, and enabled OpenType `smcp` and `c2sc`
+features. It also counts direct `toUpperCase()` and `toLocaleUpperCase()`
+calls in JSX text and copy props. First-character capitalization and avatar
+initials retain their casing. The scan does not trace text through helper
+functions or variables.
 
 The noun gate's `RETIRED_USER_TERMS` lists "AI app", "device hub", "Station
 owner", "built-in assistant", "default assistant" and "credential entry",
@@ -91,8 +136,11 @@ then the phrases the [first-release design](../design/first-release.md#words-tha
 retires, such as "model connection", "Chat inventory" and "Fork from here". An
 entry marked `pending` is tested but not yet enforced; deleting the flag
 enforces it. The pairing words ("Pair a device", "Pair phone", "Connect another
-device", "Approve another device") are enforced: the action is "Connect a
-device". The gate scans the Connect package's React copy owners
+device", "Approve another device", "Connect a phone or computer") are enforced:
+the action is "Connect a device". So are the phone's two ways to use a code
+("Scan pairing QR code" and "Scan code" are "Scan a QR code"; "Enter manually"
+is "Enter a pairing code") and "square code", which is "QR code". The labels
+live in `PAIRING_LABELS` in `packages/contracts/src/pairing-copy.ts`. The gate scans the Connect package's React copy owners
 (`packages/connect/src/react`) as well as the shared UI tree, so a retired
 phrase in its dialogs is caught; API and identifier terms such as `pairDevice`
 and `/api/pairing/devices` are not copy. Single words that design also retires (Connections, Plugins,
@@ -117,3 +165,16 @@ findings, and don't move copy into a constant or a different attribute to hide
 it: other attributes and multi-word constants are read too. Regenerate a baseline (`node scripts/<gate>.mjs
 --update`) only to record shrinkage, or for an exception a reviewer accepted
 with a reason in the pull request, such as a loading spinner that must loop.
+
+The copy-style ratchet caps title-case findings in source copy. The CSS
+ratchet caps casing changes outside the live-list label rule, nonzero
+literal padding and gaps, letter spacing, and `em` text sizes below 11px at the default Compact
+body size and CSS math that can shrink type roles. The math check follows
+custom properties in the stylesheet and token sheet. Subtraction, variable
+multipliers and `min()` need a provable 11px floor. Use `StatusChip`, `Tag`
+or `Count` for new chip treatments. Avatar initials use the shared 11px
+floor even at smaller Text size settings.
+For a failed read or task error, use `ReadFailure` or `ErrorState` with one
+recovery action. The component-style ratchet counts literal alert roles
+outside the shared state owner, including conditional values, local constants,
+JSX spreads, `createElement` props and DOM role writes.

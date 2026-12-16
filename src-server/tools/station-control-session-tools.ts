@@ -18,6 +18,10 @@
  * Loaded by the stdio station-control child too, so it imports nothing from
  * Station's services: it speaks REST (`api`).
  */
+import {
+  PR_WAIT_EVENTS,
+  PR_WAIT_GOALS,
+} from '@kontourai/station-contracts/pull-request-watch';
 import { z } from 'zod';
 
 import { CHAT_INPUT_MAX_CHARS } from '../../src-shared/chat-input-limits.js';
@@ -33,9 +37,7 @@ const sessionId = z
   .string()
   .min(1)
   .max(512)
-  .describe(
-    'The Session to act on: a sessionId or conversationId from another Station Control tool (send_message, delegate_task, list_conversations).',
-  );
+  .describe('Use a sessionId or conversationId returned by Station Control.');
 
 const requestKey = z
   .string()
@@ -43,7 +45,7 @@ const requestKey = z
   .max(128)
   .regex(/^[A-Za-z0-9._:-]+$/)
   .describe(
-    'A fresh unique string (a UUID is fine) naming THIS request. Reuse it only to retry the same call: Station then returns the first answer instead of acting twice. The same key with different arguments is refused (request_key_conflict).',
+    'Use a unique key per request (e.g. UUID). Reuse it only for identical retries to get the first result. Different arguments cause request_key_conflict.',
   );
 
 export const sendToSessionInputSchema = z
@@ -126,7 +128,7 @@ const SEND_TO_SESSION_DESCRIPTION =
 const INTERRUPT_SESSION_DESCRIPTION =
   'Interrupt the turn another Session in your Project is running. It stops the Session cooperatively (forcing it only if the engine does not stop). Answers `no-active-turn` when nothing is running (nothing happened, so the same requestKey may be reused). Repeating a call that interrupted returns its first answer; use a new requestKey for a new interrupt.';
 
-const WAIT_SESSION_DESCRIPTION = `Wait, for at most ${WAIT_SESSION_MAX_TIMEOUT_MS / 1000} seconds, until a Session you can read finishes a turn (\`turn-settled\`) or has no turn running (\`idle\`). It only observes: when it times out, the Session is left running and you can call it again. After send_to_session, wait with until=turn-settled and the returned afterEventCursor (idle can read true before the turn has begun). Returns \`settled\`, \`timedOut\`, the Session's \`state\` and, when a turn finished, \`settledTurn\` with its outcome. It watches only the Session you name: if a newer Session now serves its conversation, the answer carries \`superseded: true\` and \`currentSessionId\`, so wait on that one instead. At most 4 waits per session and 256 in all run at once.`;
+const WAIT_SESSION_DESCRIPTION = `Wait, up to ${WAIT_SESSION_MAX_TIMEOUT_MS / 1000} seconds, until a Session you can read finishes a turn (\`turn-settled\`) or has no turn running (\`idle\`). It only observes: on timeout the Session keeps running; call again. After send_to_session, wait with until=turn-settled and the returned afterEventCursor (idle can read true before the turn has begun). Returns \`settled\`, \`timedOut\`, the Session's \`state\`, \`settledTurn\` once a turn finished, and \`waitingOnPerson\` when its turn is blocked on an unanswered approval or question: tell the person instead. If a newer Session serves the conversation, the answer carries \`superseded: true\` and \`currentSessionId\`; wait on that one. At most 4 waits per session, 256 in all.`;
 
 type ToolBody = Record<string, unknown>;
 
@@ -182,7 +184,7 @@ export function registerSessionTools(registry: StationControlToolRegistry) {
 
   registry.toolWithSchema(
     'watch_pull_request_status',
-    'Wake this Session when a linked pull request in its Project merges, closes, leaves the merge queue, or changes required-check status. Requires the Pull request agent feedback preview. The subscription sends status updates.',
+    'Watch a linked Project PR with agent feedback preview enabled. Set until for checks to settle, review activity, readiness for handoff or merge. notifyOn selects extra changes. Read the baseline and end your turn while waiting. Cancel by subscription id. No authority to fix or merge.',
     z
       .object({
         sessionId,
@@ -191,6 +193,11 @@ export function registerSessionTools(registry: StationControlToolRegistry) {
           .regex(/^[1-9]\d*$/)
           .max(32)
           .describe('Pull request number linked to the source Session.'),
+        until: z.enum(PR_WAIT_GOALS).optional(),
+        notifyOn: z
+          .array(z.enum(PR_WAIT_EVENTS))
+          .max(PR_WAIT_EVENTS.length)
+          .optional(),
       })
       .strict(),
     async (input) =>

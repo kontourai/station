@@ -1,0 +1,11 @@
+{
+  "revision": "8cf7b3fbfa4cae31d9ab1ecddaaf03e06336c9e6",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the README reply steps, onboarding link and integration guide adapter entry. Matching the account and reopening the saved Device setting clarify the operator flow. The sign-in contract and optional sharing setup remain unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the README reply steps, onboarding link and integration guide adapter entry. Matching the account and reopening the saved Device setting clarify the operator flow. The sign-in contract and optional sharing setup remain unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the README reply steps, onboarding link and integration guide adapter entry. Matching the account and reopening the saved Device setting clarify the operator flow. The sign-in contract and optional sharing setup remain unchanged.","inputs":["docs/guides/deployment-authentication.md"]}
+  ]
+}

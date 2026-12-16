@@ -3019,7 +3019,7 @@ describe('lifecycle instance state', () => {
     expect(printed).not.toContain('--tier off');
   });
 
-  it('writes per-instance state and injects instance env on start', async () => {
+  it('writes per-instance state and injects instance env on a Safe mode start', async () => {
     vi.stubEnv('STATION_HOME_SOURCE', '--temp-home');
     ensureDir(TEST_CWD);
     ensureBuildOutputs('smoke-a');
@@ -3054,6 +3054,7 @@ describe('lifecycle instance state', () => {
       instanceName: 'smoke-a',
       serverPort: 3242,
       uiPort: 5274,
+      safeMode: true,
     });
 
     const statePath = getInstanceStatePath('smoke-a');
@@ -3084,6 +3085,7 @@ describe('lifecycle instance state', () => {
         STATION_HOST: '0.0.0.0',
         STATION_INSTANCE_ID: 'smoke-a',
         STATION_INSTANCE_STATE_PATH: statePath,
+        STATION_SHELL_SAFE_MODE: '1',
       }),
     );
     expect(state).toMatchObject({
@@ -6975,6 +6977,42 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
     expect(receivedHeaders?.host).toBe(`127.0.0.1:${upstreamPort}`);
   });
 
+  it('forwards account callback navigations with the full query and returns the provider redirect', async () => {
+    uiDir = makeTrackedUiDir('station-ui-account-callback-');
+    writeFileSync(join(uiDir, 'index.html'), '<head></head><body>app</body>');
+    await startUpstream((_req, res) => {
+      res.writeHead(302, {
+        Location: '/account',
+        'Cache-Control': 'no-store',
+        'Set-Cookie': 'account=fixture; HttpOnly; Path=/',
+      });
+      res.end();
+    });
+    serverModule = await startServer();
+    const origin = `http://127.0.0.1:${serverModule.port}`;
+    const callback = '/api/account-auth/callback/example?code=a%2Bb&state=c%3D';
+    const headers = { Accept: 'text/html,application/xhtml+xml' };
+    const response = await fetch(origin + callback, {
+      headers,
+      redirect: 'manual',
+    });
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('/account');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.getSetCookie()).toEqual([
+      'account=fixture; HttpOnly; Path=/',
+    ]);
+
+    for (const path of [
+      '/account',
+      '/api/account-auth/callback-extra/example',
+    ]) {
+      const page = await fetch(origin + path, { headers, redirect: 'manual' });
+      expect(await page.text()).toContain('app');
+    }
+    expect(upstreamHits).toEqual([callback]);
+  });
+
   it('station#3677: the retired host-approval navigation carve-out no longer proxies a backend review document', async () => {
     // The review page moved to the distinct-origin consent listener (its own
     // port, never behind this proxy), and the old same-origin review path was
@@ -7338,11 +7376,12 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
 
     it('keeps a refused connection unavailable, with the recovery document for navigation', async () => {
       const readinessFile = declareReady();
-      // Bind and close to obtain a port that refuses connections.
+      // Keep the upstream port reserved until the UI has its own port.
+      // Otherwise the proxy can connect to itself instead of getting a refusal.
       await startUpstream(() => {});
+      serverModule = await startServer({ readinessFile, identity });
       await new Promise<void>((r) => upstream!.close(() => r()));
       upstream = null;
-      serverModule = await startServer({ readinessFile, identity });
 
       const response = await readiness({
         'x-station-readiness-budget-ms': '5000',

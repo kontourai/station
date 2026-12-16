@@ -1,0 +1,7 @@
+{
+  "revision": "96ad6f46408a31458a51e52cdd1209c7aace2f15",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Checked after merging main: the Connect a device screen section sits after main's endpoint-check text, matches the merged panel and welcome, and every anchor other pages link to in connections.md still resolves.","inputs":["docs/guides/connections.md"]}
+  ]
+}

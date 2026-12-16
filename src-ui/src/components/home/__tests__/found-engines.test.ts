@@ -117,6 +117,22 @@ describe('engineSignInVerified', () => {
 });
 
 describe('buildFoundEngines', () => {
+  test('leaves a missing added engine out of the found rows and count', () => {
+    const muse = connection({
+      id: 'muse',
+      name: 'Muse Code',
+      status: 'missing_prerequisites',
+      prerequisites: [prerequisite('muse-cli', 'missing')],
+    });
+    const found = buildFoundEngines({
+      connections: [SIGNED_IN_CLAUDE, muse],
+      // Discovery can lag behind a saved connection. Never offer it twice.
+      detected: [detected({ name: 'Muse Code', registryEntryId: 'muse' })],
+    });
+    expect(found.map(({ id }) => id)).toEqual(['claude']);
+    expect(foundEnginesLede(found, 'Test Host')).toContain('one coding engine');
+  });
+
   const rows = (
     connections: AgentConnectionView[],
     found: ExternalEngineReadinessProjection[] = [],
@@ -144,7 +160,7 @@ describe('buildFoundEngines', () => {
     const [claude] = rows([SIGNED_OUT_CLAUDE]);
     expect(claude).toMatchObject({
       step: 'sign-in-needed',
-      detail: 'Installed. Not signed in yet, so it can’t run chats.',
+      detail: 'This engine needs a sign-in to start chats.',
     });
   });
 
@@ -213,7 +229,7 @@ describe('buildFoundEngines', () => {
     expect(result[1]).toMatchObject({
       id: 'kiro',
       registryEntryId: 'kiro',
-      detail: 'Installed. Not added yet, so it can’t run chats.',
+      detail: 'Found on this computer',
     });
   });
 
@@ -321,6 +337,22 @@ describe('foundEnginesLede', () => {
     );
   });
 
+  test('a provider can start a chat before any discovered engine is added', () => {
+    const suggestions = buildFoundEngines({
+      connections: [],
+      detected: [
+        detected({ name: 'Codex' }),
+        detected({ name: 'Claude Code' }),
+      ],
+    });
+    expect(foundEnginesLede(suggestions, 'Studio Mac', true)).toBe(
+      'Station found two coding engines on Studio Mac. Ready to chat.',
+    );
+    expect(foundEnginesLede(suggestions, 'Studio Mac', false)).toBe(
+      'Station found two coding engines on Studio Mac. Add one to start.',
+    );
+  });
+
   test('with an engine already added but off, and another to add, the lede says to turn one on too', () => {
     const rows = buildFoundEngines({
       connections: [
@@ -356,6 +388,9 @@ describe('foundEnginesLede', () => {
     expect(off.map((row) => row.step)).toEqual(['off']);
     expect(foundEnginesLede(off, 'Studio Mac')).toBe(
       'Station found one coding engine on Studio Mac. Turn it on to start.',
+    );
+    expect(foundEnginesLede(off, 'Studio Mac', true)).toBe(
+      'Station found one coding engine on Studio Mac. Ready to chat.',
     );
   });
 

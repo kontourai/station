@@ -1,0 +1,67 @@
+{
+  "path": "docs/architecture/modules/workspace-surfaces.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "The workspace surfaces subsystem map covers navigation and application destinations. The first-release update documents how the destination registry projects entries into the empty command palette.",
+
+  "limits": "Reviewed the relocated Go to claim against the destination registry and palette tests. Interactive behavior was outside this review.",
+
+  "sources": [
+    "src-ui/src/app-shell/destination-registry.ts",
+
+    "src-ui/src/app-shell/__tests__/destination-registry.test.ts",
+
+    "src-ui/src/__tests__/CommandPalette.test.tsx",
+
+    "src-server/services/search/linked-pull-request-search.ts",
+
+    "src-server/services/search/runtime-search.ts",
+
+    "src-server/services/pull-requests/linked-pull-request-snapshots.ts",
+
+    "src-server/runtime/routes/runtime-pull-request-feedback.ts",
+
+    "src-ui/src/components/search/WorkspaceSearchPalette.tsx",
+
+    "src-ui/src/components/search/GlobalFind.tsx",
+
+    "src-server/services/search/__tests__/runtime-search.test.ts",
+
+    "src-ui/src/App.tsx",
+
+    "src-ui/src/app-shell/routing.ts",
+
+    "src-server/services/projects/project-room-writer.ts",
+
+    "src-server/routes/projects/project-room-live.ts",
+
+    "src-server/services/projects/project-room-service.ts",
+
+    "src-server/services/projects/project-room-store.ts",
+
+    "src-server/services/projects/__tests__/project-room-writer.process.test.ts",
+
+    "src-server/services/projects/project-room-replica.ts",
+
+    "src-server/services/projects/project-room-schema.ts",
+
+    "src-server/services/projects/project-room-mirror-journal.ts",
+
+    "src-server/services/projects/project-room-continuity.ts",
+
+    "src-server/runtime/routes/project-room-continuity.ts",
+
+    "src-server/runtime/routes/project-room-mirror-transport.ts",
+
+    "src-server/services/projects/project-room-replica.test.ts",
+
+    "src-server/services/projects/project-room-message-activity.test.ts",
+
+    "src-server/services/projects/project-room-store.test.ts"
+  ],
+
+  "checks": []
+}

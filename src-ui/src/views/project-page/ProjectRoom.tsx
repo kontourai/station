@@ -61,6 +61,7 @@ import {
   RoomAgentActivity,
   type RoomAgentPhase,
 } from '../../components/room/RoomAgentActivity';
+import { RoomAgentProfile } from '../../components/room/RoomAgentProfile';
 import {
   RoomAttachmentList,
   type RoomAttachmentSource,
@@ -100,6 +101,7 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import { useProjectRoomMessageActions } from '../../hooks/useProjectRoomMessageActions';
 import { useRoomAttachments } from '../../hooks/useRoomAttachments';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import {
   RoomCoordinatorBar,
@@ -619,6 +621,7 @@ function ProjectRoomSession({
   const composer = useRef<HTMLTextAreaElement>(null);
   const section = useRef<HTMLElement>(null);
   const compact = useIsMobile();
+  const profiles = useSurfaceVisibilityFlags().has('task-collaboration');
   const room = useProjectRoom(requestScope, slug, projectId, channelId);
   const channels = useProjectRoomChannels(requestScope, slug, projectId);
   // #5063: `#general` (the default channel) has the Project's coordinator.
@@ -1575,6 +1578,15 @@ function ProjectRoomSession({
       ).values(),
     ];
     const name = message.actor.displayName;
+    const request =
+      profiles && message.actor.kind === 'agent' && !message.deletedAt
+        ? room.agents.find(
+            (item) =>
+              item.state === 'published' &&
+              item.publishedMessageId === message.messageId &&
+              item.agentId === message.actor.id,
+          )
+        : undefined;
     const reactions = reactionViews(message);
     const showReactions = (anchor: HTMLElement) =>
       openPopover(setReactionsFor, message.messageId, anchor);
@@ -1597,6 +1609,17 @@ function ProjectRoomSession({
         id: message.actor.id,
         label: name,
         agent: message.actor.kind === 'agent',
+        avatar: request && (
+          <RoomAgentProfile
+            name={name}
+            scope={requestScope}
+            projectSlug={slug}
+            agentId={request.agentId}
+            requestedBy={
+              memberNames.get(request.actor.id) ?? request.actor.displayName
+            }
+          />
+        ),
       },
       at: message.createdAt,
       reply: !inThread && !!message.replyTo,
@@ -1624,6 +1647,15 @@ function ProjectRoomSession({
               <RoomCoordinatorCard
                 messageId={message.messageId}
                 ports={coordinatorPorts}
+                answer={room.agents.find(
+                  (request) =>
+                    request.state === 'published' &&
+                    request.actor.id === me.id &&
+                    request.publishedMessageId === message.messageId &&
+                    request.agentId === message.actor.id,
+                )}
+                answerText={message.text}
+                agentName={name}
               />
             )}
         </>
@@ -1998,7 +2030,7 @@ function ProjectRoomSession({
                 openThread ? undefined : room.history.isError ? (
                   <ErrorState
                     variant="compact"
-                    title="This thread could not be loaded."
+                    title="Couldn't load this thread"
                     action={
                       <Button
                         onClick={() =>
@@ -2048,7 +2080,7 @@ function ProjectRoomSession({
                 room.history.isError ? (
                   <ErrorState
                     variant="compact"
-                    title="History could not be loaded."
+                    title="Couldn't load history"
                     action={
                       <Button onClick={() => void room.history.refetch()}>
                         Retry
@@ -2860,7 +2892,7 @@ function ProjectRoomAgentPanel({
         handle?.state === 'published' || handle?.state === 'cancelled';
       if (!settled) {
         setNotice(
-          'Finish or clear the current Agent request before asking again.',
+          'Finish or clear the active Agent request before asking again.',
         );
         return;
       }

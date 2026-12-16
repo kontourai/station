@@ -194,6 +194,14 @@ function renderFloat(
   if (!area.isConnected) document.body.appendChild(area);
   const transport = vi.fn(async (input: unknown, init?: RequestInit) => {
     const url = new URL(String(input));
+    if (
+      init?.method === 'DELETE' &&
+      url.pathname === `/api/browser/sessions/${SESSION}`
+    )
+      return Response.json({
+        success: true,
+        data: { ...sessions[0], state: 'closed' },
+      });
     // A person's answer to a held dialog: the page moves on, so the dialog
     // is no longer on the session.
     if (
@@ -472,6 +480,30 @@ describe('auto-float', () => {
     expect(transport).not.toHaveBeenCalled();
   });
 
+  test('a floated browser only ends after explicit confirmation', async () => {
+    const { area } = chatArea();
+    const { transport } = renderFloat(area);
+    await screen.findByTestId('float-canvas');
+    openPill();
+    const end = () =>
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'End browser session for everyone',
+        }),
+      );
+    end();
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(
+      transport.mock.calls.some(([, init]) => init?.method === 'DELETE'),
+    ).toBe(false);
+    if (!screen.queryByRole('toolbar')) openPill();
+    end();
+    fireEvent.click(await screen.findByRole('button', { name: 'End session' }));
+    await waitFor(() => expect(player()).toBeNull());
+    expect(
+      transport.mock.calls.filter(([, init]) => init?.method === 'DELETE'),
+    ).toHaveLength(1);
+  });
   test('a session the user closed in this conversation is never floated there again, even after a reload', async () => {
     const { area } = chatArea();
     renderFloat(area);

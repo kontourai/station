@@ -1,0 +1,35 @@
+{
+  "revision": "981aa2955b15be7143a260e8fbd60319a5a1e07d",
+
+  "notes": [
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the main entry change against this document. A failed custom appearance import now resolves as an optional startup step before the existing render callback. Provider composition, route admission, and recovery from a failed app entry remain as documented.","inputs":["docs/design/answer-share-permalinks.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"Reviewed the Vite change against this document. The new module entries are limited to the best-effort browser service worker warm graph. Native build mode still omits the offline plugin. The Vite proxy, ports, CSP, and OAuth endpoints are unaffected.","inputs":["docs/design/outside-agent-mcp-r3-evidence.md","vite.config.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"Reviewed the Vite change against this document. The new module entries are limited to the best-effort browser service worker warm graph. Native build mode still omits the offline plugin. The Vite proxy, ports, CSP, and OAuth endpoints are unaffected.","inputs":["docs/guides/android-build.md","vite.config.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the Vite change against this document. The new module entries are limited to the best-effort browser service worker warm graph. Native build mode still omits the offline plugin. The Vite proxy, ports, CSP, and OAuth endpoints are unaffected.","inputs":["docs/guides/desktop-build.md","vite.config.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed the Vite change against this document. The new module entries are limited to the best-effort browser service worker warm graph. Native build mode still omits the offline plugin. The Vite proxy, ports, CSP, and OAuth endpoints are unaffected.","inputs":["docs/guides/desktop-tray.md","vite.config.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the main entry change against this document. A failed custom appearance import now resolves as an optional startup step before the existing render callback. Provider composition, route admission, and recovery from a failed app entry remain as documented.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed the Vite change against this document. The new module entries are limited to the best-effort browser service worker warm graph. Native build mode still omits the offline plugin. The Vite proxy, ports, CSP, and OAuth endpoints are unaffected.","inputs":["docs/guides/release-channel-ports.md","vite.config.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the main entry change against this document. A failed custom appearance import now resolves as an optional startup step before the existing render callback. Provider composition, route admission, and recovery from a failed app entry remain as documented.","inputs":["docs/guides/responsive-ui.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the first-render path and browser offline warm graph. Cached custom appearance still applies before the first render when the chunk is available. A failed optional import leaves the startup theme visible and allows the app to render.","inputs":["docs/guides/theming.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the main entry change against this document. A failed custom appearance import now resolves as an optional startup step before the existing render callback. Provider composition, route admission, and recovery from a failed app entry remain as documented.","inputs":["docs/patterns/backend.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the main entry change against this document. A failed custom appearance import now resolves as an optional startup step before the existing render callback. Provider composition, route admission, and recovery from a failed app entry remain as documented.","inputs":["docs/patterns/frontend.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the main entry change against this document. A failed custom appearance import now resolves as an optional startup step before the existing render callback. Provider composition, route admission, and recovery from a failed app entry remain as documented.","inputs":["docs/reference/env-vars.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Reviewed the Vite change against this document. The new module entries are limited to the best-effort browser service worker warm graph. Native build mode still omits the offline plugin. The Vite proxy, ports, CSP, and OAuth endpoints are unaffected.","inputs":["docs/reference/outside-agent-oauth.md","vite.config.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the main entry change against this document. A failed custom appearance import now resolves as an optional startup step before the existing render callback. Provider composition, route admission, and recovery from a failed app entry remain as documented.","inputs":["docs/reference/sdk.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed the main entry change against this document. A failed custom appearance import now resolves as an optional startup step before the existing render callback. Provider composition, route admission, and recovery from a failed app entry remain as documented.","inputs":["docs/user/native-recovery.md","src-ui/src/main.tsx"]}
+  ]
+}

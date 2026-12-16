@@ -1,0 +1,7 @@
+{
+  "revision": "0f728529cfdf38bb6e740355fa2ebeedddfa37c3",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"connections.md changed only the LAN-discovery section for macOS desktop browsing. Checked citing pages: their references to connection behavior elsewhere are unaffected.","inputs":["docs/guides/connections.md"]}
+  ]
+}

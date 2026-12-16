@@ -1,0 +1,19 @@
+{
+  "revision": "f874f718dce91bbb3eadf13c309901c9f2c8dd98",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Traced the refreshed approval card and review sheet through the projected request kind, exact opened-event identity and the shared answer handler. Checked that the sheet applies the published grant scopes and keeps form answers on the individual input path. The engine and policy claims are source-reviewed here.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/chat/ApprovalSheetContext.ts","src-ui/src/components/chat/ApprovalSheetProvider.tsx","src-ui/src/components/chat/ToolCallDisplay.tsx"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked the ChatMessageList change against UIBlockActionsContext and the existing foreground sender. The new review sheet consumes orchestration requests. Chat-native tool forms still send through their existing conversation re-entry path.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked pending-status reveal, in-place review and the preview gating in ChatMessageList, ApprovalSheetProvider and ToolCallDisplay. Updated the documented selection and grant behavior to match the review sheet. Source inspection and fixture tests cover different evidence from a live provider.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the reviewed ToolCallDisplay change against the existing typed MCP tool-reference check and TranscriptMCPApp render branch. The review flow composes decision controls for open requests. The documented completed-result eligibility path still applies.","inputs":["docs/design/mcp-ui-host.md","src-ui/src/components/chat/ToolCallDisplay.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the approval reveal event and shared Chat workspace preview context. The new review sheet opens inside a chat through the existing request path, with the header, regions and chat navigation composed as documented.","inputs":["docs/design/placement.md","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the new chat approval instructions against the preview gate, the first pending request, the sheet's selection and exact grant actions, and the individual input form. The existing Inbox and Agent policy sections continue to describe their own paths.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Checked the added guide section against the implementation. Approvals still address the existing Session ID and exact request event through the common transport. The reviewed historical Agent ID removal claims continue to apply.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]}
+  ]
+}

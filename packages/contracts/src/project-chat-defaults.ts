@@ -1,4 +1,5 @@
 import type { ApprovalMode } from './provider.js';
+import type { WorkspaceIsolationMode } from './workspace-isolation.js';
 
 /**
  * How a Project preselects a NEW chat's model, and how it sets a new chat's
@@ -137,6 +138,18 @@ export function resolveProjectChatApprovalDefault(input: {
 export interface ProjectChatDefaultsView {
   version: 'station.project-chat-defaults/v1';
   projectSlug: string;
+  /**
+   * Present for worktree mode. `no-commits` means HEAD names no commit.
+   * `unchecked` means the repository was unavailable or the read could not finish.
+   */
+  worktreeBase?: 'commit' | 'no-commits' | 'unchecked';
+  workspaceChoice?: {
+    defaultMode: WorkspaceIsolationMode;
+    locked: boolean;
+    worktreeBase:
+      | NonNullable<ProjectChatDefaultsView['worktreeBase']>
+      | 'not-git';
+  };
   model: {
     selection: ProjectChatDefaultSelection;
     /**

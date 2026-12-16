@@ -185,8 +185,44 @@ test('outside layout listing does not open replacement records after a slug is r
   expect(JSON.stringify(result)).not.toContain('id-replacement');
 });
 
+/**
+ * #5868: the design excludes notifications from this surface in v1, and the
+ * milestone feed answers a person's own credential only. This fails if a
+ * tool for it is ever added here without the design admitting it.
+ */
+test('the milestone feed is not in the outside catalog, and a call to it is an unknown tool', async () => {
+  const f = await fixture();
+  const tokens = f.grant();
+  const { session, response } = await f.initialize(tokens.accessToken);
+  await response.text();
+  const listed = await payload(
+    await f.rpc(tokens.accessToken, 'tools/list', {}, session),
+  );
+  const names = listed.result.tools.map((tool: { name: string }) => tool.name);
+  expect(names).toContain('list_projects');
+  expect(names).not.toContain('list_milestones');
+  const called = await f.rpc(
+    tokens.accessToken,
+    'tools/call',
+    { name: 'list_milestones', arguments: {} },
+    session,
+  );
+  expect((await payload(called)).error).toMatchObject({
+    code: -32602,
+    message: 'Unknown tool',
+  });
+});
+
 describe('outside-agent MCP transport and live authority', () => {
-  test('list_active_work filters the live grant before projection and refuses another grant’s cursor', async () => {
+  test.each(['list_active_work', 'list_project_activity'] as const)(
+    '%s excludes foreign Projects and checks the grant and tool before paging',
+    checkActivity,
+  );
+
+  async function checkActivity(
+    name: 'list_active_work' | 'list_project_activity',
+  ) {
+    const allActivity = name === 'list_project_activity';
     let projectedStore!: EventStore;
     const firstSessionId = `alpha-one-${'é'.repeat(350)}`;
     const f = await fixture(({ home, clock, projects, cleanup }) => {
@@ -214,7 +250,9 @@ describe('outside-agent MCP transport and live authority', () => {
         extra: Record<string, unknown> = {},
         ephemeral = false,
       ) => {
-        const timestamp = new Date(clock.now - 60_000).toISOString();
+        const timestamp = new Date(
+          clock.now - (threadId === 'old-alpha' ? 9 * DAY : 60_000),
+        ).toISOString();
         eventStore.appendEvent({
           eventId: `${threadId}:start`,
           threadId,
@@ -241,6 +279,8 @@ describe('outside-agent MCP transport and live authority', () => {
       };
       seed(firstSessionId, 'id-alpha');
       seed('alpha-two', 'id-alpha');
+      seed('foreign-readable', 'id-foreign');
+      seed('old-alpha', 'id-alpha');
       seed('alpha-change-during-refresh', 'id-alpha');
       seed('alpha-host', 'id-alpha', 'operator', {
         [STATION_CONFINEMENT_METADATA_KEY]: 'host',
@@ -353,34 +393,43 @@ describe('outside-agent MCP transport and live authority', () => {
       projectedStore = eventStore;
       return { eventStore, orchestrationService: service, dispatchScope };
     });
-    const projection = vi.spyOn(
-      projectedStore,
-      'listSessionProjectionEventsForThreads',
-    );
+    const projection = vi.spyOn(projectedStore, 'listingProjections');
     const client = async () => {
       const { accessToken } = f.grant();
       const { session, response } = await f.initialize(accessToken);
       await response.text();
       return {
         list: () => f.rpc(accessToken, 'tools/list', {}, session),
-        work: (args: Record<string, unknown>) =>
+        work: (args: Record<string, unknown>, tool = name) =>
           f.rpc(
             accessToken,
             'tools/call',
-            { name: 'list_active_work', arguments: args },
+            { name: tool, arguments: args },
             session,
           ),
       };
     };
     const alpha = await client();
     const listed = await payload(await alpha.list());
+    // With every reader this surface has wired, still no milestone feed.
+    expect(
+      listed.result.tools.map((tool: { name: string }) => tool.name),
+    ).not.toContain('list_milestones');
     expect(listed.result.tools).toContainEqual(
       expect.objectContaining({
-        name: 'list_active_work',
+        name,
         annotations: { readOnlyHint: true },
         inputSchema: expect.objectContaining({ additionalProperties: false }),
       }),
     );
+    for (const args of [
+      { projectSlug: 'foreign' },
+      { sessionId: 'foreign-readable' },
+      ...(allActivity ? [{ activeWithinMinutes: 5 }] : []),
+    ]) {
+      expect((await payload(await alpha.work(args))).error.code).toBe(-32602);
+    }
+    expect(projection).not.toHaveBeenCalled();
     const first = JSON.parse(
       (await payload(await alpha.work({ limit: 1 }))).result.content[0].text,
     ).data;
@@ -403,20 +452,46 @@ describe('outside-agent MCP transport and live authority', () => {
     expect(
       second.sessions.map((row: { sessionId: string }) => row.sessionId),
     ).toEqual(['alpha-two']);
-    expect(second.nextCursor).toBeNull();
+    if (allActivity) {
+      const third = JSON.parse(
+        (await payload(await alpha.work({ cursor: second.nextCursor }))).result
+          .content[0].text,
+      ).data;
+      expect(
+        third.sessions.map((row: { sessionId: string }) => row.sessionId),
+      ).toEqual(['old-alpha']);
+      expect(third.nextCursor).toBeNull();
+    } else expect(second.nextCursor).toBeNull();
+    const crossTool = await payload(
+      await alpha.work(
+        { cursor: first.nextCursor },
+        allActivity ? 'list_active_work' : 'list_project_activity',
+      ),
+    );
+    expect(crossTool.error.code).toBe(-32602);
     const otherGrant = await client();
     const foreignCursor = await payload(
       await otherGrant.work({ cursor: first.nextCursor }),
     );
     expect(foreignCursor.error).toMatchObject({
       code: -32602,
-      message: 'Invalid active-work cursor',
+      message: allActivity
+        ? 'Invalid Project activity cursor'
+        : 'Invalid active-work cursor',
     });
-    expect(projection.mock.calls.map(([ids]) => [...ids].sort())).toEqual([
-      [firstSessionId, 'alpha-two'],
-      [firstSessionId, 'alpha-two'],
-    ]);
-  });
+    // A cold page first requests a worker read and then rechecks the
+    // selection. Count completed folds and verify scope on every attempt.
+    const completed = projection.mock.results.filter(
+      (result) => result.type === 'return' && !result.value.waitForProjection,
+    );
+    expect(completed).toHaveLength(allActivity ? 3 : 2);
+    for (const [ids] of projection.mock.calls)
+      expect([...ids].sort()).toEqual([
+        firstSessionId,
+        'alpha-two',
+        'old-alpha',
+      ]);
+  }
 
   test('anonymous GET before initialize challenges with resource metadata; no cookie/query/internal/device substitution', async () => {
     const f = await fixture();

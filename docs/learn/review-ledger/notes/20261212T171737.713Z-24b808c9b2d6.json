@@ -1,0 +1,13 @@
+{
+  "revision": "b526061b85b08f6aadcbb660fd3422ed5a75ab43",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the keyboard guide, tray entry, module map and SDK integration against the palette. Its existing keyboard legend loads when a keyboard-capable palette first opens. Search, actions and shortcut routing remain in the palette.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed the keyboard guide, tray entry, module map and SDK integration against the palette. Its existing keyboard legend loads when a keyboard-capable palette first opens. Search, actions and shortcut routing remain in the palette.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed the keyboard guide, tray entry, module map and SDK integration against the palette. Its existing keyboard legend loads when a keyboard-capable palette first opens. Search, actions and shortcut routing remain in the palette.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the keyboard guide, tray entry, module map and SDK integration against the palette. Its existing keyboard legend loads when a keyboard-capable palette first opens. Search, actions and shortcut routing remain in the palette.","inputs":["src-ui/src/components/CommandPalette.tsx"]}
+  ]
+}

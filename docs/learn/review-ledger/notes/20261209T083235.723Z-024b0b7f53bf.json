@@ -1,0 +1,7 @@
+{
+  "revision": "e1287d6838074dca487040ab107d7acb9a75790f",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Added one fixture-only suite to UNREPORTED_PATH_READING_SUITES; the path-read scan behaviour and the cwd-relative native-literal derivation testing.md describes are unchanged.","inputs":["scripts/__tests__/path-read-pin-boundary.test.ts"]}
+  ]
+}

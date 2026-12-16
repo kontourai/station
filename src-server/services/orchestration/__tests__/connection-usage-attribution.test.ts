@@ -12,6 +12,8 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { UsageAggregator } from '../../../analytics/usage-aggregator.js';
 import { readAuthorizedUsageExport } from '../../../analytics/usage-export-reader.js';
 import { createAnalyticsRoutes } from '../../../routes/operations/analytics.js';
+import { createLogger } from '../../../utils/logger.js';
+import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { EventStore, usageReceiptEventsSql } from '../event-store.js';
 import { SessionTranscriptReads } from '../session-transcript-reads.js';
 
@@ -36,7 +38,11 @@ function usageReads(store: EventStore): SessionTranscriptReads {
   });
 }
 
-function usageRoute(store: EventStore, home: string) {
+function usageRoute(
+  store: EventStore,
+  home: string,
+  agentUsage?: Parameters<typeof createAnalyticsRoutes>[8],
+) {
   const reads = usageReads(store);
   const aggregator = new UsageAggregator(home, {
     get: () => ({
@@ -45,8 +51,16 @@ function usageRoute(store: EventStore, home: string) {
         reads.listUsageReceipts(authority, stationId, request),
     }),
   });
-  return createAnalyticsRoutes(aggregator, undefined, () =>
-    sessionReadAuthorityFromRequest(OWNER, undefined, undefined),
+  return createAnalyticsRoutes(
+    aggregator,
+    undefined,
+    () => sessionReadAuthorityFromRequest(OWNER, undefined, undefined),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    agentUsage,
   );
 }
 
@@ -136,6 +150,24 @@ function startLegacySession(
   });
 }
 
+function startAgentSession(
+  store: EventStore,
+  threadId: string,
+  agentSlug: string,
+  agentName?: string,
+) {
+  store.appendEvent({
+    eventId: `${threadId}-started`,
+    provider: 'bedrock',
+    threadId,
+    sessionId: threadId,
+    createdAt: new Date().toISOString(),
+    method: 'session.started',
+    initialState: 'created',
+    metadata: { userId: OWNER, agentSlug, agentName },
+  });
+}
+
 function completeTurn(
   store: EventStore,
   threadId: string,
@@ -180,6 +212,231 @@ describe('usage attribution to connections', () => {
       { from: day, to: day },
     ).receipts;
   };
+
+  test('agent rollup retains turn-time attribution, costs and the latest name after rename and deletion', async () => {
+    const agentPreviews = new FeaturePreviewRegistry(
+      home,
+      createLogger({ name: 'usage-agent-test' }),
+    );
+    const preview = agentPreviews.bind({
+      id: 'usage-by-agent',
+      label: 'Usage by agent',
+      description: 'Group usage by Agent.',
+    });
+    let agents = [
+      { slug: 'reviewer', name: 'Code Reviewer' },
+      { slug: 'builder', name: 'Code Builder' },
+    ];
+    const app = usageRoute(store, home, {
+      preview,
+      listAgents: async () => agents,
+    });
+    const path = rollupPath({
+      groupBy: 'agent',
+      pageSize: '1',
+      includeAggregate: '1',
+    });
+    const off = await app.request(path);
+    expect(off.status).toBe(404);
+    expect(await off.json()).toMatchObject({
+      code: 'feature_preview_disabled',
+      previewId: 'usage-by-agent',
+    });
+    expect((await app.request(rollupPath())).status).toBe(200);
+    await agentPreviews.setEnabled('usage-by-agent', true);
+
+    const createdAt = new Date().toISOString();
+    const session = {
+      threadId: 'agent-session',
+      provider: 'bedrock',
+      createdAt,
+    };
+    store.appendEvent({
+      ...session,
+      eventId: 'agent-session-start',
+      sessionId: session.threadId,
+      method: 'session.started',
+      initialState: 'created',
+      metadata: { userId: OWNER, agentSlug: 'reviewer' },
+    });
+    const configure = (id: string, metadata: Record<string, string>) =>
+      store.appendEvent({
+        ...session,
+        eventId: id,
+        sessionId: session.threadId,
+        method: 'session.configured',
+        cwd: '/work',
+        model: 'model-a',
+        metadata,
+      });
+    configure('configured-reviewer', {
+      agentSlug: 'reviewer',
+      agentName: 'Code Reviewer',
+    });
+    store.appendEvent({
+      ...session,
+      eventId: 'review-turn-start',
+      turnId: 'review-turn',
+      method: 'turn.started',
+      prompt: 'Review this change',
+    });
+    configure('configured-builder', { assignedAgentSlug: 'builder' });
+    for (const [id, promptTokens, reportedCostUsd] of [
+      ['review-usage-a', 16, 0.25],
+      ['review-usage-b', 24, 0.5],
+    ] as const) {
+      store.appendEvent({
+        ...session,
+        eventId: id,
+        turnId: 'review-turn',
+        method: 'token-usage.updated',
+        promptTokens,
+        completionTokens: 5,
+        reportedCostUsd,
+        pricingSnapshot: {
+          id: 'model-a-price',
+          capturedAt: createdAt,
+          currency: 'USD',
+          provider: 'bedrock',
+          model: 'model-a',
+          inputPerMillion: 12500,
+          outputPerMillion: 0,
+        },
+      });
+    }
+    completeTurn(store, session.threadId, 'build-turn', 30);
+    store.appendEvent({
+      ...session,
+      eventId: 'agent-session-restart',
+      sessionId: session.threadId,
+      method: 'session.started',
+      initialState: 'created',
+      metadata: { userId: OWNER },
+    });
+    completeTurn(store, session.threadId, 'unassigned-after-restart', 15);
+    startLegacySession(store, 'legacy-agent-session');
+    completeTurn(store, 'legacy-agent-session', 'legacy-agent-turn', 50);
+
+    const readRollup = async () => {
+      const response = await app.request(path);
+      expect(response.status).toBe(200);
+      const { data } = await readJson<{ data: UsageRollup }>(response);
+      expect(data.receipts).toHaveLength(1);
+      expect(data.aggregateReceipts).toBeUndefined();
+      expect(data.rows).toHaveLength(3);
+      return new Map(data.rows.map((row) => [row.key, row]));
+    };
+    const rows = await readRollup();
+    const reviewer = rows.get('agent:"reviewer"');
+    expect(reviewer).toMatchObject({
+      agentId: 'reviewer',
+      agentName: 'Code Reviewer',
+      inputTokens: 40,
+      outputTokens: 10,
+      receiptCount: 4,
+      reportedCost: { amount: 0.75, currency: 'USD' },
+      estimatedCost: {
+        amount: 0.5,
+        currency: 'USD',
+        pricingSnapshotId: 'model-a-price',
+      },
+    });
+    expect(rows.get('agent:"builder"')).toMatchObject({
+      agentId: 'builder',
+      agentName: 'Code Builder',
+      inputTokens: 30,
+    });
+    expect(rows.get('agent:unattributed')).toMatchObject({
+      agentName: 'Unattributed',
+      inputTokens: 65,
+    });
+
+    agents = agents.map((agent) =>
+      agent.slug === 'reviewer' ? { ...agent, name: 'Release Checker' } : agent,
+    );
+    expect((await readRollup()).get('agent:"reviewer"')?.agentName).toBe(
+      'Release Checker',
+    );
+    startAgentSession(store, 'renamed-reviewer', 'reviewer', 'Release Checker');
+    completeTurn(store, 'renamed-reviewer', 'renamed-review-turn', 11);
+    completeTurn(store, session.threadId, 'review-turn', 2);
+    const renamed = (await readRollup()).get('agent:"reviewer"');
+    expect(renamed).toMatchObject({
+      ...reviewer,
+      agentName: 'Release Checker',
+      inputTokens: 53,
+      outputTokens: 12,
+      pricingStatus: 'unpriced',
+      receiptCount: 6,
+    });
+    agents = agents.filter(({ slug }) => slug !== 'reviewer');
+    expect((await readRollup()).get('agent:"reviewer"')).toEqual(renamed);
+  });
+
+  test('legacy default and public Station agent usage share one named row', async () => {
+    const app = usageRoute(store, home, {
+      preview: { select: (branches) => branches.enabled() },
+      listAgents: async () => [{ slug: 'station', name: 'Station' }],
+    });
+    startAgentSession(store, 'legacy-default', 'default');
+    startAgentSession(store, 'public-station', 'station');
+    completeTurn(store, 'legacy-default', 'legacy-default-turn', 10);
+    completeTurn(store, 'public-station', 'public-station-turn', 20);
+
+    const response = await app.request(rollupPath({ groupBy: 'agent' }));
+    expect(response.status).toBe(200);
+    const { data } = await readJson<{ data: UsageRollup }>(response);
+    expect(data.rows).toEqual([
+      expect.objectContaining({
+        key: 'agent:"station"',
+        agentId: 'station',
+        agentName: 'Station',
+        inputTokens: 30,
+        receiptCount: 2,
+      }),
+    ]);
+    expect(data.receipts.map(({ agentId }) => agentId)).toEqual([
+      'station',
+      'station',
+    ]);
+  });
+
+  test('agent rollup succeeds with recorded names and IDs when the registry read fails', async () => {
+    const app = usageRoute(store, home, {
+      preview: { select: (branches) => branches.enabled() },
+      listAgents: async () => {
+        throw new Error('Agent registry unreadable');
+      },
+    });
+    startAgentSession(store, 'named', 'reviewer', 'Release Checker');
+    startAgentSession(store, 'no-name', 'builder');
+    completeTurn(store, 'named', 'named-turn', 10);
+    completeTurn(store, 'no-name', 'no-name-turn', 20);
+
+    const response = await app.request(rollupPath({ groupBy: 'agent' }));
+    expect(response.status).toBe(200);
+    const { data } = await readJson<{ data: UsageRollup }>(response);
+    expect(data.rows).toHaveLength(2);
+    const namedReceipt = data.receipts.find(
+      ({ agentId }) => agentId === 'reviewer',
+    );
+    expect(namedReceipt).toMatchObject({ agentName: 'Release Checker' });
+    expect(namedReceipt).not.toHaveProperty('agentNameSourceSequence');
+    expect(data.rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          agentId: 'reviewer',
+          agentName: 'Release Checker',
+          inputTokens: 10,
+        }),
+        expect.objectContaining({
+          agentId: 'builder',
+          agentName: 'builder',
+          inputTokens: 20,
+        }),
+      ]),
+    );
+  });
 
   test('receipts carry the recorded engine and provider; legacy sessions stay unattributed', () => {
     startAttributedSession(store, 'attributed', {

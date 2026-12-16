@@ -1,0 +1,7 @@
+{
+  "revision": "6f5e10c487959c222c1cc067f0ca5f241462d15e",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Edited: Restore returns to the last open level and never closes the dock (useDockShellChrome restoreDockFromMaximized openSnap); chevron direction follows open/collapsed via data-collapsed on the dock toggle; checked against useDockShellChrome and ChatWorkspaceHeader.dockToggle tests.","inputs":["docs/guides/responsive-ui.md"]}
+  ]
+}

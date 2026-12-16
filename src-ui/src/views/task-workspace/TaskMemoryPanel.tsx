@@ -1,3 +1,4 @@
+import type { AutomationTaskStepsProjection } from '@kontourai/station-contracts/automation';
 import {
   isLiveTaskRecord,
   TASK_MEMORY_LIMITS,
@@ -17,7 +18,14 @@ import {
   useWriteTaskRecordMutation,
 } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
-import { type FormEvent, type ReactNode, useId, useState } from 'react';
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
@@ -25,6 +33,8 @@ import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { errorText } from '../../utils/errorText';
 import { absoluteTime, relativeTime } from '../../utils/relativeTime';
+import { taskQuestionTarget } from '../home/work-facts';
+import { AutomationStepChoices } from './AutomationStepChoices';
 
 const LIVE_SECTIONS: ReadonlyArray<{
   kind: TaskRecordKind;
@@ -48,10 +58,35 @@ const TIER_LABELS = { standing: 'Standing', on_topic: 'On topic' } as const;
  * and keyed decisions, open questions and dead ends. People edit the summary
  * and answer questions here under the same rules agents' tools follow.
  */
-export function TaskMemoryPanel({ taskId }: { taskId: string }) {
-  const memory = useTaskMemoryQuery(taskId);
+export function TaskMemoryPanel({
+  taskId,
+  target,
+  automationSteps,
+}: {
+  taskId: string;
+  target?: { createdAt: string; question: string };
+  /**
+   * A stepped automation's place on this Task. Its own open question is
+   * answered with its choices, never with free text.
+   */
+  automationSteps?: AutomationTaskStepsProjection;
+}) {
+  const memory = useTaskMemoryQuery(
+    taskId,
+    target ? { refetchOnMount: 'always' } : undefined,
+  );
   const titleId = useId();
   const records = memory.data?.records ?? [];
+  const selected =
+    target && memory.isFetchedAfterMount && !memory.error
+      ? records.find(
+          (record) =>
+            record.taskId === taskId &&
+            record.kind === 'question' &&
+            record.state === 'open' &&
+            taskQuestionTarget(target.createdAt, record) === target.question,
+        )
+      : undefined;
   const history = records.filter((record) => !isLiveTaskRecord(record));
   return (
     <section
@@ -81,12 +116,20 @@ export function TaskMemoryPanel({ taskId }: { taskId: string }) {
         />
       ) : (
         <>
+          {target && !memory.isFetching && !selected && (
+            <p role="status">
+              That question changed or closed. Check the current questions
+              below.
+            </p>
+          )}
           <TaskSummaryBlock taskId={taskId} summary={memory.data.summary} />
           <div className="task-memory__sections">
             {LIVE_SECTIONS.map((section) => (
               <TaskRecordList
                 key={section.kind}
+                selected={selected}
                 taskId={taskId}
+                automationSteps={automationSteps}
                 supportsAnswerVersionCheck={
                   memory.data?.supportsAnswerVersionCheck === true
                 }
@@ -310,17 +353,21 @@ function TaskSummaryBlock({
 }
 
 function TaskRecordList({
+  selected,
   taskId,
+  automationSteps,
   supportsAnswerVersionCheck,
   title,
   empty,
   records,
 }: {
   taskId: string;
+  automationSteps?: AutomationTaskStepsProjection;
   supportsAnswerVersionCheck: boolean;
   title: string;
   empty: string;
   records: TaskMemoryRecord[];
+  selected?: TaskMemoryRecord;
 }) {
   const headingId = useId();
   return (
@@ -337,8 +384,19 @@ function TaskRecordList({
             <TaskRecordItem
               key={`${record.kind}:${record.key}`}
               record={record}
+              selected={record === selected}
             >
-              {record.state === 'open' && (
+              {record.state !== 'open' ? null : record.automation ? (
+                // A question an automation run wrote (the server marks it;
+                // the key says nothing) takes one of its choices, never free
+                // text. The buttons show only on the question of the wait
+                // that is open now.
+                automationSteps &&
+                automationSteps.question?.waitId === record.automation.waitId &&
+                automationSteps.runId === record.automation.runId ? (
+                  <AutomationStepChoices steps={automationSteps} />
+                ) : null
+              ) : (
                 <AnswerForm
                   taskId={taskId}
                   record={record}
@@ -357,13 +415,26 @@ function TaskRecordList({
 
 function TaskRecordItem({
   record,
+  selected,
   children,
 }: {
   record: TaskMemoryRecord;
   children?: ReactNode;
+  selected?: boolean;
 }) {
+  const entry = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!selected) return;
+    entry.current?.focus({ preventScroll: true });
+    entry.current?.scrollIntoView?.({ block: 'center' });
+  }, [selected]);
   return (
-    <li className="task-memory__entry" data-testid="task-memory-record">
+    <li
+      ref={entry}
+      tabIndex={selected ? -1 : undefined}
+      className="task-memory__entry"
+      data-testid="task-memory-record"
+    >
       <p className="task-memory__text">{record.text}</p>
       {record.answer ? (
         <p className="task-memory__answer">Answer: {record.answer}</p>

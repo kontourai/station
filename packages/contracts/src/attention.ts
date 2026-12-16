@@ -1,6 +1,12 @@
 import type { PullRequestLinkIdentity } from './conversation-pull-request-links.js';
+import type {
+  AllowedApprovalDecision,
+  InputRequestUrl,
+  InputRequestUrlBody,
+} from './input-request.js';
 import type { NotificationAction } from './notification.js';
 import type { RequestAnswerability } from './orchestration.js';
+import type { SessionFailureClassification } from './provider-failure.js';
 import type { RequestOpenedEvent } from './runtime-events.js';
 
 /** The exact canonical open event behind one actionable approval/permission. */
@@ -78,6 +84,10 @@ export type AttentionRequestInspection =
       answerability: RequestAnswerability;
       canRespond: boolean;
       requiresAnswers?: boolean;
+      /** Identifies the full request binding required for an allow. */
+      approvalContentDigest?: string;
+      approvalOnceUnavailable?: true;
+      allowedDecisions?: AllowedApprovalDecision[];
     }
   | {
       state: 'changed' | 'resolved' | 'unavailable';
@@ -154,6 +164,7 @@ export interface ApprovalAttentionItem extends AttentionItemBase {
   requestReference?: AttentionRequestReference;
   source: { notificationId: string; notificationSource: string };
   actions: NotificationAction[];
+  allowedDecisions?: AllowedApprovalDecision[];
   openHref?: string;
 }
 
@@ -256,6 +267,8 @@ export interface AttentionPeerRequestReference {
    * means it did not say (an older Station).
    */
   callerCanRespond?: boolean;
+  approvalOnceUnavailable?: true;
+  allowedDecisions?: AllowedApprovalDecision[];
 }
 
 /** See `NeedsInputAttentionItem` — same request-evidence projection, review_pending kind. */
@@ -367,6 +380,20 @@ export interface SessionFailedAttentionItem extends AttentionItemBase {
   engine?: string;
   /** Delegation target, else the assigned agent slug — whichever the session recorded. */
   agent?: string;
+  /**
+   * The engine's own classification of the failure that ended the session,
+   * from the same terminal `runtime.error` that supplied `body`. Absent when
+   * the engine did not classify it (older records, plugin engines, exits);
+   * `body` stays the readable fallback.
+   */
+  failure?: SessionFailureClassification;
+  /**
+   * Failed earlier Sessions of this item's conversation, folded into this
+   * item rather than listed beside it. Absent (never 0) when there are none.
+   */
+  earlierFailureCount?: number;
+  /** Readable failed threads whose stored turn notifications this row also represents. */
+  earlierFailureThreadIds?: string[];
 }
 
 /**
@@ -434,6 +461,8 @@ export interface DevicePairingAttentionItem extends AttentionItemBase {
    * `viewerCanDecide` then.
    */
   viewerCanApprove?: boolean;
+  /** Where the viewer can enter the number, exposed only when they can approve. */
+  numberEntry?: 'here' | 'passkey-page';
   /** The same for Deny, with the deny route's own caller and kind rules. */
   viewerCanDeny?: boolean;
   /** Review must continue in pairing management when account binding is required. */
@@ -827,5 +856,9 @@ export type AttentionInputReplyContext =
       engineId: string;
       modelId?: string;
       capabilities: Array<'image-input' | 'file-input'>;
+      /** URL request details. The link is present only for a caller who may answer. */
+      linkRequest?: Omit<InputRequestUrl, 'body'> & {
+        body: Omit<InputRequestUrlBody, 'url'> & { url?: string };
+      };
     }
   | { state: 'unavailable'; reference: AttentionRequestReference };

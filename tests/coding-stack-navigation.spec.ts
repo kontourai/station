@@ -9,7 +9,7 @@ import {
   openCodingView,
   selectCodingPane,
 } from './helpers/coding-stack';
-import { test } from './helpers/fixture-audit';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
   DEFAULT_CONVERSATION_LOOKUPS,
   DEFAULT_CONVERSATIONS,
@@ -18,6 +18,7 @@ import {
   seedActiveChats,
   seedOrchestrationRoutes,
 } from './helpers/orchestration';
+import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
 
 /**
  * #928 coding stack, desktop slice: the Coding layout's centre is a
@@ -127,6 +128,25 @@ const inbox = (page: Page) =>
 async function landOnChat(page: Page) {
   await page.goto(`${ROUTE}?chat=conv-1`);
   await expect(centreChat(page)).toBeVisible({ timeout: 20_000 });
+}
+
+async function openChatFromPalette(page: Page, primary: string) {
+  await page.keyboard.press(`${primary}+KeyK`);
+  const palette = page.getByRole('dialog', { name: 'Command palette' });
+  const search = palette.getByRole('combobox', {
+    name: 'Search commands, projects and chats',
+    exact: true,
+  });
+  await expect(search).toBeFocused();
+  await search.fill('Open chat dock');
+  await expect(search).toHaveValue('Open chat dock');
+  const command = palette.getByRole('option', {
+    name: 'Open chat dock Actions',
+    exact: true,
+  });
+  await expect(command).toHaveAttribute('aria-selected', 'true');
+  await search.press('Enter');
+  await expect(palette).toHaveCount(0);
 }
 
 async function drillIntoDiff(page: Page) {
@@ -405,11 +425,7 @@ test.describe('Coding stack — the dock is left as the reader had it', () => {
     await page.keyboard.press(`${primary}+KeyD`);
     await expect(chatPage(page)).toHaveAttribute('data-active', 'true');
     await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
-    await page.keyboard.press(`${primary}+KeyK`);
-    await page
-      .getByRole('combobox', { name: 'Search commands' })
-      .fill('Open chat dock');
-    await page.keyboard.press('Enter');
+    await openChatFromPalette(page, primary);
     await expect(chatPage(page)).toHaveAttribute('data-active', 'true');
     await expect(page.locator('#chat-dock')).toHaveCount(0);
     // Nothing on the route rewrote the reader's dock.
@@ -443,11 +459,7 @@ test.describe('Coding stack — the dock is left as the reader had it', () => {
     const before = await savedDock();
 
     await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
-    await page.keyboard.press(`${primary}+KeyK`);
-    await page
-      .getByRole('combobox', { name: 'Search commands' })
-      .fill('Open chat dock');
-    await page.keyboard.press('Enter');
+    await openChatFromPalette(page, primary);
     await expect(chatPage(page)).toHaveAttribute('data-active', 'true');
     await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
     await page.keyboard.press(`${primary}+KeyD`);
@@ -465,11 +477,25 @@ test.describe('Coding stack — the dock is left as the reader had it', () => {
     const mac = await page.evaluate(() =>
       navigator.platform.toUpperCase().includes('MAC'),
     );
+    await page.route('**/api/coding/files?**', (route) => {
+      const request = route.request();
+      const project = new URL(request.url()).searchParams.get('projectSlug');
+      return request.method() === 'GET' && project === 'dev'
+        ? route.fulfill({
+            json: {
+              success: true,
+              data: [{ name: 'app.ts', path: 'app.ts', type: 'file' }],
+            },
+          })
+        : rejectUnexpectedFixtureRequest(route);
+    });
     await landOnChat(page);
     await openCodingView(page, 'Files');
-    await expect(drillInPage(page)).toHaveAttribute('data-active', 'true');
-    const search = page.locator('.file-tree-panel__search-input');
+    const files = drillInPage(page);
+    await expect(files).toHaveAttribute('data-active', 'true');
+    const search = files.getByRole('searchbox', { name: 'Filter files' });
     await search.fill('two words');
+    await expect(search).toBeFocused();
     // Off macOS Alt+← in a field would be the browser's Back and could leave
     // the layout; the stack takes it and stays on the route. (Synthetic keys
     // do not reach the browser's own accelerators, so this proves the stack's
@@ -496,8 +522,9 @@ test.describe('Coding stack — phone (390px)', () => {
     await expect(
       page.getByRole('button', { name: 'Switch tool, current: Diff' }),
     ).toBeVisible();
-    const room = await drillInPage(page).boundingBox();
-    expect(room!.width).toBe(390);
+    const room = drillInPage(page);
+    await expect(room).toHaveCSS('transform', 'none');
+    expect((await room.boundingBox())!.width).toBe(390);
     await page
       .getByRole('button', { name: 'Switch tool, current: Diff' })
       .click();
@@ -783,7 +810,7 @@ test.describe('Coding stack — wide (1440px): one bar, the inbox, a file from F
     await seed(page);
   });
 
-  test('one bar above the transcript: the title once, Chat’s one verb (New) as a named icon beside the breadcrumb', async ({
+  test('one bar above the transcript with the title once and one New chat in Chats', async ({
     page,
   }) => {
     await landOnChat(page);
@@ -794,7 +821,13 @@ test.describe('Coding stack — wide (1440px): one bar, the inbox, a file from F
       centreChat(page).locator('.chat-dock__header-identity'),
     ).toHaveCount(0);
     await expect(bar(page).getByText('Dev Agent Chat')).toHaveCount(1);
-    const create = bar(page).getByRole('button', { name: 'New chat' });
+    const create = inbox(page).getByRole('button', {
+      name: 'New chat',
+      exact: true,
+    });
+    await expect(
+      bar(page).getByRole('button', { name: 'New chat' }),
+    ).toHaveCount(0);
     await expect(create).toBeVisible();
     // No words, and no Open beside it: the inbox sits beside Chat. No
     // session count either; the inbox enumerates the chats.
@@ -803,15 +836,17 @@ test.describe('Coding stack — wide (1440px): one bar, the inbox, a file from F
       bar(page).getByRole('button', { name: /^Open conversation/ }),
     ).toHaveCount(0);
     await expect(bar(page)).not.toContainText(/\bsessions?\b/i);
-    await expect(
-      bar(page).getByRole('button', { name: 'More dock actions' }),
-    ).toBeVisible();
-    // The bar is one row: every control shares the breadcrumb's line.
+    const more = bar(page).getByRole('button', { name: 'More dock actions' });
+    await expect(more).toBeVisible();
     const crumb = (await crumbs(page).boundingBox())!;
-    const verb = (await create.boundingBox())!;
+    const verb = (await more.boundingBox())!;
     expect(
       Math.abs(verb.y + verb.height / 2 - (crumb.y + crumb.height / 2)),
     ).toBeLessThan(12);
+    await create.click();
+    await expect(
+      centreChat(page).getByRole('region', { name: 'New chat', exact: true }),
+    ).toBeVisible();
   });
 
   test('a tool that would crowd the transcript folds the inbox, unfolds it on close, and never overrides the reader’s own choice', async ({
@@ -1152,7 +1187,7 @@ test.describe('Coding stack — wide (1440px): links, reloads and the Terminal a
     );
   }
 
-  test('a file link in the transcript opens beside Chat with Diff open, with Files open, and with nothing open — never as a history entry', async ({
+  test('a file link in the transcript opens beside Chat with Diff open, with Files open, and with nothing open — never as a history entry with Chat workspace off', async ({
     page,
   }) => {
     await seedWithTranscriptLink(page);
@@ -1197,6 +1232,72 @@ test.describe('Coding stack — wide (1440px): links, reloads and the Terminal a
       sidePanel(page).getByRole('heading', { name: 'app.ts' }),
     ).toBeVisible();
     expect(await historyLength(page)).toBe(length);
+    await expect(
+      page.getByRole('region', { name: 'File preview', exact: true }),
+    ).toHaveCount(0);
+  });
+
+  test('a file link in the transcript opens beside Chat with Diff open, with Files open, and with nothing open — never as a history entry with Chat workspace on', async ({
+    page,
+  }) => {
+    await enableChatWorkspacePreview(page);
+    await seedWithTranscriptLink(page);
+    await landOnChat(page);
+    // The transcript renders the path as a file chip: a link named by the
+    // file, titled with the path.
+    const link = centreChat(page).getByRole('link', { name: 'app.ts' });
+    await expect(link).toBeVisible();
+    const length = await historyLength(page);
+    const preview = page.getByRole('region', {
+      name: 'File preview',
+      exact: true,
+    });
+    const source = preview.getByRole('region', {
+      name: 'src/app.ts source',
+      exact: true,
+    });
+    const expectPreviewBesideChat = async () => {
+      await expect(preview).toHaveCount(1);
+      await expect(codingViewItem(page, 'app.ts')).toHaveCount(0);
+      await expect(preview.getByText('app.ts', { exact: true })).toBeVisible();
+      await expect(source).toContainText('export const app = true;');
+      await expect(centreChat(page)).toBeVisible();
+      const chatBox = (await centreChat(page).boundingBox())!;
+      const previewBox = (await preview.boundingBox())!;
+      expect(previewBox.x).toBeGreaterThanOrEqual(
+        chatBox.x + chatBox.width - 1,
+      );
+      expect(await historyLength(page)).toBe(length);
+      await expect(page).not.toHaveURL(/previewPath=/);
+    };
+
+    // Diff beside Chat.
+    await openCodingView(page, 'Diff');
+    await expect(
+      sidePanel(page).getByRole('heading', { name: 'Diff' }),
+    ).toBeVisible();
+    await link.click();
+    await expectPreviewBesideChat();
+    await expect(
+      sidePanel(page).getByRole('heading', { name: 'Diff' }),
+    ).toBeVisible();
+
+    // Files beside Chat: a link is not the pane's own row; the preview that
+    // is already open is shown, not opened again.
+    await openCodingView(page, 'Files');
+    await expect(sidePanel(page).locator('.file-tree-panel')).toBeVisible();
+    await link.click();
+    await expectPreviewBesideChat();
+    await expect(sidePanel(page).locator('.file-tree-panel')).toBeVisible();
+
+    // Nothing beside Chat.
+    await preview.getByRole('button', { name: 'Hide File preview' }).click();
+    await expect(preview).toBeHidden();
+    await codingViewItem(page, 'Files').click();
+    await expect(sidePanel(page)).toBeHidden();
+    await link.click();
+    await expectPreviewBesideChat();
+    await expect(sidePanel(page)).toBeHidden();
   });
 
   test('a fold the layout made comes back after a reload once the tool closes, and after leaving and returning', async ({
@@ -1287,5 +1388,55 @@ test.describe('Coding stack — wide touch screen (1440px, coarse pointer)', () 
       /.*/,
     );
     await expect(drillInPage(page)).toHaveAttribute('data-active', 'true');
+  });
+});
+
+test.describe('foldable Coding workspace', () => {
+  test.use({
+    viewport: { width: 951, height: 669 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  test('Book keeps the draft beside a diff and restores the single tool when flat', async ({
+    page,
+  }) => {
+    await seed(page);
+    await enableChatWorkspacePreview(page);
+    await landOnChat(page);
+    const draft = centreChat(page).locator('.chat-input textarea');
+    await draft.fill('Review the changed line');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 951,
+      height: 669,
+      mobile: true,
+      deviceScaleFactor: 1,
+      displayFeature: { orientation: 'vertical', offset: 456, maskLength: 40 },
+    });
+    await cdp.send('Emulation.setDevicePostureOverride', {
+      posture: { type: 'folded' },
+    });
+    const workbench = page.locator('.coding-workbench');
+    await expect(workbench).toHaveAttribute('data-mode', 'panels');
+    await openCodingView(page, 'Diff');
+    await expect(drillInPage(page).locator('.diff-panel')).toBeVisible();
+    await expect(draft).toBeVisible();
+    await expect(draft).toHaveValue('Review the changed line');
+    await expect
+      .poll(() =>
+        chatPage(page).evaluate((el) => el.getBoundingClientRect().right),
+      )
+      .toBeCloseTo(456, 0);
+    await expect
+      .poll(() =>
+        drillInPage(page).evaluate((el) => el.getBoundingClientRect().left),
+      )
+      .toBeCloseTo(496, 0);
+    await cdp.send('Emulation.setDevicePostureOverride', {
+      posture: { type: 'continuous' },
+    });
+    await expect(workbench).toHaveAttribute('data-mode', 'stack');
+    await expect(drillInPage(page)).toHaveAttribute('data-active', 'true');
+    await expect(chatPage(page)).not.toHaveAttribute('data-active', 'true');
   });
 });

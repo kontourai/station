@@ -22,7 +22,7 @@
 .code-block-body {
   overflow-x: auto;
   min-width: 0;
-  font-size: var(--text-base);
+  font-size: var(--st-body);
   line-height: 1.5;
 }
 .code-block-body pre {

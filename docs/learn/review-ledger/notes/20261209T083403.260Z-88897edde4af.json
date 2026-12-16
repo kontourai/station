@@ -1,0 +1,9 @@
+{
+  "revision": "9c9194ca3f3d06ffec256184b59b7eb0adfd978e",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Test-only change: the desktop Nearby visibility case now reads the seeded connections through the mock implementation instead of calling a hook inside a branch. Behaviour asserted is unchanged; connections.md and connect.md claims stand.","inputs":["src-ui/src/__tests__/ConnectStationDialog.test.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Test-only change: the desktop Nearby visibility case now reads the seeded connections through the mock implementation instead of calling a hook inside a branch. Behaviour asserted is unchanged; connections.md and connect.md claims stand.","inputs":["src-ui/src/__tests__/ConnectStationDialog.test.tsx"]}
+  ]
+}

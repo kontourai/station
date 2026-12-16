@@ -188,6 +188,44 @@ describe('executeSchedulerJobAttempt', () => {
     expect(notificationService.schedule).toHaveBeenCalledOnce();
   });
 
+  test('answers a turn that ran and failed as failed, not as outcome unknown', async () => {
+    mkdirSync(join(tempDir, 'scheduler', 'logs'), { recursive: true });
+    const settle = vi.fn().mockReturnValue({ kind: 'applied' });
+    const result = await executeSchedulerJobAttempt({
+      job: {
+        name: 'ran-and-failed',
+        prompt: 'run',
+        enabled: true,
+        createdAt: new Date().toISOString(),
+      },
+      id: 'ran-and-failed-1',
+      manual: true,
+      attempt: 1,
+      maxAttempts: 1,
+      startedAt: new Date().toISOString(),
+      receipt: receipt(join(tempDir, 'scheduler', 'logs', 'ran-failed.log'), {
+        settle,
+      }),
+      turnAdapter: {
+        invoke: vi
+          .fn()
+          .mockResolvedValue({ kind: 'failed', error: 'stream ended early' }),
+      },
+      notificationService: null,
+      announcedRunIds,
+      broadcast: vi.fn(),
+    });
+
+    expect(result).toMatchObject({
+      outcome: 'failed',
+      success: false,
+      error: 'stream ended early',
+    });
+    expect(settle).toHaveBeenCalledWith(
+      expect.objectContaining({ state: 'failed', terminal: true }),
+    );
+  });
+
   test('settles indeterminate when output persistence fails after provider completion, without retrying the artifact write', async () => {
     const settle = vi.fn().mockReturnValue({ kind: 'applied' });
     const output = join(tempDir, 'missing', 'output.log');

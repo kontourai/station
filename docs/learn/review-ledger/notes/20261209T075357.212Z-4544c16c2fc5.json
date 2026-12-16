@@ -1,0 +1,9 @@
+{
+  "revision": "5ca27ff0bfce94b4a10949a51ef7db578204e098",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reviewed the public getting-started link. It goes to the exact API section on GitHub. The public documentation hygiene gate passes with that link.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/reference/deploy-ledger.md","note":"Checked the newer release entries inherited from main. All ledger records passed the local schema check, and the rendered Markdown exactly matched the JSON projection. Published artifacts were outside this review.","inputs":["docs/reference/deploy-ledger.md","docs/reference/deploy-ledger.json"]}
+  ]
+}

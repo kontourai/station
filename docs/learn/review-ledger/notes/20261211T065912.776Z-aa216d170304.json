@@ -1,0 +1,7 @@
+{
+  "revision": "aa6865bf5aaf2f7b2ccbefc51eefd1425c87941f",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Verified the generated Session message delivery topic reproduces the reviewed architecture text about confirmed local result links.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

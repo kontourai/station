@@ -1,0 +1,15 @@
+{
+  "revision": "4797c2c4251cb0fdbaf2efd2298b7e4f0a479e7f",
+
+  "notes": [
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Added live autopilotActive overlay in ApprovalPosture.resolve preserving workspace confinement, preAutopilotMode snap-back, and non-leaking effectiveLevel; existing server-ordered posture rules are unchanged.","inputs":["src-server/services/orchestration/approval-posture.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Added live autopilotActive overlay in ApprovalPosture.resolve preserving workspace confinement, preAutopilotMode snap-back, and non-leaking effectiveLevel; existing server-ordered posture rules are unchanged.","inputs":["src-server/services/orchestration/approval-posture.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Added live autopilotActive overlay in ApprovalPosture.resolve preserving workspace confinement, preAutopilotMode snap-back, and non-leaking effectiveLevel; existing server-ordered posture rules are unchanged.","inputs":["src-server/services/orchestration/approval-posture.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Added live autopilotActive overlay in ApprovalPosture.resolve preserving workspace confinement, preAutopilotMode snap-back, and non-leaking effectiveLevel; existing server-ordered posture rules are unchanged.","inputs":["src-server/services/orchestration/approval-posture.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Added live autopilotActive overlay in ApprovalPosture.resolve preserving workspace confinement, preAutopilotMode snap-back, and non-leaking effectiveLevel; existing server-ordered posture rules are unchanged.","inputs":["src-server/services/orchestration/approval-posture.ts"]}
+  ]
+}

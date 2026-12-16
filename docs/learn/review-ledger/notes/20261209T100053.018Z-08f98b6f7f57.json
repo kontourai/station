@@ -1,0 +1,7 @@
+{
+  "revision": "d9c1b806a442931f74ae6c864c26d7d8fad33a00",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"The path-read gap list added the Serve exposure suite (from #6065) with its TLS fixture reason; the testing guide's path-read rule description still holds.","inputs":["docs/guides/testing.md","scripts/__tests__/path-read-pin-boundary.test.ts"]}
+  ]
+}

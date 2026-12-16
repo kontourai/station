@@ -1,0 +1,7 @@
+{
+  "revision": "cb70c8bedeb5ceb3853f70c517b0b5a009785394",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the picker launch coverage after correcting its lazy-load wait. The test still checks both preview settings, the visible model collections, and the exact provider route sent at launch.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/NewChatModalEngineChips.test.tsx"]}
+  ]
+}

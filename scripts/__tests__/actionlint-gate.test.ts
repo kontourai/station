@@ -7,6 +7,7 @@ import {
   expressionReadsCredential,
   FAST_CHECKS_JOB_TIMEOUT_MINUTES,
   findingKey,
+  legacyActionlintSources,
   PNPM_JS_SETUP_STEP,
   PNPM_SETUP_ACTION,
   PNPM_SETUP_NATIVE_GUARD,
@@ -21,6 +22,24 @@ import {
   VERIFIED_PNPM_SETUP_ACTION,
   WINDOWS_PR_EVIDENCE_UPLOAD_ACTION,
 } from '../actionlint-gate.mjs';
+
+test('only adapts the reviewed Gallery capture queue for legacy actionlint', () => {
+  const entry = readWorkflowDocuments().find(
+    ({ file }) => file === '.github/workflows/gallery-pr-check.yml',
+  );
+  if (!entry) throw new Error('Missing Gallery workflow');
+  expect(legacyActionlintSources([entry])[0].source).not.toContain(
+    'queue: max',
+  );
+  const copy = structuredClone(entry);
+  const doc = copy.document as {
+    jobs: Record<string, { concurrency: { group: string } }>;
+  };
+  doc.jobs['gallery-diff'].concurrency.group = 'one-group-per-pr';
+  expect(() => legacyActionlintSources([copy])).toThrow(
+    /Unreviewed FIFO job gallery-diff/,
+  );
+});
 
 type ParsedWorkflowStep = {
   name?: unknown;
@@ -1666,6 +1685,62 @@ describe('persistent runner policy', () => {
       expect(expressionReadsCredential(expression), expression).toBe(false);
   });
 
+  test('keeps the cold Home browser job off pull-request executions', () => {
+    expect(
+      persistentRunnerPolicyFindings(
+        primaryCiJobFixture('ui-first-paint', (job) => {
+          job.if = "github.event_name != 'push'";
+        }),
+      ),
+    ).toContainEqual({
+      file: '.github/workflows/ci.yml',
+      jobId: 'ui-first-paint',
+      message:
+        'Cold Home first paint must retain its reviewed merge-group runner, read-only permissions and step-scoped token',
+    });
+  });
+
+  test('rejects putting the first-paint token at job scope', () => {
+    const findings = persistentRunnerPolicyFindings(
+      primaryCiJobFixture('ui-first-paint', (job) => {
+        job.env = { GITHUB_TOKEN: `\${{ github.token }}` };
+      }),
+    );
+    expect(findings).toContainEqual({
+      file: '.github/workflows/ci.yml',
+      jobId: 'ui-first-paint',
+      message:
+        'ci.yml jobs must not reference secrets, the GitHub token, or the whole github context',
+    });
+  });
+
+  test('pins manual Cold Home A/A to its reviewed workflow', () => {
+    const file = '.github/workflows/first-paint-aa.yml';
+    const workflow = readWorkflowDocuments().find(
+      (entry) => entry.file === file,
+    );
+    if (!workflow?.document || typeof workflow.document !== 'object') {
+      throw new Error('Expected the Cold Home A/A workflow');
+    }
+    expect(persistentRunnerPolicyFindings([workflow])).toEqual([]);
+    expect(
+      persistentRunnerPolicyFindings([
+        {
+          ...workflow,
+          document: {
+            ...workflow.document,
+            permissions: { contents: 'write' },
+          },
+        },
+      ]),
+    ).toContainEqual({
+      file,
+      jobId: 'aa',
+      message:
+        'Cold Home A/A must retain its reviewed dispatch-only hosted topology and read-only permissions',
+    });
+  });
+
   describe('ui-bundle-delta report job (#1703)', () => {
     type Step = Record<string, unknown> & {
       name?: string;
@@ -2887,6 +2962,7 @@ describe('persistent runner policy', () => {
 
   test.each([
     '.github/workflows/ci.yml',
+    '.github/workflows/secret-scan.yml',
     '.github/workflows/security-analysis.yml',
     '.github/workflows/windows-pr-verification.yml',
     '.github/workflows/build-ios.yml',
@@ -2979,7 +3055,7 @@ describe('persistent runner policy', () => {
       file: '.github/workflows/ci.yml',
       jobId: 'fast-checks',
       message:
-        'Required browser smoke must execute once whenever the heavy checks run, with its real exit status inside fast-checks-statics.',
+        'Required browser smoke must execute once for applicable PRs and every viable merge group, with its real exit status inside fast-checks-statics.',
     });
   });
 
@@ -4553,6 +4629,12 @@ describe('merge-queue regression workflow policy', () => {
 
   test.each([
     [
+      'an aggregate publishing with candidate code',
+      (steps: Array<Record<string, unknown>>) => {
+        steps[1].with = { ref: 'HEAD' };
+      },
+    ],
+    [
       'an aggregate that runs an action',
       (steps: Array<Record<string, unknown>>) =>
         steps.push({ uses: 'example/reusable@full-sha' }),
@@ -5780,13 +5862,46 @@ describe('landing policy revision and credential binding', () => {
     return {
       file: entry.file,
       document: structuredClone(entry.document) as {
-        jobs: Record<string, { steps: ParsedWorkflowStep[] }>;
+        jobs: Record<
+          string,
+          {
+            steps: ParsedWorkflowStep[];
+            permissions?: Record<string, string>;
+            concurrency?: Record<string, string | boolean>;
+          }
+        >;
       },
     };
   }
 
   test('admits the reviewed workflow-revision checkout topology', () => {
     expect(persistentRunnerPolicyFindings([fixture()])).toEqual([]);
+  });
+
+  test('rejects granting the dequeue workflow write access to commit statuses', () => {
+    const entry = fixture();
+    const permissions = entry.document.jobs.dequeue.permissions;
+    if (!permissions) throw new Error('Expected dequeue job permissions');
+    permissions.statuses = 'write';
+    expect(persistentRunnerPolicyFindings([entry])).toContainEqual({
+      file: entry.file,
+      jobId: 'arm',
+      message:
+        'landing automation must retain its exact reviewed trusted-base credential topology',
+    });
+  });
+
+  test('refuses a dequeue concurrency change before adapting the workflow for older actionlint', () => {
+    const entry = fixture();
+    expect(legacyActionlintSources([entry])[0].source).not.toContain(
+      'queue: max',
+    );
+    const concurrency = entry.document.jobs.dequeue.concurrency;
+    if (!concurrency) throw new Error('Expected serialized dequeue workflow');
+    concurrency.group = 'separate-retry-group';
+    expect(() => legacyActionlintSources([entry])).toThrow(
+      /Unreviewed FIFO job dequeue/,
+    );
   });
 
   test.each([

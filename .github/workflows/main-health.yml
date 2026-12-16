@@ -8,6 +8,7 @@ on:
       - "Nightly: Gallery"
       - "Main: Qualification health"
       - "Main: Container smoke"
+      - "Main: Daily-driver baseline"
       - "PR: Secret scan"
       - "Repo: Dependency advisory"
       # Its PR and merge-group runs are not on main and are filtered out by
@@ -119,7 +120,8 @@ jobs:
             const event = process.env.RUN_EVENT;
             const conclusion = process.env.RUN_CONCLUSION;
             const title = trackerTitle(workflowName);
-            const advisoryOwner = workflowName === 'Repo: Dependency advisory' ? 'briananderson1222' : null;
+            const { dependencyAuditOwner, isOverdueBody, withAuditFailure } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-schedules.mjs`);
+            const advisoryOwner = dependencyAuditOwner(workflowName);
             // Read the run before any issue write: a cancelled run stays silent
             // only when its annotations name a person or a newer run.
             let jobs = [];
@@ -219,7 +221,9 @@ jobs:
                 owner: context.repo.owner,
                 repo: context.repo.repo,
                 issue_number: existing.number,
-                body,
+                body: advisoryOwner && event !== 'schedule' && isOverdueBody(existing.body)
+                  ? withAuditFailure(existing.body, body)
+                  : body,
                 ...(reopened ? { state: 'open' } : {}),
               });
               await github.rest.issues.addLabels({
@@ -295,7 +299,7 @@ jobs:
         with:
           script: |
             const { consolidateTracker, greenHasHeld, listTrackers, trackerTitle } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-comment-policy.mjs`);
-            const { isOverdueBody } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-schedules.mjs`);
+            const { dependencyAuditOwner, isOverdueBody } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-schedules.mjs`);
             const workflowName = process.env.WORKFLOW_NAME;
             const runUrl = process.env.RUN_URL;
             const headSha = process.env.HEAD_SHA;
@@ -316,7 +320,11 @@ jobs:
             // both jobs).
             const hasSuccessfulJob = jobs.some((job) => job.conclusion === 'success');
             const hasSkippedJob = jobs.some((job) => job.conclusion === 'skipped');
-            if (workflowName === 'Nightly') {
+            if (dependencyAuditOwner(workflowName)) {
+              // Setup or diagnostics can pass even when the audit was skipped.
+              if (hasSkippedJob || !jobs.some(job => job.name === 'audit' && job.conclusion === 'success' &&
+                job.steps?.some(step => step.name === 'Audit every committed dependency scope' && step.conclusion === 'success'))) return;
+            } else if (workflowName === 'Nightly') {
               // The incomplete-cohort receipt job and the unused half of the
               // reusable iOS workflow are intentionally skipped even in a
               // completed Nightly. Require the terminal delivery jobs instead
@@ -388,7 +396,7 @@ jobs:
   # that each watched scheduled workflow has run within the tolerance in
   # scripts/main-health-schedules.mjs, derived from that workflow's own cron.
   # It reuses the same tracker title, so a workflow has one issue whether it
-  # failed or stopped running; the next scheduled run clears an overdue one.
+  # failed or stopped running. A scheduled success can clear an overdue one.
   overdue-schedules:
     if: ${{ github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository }}
     # Idempotent: the newest check supersedes an older one still running.
@@ -407,7 +415,7 @@ jobs:
         with:
           script: |
             const { consolidateTracker, listTrackers, trackerLabels, trackerTitle } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-comment-policy.mjs`);
-            const { cronIntervalMs, decideOverdue, isOverdueBody, readWatchedSchedules, renderOverdueBody, scheduleEffectiveSince, workflowSchedule } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-schedules.mjs`);
+            const { cronIntervalMs, decideOverdue, dependencyAuditOwner, isOverdueBody, readWatchedSchedules, renderOverdueBody, scheduleEffectiveSince, withAuditFailure, workflowSchedule } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-schedules.mjs`);
             const now = Date.now();
             const { labels } = await trackerLabels(github, context.repo, core);
             const trackers = await listTrackers(github, context.repo);
@@ -449,10 +457,18 @@ jobs:
               const tracker = await consolidateTracker(github, context.repo, trackers, title);
               core.info(`main-health: ${name} last scheduled run ${last?.created_at ?? 'never'}; overdue=${verdict.overdue}`);
               if (verdict.overdue) {
-                const body = renderOverdueBody({ workflowName: name, file, crons, intervalMs, limitMs: verdict.limitMs, lastRunAt: last?.created_at ?? null, lastRunUrl: last?.html_url ?? null, since: verdict.since });
+                const owner = dependencyAuditOwner(name);
+                const notice = renderOverdueBody({ workflowName: name, file, crons, intervalMs, limitMs: verdict.limitMs, lastRunAt: last?.created_at ?? null, lastRunUrl: last?.html_url ?? null, since: verdict.since });
                 if (!tracker) {
-                  await github.rest.issues.create({ ...context.repo, title, body, labels });
+                  await github.rest.issues.create({ ...context.repo, title, body: notice, labels, ...(owner ? { assignees: [owner] } : {}) });
                   continue;
+                }
+                // Preserve the failing run even if its tracker was manually closed.
+                const body = owner && (tracker.state === 'open' || last?.conclusion === 'failure')
+                  ? withAuditFailure(notice, tracker.body ?? '')
+                  : notice;
+                if (owner && !tracker.assignees?.some(person => person.login === owner)) {
+                  await github.rest.issues.addAssignees({ ...context.repo, issue_number: tracker.number, assignees: [owner] });
                 }
                 // Unchanged body: already reported, say nothing again.
                 if (tracker.state === 'open' && tracker.body === body) continue;
@@ -464,6 +480,8 @@ jobs:
                 }
                 continue;
               }
+              // Only close-after-success inspects the actual audit step.
+              if (dependencyAuditOwner(name)) continue;
               // Running again: clear only a tracker this check opened, and
               // only once a scheduled run has succeeded. A run still going or
               // a red one belongs to the failure reporter, which runs in

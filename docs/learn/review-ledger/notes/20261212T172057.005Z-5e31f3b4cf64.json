@@ -1,0 +1,11 @@
+{
+  "revision": "f4ea154a33a6b586ff0ad55360f7117d16cdd652",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the workspace palette fixture against the lazy keyboard legend. The test waits for the same visible keyboard help after opening the palette.","inputs":["src-ui/src/__tests__/CommandPalette.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the browser fixture setup. It waits for the init scripts and mounts the real short-dock and phone model picker owners before checking names and controls.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the browser fixture setup. It waits for the init scripts and mounts the real short-dock and phone model picker owners before checking names and controls.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]}
+  ]
+}

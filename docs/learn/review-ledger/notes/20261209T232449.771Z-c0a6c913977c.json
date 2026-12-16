@@ -1,0 +1,9 @@
+{
+  "revision": "189a0b3542838cc7a45cc5273cb52239b559112a",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the phone dock coverage against the current default header. The real journey restores and re-enters full screen, keeps the composer visible, then restores again after a visual-viewport change. It retains the Home navigation and touch geometry checks.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the phone dock coverage against the current default header. The real journey restores and re-enters full screen, keeps the composer visible, then restores again after a visual-viewport change. It retains the Home navigation and touch geometry checks.","inputs":["tests/task-first-home.spec.ts"]}
+  ]
+}

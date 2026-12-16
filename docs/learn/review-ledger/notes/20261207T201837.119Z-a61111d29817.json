@@ -1,0 +1,13 @@
+{
+  "revision": "4797c2c4251cb0fdbaf2efd2298b7e4f0a479e7f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Mounted preview-gated AutopilotGrantSettings beside DelegationGrantSettings in SettingsView; existing Settings sections and deep links are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Mounted preview-gated AutopilotGrantSettings beside DelegationGrantSettings in SettingsView; existing Settings sections and deep links are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Mounted preview-gated AutopilotGrantSettings beside DelegationGrantSettings in SettingsView; existing Settings sections and deep links are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Mounted preview-gated AutopilotGrantSettings beside DelegationGrantSettings in SettingsView; existing Settings sections and deep links are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]}
+  ]
+}

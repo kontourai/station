@@ -1,0 +1,51 @@
+{
+  "revision": "30b3797b17d6538af590840a2a83f31c85d42d7c",
+
+  "notes": [
+    {"path":"CONTEXT.md","note":"The optional presentation fields are catalog metadata. They create no package contribution or entitlement. Existing activation and sandbox distinctions still apply.","inputs":["CONTEXT.md"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Followed Extension Ecosystem through the workspace Discover screen. A listing remains presentation inside the existing workspace, without a new domain dependency.","inputs":["CONTEXT-MAP.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the linked plugin module. The snapshot passes through the same source schema during observation and cache load. The walkthrough has no installer authority.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/plugins.md","packages/contracts/src/catalog.ts","src-server/providers/registries/json-manifest-registry.ts","src-server/providers/registries/registry-source-configuration.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Optional catalog art adds no manifest contribution kind or SDK entry point. The audit inventory continues to describe actual runtime contributions.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"The walkthrough opens without preview or install. Its Review action uses the current card selection through the existing preview mutation before consent. No grant or activation path changed.","inputs":["docs/design/plugin-installation-lifecycle.md","src-server/providers/registries/json-manifest-registry.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"The public source label and illustration supply no signer identity. Invalid artwork is dropped and cannot change grant requirements, app facts or managed policy decisions.","inputs":["docs/design/registry-trust-policy.md","src-server/providers/registries/json-manifest-registry.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the shared registry shape. Images and setup instructions have no effect on terminal providers, credentials or command execution.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"The new artwork appears in Apps under Discover with a Review action. The Plugin and App distinction and user-facing labels remain accurate.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The visual field is optional on the existing plugin listing. Existing CLI, integration, hosting and distribution entry points are unchanged.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md","docs/reference/api.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Documented the Kontour AI source, immutable catalog reference, offline illustrations, walkthrough field limits and Drops prerequisites. Traced its example from the release snapshot to the live and cached registry schema and Discover.","inputs":["docs/guides/plugins.md","packages/contracts/src/catalog.ts","src-server/providers/registries/json-manifest-registry.ts","src-server/providers/registries/registry-source-configuration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Added optional showcase to the available-plugin read. Verified app facts still come from a local package only. The GET route remains operator-only and the install preview is unchanged.","inputs":["docs/reference/api.md","packages/contracts/src/catalog.ts","src-server/providers/registries/json-manifest-registry.ts","src-server/providers/registries/registry-source-configuration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Documented RegistryItem.showcase alongside the independent app facts. The type is optional and imports no runtime dependencies.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Existing registry hooks return the listing with the additional field. The plugin SDK needs no new method, permission or export for this presentation change.","inputs":["docs/reference/sdk.md","packages/contracts/src/catalog.ts","src-server/providers/registries/json-manifest-registry.ts","src-server/providers/registries/registry-source-configuration.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Linked the partial provider example to the complete catalog shape and the presentation field limits. The shared package continues to reference the canonical contracts.","inputs":["docs/reference/shared.md","packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped topics after reviewing the canonical catalog guidance. Topic lookup and the service contract are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"The public catalog supplies its artwork and content by the same optional fields as any publisher. The release snapshot uses the public manifest without importing sibling implementation code.","inputs":["docs/strategy/kontour-integration-surface.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"The artwork is part of the existing Discover listings. It does not install apps or change initial setup, onboarding or the first chat.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"The optional showcase is on plugin entries. Integration source materialization, recipes and the separate enablement lifecycle remain the same.","inputs":["examples/registry/integrations/README.md","src-server/providers/registries/json-manifest-registry.ts","src-server/providers/registries/registry-source-configuration.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the catalog subpath and new pure type. Image validation stays in the server provider. No contracts dependency or contributor guidance changes.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/CLAUDE.md","note":"Verified this file imports the same contracts guidance. It needs no new route for optional listing fields.","inputs":["packages/contracts/CLAUDE.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The public catalog type extension has an existing SDK consumer. No private import or new SDK entrypoint is introduced.","inputs":["packages/sdk/AGENTS.md"]},
+
+    {"path":"packages/sdk/CLAUDE.md","note":"Checked the shared SDK guidance import against this additive presentation field. Existing contributor routing is intact.","inputs":["packages/sdk/CLAUDE.md"]},
+
+    {"path":"README.md","note":"The entry point still directs authors to plugin documentation. Existing apps keep working without artwork and require explicit approval to install.","inputs":["README.md","docs/guides/plugins.md"]}
+  ]
+}

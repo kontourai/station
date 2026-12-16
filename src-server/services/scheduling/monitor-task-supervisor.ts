@@ -33,6 +33,11 @@ type MonitorSession = {
   }) => void;
 };
 
+type TaskBudget = Pick<
+  MonitorSession,
+  'sessionId' | 'initialTurnId' | 'deadlineAt' | 'limits'
+>;
+
 /** Why the supervisor interrupted a turn. */
 export type MonitorStopCause = 'limit' | 'person-wait-ceiling';
 
@@ -142,6 +147,16 @@ export class MonitorTaskTurnSupervisor {
     return foldPersonWait(this.options.listEvents(sessionId), now);
   }
 
+  /**
+   * Whether a supervised Session's budget is spent: its deadline passed, or
+   * its turns or tokens reached their limit, so no further turn would be
+   * admitted. Reads only; it stops nothing.
+   */
+  limitReached(sessionId: string): boolean {
+    const session = this.sessions.get(sessionId);
+    return session !== undefined && this.exceeded(session);
+  }
+
   abandon(sessionId: string): void {
     const session = this.sessions.get(sessionId);
     if (session?.deadlineTimer) clearTimeout(session.deadlineTimer);
@@ -210,14 +225,7 @@ export class MonitorTaskTurnSupervisor {
         ? this.sessions.get(trigger.task.sessionId)
         : undefined;
       if (!session) return [];
-      const usage = this.usage(session);
-      const exceeded =
-        this.deadlinePassed(session) ||
-        session.signal.aborted ||
-        (usage !== undefined &&
-          (usage.turns >= session.limits.maxTurns ||
-            usage.tokens >= session.limits.maxTokens));
-      if (!exceeded) return [];
+      if (!this.exceeded(session)) return [];
       this.stop(session);
       const receipt = this.receipt(trigger);
       // A live token/deadline fence stops the active provider turn now, but
@@ -248,14 +256,7 @@ export class MonitorTaskTurnSupervisor {
   ): { allowed: true } | { allowed: false; reason: string } {
     const session = this.sessions.get(sessionId);
     if (!session) return { allowed: true };
-    const usage = this.usage(session);
-    if (
-      session.signal.aborted ||
-      this.deadlinePassed(session) ||
-      (usage !== undefined &&
-        (usage.turns >= session.limits.maxTurns ||
-          usage.tokens >= session.limits.maxTokens))
-    ) {
+    if (this.exceeded(session)) {
       this.stop(session);
       return {
         allowed: false,
@@ -263,6 +264,32 @@ export class MonitorTaskTurnSupervisor {
       };
     }
     return { allowed: true };
+  }
+
+  /**
+   * Whether a limit is reached. The turn count is read from the turns that
+   * completed, whether or not any of them reported token usage: a missing
+   * token total means only that the token limit cannot be judged.
+   */
+  private exceeded(session: MonitorSession): boolean {
+    return session.signal.aborted || this.budgetReached(session, Date.now());
+  }
+
+  /** A waiting step has no armed Session. Its working clock stopped when the wait opened. */
+  budgetReached(session: TaskBudget, at: number): boolean {
+    const events = this.options.listEvents(session.sessionId);
+    const wait = this.options.personWait
+      ? foldPersonWait(events, at)
+      : undefined;
+    const usage = foldUsageEvents(this.taskEvents(session, events));
+    return (
+      (wait?.waitingSince === undefined &&
+        at >= session.deadlineAt + (wait?.waitedMs ?? 0)) ||
+      usage.turns >= session.limits.maxTurns ||
+      (usage.totalTokens !== undefined &&
+        Number.isFinite(usage.totalTokens) &&
+        usage.totalTokens >= session.limits.maxTokens)
+    );
   }
 
   private observeTurnStarted(
@@ -339,9 +366,11 @@ export class MonitorTaskTurnSupervisor {
     return { turns: usage.turns, tokens: usage.totalTokens };
   }
 
-  private taskEvents(session: MonitorSession): CanonicalRuntimeEvent[] {
+  private taskEvents(
+    session: TaskBudget,
+    events = this.options.listEvents(session.sessionId),
+  ): CanonicalRuntimeEvent[] {
     if (!session.initialTurnId) return [];
-    const events = [...this.options.listEvents(session.sessionId)];
     const first = events.findIndex(
       (event) =>
         event.method === 'turn.started' &&
@@ -355,17 +384,6 @@ export class MonitorTaskTurnSupervisor {
     return events
       .slice(first)
       .filter((event) => (event.turnId ? turns.has(event.turnId) : false));
-  }
-
-  /**
-   * The wall deadline, moved later by the time spent waiting on a person.
-   * While a request is open the clock is paused, so it has not passed.
-   */
-  private deadlinePassed(session: MonitorSession, now = Date.now()): boolean {
-    const wait = this.personWait(session.sessionId, now);
-    if (!wait) return now >= session.deadlineAt;
-    if (wait.waitingSince !== undefined) return false;
-    return now >= session.deadlineAt + wait.waitedMs;
   }
 
   /**

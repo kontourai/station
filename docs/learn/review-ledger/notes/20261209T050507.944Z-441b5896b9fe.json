@@ -1,0 +1,9 @@
+{
+  "revision": "3f00c3867b0857e6308dbe9b961cb440dd4cc3e7",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Checked the type-only fixture edit against the documented retry rules. The optional enqueuer override retains its existing fallback and the tests exercise the same queue behavior.","inputs":["scripts/__tests__/merge-queue-dequeue.test.ts"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked the type-only fixture edit against the documented retry rules. The optional enqueuer override retains its existing fallback and the tests exercise the same queue behavior.","inputs":["scripts/__tests__/merge-queue-dequeue.test.ts"]}
+  ]
+}

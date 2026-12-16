@@ -46,12 +46,11 @@ function pair(
     : pairing.requestPairing(base);
   pairing.confirmRequest(
     request.requestId,
-    options.localGrant
-      ? { kind: 'local-grant' }
-      : { kind: 'presented-credential' },
+    { kind: 'presented-credential' },
     options.tailnetLogin
       ? { principalId: LOCAL_OPERATOR_PRINCIPAL_ID, kind: 'verified-ingress' }
       : undefined,
+    { matchNumber: request.matchNumber, mayDeny: true },
   );
   return pairing.exchange({
     offerId: offer.offerId,

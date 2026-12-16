@@ -380,6 +380,13 @@ export interface ConnectionCandidateProviderContext {
 /** Native shells and trusted host adapters register providers at runtime. */
 export interface ConnectionCandidateProvider {
   id: string;
+  /**
+   * Optional visibility check. A host surface asks it each time it opens and
+   * again when the selected Station changes; the provider is offered only
+   * after it resolves `true`. Rejection, `false` or no answer hides it. It must
+   * not start discovery, and `discover` keeps its own admission check.
+   */
+  available?(): Promise<boolean>;
   discover(
     context: ConnectionCandidateProviderContext,
   ): Promise<readonly Omit<ConnectionCandidate, 'id' | 'providerId'>[]>;

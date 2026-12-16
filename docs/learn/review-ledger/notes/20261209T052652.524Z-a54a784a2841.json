@@ -1,0 +1,7 @@
+{
+  "revision": "9f78e81792bc469feab8011326f3379e4af08b53",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Checked the shared-components section against the confirm dialog: the import path, the props in the example (isOpen, title, message, onConfirm, onCancel) and the rule to use it instead of native dialogs are unchanged; this change only moves focus to Cancel when the focused confirm button becomes disabled, which the page does not describe.","inputs":["docs/patterns/frontend.md","src-ui/src/components/modals/ConfirmModal.tsx"]}
+  ]
+}

@@ -5,14 +5,13 @@ import {
   coreUpdateScopeFromContext,
   useConnectedServerUpdateContext,
 } from '../../hooks/useConnectedServerUpdateContext';
+import { serverIdentityMatchesView } from '../../lib/serverUpdateStatus';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
-import { serverIdentityMatchesView } from '../../views/settings/coreUpdatePresentation';
-import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { desktopUpdateControlView } from '../desktop-update/desktopUpdatePresentation';
 import { useDesktopUpdateState } from '../desktop-update/useDesktopUpdateState';
 import { LazyBoundary } from '../LazyBoundary';
-import { SkeletonBlock } from '../state';
+import { ErrorState, SkeletonBlock } from '../state';
 import { PostUpdateChangelog } from './PostUpdateChangelog';
 import { UpdateDownloadIcon } from './UpdateDownloadIcon';
 import {
@@ -179,10 +178,11 @@ export function UpdatesControl({
           unavailable={(retry) =>
             open
               ? loadingDialog(
-                  <>
-                    <p role="alert">Could not load Updates.</p>
-                    <Button onClick={retry}>Retry</Button>
-                  </>,
+                  <ErrorState
+                    variant="compact"
+                    title="Couldn't load updates"
+                    onRetry={retry}
+                  />,
                 )
               : null
           }

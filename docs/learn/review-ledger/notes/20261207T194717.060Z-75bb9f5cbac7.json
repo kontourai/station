@@ -1,0 +1,7 @@
+{
+  "revision": "513334f6540c2a95cbc17c1084de324acb6e1a0d",
+
+  "notes": [
+    {"path":"docs/guides/commands.md","note":"Every addEphemeralMessage call now names endsWhen (next-send, turn-idle, turn-started, retry-settled, dismissed); turn-bound notices settle on store updates and next-send notices clear on a person's send. Searched the citing pages for claims about notices, system lines, command output, compaction/clear and steering text: none describes how long a notice stays, so their claims still hold.","inputs":["src-ui/src/__tests__/useActiveChatSessionMessaging.test.ts"]}
+  ]
+}

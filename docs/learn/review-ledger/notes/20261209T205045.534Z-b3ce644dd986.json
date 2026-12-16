@@ -1,0 +1,205 @@
+{
+  "revision": "08ddf0f2f28f9a46589ac4cf2321ab9e04d9eeae",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Traced the kept list and size routes through request authority, folder verification, the shared filesystem slots, background scheduling, cache and stop paths. Checked the real folder, link, permission, slot and cancellation assertions. The list and walk are read-only.","inputs":["docs/design/isolated-agent-runs.md","src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts","src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts","src-server/services/projects/project-kept-worktrees.ts","src-server/services/projects/project-worktree-sizes.ts","src-server/services/projects/verified-worktrees.ts","src-server/utils/worktree-fs-budget.ts","src-server/services/projects/__tests__/project-worktree-sizes.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced both kept-worktree routes through the exact Project and Session authority, preview refusal, scan deadline and queued size response. Checked the typed reasons, compatibility with the SDK call, and the list failure response.","inputs":["docs/reference/api.md","packages/contracts/src/project-worktree-sizes.ts","src-server/routes/projects/project-worktree-routes.ts","src-server/services/projects/project-kept-worktrees.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the kept-worktrees panel through preview selection, queued polling, running turn, measured and partial descriptions, and retry. Allocated blocks and hard links are covered by the filesystem fixtures.","inputs":["docs/user/getting-started.md","src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the kept-worktree contract or fixture against the Project settings read path. The size request returns cached or queued work while the independent worker observes limits and cancellation.","inputs":["packages/contracts/src/project-worktree-sizes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the kept-worktree contract or fixture against the Project settings read path. The size request returns cached or queued work while the independent worker observes limits and cancellation.","inputs":["src-server/routes/projects/project-worktree-routes.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the kept-worktree contract or fixture against the Project settings read path. The size request returns cached or queued work while the independent worker observes limits and cancellation.","inputs":["src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Reviewed referenced startup and shutdown flows. The kept size reader stops at the beginning of shutdown, with EventStore close as a fallback. The other lifecycle steps retain their existing ordering.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the kept-worktree contract or fixture against the Project settings read path. The size request returns cached or queued work while the independent worker observes limits and cancellation.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-worktree-settlement.test.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed the cited route, authority and operator capture inputs against the worktree-scoped composition delta. Composition creates one budget and reader and attaches preview and turn cancellation. The operator sign-in, browser, deployment and other admission paths retain their existing control flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Traced persisted preview choice and generation updates, the new listener after the write commits, and the runtime consumer cleanup. Preview catalog, default and branch-selection behavior are as documented.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Traced persisted preview choice and generation updates, the new listener after the write commits, and the runtime consumer cleanup. Preview catalog, default and branch-selection behavior are as documented.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Traced persisted preview choice and generation updates, the new listener after the write commits, and the runtime consumer cleanup. Preview catalog, default and branch-selection behavior are as documented.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the kept-worktree contract or fixture against the Project settings read path. The size request returns cached or queued work while the independent worker observes limits and cancellation.","inputs":["src-server/services/projects/project-kept-worktrees.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the kept-worktree contract or fixture against the Project settings read path. The size request returns cached or queued work while the independent worker observes limits and cancellation.","inputs":["src-server/services/projects/project-kept-worktrees.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the kept-worktree contract or fixture against the Project settings read path. The size request returns cached or queued work while the independent worker observes limits and cancellation.","inputs":["src-server/services/projects/project-worktree-sizes.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the kept-worktree contract or fixture against the Project settings read path. The size request returns cached or queued work while the independent worker observes limits and cancellation.","inputs":["src-server/services/projects/verified-worktrees.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the synchronous callers and the new asynchronous kept-list caller. Both find the nearest existing ancestor using lstat followed by native realpath semantics. Missing-path classification and dangling-link refusal retain the existing behavior.","inputs":["src-server/utils/path-containment.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Traced the synchronous callers and the new asynchronous kept-list caller. Both find the nearest existing ancestor using lstat followed by native realpath semantics. Missing-path classification and dangling-link refusal retain the existing behavior.","inputs":["src-server/utils/path-containment.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Traced the synchronous callers and the new asynchronous kept-list caller. Both find the nearest existing ancestor using lstat followed by native realpath semantics. Missing-path classification and dangling-link refusal retain the existing behavior.","inputs":["src-server/utils/path-containment.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced the synchronous callers and the new asynchronous kept-list caller. Both find the nearest existing ancestor using lstat followed by native realpath semantics. Missing-path classification and dangling-link refusal retain the existing behavior.","inputs":["src-server/utils/path-containment.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Traced the synchronous callers and the new asynchronous kept-list caller. Both find the nearest existing ancestor using lstat followed by native realpath semantics. Missing-path classification and dangling-link refusal retain the existing behavior.","inputs":["src-server/utils/path-containment.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the documented knowledge settings coverage against the test delta. The added cases exercise size-route availability, expiry, running turns, and retry in the separate kept-worktrees panel.","inputs":["src-ui/src/__tests__/ProjectSettingsView.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the kept-worktree contract or fixture against the Project settings read path. The size request returns cached or queued work while the independent worker observes limits and cancellation.","inputs":["src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"]}
+  ]
+}

@@ -1,5 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { probeHomeTransferRoom } from '../home-transfer-room-probe.js';
+import {
+  probeHomeTransferRoom,
+  transferHomeRoomReplica,
+} from '../home-transfer-room-probe.js';
 
 const peer = {
   environmentId: 'remote',
@@ -101,4 +104,31 @@ test('invalid origins and failures never expose remote credentials or body detai
       ),
     ),
   ).toBe('Remote room identity unavailable');
+});
+
+test('refuses cleartext replication off loopback before transmitting a credential or archive', async () => {
+  const fetcher = vi.fn(async () => Response.json({ kind: 'imported' }));
+  const request = {
+    ...input,
+    operationId: 'op',
+    sourceHomeRef: 'a',
+    targetHomeRef: 'b',
+    replica: { action: 'import' as const, packet: 'private room content' },
+  };
+  await expect(
+    transferHomeRoomReplica(
+      { ...peer, apiBase: 'http://other.example.test' },
+      request,
+      fetcher,
+    ),
+  ).rejects.toThrow('Invalid remote Station origin');
+  expect(fetcher).not.toHaveBeenCalled();
+  await expect(
+    transferHomeRoomReplica(
+      { ...peer, apiBase: 'http://127.0.0.1:9765' },
+      request,
+      fetcher,
+    ),
+  ).resolves.toEqual({ kind: 'imported' });
+  expect(fetcher).toHaveBeenCalledTimes(1);
 });

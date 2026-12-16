@@ -4,13 +4,14 @@ import {
 } from '@kontourai/station-shared/return-focus';
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
 } from '../../contexts/DeviceSettingsContext';
+import { useOnline } from '../../hooks/useOnline';
 import { useRowFocusPreservation } from '../../hooks/useRowFocusPreservation';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
-import { workStatus } from '../../views/home/work-status';
 import { Button } from '../Button';
 import { CloseGlyph, MessageGlyph } from '../icons/Glyph';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
@@ -20,13 +21,14 @@ import {
   ListRefreshPull,
   ListRefreshStatus,
 } from '../refresh/ListRefresh';
-import { Empty, ErrorState, FilteredEmpty, SkeletonList } from '../state';
-import { useSheetGesturesPreview } from '../useResponsiveSheetGesture';
-import { InboxGroupList, type InboxGroupListProps } from './ChatDockInboxRows';
+import { ErrorState, HeldReadNote, SkeletonList } from '../state';
+import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
+import { InboxGroupList, type InboxGroupListProps } from './InboxGroupList';
 import { MobileInboxSelection } from './MobileInboxSelection';
-import { type InboxStatusFilter, MobileInboxTools } from './MobileInboxTools';
+import { MobileInboxTools } from './MobileInboxTools';
 
 import {
+  INBOX_STATUS_LABELS,
   type InboxPanelControllerOptions,
   useInboxPanelController,
 } from './useInboxPanelController';
@@ -36,6 +38,7 @@ import './MobileInboxPanel.css';
 function MobileInboxPanelImpl({
   open,
   toolsHost,
+  backInHeader = false,
   onNewChat,
   tasks,
   openChatSessionIds,
@@ -48,7 +51,9 @@ function MobileInboxPanelImpl({
   onOpenHistory,
   agentsLoaded,
   authority,
-  taskQuestionsEnabled,
+  status,
+  onOpenSearchPalette,
+  searchPaletteOpen,
   onOpenFailed,
   onCloseChat,
   onAcknowledgeConversation,
@@ -60,11 +65,14 @@ function MobileInboxPanelImpl({
   projectIconBySlug,
   pending = false,
   loadError = false,
+  heldSince,
+  retryable = true,
   updating,
   refresh,
 }: {
   open: boolean;
   toolsHost?: HTMLDivElement | null;
+  backInHeader?: boolean;
   onNewChat?: () => void;
   tasks: HomeWorkItem[];
   openChatSessionIds?: string[];
@@ -75,7 +83,9 @@ function MobileInboxPanelImpl({
   /** station#1297: rehydrates a session with no live tab into the chat
    *  overlay — mirrors `useChatDockActions`' `openConversation`. */
   authority?: InboxPanelControllerOptions['authority'];
-  taskQuestionsEnabled?: boolean;
+  status?: InboxPanelControllerOptions['status'];
+  onOpenSearchPalette?: (trigger: HTMLElement) => void;
+  searchPaletteOpen?: boolean;
   onOpenConversation: InboxPanelControllerOptions['onOpenConversation'];
   onOpenSession: (threadId: string) => void;
   onOpenHistory?: () => void;
@@ -102,14 +112,18 @@ function MobileInboxPanelImpl({
   /** True until every read contributing rows has settled. */
   pending?: boolean;
   loadError?: boolean;
+  /** When the held list last answered, for "From 4:52 PM". */
+  heldSince?: number;
+  /** Whether Retry is an honest offer for the failure. */
+  retryable?: boolean;
   updating?: boolean;
   refresh?: ListRefresh;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const showLoadError = loadError || refresh?.recovering;
-  const [statusFilter, setStatusFilter] =
-    useState<InboxStatusFilter>('All statuses');
+  // Offline, an empty list is the last one this browser saw, not "No chats yet".
+  const online = useOnline();
   const [selected, setSelected] = useState<Set<string> | null>(null);
   const [requestedDetails, setRequestedDetails] = useState<string | null>(null);
   const selecting = selected !== null;
@@ -125,7 +139,7 @@ function MobileInboxPanelImpl({
   const searchRef = useRef<HTMLInputElement>(null);
   const { inboxSections } = useDeviceSettings();
   const { setDeviceSetting } = useDeviceSettingsActions();
-  const swipeActions = useSheetGesturesPreview();
+  const { enabled: swipeActions } = useChatWorkspacePreview();
   useRowFocusPreservation(panelRef, '.chat-dock-inbox__item');
   const returnFocusRef = useRef<HTMLElement[]>([]);
 
@@ -133,7 +147,7 @@ function MobileInboxPanelImpl({
     items: tasks,
     open,
     authority,
-    taskQuestionsEnabled,
+    status,
     panelRef,
     openChatSessionIds,
     workFacts,
@@ -147,7 +161,17 @@ function MobileInboxPanelImpl({
     onAcknowledgeConversation,
     onActivated: onClose,
   });
-  const { now, scope, query, setQuery, groups: scopeGroups } = controller;
+  const {
+    now,
+    scope,
+    query,
+    setQuery,
+    groups,
+    statusFilter,
+    setStatusFilter,
+    hiddenAttention,
+    hasVisibleItems,
+  } = controller;
 
   const selectionKey = JSON.stringify([
     controller.stateKey,
@@ -163,54 +187,6 @@ function MobileInboxPanelImpl({
     setRequestedDetails(null);
     setArranging(false);
   }
-  const matchesStatus = (item: HomeWorkItem) => {
-    const status = workStatus(item, now, workFacts?.get(item.id));
-    switch (statusFilter) {
-      case 'Needs attention':
-        return status.lane === 'needsYou';
-      case 'Running':
-        return status.lane === 'running' && status.rung !== 'scheduled';
-      case 'Waiting':
-        return status.rung === 'waiting' || status.rung === 'scheduled';
-      case 'Open':
-        return status.lane === 'idle';
-      case 'Finished':
-        return status.lane === 'finished';
-      default:
-        return true;
-    }
-  };
-  const groups =
-    statusFilter === 'All statuses'
-      ? scopeGroups
-      : scopeGroups
-          .map((group) => {
-            const matches = (item: HomeWorkItem) =>
-              matchesStatus(item) ||
-              !!group.childrenById?.get(item.id)?.some(matchesStatus);
-            return {
-              ...group,
-              childrenById:
-                group.childrenById &&
-                new Map(
-                  [...group.childrenById].map(([id, children]) => [
-                    id,
-                    children.filter(matchesStatus),
-                  ]),
-                ),
-              items: group.items.filter(matches),
-              older: group.older?.filter(matches),
-            };
-          })
-          .filter((group) => group.items.length || group.older?.length);
-  const hiddenAttention =
-    scope.hiddenAttention +
-    (statusFilter === 'All statuses' || statusFilter === 'Needs attention'
-      ? 0
-      : scope.visibleAttention);
-  const hasVisibleItems = groups.some(
-    (group) => group.items.length || group.older?.length,
-  );
   const toggleSearch = () => {
     setSearchOpen(!searchOpen);
     if (searchOpen) setQuery('');
@@ -232,8 +208,9 @@ function MobileInboxPanelImpl({
       scope={scope}
       status={statusFilter}
       onStatus={setStatusFilter}
-      searchOpen={searchOpen}
-      onSearch={toggleSearch}
+      searchOpen={searchPaletteOpen ?? searchOpen}
+      searchHasPopup={onOpenSearchPalette ? 'dialog' : undefined}
+      onSearch={onOpenSearchPalette ?? toggleSearch}
       onSelect={() => {
         setArranging(false);
         setSelected(new Set());
@@ -242,8 +219,21 @@ function MobileInboxPanelImpl({
         setSelected(null);
         setArranging(!arranging);
       }}
-      onRefresh={refresh ? () => void refresh.run(true) : undefined}
-      onBack={activeChatSessionId ? onClose : undefined}
+      onRefresh={
+        refresh && retryable ? () => void refresh.run(true) : undefined
+      }
+      onBack={!backInHeader && activeChatSessionId ? onClose : undefined}
+      activity={
+        open &&
+        refresh && (
+          <ListRefreshStatus
+            compact
+            activity="Refreshing chats…"
+            phase={refresh.phase}
+            updating={updating && (hasVisibleItems || !pending)}
+          />
+        )
+      }
     />
   );
   useLayoutEffect(() => {
@@ -336,7 +326,9 @@ function MobileInboxPanelImpl({
               scope.effectiveValue === 'all'
                 ? null
                 : scope.options.get(scope.effectiveValue),
-              statusFilter === 'All statuses' ? null : statusFilter,
+              statusFilter === 'All statuses'
+                ? null
+                : INBOX_STATUS_LABELS[statusFilter],
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -383,23 +375,24 @@ function MobileInboxPanelImpl({
         />
       )}
       <div className="mobile-inbox__list" ref={listRef}>
-        <ListRefreshPull surfaceRef={listRef} refresh={refresh} enabled={open}>
-          {showLoadError && !hasVisibleItems ? (
+        <ListRefreshPull
+          surfaceRef={listRef}
+          refresh={retryable ? refresh : undefined}
+          enabled={open}
+        >
+          {online && showLoadError && !hasVisibleItems ? (
             <ErrorState
               variant="compact"
-              title="Unable to load chats and tasks"
-              action={
-                refresh && (
-                  <Button
-                    disabled={refresh.phase === 'refreshing'}
-                    onClick={() => void refresh.run(true)}
-                  >
-                    {refresh.recovering ? 'Retrying…' : 'Retry'}
-                  </Button>
-                )
+              title="Couldn't load your chats"
+              onRetry={
+                refresh && retryable ? () => void refresh.run(true) : undefined
+              }
+              retrying={
+                refresh?.phase === 'refreshing' || Boolean(refresh?.recovering)
               }
             />
-          ) : pending && !hasVisibleItems ? (
+          ) : !online && !hasVisibleItems ? null : pending &&
+            !hasVisibleItems ? (
             <div
               role="status"
               aria-busy="true"
@@ -408,41 +401,30 @@ function MobileInboxPanelImpl({
               <SkeletonList count={3} />
             </div>
           ) : !hasVisibleItems && query.trim() ? (
-            <FilteredEmpty
-              query={query}
-              noun="work"
-              onClear={() => setQuery('')}
-            />
+            <InboxSearchEmpty query={query} scope={scope} setQuery={setQuery} />
           ) : !hasVisibleItems ? (
-            <Empty
-              variant="compact"
-              label={
-                scope.effectiveValue === 'all' &&
-                statusFilter === 'All statuses'
-                  ? 'No chats yet.'
-                  : 'No work in this filter.'
+            <InboxEmpty
+              filtered={
+                scope.effectiveValue !== 'all' ||
+                statusFilter !== 'All statuses'
               }
-              description={
-                scope.effectiveValue === 'all' &&
-                statusFilter === 'All statuses'
-                  ? 'Start a chat with an agent.'
-                  : 'Choose All work to see other projects and Stations.'
-              }
+              onShowAll={() => {
+                scope.onChange('all');
+                setStatusFilter('All statuses');
+              }}
             />
           ) : null}
-          {showLoadError && hasVisibleItems && (
-            <ErrorState
-              variant="compact"
-              title="Showing last known results"
-              action={
-                refresh && (
-                  <Button
-                    disabled={refresh.phase === 'refreshing'}
-                    onClick={() => void refresh.run(true)}
-                  >
-                    {refresh.recovering ? 'Retrying…' : 'Retry'}
-                  </Button>
-                )
+          {(hasVisibleItems || !showLoadError || !online) && (
+            // The rows stay; this says how old they are, and "Offline" while
+            // the connection is down. With no rows, a failure is the error
+            // row above, so only the offline form shows here.
+            <HeldReadNote
+              // A time is for rows on screen; an empty answer has none to date.
+              since={hasVisibleItems ? (heldSince ?? 0) : 0}
+              failed={hasVisibleItems && Boolean(showLoadError)}
+              retrying={refresh?.phase === 'refreshing'}
+              onRefresh={
+                refresh && retryable ? () => void refresh.run(true) : undefined
               }
             />
           )}
@@ -463,7 +445,7 @@ function MobileInboxPanelImpl({
             activeChatSessionId={activeChatSessionId}
             now={now}
             agents={agents}
-            workFacts={workFacts}
+            workFacts={controller.rowFacts}
             gitLocationByThreadId={gitLocationByThreadId}
             projectAccentBySlug={projectAccentBySlug}
             projectNames={scope.projectNames}
@@ -497,13 +479,6 @@ function MobileInboxPanelImpl({
           )}
         </ListRefreshPull>
       </div>
-      {open && refresh && (
-        <ListRefreshStatus
-          activity="Refreshing chats…"
-          phase={refresh.phase}
-          updating={updating && (hasVisibleItems || !pending)}
-        />
-      )}
       {open && selected && (
         <MobileInboxSelection
           key={controller.stateKey}

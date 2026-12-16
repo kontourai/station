@@ -13,8 +13,10 @@ import { AgentService } from '../../../services/agents/agent-service.js';
 import { stationSetupRequirementProbeOutcomes } from '../../../telemetry/metrics.js';
 import { createStationEngineAvailabilityReader } from '../../plugins/runtime-provider-resolution.js';
 import {
+  checkStarterAgentReadiness,
   createStationSetupRequirementProbe,
   memoizeStationSetupRequirement,
+  readExecutionTargetAgent,
   readStationSetupRequirement,
 } from '../runtime-route-support.js';
 import type { ConfigureRuntimeRoutesContext } from '../runtime-routes.js';
@@ -566,5 +568,107 @@ describe('createStationEngineAvailabilityReader (#1536 D8 review H2)', () => {
       "Provider 'anthropic-main' was refused by its service at its " +
         'last check. Fix its settings and test it again in Customize › Providers.',
     );
+  });
+});
+
+/**
+ * An Agent bound to a model connection saved with no server URL cannot run: the
+ * relay refuses its turn. Readiness has to say the same, in the same words,
+ * wherever it is asked — otherwise Starter Work starts, the execution target is
+ * admitted, and the first turn is the first the person hears of it.
+ */
+describe('an Agent bound to a connection with no address is not ready', () => {
+  const noAddress = {
+    id: 'proxy',
+    name: 'Office proxy',
+    type: 'openai-compat',
+    enabled: true,
+    capabilities: ['llm'],
+    config: { baseUrl: '', models: ['m'] },
+  };
+  const addressed = {
+    ...noAddress,
+    config: { baseUrl: 'http://models.example/v1', models: ['m'] },
+  };
+  const bound = {
+    name: 'Bound',
+    model: 'm',
+    execution: { modelConnectionId: 'proxy' },
+  };
+  const unbound = { name: 'Unbound', model: 'm' };
+  const REASON =
+    "This Agent is set to use the provider 'Office proxy'. This connection has no server URL. Add one, turn the connection off, or delete it.";
+
+  function contextFor(connection: unknown, specs: Record<string, unknown>) {
+    return contextWith({
+      agents: Object.keys(specs).map((slug) => ({ slug })),
+      specs,
+      connections: [connection],
+      defaultLLMProvider: 'proxy',
+    });
+  }
+
+  test('the availability reader names the bound connection', () => {
+    const read = createStationEngineAvailabilityReader(
+      contextFor(noAddress, { bound }),
+    );
+    expect(read(bound as never)).toBe(REASON);
+  });
+
+  test('the same Agent is ready once the connection has an address', () => {
+    const read = createStationEngineAvailabilityReader(
+      contextFor(addressed, { bound }),
+    );
+    expect(read(bound as never)).toBeNull();
+  });
+
+  test('an unbound Agent is judged where its default is chosen, not here', () => {
+    const read = createStationEngineAvailabilityReader(
+      contextFor(noAddress, { unbound }),
+    );
+    expect(read(unbound as never)).toBeNull();
+  });
+
+  test('Starter Work readiness refuses it with that reason', async () => {
+    await expect(
+      checkStarterAgentReadiness(contextFor(noAddress, { bound }), 'bound'),
+    ).resolves.toEqual({ state: 'unavailable', reason: REASON });
+    await expect(
+      checkStarterAgentReadiness(contextFor(addressed, { bound }), 'bound'),
+    ).resolves.toEqual({ state: 'ready', agentId: 'bound' });
+  });
+
+  test('execution-target admission marks it unavailable with that reason', async () => {
+    const agent = await readExecutionTargetAgent(
+      contextFor(noAddress, { bound }),
+      'bound',
+    );
+    expect(agent).toMatchObject({
+      available: false,
+      unavailableReason: REASON,
+    });
+    expect(
+      await readExecutionTargetAgent(contextFor(addressed, { bound }), 'bound'),
+    ).not.toHaveProperty('available');
+  });
+
+  test('a binding with no model selector still names the connection, as the relay does', async () => {
+    // Saved with a binding and no model: the model selector is missing too,
+    // but the relay names the connection first, so readiness must as well.
+    const bare = { ...noAddress, config: { baseUrl: '' } };
+    const boundNoModel = {
+      name: 'Bound, no model',
+      execution: { modelConnectionId: 'proxy' },
+    };
+    const context = contextFor(bare, { 'bound-no-model': boundNoModel });
+    expect(
+      createStationEngineAvailabilityReader(context)(boundNoModel as never),
+    ).toBe(REASON);
+    await expect(
+      checkStarterAgentReadiness(context, 'bound-no-model'),
+    ).resolves.toEqual({ state: 'unavailable', reason: REASON });
+    expect(
+      await readExecutionTargetAgent(context, 'bound-no-model'),
+    ).toMatchObject({ available: false, unavailableReason: REASON });
   });
 });

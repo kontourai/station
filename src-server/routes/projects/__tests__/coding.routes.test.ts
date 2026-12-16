@@ -36,6 +36,7 @@ afterAll(() => {
 /** The routes for Project `p`, whose folder is `root`. */
 function appFor(root = project) {
   return createCodingRoutes(new FileTreeService(), {
+    memberCaller: async () => undefined,
     resolveProjectFolder: (slug) => (slug === 'p' ? root : undefined),
   });
 }

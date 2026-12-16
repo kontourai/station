@@ -1,0 +1,7 @@
+{
+  "revision": "c27f59d3c7c0b14c3e50fd7c2821a8eff1bf3df6",
+
+  "notes": [
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the lab route, local launcher and reservation service again. Fixed public error codes and hidden process windows preserve the documented cleanup, BYOK and access rules.","inputs":["docs/guides/mobile-device-workspace.md","src-server/routes/device-lab.ts","src-server/services/devices/device-lab-local.ts","src-server/services/devices/device-lab.ts"]}
+  ]
+}

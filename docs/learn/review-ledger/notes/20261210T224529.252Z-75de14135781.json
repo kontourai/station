@@ -1,0 +1,11 @@
+{
+  "revision": "135f7af69cc9462fc0e21c449c1a800eb8d7a3a6",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked RegionPaneHost's new failure action against the region model and its navigation mirror. Minimize uses the host's visibility command and preserves the selected occurrence and conversation.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/workspace-panes/RegionPaneHost.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Traced failed Chat's Minimize to the existing region visibility command. It collapses the region while keeping its placed pane and relationship state. Close still clears only the captured conversation.","inputs":["docs/design/pane-relationships.md","src-ui/src/workspace-panes/RegionPaneHost.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked failed Chat's Minimize against D1's collapsed bar contract. RegionPaneHost delegates to the same shell command as the chevron, and the failure panel is hidden when the bar collapses. Chromium verified the real click, collapsed result and preserved conversation URL.","inputs":["docs/design/placement.md","src-ui/src/workspace-panes/RegionPaneHost.tsx"]}
+  ]
+}

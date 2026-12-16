@@ -1,0 +1,9 @@
+{
+  "revision": "cc82dbc59079ae8f3ed8e71bfb28995b33590605",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked preview confirmation for an engine override and for a return to the Agent default. Both branches use the existing handoff payload, current-Conversation receipt and queue fence. The legacy confirmation titles and disclosure defaults follow the preview-off path.","inputs":["src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked preview confirmation for an engine override and for a return to the Agent default. Both branches use the existing handoff payload, current-Conversation receipt and queue fence. The legacy confirmation titles and disclosure defaults follow the preview-off path.","inputs":["src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx"]}
+  ]
+}

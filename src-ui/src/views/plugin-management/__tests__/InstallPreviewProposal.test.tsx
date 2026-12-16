@@ -1,8 +1,29 @@
 /** @vitest-environment jsdom */
 import type { PluginLifecycleProposal } from '@kontourai/station-contracts/plugin';
 import { render, screen } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { beforeEach, expect, test, vi } from 'vitest';
+
+const chats = vi.hoisted(() => ({
+  bySlug: {} as Record<string, Array<{ id: string; title: string }>>,
+  asked: [] as Array<string | undefined>,
+}));
+
+// #5462: the review names the asking chat by its title, read from the
+// proposing agent's own chat list.
+vi.mock('@kontourai/station-sdk', () => ({
+  useConversationsQuery: (agentSlug: string | undefined) => {
+    chats.asked.push(agentSlug);
+    return { data: agentSlug ? chats.bySlug[agentSlug] : undefined };
+  },
+  usePluginAgentEnginesCapability: () => ({ data: false }),
+}));
+
 import { InstallPreviewModal } from '../InstallPreviewModal';
+
+beforeEach(() => {
+  chats.bySlug = {};
+  chats.asked = [];
+});
 
 /**
  * #2323 S5: a preview reached from an agent's proposal says who proposed it,
@@ -72,13 +93,40 @@ test('names the proposing agent and conversation, and shows its rationale', () =
   expect(screen.queryByTestId('install-preview-proposal-changed')).toBeNull();
 });
 
+test('#5462: names the chat that asked by its title', () => {
+  chats.bySlug = { station: [{ id: 'c1', title: 'Find me a CRM' }] };
+  renderPreview(DIGEST_AT_PROPOSAL, proposal());
+  expect(
+    screen.getByTestId('install-preview-proposal-summary-author').textContent,
+  ).toBe('Proposed by station in the chat \u201cFind me a CRM\u201d');
+});
+
+test('#5462: a conversation the agent named itself is not looked up by title', () => {
+  chats.bySlug = { station: [{ id: 'c1', title: 'Find me a CRM' }] };
+  renderPreview(
+    DIGEST_AT_PROPOSAL,
+    proposal({
+      author: {
+        principal: 'agent',
+        agentSlug: 'station',
+        conversationId: 'c1',
+        reportedBy: 'caller',
+      },
+    }),
+  );
+  expect(
+    screen.getByTestId('install-preview-proposal-summary-author').textContent,
+  ).toBe('Proposed by station in conversation c1 (self-reported by the agent)');
+  expect(chats.asked.every((slug) => slug === undefined)).toBe(true);
+});
+
 test('warns “changed since proposed” when the preview digest differs', () => {
   renderPreview(DIGEST_NOW, proposal());
   const warning = screen.getByTestId('install-preview-proposal-changed');
   expect(warning.getAttribute('role')).toBe('alert');
   expect(warning.textContent).toContain('Changed since proposed');
   // The decision stays the person's: the confirm button is still there.
-  expect(screen.getByRole('button', { name: 'Confirm Install' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Install' })).toBeTruthy();
 });
 
 test('says it cannot tell when nothing was recorded at proposal time', () => {

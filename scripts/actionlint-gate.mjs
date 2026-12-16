@@ -390,6 +390,22 @@ const CI_ROUTER_PR_TARGET_TYPES = [
   // STATION_PR_HEAVY_CHECKS=when-armed runs the heavy checks on arming.
   'auto_merge_enabled',
 ];
+const UI_FIRST_PAINT_JOB_SHA256 =
+  'fe25f97c90baa89d614a7030dd75b32fd452707af694ee0fc05f2e6ec214970d';
+const FIRST_PAINT_AA_WORKFLOW = '.github/workflows/first-paint-aa.yml';
+const FIRST_PAINT_AA_SHA256 =
+  '4db96fe3e11eb8a52b7e4b606ed51845105b08e94ddb01910f5cd040e118f70e';
+
+function matchesPolicyDigest(document, digest) {
+  return (
+    document &&
+    createHash('sha256')
+      .update(JSON.stringify(canonicalValue(document)))
+      .digest('hex') === digest
+  );
+}
+
+const UI_FIRST_PAINT_JOB = 'ui-first-paint';
 const UI_BUNDLE_DELTA_JOB = 'ui-bundle-delta';
 const UI_BUNDLE_DELTA_CONDITION = `\${{ always() && !cancelled() && needs.pr-admission.outputs.heavy != 'false' && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository }}`;
 const UI_BUNDLE_DELTA_STEP = Object.freeze({
@@ -413,6 +429,7 @@ const PRIMARY_ROUTER_JOBS = new Set([
   'fast-checks-statics',
   'fork-smoke',
   UI_BUNDLE_DELTA_JOB,
+  UI_FIRST_PAINT_JOB,
   'full-regression',
   'manual-completion-diagnostics',
   'repo-scans',
@@ -507,11 +524,11 @@ const SECURITY_ANALYSIS_CONCURRENCY_GROUP =
 export const CHECKOUT_ACTION =
   'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1';
 export const SETUP_NODE_ACTION =
-  'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1';
+  'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce';
 export const CODEQL_INIT_ACTION =
-  'github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066';
+  'github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934';
 export const CODEQL_ANALYZE_ACTION =
-  'github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066';
+  'github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934';
 export const DEPENDENCY_REVIEW_ACTION =
   'actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec';
 export const WINDOWS_PR_EVIDENCE_UPLOAD_ACTION =
@@ -538,7 +555,7 @@ const WINDOWS_PR_EVIDENCE_PATHS =
  * written down is not. Landing a bump is now one deliberate edit here.
  */
 export const PNPM_SETUP_ACTION =
-  'pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e';
+  'pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1';
 // Reviewed fixed source: npm signature plus pinned SHA512, no dependency install or cache.
 export const VERIFIED_PNPM_SETUP_ACTION =
   'kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f';
@@ -813,7 +830,7 @@ const UNTRUSTED_ACTION_CACHE_POLICY = Object.freeze({
   // trusted-base topology separately owns its credential admission.
   'actions/create-github-app-token': (step) =>
     step.uses ===
-    'actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510'
+    'actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc'
       ? []
       : [UNREVIEWED_CACHE_ACTION_MESSAGE],
   'actions/upload-artifact': noCacheFindings,
@@ -885,6 +902,7 @@ const MERGE_QUEUE_WORKFLOWS = new Set([
   '.github/workflows/build-ios.yml',
   '.github/workflows/ci.yml',
   '.github/workflows/merge-queue-regression.yml',
+  SECRET_SCAN_WORKFLOW,
   '.github/workflows/security-analysis.yml',
   '.github/workflows/windows-pr-verification.yml',
 ]);
@@ -945,11 +963,6 @@ function isExactPortableServerArchiveUpload(file, jobId, step) {
   );
 }
 const MERGE_QUEUE_REGRESSION_AGGREGATE_JOB = 'merge-queue-regression';
-const MERGE_QUEUE_REGRESSION_AGGREGATE_RUN = `echo "$NEEDS" | jq -r 'to_entries[] | "\\(.key): \\(.value.result)"'
-echo "Bounded integration only; full qualification runs on main and before release"
-echo "$NEEDS" | jq -e '.["fast-checks"].result == "success" and .diff.result == "success" and .["fast-checks-plan"].result == "success" and .["fast-checks-plan"].outputs["integration-ready"] == "true"' > /dev/null
-`;
-
 /**
  * docs-kit.yml's one job: the reviewed org docs gate (see
  * REVIEWED_DOCS_GATE_REUSABLE_WORKFLOW_SHA). A reusable call has no steps and
@@ -974,22 +987,17 @@ function isExactDocsGateCall(file, jobId, job) {
   );
 }
 
-/**
- * The merge-queue regression aggregate reads only its needed jobs' results. It
- * checks out nothing and runs no repository code, so it is the one job in a
- * base-controlled workflow allowed to omit the candidate checkout; any other
- * shape (an action, a second step, a different command) loses the exemption.
- */
+// The queue aggregate shares its runner with the exact-source publisher.
+// Pin the entire job, including the merge-only guard, jq verdict, trusted
+// base checkout, concurrency group, token scope and immutable queue head.
 function isExactMergeQueueRegressionAggregate(file, jobId, job) {
-  const steps = job?.steps ?? [];
   return (
     file === MERGE_QUEUE_REGRESSION_WORKFLOW &&
     jobId === MERGE_QUEUE_REGRESSION_AGGREGATE_JOB &&
-    steps.length === 1 &&
-    steps[0]?.uses === undefined &&
-    hasExactKeys(steps[0]?.env, ['NEEDS']) &&
-    steps[0].env.NEEDS === `\${{ toJSON(needs) }}` &&
-    steps[0]?.run === MERGE_QUEUE_REGRESSION_AGGREGATE_RUN
+    matchesPolicyDigest(
+      job,
+      '2e71e43cb06915143f18bcbcd89889d4e91a483f7a37c4ce98e045140ea2714a',
+    )
   );
 }
 
@@ -1794,7 +1802,7 @@ function isExactDeliveryPlanner(job) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(job)))
       .digest('hex') ===
-      '176ac964b2aae028f8c7e4e07f3a43479318674e7407ab11bae79a2c8887b46e'
+      '8fb235c814429248e17a4403ee8dcb6cef5fd439ad8a85c55a6d6b7a3372bc25'
   );
 }
 
@@ -1838,6 +1846,12 @@ function ciCredentialFindings(file, jobs) {
       if (jobId === 'delivery-plan' && isExactDeliveryPlanner(job))
         return false;
       if (jobId === 'pr-admission' && isExactPrAdmission(job)) return false;
+      if (isExactMergeQueueRegressionAggregate(file, jobId, job)) return false;
+      if (
+        jobId === UI_FIRST_PAINT_JOB &&
+        matchesPolicyDigest(job, UI_FIRST_PAINT_JOB_SHA256)
+      )
+        return false;
       if (jobId === 'classify')
         return referencesCredential(classifyWithoutVerdictToken(job));
       if (jobId !== 'pr-title') return referencesCredential(job);
@@ -2526,9 +2540,15 @@ function hasExactPullRequestSecretScanWorkflow(file, document) {
       'jobs',
     ]) &&
     document.name === 'PR: Secret scan' &&
-    hasExactKeys(document.on, ['push', 'pull_request', 'workflow_dispatch']) &&
+    hasExactKeys(document.on, [
+      'push',
+      'pull_request',
+      MERGE_GROUP,
+      'workflow_dispatch',
+    ]) &&
     hasExactMainBranchTrigger(document.on.push) &&
     hasExactMainBranchTrigger(document.on.pull_request) &&
+    hasExactMergeGroupTrigger(document) &&
     document.on.workflow_dispatch === null &&
     hasOnlyReadContentsPermission(document.permissions) &&
     hasExactKeys(document.concurrency, ['group', 'cancel-in-progress']) &&
@@ -2581,9 +2601,10 @@ function mergeQueueWorkflowFindings(file, document) {
   // Synthetic runner-policy fixtures intentionally omit the workflow trigger
   // surface. Enforce this contract only on a candidate-routing document; the
   // real workflow corpus and trigger-deletion mutations all retain
-  // pull_request_target and therefore remain covered.
+  // pull_request_target or pull_request and therefore remain covered.
   if (
     !workflowHasTrigger(document, PULL_REQUEST_TARGET) &&
+    !workflowHasTrigger(document, 'pull_request') &&
     !workflowHasTrigger(document, MERGE_GROUP)
   )
     return [];
@@ -2804,6 +2825,14 @@ function fastChecksShardingFindings(file, jobs) {
         { name: undefined, run: 'npm run dependencies:ci' },
         FAST_CHECKS_SHARD_ZSH_STEP,
         CHANGED_SET_CHROMIUM_STEP,
+        {
+          name: 'Check queue before setup',
+          run: 'node scripts/check-queue-failure.mjs',
+        },
+        {
+          name: 'Stop rejected queue work',
+          run: 'node scripts/check-queue-failure.mjs',
+        },
         { name: 'Run fast-checks shard', run: FAST_CHECKS_SHARD_RUN },
       ],
     );
@@ -2866,7 +2895,7 @@ function isExactPrAdmission(job) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(job)))
       .digest('hex') ===
-    '94ee62ca3fabd4d8b5b9e784de24e5e9a342e37dd1d1eb70ac0244869328d323'
+    'd6c81b813d562dd4ff7ab6b6063721aa472641df1226fb71f006e5921409bd41'
   );
 }
 
@@ -2887,7 +2916,7 @@ function isExactActionlintArtifactProducer(job) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(job)))
       .digest('hex') ===
-    'a196af019371800fd200274758c681aa4c6024d83ecdb7712b439b1c7a207fc3'
+    '56a9d7161b901f02de9bb36ac5248bb6b2c1a69edb2e705caace2a2a5ae3ea6b'
   );
 }
 
@@ -2925,8 +2954,8 @@ function actionlintArtifactFindings(file, jobs) {
 }
 
 /**
- * The reviewed `source-policy` caller: source-changing PR events and merge
- * groups (published in-run on the queue head), `statuses: write` only for the
+ * The reviewed `source-policy` caller: source-changing PR events only.
+ * The job delegates `statuses: write` to the
  * local callee, which reads policy from the base.
  */
 function isExactSourcePolicyCall(job) {
@@ -2935,7 +2964,14 @@ function isExactSourcePolicyCall(job) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(job)))
       .digest('hex') ===
-    'c3924e2de65bdb7325e9111176df50ce40ad47371a70bdfcfd3a51d02a948963'
+    '089dd9c3f189d5e87a042e74b3af338c3cec7d78cd1628ee739930c37dafa5a2'
+  );
+}
+
+function isExactSourcePublisher(file, jobId, job) {
+  return (
+    (jobId === 'source-policy' && isExactSourcePolicyCall(job)) ||
+    isExactMergeQueueRegressionAggregate(file, jobId, job)
   );
 }
 
@@ -2986,8 +3022,12 @@ function primaryCiRouterFindings(file, document) {
     if (
       job?.permissions !== undefined &&
       !hasOnlyReadContentsPermission(job.permissions) &&
-      !(jobId === 'source-policy' && isExactSourcePolicyCall(job)) &&
+      !isExactSourcePublisher(file, jobId, job) &&
       !(jobId === 'pr-admission' && isExactPrAdmission(job)) &&
+      !(
+        jobId === UI_FIRST_PAINT_JOB &&
+        matchesPolicyDigest(job, UI_FIRST_PAINT_JOB_SHA256)
+      ) &&
       !(
         jobId === 'delivery-plan' &&
         hasExactKeys(job.permissions, ['contents', 'pull-requests']) &&
@@ -3060,7 +3100,7 @@ function primaryCiRouterFindings(file, document) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(deliveryJobs)))
       .digest('hex') !==
-    'fc7adea30a4fccfe32411c99373f4a5ab58d8e0ed2a034daf25e0688a2fadfe2'
+    '5f217fa1dfad09824148edcc8a62f7698c14743eb55228584f0f47efd5405c95'
   )
     findings.push({
       file,
@@ -3284,6 +3324,22 @@ function primaryCiRouterFindings(file, document) {
           name: CHANGED_SET_CHROMIUM_STEP.name,
           run: CHANGED_SET_CHROMIUM_STEP.run,
         },
+        {
+          name: 'Classify duplicate PR feedback',
+          run: 'classifier="$RUNNER_TEMP/feedback.mjs"\nif git show "$BASE_SHA:scripts/classify-ci-change.mjs" > "$classifier" &&\n   result=$(node "$classifier" --scope browser-pr --mode candidate --before "$BASE_SHA" --after "$HEAD_SHA") &&\n   [[ "$result" == \'relevant=false\' ]]; then\n  echo \'Deferring duplicate feedback to the merge queue\'\n  echo \'relevant=false\' >> "$GITHUB_OUTPUT"\nfi\n',
+        },
+        {
+          name: 'Check queue before setup',
+          run: 'node scripts/check-queue-failure.mjs',
+        },
+        {
+          name: 'Stop rejected queue work',
+          run: 'node scripts/check-queue-failure.mjs',
+        },
+        {
+          name: 'Check queue before statics',
+          run: 'node scripts/check-queue-failure.mjs',
+        },
         { name: 'Run fast CI lane', run: 'npm run ci:fast' },
         // #1540: these exact commands run on the same isolated, read-only
         // candidate runner as ci:fast. No new credentials or host authority.
@@ -3307,6 +3363,14 @@ function primaryCiRouterFindings(file, document) {
       ]),
     );
   }
+  const firstPaint = jobs[UI_FIRST_PAINT_JOB];
+  if (firstPaint && !matchesPolicyDigest(firstPaint, UI_FIRST_PAINT_JOB_SHA256))
+    findings.push({
+      file,
+      jobId: UI_FIRST_PAINT_JOB,
+      message:
+        'Cold Home first paint must retain its reviewed merge-group runner, read-only permissions and step-scoped token',
+    });
   if (jobs[UI_BUNDLE_DELTA_JOB])
     findings.push(...uiBundleDeltaJobFindings(file, jobs[UI_BUNDLE_DELTA_JOB]));
   if (fork) {
@@ -3370,14 +3434,27 @@ function primaryCiRouterFindings(file, document) {
 // (the dequeue job fetches the candidate head as Git objects for merge-tree).
 // Any topology/authority change requires review and a new policy digest.
 const LANDING_POLICY_SHA256 =
-  'fb659ff2499b70d55523ff70841f07aaa076e06b052b98a847bdea05d904b824';
+  '23802055cc44d9d7f3a16499bfeb9a6a7ba52823a59c071d36c36a66b93c372a';
 function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
+  if (file === FIRST_PAINT_AA_WORKFLOW) {
+    return matchesPolicyDigest(document, FIRST_PAINT_AA_SHA256)
+      ? []
+      : [
+          {
+            file,
+            jobId: 'aa',
+            message:
+              'Cold Home A/A must retain its reviewed dispatch-only hosted topology and read-only permissions',
+          },
+        ];
+  }
+
   if (file === '.github/workflows/pr-ci-supersession.yml') {
     const digest = createHash('sha256')
       .update(JSON.stringify(canonicalValue(document)))
       .digest('hex');
     return digest ===
-      '19ed3be46fd6a2be35e807415bc91a1b938c6586f777363369b7389466d8f473'
+      'b65634fe2416defe16bcc55204b5919afb8a20196b438e0971a8ee6d1c6f004f'
       ? []
       : [
           {
@@ -3393,7 +3470,7 @@ function baseControlledPrWorkflowFindings(file, document, prCapable = false) {
       .update(JSON.stringify(canonicalValue(document)))
       .digest('hex');
     return digest ===
-      '47bddcf6fb7e31956dd3f83a3c2d0aacad9696c37c66fb102191f6d18f02a9e0'
+      'dcce2d313f1e34522fb90f961d0feb8ed0678fa6764d9587c14c2186259b5f19'
       ? []
       : [
           {
@@ -3911,10 +3988,17 @@ export function legacyActionlintSources(workflows) {
         job?.concurrency &&
         typeof job.concurrency === 'object' &&
         Object.hasOwn(job.concurrency, 'queue');
-      if (
+      const group =
         file === '.github/workflows/ci.yml' &&
         Object.hasOwn(PR_SOURCE_FIFO_GROUPS, jobId)
-      ) {
+          ? PR_SOURCE_FIFO_GROUPS[jobId]
+          : file === '.github/workflows/landing-automation.yml' &&
+              jobId === 'dequeue'
+            ? 'landing-dequeue'
+            : file === GALLERY_PR_WORKFLOW && jobId === 'gallery-diff'
+              ? `gallery-capture-\${{ needs.classify.outputs.slot || '0' }}`
+              : undefined;
+      if (group) {
         const concurrency = job?.concurrency;
         if (
           !concurrency ||
@@ -3923,11 +4007,15 @@ export function legacyActionlintSources(workflows) {
             'queue',
             'cancel-in-progress',
           ]) ||
-          concurrency.group !== PR_SOURCE_FIFO_GROUPS[jobId] ||
+          concurrency.group !== group ||
           concurrency.queue !== 'max' ||
           concurrency['cancel-in-progress'] !== false
         )
-          throw new Error(`Unreviewed PR source FIFO job ${jobId}`);
+          throw new Error(
+            file === '.github/workflows/ci.yml'
+              ? `Unreviewed PR source FIFO job ${jobId}`
+              : `Unreviewed FIFO job ${jobId} in ${file}`,
+          );
       } else if (queued) throw new Error(`Unreviewed FIFO job in ${file}`);
     }
     for (const job of Object.values(copy?.jobs ?? {}))

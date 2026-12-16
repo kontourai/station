@@ -1,0 +1,11 @@
+{
+  "revision": "e192df24a7ef2bf079c382151fa6a0088a1c0e3b",
+
+  "notes": [
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed the MCP resource and installed-definition tool routes against the changed test. The malformed local URL argument stays readable and the neighboring credential remains hidden in the list and detail. The changed test does not alter resource URI or host admission behavior.","inputs":["docs/design/mcp-ui-host.md","src-server/routes/agents/__tests__/tools.routes.test.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked one-line argument editing in the mounted Add form and paste cases, verbatim preservation in managed list and detail, and the fixed instruction to open the tool server and fill in the missing secure field. The process fixtures stop launch before a child starts.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the Connections guide link and local versus relay scope. The guide clarifies local argument handling and secure Environment recovery; the machine and relay access rules described here remain accurate.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

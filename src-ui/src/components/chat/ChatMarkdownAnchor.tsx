@@ -7,6 +7,8 @@ import {
   useContext,
   useRef,
 } from 'react';
+import { useLayoutChatPlacement } from '../../app-shell/chat-placement';
+import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { getLegacyPathRedirect } from '../../app-shell/routing';
 import { navigationStore } from '../../contexts/navigation-store';
 import {
@@ -170,6 +172,7 @@ function activate(
   opener: PaneOpener | null,
   /** The region model as of NOW, for the related open's post-guard steps. */
   latestModel: () => ReturnType<typeof useRegionModelOptional>,
+  preferCodingPreview: boolean,
 ) {
   if (!isPlainClick(event)) return;
   if (!link) return;
@@ -242,6 +245,14 @@ function activate(
       undefined,
       'warning',
     );
+    return;
+  }
+  // The legacy Coding workbench owns its checkout preview even when the
+  // route and dock are bound to the same Project. Session files still need
+  // the Station-scoped reader because the Coding preview reads the checkout.
+  if (preferCodingPreview && !scope.thread && link.openPathInMain) {
+    event.preventDefault();
+    link.openPathInMain(target.path, target.lineRange);
     return;
   }
   if (dockCanHold) {
@@ -430,6 +441,8 @@ function LinkAnchor({
 }) {
   const relations = usePaneRelations();
   const owner = useContext(UnsavedGuardOwnerContext);
+  const chatPlacement = useLayoutChatPlacement();
+  const preview = useChatWorkspacePreview();
   const modelRef = useRef(model);
   modelRef.current = model;
   // Raw: the text IS the href — an autolinked URL, or a path mention (whose
@@ -456,6 +469,7 @@ function LinkAnchor({
       relations,
       linkOpener(link, owner),
       () => modelRef.current,
+      chatPlacement === 'center' && !preview.enabled,
     );
   // A web URL the handler lets through (no dock for a pull request, an
   // external site, a forge file) must not replace the running Station tab;

@@ -1,0 +1,11 @@
+{
+  "revision": "e9685a6c86e119ca104816fc3acdad4ff7e0c3b0",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"Verified the two-Station browser path through the Activity deep link and current desktop and phone Inbox. Each variant keeps the latest reader when the earlier read returns, retains connected focus, and checks Snooze, Wake, Mark done, and Undo.","inputs":["docs/design/station-connection.md","tests/conversation-surfaces.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the real lifecycle read that gates the Activity follow-up, the current Inbox controls, and the restored model fixture. Both recovery cases exercise exact persisted conversation and model selection through the outgoing browser request.","inputs":["docs/guides/testing.md","tests/conversation-surfaces.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Verified the current Settings scope badges in Chromium for General controls, the Appearance screen-reader row, and Your knowledge. Each badge identifies its owning Station or device beside the relevant controls.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/settings.spec.ts"]}
+  ]
+}

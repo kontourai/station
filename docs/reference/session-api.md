@@ -18,8 +18,9 @@ See [Session Goals](api.md#session-goals) for commands and uncertain outcomes.
 
 A Session that started in a worktree of its own records what became of its
 output once: `GET` or `POST /api/orchestration/sessions/:threadId/worktree-settlement`
-(discarded, kept, released or cleaned up without a decision). No composer
-control calls it yet. See [Worktree output settlement](api.md#worktree-output-settlement).
+(discarded, kept, released or cleaned up without a decision). Any Session of
+the conversation names it. A chat's Details calls it to discard the chat's
+worktree. See [Worktree output settlement](api.md#worktree-output-settlement).
 
 For foreground chat, the canonical execution surface is
 `POST /api/orchestration/chat`. It accepts an
@@ -138,6 +139,19 @@ completion. Later native transcript reads include both the copied parent rows
 and new runtime turns. This is an independent Conversation, with explicit parent
 provenance, rather than another child Session in the parent's lineage.
 
+A fork may be recorded as a side chat of its source (`relation: 'side-chat'`,
+behind the `side-chats` Feature Preview). It is an ordinary fork with a marker:
+its saved context, first send and delivery are those of any fork. The fork is
+recorded on the side chat alone, so the source conversation gains no event and
+keeps its history time and archive state; a source that was archived stays
+archived, and still lists its side chats. The side chat is saved under an
+ordinary fork's title, and it never wrote a fact to its source, so deleting an
+unsent one leaves none there. `read_conversation` does not return the marker. With
+the preview on or off it names a side chat's parent and branch turn as it does
+any fork's, and carries no `sourceSessionId` for it. With the preview off the
+conversation list and point reads carry no fork facts for a side chat, and its
+source's `forkedTo` does not list it.
+
 An authorized fork with no provider Session opens as `fork-ready`, with
 `transcript.owner: 'fork-context'`. First send creates the real provider Session;
 opening alone does not. The engine replay is text-only; non-text entries stay
@@ -164,7 +178,11 @@ They do not replace foreground chat or the Task's current-session association.
 
 ## External clients using Station tools
 
-The public setup seam is personal-host, loopback-only tool access. Its
+For a local app that needs conversation history across Sessions or optional
+turn control, see the paired [stdio server preview](cli.md#local-conversation-server).
+The following HTTP recipe grants selected tools for one Session.
+
+The lease is personal-host, loopback-only tool access. Its
 [operator routes](../../src-server/routes/mcp/station-control-external-client-routes.ts)
 compose the existing token registry, server-recorded caller, selected-tool MCP
 server and per-tool authority. They do not create a Session or Environment,
@@ -905,8 +923,11 @@ instructions, skills and tool policy must be deliverable; missing delivery is a
 refusal rather than a substituted profile. The optional fingerprint fences the
 loaded authored definition, excluding execution and display provenance. The
 reserved built-in names `Station` and `Station Assistant` have one canonical
-fingerprint; genuine name or prompt edits still change it. It does
-not verify installed tool or skill contents. An older string-only receiver
+fingerprint. Genuine name or prompt edits still change it. The comparison
+includes reviewed tool server names and approval rules. Each Station verifies
+its own installed instances. A session saved with an older fingerprint
+retains its exact installation check on continuation. A fingerprint cannot
+verify installed tool or skill contents. An older string-only receiver
 rejects this object instead of silently ignoring an engine selector.
 
 Accepted execution/handoff receipts and conversation-open projections retain the
@@ -1099,8 +1120,8 @@ to keep inside the event, Station stores it out of line and the event carries
 when the tool call it gates holds spilled arguments, of their references:
 a Codex file change's diff lives only in its `tool.started`).
 `GET /api/orchestration/sessions/:threadId/requests/:requestId/content-binding`
-returns what an allow must load: the stored `request`, its `bound`
-`tool.started` events, whether the digest is `required`, and the
+returns what an allow must load: the `request` projected for the caller, its
+`bound` `tool.started` events, whether the digest is `required`, and the
 `viewedContentDigest`. A client loads every reference in them through
 `GET /api/orchestration/sessions/:threadId/content/:ref`, checks the digest
 against its own computation, and sends it. Without it the
@@ -1185,8 +1206,13 @@ characters). `decline` and `cancel` cannot carry content. Inspection sets
 [MCP host design](../design/mcp-ui-host.md#mcp-client-feature-support) records
 the supported form subset.
 
-`acceptForSession` also grants later calls to the same tool in that Session.
-The grant never covers an escalation beyond the call. In a Claude Session, a
+For a Claude request marked `payload.singleCallApproval: true`, offer a
+decision for this call only. A per-tool `acceptForSession` answer from an older
+client approves this call once.
+
+`acceptForSession` also grants later calls to the same tool in that Session
+when the request offers a tool grant. The grant never covers an escalation
+beyond the call. In a Claude Session, a
 request that suggests a directory, reports a blocked path or matches a user
 ask rule still prompts. Answering one for the session mints no tool grant and
 forwards only the engine's directory suggestions, and the same holds for
@@ -1207,17 +1233,18 @@ this command, and that Station applies the same rule. Where nothing can be
 forwarded, for a file edit in plan mode or under full access, and for
 `ExitPlanMode`, `acceptForSession` counts as `accept` (#2915, #2916). In an
 ACP Session it also counts as `accept` for a plan exit (a `switch_mode` tool
-call or `ExitPlanMode`), which mints no Station session grant (#2933). On an
-OpenCode Session Station governs, `acceptForSession` on a file edit is sent to
-the engine as `accept`, and Station keeps the grant itself, because OpenCode's
-"always" for an edit covers every later edit. Station's grant never covers an
-edit of OpenCode configuration or outside the project (#3924). A
+call or `ExitPlanMode`), which mints no Station session grant (#2933).
+OpenCode approval prompts offer a decision for the current call. The adapter
+still accepts the legacy session decision for a governed edit. OpenCode
+configuration and outside-project edits stay subject to the person-approval
+rules (#3924). A
 `cursor/create_plan` plan review is a form, so `acceptForSession` is refused
 for it like any form.
-The ACP response mapper prefers the agent's `allow_once` option. If the
-agent offers only `allow_always`, it falls back to that option; Station's
-one-call decision therefore does not guarantee one-call behavior in the
-agent. Claude's own plan exit uses its separate response mapping (#2916).
+For interactive ACP tool approvals, Station sends the engine's `allow_once`
+option and holds session grants locally. An explicit Kiro request is for the
+current call. If the engine offers only `allow_always`, Station refuses either
+allow decision and leaves the request open. Claude's plan exit uses its own
+one-call mapping (#2916).
 
 `sessionGrantScope: 'server'` widens an `acceptForSession` answer from the one
 tool to every later call to the built-in `station-browser` server in that
@@ -1259,9 +1286,9 @@ not offered. The inbox offers it as the
 `acceptForSession` answer to every later request in that Session that a
 grant may answer. It is for a Session that cannot run at full access, such
 as a confined, automation-dispatched one, and changes neither its
-confinement nor its approval mode. Claude, Codex, native OpenCode, and ACP
-Sessions offer it when the `request.opened` payload carries
-`sessionGrantAll: true`. Requests addressed to a person (a plan exit,
+confinement nor its approval mode. Claude, Codex and eligible ACP Sessions
+offer it when their adapter supports it for the request and the
+`request.opened` payload carries `sessionGrantAll: true`. Requests addressed to a person (a plan exit,
 a question, a Station authority change) are excluded. ACP requires an
 allow-once option and rejects an `all` answer without one, leaving the request
 open. Orchestration keeps `sessionGrantAll` only for adapters that declare the
@@ -1406,8 +1433,8 @@ aborted. Two aborts count, and they settle different sets
   `turn.completed` with `finishReason: 'cancelled'` an engine publishes to
   confirm a stop. This settles only a request whose `request.opened` names
   that turn in `turnId`. Claude Code stamps it on the main thread's requests,
-  and Muse and Station's own engine on their turn's; a request with no
-  `turnId` (Codex and ACP today, and a subagent's on Claude Code or Muse) is
+  and Muse and Station's own engine on their turn's. A request with no
+  `turnId` (native Codex and ACP prompts, or a subagent's on Claude Code or Muse) is
   left open by this rule, because work that outlives the turn may still be
   waiting on it. Separately, the adapters read for this change (Claude Code,
   Codex, ACP) resolve the requests they hold `cancelled` when they stop a
@@ -1417,9 +1444,17 @@ aborted. Two aborts count, and they settle different sets
   outside any turn, such as an MCP reconnect's consent link, stays open until
   it is answered or the session stops.
 
-A turn that fails without being aborted (`runtime.error` or `session.exited`
-alone) settles nothing, and neither does an ordinary `turn.completed` or a
-request opened before the turn started.
+The shared abort rule leaves requests open on an ordinary `turn.completed`,
+`runtime.error` or `session.exited` alone. Work can outlive the turn.
+
+Codex's [bound dynamic tools](../decisions/browser-agent-actions-and-bound-channel.md)
+require the current turn. When Codex closes a dynamic call or ends its turn,
+the adapter publishes `request.resolved` with status `cancelled` and reason
+`closed-by-engine` for each matching pending approval. An error that Codex
+will retry keeps the approval open. If the channel has been retired when a
+decision arrives, Station refuses the decision and cancels the stale request.
+The [simulated Codex stream tests](../../src-server/providers/__tests__/codex-bound-catalog.test.ts)
+also cover a separate request that remains answerable.
 
 A settled request is refused by Station itself: `respondToRequest` returns
 `409` with code `request_event_changed`, with or without
@@ -1612,6 +1647,34 @@ skipping any record over the line limit (a pasted image can make the first
 prompt megabytes long), to reach the first one that names both the session
 and its working directory. The session's creation time is the earliest
 timestamp among those records, normally when its first prompt was queued.
+Station imports a Claude background task notice as a transcript marker
+followed by a promptless turn with `metadata.trigger: "provider"`. Claude's
+tool calls, reply and usage after the notice belong to that turn. Consecutive
+notices reuse the same provider turn while it is waiting for content. A marker
+immediately before a provider start appears with that start when history is
+paged, even if the marker carries the previous turn ID. A person prompt displaces an empty provider turn without adding a reply row. Replay
+also ignores a late terminal for an older empty provider turn when the history
+window includes the start and its displacement. A late duration record for
+an earlier reply completes that reply in place. If the reply is outside the
+history window, the record adds no row and leaves the following turn open.
+Older
+Station imports that stored a notice as prompt text show the corresponding
+marker when replayed. Stored notice origin takes precedence, including for truncated notices. When
+a truncated notice body is stored out of line, its bounded preview can supply
+the status label. Truncation alone does not establish notice origin. For rows without
+origin or prompt provenance, replay recognizes standalone Claude notices with
+task ID, status, and summary fields, or Monitor notices with task ID, summary,
+and event fields in that order, optionally followed by Claude's notification
+guidance line. Other layouts still appear as prompt text. The stored host observation must also
+predate the first #6120 implementation because older rows carry no writer
+version and the Claude transcript date can be older than its import. An exact
+notice pasted as a prompt before that cutoff is indistinguishable from an
+actual notice. History keeps out-of-line prompts as references. For those
+rows, Station checks for a single final closing tag in SQLite and reads a
+512-character header (at most 2,048 bytes). A spilled notice whose summary
+ends beyond that header still appears as prompt text. Old imports made after
+the cutoff and notices without enough surviving markup can also show as prompt
+text.
 Leading records that name different sessions, an identity past either bound,
 or a sidechain record in a session's place refuse the file. A file's result
 is reused until it is replaced, shrinks, or, for a refusal, changes size.
@@ -1997,6 +2060,30 @@ correct:
 | `GET /api/orchestration/sessions/:threadId/events` | JSON array, one-shot response | A point-in-time replay of everything persisted so far. Not a stream — call it again to see new events (or use `event-page` below to poll a cursor). |
 | `GET /api/orchestration/events` | `text/event-stream` (SSE), long-lived connection | The live feed. Optional `?threadId=<id>` query param narrows it to one session; omitted, it streams every session the caller can read. |
 
+### Parallel worktree changes
+
+Enable `parallel-worktree` under **Settings → Advanced → Feature previews**.
+`GET /api/orchestration/sessions/:threadId?view=workspace-collisions-v1`
+returns `data.workspaceFileCollisions`, a list of `{otherSessionId, paths}`
+for overlaps with readable active Sessions in separate worktrees of the
+same repository and Project. An unreadable Session returns 404.
+
+`GET /api/orchestration/sessions/:threadId/checkpoints?diff=<turnId>`
+returns a unified patch in `data.patch` between the turn's recorded baseline
+and settle checkpoints. The caller needs current principal and Session
+mutation authority before the read and before delivery. The checkpoint
+metadata listing without `diff` uses Session read authority.
+
+Send `{ "phase": "undo" }` to
+`POST /api/orchestration/sessions/:threadId/checkpoints/:turnId/restore-preview`
+to preview restoring the turn's baseline. The current tree must match the
+turn's settle checkpoint. Confirm with the ordinary `/restore` route and
+the preview's `previewId` and `currentTreeSha` as `expectedCurrentTreeSha`.
+The restore rechecks authority and tree identity, records a recovery ref,
+and writes an audit entry. Authorized requests to these preview operations return a
+typed `feature_preview_disabled` 404 while the preview is off. This also
+applies to confirming a previously issued Undo preview.
+
 ### Exact inventory input detail
 
 `GET /api/orchestration/sessions/:threadId/inputs/:eventId?turnId=...`
@@ -2190,6 +2277,9 @@ interface ConversationMessage {
 }
 ```
 
+Approval choices in tool parts reflect the current viewer. Owner-only
+server-log choices appear only when the viewer can answer them in chat.
+
 A message can have several text parts interleaved with tools or other structured
 parts. For a text-only diagnostic, collect every text part in order:
 
@@ -2229,6 +2319,13 @@ Station decides nothing from the answer; a later `engine-mcp.status` reports
 the server's new state. A report carries `reconnect: true` only when the
 Session's engine declares a reconnect Station can send; clients offer
 Reconnect and Sign in only then.
+
+Event and input-request reads serve URL request links and `servers[].authUrl`
+only to a current caller who can answer the Session's requests. Other Session
+readers still receive the request message, requester, and purpose. This
+projection also applies to historical replay and reads through a paired Station.
+Inspection of an open URL request returns `linkRequest` with the same
+projection.
 
 ### Engine continuity and rewind (`/sessions/:threadId/continuity`, `/rewind`)
 
@@ -2647,6 +2744,17 @@ project counts from that predicate.
 `POST /api/attention/:id/ack` acknowledges the server-derived current item
 version. Standing notices such as `setup-incomplete` and decision-resolved
 kinds such as `proposed-change` and `gate-review` still refuse acknowledgement.
+
+When `currentSessionId` identifies a readable current Session, only that
+Session can contribute a `session-failed` item for the conversation. If it
+failed too, `earlierFailureCount` counts the earlier failure rows it replaces
+and `earlierFailureThreadIds` identifies their stored turn notifications by
+thread. The current Session supplies the item's id, version, link and cause.
+A Session without a readable successor keeps its own item.
+
+The optional `failure` carries the terminal error's classified `kind` and any
+provider-supplied ISO `retryAfter` instant. The readable reason stays in
+`body`. Older hosts can omit all three new fields.
 
 With **Attention snooze** (`attention-snooze`) enabled in **Settings → Advanced →
 Feature previews**:

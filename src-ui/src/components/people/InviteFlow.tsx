@@ -1,15 +1,27 @@
 import type { ProjectMemberRole } from '@kontourai/station-contracts/project-membership';
 import { Popover } from '@kontourai/ui/react';
-import { useState } from 'react';
+import {
+  type ReactNode,
+  type Ref,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
 import { copyToClipboard } from '../../lib/clipboard';
 import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
-import { InfoGlyph } from '../icons/Glyph';
-import { ProjectRolePicker } from './ProjectRolePicker';
+import {
+  ArrowDownGlyph,
+  CopyGlyph,
+  InfoGlyph,
+  LockGlyph,
+} from '../icons/Glyph';
+import { ProjectRolePicker, TaskInvitationRoles } from './ProjectRolePicker';
 import './people.css';
+import { InvitationAccess } from './InvitationAccess';
 import type { GrantableProjectRole } from './projectRoles';
 
 export interface InviteRequest {
@@ -32,9 +44,45 @@ export function invitationLink(
   return invite.href;
 }
 
+function InvitationAddress({
+  invitationOrigin,
+  addressAction,
+}: {
+  invitationOrigin?: string;
+  addressAction?: ReactNode;
+}) {
+  return (
+    <div className="invite-flow__address">
+      {invitationOrigin ? (
+        <>
+          <span>Recipients sign in at</span>
+          <code>{invitationOrigin}</code>
+          {isLoopbackOrigin(invitationOrigin) ? (
+            (addressAction ?? (
+              <p>
+                This address only works on this computer. Change it for remote
+                guests.
+              </p>
+            ))
+          ) : (
+            <p>
+              Guests must be able to reach this address. Creating a link does
+              not make this Station public.
+            </p>
+          )}
+        </>
+      ) : (
+        <p>Configure account sign-in on this Station before creating a link.</p>
+      )}
+    </div>
+  );
+}
+
 export function InviteFlow({
   invitationOrigin,
   fromTask = false,
+  headingRef,
+  addressAction,
   busy,
   writeDisabledReason,
   canGrant,
@@ -42,6 +90,8 @@ export function InviteFlow({
 }: {
   invitationOrigin?: string;
   fromTask?: boolean;
+  headingRef?: Ref<HTMLHeadingElement>;
+  addressAction?: ReactNode;
   busy: boolean;
   /** Disables every control and is each control's title. */
   writeDisabledReason?: string;
@@ -57,26 +107,15 @@ export function InviteFlow({
   const { DiscardModal } = useUnsavedGuard(email.trim().length > 0);
   const readOnly = writeDisabledReason !== undefined;
   const unavailable = busy || readOnly || !invitationOrigin;
+  const assignable = canGrant(role);
+  const canInvite = !unavailable && assignable;
 
   const linkSettings = (
     <>
-      <div className="invite-flow__address">
-        {invitationOrigin ? (
-          <>
-            <span>Recipients sign in at</span>
-            <code>{invitationOrigin}</code>
-            <p>
-              {isLoopbackOrigin(invitationOrigin)
-                ? 'This address only works on this computer. Choose a reachable sign-in address before inviting someone elsewhere.'
-                : 'Recipients must be able to reach this address. Creating a link does not make this Station public.'}
-            </p>
-          </>
-        ) : (
-          <p>
-            Configure account sign-in on this Station before creating a link.
-          </p>
-        )}
-      </div>
+      <InvitationAddress
+        invitationOrigin={invitationOrigin}
+        addressAction={addressAction}
+      />
       <Checkbox
         checked={restrictEmail}
         disabled={unavailable}
@@ -105,7 +144,7 @@ export function InviteFlow({
         className="invite-flow"
         onSubmit={(event) => {
           event.preventDefault();
-          if (invitationOrigin)
+          if (canInvite)
             void create({
               email: restrictEmail ? email.trim() : null,
               role,
@@ -116,7 +155,9 @@ export function InviteFlow({
       >
         {!fromTask && (
           <div className="invite-flow__heading">
-            <h3>Invite a person</h3>
+            <h3 ref={headingRef} tabIndex={-1}>
+              Invite a person
+            </h3>
             <Popover
               ariaLabel="About Project invitations"
               placement="bottom-end"
@@ -138,48 +179,58 @@ export function InviteFlow({
             </Popover>
           </div>
         )}
-        <ProjectRolePicker
-          label="Project role"
-          value={role}
-          onChange={setRole}
-          canGrant={canGrant}
-          disabled={unavailable}
-          title={readOnly ? writeDisabledReason : undefined}
-        />
-        <p>
-          {
-            {
-              viewer: 'Can read shared Project work.',
-              commenter: 'Can read and reply to shared work.',
-              contributor:
-                'Can discuss, edit, and request work on approved compute.',
-              admin:
-                'Can manage Project members, approve work, and contribute.',
-            }[role]
-          }
-        </p>
+        {fromTask ? (
+          <TaskInvitationRoles
+            role={role}
+            onChange={setRole}
+            canGrant={canGrant}
+            disabled={unavailable}
+          />
+        ) : (
+          <ProjectRolePicker
+            label="Project role"
+            value={role}
+            onChange={setRole}
+            canGrant={canGrant}
+            disabled={unavailable}
+            title={writeDisabledReason}
+          />
+        )}
+        {assignable ? (
+          <InvitationAccess role={role} />
+        ) : (
+          <p role="status">
+            You cannot assign this role. Refresh the page to check your access.
+          </p>
+        )}
         {fromTask ? (
           <details
+            className="invite-flow__settings"
             open={
               !invitationOrigin ||
               isLoopbackOrigin(invitationOrigin) ||
               undefined
             }
           >
-            <summary>Link settings</summary>
-            {linkSettings}
+            <summary>
+              <LockGlyph />
+              {restrictEmail ? 'Email required' : 'Link settings'}
+              <ArrowDownGlyph />
+            </summary>
+            <div>{linkSettings}</div>
           </details>
         ) : (
           linkSettings
         )}
         <Button
           type="submit"
+          variant="primary"
           pending={busy}
-          disabled={unavailable || (restrictEmail && !email.trim())}
+          disabled={!canInvite || (restrictEmail && !email.trim())}
           title={readOnly ? writeDisabledReason : undefined}
-          pendingLabel="Creating invitation…"
+          pendingLabel="Creating link…"
         >
-          Create invitation
+          Create link
         </Button>
       </form>
       <DiscardModal />
@@ -189,38 +240,63 @@ export function InviteFlow({
 
 export function InvitationLinkReveal({
   link,
-  onCopied,
+  roleName,
+  onAnother,
   expiresAt,
 }: {
   link: string;
+  roleName: string;
   expiresAt?: string;
-  onCopied: (copied: boolean) => void;
+  onAnother?: () => void;
 }) {
+  const [copied, setCopied] = useState<boolean>();
+  const copy = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    copy.current?.focus();
+  }, []);
   return (
     <section className="invitation-link" aria-label="Share this invitation">
       <h3>Share this invitation</h3>
-      {expiresAt && <p>Single-use · Expires {formatDateTime(expiresAt)}</p>}
-      <Button
-        variant="primary"
-        onClick={() => void copyToClipboard(link).then(onCopied)}
-      >
-        Copy invitation
-      </Button>
+      <p role="status">
+        <strong>{roleName}</strong> · Single-use
+        {expiresAt && <> · Expires {formatDateTime(expiresAt)}</>}
+      </p>
+      {isLoopbackOrigin(link) && <strong>This computer only</strong>}
+      <p>
+        {onAnother
+          ? 'Copy this private link before starting another invitation.'
+          : 'Send privately. Your guest signs in, accepts and requests browser access.'}
+      </p>
       <details>
         <summary>Invitation link</summary>
-        <label>
-          Invitation link
-          <input
-            readOnly
-            value={link}
-            onFocus={(event) => event.target.select()}
-          />
-        </label>
+        <input
+          aria-label="Invitation link"
+          readOnly
+          value={link}
+          onFocus={(event) => event.target.select()}
+        />
       </details>
-      <p>
-        Send the link privately. They sign in, accept, then request browser
-        access.
-      </p>
+      <div className="invitation-link__actions">
+        {onAnother && (
+          <Button variant="ghost" onClick={onAnother}>
+            Invite another
+          </Button>
+        )}
+        <Button
+          ref={copy}
+          variant="primary"
+          onClick={() => void copyToClipboard(link).then(setCopied)}
+        >
+          <CopyGlyph /> Copy link
+        </Button>
+      </div>
+      {copied !== undefined && (
+        <p role="status">
+          {copied
+            ? 'Invitation copied.'
+            : 'Open the invitation link to copy it manually.'}
+        </p>
+      )}
     </section>
   );
 }

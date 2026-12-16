@@ -1,0 +1,9 @@
+{
+  "revision": "5b7855b403f54f738f926dee99be5567ead8f378",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Traced Project context and confirmed Private Memory through the shared dispatch and guarded delivery. Checked owner and Project scope, workspace fingerprint and reconfirmation paths, staged tool policy ordering and the task evaluator inputs. Offline smoke checks reached file changes and deletion, exact command matching and three evaluator conditions. Live provider delivery is outside this evidence.","inputs":["docs/guides/knowledge.md","src-server/knowledge-store/memory-brief-provider.ts","src-server/knowledge-store/memory-review.ts","src-server/knowledge-store/memory-file-anchors.ts","src-server/runtime/agents/pre-tool-policy.ts","scripts/memory-task-eval.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the unchanged off-by-default Private Memory binding, personal-host gate and owner check for external delivery. Checked the private-memory entry against the bound Feature Preview.","inputs":["docs/user/settings.md","src-server/knowledge-store/memory-brief-provider.ts"]}
+  ]
+}

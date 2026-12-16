@@ -27,10 +27,12 @@ Updating has three separate steps:
 
 1. **Download.** Open **Updates** in the sidebar, including its collapsed
    rail or mobile drawer, to review app and connected-server updates in one
-   panel. Its **Desktop app** section offers **Download update**; the same
-   controls remain in Settings → System → **Desktop app updates**. The
-   **Automatic desktop app download** setting (Never, After 24 hours, Immediately; default
-   After 24 hours) decides when it downloads without a click; the 24-hour clock
+   panel. Its app row offers one button that follows the update (**Check
+   now**, **Download**, **Restart to update**); the same controls remain in
+   Settings → System → **Desktop app updates**. The download policy (Updates:
+   **Download updates** with Automatically, After 24 hours, Never; Settings:
+   **Automatic desktop app download**; default After 24 hours) decides when it
+   downloads without a click; the 24-hour clock
    starts when that version is first seen and survives restarts. A manual
    download always works. Downloading shows byte progress and never restarts
    anything. The download is written to the app's cache directory with its
@@ -84,15 +86,15 @@ match. Supported services download first, then offer a confirmed restart or
 **When idle**. The existing server observer keeps following an accepted
 request if the panel is closed. Browser and mobile devices can open this
 server section, and mobile app release links appear in the same panel.
-The server section also shows its installed version’s changelog. App and server
+**Release notes** shows the installed and offered versions' changelogs. App and server
 upgrades can each open a changelog once; server presentation is remembered per
 endpoint and instance, and the app prompt takes precedence when both are pending.
 The first observation of each server records its version without a popup.
 
-**Update policies and details** opens Settings. **Automatic server download**
+**Update settings** opens Settings. In Settings, **Automatic server download**
 appears within the connected server’s card when that server supports staging
-updates from a release archive. Source-installation and manual host guidance remain reachable
-from the server section; see [update mechanisms](nightly.md#update-checks-in-settings-source-check-vs-release-check).
+updates from a release archive. Manual host guidance remains in the server
+section, and source-installation details appear there with Developer tools on; see [update mechanisms](nightly.md#update-checks-in-settings-source-check-vs-release-check).
 
 Updating a separately running server remains a separate operation. Its source
 checkout/build-stamp provenance does not establish the installed desktop app's
@@ -105,6 +107,82 @@ When changing update controls, test the native state machine's failure paths
 An HTTP-successful release feed or a fixture-driven test does not prove
 download, installation and restart of a packaged app; retain that runtime
 verification separately.
+
+## Client-only build preview
+
+For an installation that connects to another Station, apply the
+[client overlay](../../src-desktop/tauri.client.conf.json) last. On macOS
+you can build an unsigned development app with this command.
+
+```sh
+npm run tauri -- build --debug --bundles app --config tauri.client.conf.json
+```
+
+The overlay selects `build:native-client` and the Rust `remote-client`
+feature together. The build rejects the Cargo feature alone and checks the
+merged platform configuration for host resources. The preview disables
+updates until a separate client update feed is available. The overlay removes the Node executable, server files, server
+dependencies, examples and schemas. It also removes the AppImage host file
+map and the Windows NSIS host cleanup hook. The normal desktop build below
+still includes its local runtime.
+
+The client initializes saved profiles and uses the usual connection and
+pairing flow. It skips local home preparation, registry claims, sidecar
+launch and tray service controls. Profile locking still shares the CLI's
+PID and process start fingerprint format. The
+[native lookup](../../src-desktop/src/profile_process_identity.rs) works
+without a host installation. If a live owner's identity is uncertain the
+lock remains protected.
+
+This developer preview uses the selected channel's app identity. Test it
+with an isolated Station root and instance. Keep existing installations
+that start a local Station on the normal build. This preview has no local
+host installer or background service setup. Packaging configuration tests
+cover macOS, Windows and Linux. Exercise the built app on each platform
+before making a release claim.
+
+## App-only host download preview
+
+To test local startup without putting a server in the app, apply the
+[managed host overlay](../../src-desktop/tauri.managed.conf.json) last.
+Use a separate Station home, instance and OS application data directory.
+On macOS, build the development app with
+
+```sh
+npm run tauri -- build --debug --bundles app --config tauri.managed.conf.json
+```
+
+Choose one overlay. Both omit the updater, Node and the server. The
+`managed-host` build embeds a small [installer](../../scripts/desktop-host/entry.ts).
+The [native launcher](../../src-desktop/src/managed_host.rs) requests
+confirmation before the first download. It gets Node from the distribution
+in the [runtime pins](../../config/portable-server-node-runtime.json),
+checks its SHA-256 and launches the installer with a clean environment.
+Debug uses Nightly. Packaged builds follow their admitted release channel.
+
+The [installer](../../scripts/desktop-host/installer.ts) checks the signed
+rolling v2 manifest and the signed v3 companion beside the selected
+archive. Both must have the same signing key and describe the same release.
+The launcher range and minimum client protocol must allow this app.
+Station checks the archive size and digest, inspects the extracted layout
+and probes the host identity before making it active. The app then uses
+the usual home claim and sidecar startup proof. Quitting the app stops its
+own host. The preview cannot enroll an existing service.
+
+The first download needs internet access and both published manifests.
+If either is missing, retry when the release is available. A managed policy
+that blocks public downloads or requires a mirror prevents this preview
+from fetching a host. Subsequent launches can run offline with the cached
+runtime and host under `managed-host/<channel>` in the app's local data
+directory. Station rechecks the runtime digest, signed manifests, release
+history, host file contents and identity. The local file digest detects
+damage. A process with the user's full permissions can rewrite both the
+files and their local receipt.
+
+This build is for development only. Before changing release packaging,
+verify clean installation, offline restart, refusal of incompatible hosts,
+ownership conflicts and shutdown on signed builds with published releases.
+An archive exercised with fixture signing keys cannot establish that evidence.
 
 ## Packaged runtime
 
@@ -140,6 +218,19 @@ WiX/NSIS source aliases alone do not protect installed paths. The NSIS preinstal
 hook enforces the maximum installation-root length computed from all staged
 resource destinations before its runtime cleanup. Longer custom roots
 must be shortened. This does not require changing the machine's long-path policy.
+Windows Nightly uses Tauri's per-user NSIS installer. The in-app updater
+passes `/UPDATE` to skip the uninstaller. The installer still downloads in
+full and checks disk space for a complete replacement. After installing the
+new private Node, it checks the previous build's dependency digest. A changed
+or missing digest triggers replacement without a scan. For a matching digest,
+the new Node verifies paths and contents against the installer's SHA-256 digest. A match leaves `node_modules`
+in place. Missing, modified or extra files trigger replacement of the whole
+tree. The server, schemas and examples are refreshed each time. Tagged MSI
+packages keep their normal Windows Installer behavior.
+
+Staging omits the Domino test suite and alternate bundler builds of reviewed
+OpenTelemetry packages with an unchanged CommonJS entry point. It retains
+their production code and license files.
 RxJS keeps its Node CommonJS exports (also used by Node ESM imports), metadata
 and license; its browser distributions and TypeScript sources are omitted.
 The OTLP transformer likewise retains its Node `build/src` implementation,
@@ -373,7 +464,11 @@ use instead, because an idle server needs none of them and each costs memory
 once loaded. The server build fails if the bundle statically imports any of
 those packages, or any subpath of one, again
 ([deny list](../../scripts/lib/server-static-imports.mjs)).
-The build also fails on a static import of the `@kontourai/flow-agents` root,
+The build also rejects static imports of `@kontourai/flow` and
+`@kontourai/flow/gate-evaluation-reader`. Both load the Flow run engine.
+Station loads them when a Flow operation needs them. Routes can still import
+`@kontourai/flow/gate-evaluation-contract` at startup to validate references.
+The same check rejects a static import of the `@kontourai/flow-agents` root,
 which re-exports the whole package. Its narrow subpaths may still be imported
 statically; the ones only async callers need are loaded on first use
 ([loaders](../../src-server/services/evidence/load-flow-agents.ts)).
@@ -439,30 +534,32 @@ normal build prerequisite. See `src-desktop/icons/README.md`.
 
 ## Reviewed Tauri versions
 
-The earlier 2026-08-15 registry review is historical. The current checkout
-requests these direct versions; this list is not a claim that they remain the
-latest upstream releases:
+Check the requested Rust core, build tools and plugin versions in
+[Cargo.toml](../../src-desktop/Cargo.toml) and the JavaScript API, CLI and
+plugins in [package.json](../../package.json). For the versions a clean
+build resolves, check [Cargo.lock](../../src-desktop/Cargo.lock) and
+[pnpm-lock.yaml](../../pnpm-lock.yaml).
 
-- Rust `tauri` 2.12.1
-- Rust `tauri-build` 2.7.1
-- npm `@tauri-apps/api` `^2.12.4`
-- npm `@tauri-apps/cli` `^2.12.4`
+Keep the Rust core and JavaScript API on compatible minor releases.
+Compare each Rust plugin with its JavaScript package when updating either
+side. See [Tauri’s dependency update guide](https://v2.tauri.app/develop/updating-dependencies/).
 
-Tauri recommends keeping the JS API and Rust core on compatible minor lines;
-Station keeps the resolved pnpm and Cargo graphs in their lockfiles. The
-manifest ranges do not by themselves identify the installed npm package version. Check
-Tauri's
-[dependency update guide](https://v2.tauri.app/develop/updating-dependencies/)
-before changing either side.
+Update the exact pins in each local plugin too. The test-only WDIO driver
+uses 2.0.0-next.1 to match the GTK binding used by Wry. Keep `webdriver`
+out of release builds.
 
-The Rust process, deep-link, updater, haptics, and notification plugins use
-the same minor lines as their npm packages. The notification plugin is pinned
-to Rust `=2.7.0` with npm `2.7.0`; the updater uses Rust `=2.14.0` and npm
-`2.14.0`. Matching versions satisfy the CLI version guard, while native build
-and runtime evidence remain separate.
-`tauri:context` checks the selected
-toolchain and configuration; those checks alone do not prove a packaged shell
-works.
+Run `npm run tauri:context -- --platform all` to check the toolchain and
+configuration. The report warns when the installed CLI and the pinned Rust
+core differ in major or minor version. Follow
+[native shell verification](native-shell-verification.md) to verify the
+packaged app separately on each target platform.
+
+On Windows, the main window and workspace pop-outs disable WebView2 browser
+accelerators so the system browser shortcuts do not take over Station commands.
+Check both Stable and Nightly window overrides and exercise copy, paste, undo,
+reload and pane shortcuts in a packaged shell. Linux uses the StatusNotifierItem
+tray backend. Test menu access with the preview off and on, including on a
+desktop that does not expose activation events.
 
 ## Desktop Content Security Policy
 
@@ -473,7 +570,10 @@ assets receive the resolved policy through Tauri; the external Vite
 development server imports the base map, sends it as an HTTP response header,
 and adds one process-random script nonce to its transformed nonce marker.
 Tauri asset-CSP mutation remains enabled, allowing its build to add the
-hashes/nonces that bundled assets require.
+hashes/nonces that bundled assets require. A
+[custom frontend](development.md#use-a-custom-frontend-in-the-desktop-app)
+is served through the same policy without the bundled build's hashes. Tauri
+still fills its per-response nonce marker.
 
 | Directive | Rationale |
 | --- | --- |
@@ -572,6 +672,23 @@ widen them to make a build or plugin test pass.
 This contract does not prove code signing, notarization, installer
 publication, auto-update delivery, or mobile packaging. Those require their
 own release and real-device evidence.
+
+## Desktop window chrome
+
+Windows draws the caption in Station's toolbar or the open right dock header.
+The main window and pop-outs retain native resize borders and a shadow. The main
+window has a 440 logical-pixel minimum width to fit the toolbar and caption.
+Startup and recovery screens use a shared drag strip until the toolbar mounts.
+A transparent Win32 hit target over Maximize gives Windows 11 the native Snap
+Layouts hover target. The renderer republishes its bounds when the window
+resizes or changes display scale. Close follows Tauri's normal close request.
+Windows and Linux have no application menu bar. Linux keeps its native window
+frame and macOS keeps its overlay title bar and application menu.
+
+On Windows and Linux, **Ctrl+Q** and the command palette's **Quit Station**
+use the same companion shutdown path and error dialog as tray Quit.
+Development and Nightly builds use WebView2’s **F12** shortcut on Windows.
+On Linux, Station opens DevTools with **Ctrl+Shift+I**.
 
 ## Packaged Browser Preview fixture (macOS)
 

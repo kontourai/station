@@ -435,6 +435,7 @@ describe('ACP Routes', () => {
     const app = asOperator(createACPRoutes(ctx));
     const secret = 'fixture-acp-argument-value';
     const args = ['--token', secret];
+    const env = { FIXTURE_TOKEN: 'fixture-connection-env-value' };
     const write = (
       path: string,
       method: string,
@@ -471,15 +472,23 @@ describe('ACP Routes', () => {
       });
       expect(checked.status).toBe(200);
       assertProjection((await json(checked)).data);
+      await configLoader.updateAppConfig({
+        agentConnections: { fixture: { config: { env } } },
+      });
       const rename = await write('/connections/fixture', 'PUT', {
         name: 'Renamed',
-        argsConfigured: true,
+        command: 'fixture-cli',
+        icon: '🔌',
+        cwd: '',
       });
       expect(rename.status).toBe(200);
       assertProjection((await json(rename)).data);
       let saved = (await configLoader.loadACPConfig()).connections[0];
       expect(saved).toMatchObject({ name: 'Renamed', args });
       expect(saved).not.toHaveProperty('argsConfigured');
+      expect(
+        (await configLoader.loadAppConfig()).agentConnections?.fixture?.config,
+      ).toEqual({ env });
       const legacySave = await write('/connections/fixture', 'PUT', {
         name: 'Legacy client rename',
         args: [],

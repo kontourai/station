@@ -794,6 +794,29 @@ export function workspacePaneModesSatisfiableBy(
   );
 }
 
+/**
+ * Whether a plugin's pane can be an app's own screen: a person's sidebar app
+ * that renders the pane with no Project, Task or other host context (#6000).
+ *
+ * Derived only from the existing contract, with no app declaration of its
+ * own: a plugin-component renderer the plugin attributes to itself, placed
+ * where a whole screen goes (`primary` or `standalone`), with at least one
+ * mode an empty host scope satisfies. A pane whose every mode needs a Project
+ * stays a view inside a Project.
+ */
+export function isWorkspacePaneAppScreen(
+  descriptor: WorkspacePaneDescriptor,
+): boolean {
+  const regions = descriptor.placement.supportedRegions;
+  return (
+    descriptor.renderer.kind === 'plugin-component' &&
+    descriptor.provenance.origin === 'plugin' &&
+    typeof descriptor.provenance.pluginId === 'string' &&
+    (regions.includes('primary') || regions.includes('standalone')) &&
+    workspacePaneModesSatisfiableBy(descriptor, new Set()).length > 0
+  );
+}
+
 /** Parses known exact context bindings and safely drops additive future fields. */
 export function parseWorkspacePaneBoundContext(
   value: unknown,

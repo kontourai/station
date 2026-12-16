@@ -1,21 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getPathForView, resolveViewFromPath } from '../../app-shell/routing';
+import { resolveViewFromPath } from '../../app-shell/routing';
 import { useAuth } from '../../contexts/AuthContext';
-import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
+import { useAccountPreview } from '../../hooks/useAccountPreview';
 import { getInitials } from '../../utils/layout';
-import { requestHelpMenu } from '../header/helpMenuRequest';
 import { LazyBoundary } from '../LazyBoundary';
 
-/**
- * The account menu, deferred on the same grounds it was in the header: its
- * first statement is `if (!isOpen) return null`, so mounting it on open keeps
- * its markup and the access panel it carries out of the footer's chunk.
- */
 const loadProfileMenu = () =>
-  import('../header/ProfileMenu').then((module) => ({
-    default: module.ProfileMenu,
+  import('./SidebarAccountMenu').then(({ SidebarAccountMenu }) => ({
+    default: SidebarAccountMenu,
   }));
 
+const loadWorkspaceControls = () =>
+  import('../header/OverflowMenu').then((module) => ({
+    default: module.WorkspaceControls,
+  }));
 interface SidebarAccountControlProps {
   activePath: string;
   collapsed: boolean;
@@ -36,6 +34,7 @@ export function SidebarAccountControl({
   onNavigate,
   onDismissDrawer,
 }: SidebarAccountControlProps) {
+  const preview = useAccountPreview();
   const { user } = useAuth();
   const userInitials = getInitials(user?.name || user?.alias || 'User');
   const [open, setOpen] = useState(false);
@@ -46,6 +45,13 @@ export function SidebarAccountControl({
   const view = resolveViewFromPath(activePath);
   return (
     <>
+      {preview && (
+        <LazyBoundary
+          load={loadWorkspaceControls}
+          pending={null}
+          componentProps={{ dismiss: onDismissDrawer }}
+        />
+      )}
       <button
         ref={triggerRef}
         type="button"
@@ -63,60 +69,19 @@ export function SidebarAccountControl({
         {userInitials}
       </button>
       {open && (
-        <AccountMenu
-          anchor={triggerRef.current}
-          viewType={view.type}
-          userInitials={userInitials}
-          onClose={close}
-          onNavigate={onNavigate}
-          onDismissDrawer={onDismissDrawer}
+        <LazyBoundary
+          load={loadProfileMenu}
+          pending={null}
+          componentProps={{
+            anchor: triggerRef.current,
+            viewType: view.type,
+            userInitials,
+            onClose: close,
+            onNavigate,
+            onDismissDrawer,
+          }}
         />
       )}
     </>
-  );
-}
-
-/**
- * The open menu. Its own component so the chord registry is read only while
- * the menu is open, the way the menu's chunk is loaded only then.
- */
-function AccountMenu({
-  anchor,
-  viewType,
-  userInitials,
-  onClose,
-  onNavigate,
-  onDismissDrawer,
-}: {
-  anchor: HTMLElement | null;
-  viewType: string;
-  userInitials: string;
-  onClose: () => void;
-  onNavigate: (path: string) => void;
-  onDismissDrawer?: () => void;
-}) {
-  const settingsShortcut = useShortcutDisplay('app.settings');
-  const profilePath = getPathForView({ type: 'profile' }) ?? '/profile';
-  const settingsPath = getPathForView({ type: 'settings' }) ?? '/settings';
-  return (
-    <LazyBoundary
-      load={loadProfileMenu}
-      pending={null}
-      componentProps={{
-        isOpen: true,
-        anchor,
-        isProfileActive: viewType === 'profile',
-        isSettingsActive: viewType === 'settings',
-        settingsShortcut,
-        userInitials,
-        onClose,
-        onOpenProfile: () => onNavigate(profilePath),
-        onOpenHelp: () => {
-          onDismissDrawer?.();
-          requestHelpMenu();
-        },
-        onOpenSettings: () => onNavigate(settingsPath),
-      }}
-    />
   );
 }

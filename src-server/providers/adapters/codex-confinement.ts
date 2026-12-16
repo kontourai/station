@@ -17,6 +17,7 @@ import {
   type StationConfinement,
 } from '@kontourai/station-contracts/provider';
 import type { WorktreeSessionMetadata } from '@kontourai/station-contracts/workspace-isolation';
+import { autopilotGrantKeyPath } from '../../security/autopilot-grants.js';
 import {
   type ConfinementProvider,
   requiredConfinementLevel,
@@ -280,13 +281,16 @@ export function codexConfinementConfigArgs(
   git?: ConfinementPlan['delegatedCodexGit'],
 ): string[] {
   if (confinement === 'host') return [];
-  const key = delegationGrantKeyPath(resolveHomeDir());
+  const home = resolveHomeDir();
+  const keys = [delegationGrantKeyPath(home), autopilotGrantKeyPath(home)];
   const rules = new Map<string, string>();
   for (const path of git?.writableDirectories ?? []) rules.set(path, 'write');
   for (const path of git?.readOnlyPaths ?? []) rules.set(path, 'read');
-  if (existsSync(key)) {
-    rules.set(key, 'deny');
-    rules.set(realpathSync(key), 'deny');
+  for (const key of keys) {
+    if (existsSync(key)) {
+      rules.set(key, 'deny');
+      rules.set(realpathSync(key), 'deny');
+    }
   }
   const paths = Array.from(
     rules,

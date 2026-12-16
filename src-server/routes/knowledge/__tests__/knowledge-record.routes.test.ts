@@ -9,6 +9,7 @@ import type {
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
+import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { ReadOnlyStoreError } from '../../../knowledge-store/errors.js';
 import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store-provider.js';
 import { createKnowledgeRecordRoutes } from '../knowledge-record-routes.js';
@@ -83,6 +84,39 @@ describe('knowledge-record routes', () => {
     const body = await readJson<{ success: boolean; data: KitRecord }>(res);
     return { res, body };
   }
+
+  test('a capture cannot follow a disconnected root into a new registration under the same ID', async () => {
+    const actual = new KnowledgeStoreProvider(new FileStorageAdapter(storeDir));
+    const options = {
+      scope: { kind: 'personal' } as const,
+      storeRoot: join(storeDir, 'notes'),
+      adapterId: 'kit-default-store',
+      displayName: 'Local notes',
+    };
+    const root = await actual.createRoot(options);
+    expect(root.id).toBe(rootId);
+    const stale = await createRecord(
+      createKnowledgeRecordRoutes({ store: actual }),
+      { expectedRegistrationId: 'old-registration' },
+    );
+    expect(stale.res.status).toBe(409);
+    const app = createKnowledgeRecordRoutes({
+      store: actual,
+      mayUseRoot: async () => {
+        await actual.removeRoot(root.id);
+        await actual.createRoot(options);
+        return true;
+      },
+    });
+    const { res } = await createRecord(app);
+    const next = await actual.getRoot(root.id);
+    expect(next?.id).toBe(root.id);
+    expect(next?.registrationId).not.toBe(root.registrationId);
+    expect(res.status).toBe(409);
+    expect(await (await actual.adapterFor(root.id)).listByType('raw')).toEqual(
+      [],
+    );
+  });
 
   test('record authorization does not intercept sibling graph sync', async () => {
     const authorize = vi.fn(async () => false);

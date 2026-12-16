@@ -1,4 +1,5 @@
 import type { DelegationFileRefusalCode } from './attachment-staging.js';
+import { COORDINATOR_CLIENT_OBSERVATION_INVALID_CODE } from './coordinator.js';
 import {
   CLIENT_PROTOCOL_INVALID_ERROR_CODE,
   CLIENT_PROTOCOL_UNSUPPORTED_ERROR_CODE,
@@ -108,6 +109,12 @@ export const CONFINED_FULL_ACCESS_UNAVAILABLE_CODE =
  */
 export const CONFINED_NETWORK_DENIED_CODE = 'confined_network_denied';
 export const WORKTREE_UNAVAILABLE_CODE = 'worktree_unavailable';
+/**
+ * Station tools from chat: a running Session whose Agent now attaches Station
+ * Control could not gain it in place (a `runtime.warning`; the turn still ran).
+ */
+export const AGENT_STATION_TOOLS_UNAVAILABLE_CODE =
+  'agent_station_tools_unavailable';
 export const SESSION_START_IN_FLIGHT_CODE = 'session_start_in_flight';
 export const RESOURCE_ENGINE_START_CAPACITY_CODE =
   'resource_engine_start_capacity';
@@ -179,6 +186,44 @@ export interface ProviderFailure {
   retryAfter?: string;
 }
 
+/**
+ * The bounded part of a {@link ProviderFailure} that a session summary and an
+ * attention item carry about the failure that ended a session: its kind and
+ * the provider's earliest known retry instant. `retryAfter` is an ISO 8601
+ * timestamp only when the provider gave one; free-text reset times are never
+ * parsed into it.
+ */
+export type SessionFailureClassification = Pick<
+  ProviderFailure,
+  'kind' | 'retryAfter'
+>;
+
+/** The classification a terminal `runtime.error` carries, or `undefined`. */
+export function sessionFailureClassification(
+  failure: Partial<ProviderFailure> | undefined,
+): SessionFailureClassification | undefined {
+  if (!failure) return undefined;
+  const { kind, retryAfter } = failure;
+  if (
+    typeof kind !== 'string' ||
+    // biome-ignore lint/suspicious/noPrototypeBuiltins: SDK and pane consumers target ES2020. Object.hasOwn requires ES2022.
+    !Object.prototype.hasOwnProperty.call(PROVIDER_FAILURE_RETRYABLE, kind)
+  )
+    return undefined;
+  // Date.parse alone also accepts local times, numeric strings and prose.
+  if (
+    typeof retryAfter !== 'string' ||
+    !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(
+      retryAfter,
+    ) ||
+    !Number.isFinite(Date.parse(retryAfter)) ||
+    new Date(retryAfter.slice(0, 10)).toISOString().slice(0, 10) !==
+      retryAfter.slice(0, 10)
+  )
+    return { kind };
+  return { kind, retryAfter };
+}
+
 /** Existing diagnostic codes retain their wire spelling, including warning codes. */
 export const PROVIDER_FAILURE_KINDS = {
   [MCP_SIGN_IN_REQUIRED_CODE]: 'auth',
@@ -217,6 +262,7 @@ export const PROVIDER_FAILURE_KINDS = {
   [SESSION_START_INDETERMINATE_CODE]: 'indeterminate',
   [CONFINED_FULL_ACCESS_UNAVAILABLE_CODE]: 'permission_denied',
   [CONFINED_NETWORK_DENIED_CODE]: 'permission_denied',
+  [AGENT_STATION_TOOLS_UNAVAILABLE_CODE]: 'warning',
   [SESSION_START_IN_FLIGHT_CODE]: 'busy',
   [WORKTREE_UNAVAILABLE_CODE]: 'permission_denied',
   [PARALLEL_WRITER_REFUSED_CODE]: 'permission_denied',
@@ -257,6 +303,7 @@ export const PROVIDER_FAILURE_KINDS = {
   async_event_queue_consumer_conflict: 'conflict',
   foreground_invocation_unavailable: 'conflict',
   delegation_attempt_capacity: 'busy',
+  delegation_attempt_indeterminate: 'indeterminate',
   create_request_capacity: 'busy',
   create_request_conflict: 'conflict',
   create_request_indeterminate: 'indeterminate',
@@ -323,6 +370,7 @@ export const PROVIDER_FAILURE_KINDS = {
   // The engine's own scope neared its memory limit, or left that state.
   [WORKLOAD_MEMORY_PRESSURE_CODE]: 'warning',
   [WORKLOAD_MEMORY_PRESSURE_CLEARED_CODE]: 'warning',
+  engine_proxy_unavailable: 'provider_error',
   [ENGINE_SIGN_IN_REQUIRED_CODE]: 'auth',
   [ENGINE_CREDENTIAL_PROFILE_UNSUPPORTED_CODE]: 'input_unsupported',
   [MUSE_TURN_IDLE_TIMEOUT_CODE]: 'timeout',
@@ -355,6 +403,7 @@ export const PROVIDER_FAILURE_KINDS = {
   [CLIENT_TURN_INPUT_CONFLICT_CODE]: 'conflict',
   [INBOX_KEY_CONFLICT_CODE]: 'conflict',
   [CLIENT_TURN_INPUT_UNSUPPORTED_CODE]: 'input_unsupported',
+  [COORDINATOR_CLIENT_OBSERVATION_INVALID_CODE]: 'input_unsupported',
   'person-authored-turn-required': 'permission_denied',
   client_turn_settled: 'conflict',
   [ATTACHMENT_INPUT_UNSUPPORTED_CODE]: 'input_unsupported',
@@ -370,6 +419,10 @@ export const PROVIDER_FAILURE_KINDS = {
   // #4520: an engine the managed policy does not allow, or a launch that
   // cannot honor a locked pin.
   [MANAGED_POLICY_ENGINE_REFUSED_CODE]: 'permission_denied',
+  // #5869: a turn of an automation that runs in steps, refused before it
+  // reaches an engine that may not run one. Asking again does not change the
+  // engine, so it is not retryable.
+  step_engine_unsupported: 'input_unsupported',
 } as const satisfies Readonly<
   Record<string, ProviderFailureKind> &
     Record<DelegationFileRefusalCode, ProviderFailureKind>

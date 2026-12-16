@@ -116,6 +116,10 @@
 
     "packages/sdk/src/client/pull-request-review.ts",
 
+    "packages/sdk/src/query-domains/pullRequests.ts",
+
+    "packages/sdk/src/__tests__/pull-request-review-client.test.ts",
+
     "packages/sdk/src/client/quote-source.ts",
 
     "packages/sdk/src/client/relay-enrollment.ts",
@@ -232,6 +236,8 @@
 
     "packages/sdk/src/query-domains/taskRoomWork.ts",
 
+    "packages/sdk/src/query-domains/workItems.ts",
+
     "packages/sdk/src/query-domains/workspace.ts",
 
     "packages/sdk/src/query-domains/workspaceConnections.ts",
@@ -341,6 +347,8 @@
     "src-server/routes/schemas/schema-definitions/system.ts",
 
     "src-server/routes/search.ts",
+
+    "src-server/services/search/linked-pull-request-search.ts",
 
     "src-server/routes/system/application-session-routes.ts",
 
@@ -824,6 +832,8 @@
 
     "src-ui/src/components/chat/TranscriptTurnBrowser.tsx",
 
+    "src-ui/src/components/chat/TaskProposalCard.tsx",
+
     "packages/sdk/src/query-domains/learningReview.ts",
 
     "src-ui/src/views/learning-review/LearningRecordActions.tsx",
@@ -906,7 +916,35 @@
 
     "packages/sdk/src/__tests__/cli-session-groups.test.ts",
 
-    "packages/contracts/src/delegation-group.ts"
+    "packages/contracts/src/delegation-group.ts",
+
+    "packages/sdk/src/query-domains/projectLayoutCatalog.ts",
+
+    "packages/sdk/src/query-domains/monitoring.ts",
+
+    "packages/sdk/src/monitoring-queries.ts",
+
+    "packages/sdk/src/system-request-helpers.ts",
+
+    "packages/sdk/src/work-lanes.ts",
+
+    "packages/sdk/src/standing-agent-inventory.ts",
+
+    "src-ui/src/views/home/usePluginWorkLanes.ts",
+
+    "src-ui/src/core/PluginWorkLanesHost.tsx",
+
+    "src-ui/src/core/pluginWorkLanesBinding.tsx",
+
+    "src-ui/src/views/account/GuestSharedTaskView.tsx",
+
+    "src-ui/src/views/account/__tests__/GuestSharedTaskView.test.tsx",
+
+    "packages/sdk/src/__tests__/peerCredentials.test.ts",
+
+    "packages/sdk/src/__tests__/resourcePosture.test.ts",
+
+    "packages/sdk/src/__tests__/task-room-work-recovery.test.ts"
   ],
 
   "checks": [

@@ -4,8 +4,13 @@ import type {
 } from '@kontourai/station-contracts/usage-stats';
 import { StationHttpError } from '@kontourai/station-sdk';
 import { useStationUsageQuery } from '@kontourai/station-sdk/station-usage-query';
+import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import {
+  formatUsdBreakdown,
+  useShowEstimatedCosts,
+} from '../../lib/cost-formatting';
 import { Button } from '../Button';
 import { ArrowDownGlyph } from '../icons/Glyph';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
@@ -58,10 +63,13 @@ const amount = (value: number | undefined) =>
 
 export function StationUsagePanel({
   initiallyExpanded = false,
+  explorer = false,
 }: {
   initiallyExpanded?: boolean;
+  explorer?: boolean;
 }) {
   const scope = useHostRequestAuthorityScope();
+  const showEstimates = useShowEstimatedCosts();
   const [expanded, setExpanded] = useState(initiallyExpanded);
   const [group, setGroup] = useState<Group>('provider');
   const query = useStationUsageQuery(scope ?? undefined, {
@@ -69,7 +77,18 @@ export function StationUsagePanel({
     keepPreviousData: false,
   });
   const overview = scope?.isCurrent() && !query.error ? query.data : undefined;
-  const rows = overview ? rowsFor(overview.stats, group) : [];
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState('Messages');
+  const rows = overview
+    ? rowsFor(overview.stats, group).filter((row) =>
+        row.label
+          .toLocaleLowerCase()
+          .includes(search.trim().toLocaleLowerCase()),
+      )
+    : [];
+  if (sort === 'Name') rows.sort((a, b) => a.label.localeCompare(b.label));
+  if (sort === 'Reported cost')
+    rows.sort((a, b) => (b.reportedCostUsd ?? -1) - (a.reportedCostUsd ?? -1));
   const peak = rows.reduce((max, row) => Math.max(max, row.messages), 1);
   return (
     <section
@@ -129,10 +148,19 @@ export function StationUsagePanel({
                 <dt>Reported cost</dt>
                 <dd>{amount(overview.stats.lifetime.reportedCostUsd)}</dd>
               </div>
-              <div>
-                <dt>Estimate</dt>
-                <dd>{amount(overview.stats.lifetime.estimatedCostUsd)}</dd>
-              </div>
+              {showEstimates && (
+                <div>
+                  <dt>Estimate</dt>
+                  <dd>
+                    {formatUsdBreakdown(
+                      undefined,
+                      overview.stats.lifetime.estimatedCostUsd,
+                      showEstimates,
+                      4,
+                    ) ?? '—'}
+                  </dd>
+                </div>
+              )}
             </dl>
             <div className="usage-rollup__controls">
               <label className="station-usage__filter">
@@ -141,7 +169,10 @@ export function StationUsagePanel({
                   <select
                     className="choice-trigger"
                     value={group}
-                    onChange={(event) => setGroup(event.target.value as Group)}
+                    onChange={(event) => {
+                      setSearch('');
+                      setGroup(event.target.value as Group);
+                    }}
                   >
                     <option value="provider">Provider / engine</option>
                     <option value="model">Model</option>
@@ -152,6 +183,31 @@ export function StationUsagePanel({
                 </span>
               </label>
             </div>
+            {explorer && (
+              <div className="account-line">
+                <label>
+                  Filter rows{' '}
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                  />
+                </label>
+                <label htmlFor="breakdown-sort">
+                  Sort by{' '}
+                  <Select
+                    id="breakdown-sort"
+                    value={sort}
+                    onChange={(event) => setSort(event.target.value)}
+                  >
+                    {['Messages', 'Name', 'Reported cost'].map((option) => (
+                      <option key={option}>{option}</option>
+                    ))}
+                  </Select>
+                </label>
+                {search && <small>Totals above include all rows.</small>}
+              </div>
+            )}
             {rows.length > 0 ? (
               <ol
                 className="station-usage__ranking"
@@ -181,7 +237,11 @@ export function StationUsagePanel({
             ) : (
               <Empty
                 variant="compact"
-                label="Nothing recorded in this breakdown"
+                label={
+                  search
+                    ? 'No matching rows'
+                    : 'Nothing recorded in this breakdown'
+                }
               />
             )}
             <details className="station-usage__details">
@@ -197,7 +257,7 @@ export function StationUsagePanel({
                       <th>Cache read</th>
                       <th>Cache write</th>
                       <th>Reported cost</th>
-                      <th>Estimate</th>
+                      {showEstimates && <th>Estimate</th>}
                     </tr>
                   </thead>
                   <tbody>
@@ -226,7 +286,16 @@ export function StationUsagePanel({
                             : '—'}
                         </td>
                         <td>{amount(row.reportedCostUsd)}</td>
-                        <td>{amount(row.estimatedCostUsd)}</td>
+                        {showEstimates && (
+                          <td>
+                            {formatUsdBreakdown(
+                              undefined,
+                              row.estimatedCostUsd,
+                              showEstimates,
+                              4,
+                            ) ?? '—'}
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>

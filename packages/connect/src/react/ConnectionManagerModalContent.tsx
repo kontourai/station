@@ -5,14 +5,17 @@ import {
   type StationCompatibilityResult,
 } from '@kontourai/station-contracts';
 import {
-  captureReturnFocus,
-  restoreReturnFocus,
-} from '@kontourai/station-shared/return-focus';
+  createDialogSurface,
+  dialogBackdropClass,
+  dialogPanelClass,
+} from '@kontourai/station-shared/dialog-surface';
+import '@kontourai/station-shared/dialog-surface.css';
 import {
   lazy,
   Suspense,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -55,7 +58,7 @@ import {
 } from './DevicePairingPanel';
 import { completeVerifiedPairing } from './pairingCompletion';
 import { useConnectionCandidates } from './useConnectionCandidates';
-import { useResponsiveVisualViewport } from './useResponsiveVisualViewport';
+import { usePairedDeviceCompletion } from './usePairedDeviceCompletion';
 import './ConnectionManagerModal.css';
 
 // Version drift is rare and this notice carries its own copy; it is split out
@@ -97,8 +100,6 @@ type ConnectionManagerModalContentProps = Omit<
   connectionLabel?: (connection: SavedConnection) => string | undefined;
 };
 
-const FOCUSABLE =
-  'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [href], [tabindex]:not([tabindex="-1"])';
 export function ConnectionManagerModalContent({
   onClose,
   checkHealth,
@@ -106,6 +107,7 @@ export function ConnectionManagerModalContent({
   guardConnectionChange,
   checkCompatibility,
   initialPanel = 'list',
+  focusRequestId,
   listFooterContent,
   renderConnectionDetails,
   onConnectStation,
@@ -118,7 +120,6 @@ export function ConnectionManagerModalContent({
   pairingClientChannel,
   allowManualCredentials = true,
   authenticatedRequest,
-  renderPairingEndpointSuggestions,
   onRestartInjectedConnection,
   localStationOwnerId,
   onReconnectLocalService,
@@ -126,6 +127,7 @@ export function ConnectionManagerModalContent({
   onPairingSucceeded,
   onApprovalPending,
   onApprovalCancelled,
+  mismatchedRequestId,
   pairingRefusal,
   presentation = 'dialog',
   onOpenStep,
@@ -133,14 +135,16 @@ export function ConnectionManagerModalContent({
   connectionLabel,
 }: ConnectionManagerModalContentProps) {
   const isPage = presentation === 'page';
+  // A scan attempt that found no camera on a device with the camera API. The
+  // title and the list's helper line follow it, so neither offers a scan that
+  // cannot happen. Lifted here because the title is this dialog's.
+  const [noCameraFound, setNoCameraFound] = useState(false);
   const overlayRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const previousFocusRef = useRef<HTMLElement[] | null>(null);
-  const previousFocusTargetRef = useRef<HTMLElement | null>(null);
-  const returnFocusFrameRef = useRef<number | null>(null);
+  const titleId = useId();
+  const [{ mount, isolateBackground }] = useState(createDialogSurface);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
-  const visualViewportStyle = useResponsiveVisualViewport();
   const {
     connections,
     activeConnection,
@@ -184,8 +188,8 @@ export function ConnectionManagerModalContent({
         }
       : null;
   const [hostPairingReturnPanel, setHostPairingReturnPanel] = useState<
-    'list' | 'devices'
-  >('devices');
+    'list' | 'devices' | null
+  >(null);
   const [panel, setPanel] = useState<ConnectionManagerPanel>(
     // An untargeted request-access panel is the FIRST-RUN shape: it asks for a
     // host address. Showing that to someone re-pairing a saved connection
@@ -197,7 +201,7 @@ export function ConnectionManagerModalContent({
     // report failure.
     initialPanel === 'request-access' && !seededRequestAccessTarget
       ? 'list'
-      : initialPanel === 'pair-host' && !hasLocalStation
+      : initialPanel === 'pair-host' && !hasLocalStation && !focusRequestId
         ? 'list'
         : initialPanel,
   );
@@ -260,6 +264,24 @@ export function ConnectionManagerModalContent({
     restorePairingCodeFocusRef.current = false;
     pairingCodeTriggerRef.current?.focus();
   }, [panel]);
+  // The dialog mounts its content only while open, so each open asks again.
+  // The Stations page stays mounted, so it also asks again whenever the
+  // window regains focus or becomes visible (a preview turned on or off
+  // elsewhere). Both ask again when the selected Station changes.
+  const [pageVisibilityEpoch, setPageVisibilityEpoch] = useState(0);
+  useEffect(() => {
+    if (!isPage) return;
+    const reask = () => {
+      if (document.visibilityState !== 'hidden')
+        setPageVisibilityEpoch((epoch) => epoch + 1);
+    };
+    window.addEventListener('focus', reask);
+    document.addEventListener('visibilitychange', reask);
+    return () => {
+      window.removeEventListener('focus', reask);
+      document.removeEventListener('visibilitychange', reask);
+    };
+  }, [isPage]);
   const {
     discovering,
     candidates,
@@ -267,7 +289,9 @@ export function ConnectionManagerModalContent({
     providerCount,
     refresh: refreshCandidates,
     cancel: cancelCandidates,
-  } = useConnectionCandidates();
+  } = useConnectionCandidates({
+    availabilityKey: `${activeConnection?.id ?? ''}${isPage ? `#${pageVisibilityEpoch}` : ''}`,
+  });
   useEffect(() => {
     if (panel !== 'discover') return;
     refreshCandidates();
@@ -275,114 +299,17 @@ export function ConnectionManagerModalContent({
   }, [panel, refreshCandidates, cancelCandidates]);
 
   useLayoutEffect(() => {
-    // A page is part of the document: nothing to trap, inert or restore.
-    if (isPage) return;
-    if (returnFocusFrameRef.current !== null) {
-      cancelAnimationFrame(returnFocusFrameRef.current);
-      returnFocusFrameRef.current = null;
-    }
-    // The trigger and every ancestor, captured while all of them are still
-    // attached — see `@kontourai/station-shared/return-focus`.
-    // Effect replay starts with focus inside the dialog, so retain the opener.
-    if (
-      previousFocusRef.current === null ||
-      (returnFocusTarget &&
-        returnFocusTarget !== previousFocusTargetRef.current)
-    ) {
-      previousFocusRef.current = captureReturnFocus(returnFocusTarget);
-      previousFocusTargetRef.current = returnFocusTarget ?? null;
-    }
-    const overlay = overlayRef.current;
-    const dialog = dialogRef.current;
-    if (dialog) {
-      for (const candidate of dialog.querySelectorAll<HTMLElement>(FOCUSABLE)) {
-        if (candidate.getClientRects().length === 0) continue;
-        candidate.focus();
-        if (dialog.contains(document.activeElement)) break;
-      }
-      if (!dialog.contains(document.activeElement)) dialog.focus();
-    }
-    const inertedBackground: Array<{
-      element: HTMLElement;
-      inert: boolean;
-      ariaHidden: string | null;
-    }> = [];
-    let activeBranch: HTMLElement | null = dialog?.contains(
-      document.activeElement,
-    )
-      ? overlay
-      : null;
-    while (activeBranch?.parentElement) {
-      const parent: HTMLElement = activeBranch.parentElement;
-      for (const sibling of Array.from(parent.children)) {
-        if (sibling === activeBranch || !(sibling instanceof HTMLElement)) {
-          continue;
-        }
-        inertedBackground.push({
-          element: sibling,
-          inert: sibling.inert,
-          ariaHidden: sibling.getAttribute('aria-hidden'),
-        });
-        sibling.inert = true;
-        sibling.setAttribute('aria-hidden', 'true');
-      }
-      activeBranch = parent;
-      if (parent === document.body) break;
-    }
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onCloseRef.current();
-        return;
-      }
-      if (event.key !== 'Tab') return;
-      const focusable = Array.from(
-        dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [],
-      ).filter((element) => element.getClientRects().length > 0);
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!first || !last) return;
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      for (const { element, inert, ariaHidden } of inertedBackground) {
-        element.inert = inert;
-        if (ariaHidden === null) element.removeAttribute('aria-hidden');
-        else element.setAttribute('aria-hidden', ariaHidden);
-      }
-      // Restore through the shared module rather than this file's own copy
-      // (station#1245). `if (previousFocus?.isConnected) previousFocus.focus()`
-      // carried both #1126 gaps, and this modal is where the second one is
-      // easiest to hit: the loop above inerts every ancestor branch outside the
-      // overlay, so a surviving ancestor can have a perfectly ordinary computed
-      // style and still refuse focus — the case `tests/dialog-return-focus.spec
-      // .ts` names this component for. It also has the first gap for real:
-      // `OnboardingGate` renders this modal from its unreachable-host screen,
-      // and a successful connect unmounts that whole screen, trigger included,
-      // so `isConnected` is false and nothing at all happened.
-      //
-      // What is load-bearing here is the *deferral*, not the statement order.
-      // Fault injection: moving this call above the un-inert loop changes
-      // nothing — the loop is synchronous and the restore is a frame later, so
-      // it still sees an un-inerted tree, and the browser suite correctly
-      // refuses to fail. Making the restore synchronous instead does fail it,
-      // in Chromium only: every surviving ancestor is still `inert`, refuses
-      // focus, and the walk runs out. Do not "simplify" this to
-      // `applyReturnFocus`.
-      const chain = previousFocusRef.current ?? [];
-      returnFocusFrameRef.current = restoreReturnFocus(chain, overlay);
-    };
-  }, [returnFocusTarget, isPage]);
+    if (isPage || !overlayRef.current || !dialogRef.current) return;
+    return mount({
+      backdrop: overlayRef.current,
+      panel: dialogRef.current,
+      onClose: () => onCloseRef.current(),
+      returnFocusTarget,
+    });
+  }, [isPage, mount, returnFocusTarget]);
+  useEffect(() => {
+    if (!isPage) isolateBackground();
+  });
 
   // Move panel focus after the dialog captures its opener.
   useLayoutEffect(() => {
@@ -611,7 +538,7 @@ export function ConnectionManagerModalContent({
 
   /** Resolves to false whenever compatibility cannot be affirmatively proved. */
   const passesCompatibility = useCallback(
-    async (url: string): Promise<boolean> => {
+    async (url: string, credential?: string): Promise<boolean> => {
       if (!checkCompatibility) {
         setCompatBlock(null);
         setSelectionError(
@@ -621,7 +548,9 @@ export function ConnectionManagerModalContent({
       }
       setCompatChecking(true);
       try {
-        const result = await checkCompatibility(url);
+        const result = credential
+          ? await checkCompatibility(url, undefined, credential)
+          : await checkCompatibility(url);
         if (result.blocking || result.verdict !== 'compatible') {
           if (result.verdict === 'unknown') {
             setCompatBlock(null);
@@ -756,39 +685,18 @@ export function ConnectionManagerModalContent({
           : undefined,
     });
 
+  const completePairedDevice = usePairedDeviceCompletion({
+    passesCompatibility,
+    onPairingSucceeded,
+  });
   const handlePaired = useCallback(
     async (result: PairingResult) => {
-      // The pairing exchange itself is untouched — this only decides whether
-      // the resulting host is worth saving. A blocked verdict leaves the user
-      // on the manager with the reason on screen instead of dropping them into
-      // a workspace that will misbehave; re-pairing after the update is the
-      // recovery, and it costs one screen.
-      if (!(await passesCompatibility(result.endpoint))) {
-        setPanel('list');
-        return;
-      }
-      const candidate = addConnection('Paired Station', result.endpoint);
-      const connectionId = await completeVerifiedPairing(
-        {
-          commitVerifiedPairing,
-          setActiveConnection,
-          setCredential,
-          markDeviceSession,
-          onPairingSucceeded,
-        },
-        {
-          connectionId: candidate.id,
-          name: candidate.name,
-          endpoint: result.endpoint,
-        },
-        result,
-      );
-      const connection =
-        reconcileHandshake(connectionId, {
-          environmentId: result.environmentId,
-          authentication: { scheme: 'bearer', protocolVersion: 1 },
-        }) ?? candidate;
+      // A blocked verdict leaves the user on the manager with the reason on
+      // screen instead of dropping them into a workspace that will misbehave;
+      // re-pairing after the update is the recovery, and it costs one screen.
+      const connection = await completePairedDevice(result);
       setPanel('list');
+      if (!connection) return;
       // The join panel already detected the confirmed credential (it only
       // calls onPaired once the exchange succeeds) — close the manager so
       // the app lands in the connected workspace instead of idling on the
@@ -796,17 +704,7 @@ export function ConnectionManagerModalContent({
       onCloseRef.current();
       void checkOne(connection);
     },
-    [
-      addConnection,
-      checkOne,
-      commitVerifiedPairing,
-      markDeviceSession,
-      onPairingSucceeded,
-      passesCompatibility,
-      reconcileHandshake,
-      setActiveConnection,
-      setCredential,
-    ],
+    [checkOne, completePairedDevice],
   );
 
   const handleRequestedAccess = useCallback(
@@ -818,7 +716,7 @@ export function ConnectionManagerModalContent({
       // lifecycle: on this path the connection was already saved+activated by
       // handleAdd, so a failure here only withholds the credential commit (the
       // CompatibilityNotice banner explains the still-saved connection).
-      if (!(await passesCompatibility(target.url))) {
+      if (!(await passesCompatibility(target.url, result.credential))) {
         setRequestAccessTarget(null);
         setPanel('list');
         return;
@@ -926,6 +824,8 @@ export function ConnectionManagerModalContent({
                   clearPendingExchange(
                     pendingForConnections.endpoint,
                     pendingForConnections.requestKind,
+                    undefined,
+                    pendingForConnections.requestId,
                   );
                 }
               : undefined
@@ -1012,6 +912,7 @@ export function ConnectionManagerModalContent({
               : undefined
           }
           onScanQr={() => go('pair-device')}
+          cameraFound={!noCameraFound}
           enterPairingCodeRef={pairingCodeTriggerRef}
           onEnterPairingCode={() => {
             restorePairingCodeFocusRef.current = true;
@@ -1066,7 +967,11 @@ export function ConnectionManagerModalContent({
             }}
             onSetUp={(choices) => peerSetup?.onSetUp(choices)}
             onEnterCode={() => go('pair-code')}
-            onScanCode={hasCameraApi() ? () => go('pair-device') : undefined}
+            onScanCode={
+              hasCameraApi() && !noCameraFound
+                ? () => go('pair-device')
+                : undefined
+            }
           />
         </section>
       )}
@@ -1125,14 +1030,16 @@ export function ConnectionManagerModalContent({
             const persisted = { ...pending, ...target };
             savePendingExchange(persisted);
             onApprovalPending(persisted);
-            onCloseRef.current();
+            return persisted;
           }}
           onApprovalCancelled={onApprovalCancelled}
+          mismatchedRequestId={mismatchedRequestId}
         />
       )}
 
       {panel === 'pair-device' && (
         <JoinDevicePairingPanel
+          onCameraUnavailable={() => setNoCameraFound(true)}
           initialPairingPayload={initialPairingPayload}
           onReviewDismissed={onPairingReviewDismissed}
           hostAppName={hostAppName}
@@ -1151,6 +1058,7 @@ export function ConnectionManagerModalContent({
             return persisted;
           }}
           onApprovalCancelled={onApprovalCancelled}
+          mismatchedRequestId={mismatchedRequestId}
         />
       )}
 
@@ -1173,6 +1081,7 @@ export function ConnectionManagerModalContent({
             return persisted;
           }}
           onApprovalCancelled={onApprovalCancelled}
+          mismatchedRequestId={mismatchedRequestId}
         />
       )}
 
@@ -1198,7 +1107,7 @@ export function ConnectionManagerModalContent({
 
       {/* #4519: a Station that cannot pair other devices says why here,
             instead of a pairing code its server would refuse. */}
-      {panel === 'pair-host' && pairingRefusal != null && (
+      {panel === 'pair-host' && pairingRefusal != null && !focusRequestId && (
         <div className="station-connect-panel" data-testid="pairing-refusal">
           <div className="station-connect-panel__intro">{pairingRefusal}</div>
           <div className="station-connect-footer">
@@ -1207,11 +1116,13 @@ export function ConnectionManagerModalContent({
               onClick={() => go('devices')}
               className="station-connect-btn station-connect-btn--primary"
             >
-              Paired devices
+              Devices with access
             </button>
             <button
               type="button"
-              onClick={() => go(hostPairingReturnPanel)}
+              onClick={() =>
+                hostPairingReturnPanel ? go(hostPairingReturnPanel) : onClose()
+              }
               className="station-connect-btn station-connect-btn--secondary"
             >
               Back
@@ -1220,9 +1131,10 @@ export function ConnectionManagerModalContent({
         </div>
       )}
 
-      {panel === 'pair-host' && pairingRefusal == null && (
+      {panel === 'pair-host' && (pairingRefusal == null || focusRequestId) && (
         <HostDevicePairingPanel
-          quickPair
+          quickPair={!focusRequestId}
+          focusRequestId={focusRequestId}
           initialClientChannel={pairingClientChannel}
           apiBase={activeConnection?.url ?? window.location.origin}
           publicEndpoint={activeConnection?.url ?? window.location.origin}
@@ -1232,9 +1144,12 @@ export function ConnectionManagerModalContent({
               : undefined
           }
           request={authenticatedRequest}
-          renderPairingEndpointSuggestions={renderPairingEndpointSuggestions}
           onReconnect={onReconnectLocalService}
-          onCancel={() => go(hostPairingReturnPanel)}
+          onCancel={
+            focusRequestId || !hostPairingReturnPanel
+              ? onClose
+              : () => go(hostPairingReturnPanel)
+          }
         />
       )}
 
@@ -1252,6 +1167,12 @@ export function ConnectionManagerModalContent({
             setCandidateTarget({ url: candidate.url, name: candidate.name });
             go('request-access');
           }}
+          onScanQr={
+            hasCameraApi() && !noCameraFound
+              ? () => go('pair-device')
+              : undefined
+          }
+          onEnterPairingCode={() => go('pair-code')}
         />
       )}
     </>
@@ -1265,22 +1186,17 @@ export function ConnectionManagerModalContent({
     );
 
   return (
-    // biome-ignore lint/a11y: Backdrop click dismissal has an equivalent document-level Escape handler; the backdrop itself must not enter the tab order.
     <div
       ref={overlayRef}
-      className="station-connect-modal-overlay"
-      style={visualViewportStyle}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      className={`${dialogBackdropClass} station-connect-modal-overlay`}
     >
       <div
-        ref={dialogRef}
-        className={`station-connect-modal-panel${panel === 'pair-host' ? ' station-connect-modal-panel--sheet' : ''}`}
         role="dialog"
-        tabIndex={-1}
         aria-modal="true"
-        aria-labelledby="station-connect-modal-title"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        ref={dialogRef}
+        className={`${dialogPanelClass} station-connect-modal-panel${panel === 'pair-host' ? ' station-dialog-panel--sheet' : ''}`}
       >
         <div className="station-connect-modal-header">
           {panel === 'discover' && (
@@ -1305,10 +1221,12 @@ export function ConnectionManagerModalContent({
               tabIndex={
                 panel === 'request-access' && candidateTarget ? -1 : undefined
               }
-              id="station-connect-modal-title"
+              id={titleId}
               className="station-connect-modal-title"
             >
-              {getConnectionManagerTitle(panel)}
+              {panel === 'pair-host' && focusRequestId
+                ? 'Review access request'
+                : getConnectionManagerTitle(panel, !noCameraFound)}
             </h2>
             {/*
              * station#4513: this subtitle and the footer's

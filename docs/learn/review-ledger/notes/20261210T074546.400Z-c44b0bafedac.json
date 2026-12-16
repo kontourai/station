@@ -1,0 +1,13 @@
+{
+  "revision": "4bcca7f9e62b58a25c6514179ada02e5f95efba5",
+
+  "notes": [
+    {"path":"docs/guides/theming.md","note":"Checked the edited UI scope's style gate guidance against the shipped scanner and state primitives. The gate adds literal alert signatures and still reports the existing advisory stylesheet declarations. The warning note uses the shared warning, spacing and control roles. Checked the shortened wording against the UI instruction budget.","inputs":["docs/guides/theming.md","src-ui/AGENTS.md"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the changed UI scope instruction against the JSX scan and the existing Empty, ErrorState and ReadFailure owners. Partial allowance notes preserve available values beside a warning with an independent status announcement. Checked the shortened wording against the UI instruction budget.","inputs":["docs/patterns/frontend.md","src-ui/AGENTS.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the revised style command description against the literal style advisory and literal alert ratchet. The app re-exports the SDK error owner and uses ReadFailure for failed reads. Checked the shortened wording against the UI instruction budget.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"Checked the imported UI scope's wording against the alert and literal style scans. The imported instruction points to the shared state owners. Checked the shortened wording against the UI instruction budget.","inputs":["src-ui/CLAUDE.md","src-ui/AGENTS.md"]}
+  ]
+}

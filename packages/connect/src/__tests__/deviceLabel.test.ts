@@ -238,4 +238,35 @@ describe('native shell device naming (#browser-leak)', () => {
       await deriveDefaultDeviceName({ userAgent: ua, hostAppName: 'Station' }),
     ).toBe('Pixel 10 Pro XL · Station');
   });
+
+  it('names the device a person holds, never the operating system or a test browser', async () => {
+    expect(
+      await deriveDefaultDeviceName({
+        userAgentData: {
+          platform: 'iOS',
+          brands: [{ brand: 'Safari', version: '18' }],
+        },
+        userAgent:
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1',
+      }),
+    ).toBe('iPhone · Safari');
+    expect(
+      await deriveDefaultDeviceName({
+        userAgentData: {
+          platform: 'iOS',
+          brands: [{ brand: 'Safari', version: '18' }],
+        },
+        userAgent:
+          'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1',
+      }),
+    ).toBe('iPad · Safari');
+    expect(
+      await deriveDefaultDeviceName({
+        userAgentData: {
+          platform: 'Windows',
+          brands: [{ brand: 'HeadlessChrome', version: '140' }],
+        },
+      }),
+    ).toBe('Windows · Chrome');
+  });
 });

@@ -113,7 +113,7 @@ describe('chatRuntimeDevice', () => {
   // credential regardless of peer class, so a device revoked elsewhere is
   // refused with 401 before it ever reaches push-routes' own 403. Recovery is
   // still re-pairing, not re-authentication, so this must reach the same
-  // "Pair this device first" state rather than a generic failure.
+  // "Connect this device first" state rather than a generic failure.
   it('subscribePushNotifications throws DevicePairingRequiredError on a 401 authentication_required response', async () => {
     mockJsonResponse({ error: { code: 'authentication_required' } }, 401);
 

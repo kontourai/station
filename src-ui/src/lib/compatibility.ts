@@ -101,6 +101,13 @@ export async function checkHostCompatibility(
   signal?: AbortSignal,
   policy: StationClientCompatibilityPolicy = CLIENT_COMPATIBILITY_POLICY,
   transport: typeof fetch = fetch,
+  /**
+   * The device's own bearer for this Station, when it holds one. A Station
+   * answers a page on an address it only added to its list for pairing
+   * solely when the request carries that bearer, so a handshake made after
+   * pairing sends it. It is sent to the one address being checked.
+   */
+  credential?: string,
 ): Promise<StationCompatibilityResult> {
   // Bounded like the modal's existing candidate review: this check sits in
   // front of an Add button, and a black-hole host must not hang it.
@@ -113,7 +120,10 @@ export async function checkHostCompatibility(
     const response = await transport(
       new URL(PUBLIC_STATION_HANDSHAKE_PATH, url),
       {
-        headers: { Accept: 'application/json' },
+        headers: {
+          Accept: 'application/json',
+          ...(credential ? { Authorization: `Bearer ${credential}` } : {}),
+        },
         signal: controller.signal,
       },
     );

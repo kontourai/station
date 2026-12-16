@@ -1,0 +1,7 @@
+{
+  "revision": "f9da56bd06cc181afba80de8a91054f5bc5d5ae3",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Added plugin-owned Agent engine/model override paragraph; checked against plugin-agent-operator-overrides.ts, AgentService.recordPluginAgentEngineChoice, loadAgentConfig/capturePluginAgentInvocation read seam and the lock banner copy. Approval override paragraph unchanged.","inputs":["docs/guides/agent-configuration.md","src-server/domain/config-loader-agents.ts"]}
+  ]
+}

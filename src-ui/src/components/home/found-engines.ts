@@ -22,6 +22,7 @@ import { connectionEngineId } from '../../utils/execution';
 import {
   deriveConnectionHealth,
   engineHealthInput,
+  programMissing,
 } from '../../views/connections-hub/connection-health';
 
 type FoundEngineStep =
@@ -132,7 +133,7 @@ function fromConnection(connection: AgentConnectionView): FoundEngine {
               },
             }
           : {}),
-      detail: 'Installed. Not signed in yet, so it can’t run chats.',
+      detail: 'This engine needs a sign-in to start chats.',
     };
   return {
     ...base,
@@ -141,10 +142,26 @@ function fromConnection(connection: AgentConnectionView): FoundEngine {
   };
 }
 
-/**
- * The engines Station found, in the new-chat order. Engines it has not added
- * yet (`available` connections) come only from the detected registry entries.
- */
+/** Add targets from the host's discovery, excluding connections already saved. */
+export function foundEngineAddTarget(
+  entry: ExternalEngineReadinessProjection,
+  connections: readonly AgentConnectionView[],
+): { id: string; registryEntryId?: string } | undefined {
+  if (!entry.detected) return undefined;
+  if (entry.registryEntryId)
+    return entry.reason === 'not_connected'
+      ? { id: entry.registryEntryId, registryEntryId: entry.registryEntryId }
+      : undefined;
+  if (!entry.engineConnectionId && entry.reason !== 'disabled') {
+    const supported = connections.find(
+      (connection) => connectionEngineId(connection) === entry.engineId,
+    );
+    return { id: supported?.id ?? entry.engineId };
+  }
+  return undefined;
+}
+
+/** The engines Station found, in the new-chat order. */
 export function buildFoundEngines({
   connections,
   detected,
@@ -155,48 +172,26 @@ export function buildFoundEngines({
   const addedConnections = connections.filter(
     (connection) =>
       connection.setup.state !== 'available' &&
-      connectionEngineId(connection) !== 'station',
+      connectionEngineId(connection) !== 'station' &&
+      !programMissing(engineHealthInput(connection)),
   );
   const rows: FoundEngine[] = addedConnections.map(fromConnection);
-  const added = new Set(addedConnections.map(connectionEngineId));
+  const added = new Set(
+    connections
+      .filter((connection) => connection.setup.state !== 'available')
+      .flatMap((connection) => [connection.id, connectionEngineId(connection)]),
+  );
   for (const entry of detected) {
-    // A built-in engine the status finds on the computer while Station has no
-    // connection for it: it is signed out (or ready), and not added. Its
-    // status row has no registry entry and no connection to point at, so the
-    // engine page's Add flow, which opens the supported connection for it, is
-    // the way on.
-    if (
-      entry.detected &&
-      !entry.registryEntryId &&
-      (entry.reason === 'sign_in_required' || entry.ready) &&
-      !added.has(entry.engineId)
-    ) {
-      const supported = connections.find(
-        (connection) => connectionEngineId(connection) === entry.engineId,
-      );
-      rows.push({
-        id: supported?.id ?? entry.engineConnectionId ?? entry.engineId,
-        name: entry.name,
-        step: 'add',
-        addOnEnginePage: true,
-        detail: 'Installed. Not added yet, so it can’t run chats.',
-      });
-      added.add(entry.engineId);
-      continue;
-    }
-    if (
-      !entry.detected ||
-      entry.reason !== 'not_connected' ||
-      !entry.registryEntryId
-    )
-      continue;
+    const target = foundEngineAddTarget(entry, connections);
+    if (!target || added.has(target.id)) continue;
     rows.push({
-      id: entry.registryEntryId,
+      ...target,
       name: entry.name,
       step: 'add',
-      registryEntryId: entry.registryEntryId,
-      detail: 'Installed. Not added yet, so it can’t run chats.',
+      ...(target.registryEntryId ? {} : { addOnEnginePage: true }),
+      detail: 'Found on this computer',
     });
+    added.add(target.id);
   }
   return rows.sort((a, b) => {
     const [ai, an] = orderKey(a);
@@ -229,27 +224,25 @@ function count(total: number): string {
 export function foundEnginesLede(
   rows: readonly FoundEngine[],
   hostName: string,
+  canStart = false,
 ): string | undefined {
   if (rows.length === 0) return undefined;
   const found = `Station found ${count(rows.length)} coding ${
     rows.length === 1 ? 'engine' : 'engines'
   } on ${hostName}`;
-  const signedIn = rows.filter(
-    (row) => row.step === 'signed-in' || row.step === 'ready',
-  ).length;
-  const addable = rows.filter((row) => row.step === 'add').length;
-  const needsSignIn = rows.filter(
-    (row) => row.step === 'sign-in-needed',
-  ).length;
-  const runnable =
-    signedIn + rows.filter((row) => row.step === 'sign-in-not-checked').length;
+  const total = (step: FoundEngine['step']) =>
+    rows.filter((row) => row.step === step).length;
+  const signedIn = total('signed-in') + total('ready');
+  const runnable = signedIn + total('sign-in-not-checked');
+  // A provider can power Station's own agent without a local coding engine.
+  if (canStart && !runnable) return `${found}. Ready to chat.`;
   // One engine is "it"; two or more are "them", so the words follow the count.
   const only = rows.length === 1;
-  const off = rows.filter((row) => row.step === 'off').length;
+  const off = total('off');
   // Nothing can run and Station can add something that does: that is the
   // next step, ahead of how many are waiting for a sign-in. An engine already
   // added but turned off is the other way to start, so it is said too.
-  if (runnable === 0 && addable > 0)
+  if (!runnable && total('add'))
     return off > 0
       ? `${found}. Turn one on or add one to start.`
       : `${found}. ${only ? 'Add it' : 'Add one'} to start.`;
@@ -257,6 +250,7 @@ export function foundEnginesLede(
   // on is the only way to start, so it is what the line says.
   if (off === rows.length)
     return `${found}. ${only ? 'Turn it on' : 'Turn one on'} to start.`;
+  const needsSignIn = total('sign-in-needed');
   if (needsSignIn > 0) {
     const lead = count(needsSignIn);
     return `${found}. ${lead[0].toUpperCase()}${lead.slice(1)} ${
@@ -267,9 +261,7 @@ export function foundEnginesLede(
     return `${found}, ${
       rows.length === 1 ? '' : rows.length === 2 ? 'both ' : 'all '
     }signed in. You can start right away.`;
-  if (runnable > 0) return `${found}. You can start right away.`;
-  // Only what a person can do is promised: Add exists only for a row that has it.
-  if (addable > 0) return `${found}. ${only ? 'Add it' : 'Add one'} to start.`;
+  if (runnable) return `${found}. You can start right away.`;
   return `${found}. ${only ? "It can't" : 'None of them can'} run chats yet.`;
 }
 

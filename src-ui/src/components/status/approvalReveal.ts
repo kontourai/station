@@ -16,6 +16,23 @@ export interface RevealApprovalDetail {
   threadId?: string;
 }
 
+export interface RevealApprovalEventDetail extends RevealApprovalDetail {
+  mountedCard?: HTMLElement;
+  /** Set by the owning transcript so it can position the control without scrolling its ancestors. */
+  positionTarget?: (target: HTMLElement) => void;
+}
+
+function requestReveal(
+  detail: RevealApprovalDetail,
+  mountedCard?: HTMLElement,
+): RevealApprovalEventDetail {
+  const reveal: RevealApprovalEventDetail = { ...detail, mountedCard };
+  window.dispatchEvent(
+    new CustomEvent(REVEAL_APPROVAL_EVENT, { detail: reveal }),
+  );
+  return reveal;
+}
+
 function cardFor(
   root: ParentNode,
   { requestId, threadId }: RevealApprovalDetail,
@@ -35,18 +52,21 @@ function isRendered(element: HTMLElement): boolean {
   return box.width > 0 && box.height > 0;
 }
 
-function focusCard(card: HTMLElement) {
-  card.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+function focusCard(card: HTMLElement, reveal: RevealApprovalEventDetail) {
   const sheetTrigger = card.querySelector<HTMLButtonElement>(
     '.request-sheet-trigger:not(:disabled)',
   );
-  if (sheetTrigger) {
-    sheetTrigger.click();
-    return;
-  }
-  card
-    .querySelector<HTMLButtonElement>('.tool-call__approve-btn:not(:disabled)')
-    ?.focus({ preventScroll: true });
+  const decisions = card.querySelector('.approval-decision-row');
+  const decisionButton =
+    decisions?.querySelector<HTMLButtonElement>(
+      'button.button--primary:not(:disabled)',
+    ) ?? decisions?.querySelector<HTMLButtonElement>('button:not(:disabled)');
+  if (reveal.positionTarget)
+    reveal.positionTarget(sheetTrigger ?? decisionButton ?? card);
+  else card.scrollIntoView?.({ block: 'nearest' });
+
+  if (sheetTrigger) sheetTrigger.click();
+  else decisionButton?.focus({ preventScroll: true });
 }
 
 /**
@@ -58,19 +78,18 @@ export async function revealApprovalCard(
   detail: RevealApprovalDetail,
   root: ParentNode = document,
 ): Promise<boolean> {
-  window.dispatchEvent(
-    new CustomEvent<RevealApprovalDetail>(REVEAL_APPROVAL_EVENT, { detail }),
-  );
   const present = cardFor(root, detail);
-  if (present && isRendered(present)) {
-    focusCard(present);
+  const rendered = present && isRendered(present);
+  const reveal = requestReveal(detail, rendered ? present : undefined);
+  if (rendered) {
+    focusCard(present, reveal);
     return true;
   }
   for (let frame = 0; frame < 12; frame += 1) {
     await new Promise((resolve) => requestAnimationFrame(resolve));
     const card = cardFor(root, detail);
     if (card && isRendered(card)) {
-      focusCard(card);
+      focusCard(card, reveal);
       return true;
     }
   }
@@ -119,10 +138,7 @@ export function focusRenderedApprovalCard(
 ): boolean {
   const card = cardFor(root, detail);
   if (!card || !isRendered(card)) return false;
-  window.dispatchEvent(
-    new CustomEvent<RevealApprovalDetail>(REVEAL_APPROVAL_EVENT, { detail }),
-  );
-  focusCard(card);
+  focusCard(card, requestReveal(detail, card));
   return true;
 }
 

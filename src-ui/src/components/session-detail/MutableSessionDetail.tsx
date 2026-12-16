@@ -5,6 +5,10 @@ import {
   useOrchestrationCommandReceiptsQuery,
 } from '@kontourai/station-sdk';
 import {
+  captureReturnFocus,
+  restoreReturnFocus,
+} from '@kontourai/station-shared/return-focus';
+import {
   type ReactNode,
   useCallback,
   useEffect,
@@ -79,6 +83,7 @@ export function MutableSessionDetail({
   apiBase,
   session,
   onTaskChanged,
+  onOwnedWorkRemoved,
   events,
   visualViewport,
   evidenceReveal,
@@ -95,6 +100,7 @@ export function MutableSessionDetail({
   conversationSession?: OrchestrationSessionSummary;
   conversationWritable?: boolean;
   onTaskChanged: () => void;
+  onOwnedWorkRemoved?: () => void;
   events: OrchestrationEvent[];
   connected: boolean;
   visualViewport: ReturnType<typeof useMobileVisualViewport>;
@@ -267,6 +273,12 @@ export function MutableSessionDetail({
   }, []);
 
   const [delegating, setDelegating] = useState(false);
+  const delegationReturnFocus = useRef<HTMLElement[]>([]);
+  function closeDelegation() {
+    setDelegating(false);
+    restoreReturnFocus(delegationReturnFocus.current);
+    delegationReturnFocus.current = [];
+  }
   const receipts = useOrchestrationCommandReceiptsQuery(threadId, {
     enabled: threadId.length > 0,
   });
@@ -338,11 +350,30 @@ export function MutableSessionDetail({
           {
             key: 'delegate',
             label: 'Delegate subtask',
-            onSelect: () => setDelegating(true),
+            onSelect: () => {
+              delegationReturnFocus.current = captureReturnFocus();
+              setDelegating(true);
+            },
           },
         ]
       : []),
   ];
+
+  const headerScrollsWithCleanup = session.ownedWork?.state === 'unknown';
+  const detailHeader = (
+    <SessionDetailHeader
+      session={session}
+      agents={agents}
+      title={title}
+      meta={meta}
+      isStopped={isStopped}
+      connected={livePhase === 'caught-up'}
+      connectionLabel={connectionLabel}
+      currentActivity={currentTool ? `Using ${currentTool}` : undefined}
+      onOpenInChat={openInChat}
+      menuActions={menuActions}
+    />
+  );
 
   return (
     <section
@@ -350,19 +381,7 @@ export function MutableSessionDetail({
       data-testid="session-detail"
       style={visualViewport.style}
     >
-      <SessionDetailHeader
-        session={session}
-        agents={agents}
-        title={title}
-        meta={meta}
-        isStopped={isStopped}
-        connected={livePhase === 'caught-up'}
-        connectionLabel={connectionLabel}
-        currentActivity={currentTool ? `Using ${currentTool}` : undefined}
-        onOpenInChat={openInChat}
-        menuActions={menuActions}
-      />
-
+      {!headerScrollsWithCleanup && detailHeader}
       <ConversationBody
         density="record"
         connection={connection}
@@ -398,6 +417,7 @@ export function MutableSessionDetail({
         }
         beforeTranscript={
           <>
+            {headerScrollsWithCleanup && detailHeader}
             <SessionDetailErrors
               failureText={failureText}
               failureNote={failureNote}
@@ -409,7 +429,7 @@ export function MutableSessionDetail({
             <OwnedWorkCleanup
               session={session}
               apiBase={apiBase}
-              onRemoved={onTaskChanged}
+              onRemoved={onOwnedWorkRemoved ?? onTaskChanged}
             />
 
             <SessionDetailAttention
@@ -597,9 +617,9 @@ export function MutableSessionDetail({
           currentModel={session.model}
           parentTaskId={parentTaskId}
           parentTaskLabel={humanizeId(parentTaskId)}
-          onClose={() => setDelegating(false)}
+          onClose={closeDelegation}
           onDelegated={() => {
-            setDelegating(false);
+            closeDelegation();
             onTaskChanged();
           }}
         />

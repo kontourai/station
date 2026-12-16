@@ -24,7 +24,11 @@ export function PendingPairingReconciler({
 }: {
   pending: PendingPairingExchange;
   onCompleted: () => void;
-  onTerminalFailure: (title: string, message: string) => void;
+  onTerminalFailure: (
+    title: string,
+    message: string,
+    reason?: 'match_mismatch',
+  ) => void;
   onConnectionWaiting: () => void;
   onApprovalWaiting: () => void;
   onIndeterminate: (pending: PendingPairingExchange) => void;
@@ -74,9 +78,14 @@ export function PendingPairingReconciler({
     let disposed = false;
     let resumedAfterSharedAbort = false;
     const controller = new AbortController();
-    const finish = (title: string, message: string) => {
+    const finish = (
+      title: string,
+      message: string,
+      reason?: 'match_mismatch',
+    ) => {
       if (disposed) return;
-      terminalFailureRef.current(title, message);
+      if (reason) terminalFailureRef.current(title, message, reason);
+      else terminalFailureRef.current(title, message);
     };
     const runCompletion = () => {
       void completePendingPairing(pending, {
@@ -110,6 +119,9 @@ export function PendingPairingReconciler({
             const compatibility = await checkHostCompatibility(
               pending.endpoint,
               signal,
+              // The bearer the approval just issued: a Station answers a page
+              // on an address it only added to its list solely with it.
+              result.credential,
             );
             if (signal.aborted) {
               return failed(
@@ -187,7 +199,7 @@ export function PendingPairingReconciler({
         }
         if (completion.status === 'not-started') {
           finish(
-            'Pairing could not start',
+            'Couldn’t start connecting',
             'Local recovery storage is unavailable. Nothing was exchanged. Enable browser storage or use a supported Station app.',
           );
           return;
@@ -222,8 +234,13 @@ export function PendingPairingReconciler({
         // that Station by its browser-local label.
         const stationLabel = pending.targetConnectionLabel;
         if (completion.status === 'declined') {
-          const copy = pairingStateCopy('declined-device', stationLabel);
-          finish(copy.title, copy.message);
+          const copy = pairingStateCopy(
+            completion.reason === 'match_mismatch'
+              ? 'mismatch-device'
+              : 'declined-device',
+            stationLabel,
+          );
+          finish(copy.title, copy.message, completion.reason);
           return;
         }
         if (completion.status === 'expired') {

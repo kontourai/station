@@ -1,11 +1,11 @@
 import { lazy, Suspense } from 'react';
 import type { BackgroundTaskNotice } from '../../contexts/active-chats-state';
+import { scaledPx } from '../../lib/font-preferences';
 import type { FullAccessRefusalNotice } from '../../utils/approvalMode';
 import { Skeleton } from '../state';
-import { BackgroundTaskNoticeCard } from './BackgroundTaskNoticeCard';
 import { FullAccessRefusalCard } from './FullAccessRefusalCard';
 import { LazyMarkdown } from './LazyMarkdown';
-import { SubagentTranscriptCard } from './SubagentTranscriptCard';
+import { StandaloneTranscriptChild } from './message-bubble/MessageContent';
 import {
   UnconfirmedDiscardConfirm,
   useUnconfirmedDiscardDisclosure,
@@ -15,6 +15,12 @@ import {
 // ephemeral message needs it, so the sanitizing renderer loads on demand.
 const SanitizedHtml = lazy(() =>
   import('./SanitizedHtml').then((m) => ({ default: m.SanitizedHtml })),
+);
+
+const BackgroundTaskNoticeCard = lazy(() =>
+  import('./BackgroundTaskNoticeCard').then((module) => ({
+    default: module.BackgroundTaskNoticeCard,
+  })),
 );
 
 interface EphemeralAction {
@@ -99,9 +105,12 @@ export function EphemeralMessage({
   onDismiss,
   onAction,
 }: EphemeralMessageProps) {
+  const messageId = msg.id || `ephemeral-${idx}`;
   if (msg.backgroundTaskNotice?.child)
     return (
-      <SubagentTranscriptCard
+      <StandaloneTranscriptChild
+        rowId={messageId}
+        chatFontSize={fontSize}
         child={{
           item: msg.backgroundTaskNotice.child,
           stationName: msg.backgroundTaskNotice.stationName,
@@ -109,7 +118,6 @@ export function EphemeralMessage({
         }}
       />
     );
-  const messageId = msg.id || `ephemeral-${idx}`;
   const textContent =
     msg.contentParts
       ?.filter((p) => p.type === 'text')
@@ -134,7 +142,7 @@ export function EphemeralMessage({
         marginTop: '8px',
         marginBottom: '0',
         position: 'relative',
-        fontSize: `${fontSize}px`,
+        fontSize: scaledPx(fontSize),
         textAlign: 'left',
         alignSelf: 'flex-start',
         width: '100%',
@@ -153,7 +161,7 @@ export function EphemeralMessage({
           background: 'none',
           border: 'none',
           cursor: 'pointer',
-          fontSize: '18px',
+          fontSize: 'var(--st-heading)',
           color: 'var(--text-muted)',
           padding: '4px',
           lineHeight: 1,
@@ -166,7 +174,9 @@ export function EphemeralMessage({
       {msg.fullAccessRefusal ? (
         <FullAccessRefusalCard notice={msg.fullAccessRefusal} />
       ) : msg.backgroundTaskNotice ? (
-        <BackgroundTaskNoticeCard notice={msg.backgroundTaskNotice} />
+        <Suspense fallback={<Skeleton variant="line" />}>
+          <BackgroundTaskNoticeCard notice={msg.backgroundTaskNotice} />
+        </Suspense>
       ) : msg.contentType === 'html' ? (
         <Suspense fallback={<Skeleton variant="line" />}>
           <SanitizedHtml html={msg.content} />
@@ -194,7 +204,7 @@ export function EphemeralMessage({
             background: 'var(--color-primary)',
             color: 'white',
             cursor: 'pointer',
-            fontSize: '13px',
+            fontSize: 'var(--st-body)',
             fontWeight: 500,
           }}
         >
@@ -231,7 +241,7 @@ function ConfirmedAction({
           background: 'var(--color-primary)',
           color: 'white',
           cursor: 'pointer',
-          fontSize: '13px',
+          fontSize: 'var(--st-body)',
           fontWeight: 500,
         }}
       >

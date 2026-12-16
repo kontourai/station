@@ -35,6 +35,7 @@ import {
 import { resolveRuntimeAdapterReadiness } from '../../runtime/frameworks/runtime-adapter-readiness.js';
 import type { ManagedChatBinding } from '../../runtime/plugins/runtime-provider-resolution.js';
 import { engineAllowedByManagedPolicy } from '../../security/managed-engine-limits.js';
+import { isAddedAddressRequest } from '../../security/station-browser-origins.js';
 import {
   onboardingRecommendations,
   systemOps,
@@ -472,6 +473,16 @@ export async function resolveExternalEngineReadiness(
               ready: false,
               source: null,
               reason: 'disabled',
+            };
+          }
+          if (!publicEngineConnectionId && detected) {
+            return {
+              engineId,
+              name,
+              detected,
+              ready: false,
+              source: null,
+              reason: 'not_connected',
             };
           }
           if (adapterReadiness.ready) {
@@ -1545,6 +1556,11 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
   // (see `voiceWsUrl.ts`/`useVoiceSession.ts`) query this route instead of
   // deriving the voice port by arithmetic on `apiBase`.
   app.get('/voice-port', (c) => {
+    // The voice socket answers Station's own pages only. A page on an address
+    // the operator added is told so here, where it asks, rather than meeting a
+    // refused upgrade a browser will not describe.
+    if (isAddedAddressRequest(c.req.raw))
+      return c.json({ success: true, voice: false });
     const port = deps.port ?? 0;
     return c.json({ success: true, port: port + 2 });
   });

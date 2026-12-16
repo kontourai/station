@@ -74,6 +74,8 @@
 
     "scripts/dependency-lifecycle.mjs",
 
+    "scripts/pr-source-admission.mjs",
+
     "scripts/docs-truth-gate-aggregate.mjs",
 
     "scripts/fast-checks-shard.mjs",
@@ -318,7 +320,33 @@
 
     "tests/home-font-swap.spec.ts",
 
-    "tests/helpers/orchestration.ts"
+    "tests/helpers/orchestration.ts",
+
+    "scripts/source-size-ratchet.mjs",
+
+    "scripts/source-size-baseline.json",
+
+    "scripts/check-prepush-static-gates.mjs",
+
+    "scripts/bench/server-scenario-sustained.mjs",
+
+    "tests/answer-share-live.spec.ts",
+
+    "scripts/gallery-main-attribution.mjs",
+
+    "scripts/check-queue-failure.mjs",
+
+    "playwright.config.ts",
+
+    "tests/helpers/accessibility.ts",
+
+    "scripts/__tests__/gallery-pr-composition.test.ts",
+
+    "scripts/lib/gallery-screen-coverage.mjs",
+
+    "tests/helpers/five-stream-typing.ts",
+
+    "tests/helpers/composer-echo.ts"
   ],
 
   "checks": [

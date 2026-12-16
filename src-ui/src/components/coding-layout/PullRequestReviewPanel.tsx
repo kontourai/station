@@ -1,15 +1,13 @@
-import type { PullRequestFeedbackByPullRequest } from '@kontourai/station-contracts/pull-request-feedback';
 import type {
   PullRequest,
   PullRequestCheck,
-  PullRequestCheckState,
-  PullRequestChecksObservation,
   PullRequestMergeMethod,
   PullRequestMergeResult,
   PullRequestReviewComment,
   PullRequestReviewCommentsObservation,
   PullRequestReviewInput,
   PullRequestReviewOutcome,
+  PullRequestReviewSnapshot,
 } from '@kontourai/station-contracts/pull-request-provider';
 import {
   getPullRequestReview,
@@ -18,7 +16,14 @@ import {
   submitPullRequestReview,
 } from '@kontourai/station-sdk/pull-request-review';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   activeChatsStore,
   useActiveChatActions,
@@ -37,7 +42,6 @@ import { Button } from '../Button';
 import { IconButton } from '../IconButton';
 import {
   ArrowLeftGlyph,
-  ArrowRightGlyph,
   CheckGlyph,
   ExternalLinkGlyph,
   MessageGlyph,
@@ -53,7 +57,6 @@ import { PullRequestHeadReviewSection } from '../pull-requests/PullRequestHeadRe
 import {
   humanise,
   PullRequestChip,
-  type PullRequestChipTone,
   pullRequestStateChip,
   reviewDecisionChip,
 } from '../pull-requests/pull-request-chips';
@@ -63,8 +66,15 @@ import {
 } from '../pull-requests/pull-request-external';
 import { RelativeTime } from '../pull-requests/RelativeTime';
 import { ResponsiveSurfaceActions } from '../ResponsiveDialogSurface';
+import { StatusSummary } from '../StatusSummary';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
+import {
+  checkKey,
+  checkLabel,
+  DisclosureSummary,
+  PullRequestChecks,
+} from './PullRequestChecks';
 import { PullRequestGuide } from './PullRequestGuide';
 import './PullRequestReviewPanel.css';
 
@@ -105,261 +115,61 @@ const MERGE_METHOD_LABEL: Partial<Record<PullRequestMergeMethod, string>> = {
   rebase: 'Rebase and merge',
 };
 
-const CHECK_STATE_LABEL: Record<PullRequestCheckState, string> = {
-  failure: 'Failed',
-  pending: 'Pending',
-  cancelled: 'Cancelled',
-  success: 'Passed',
-  neutral: 'Neutral',
-  skipped: 'Skipped',
-};
-/** Failures first: the reader's next action is there. */
-const CHECK_STATE_ORDER: PullRequestCheckState[] = [
-  'failure',
-  'pending',
-  'cancelled',
-  'success',
-  'neutral',
-  'skipped',
-];
-
-const ATTENTION_STATES = new Set<PullRequestCheckState>([
-  'failure',
-  'pending',
-  'cancelled',
-]);
-
-const CHECK_STATE_TONE: Record<PullRequestCheckState, PullRequestChipTone> = {
-  failure: 'failure',
-  pending: 'pending',
-  cancelled: 'neutral',
-  success: 'success',
-  neutral: 'neutral',
-  skipped: 'neutral',
-};
-
-/** "passed", "passed or skipped", "passed, neutral or skipped". */
-const listWords = (words: readonly string[]) =>
-  words.length <= 1
-    ? (words[0] ?? '')
-    : `${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}`;
-
 /** "GitHub", "GitLab", or a plain noun where the host is neither. */
 const hostWord = (url: string | undefined) =>
   (url && pullRequestHostName(url)) || 'the site';
 
-/**
- * A native disclosure's summary with a visible caret: `display: flex` on a
- * summary drops the browser's marker, so the affordance is drawn here and
- * turns when the details opens (CSS). Expanded state stays native.
- */
-function DisclosureSummary({ children }: { children: React.ReactNode }) {
-  return (
-    <summary className="pull-request-review__summary">
-      <ArrowRightGlyph className="pull-request-review__caret" />
-      <span>{children}</span>
-    </summary>
-  );
-}
-
-/**
- * The check rows. Each carries two quiet icons: send THIS check to the open
- * chat (its name, state and link — the failing one is usually the next
- * thing to ask about), and open its details. Shown on hover and focus on a
- * fine pointer, always on a coarse one (CSS).
- */
-/** One check's identity for "which one was just added". */
-const checkKey = (check: PullRequestCheck) =>
-  `${check.group ?? ''}:${check.name}:${check.url ?? ''}`;
-
-/** Failing checks the agent was told about, on the head this panel shows. */
-type SentChecks = NonNullable<PullRequestFeedbackByPullRequest['sentChecks']>;
-
-/**
- * When a failing check was sent to the agent: matched by its link, else by
- * the "workflow / job" name agent feedback gives it.
- */
-function sentAt(
-  check: PullRequestCheck,
-  sent: SentChecks | undefined,
-): string | undefined {
-  if (!sent || check.state !== 'failure') return undefined;
-  const name = check.group ? `${check.group} / ${check.name}` : check.name;
-  return (
-    (check.url && sent.checks.find((entry) => entry.url === check.url)) ||
-    sent.checks.find((entry) => entry.name === name)
-  )?.at;
-}
-
-function CheckList({
-  checks,
-  onAddToChat,
-  justAdded,
-  sent,
-}: {
-  checks: readonly PullRequestCheck[];
-  onAddToChat?: (check: PullRequestCheck) => void;
-  /** The check whose add was just pressed: its icon shows a check mark. */
-  justAdded?: string | null;
-  sent?: SentChecks;
-}) {
-  const now = useCoarseNow();
-  if (checks.length === 0) return null;
-  return (
-    <ul className="pull-request-review__checks">
-      {checks.map((check, index) => (
-        <li
-          // Names repeat across workflows; position disambiguates.
-          key={`${check.group ?? ''}:${check.name}:${index}`}
-          data-check-state={check.state}
-        >
-          <span
-            className={`pull-request-review__check-state pull-request-review__check-state--${check.state}`}
-          >
-            <span
-              className="pull-request-review__check-dot"
-              aria-hidden="true"
-            />
-            {CHECK_STATE_LABEL[check.state]}
-          </span>
-          <span className="pull-request-review__check-name">
-            {check.name}
-            {check.group ? (
-              <span className="pull-request-review__muted">
-                {' '}
-                · {check.group}
-              </span>
-            ) : null}
-          </span>
-          <span className="pull-request-review__check-tools">
-            {sentAt(check, sent) ? (
-              <span className="pull-request-review__sent-time">
-                Sent <RelativeTime iso={sentAt(check, sent)!} now={now} />
-              </span>
-            ) : null}
-            {onAddToChat ? (
-              <IconButton
-                className="pull-request-review__icon pull-request-review__check-tool"
-                aria-label={`Add ${check.name} to chat`}
-                title={justAdded === checkKey(check) ? 'Added' : 'Add to chat'}
-                data-added={justAdded === checkKey(check) ? 'true' : undefined}
-                onClick={() => onAddToChat(check)}
-              >
-                {justAdded === checkKey(check) ? (
-                  <CheckGlyph />
-                ) : (
-                  <MessageGlyph />
-                )}
-              </IconButton>
-            ) : null}
-            {check.url ? (
-              <IconButton
-                className="pull-request-review__icon pull-request-review__check-tool"
-                aria-label={`Open ${check.name} details`}
-                title={`Open ${check.name} details`}
-                onClick={() => void openExternalLink(check.url!)}
-              >
-                <ExternalLinkGlyph />
-              </IconButton>
-            ) : null}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/**
- * The checks for the observed head. Counts come from the list itself, and
- * each state is written in words, not colour alone. Absent means this
- * server did not observe checks, which is said as such.
- */
-function PullRequestChecks({
-  checks,
-  siteName,
-  onAddToChat,
-  justAdded,
-  sent,
-}: {
-  checks: PullRequestChecksObservation | undefined;
-  siteName: string;
-  onAddToChat?: (check: PullRequestCheck) => void;
-  justAdded?: string | null;
-  sent?: SentChecks;
-}) {
-  if (!checks)
-    return <p className="pull-request-review__muted">Checks not reported</p>;
-  if (checks.state === 'unavailable')
-    return <p className="pull-request-review__muted">{checks.reason}</p>;
-  if (checks.checks.length === 0)
-    return <p className="pull-request-review__muted">No checks</p>;
-  const counts = CHECK_STATE_ORDER.map(
-    (state) =>
-      [state, checks.checks.filter((c) => c.state === state).length] as const,
-  ).filter(([, count]) => count > 0);
-  const sorted = [...checks.checks].sort(
-    (a, b) =>
-      CHECK_STATE_ORDER.indexOf(a.state) - CHECK_STATE_ORDER.indexOf(b.state),
-  );
-  // What needs the reader stays open; settled checks fold away, counted.
-  const needsAttention = sorted.filter((check) =>
-    ATTENTION_STATES.has(check.state),
-  );
-  const settled = sorted.filter((check) => !ATTENTION_STATES.has(check.state));
-  const allPassed =
-    counts.length === 1 && counts[0][0] === 'success' && !checks.partial;
-  // The disclosure names only the states it holds: "passed", or "passed or
-  // skipped", never a list of states that are not there.
-  const settledStates = counts
-    .filter(([state]) => !ATTENTION_STATES.has(state))
-    .map(([state]) => CHECK_STATE_LABEL[state].toLowerCase());
-  return (
-    <>
-      <p className="pull-request-review__checks-summary">
-        {allPassed ? (
-          <span
-            className="pull-request-review__count"
-            data-tone="success"
-          >{`${plural(settled.length, 'check')} passed`}</span>
-        ) : (
-          counts.map(([state, count]) => (
-            <span
-              key={state}
-              className="pull-request-review__count"
-              data-tone={CHECK_STATE_TONE[state]}
-            >
-              {count} {CHECK_STATE_LABEL[state].toLowerCase()}
-            </span>
-          ))
-        )}
-        {checks.partial && (
-          <span className="pull-request-review__muted">
-            Some checks not shown — see {siteName}
-          </span>
-        )}
-      </p>
-      <CheckList
-        checks={needsAttention}
-        onAddToChat={onAddToChat}
-        justAdded={justAdded}
-        sent={sent}
-      />
-      {settled.length > 0 && (
-        <details className="pull-request-review__settled">
-          <DisclosureSummary>
-            {needsAttention.length === 0 ? 'Show' : 'Show the other'}{' '}
-            {settled.length} {listWords(settledStates)}{' '}
-            {plural(settled.length, 'check').replace(/^\d+ /, '')}
-          </DisclosureSummary>
-          <CheckList
-            checks={settled}
-            onAddToChat={onAddToChat}
-            justAdded={justAdded}
-          />
-        </details>
-      )}
-    </>
-  );
+function readiness(data: PullRequestReviewSnapshot) {
+  const { checks, landing, pullRequest: pr } = data;
+  if (!['OPEN', 'OPENED'].includes(pr.state.toUpperCase()))
+    return pr.state.toUpperCase() === 'MERGED' ? 'Merged' : 'Closed';
+  if (landing?.state === 'removed')
+    return (
+      'Removed from merge queue' +
+      (landing.reason ? ` · ${landing.reason}` : '')
+    );
+  if (pr.mergeability === 'conflicting')
+    return `Resolve conflicts with ${pr.targetBranch}`;
+  const jobs =
+    checks?.state === 'available'
+      ? checks.checks.filter((c) => !c.superseded)
+      : [];
+  const failure =
+    jobs.find(
+      (c) =>
+        c.state === 'failure' &&
+        c.required &&
+        !c.approvalRequired &&
+        !c.blockedBy?.length,
+    ) ??
+    jobs.find(
+      (c) =>
+        c.state === 'failure' && !c.approvalRequired && !c.blockedBy?.length,
+    );
+  if (failure) return `Failed · ${failure.name}`;
+  if (jobs.some((c) => c.approvalRequired)) return 'Checks need approval';
+  if (landing?.state === 'queued')
+    return (
+      'In merge queue' +
+      (landing.position !== undefined
+        ? ` · Position ${landing.position}`
+        : '') +
+      ' · Checks below cover the PR head'
+    );
+  if (pr.reviewDecision === 'changes_requested') return 'Changes requested';
+  if (jobs.some((c) => c.blockedBy?.length)) return 'Checks blocked';
+  if (jobs.some((c) => c.state === 'pending')) return 'Waiting on checks';
+  if (jobs.some((c) => c.state === 'cancelled')) return 'Checks canceled';
+  if (pr.draft) return 'Draft';
+  if (pr.reviewDecision === 'review_required') return 'Review required';
+  if (!checks || checks.state === 'unavailable') return 'Checks unavailable';
+  if (checks.partial) return 'Some checks unavailable';
+  if (!jobs.length) return 'No current checks reported';
+  return landing?.state === 'armed'
+    ? 'Auto-merge enabled'
+    : jobs.every((c) => c.state === 'success')
+      ? 'Checks passed'
+      : 'Checks finished';
 }
 
 /**
@@ -599,7 +409,9 @@ function ReviewHeader({
           <code>{pullRequest.targetBranch}</code>
         </span>
         <span>{pullRequest.author.login}</span>
-        <span>{plural(pullRequest.commits, 'commit')}</span>
+        {pullRequest.commits > 0 && (
+          <span>{plural(pullRequest.commits, 'commit')}</span>
+        )}
       </div>
       <div className="pull-request-review__meta pull-request-review__meta--secondary">
         {showRepository && (
@@ -635,6 +447,9 @@ export function PullRequestReviewPanel({
   onBack,
   focusTitleOnOpen = false,
   linkedGroups,
+  selectionGuard,
+  initialChecks,
+  stackContext,
 }: {
   target: PullRequestReviewTarget;
   onBack?: () => void;
@@ -645,6 +460,9 @@ export function PullRequestReviewPanel({
    */
   focusTitleOnOpen?: boolean;
   linkedGroups?: readonly string[];
+  selectionGuard?: RefObject<((next: () => void) => void) | null>;
+  initialChecks?: boolean;
+  stackContext?: React.ReactNode;
 }) {
   const scope = useHostRequestAuthorityScope();
   const identity = JSON.stringify([
@@ -661,6 +479,9 @@ export function PullRequestReviewPanel({
       onBack={onBack}
       focusTitleOnOpen={focusTitleOnOpen}
       linkedGroups={linkedGroups}
+      selectionGuard={selectionGuard}
+      initialChecks={initialChecks}
+      stackContext={stackContext}
       scope={scope}
       identity={identity}
     />
@@ -671,6 +492,9 @@ function ReviewOwner({
   onBack,
   focusTitleOnOpen,
   linkedGroups,
+  selectionGuard,
+  initialChecks,
+  stackContext,
   scope,
   identity,
 }: {
@@ -678,6 +502,9 @@ function ReviewOwner({
   onBack?: () => void;
   focusTitleOnOpen: boolean;
   linkedGroups?: readonly string[];
+  selectionGuard?: RefObject<((next: () => void) => void) | null>;
+  initialChecks?: boolean;
+  stackContext?: React.ReactNode;
   scope: ReturnType<typeof useHostRequestAuthorityScope>;
   identity: string;
 }) {
@@ -694,7 +521,7 @@ function ReviewOwner({
   useEffect(() => {
     if (outcome) outcomeRef.current?.scrollIntoView({ block: 'nearest' });
   }, [outcome]);
-  const [uncertain, setUncertain] = useState(false);
+  const [uncertain, setUncertain] = useState<Intent['action'] | null>(null);
   const [uncertainReadAt, setUncertainReadAt] = useState(0);
   // The handoff's live region is always mounted and usually empty; a message
   // stays ~4s, and the icon that was pressed shows a check for ~2s so the
@@ -719,13 +546,40 @@ function ReviewOwner({
   };
   const titleRef = useRef<HTMLHeadingElement>(null);
   const redesigned = useSurfaceVisibilityFlags().has('pull-request-workspace');
-  const [selectedTab, setReviewTab] = useState<ReviewTab>('review');
+  const [selectedTab, setReviewTab] = useState<ReviewTab>(
+    redesigned && initialChecks ? 'checks' : 'review',
+  );
+  const panel = useRef<HTMLElement>(null);
+  const [visible, setVisible] = useState(true);
+  const scroll = useRef(new Map<ReviewTab, number>());
+  useEffect(() => {
+    if (
+      !redesigned ||
+      !panel.current ||
+      typeof IntersectionObserver === 'undefined'
+    )
+      return;
+    const observer = new IntersectionObserver(([entry]) =>
+      setVisible(!!entry?.isIntersecting),
+    );
+    observer.observe(panel.current);
+    return () => observer.disconnect();
+  }, [redesigned]);
   const tabs = redesigned ? PREVIEW_REVIEW_TABS : LEGACY_REVIEW_TABS;
   const reviewTab = tabs.some((tab) => tab.key === selectedTab)
     ? selectedTab
     : 'review';
   const [method, setMethod] = useState<PullRequestMergeMethod>('merge');
   const { guard, DiscardModal } = useUnsavedGuard(Boolean(body) || pending);
+  useLayoutEffect(() => {
+    if (!selectionGuard) return;
+    selectionGuard.current = (next) => {
+      if (!pending) guard(next);
+    };
+    return () => {
+      selectionGuard.current = null;
+    };
+  }, [selectionGuard, guard, pending]);
   const activeChatKey = activeChat
     ? activeChatsStore.getChatKeyForExecutionSession(activeChat)
     : undefined;
@@ -744,24 +598,103 @@ function ReviewOwner({
   );
   const sentChecks = feedback.byPullRequest.data?.sentChecks;
   const review = useQuery({
-    queryKey: ['pull-request-review', identity],
+    queryKey: ['pull-request-review', identity, redesigned ? 'checks' : 'full'],
     queryFn: ({ signal }) =>
-      getPullRequestReview(scope!.apiBase, target, {
-        signal,
-        requestScope: scope!,
-      }),
-    enabled: !!scope?.isCurrent(),
+      getPullRequestReview(
+        scope!.apiBase,
+        target,
+        { signal, requestScope: scope! },
+        redesigned ? 'checks' : undefined,
+      ),
+    enabled: !!scope?.isCurrent() && (!redesigned || visible),
+    refetchOnWindowFocus: !redesigned || visible,
     retry: false,
-    staleTime: 0,
-    gcTime: 0,
-    refetchOnMount: 'always',
+    staleTime: redesigned ? 15_000 : 0,
+    gcTime: redesigned ? 120_000 : 0,
+    refetchOnMount: redesigned ? true : 'always',
+    refetchIntervalInBackground: false,
+    refetchInterval: (query) => {
+      const value = query.state.data?.data;
+      if (
+        !redesigned ||
+        !visible ||
+        !scope?.isCurrent() ||
+        value?.part !== 'checks' ||
+        !['OPEN', 'OPENED'].includes(value.pullRequest.state.toUpperCase())
+      )
+        return false;
+      return value.checks?.state === 'available' &&
+        value.checks.checks.some((c) => c.state === 'pending')
+        ? 30_000
+        : 90_000;
+    },
   });
-  const data = review.data?.available ? review.data.data : undefined;
+  const summary = review.data?.available ? review.data.data : undefined;
+  const section =
+    reviewTab === 'files'
+      ? 'files'
+      : reviewTab === 'review'
+        ? 'conversation'
+        : undefined;
+  const loadSection = redesigned && summary?.part === 'checks' && !!section;
+  const detail = useQuery({
+    queryKey: [
+      'pull-request-review',
+      identity,
+      section,
+      summary?.headSha,
+      summary?.baseSha,
+    ],
+    queryFn: ({ signal }) =>
+      getPullRequestReview(
+        scope!.apiBase,
+        target,
+        { signal, requestScope: scope! },
+        section,
+      ),
+    enabled: !!scope?.isCurrent() && loadSection && visible,
+    refetchOnWindowFocus: false,
+    staleTime: section === 'files' ? 60_000 : 20_000,
+    gcTime: 120_000,
+    retry: false,
+  });
+  const extra =
+    loadSection && detail.data?.available ? detail.data.data : undefined;
+  const matches =
+    extra &&
+    extra.headSha === summary?.headSha &&
+    extra.baseSha === summary?.baseSha;
+  const data =
+    summary && matches
+      ? {
+          ...summary,
+          diff: extra.diff,
+          reviewComments: extra.reviewComments,
+          discussion: extra.discussion,
+          discussionPartial: extra.discussionPartial,
+          pullRequest: { ...summary.pullRequest, body: extra.pullRequest.body },
+        }
+      : summary;
+  const refresh = () => {
+    void review.refetch();
+    if (loadSection) void detail.refetch();
+  };
+  const selectTab = (tab: ReviewTab) => {
+    if (panel.current) scroll.current.set(reviewTab, panel.current.scrollTop);
+    setReviewTab(tab);
+  };
+  const sectionReady = !loadSection || !!matches;
+  useLayoutEffect(() => {
+    if (redesigned && panel.current && sectionReady)
+      panel.current.scrollTop = scroll.current.get(reviewTab) ?? 0;
+  }, [redesigned, reviewTab, sectionReady]);
   const caps = review.data?.effectiveCapabilities;
   const writable =
     !!scope?.isCurrent() &&
     !!data &&
     !review.isFetching &&
+    sectionReady &&
+    (!loadSection || (!detail.isFetching && !detail.error)) &&
     !review.error &&
     !pending &&
     !uncertain;
@@ -808,14 +741,15 @@ function ReviewOwner({
               reason: result.reason ?? 'This review was not accepted.',
             };
       setOutcome(received);
-      setUncertain(received.status === 'indeterminate');
-      if (received.status === 'indeterminate')
-        setUncertainReadAt(review.dataUpdatedAt);
+      setUncertain(received.status === 'indeterminate' ? intent.action : null);
+      if (received.status === 'indeterminate') setUncertainReadAt(Date.now());
       if (
         ['confirmed', 'merged', 'queued-auto-merge'].includes(received.status)
       ) {
         if (intent.action === 'comment') setBody('');
-        void review.refetch();
+        void queryClient.invalidateQueries({
+          queryKey: ['pull-request-review', identity],
+        });
         void queryClient.invalidateQueries({
           queryKey: ['checkout-pull-requests'],
         });
@@ -825,8 +759,8 @@ function ReviewOwner({
       }
     } catch {
       if (scope.isCurrent()) {
-        setUncertain(true);
-        setUncertainReadAt(review.dataUpdatedAt);
+        setUncertain(intent.action);
+        setUncertainReadAt(Date.now());
         setOutcome({
           status: 'indeterminate',
           reason: `The acknowledgement was lost. Refresh and check the discussion on ${siteName} before submitting again.`,
@@ -874,7 +808,7 @@ function ReviewOwner({
     );
   const addCheckToChat = (check: PullRequestCheck) =>
     addToChat(
-      `Check "${check.name}" ${CHECK_STATE_LABEL[check.state].toLowerCase()} on ${target.owner}/${target.repository} #${target.ref}${check.url ? `: ${check.url}` : ''}`,
+      `Check "${check.name}" ${checkLabel(check).toLowerCase()} on ${target.owner}/${target.repository} #${target.ref}${check.url ? `: ${check.url}` : ''}`,
       checkKey(check),
     );
   // Focus the title once the review is on screen, when asked (see the prop).
@@ -994,6 +928,7 @@ function ReviewOwner({
   );
   return (
     <section
+      ref={panel}
       className={`pull-request-review${redesigned ? ' pull-request-review--preview' : ''}`}
       aria-label="Pull request review"
     >
@@ -1046,7 +981,7 @@ function ReviewOwner({
             aria-label="Refresh"
             title="Refresh"
             disabled={review.isFetching || pending || !scope?.isCurrent()}
-            onClick={() => void review.refetch()}
+            onClick={refresh}
           >
             <RefreshGlyph />
           </IconButton>
@@ -1078,7 +1013,7 @@ function ReviewOwner({
         />
       ) : review.isPending ? (
         <SkeletonBlock label="Reading pull request review" />
-      ) : review.error ? (
+      ) : review.error && (!redesigned || !data) ? (
         <ErrorState
           variant="compact"
           title="Review unavailable"
@@ -1092,12 +1027,31 @@ function ReviewOwner({
         />
       ) : (
         <>
+          {review.error && (
+            <ErrorState
+              variant="compact"
+              title="Refresh failed"
+              description="Showing the last observation."
+              action={<Button onClick={refresh}>Retry</Button>}
+            />
+          )}
           <ReviewHeader
             pullRequest={data.pullRequest}
             headSha={data.headSha}
             observedAt={data.observedAt}
             showRepository={!redesigned}
           />
+          {redesigned && (
+            <div className="pull-request-review__readiness">
+              {stackContext && (
+                <p className="pull-request-review__muted">{stackContext}</p>
+              )}
+              <StatusSummary title={readiness(data)} />
+              {reviewTab !== 'checks' && (
+                <Button onClick={() => selectTab('checks')}>View checks</Button>
+              )}
+            </div>
+          )}
           <PullRequestFeedbackStrip
             strip={feedback}
             reference={`${target.owner}/${target.repository} #${target.ref}`}
@@ -1110,7 +1064,9 @@ function ReviewOwner({
             </div>
           )}
           {redesigned ? (
-            decisions
+            !data.part || reviewTab === 'files' ? (
+              decisions
+            ) : null
           ) : (
             <PullRequestHeadReviewSection strip={feedback} />
           )}
@@ -1129,7 +1085,7 @@ function ReviewOwner({
             activation="automatic"
             onSelect={(key) => {
               const tab = tabs.find((item) => item.key === key);
-              if (tab) setReviewTab(tab.key);
+              if (tab) selectTab(tab.key);
             }}
           />
           <div
@@ -1141,7 +1097,23 @@ function ReviewOwner({
               reviewTab,
             )}
           >
-            {reviewTab === 'guide' ? (
+            {loadSection &&
+            (detail.error || (!detail.isPending && !matches)) ? (
+              <div className="content-stack">
+                <ErrorState
+                  variant="compact"
+                  title={extra ? 'Pull request changed' : 'Section unavailable'}
+                  description={
+                    extra
+                      ? 'Refresh to review the new revision.'
+                      : (detail.data?.reason ?? 'Refresh to try again.')
+                  }
+                />
+                <Button onClick={refresh}>Retry</Button>
+              </div>
+            ) : !sectionReady ? (
+              <SkeletonBlock label="Reading review section" />
+            ) : reviewTab === 'guide' ? (
               <PullRequestGuide target={target} headSha={data.headSha} />
             ) : reviewTab === 'head-review' ? (
               <PullRequestHeadReviewSection
@@ -1163,6 +1135,12 @@ function ReviewOwner({
                       <code>{data.pullRequest.targetBranch}</code>.
                     </p>
                     <PullRequestChecks
+                      key={data.headSha}
+                      source={
+                        redesigned
+                          ? { target, headSha: data.headSha }
+                          : undefined
+                      }
                       checks={data.checks}
                       siteName={siteName}
                       onAddToChat={activeChat ? addCheckToChat : undefined}
@@ -1322,10 +1300,18 @@ function ReviewOwner({
               disabled={
                 review.isFetching ||
                 !!review.error ||
-                review.dataUpdatedAt <= uncertainReadAt
+                review.dataUpdatedAt <= uncertainReadAt ||
+                (uncertain === 'comment' &&
+                  summary?.part === 'checks' &&
+                  (section !== 'conversation' ||
+                    !matches ||
+                    !!detail.error ||
+                    detail.isFetching ||
+                    detail.dataUpdatedAt <= uncertainReadAt ||
+                    data.discussionPartial))
               }
               onClick={() => {
-                setUncertain(false);
+                setUncertain(null);
                 setOutcome(null);
               }}
             >

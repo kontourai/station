@@ -122,6 +122,13 @@ test('real Project review renders evidence and receipts, and an activation ackno
   expect(
     await screen.findByText('Exact canonical standing decision.'),
   ).toBeTruthy();
+  // The capture time reads as a date and time, never as the raw ISO string.
+  expect(screen.queryByText('2026-10-30T09:00:00.000Z')).toBeNull();
+  expect(
+    document
+      .querySelector('time[datetime="2026-10-30T09:00:00.000Z"]')
+      ?.textContent?.trim(),
+  ).toMatch(/2026|Oct/);
   fireEvent.click(
     screen.getByRole('button', { name: 'Close learning source' }),
   );
@@ -133,9 +140,22 @@ test('real Project review renders evidence and receipts, and an activation ackno
   );
   expect(screen.getByText(/receipt-propose/)).toBeTruthy();
   fireEvent.change(screen.getByLabelText('Action'), {
+    target: { value: 'retire' },
+  });
+  expect(
+    screen.getByText(/Earlier Task briefs keep the instructions they received/),
+  ).toBeTruthy();
+  expect(apply).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Action'), {
     target: { value: 'activate' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Submit to owner' }));
+  expect(screen.getByText('demo · project-id')).toBeTruthy();
+  expect(
+    screen.getByText(/Only the Station operator’s future Task briefs/),
+  ).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Activate for Task briefs' }),
+  );
   await waitFor(() =>
     expect(apply).toHaveBeenCalledWith(
       expect.objectContaining({

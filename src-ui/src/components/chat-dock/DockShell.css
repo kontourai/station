@@ -15,3 +15,106 @@
 .chat-dock:has(> .chat-dock__resize-handle--left) {
   padding-right: calc(var(--k-space-1) * 3 / 2);
 }
+.chat-workspace-region-content:not([hidden]) {
+  display: contents;
+}
+
+.app__main > .chat-dock[data-region][data-region-rail] {
+  border-color: var(--k-line);
+  border-inline-width: 1px;
+  background: var(--k-panel);
+}
+
+.chat-workspace-region-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--k-space-1);
+  min-height: 0;
+  overflow-y: auto;
+  width: 100%;
+  height: 100%;
+  padding-block: var(--k-space-2);
+}
+
+.chat-workspace-region-rail > button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--k-radius-sm);
+  color: var(--k-text-muted);
+}
+
+.chat-workspace-region-rail
+  > button:is(:hover, :focus-visible, [data-selected]) {
+  background: var(--k-bg);
+  color: var(--k-text);
+}
+
+.chat-workspace-region-rail > button:last-child {
+  margin-top: auto;
+}
+
+/* The open bottom region shares the workspace with the current route.
+   Collapse and maximize retain their normal meanings and saved dimensions. */
+.app__main[data-workspace-split="vertical"]:has(
+  > #chat-dock[data-region="bottom"]:not(.is-collapsed, .is-maximized)
+):not(:has(> :is([data-region="left"], [data-region="right"]))) {
+  grid-template-columns: var(--fold-split-start) var(--fold-split-gap) minmax(
+      0,
+      1fr
+    );
+  grid-template-rows: auto minmax(0, 1fr);
+  padding-bottom: var(--visual-viewport-bottom-inset, 0px);
+  display: grid;
+  > .app-toolbar {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  > .main-content {
+    grid-area: 2 / 1;
+    --dock-bottom-clearance: 0px;
+  }
+  > #chat-dock {
+    position: relative;
+    bottom: auto;
+    grid-area: 2 / 3;
+    height: 100% !important;
+    min-width: 0;
+    border-top: none;
+  }
+  > #chat-dock .chat-dock__resize-handle {
+    display: none;
+  }
+}
+
+/* A partial dock starts below the Laptop hinge. When a keyboard leaves too
+   little space for chat, release the snap and let the dock follow it. */
+.app__main[data-workspace-split="horizontal"]:has(
+  > #chat-dock[data-region="bottom"]:not(
+      .is-collapsed,
+      .is-maximized,
+      .is-dragging
+    )
+) {
+  /* The desktop grid must include the keyboard clearance in its track.
+     On mobile the fixed sheet already follows the visual viewport. */
+  --region-bottom-track: max(
+    var(--fold-split-end),
+    calc(220px + var(--visual-viewport-bottom-inset, 0px))
+  );
+  > .main-content {
+    max-height: calc(var(--fold-split-start) - var(--app-toolbar-total-height));
+    --dock-bottom-clearance: 0px;
+  }
+  > #chat-dock {
+    height: min(
+      var(--chat-visual-viewport-height),
+      max(
+        220px,
+        calc(var(--fold-split-end) - var(--chat-visual-viewport-bottom))
+      )
+    ) !important;
+  }
+}

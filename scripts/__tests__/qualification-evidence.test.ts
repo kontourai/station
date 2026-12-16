@@ -65,11 +65,14 @@ const run = {
 
 describe('GitHub evidence GET recovery', () => {
   it.each([
+    ['GET', 500, 2, 3, true],
+    ['GET', 500, 99, 3, false],
     ['GET', 502, 2, 3, true],
     ['GET', 503, 1, 2, true],
     ['GET', 504, 2, 3, true],
     ['GET', 502, 99, 3, false],
     ['GET', 403, 1, 1, false],
+    ['POST', 500, 1, 1, false],
     ['POST', 502, 1, 1, false],
     ['PATCH', 503, 1, 1, false],
   ] as const)(
@@ -816,10 +819,11 @@ describe('source qualification evidence', () => {
       [ledgerMarkdown]: `# Deploy ledger\n\n${n} entries\n`,
     });
 
-    it('names exactly the two files the release bot commits', () => {
+    it('names exactly the files the release bot commits', () => {
       expect(DEPLOY_LEDGER_PATHS).toEqual([
         'docs/reference/deploy-ledger.json',
         'docs/reference/deploy-ledger.md',
+        'docs/user/whats-new.md',
       ]);
       expect(ledgerOnlyChange(`M\t${ledgerJson}\nM\t${ledgerMarkdown}\n`)).toBe(
         true,

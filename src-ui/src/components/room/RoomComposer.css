@@ -1,7 +1,8 @@
 /* The one room composer (#4793). The field grows with its text to eight
    lines (five on a phone), then scrolls; the send button is round. */
 .room-composer {
-  --room-line: calc(var(--k-text-md) + var(--k-space-2));
+  --room-font-size: var(--k-text-md);
+  --room-line: calc(var(--room-font-size) + var(--k-space-2));
   --room-send-size: calc(var(--k-space-6) + var(--k-space-1));
   position: relative;
   display: flex;
@@ -73,7 +74,7 @@
   border-radius: var(--k-radius-sm);
   background: transparent;
   color: var(--k-text);
-  font: var(--k-text-md) / var(--room-line) var(--k-font-ui);
+  font: var(--room-font-size) / var(--room-line) var(--k-font-ui);
   resize: none;
 }
 
@@ -188,9 +189,9 @@
   overflow-y: auto;
   padding: var(--k-space-1);
   border: var(--k-border-thin) solid var(--k-line-strong);
-  border-radius: var(--k-radius-overlay);
+  border-radius: var(--st-radius-card);
   background: var(--k-panel-raised);
-  box-shadow: var(--k-elevation-overlay, var(--k-shadow));
+  box-shadow: var(--st-elev-2);
 }
 
 .room-mention-picker .button.room-mention-picker__option {
@@ -244,6 +245,7 @@
 }
 
 .room-composer.room-composer--compact {
+  --room-font-size: max(var(--st-field-floor), var(--k-text-md));
   --room-send-size: 44px;
   padding: var(--k-space-2) var(--k-space-3)
     calc(var(--k-space-3) + env(safe-area-inset-bottom, 0px));

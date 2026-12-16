@@ -1,0 +1,23 @@
+{
+  "revision": "c767d7edc191586397f94475362315d88726b869",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"New changes since my last note: HomeSurface and useHomeViewModel now give Home's work rows a held note (workHeld) when they are shown from an earlier answer. Checked the page's 'Last known:' passage (lines 880-883) against work-status.ts (line 347): rows still prefix their computed status with 'Last known:', unchanged. The page makes no claim about a Home held note. No claim false.","inputs":["docs/design/chat-composer.md","src-ui/src/views/home/HomeSurface.tsx","src-ui/src/views/home/__tests__/HomeSurface.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Edited again in this review for the new ResponsiveDialogSurface rule: a control that is disabled or removed while it holds focus no longer strands focus on body; the panel takes it, and the feature may move it (JobFormModal moves it to the Name field when the name is taken). Checked in ResponsiveDialogSurface.tsx (a MutationObserver on disabled, hidden and inert, skipped when a composer textarea is preserved) and JobFormModal.tsx. My earlier checks of the keyboard and button-cap paragraphs still hold.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"ProjectTasksSection.tsx now draws held Task rows with the shared dated note ('From {time} · Refresh', or 'Offline · from {time}') in place of an ErrorState titled 'Showing last known results'. Checked line 74 (Refresh Tasks reads current Task records): the Refresh Tasks button is still in the section. The page does not quote the old title. No claim false.","inputs":["docs/guides/starter-work.md","src-ui/src/__tests__/ProjectTasksSection.test.tsx","src-ui/src/views/project-page/ProjectTasksSection.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"ResponsiveDialogSurface.tsx gained a focus-keeping observer. The page names the responsive shell only as a retained owner (line 410), which is still so, and says nothing about focus inside dialogs. No claim touched.","inputs":["docs/guides/theming.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Stale only because ResponsiveDialogSurface.tsx changed again. This is a backend pattern page and does not mention the dialog surface. No claim touched.","inputs":["docs/patterns/backend.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Re-checked lines 227 and 279 (ResponsiveDialogSurface may use inline style for measured geometry; its consumers own overlay styles) against the new ResponsiveDialogSurface.tsx: the added code is a focus observer and does not change geometry or styling. No claim false.","inputs":["docs/patterns/frontend.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"useHomeViewModel.ts now computes a held note for Home's work rows. Re-checked lines 289-298 (retained conversation rows say 'Last known:' before their status; the transcript indicator says 'Last known'): work-status.ts and BackgroundTaskActivity.tsx still produce those words. The page does not describe a Home held note. No claim false.","inputs":["docs/user/concepts.md","src-ui/src/views/home/useHomeViewModel.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Edited again in this review: after the pull-down refresh paragraph (about line 950) it now says that when a refresh fails the rows stay under a note with their age and Refresh (From 4:52 PM · Refresh), and offline the note reads Offline · from 4:52 PM. Checked against HeldReadNote in ReadFailure.tsx and its use in the chat list, Home's Recent work and the Project Tasks list. Also checked the JobFormModal change (a taken name moves focus to Name) and the Home New project card returning focus: the page states neither, so nothing else changed.","inputs":["docs/user/getting-started.md","src-ui/src/components/home/HomeActionSection.tsx","src-ui/src/components/scheduler/JobFormModal.tsx","src-ui/src/views/home/HomeSurface.tsx","src-ui/src/views/home/useHomeViewModel.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Re-checked line 38 (ResponsiveDialogSurface supplies behavior and geometry; consumers own overlay, background and foreground styles) against the new focus-keeping observer in ResponsiveDialogSurface.tsx: it is behavior, and the styling contract is unchanged. The file was not edited, and stays at its byte budget.","inputs":["src-ui/AGENTS.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]}
+  ]
+}

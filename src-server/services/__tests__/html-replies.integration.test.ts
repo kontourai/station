@@ -18,7 +18,9 @@ import { AcpAdapter } from '../../providers/adapters/acp-adapter.js';
 import { CodexAdapter } from '../../providers/adapters/codex-adapter.js';
 import { createHtmlReplyRoutes } from '../../routes/orchestration/html-replies.js';
 import { createSelectedStationControlMcpServer } from '../../tools/station-control-mcp-server.js';
+import { createLogger } from '../../utils/logger.js';
 import type { ACPProcess } from '../acp/acp-process.js';
+import { FeaturePreviewRegistry } from '../feature-previews/feature-preview-registry.js';
 import { EventBus } from '../orchestration/event-bus.js';
 import { EventStore } from '../orchestration/event-store.js';
 import { OrchestrationService } from '../orchestration/orchestration-service.js';
@@ -28,6 +30,15 @@ test('MCP html_render publishes into the EventStore, reopens with its transcript
   const root = makeTempDir('html-mcp-persistence-');
   const file = join(root, 'events.sqlite');
   let store = new EventStore(file);
+  const previews = new FeaturePreviewRegistry(
+    root,
+    createLogger({ name: 'html-mcp-test' }),
+  );
+  const choicesPreview = previews.bind({
+    id: 'html-reply-choices',
+    label: 'Visual reply actions',
+    description: 'Show visual reply choices.',
+  });
   store.upsertSession({
     provider: 'codex',
     threadId: 'publisher',
@@ -40,6 +51,7 @@ test('MCP html_render publishes into the EventStore, reopens with its transcript
     '/api/html-replies',
     createHtmlReplyRoutes({
       pages: store.htmlReplyPages(),
+      choicesPreview,
       isInternalRequest: () => true,
       resolveCaller: () => ({ sessionId: 'publisher', assurance: 'bound' }),
       sessionContext: () => ({ cwd: root, conversationId: 'publisher' }),
@@ -63,18 +75,53 @@ test('MCP html_render publishes into the EventStore, reopens with its transcript
   try {
     await server.connect(serverTransport);
     await client.connect(clientTransport);
-    expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(
-      expect.arrayContaining(['html_render', 'html_preview']),
+    expect((await client.listTools()).tools).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'html_preview',
+          title: 'Preview a static PNG',
+          description: expect.stringMatching(/static PNG.*html_render/),
+        }),
+        expect.objectContaining({
+          name: 'html_render',
+          title: 'Publish an interactive HTML page',
+          description: expect.stringMatching(
+            /interactive HTML page.*confirms storage/,
+          ),
+        }),
+      ]),
     );
+    const choices = [
+      { id: 'side', label: 'Side panel', summary: 'Uses the right side' },
+    ];
+    const args = { html: '<h1>MCP retained page</h1>', height: 400, choices };
+    const off = await client.callTool({ name: 'html_render', arguments: args });
+    expect(off.isError).toBe(true);
+    const refusal = off.content.find((part) => part.type === 'text');
+    if (refusal?.type !== 'text') throw new Error('No preview refusal');
+    expect(JSON.parse(refusal.text)).toMatchObject({
+      success: false,
+      code: 'feature_preview_disabled',
+      previewId: 'html-reply-choices',
+      settingsPath:
+        '/settings?view=feature-previews&highlight=feature-previews',
+    });
+    await previews.setEnabled('html-reply-choices', true);
+    const invalid = await app.request('/api/html-replies/render', {
+      method: 'POST',
+      body: JSON.stringify({ ...args, choices: [...choices, ...choices] }),
+    });
+    expect(invalid.status).toBe(400);
     const result = await client.callTool({
       name: 'html_render',
-      arguments: { html: '<h1>MCP retained page</h1>', height: 400 },
+      arguments: args,
     });
     expect(result.isError).not.toBe(true);
     const content = result.content.find((part) => part.type === 'text');
     if (content?.type !== 'text') throw new Error('No reference was returned');
     const { htmlReply: reference } = JSON.parse(content.text);
     expect(content.text).not.toContain('<h1>');
+    expect(content.text).not.toContain('Side panel');
     store.appendEvent({
       eventId: 'turn-start',
       provider: 'codex',
@@ -99,9 +146,10 @@ test('MCP html_render publishes into the EventStore, reopens with its transcript
     });
     store.close();
     store = new EventStore(file);
-    expect(store.htmlReplyPages().read(reference)?.html).toBe(
-      '<h1>MCP retained page</h1>',
-    );
+    expect(store.htmlReplyPages().read(reference)).toMatchObject({
+      html: '<h1>MCP retained page</h1>',
+      choices,
+    });
     const messages = projectRuntimeEventsToMessages(
       store
         .listEventWindowByTurn('publisher', { turnLimit: 1 })
@@ -265,6 +313,18 @@ test.each(['acp', 'codex'] as const)(
         ).toEqual({ n: 0 });
         expect(received).toEqual([]);
         db.exec('DROP TRIGGER reject_html_event');
+        const codexCall = {
+          threadId: 'native-visual',
+          turnId,
+          item: {
+            id: 'codex-render',
+            type: 'mcpToolCall',
+            server: 'station-control',
+            tool: 'html_render',
+          },
+        };
+        if (provider === 'codex')
+          await emit(child, { method: 'item/started', params: codexCall });
         const rendered = await publish();
         expect(rendered.status).toBe(200);
         const htmlReply = htmlReplyReference(await rendered.json());
@@ -284,6 +344,35 @@ test.each(['acp', 'codex'] as const)(
           }),
         ]);
         if (provider === 'codex') {
+          await emit(child, {
+            method: 'item/completed',
+            params: {
+              ...codexCall,
+              item: {
+                ...codexCall.item,
+                status: 'completed',
+                result: {
+                  content: [
+                    {
+                      type: 'text',
+                      text: JSON.stringify({ success: true, htmlReply }),
+                    },
+                  ],
+                },
+              },
+            },
+          });
+          await vi.waitFor(() =>
+            expect(received).toEqual([
+              expect.objectContaining({ eventId: htmlReply.pageId }),
+              expect.objectContaining({
+                toolCallId: 'codex-render',
+                toolName: 'station-control/html_render',
+                turnId,
+                output: { success: true },
+              }),
+            ]),
+          );
           store.appendEvent({
             eventId: 'wrapped-result',
             provider,

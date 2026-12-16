@@ -1,0 +1,7 @@
+{
+  "revision": "9c9dea732cb13813b9ad16d412ff49d2059a9f81",
+
+  "notes": [
+    {"path":"scripts/fixtures/orchestration-transfer/README.md","note":"Checked calibration against the transfer CLI. The pre-push invocation uses a dedicated exit status for the gate's own refusal. The tool measures two baselines and one candidate with the same fixed event burst and exact policy attribution.","inputs":["scripts/fixtures/orchestration-transfer/README.md","scripts/orchestration-transfer-gate.mjs"]}
+  ]
+}

@@ -1,4 +1,6 @@
 import {
+  BUILTIN_CHAT_APP_IDS,
+  CHAT_APP_IDS,
   type ChatAppCapabilityChip,
   type ChatChannelBinding,
   type ChatDeliveryLogEntry,
@@ -73,11 +75,89 @@ const chip: ChatAppCapabilityChip = {
 };
 
 describe('chat app boundary contracts', () => {
-  test('admits only Discord and Slack app ids', () => {
-    expect(parseChatAppId('discord')).toBe('discord');
-    expect(parseChatAppId('slack')).toBe('slack');
-    expect(parseChatAppId('teams')).toBeNull();
-    expect(parseChatAppId(null)).toBeNull();
+  test('keeps the legacy built-in enumeration', () => {
+    expect(BUILTIN_CHAT_APP_IDS).toEqual(['discord', 'slack']);
+    expect(CHAT_APP_IDS).toBe(BUILTIN_CHAT_APP_IDS);
+  });
+
+  test.each(['discord', 'slack', 'matrix', 'acme.ops:matrix'])(
+    'parses canonical adapter id %s',
+    (app) => {
+      expect(parseChatAppId(app)).toBe(app);
+    },
+  );
+
+  test.each([
+    null,
+    'Station',
+    'station',
+    ' matrix',
+    'acme:Matrix',
+    'acme::matrix',
+    'acme/ops',
+    'acme:..',
+    'a'.repeat(65),
+  ])('rejects malformed or reserved adapter id %s', (app) => {
+    expect(parseChatAppId(app)).toBeNull();
+  });
+
+  test('custom records preserve opaque provider ids without relaxing built-in identifiers', () => {
+    const app = 'acme.ops:matrix';
+    const externalUserId = '@person:example.test';
+    const identity = { ...link, app, externalUserId };
+    const channel = {
+      ...binding,
+      app,
+      externalWorkspaceId: 'example.test',
+      externalChannelId: '!room:example.test',
+    };
+    const receipt = {
+      ...delivery,
+      app,
+      externalWorkspaceId: channel.externalWorkspaceId,
+      externalChannelId: channel.externalChannelId,
+      outcome: { state: 'delivered', externalMessageId: '$message' },
+    };
+    expect(parseChatIdentityLink(identity)).toEqual(identity);
+    expect(parseChatChannelBinding(channel)).toEqual(channel);
+    expect(parseChatDeliveryLogEntry(receipt)).toEqual(receipt);
+    expect(parseChatIdentityLink({ ...identity, app: 'discord' })).toBeNull();
+    expect(parseChatChannelBinding({ ...channel, app: 'slack' })).toBeNull();
+    expect(
+      parseChatDeliveryLogEntry({ ...receipt, app: 'acme/MATRIX' }),
+    ).toBeNull();
+  });
+
+  test('only an outbound Task revision in a specific adapter thread can be unconfirmed', () => {
+    const receipt = {
+      ...delivery,
+      app: 'review-status:buzz',
+      direction: 'outbound',
+      action: 'notify',
+      principalId: 'operator',
+      projectId: 'project',
+      taskId: 'task',
+      taskRevision: 7,
+      externalThreadId: 'root',
+      externalUserId: 'viewer',
+      outcome: { state: 'unconfirmed' },
+    };
+    expect(parseChatDeliveryLogEntry(receipt)).toEqual(receipt);
+    for (const invalid of [
+      { taskRevision: 0 },
+      { taskRevision: 1.5 },
+      { taskRevision: undefined },
+      { direction: 'inbound' },
+      { externalThreadId: undefined },
+      { externalUserId: undefined },
+      { projectId: undefined },
+      { principalId: undefined },
+      { taskId: undefined },
+      { action: 'approve' },
+      { app: 'discord' },
+      { outcome: { state: 'unconfirmed', externalMessageId: 'enqueue' } },
+    ])
+      expect(parseChatDeliveryLogEntry({ ...receipt, ...invalid })).toBeNull();
   });
 
   test.each(['notify', 'start', 'continue', 'approve'])(

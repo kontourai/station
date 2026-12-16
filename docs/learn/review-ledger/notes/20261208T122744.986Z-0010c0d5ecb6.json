@@ -1,0 +1,49 @@
+{
+  "revision": "8076f091472fcb01cd204e641b79580f812e5012",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Checked the documentation-truth route and its reachability fixture. The route still uses the documented command and scoped review rules, with the fixture now reading a linked subsystem map.","inputs":[".veritas/README.md","docs/guides/documentation.md","scripts/__tests__/docs-index-reachability.test.ts"]},
+
+    {"path":"docs/README.md","note":"Checked the architecture entry point in the documentation map. Its existing module-map link leads to the subsystem index and the maintenance guide explains how to register a map.","inputs":["docs/README.md","docs/guides/documentation.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the audit’s cited architecture and documentation routes. The detailed interfaces are reachable from the same canonical map and the maintenance guide still routes findings to their owners.","inputs":["docs/architecture/abstraction-review.md","docs/guides/documentation.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared all 112 module sections with the previous canonical map after normalizing moved links. The split preserves the section text, distributes the prior module table rows, retains the directory inventory, and forwards existing section links.","inputs":["docs/architecture/module-map.md"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Checked the package-script diff against the install design. Both new commands run Node checks with installed dependencies and leave the managed installation and hook routes intact.","inputs":["docs/design/pnpm-workspace-installation.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Checked that ownership still accepts a directory named in the index or subsystem maps or by its own README. Exercised all four ratchet categories and a lowering-only update in a disposable Git fixture.","inputs":["docs/guides/code-hygiene.md","package.json#/scripts","scripts/lib/hygiene/checks.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the affected documentation and test guidance. The reachability fixture still checks the actual generator against tracked Markdown, and the package additions expose the new standalone checks.","inputs":["docs/guides/code-quality.md","docs/guides/documentation.md","package.json#/scripts","scripts/__tests__/docs-index-reachability.test.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the new package scripts against dependency security guidance. They use existing locked TypeScript and ACP dependencies and preserve the dependency installation and verification commands.","inputs":["docs/guides/dependency-security.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the documentation verification routes and fixture changes. The development commands still use npm and the existing documentation gates, and the fixtures now exercise the indexed module sources.","inputs":["docs/guides/development.md","docs/guides/documentation.md","package.json#/scripts","scripts/__tests__/docs-index-reachability.test.ts"]},
+
+    {"path":"docs/guides/documentation-review-ledger.md","note":"Checked the documentation impact reader. It still traces recorded reverse dependencies and now maps changed subsystem files to shipped topics through the same loader as the MCP generator.","inputs":["docs/guides/documentation-review-ledger.md","scripts/documentation-impact.mjs"]},
+
+    {"path":"docs/guides/documentation.md","note":"Checked subsystem registration, heading ownership, and affected-doc routing against the shared loader, Learning Atlas catalog, and Station Docs generator. The generated bundle check validated 140 topics.","inputs":["docs/guides/documentation.md","scripts/documentation-impact.mjs"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the maintenance-guide link and integration documentation route. The module split changes contributor navigation and leaves the published integration contracts and examples authoritative.","inputs":["docs/guides/integrating-station.md","docs/guides/documentation.md"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked that the portable release path inventory now includes the subsystem maps and their shared loader. The runtime-authority and release-ring inputs described in this guide remain in that inventory.","inputs":["docs/guides/release-rings.md","scripts/pr-delivery-paths.json"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked the portable-delivery scope against the trusted planner’s path inventory. Subsystem map and loader edits now trigger portable verification alongside the existing Station Docs inputs.","inputs":["docs/guides/releasing.md","scripts/pr-delivery-paths.json"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"Checked the package additions against the documented graph commands. The two new checks use existing source and tooling dependencies, with the graph command interface preserved.","inputs":["docs/guides/repository-knowledge-graph.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked that both new guardrail tests use focused verification and the subprocess-based ratchet test is classified in the resource manifest. The docs-index fixtures still exercise the real link and generator paths.","inputs":["docs/guides/testing.md","docs/guides/documentation.md","package.json#/scripts","scripts/__tests__/docs-index-reachability.test.ts","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Checked the script changes against the copy and styling gates listed here. The new architecture and protocol checks have their own commands, and the documented copy-gate routes and baselines still apply.","inputs":["docs/guides/ui-copy.md","package.json#/scripts"]},
+
+    {"path":"docs/learn/README.md","note":"Checked the Atlas catalog, builder, browser fixture, and impact reader. Each module now uses its subsystem source snapshot, and the voice reading link points to the section in its new owner.","inputs":["docs/learn/README.md","docs/learn/atlas.json","scripts/__tests__/learning-atlas.browser.test.ts","scripts/build-learning-guide.mjs","scripts/documentation-impact.mjs","scripts/lib/documentation-model.mjs"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked that the same manual topics and architecture topic IDs compile from the shared loader. The generated bundle validated 140 topics and the topic fixture now expects the owning subsystem source path.","inputs":["docs/reference/station-docs.md","docs/learn/atlas.json","scripts/generate-station-docs.mjs","scripts/lib/documentation-model.mjs","src-server/tools/__tests__/station-docs-mcp-server.test.ts","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Checked the package-script diff against the named verification lane chains. The new standalone checks leave the receipt producers and named verification commands as described.","inputs":["docs/reference/verification-receipts.md","package.json#/scripts"]},
+
+    {"path":"examples/repository-knowledge-graph/README.md","note":"Checked the catalog’s moved voice-section destination against the subsystem map. The graph example still consumes the same learning navigation and tracked source inventory.","inputs":["examples/repository-knowledge-graph/README.md","docs/learn/atlas.json"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the subprocess test classification. The architecture ratchet fixture starts Git and a Node CLI in a disposable repository and is registered with the process-heavy test group.","inputs":["scripts/AGENTS.md","scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

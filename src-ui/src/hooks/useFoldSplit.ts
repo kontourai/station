@@ -93,12 +93,25 @@ function observeFoldSplit(
     if (frame === undefined) frame = window.requestAnimationFrame(measure);
   };
 
-  measure();
-  const unsubscribe = subscribeFoldGeometry(schedule);
-  window.addEventListener('resize', schedule);
-  const observer =
-    typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
-  observer?.observe(element);
+  let observer: ResizeObserver | undefined;
+  const sync = () => {
+    if (frame !== undefined) window.cancelAnimationFrame(frame);
+    frame = undefined;
+    if (getFoldGeometry()?.posture === 'folded') {
+      window.addEventListener('resize', schedule);
+      if (typeof ResizeObserver !== 'undefined') {
+        observer ??= new ResizeObserver(schedule);
+        observer.observe(element);
+      }
+      measure();
+    } else {
+      window.removeEventListener('resize', schedule);
+      observer?.disconnect();
+      write(null);
+    }
+  };
+  sync();
+  const unsubscribe = subscribeFoldGeometry(sync);
   return () => {
     unsubscribe();
     window.removeEventListener('resize', schedule);

@@ -1,0 +1,400 @@
+{
+  "source": {
+    "engine": "Codex app-server",
+    "version": "0.174.0",
+    "generator": "codex app-server generate-json-schema --experimental",
+    "sha256": "8280dc2b906d1891a84f8b2f697a71562996e467f5147fed86ec7f810115a0ad"
+  },
+  "messages": {
+    "ClientRequest": {
+      "initialize": {
+        "properties": {
+          "capabilities": null,
+          "clientInfo": "ClientInfo"
+        },
+        "required": ["clientInfo"]
+      },
+      "model/list": {
+        "properties": {
+          "cursor": ["string", "null"],
+          "includeHidden": ["boolean", "null"],
+          "limit": ["integer", "null"],
+          "modelProvider": ["string", "null"]
+        },
+        "required": []
+      },
+      "thread/goal/clear": {
+        "properties": {
+          "origin": null,
+          "threadId": "string"
+        },
+        "required": ["threadId"]
+      },
+      "thread/goal/get": {
+        "properties": {
+          "threadId": "string"
+        },
+        "required": ["threadId"]
+      },
+      "thread/goal/set": {
+        "properties": {
+          "objective": ["string", "null"],
+          "origin": null,
+          "status": null,
+          "threadId": "string",
+          "tokenBudget": ["integer", "null"]
+        },
+        "required": ["threadId"]
+      },
+      "thread/resume": {
+        "properties": {
+          "approvalPolicy": null,
+          "approvalsReviewer": null,
+          "baseInstructions": ["string", "null"],
+          "config": ["object", "null"],
+          "cwd": ["string", "null"],
+          "developerInstructions": ["string", "null"],
+          "excludeTurns": "boolean",
+          "history": ["array", "null"],
+          "initialTurnsPage": null,
+          "model": ["string", "null"],
+          "modelProvider": ["string", "null"],
+          "path": ["string", "null"],
+          "permissions": ["string", "null"],
+          "personality": null,
+          "runtimeWorkspaceRoots": ["array", "null"],
+          "sandbox": null,
+          "serviceTier": ["string", "null"],
+          "threadId": "string"
+        },
+        "required": ["threadId"]
+      },
+      "thread/start": {
+        "properties": {
+          "allowProviderModelFallback": "boolean",
+          "approvalPolicy": null,
+          "approvalsReviewer": null,
+          "baseInstructions": ["string", "null"],
+          "config": ["object", "null"],
+          "cwd": ["string", "null"],
+          "daybreakEnabled": ["boolean", "null"],
+          "daybreakProgramPropagationEnrolled": ["boolean", "null"],
+          "developerInstructions": ["string", "null"],
+          "dynamicTools": ["array", "null"],
+          "environments": ["array", "null"],
+          "ephemeral": ["boolean", "null"],
+          "experimentalRawEvents": "boolean",
+          "historyMode": null,
+          "mockExperimentalField": ["string", "null"],
+          "model": ["string", "null"],
+          "modelProvider": ["string", "null"],
+          "multiAgentMode": null,
+          "permissions": ["string", "null"],
+          "personality": null,
+          "projectId": ["string", "null"],
+          "runtimeWorkspaceRoots": ["array", "null"],
+          "sandbox": null,
+          "selectedCapabilityRoots": ["array", "null"],
+          "serviceName": ["string", "null"],
+          "serviceTier": ["string", "null"],
+          "sessionStartSource": null,
+          "threadSource": null
+        },
+        "required": []
+      },
+      "turn/interrupt": {
+        "properties": {
+          "threadId": "string",
+          "turnId": "string"
+        },
+        "required": ["threadId", "turnId"]
+      },
+      "turn/start": {
+        "properties": {
+          "additionalContext": ["object", "null"],
+          "approvalPolicy": null,
+          "approvalsReviewer": null,
+          "clientUserMessageId": ["string", "null"],
+          "collaborationMode": null,
+          "cwd": ["string", "null"],
+          "cyberAccessProgram": null,
+          "disabledPluginIds": ["array", "null"],
+          "effort": null,
+          "environments": ["array", "null"],
+          "input": "array",
+          "model": ["string", "null"],
+          "multiAgentMode": null,
+          "outputSchema": null,
+          "parentTurnId": ["string", "null"],
+          "permissions": ["string", "null"],
+          "personality": null,
+          "responsesapiClientMetadata": ["object", "null"],
+          "responsesapiClientMetadataPatch": ["object", "null"],
+          "rootTurnId": ["string", "null"],
+          "runtimeWorkspaceRoots": ["array", "null"],
+          "sandboxPolicy": null,
+          "serviceTier": ["string", "null"],
+          "serviceTierForTurn": ["string", "null"],
+          "summary": null,
+          "threadId": "string",
+          "toolOutput": null,
+          "turnTrigger": ["string", "null"]
+        },
+        "required": ["input", "threadId"]
+      },
+      "turn/steer": {
+        "properties": {
+          "additionalContext": ["object", "null"],
+          "clientUserMessageId": ["string", "null"],
+          "expectedTurnId": "string",
+          "input": "array",
+          "responsesapiClientMetadata": ["object", "null"],
+          "responsesapiClientMetadataPatch": ["object", "null"],
+          "threadId": "string"
+        },
+        "required": ["expectedTurnId", "input", "threadId"]
+      }
+    },
+    "ServerNotification": {
+      "account/rateLimits/updated": {
+        "properties": {
+          "rateLimits": "RateLimitSnapshot"
+        },
+        "required": ["rateLimits"]
+      },
+      "configWarning": {
+        "properties": {
+          "details": ["string", "null"],
+          "path": ["string", "null"],
+          "range": null,
+          "summary": "string"
+        },
+        "required": ["summary"]
+      },
+      "error": {
+        "properties": {
+          "error": "TurnError",
+          "threadId": "string",
+          "turnId": "string",
+          "willRetry": "boolean"
+        },
+        "required": ["error", "threadId", "turnId", "willRetry"]
+      },
+      "item/agentMessage/delta": {
+        "properties": {
+          "delta": "string",
+          "itemId": "string",
+          "threadId": "string",
+          "turnId": "string"
+        },
+        "required": ["delta", "itemId", "threadId", "turnId"]
+      },
+      "item/commandExecution/outputDelta": {
+        "properties": {
+          "delta": "string",
+          "itemId": "string",
+          "threadId": "string",
+          "turnId": "string"
+        },
+        "required": ["delta", "itemId", "threadId", "turnId"]
+      },
+      "item/completed": {
+        "properties": {
+          "completedAtMs": "integer",
+          "contentTokenCount": ["integer", "null"],
+          "item": "ThreadItem",
+          "threadId": "string",
+          "turnId": "string"
+        },
+        "required": ["completedAtMs", "item", "threadId", "turnId"]
+      },
+      "item/fileChange/outputDelta": {
+        "properties": {
+          "delta": "string",
+          "itemId": "string",
+          "threadId": "string",
+          "turnId": "string"
+        },
+        "required": ["delta", "itemId", "threadId", "turnId"]
+      },
+      "item/mcpToolCall/progress": {
+        "properties": {
+          "itemId": "string",
+          "message": "string",
+          "threadId": "string",
+          "turnId": "string"
+        },
+        "required": ["itemId", "message", "threadId", "turnId"]
+      },
+      "item/reasoning/textDelta": {
+        "properties": {
+          "contentIndex": "integer",
+          "delta": "string",
+          "itemId": "string",
+          "threadId": "string",
+          "turnId": "string"
+        },
+        "required": ["contentIndex", "delta", "itemId", "threadId", "turnId"]
+      },
+      "item/started": {
+        "properties": {
+          "item": "ThreadItem",
+          "startedAtMs": "integer",
+          "threadId": "string",
+          "turnId": "string"
+        },
+        "required": ["item", "startedAtMs", "threadId", "turnId"]
+      },
+      "mcpServer/startupStatus/updated": {
+        "properties": {
+          "durationMs": ["integer", "null"],
+          "environmentId": ["string", "null"],
+          "error": ["string", "null"],
+          "failureReason": null,
+          "name": "string",
+          "status": "McpServerStartupState",
+          "threadId": ["string", "null"]
+        },
+        "required": ["name", "status"]
+      },
+      "model/rerouted": {
+        "properties": {
+          "fromModel": "string",
+          "reason": "ModelRerouteReason",
+          "threadId": "string",
+          "toModel": "string",
+          "turnId": "string"
+        },
+        "required": ["fromModel", "reason", "threadId", "toModel", "turnId"]
+      },
+      "serverRequest/resolved": {
+        "properties": {
+          "requestId": "RequestId",
+          "threadId": "string"
+        },
+        "required": ["requestId", "threadId"]
+      },
+      "thread/settings/updated": {
+        "properties": {
+          "threadId": "string",
+          "threadSettings": "ThreadSettings"
+        },
+        "required": ["threadId", "threadSettings"]
+      },
+      "thread/started": {
+        "properties": {
+          "thread": "Thread"
+        },
+        "required": ["thread"]
+      },
+      "thread/status/changed": {
+        "properties": {
+          "status": "ThreadStatus",
+          "threadId": "string"
+        },
+        "required": ["status", "threadId"]
+      },
+      "thread/tokenUsage/updated": {
+        "properties": {
+          "threadId": "string",
+          "tokenUsage": "ThreadTokenUsage",
+          "turnId": "string"
+        },
+        "required": ["threadId", "tokenUsage", "turnId"]
+      },
+      "turn/completed": {
+        "properties": {
+          "threadId": "string",
+          "turn": "Turn"
+        },
+        "required": ["threadId", "turn"]
+      }
+    },
+    "ServerRequest": {
+      "item/commandExecution/requestApproval": {
+        "properties": {
+          "additionalPermissions": null,
+          "approvalId": ["string", "null"],
+          "availableDecisions": ["array", "null"],
+          "command": ["string", "null"],
+          "commandActions": ["array", "null"],
+          "cwd": null,
+          "environmentId": ["string", "null"],
+          "itemId": "string",
+          "kind": null,
+          "networkApprovalContext": null,
+          "proposedExecpolicyAmendment": ["array", "null"],
+          "proposedNetworkPolicyAmendments": ["array", "null"],
+          "reason": ["string", "null"],
+          "startedAtMs": "integer",
+          "threadId": "string",
+          "turnId": "string"
+        },
+        "required": ["itemId", "startedAtMs", "threadId", "turnId"]
+      },
+      "item/fileChange/requestApproval": {
+        "properties": {
+          "grantRoot": ["string", "null"],
+          "itemId": "string",
+          "reason": ["string", "null"],
+          "startedAtMs": "integer",
+          "threadId": "string",
+          "turnId": "string"
+        },
+        "required": ["itemId", "startedAtMs", "threadId", "turnId"]
+      },
+      "item/permissions/requestApproval": {
+        "properties": {
+          "cwd": "LegacyAppPathString",
+          "environmentId": ["string", "null"],
+          "itemId": "string",
+          "permissions": "RequestPermissionProfile",
+          "reason": ["string", "null"],
+          "startedAtMs": "integer",
+          "threadId": "string",
+          "turnId": "string"
+        },
+        "required": [
+          "cwd",
+          "itemId",
+          "permissions",
+          "startedAtMs",
+          "threadId",
+          "turnId"
+        ]
+      },
+      "item/tool/call": {
+        "properties": {
+          "arguments": true,
+          "callId": "string",
+          "namespace": ["string", "null"],
+          "supportedResultFormat": null,
+          "threadId": "string",
+          "tool": "string",
+          "turnId": "string"
+        },
+        "required": ["arguments", "callId", "threadId", "tool", "turnId"]
+      },
+      "item/tool/requestUserInput": {
+        "properties": {
+          "autoResolutionMs": ["integer", "null"],
+          "isBlocking": "boolean",
+          "itemId": "string",
+          "questions": "array",
+          "threadId": "string",
+          "turnId": "string"
+        },
+        "required": ["isBlocking", "itemId", "questions", "threadId", "turnId"]
+      },
+      "mcpServer/elicitation/request": {
+        "properties": {
+          "environmentId": ["string", "null"],
+          "serverName": "string",
+          "threadId": "string",
+          "turnId": ["string", "null"]
+        },
+        "required": ["serverName", "threadId"]
+      }
+    }
+  }
+}

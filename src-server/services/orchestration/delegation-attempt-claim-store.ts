@@ -6,7 +6,11 @@ import {
 } from 'node:crypto';
 import { join } from 'node:path';
 import type { AgentDelegationContext } from '@kontourai/station-contracts/agent';
-import type { ExecutionPreparationReceipt } from '@kontourai/station-contracts/execution-preparation';
+import {
+  type ExecutionPreparationReceipt,
+  type VerifiedWorkspaceRevision,
+  verifiedWorkspaceRevisionFromReceipt,
+} from '@kontourai/station-contracts/execution-preparation';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import {
   publishJsonFileWithOwnedLock,
@@ -823,7 +827,7 @@ export class FileDelegationAttemptClaimStore
 
 /**
  * The bounded closed lookup projection: never a raw provider output,
- * transcript, error, prompt, path, digest, owner verifier, or client-turn
+ * transcript, error, prompt, path, request digest, owner verifier, or client-turn
  * identity — only the claim state, the reserved receiver task reference
  * (every known claim, for honest inspection and reconciliation against
  * session/turn evidence), and, when evidenced, the real initial turn id.
@@ -842,6 +846,8 @@ export interface DelegationAttemptProjection {
   readonly taskId?: string;
   /** Present only when `state === 'accepted'`: the real initial turn id. */
   readonly turnId?: string;
+  /** A prepared accepted attempt's receiver-verified Git revision. */
+  readonly workspaceRevision?: VerifiedWorkspaceRevision;
   /** Present only when `state === 'refused'` and the refusal had a closed code. */
   readonly refusalCode?: string;
 }
@@ -861,15 +867,22 @@ export function projectDelegationAttemptClaim(
       // authorization. The reserved task reference is preserved so the
       // unknown outcome stays reconcilable.
       return { attemptId, state: 'preparing', taskId: record.taskId };
-    case 'accepted':
+    case 'accepted': {
       // The one real execution, resolved to exactly this task AND this
       // initial turn: a lost acknowledgement settles here without re-POST.
+      const revision = verifiedWorkspaceRevisionFromReceipt(
+        record.admitted?.preparation,
+      );
       return {
         attemptId,
         state: 'accepted',
         taskId: record.taskId,
         turnId: record.initialTurnId,
+        ...(revision && revision.resourceId === record.admitted?.resourceId
+          ? { workspaceRevision: revision }
+          : {}),
       };
+    }
     case 'refused':
       return {
         attemptId,

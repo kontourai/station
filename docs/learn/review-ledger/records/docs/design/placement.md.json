@@ -214,7 +214,11 @@
 
     "src-ui/src/workspace-panes/agents/reportedChildWork.ts",
 
-    "src-ui/src/workspace-panes/agents/useOpenChildWork.ts"
+    "src-ui/src/workspace-panes/agents/useOpenChildWork.ts",
+
+    "src-ui/src/__tests__/dialog-history.browser.test.tsx",
+
+    "src-ui/src/components/chat/transcriptChildProjection.ts"
   ],
 
   "checks": [

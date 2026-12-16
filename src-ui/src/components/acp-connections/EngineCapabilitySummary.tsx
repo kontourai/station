@@ -1,6 +1,7 @@
 import {
   type BuiltInToolCategory,
   type EngineCapabilityMatrix,
+  toolPolicyDeliveryExplanation,
   UNKNOWN_ENGINE_DURABILITY,
 } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { ProviderDurabilityProfile } from '@kontourai/station-contracts/provider';
@@ -170,7 +171,9 @@ export function deriveGatingSummary(matrix: EngineCapabilityMatrix): string {
       return policy.coverageLimit ? `${base} ${policy.coverageLimit}` : base;
     }
     case 'unsupported':
-      return "Station does not gate this engine's tool calls.";
+      return policy.boundToolPreview
+        ? toolPolicyDeliveryExplanation(policy)
+        : "Station does not gate this engine's tool calls.";
   }
 }
 
@@ -196,9 +199,11 @@ const FIDELITY_LABELS = {
 export function EngineRecoveryDetails({
   matrix,
   label = 'Recovery and delivery',
+  children,
 }: {
   matrix: EngineCapabilityMatrix;
   label?: string;
+  children?: import('react').ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const bodyId = useId();
@@ -214,7 +219,7 @@ export function EngineRecoveryDetails({
         {label}
       </DisclosureToggle>
       {open && (
-        <span className="engine-capability-summary__body" id={bodyId}>
+        <div className="engine-capability-summary__body" id={bodyId}>
           <span className="engine-capability-summary__tools">
             <strong>Compaction owner</strong>
             {' — '}
@@ -236,7 +241,8 @@ export function EngineRecoveryDetails({
               </span>
             );
           })}
-        </span>
+          {children}
+        </div>
       )}
     </div>
   );

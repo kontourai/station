@@ -24,12 +24,15 @@ function invokedCommands(source: string): string[] {
 }
 
 function desktopHandlerCommands(lib: string): string[] {
-  const start = lib.indexOf(
-    '#[cfg(not(mobile))]\n    let builder = builder.invoke_handler(tauri::generate_handler![',
+  const block =
+    /let desktop_invoke_handler\b[^=]*=\s*tauri::generate_handler!\[([\s\S]*?)\];/.exec(
+      lib,
+    )?.[1];
+  expect(block).toBeDefined();
+  expect(lib).toMatch(
+    /builder\.invoke_handler\(move \|invoke:[^\n]*\{[\s\S]*?desktop_invoke_handler\(invoke\)\s*\}\);/,
   );
-  expect(start).toBeGreaterThanOrEqual(0);
-  const block = lib.slice(start, lib.indexOf(']);', start));
-  return [...block.matchAll(/(?:[a-z_]+::)*([a-z_]+),?\s*$/gm)].map(
+  return [...(block ?? '').matchAll(/(?:[a-z_]+::)*([a-z_]+),?\s*$/gm)].map(
     (match) => match[1] ?? '',
   );
 }
