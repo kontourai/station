@@ -858,7 +858,9 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       false,
       { trackers: true },
     );
-    searchCleanup.unshift(() => roomRuntime.close());
+    searchCleanup.unshift(async () => {
+      await roomRuntime.close();
+    });
     const key = vi.spyOn(trackerAccount, 'trackerKey').mockResolvedValue({
       read: async () => null,
       write: vi.fn(),
