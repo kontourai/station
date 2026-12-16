@@ -99,10 +99,11 @@ Task review keeps its constructor-owned catalog definition and its existing
 anchored-feedback access checks. Code review binds that definition in runtime
 composition and checks the current choice before requests, reviewer effects
 and result delivery. [Shared answer comments](../reference/api.md#shared-answer-comments)
-use the same choice alongside **Shared Task agents**. Turning Task review off
-and back on invalidates a pending comment response. When off, code review and
-shared answer comments return the typed 404 below. The switch grants no
-execution authority.
+and answer decisions require both **Task review** and **Shared Task agents**.
+Turning Task review off and back on invalidates pending comment and decision
+responses. While it is off, code review and shared answer comments return
+the typed 404 below. Decision reads and writes return 404 without disclosing
+the answer. The switch grants no execution or approval authority.
 
 ## Gate every entry point
 
