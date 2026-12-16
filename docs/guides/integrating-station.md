@@ -59,6 +59,19 @@ identity; that Session need not have a running engine. Its scoped bearer expires
 and is lost on Station restart. The recipe records platform and live-qualification
 limits; source availability does not establish a published client/server pair.
 
+## Show a private report in a plugin
+
+For a read-only JSON report, run an OAuth-protected Streamable HTTP MCP
+service. Use the [connected app data example](plugins.md#read-a-personal-account-from-an-app)
+to connect a personal account. Verify the resource in two accounts and
+check that disconnect stops reads before deploying the pane. Keep private
+service URLs and provider configuration in your integration.
+
+Company builds can send product counts to their own receiver. Official
+builds support an additional operator destination. See the
+[receiver and consent rules](../reference/usage-telemetry.md).
+Connecting a report grants no collection permission.
+
 ## Offline Buzz thread experiment
 
 An embedding host can offer one outbound status link for an explicitly

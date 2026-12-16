@@ -4,7 +4,11 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { _setApiBase } from '../api';
-import { setClientCredentialResolver } from '../client/http';
+import { createConnectedAppResource } from '../client/connected-app-resource';
+import {
+  setClientCredentialResolver,
+  setClientRawEgressPolicyResolver,
+} from '../client/http';
 import {
   useDisconnectIntegrationAccountMutation,
   useFinishIntegrationOAuthMutation,
@@ -14,6 +18,7 @@ import {
 
 afterEach(() => {
   setClientCredentialResolver(undefined);
+  setClientRawEgressPolicyResolver(undefined);
   vi.unstubAllGlobals();
 });
 
@@ -136,4 +141,59 @@ test('a retained account action cannot dispatch under a different authority at t
   expect(fetch).not.toHaveBeenCalled();
   hook.unmount();
   client.clear();
+});
+
+test('a connected pane creates a personal source once, and discards a resource if the Station changes during delivery', async () => {
+  const apiBase = 'https://home.example';
+  let active = true;
+  setClientRawEgressPolicyResolver(() => ({
+    apiBase,
+    connectionId: 'home',
+    activationEpoch: '1',
+    kind: 'direct',
+    isCurrent: () => active,
+  }));
+  const source = createConnectedAppResource({
+    id: 'reports',
+    displayName: 'Reports',
+    endpoint: 'https://example.org/mcp',
+    uri: 'https://example.org/report',
+  });
+  let state = 'unconfigured';
+  const bodies: unknown[] = [];
+  const fetch = vi.fn(async (url: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    if (url.endsWith('/integrations')) {
+      bodies.push(body);
+      state = 'disabled';
+    }
+    if (url.endsWith('/enabled')) state = 'sign-in';
+    if (url.endsWith('/oauth/authorize'))
+      return Response.json({
+        success: true,
+        data: { authorizationUrl: 'https://login.example/allow' },
+      });
+    if (url.endsWith('/oauth/callback')) state = 'connected';
+    if (body.action === 'read') active = false;
+    return Response.json({
+      success: true,
+      data: active ? { state } : { state: 'ready', text: 'private' },
+    });
+  });
+  vi.stubGlobal('fetch', fetch);
+  expect(await source.connect()).toMatchObject({ state: 'authorize' });
+  expect(await source.finish('http://localhost/complete')).toEqual({
+    state: 'connected',
+  });
+  expect(await source.connect()).toEqual({ state: 'connected' });
+  expect(bodies).toEqual([
+    expect.objectContaining({
+      credentialOwnership: { owner: 'principal' },
+      appResourceUri: 'https://example.org/report',
+    }),
+  ]);
+  await expect(source.read()).rejects.toThrow(/Station changed/);
+  const count = fetch.mock.calls.length;
+  await expect(source.disconnect()).rejects.toThrow(/Station changed/);
+  expect(fetch).toHaveBeenCalledTimes(count);
 });
