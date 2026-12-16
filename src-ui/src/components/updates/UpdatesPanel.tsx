@@ -23,7 +23,7 @@ import { ConnectedServerUpdates } from '../../views/settings/ConnectedServerUpda
 import { settingsDeepLinkUrl } from '../../views/settings/settings-deep-link';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
-import { useDesktopUpdateState } from '../desktop-update/useDesktopUpdateState';
+import type { DesktopUpdateRead } from '../desktop-update/useDesktopUpdateState';
 import { StatusSummary } from '../StatusSummary';
 import { ChangelogPreference } from './ChangelogPreference';
 import { appUpdateTitle, DesktopAppUpdateRow } from './DesktopAppUpdateRow';
@@ -103,6 +103,7 @@ function CopyDiagnostics({ text }: { text: () => string }) {
 }
 
 export function UpdatesPanel({
+  desktopRead,
   open,
   onClose,
   onNavigate,
@@ -110,6 +111,7 @@ export function UpdatesPanel({
   target,
   requestSequence,
 }: {
+  desktopRead: DesktopUpdateRead;
   open: boolean;
   onClose: () => void;
   onNavigate: (path: string) => void;
@@ -135,7 +137,6 @@ export function UpdatesPanel({
       assertCurrent: server.isCurrent,
     },
   );
-  const desktopRead = useDesktopUpdateState(profile.isDesktop);
   const desktop = desktopRead.state;
   const appUpdate = notices.find(
     (notice) =>

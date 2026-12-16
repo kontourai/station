@@ -52,7 +52,8 @@ export function UpdatesControl({
       },
     },
   );
-  const { state } = useDesktopUpdateState(profile.isDesktop);
+  const desktopRead = useDesktopUpdateState(profile.isDesktop);
+  const { state } = desktopRead;
   const desktop = desktopUpdateControlView(state);
   const notices = useUpdateNotices();
   const progress =
@@ -187,6 +188,7 @@ export function UpdatesControl({
               : null
           }
           componentProps={{
+            desktopRead,
             open,
             onClose: close,
             onNavigate: (path: string) => {

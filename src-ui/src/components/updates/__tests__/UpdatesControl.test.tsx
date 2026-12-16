@@ -381,7 +381,12 @@ async function openManagedUpdates(
   );
   act(() => openUpdates());
   expect(await screen.findByText(/Update the Station app first/)).toBeTruthy();
-  await waitFor(() => expect(fake.listenerCount()).toBe(2));
+  expect(fake.listenerCount()).toBe(1);
+  expect(
+    native.invoke.mock.calls.filter(
+      ([command]) => command === 'desktop_update_state',
+    ),
+  ).toHaveLength(1);
   expect(native.invoke).toHaveBeenCalledWith('managed_host_update', {
     action: 'status',
   });
