@@ -49,24 +49,26 @@ function main(args) {
   };
   if (args.includes('--json'))
     console.log(JSON.stringify({ summary, findings, mutations }));
-  else {
-    for (const f of findings) {
-      const at = JSON.stringify(f.file) + (f.line ? `:${f.line}` : '');
-      const detail = f.related ?? f.name;
-      console.log(
-        `${f.blocking ? 'FAIL' : 'REVIEW'} ${f.rule} ${at}${detail ? ' ' + JSON.stringify(detail) : ''}  ${advice[f.rule]}`,
-      );
-    }
-    for (const id of mutations)
-      console.log(
-        `After a clean commit: npm run test:mutation:smoke -- --case=${id}`,
-      );
-    if (!staged || findings.length || mutations.length)
-      console.log(
-        `Implementation check (${summary.scope}) — ${summary.files} files, ${blocked} blocking, ${summary.review} for review, ${summary.elapsedMs}ms`,
-      );
-  }
+  else printReview(summary, findings, mutations);
   if (blocked) process.exitCode = 1;
+}
+
+function printReview(summary, findings, mutations) {
+  for (const f of findings) {
+    const at = JSON.stringify(f.file) + (f.line ? `:${f.line}` : '');
+    const detail = f.related ?? f.name;
+    console.log(
+      `${f.blocking ? 'FAIL' : 'REVIEW'} ${f.rule} ${at}${detail ? ' ' + JSON.stringify(detail) : ''}  ${advice[f.rule]}`,
+    );
+  }
+  for (const id of mutations)
+    console.log(
+      `After a clean commit: npm run test:mutation:smoke -- --case=${id}`,
+    );
+  if (summary.scope !== 'index' || findings.length || mutations.length)
+    console.log(
+      `Implementation check (${summary.scope}) — ${summary.files} files, ${summary.blocked} blocking, ${summary.review} for review, ${summary.elapsedMs}ms`,
+    );
 }
 
 if (invokedDirectly(import.meta.url)) {

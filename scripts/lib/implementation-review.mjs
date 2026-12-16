@@ -79,30 +79,7 @@ function reviewSource(file, text, paths) {
       node.body.statements.length >= 4
     )
       add('duplicate-body', node.body);
-    if (ts.isCallExpression(node)) {
-      const name = node.expression.getText(source);
-      if (
-        /^(?:setInterval|(?:window|globalThis)\.setInterval)$/.test(name) &&
-        ts.isExpressionStatement(node.parent)
-      )
-        add('unowned-interval', node);
-      if (
-        /^(?:fetch|readFileSync|.*\.(?:prepare|query|readFileSync|fetch))$/.test(
-          name,
-        ) &&
-        inLoop(node)
-      )
-        add('loop-io', node);
-      if (
-        /^(?:console|logger|log)\.(?:log|info|debug|warn|error)$/.test(name) &&
-        node.arguments.some((arg) =>
-          /\b(?:authorization|cookie|password|secret|(?:access|refresh)?token)\b/i.test(
-            arg.getText(source),
-          ),
-        )
-      )
-        add('sensitive-log', node);
-    }
+    if (ts.isCallExpression(node)) reviewCall(node, source, add);
     ts.forEachChild(node, visit);
   }
   visit(source);
@@ -111,6 +88,31 @@ function reviewSource(file, text, paths) {
     edges,
     casts: isCastSource(file) ? scanSource(text, file, source) : [],
   };
+}
+
+function reviewCall(node, source, add) {
+  const name = node.expression.getText(source);
+  if (
+    /^(?:setInterval|(?:window|globalThis)\.setInterval)$/.test(name) &&
+    ts.isExpressionStatement(node.parent)
+  )
+    add('unowned-interval', node);
+  if (
+    /^(?:fetch|readFileSync|.*\.(?:prepare|query|readFileSync|fetch))$/.test(
+      name,
+    ) &&
+    inLoop(node)
+  )
+    add('loop-io', node);
+  if (
+    /^(?:console|logger|log)\.(?:log|info|debug|warn|error)$/.test(name) &&
+    node.arguments.some((arg) =>
+      /\b(?:authorization|cookie|password|secret|(?:access|refresh)?token)\b/i.test(
+        arg.getText(source),
+      ),
+    )
+  )
+    add('sensitive-log', node);
 }
 
 function reviewPackages({ file, before, after }) {
@@ -129,21 +131,16 @@ function reviewPackages({ file, before, after }) {
     'optionalDependencies',
     'devDependencies',
     'peerDependencies',
-    'scripts',
   ]) {
     for (const [name, value] of Object.entries(current[section] ?? {})) {
-      if (
-        section === 'scripts' &&
-        !['preinstall', 'install', 'postinstall', 'prepare'].includes(name)
-      )
-        continue;
       if (previous[section]?.[name] !== value)
-        checks.push({
-          file,
-          rule: section === 'scripts' ? 'install-script' : 'dependency',
-          name,
-        });
+        checks.push({ file, rule: 'dependency', name });
     }
+  }
+  for (const name of ['preinstall', 'install', 'postinstall', 'prepare']) {
+    const script = current.scripts?.[name];
+    if (script !== undefined && script !== previous.scripts?.[name])
+      checks.push({ file, rule: 'install-script', name });
   }
   return checks;
 }
@@ -167,27 +164,31 @@ export function reviewChanges(changes) {
     for (const { line, rule } of unmatched(next.casts, previous.casts))
       findings.push({ file, line, rule, blocking: true });
     imports.set(file, { edges: next.edges, previous: previous.edges });
-    const added = new Set(unmatched(next.signals, previous.signals));
-    for (const signal of next.signals) {
-      const { fingerprint: key, ...at } = signal;
-      if (signal.rule === 'duplicate-body') {
-        const other = bodies.get(key);
-        if (other && (other.added || added.has(signal)))
-          findings.push({
-            ...at,
-            related: other.at.file + ':' + other.at.line,
-          });
-        else bodies.set(key, { at, added: added.has(signal) });
-      } else if (added.has(signal)) findings.push(at);
-    }
+    compareSignals(previous.signals, next.signals, bodies, findings);
   }
   for (const [file, { edges, previous }] of imports) {
-    for (const target of edges) {
-      if (!previous.has(target) && reaches(imports, target, file))
+    for (const target of edges.difference(previous)) {
+      if (reaches(imports, target, file))
         findings.push({ file, rule: 'import-cycle', related: target });
     }
   }
   return findings;
+}
+
+function compareSignals(previous, next, bodies, findings) {
+  const added = new Set(unmatched(next, previous));
+  for (const signal of next) {
+    const { fingerprint: key, ...at } = signal;
+    if (signal.rule === 'duplicate-body') {
+      const other = bodies.get(key);
+      if (other && (other.added || added.has(signal)))
+        findings.push({
+          ...at,
+          related: other.at.file + ':' + other.at.line,
+        });
+      else bodies.set(key, { at, added: added.has(signal) });
+    } else if (added.has(signal)) findings.push(at);
+  }
 }
 
 // Only follow static value edges in this change. Dynamic and type-only

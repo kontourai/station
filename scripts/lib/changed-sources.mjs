@@ -10,7 +10,7 @@ const git = (args) =>
 
 // Raw object IDs keep partial staging, alternate Git indexes and filenames
 // containing newlines out of the cat-file protocol.
-export function changedSources(staged) {
+function trackedSources(staged) {
   const base = staged ? null : mergeBaseWith('origin/main');
   if (!staged && !base)
     throw new Error('Cannot determine the merge base with origin/main');
@@ -25,7 +25,6 @@ export function changedSources(staged) {
     '--',
   ]).split('\0');
   const changes = [];
-  const objects = new Set();
   for (let i = 0; i < fields.length - 1; i += 2) {
     const [oldMode, mode, oldId, id, status] = fields[i].slice(1).split(' ');
     const file = fields[i + 1];
@@ -33,22 +32,26 @@ export function changedSources(staged) {
       throw new Error('Resolve unmerged files before checking implementation');
     if (!SOURCE.test(file) || !mode.startsWith('100')) continue;
     const before = oldMode.startsWith('100') ? oldId : null;
-    const after = staged && !/^0+$/.test(id) ? id : null;
-    if (staged && !after) throw new Error('Expected a staged blob');
-    if (before) objects.add(before);
-    if (after) objects.add(after);
+    const after = staged ? id : null;
+    if (staged && /^0+$/.test(id)) throw new Error('Expected a staged blob');
     changes.push({ file, before, after });
   }
+  return changes;
+}
+
+export function changedSources(staged) {
+  const changes = trackedSources(staged);
   if (!staged) {
-    for (const file of git([
-      'ls-files',
-      '--others',
-      '--exclude-standard',
-      '-z',
-    ]).split('\0'))
+    const untracked = git(['ls-files', '--others', '--exclude-standard', '-z']);
+    for (const file of untracked.split('\0')) {
       if (SOURCE.test(file) && lstatSync(file).isFile()) changes.push({ file });
+    }
   }
-  const ids = [...objects];
+  const ids = [
+    ...new Set(
+      changes.flatMap(({ before, after }) => [before, after]).filter(Boolean),
+    ),
+  ];
   const bytes = readGitObjects(process.cwd(), ids);
   const blobs = new Map(
     ids.map((id, i) => {

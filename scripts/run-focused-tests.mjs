@@ -46,7 +46,7 @@ function relativeInside(root, target) {
   );
 }
 
-export function resolveFocusedTestFiles(args, root = SCRIPT_ROOT) {
+function resolveFocusedTestFiles(args, root = SCRIPT_ROOT) {
   if (!args.length) {
     throw new Error(
       'usage: npm run test:focused -- <exact-test-file> [exact-test-file ...]',
@@ -182,56 +182,57 @@ export function inspectFocusedVitestOutput(output, expectedRoot) {
 }
 
 function fileVerdict(invocation, report) {
-  const requested = new Set(invocation.tests);
-  const suites = new Map();
+  const remaining = new Set(invocation.tests);
   let passed = 0;
   for (const suite of report?.testResults ?? []) {
     const file = path
       .relative(invocation.root, suite.name)
       .split(path.sep)
       .join('/');
-    if (suites.has(file) || !requested.has(file)) {
+    if (!remaining.delete(file))
       return {
         exitCode: 2,
         diagnostic: `unexpected or duplicate focused test file: ${file}`,
       };
-    }
-    suites.set(file, suite);
-    for (const test of suite.assertionResults) {
-      if (test.status === 'passed') passed++;
-      if (test.status === 'failed')
-        return {
-          exitCode: 2,
-          diagnostic: `failed assertion in focused test file: ${file}`,
-        };
-    }
-  }
-  for (const file of requested) {
-    const suite = suites.get(file);
     if (
-      suite?.status !== 'passed' ||
-      (!invocation.testNames.length &&
-        !suite.assertionResults.some((test) => test.status === 'passed'))
-    ) {
+      suite.status !== 'passed' ||
+      suite.assertionResults.some((test) => test.status === 'failed')
+    )
+      return {
+        exitCode: 2,
+        diagnostic: `failure in focused test file: ${file}`,
+      };
+    const count = suite.assertionResults.filter(
+      (test) => test.status === 'passed',
+    ).length;
+    if (!count && !invocation.testNames.length)
       return {
         exitCode: 2,
         diagnostic: `no passing tests: ${file}. Check collection, platform and prerequisites.`,
       };
-    }
+    passed += count;
   }
-  if (
-    report?.success !== true ||
-    report.numFailedTests !== 0 ||
-    report.numFailedTestSuites !== 0 ||
-    passed === 0 ||
-    report.numPassedTests !== passed
-  ) {
+  if (remaining.size)
+    return {
+      exitCode: 2,
+      diagnostic: `missing focused test files: ${[...remaining].join(', ')}`,
+    };
+  if (!successfulReport(report, passed))
     return {
       exitCode: 2,
       diagnostic: 'Vitest report does not confirm a successful run',
     };
-  }
   return { exitCode: 0, diagnostic: null };
+}
+
+function successfulReport(report, passed) {
+  return (
+    report?.success === true &&
+    report.numFailedTests === 0 &&
+    report.numFailedTestSuites === 0 &&
+    passed > 0 &&
+    report.numPassedTests === passed
+  );
 }
 
 /**
