@@ -210,7 +210,7 @@ test.describe('Notifications: attention queue and activity log', () => {
       ).toBeVisible();
       await page.goto('/settings?view=notifications');
       await alerts.selectOption('all');
-      await page.getByRole('link', { name: 'Motion in Appearance' }).click();
+      await page.getByRole('link', { name: 'Change motion settings' }).click();
       const motion = page.getByRole('radiogroup', { name: 'Motion' });
       await expect(motion.getByRole('radio', { name: 'System' })).toBeFocused();
       const savedMotion = page.waitForResponse(

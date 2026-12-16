@@ -39,11 +39,9 @@ export function ToastSettings() {
           and Undo.
         </p>
         <p className="settings__notification-sounds-help">
-          Alerts follow{' '}
           <InlineLink to="/appearance?section=motion">
-            Motion in Appearance
+            Change motion settings
           </InlineLink>
-          .
         </p>
         <Button
           size="sm"
