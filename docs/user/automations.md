@@ -99,6 +99,10 @@ status (**Active**, **Paused**, **Running**, **Done** or **Missed**), and
   pauses the automation after 5 runs in a row that didn't work, and skips a
   run that would start more than 6 hours late.
 
+If Station pauses an automation because more than one provider is turned on
+for its model, choose **Open providers** to review the connections. If you
+lack permission to change them, ask the Station owner to turn one off.
+
 **Delete** says "It won't run again. Its chat and past results stay where
 they are." and offers **Pause instead** under the message; deleting cannot be undone, pausing
 can. Deleting removes only the automation. Its chat and the messages in it
