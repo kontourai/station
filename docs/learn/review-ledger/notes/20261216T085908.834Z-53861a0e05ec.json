@@ -1,0 +1,7 @@
+{
+  "revision": "2079aab0028430f52b51971b7462b5847b77491e",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the Kiro CLI and KAS shared login warning and the device authorization boundary against the sign-in panel and route. The dialog loads on Sign out. Cancelling sends no command, confirmation retains the same method ID, and the process result still depends on an engine status check. The panel test exercises cancellation and confirmation. Live Google consent, a fresh Kiro turn and physical phone access remain unverified.","inputs":["docs/guides/connections.md","src-ui/src/components/engine-sign-in/EngineSignInPanel.tsx"]}
+  ]
+}
