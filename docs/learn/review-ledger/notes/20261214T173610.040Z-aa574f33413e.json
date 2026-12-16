@@ -1,0 +1,11 @@
+{
+  "revision": "e6f84a6096f5b0d8955130a2d66dfeef2ced359b",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"The explicit usage group label targets the shared native Select. The opt-in action, available groups and separate confirmation for deletion are unchanged.","inputs":["src-ui/src/views/settings/InstallationAnalytics.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The explicit usage group label targets the shared native Select. The opt-in action, available groups and separate confirmation for deletion are unchanged.","inputs":["src-ui/src/views/settings/InstallationAnalytics.tsx"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Verified the four closed ISO weeks in the publication log, including the three weeks with no seeded reports. The same explanation and noise masking apply across weeks.","inputs":["deploy/telemetry-worker/test/pages.test.ts"]}
+  ]
+}

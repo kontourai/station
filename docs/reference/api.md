@@ -3999,6 +3999,17 @@ and qualification limits.
 
 ### Telemetry tiers
 
+`POST /api/usage-telemetry/installation` accepts a JSON action under
+`access:manage` from an operator or managing device. Agents and plugin panes
+cannot use it. The supported actions are `status`, `enroll`, `stop` and
+`erase`. Enrollment requires `revision: "station-installation/v1"` and
+`population` set to `external`, `internal` or `test`. A disabled or unsupported
+preview returns 404. Existing enrollments remain manageable for withdrawal
+and erasure. A consent mismatch returns 409. An unconfirmed deletion returns
+503 and leaves sending stopped. Successful replies carry status, group,
+pending and expired counts and recent day summaries, excluding secrets and
+codes. See [installation analytics](usage-telemetry.md#installation-analytics-feature-preview).
+
 `GET /api/usage-telemetry/status` uses the existing `orchestration:read` read
 scope and returns `data.publishers.kontour` and `data.publishers.operator`, each
 with an effective `tier` (`off`, `lite`, `full`) and `reason` (`DNT`, `policy`,

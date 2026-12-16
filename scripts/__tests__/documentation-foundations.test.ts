@@ -41,20 +41,27 @@ function interfaceFields(text: string, name: string): string[] {
 describe('documentation foundations', () => {
   const files = new Set(listTrackedMarkdownFiles());
   function examples(file: string): unknown[] {
-    return renderLearningDocument(
-      read(file),
+    const source = read(file);
+    // Only fenced blocks can carry a language. Leave nesting, info strings
+    // and line numbers to the renderer, but avoid rendering fence-free pages.
+    if (!source.includes('```') && !source.includes('~~~')) return [];
+    const { jsonExamples } = renderLearningDocument(
+      source,
       file,
       files,
       'main',
-    ).jsonExamples.map(({ text, line }: { text: string; line: number }) => {
-      try {
-        return JSON.parse(text);
-      } catch (cause) {
-        throw new Error(`${file}:${line} expected one complete JSON value`, {
-          cause,
-        });
-      }
-    });
+    );
+    return jsonExamples.map(
+      ({ text, line }: { text: string; line: number }) => {
+        try {
+          return JSON.parse(text);
+        } catch (cause) {
+          throw new Error(`${file}:${line} expected one complete JSON value`, {
+            cause,
+          });
+        }
+      },
+    );
   }
 
   it.each(['guides', 'user', 'reference'])(

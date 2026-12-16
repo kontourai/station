@@ -108,7 +108,11 @@
 
     "scripts/pr-delivery-paths.json",
 
-    "packages/shared/src/release-rings.generated.mjs"
+    "packages/shared/src/release-rings.generated.mjs",
+
+    ".github/workflows/full-regression.yml",
+
+    "deploy/telemetry-worker/test/station-sender.test.ts"
   ],
 
   "checks": [

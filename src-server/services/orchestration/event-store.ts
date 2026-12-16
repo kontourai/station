@@ -164,7 +164,6 @@ import { OPERATIONAL_EVENT_OUTBOX_MIGRATION } from '../../domain/migrations/004-
 import { REVISION_EVIDENCE_RECEIPTS_MIGRATION } from '../../domain/migrations/007-revision-evidence-receipts.js';
 import { PROJECT_TASK_ROOM_REVISION_PUBLICATION_MIGRATION } from '../../domain/migrations/008-project-task-room-revision-publication.js';
 import { ensureProjectTaskRoomRevisionAttributionColumn } from '../../domain/migrations/009-project-task-room-revision-attribution.js';
-import { CONVERSATION_SESSION_LINEAGE_MIGRATION } from '../../domain/migrations/010-conversation-session-lineage.js';
 import {
   CONVERSATION_HANDOFF_MIGRATION,
   ensureConversationHandoffContextSeedColumn,
@@ -346,6 +345,12 @@ import {
   readConversationContextSeedPin,
 } from './conversation-handoff-module.js';
 import {
+  conversationHistoryTitleSource,
+  type HistoryQuery,
+  type HistorySelection,
+  registerHistoryTitle,
+} from './conversation-history-query.js';
+import {
   CONVERSATION_RETENTION_SCHEMA,
   ConversationRetention,
 } from './conversation-retention.js';
@@ -452,6 +457,7 @@ import {
 import {
   type ListingFacts,
   SessionListingReader,
+  WorkerProjectionReader,
 } from './session-listing-facts.js';
 import {
   SESSION_OWNER_ATTRIBUTION_METADATA_KEY,
@@ -1255,13 +1261,6 @@ const SESSION_PROJECTION_CACHE_MAX = 2048;
 
 /** SQLite function: whether the exact input read would serve this row. */
 const READABLE_USER_INPUT_SQL_FUNCTION = 'station_is_readable_user_input';
-/**
- * #4266: a history title, or NULL when it is low-content
- * (`isLowContentPrompt`), so a conversation listing can prefer the first
- * title of the conversation that names something.
- */
-const MEANINGFUL_TITLE_SQL_FUNCTION = 'station_meaningful_title';
-
 /**
  * The descriptor fields of one `orchestration_events` row, in the argument
  * order `parseUserInputDescriptorFields` takes. The Session inventory listing
@@ -2580,14 +2579,6 @@ export type ConversationHistoryTitleSource =
   | 'provider'
   | 'generated';
 
-function conversationHistoryTitleSource(
-  value: unknown,
-): ConversationHistoryTitleSource | undefined {
-  return value === 'prompt' || value === 'provider' || value === 'generated'
-    ? value
-    : undefined;
-}
-
 /** A NULL source is a pre-#4266 prompt- or start-derived title. */
 function isReplaceableTitleSource(value: unknown): boolean {
   return value === null || value === undefined || value === 'prompt';
@@ -3146,12 +3137,7 @@ export class EventStore extends SessionListingReader {
           ? 1
           : 0,
     );
-    connection.function(
-      MEANINGFUL_TITLE_SQL_FUNCTION,
-      { deterministic: true },
-      (title) =>
-        typeof title === 'string' && !isLowContentPrompt(title) ? title : null,
-    );
+    registerHistoryTitle(connection);
     // Whether an unresolved completion still stands in the transcript of the
     // listing being read (see listSessionInventoryEvents). Not deterministic:
     // the answer belongs to that read's thread and high-water mark.
@@ -3311,7 +3297,6 @@ export class EventStore extends SessionListingReader {
         .run(randomUUID(), JSON.stringify({ version: 1, generations: [] }));
       this.ensureObservedAtColumn();
       this.ensureUsageReceiptIndex();
-      this.db.exec(CONVERSATION_SESSION_LINEAGE_MIGRATION);
       this.db.exec(CONVERSATION_START_CONTEXT_MIGRATION);
       this.db.exec(CONVERSATION_FORK_CONTEXT_MIGRATION);
       ensureConversationForkContextRelationColumn(this.db);
@@ -12382,189 +12367,70 @@ export class EventStore extends SessionListingReader {
     }
   }
 
-  listConversationHistoryPage(options: {
-    ownerUserId: string;
-    /** Candidate owners already admitted by the personal-account read policy. */
-    ownerUserIds?: readonly string[];
-    tenantId?: string;
-    agentSlug?: string;
-    requireBound?: boolean;
-    limit: number;
-    cursor?: ConversationHistoryCursor;
-  }): ConversationHistoryPage {
-    type HistoryRow = {
-      thread_id: string;
-      conversation_id: string;
-      environment_id: string | null;
-      owner_user_id: string | null;
-      tenant_id: string | null;
-      agent_slug: string | null;
-      title: string | null;
-      title_source: string | null;
-      message_count: number;
-      created_at: string;
-      updated_at: string;
-    };
-    const readRows = (owners: readonly string[]): HistoryRow[] => {
-      const memberPredicates = [
-        owners.length === 1
-          ? 'h.owner_user_id = ?'
-          : `h.owner_user_id IN (${owners.map(() => '?').join(', ')})`,
-      ];
-      const conversationPredicates = ['row_rank = 1'];
-      const values: unknown[] = [...owners];
-      if (options.tenantId !== undefined) {
-        memberPredicates.push('h.tenant_id = ?');
-        values.push(options.tenantId);
-      }
-      if (options.agentSlug !== undefined) {
-        conversationPredicates.push('agent_slug = ?');
-        values.push(options.agentSlug);
-      }
-      if (options.requireBound)
-        conversationPredicates.push('agent_slug IS NOT NULL');
-      if (options.cursor) {
-        conversationPredicates.push(
-          '(updated_at < ? OR (updated_at = ? AND thread_id < ?))',
-        );
-        values.push(
-          options.cursor.updatedAt,
-          options.cursor.updatedAt,
-          options.cursor.threadId,
-        );
-      }
-      values.push(options.limit + 1);
-      const conversationId = 'cs.conversation_id';
-      // Environment identity is server-owned, independent of the requesting client.
-      const environmentId = `COALESCE((
-        SELECT environment_id FROM orchestration_retention
-        WHERE thread_id = h.thread_id AND archived_at IS NOT NULL
-      ), (
-        SELECT json_extract(e.payload, '$.metadata.environmentId')
-        FROM orchestration_events e
-        WHERE e.thread_id = h.thread_id
-          AND e.method IN ('session.started', 'session.configured')
-          AND json_valid(e.payload)
-          AND json_type(e.payload, '$.metadata.environmentId') = 'text'
-        ORDER BY e.sequence DESC
-        LIMIT 1
-      ), '')`;
-      const partition = `${environmentId}, ${conversationId}`;
-      return this.db
-        .prepare(
-          `WITH ranked AS (
-             SELECT h.thread_id, h.owner_user_id, h.tenant_id, h.agent_slug,
-                    ${conversationId} AS conversation_id,
-                    ${environmentId} AS environment_id,
-                    h.title,
-                    h.title_source,
-                    h.created_at,
-                    h.updated_at,
-                    ROW_NUMBER() OVER (
-                      PARTITION BY ${partition}
-                      ORDER BY h.updated_at DESC, h.thread_id DESC
-                    ) AS row_rank,
-                    SUM(h.message_count) OVER (
-                      PARTITION BY ${partition}
-                    ) AS message_count,
-                    MIN(h.created_at) OVER (
-                      PARTITION BY ${partition}
-                    ) AS conversation_created_at,
-                    FIRST_VALUE(h.title) OVER (
-                      PARTITION BY ${partition}
-                      ORDER BY h.created_at ASC, h.thread_id ASC
-                    ) AS root_title,
-                    FIRST_VALUE(h.title_source) OVER (
-                      PARTITION BY ${partition}
-                      ORDER BY h.created_at ASC, h.thread_id ASC
-                    ) AS root_title_source,
-                    -- #4266: the earliest title in the conversation that
-                    -- names something, so a root row titled "Continue"
-                    -- (written before low-content prompts were skipped, or
-                    -- whose thread never said more) yields to a later
-                    -- Session's real title. Read time, so existing rows need
-                    -- no backfill.
-                    FIRST_VALUE(h.title) OVER meaningful AS meaningful_title,
-                    FIRST_VALUE(h.title_source) OVER meaningful
-                      AS meaningful_title_source
-             FROM orchestration_conversation_history h
-             JOIN orchestration_conversation_sessions cs
-               ON cs.session_id = h.thread_id
-             WHERE ${memberPredicates.join(' AND ')}
-             WINDOW meaningful AS (
-               PARTITION BY ${partition}
-               ORDER BY ${MEANINGFUL_TITLE_SQL_FUNCTION}(h.title) IS NULL,
-                        h.created_at ASC, h.thread_id ASC
-             )
-           )
-           SELECT thread_id, conversation_id,
-                  NULLIF(environment_id, '') AS environment_id,
-                  owner_user_id, tenant_id, agent_slug,
-                  CASE
-                    WHEN ${MEANINGFUL_TITLE_SQL_FUNCTION}(meaningful_title) IS NOT NULL
-                      THEN meaningful_title
-                    ELSE COALESCE(root_title, title)
-                  END AS title,
-                  CASE
-                    WHEN ${MEANINGFUL_TITLE_SQL_FUNCTION}(meaningful_title) IS NOT NULL
-                      THEN meaningful_title_source
-                    WHEN root_title IS NOT NULL THEN root_title_source
-                    ELSE title_source
-                  END AS title_source,
-                  message_count, conversation_created_at AS created_at,
-                  updated_at
-           FROM ranked
-           WHERE ${conversationPredicates.join(' AND ')}
-           ORDER BY updated_at DESC, thread_id DESC
-           LIMIT ?`,
-        )
-        .all(...values) as HistoryRow[];
-    };
-    const owners =
-      options.tenantId === undefined && !options.requireBound
-        ? [...new Set([options.ownerUserId, ...(options.ownerUserIds ?? [])])]
-        : [options.ownerUserId];
-    const rows = readRows(owners);
-    const hasMore = rows.length > options.limit;
-    const records = rows.slice(0, options.limit).map((row) => ({
-      threadId: row.thread_id,
-      conversationId: row.conversation_id,
-      ...(row.environment_id ? { environmentId: row.environment_id } : {}),
-      ...(row.owner_user_id ? { ownerUserId: row.owner_user_id } : {}),
-      ...(row.tenant_id ? { tenantId: row.tenant_id } : {}),
-      ...(row.agent_slug ? { agentSlug: row.agent_slug } : {}),
-      title: row.title ?? 'New chat',
-      ...(row.title !== null && conversationHistoryTitleSource(row.title_source)
-        ? { titleSource: conversationHistoryTitleSource(row.title_source) }
-        : {}),
-      messageCount: row.message_count,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-    }));
-    const last = records.at(-1);
-    return {
-      records,
-      hasMore,
-      ...(hasMore && last
-        ? { nextCursor: { updatedAt: last.updatedAt, threadId: last.threadId } }
-        : {}),
-    };
+  private historyWorker(signal?: AbortSignal) {
+    signal?.throwIfAborted();
+    if (this.isClosed) throw new Error('Session inventory reader closed');
+    if (this.databasePath === ':memory:' || this.db.isTransaction)
+      return undefined;
+    this.sessionInventory ??= new SessionInventoryReader(this.databasePath);
+    return this.sessionInventory;
   }
 
-  readConversationHistoryUpgrade(): ConversationHistoryUpgrade {
+  rankConversationHistory(query: HistoryQuery, signal?: AbortSignal) {
+    return (
+      this.historyWorker(signal)?.rankHistory(query, signal) ??
+      new WorkerProjectionReader(this.db).rankHistory(query)
+    );
+  }
+
+  conversationHistoryFacts(selection: HistorySelection, signal?: AbortSignal) {
+    return (
+      this.historyWorker(signal)?.historyFacts(selection, signal) ??
+      new WorkerProjectionReader(this.db).historyFacts(
+        selection,
+        this.retention,
+      )
+    );
+  }
+
+  historyCurrent(revision: string, signal?: AbortSignal) {
+    signal?.throwIfAborted();
+    if (this.isClosed) throw new Error('Session inventory reader closed');
+    return inventoryRevision(this.db) === revision;
+  }
+
+  // Only cold activity seeds outlive a page. A local append already seeded
+  // by the commit observer wins. A peer append needs a fresh durable seed.
+  staleHistorySeeds(
+    activity: ReadonlyMap<string, TurnActivitySeed>,
+    cold: readonly string[],
+  ) {
+    const marks = this.projectionHighWaters(cold);
+    return cold.filter(
+      (id) =>
+        !activity.has(id) ||
+        activity.get(id)?.head?.globalSequence !== marks.get(id),
+    );
+  }
+
+  assertConversationHistoryReady() {
     const upgrade = this.db
       .prepare(
         `SELECT status FROM orchestration_conversation_history_upgrade WHERE id = 1`,
       )
       .get() as { status: string } | undefined;
+    if (upgrade?.status !== 'complete') {
+      throw new Error('Conversation history upgrade is incomplete');
+    }
+  }
+
+  readConversationHistoryUpgrade(): ConversationHistoryUpgrade {
+    this.assertConversationHistoryReady();
     const quarantined = this.db
       .prepare(
         `SELECT COUNT(*) AS count FROM orchestration_conversation_history_quarantine`,
       )
       .get() as { count: number };
-    if (upgrade?.status !== 'complete') {
-      throw new Error('Conversation history upgrade is incomplete');
-    }
     return { status: 'complete', quarantinedCount: quarantined.count };
   }
 
@@ -12644,79 +12510,6 @@ export class EventStore extends SessionListingReader {
       if (eventCount > 0) counts.set(threadId, eventCount);
     }
     return counts;
-  }
-
-  /**
-   * The engines each conversation actually ran on: distinct providers of its
-   * execution sessions, in lineage order (#4266). A handoff to another engine
-   * is a lineage session too, so it appears once that session exists; a
-   * reserved handoff whose session never started ran nothing and is absent.
-   */
-  readConversationExecutionProviders(
-    conversationIds: readonly string[],
-  ): Map<string, string[]> {
-    const unique = [...new Set(conversationIds)];
-    const providers = new Map<string, string[]>();
-    for (const chunk of this.chunkArray(unique, EVENT_STORE_BATCH_CHUNK_SIZE)) {
-      const placeholders = chunk.map(() => '?').join(', ');
-      const rows = this.db
-        .prepare(
-          `SELECT m.conversation_id AS conversationId, s.provider AS provider,
-                  m.ordinal AS ordinal
-           FROM orchestration_conversation_sessions m
-           JOIN provider_session_state s ON s.thread_id = m.session_id
-           WHERE m.conversation_id IN (${placeholders})
-           ORDER BY conversationId, ordinal`,
-        )
-        .all(...chunk) as Array<{
-        conversationId: string;
-        provider: string;
-      }>;
-      for (const row of rows) {
-        const list = providers.get(row.conversationId) ?? [];
-        if (!list.includes(row.provider)) list.push(row.provider);
-        providers.set(row.conversationId, list);
-      }
-    }
-    return providers;
-  }
-
-  /** Latest adapter-accepted model across every child Session in a lineage. */
-  readLatestAcceptedConversationModel(input: {
-    conversationId: string;
-    environmentId?: string;
-  }): string | undefined {
-    const row = this.db
-      .prepare(
-        `WITH candidates(thread_id) AS (
-           SELECT session_id FROM orchestration_conversation_sessions
-           WHERE conversation_id = ?
-         )
-         SELECT json_extract(e.payload, '$.metadata.modelSelectionReceipt.appliedModel') AS model
-         FROM orchestration_events e INDEXED BY idx_events_accepted_model
-         WHERE e.thread_id IN (SELECT thread_id FROM candidates)
-           AND e.method IN ('session.started', 'session.configured', 'turn.started')
-           AND json_valid(e.payload)
-           AND json_type(e.payload, '$.metadata.modelSelectionReceipt.appliedModel') = 'text'
-           AND COALESCE((
-             SELECT json_extract(environment_event.payload, '$.metadata.environmentId')
-             FROM orchestration_events environment_event
-             WHERE environment_event.thread_id = e.thread_id
-               AND environment_event.method IN ('session.started', 'session.configured')
-               AND json_valid(environment_event.payload)
-               AND json_type(environment_event.payload, '$.metadata.environmentId') = 'text'
-             ORDER BY environment_event.sequence DESC
-             LIMIT 1
-           ), '') = ?
-         ORDER BY e.created_at DESC, e.global_sequence DESC
-         LIMIT 1`,
-      )
-      .get(input.conversationId, input.environmentId ?? '') as
-      | { model: string }
-      | undefined;
-    return typeof row?.model === 'string' && row.model.trim()
-      ? row.model.trim()
-      : undefined;
   }
 
   /**
@@ -16494,7 +16287,7 @@ export class EventStore extends SessionListingReader {
     );
   }
 
-  private resolveOwnedActivities(owned: ListingFacts['owned']) {
+  resolveOwnedActivities(owned: ListingFacts['owned']) {
     if (!owned.bindingDependent.size) return owned.result;
     const result = new Map(owned.result);
     for (const [root, children] of owned.bindingDependent) {

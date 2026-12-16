@@ -116,10 +116,17 @@ function fixtureRepo(
     'packages/b/package.json',
     manifest('@fixture/b', '1.0.0', { '@fixture/a': '^1.0.0' }),
   );
+  // Reproduce the formatter discovery on main. Changesets 3 invokes the
+  // package name as a binary under pnpm, even for Markdown-only changelogs.
+  write(root, 'biome.json', '{}\n');
+  write(root, 'pnpm-lock.yaml', "lockfileVersion: '9.0'\n");
+  const { format } = JSON.parse(
+    readFileSync(resolve('.changeset/config.json'), 'utf8'),
+  );
   write(
     root,
     '.changeset/config.json',
-    `${JSON.stringify({ changelog, commit: false, access: 'public', baseBranch: 'main', updateInternalDependencies: 'patch', fixed: [], linked: [], ignore: [], privatePackages: { version: false, tag: false } }, null, 2)}\n`,
+    `${JSON.stringify({ changelog, format, commit: false, access: 'public', baseBranch: 'main', updateInternalDependencies: 'patch', fixed: [], linked: [], ignore: [], privatePackages: { version: false, tag: false } }, null, 2)}\n`,
   );
   write(root, 'src/app.txt', 'one\n');
   git(root, 'add', '-A');

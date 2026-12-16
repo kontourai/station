@@ -1,0 +1,7 @@
+{
+  "revision": "74e5e0066f7160fd1fe295f17f8d6882bd7558a8",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed startup, disclosure and daily Lite accounting against StationRuntime. The isolated test runtime now initializes the same feature preview registry as Station before constructing telemetry. The disclosure route, separate opt-in and Lite delivery assertions are unchanged. This review covers test setup only.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-usage-telemetry-late-binding.test.ts"]}
+  ]
+}

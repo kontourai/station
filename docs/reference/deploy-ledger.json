@@ -1,5 +1,46 @@
 [
   {
+    "timestampUtc": "2026-12-16T01:47:38Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261216.49693917781",
+    "sha": "eba43d5071ac04b2e071ddbd188181f37df8598f",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/49693917781",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261216.49693917781 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "3f023c50037bddfc2887ccf87b00969d3ea9473e",
+      "groups": {
+        "feat": [
+          "[#6377](https://github.com/kontourai/station/pull/6377) feat(search): find older chats by linked pull request",
+          "[#6476](https://github.com/kontourai/station/pull/6476) feat(desktop): verify and install a local host outside the app bundle",
+          "[#6465](https://github.com/kontourai/station/pull/6465) feat(ui): adapt chat and coding layouts to foldable touch screens",
+          "[#6423](https://github.com/kontourai/station/pull/6423) feat(work): trace Tasks, PRs and chats through work and fleet graphs"
+        ],
+        "fix": [
+          "[#6503](https://github.com/kontourai/station/pull/6503) fix(release): restore Changesets versioning with pnpm and Biome",
+          "[#6437](https://github.com/kontourai/station/pull/6437) fix(ui): keep Open chat selection stable and retry failed reads"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#6497](https://github.com/kontourai/station/pull/6497) perf(ci): cap Gallery captures and defer platform work until arming",
+          "[#6500](https://github.com/kontourai/station/pull/6500) perf(orchestration): rank and fold conversation history in the SQLite worker",
+          "[#6504](https://github.com/kontourai/station/pull/6504) perf(ci): check composed first paint, catch stale lifecycle approvals and bound iOS waits",
+          "[#6435](https://github.com/kontourai/station/pull/6435) perf(chat): skip unrelated Station checks during streaming and measure visible typing",
+          "[#6475](https://github.com/kontourai/station/pull/6475) perf(orchestration): move session summary and activity SQL off the main thread"
+        ]
+      },
+      "note": null,
+      "commitCount": 11
+    }
+  },
+  {
     "timestampUtc": "2026-12-15T17:48:02Z",
     "channel": "nightly-npm",
     "version": "0.13.0-nightly.20261215.49603016283",

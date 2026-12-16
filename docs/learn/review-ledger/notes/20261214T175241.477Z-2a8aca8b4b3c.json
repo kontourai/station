@@ -1,0 +1,9 @@
+{
+  "revision": "555b3fc67e444dd01c60e0108e4b8d2e7dcfbe89",
+
+  "notes": [
+    {"path":"deploy/telemetry-worker/README.md","note":"Checked compact navigation labels, consistent filter widths and metric alignment across private and public views. Counts, controls and the desktop navigation labels documented in both guides remain unchanged.","inputs":["packages/telemetry-broker/src/dashboard-layout.ts"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Checked compact navigation labels, consistent filter widths and metric alignment across private and public views. Counts, controls and the desktop navigation labels documented in both guides remain unchanged.","inputs":["packages/telemetry-broker/src/dashboard-layout.ts"]}
+  ]
+}
