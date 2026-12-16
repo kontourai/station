@@ -290,12 +290,12 @@ test('navigation away and back during loading cancels promotion without stealing
   expect(host.update).not.toHaveBeenCalled();
 });
 
-test('burst requests during loading and sending produce one shaping turn', async () => {
+test('coalesces requests during one shaping turn and accepts a new source after it finishes', async () => {
   let finish: (() => void) | undefined;
   host.chats = {
     source: { agentSlug: 'station', currentSessionId: 'same-id' },
   };
-  host.send.mockImplementation(
+  host.send.mockImplementationOnce(
     () =>
       new Promise<void>((resolve) => {
         finish = resolve;
@@ -312,6 +312,13 @@ test('burst requests during loading and sending produce one shaping turn', async
     finish?.();
   });
   expect(host.send).toHaveBeenCalledOnce();
+
+  host.chats = {
+    next: { agentSlug: 'station', currentSessionId: 'next-session' },
+  };
+  act(() => requestTaskShaping({ source: { sessionId: 'next-session' } }));
+  await waitFor(() => expect(host.send).toHaveBeenCalledTimes(2));
+  expect(host.send.mock.calls[1][0]).toBe('next');
 });
 
 test.each(['navigate', 'unmount', 'Station'])(
