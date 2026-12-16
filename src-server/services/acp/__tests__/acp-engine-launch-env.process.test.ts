@@ -4,7 +4,7 @@ import type {
   ACPConnectionConfig,
   ACPConnectionRegistryEntry,
 } from '@kontourai/station-contracts/acp';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { AcpAdapter } from '../../../providers/adapters/acp-adapter.js';
 import {
@@ -42,6 +42,8 @@ function stubEngine(dir: string, recordPath: string): string {
     script,
     `import { appendFileSync } from 'node:fs';
 appendFileSync(${JSON.stringify(recordPath)}, JSON.stringify({
+  ...([...Object.values(process.env), ...process.argv].some(value => value?.includes('station-acp-canary'))
+    ? { unexpectedStationCredential: true } : {}),
   descriptorOnly: process.env.${DESCRIPTOR_ONLY} ?? null,
   userWins: process.env.${USER_WINS} ?? null,
 }) + '\\n');
@@ -94,9 +96,13 @@ describe('engine descriptor launch environment', () => {
     };
     // The environment Station would launch with already has this one.
     process.env[USER_WINS] = 'user';
+    vi.stubEnv('STATION_INTERNAL_API_TOKEN', 'station-acp-canary-a');
+    vi.stubEnv('STATION_PRODUCT_TELEMETRY_KEY', 'station-acp-canary-b');
+    vi.stubEnv('STATION_CONTROL_CALLER_TOKEN', 'station-acp-canary-c');
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     clearAll();
     if (previousUserValue === undefined) delete process.env[USER_WINS];
     else process.env[USER_WINS] = previousUserValue;

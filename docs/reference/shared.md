@@ -1400,6 +1400,11 @@ aggregates pages on that path, with its default 64-page bound. Station maps that
 response into a connection-local catalog; it does not refresh that stored
 `tools` array when the server later changes its catalog.
 
+For local stdio, Station filters [reserved credential names](env-vars.md#server)
+from both the inherited environment and the tool's settings. A secure
+argument referencing a filtered name fails before launch. Bind the tool's
+own credential under a name the tool supports.
+
 The `connected` status callback fires after transport connection and before
 tool discovery. Discovery can still fail and produce a later `failed` callback;
 await the returned connection before using its catalog. `onNegotiated` receives
