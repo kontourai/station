@@ -846,6 +846,25 @@ test.each(
   },
 );
 
+test('leaving desktop during subscription releases the listener without pulling a snapshot', async () => {
+  let finish!: () => void;
+  const stop = vi.fn();
+  native.listen.mockImplementationOnce(
+    () =>
+      new Promise<() => void>((resolve) => {
+        finish = () => resolve(stop);
+      }),
+  );
+  const view = render(<UpdatesControl onNavigate={vi.fn()} />);
+  await waitFor(() => expect(finish).toBeTypeOf('function'));
+  view.unmount();
+  await act(async () => finish());
+  expect(stop).toHaveBeenCalledOnce();
+  expect(native.invoke.mock.calls.map(([command]) => command)).not.toContain(
+    'desktop_update_state',
+  );
+});
+
 test('native events that arrive before the pulled snapshot keep their newer progress', async () => {
   let releasePull!: () => void;
   const fake = installFakeNativeUpdater(native, desktopUpdateFixture('idle'));
