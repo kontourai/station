@@ -306,7 +306,7 @@ import {
   ChatPaneFileDropBoundary,
   isChatPaneFileDropEnabled,
 } from './ChatPaneFileDropBoundary';
-import { ChatWorkspaceHeader } from './ChatWorkspaceHeader';
+import './ChatWorkspaceHeader.css';
 import type { ComposerActionsMenuProps } from './ComposerActionsMenu';
 import { ConversationPickerRecovery } from './ConversationPickerRecovery';
 import type { ContinuedOnStation } from './ConversationStationHandoff';
@@ -541,6 +541,25 @@ function HandoffConfirm(
     <LazyBoundary
       load={loadHandoffConfirm}
       pending={<SkeletonBlock label="Loading agent switch" />}
+      componentProps={props}
+    />
+  );
+}
+
+const loadWorkspaceHeader = () =>
+  import('./ChatWorkspaceHeader').then((module) => ({
+    default: module.ChatWorkspaceHeader,
+  }));
+
+function ChatWorkspaceHeader(
+  props: ComponentProps<
+    typeof import('./ChatWorkspaceHeader').ChatWorkspaceHeader
+  >,
+) {
+  return (
+    <LazyBoundary
+      load={loadWorkspaceHeader}
+      pending={<div className="chat-workspace-header" aria-hidden="true" />}
       componentProps={props}
     />
   );
