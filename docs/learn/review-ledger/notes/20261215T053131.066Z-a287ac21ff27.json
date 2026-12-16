@@ -1,0 +1,19 @@
+{
+  "revision": "a9807d6bd4a9a571471efb7c28a79c0e161ff934",
+
+  "notes": [
+    {"path":"deploy/telemetry-worker/README.md","note":"Verified null runs and isolated values in the served chart kit, marked zero columns, paired totals and daily statuses in the DOM. Confirmed weekly exact-day denominators and bounded version counts against SQLite tests.","inputs":["deploy/telemetry-worker/README.md","deploy/telemetry-worker/src/installation-page.ts","deploy/telemetry-worker/src/installation-store.ts","deploy/telemetry-worker/test/installation.test.ts","deploy/telemetry-worker/test/pages.test.ts","packages/telemetry-broker/src/dashboard-kit.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Verified paired comparison totals and separate provisional labels against the served page and tests. Reviewed aggregate weekly enrollment and version summaries. The opt-in contract, retention and delivery boundaries are unchanged.","inputs":["docs/reference/usage-telemetry.md","deploy/telemetry-worker/src/installation-page.ts","deploy/telemetry-worker/src/installation-store.ts"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Reviewed the operator-only aggregate queries for eligible returns grouped by Monday and daily version counts. These use the same separately consented fields, seven-day retry window, retention and erasure. No additional sending, public release or installation identity is introduced.","inputs":["deploy/telemetry-worker/src/installation-store.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Reviewed the operator-only aggregate queries for eligible returns grouped by Monday and daily version counts. These use the same separately consented fields, seven-day retry window, retention and erasure. No additional sending, public release or installation identity is introduced.","inputs":["deploy/telemetry-worker/src/installation-store.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the operator-only aggregate queries for eligible returns grouped by Monday and daily version counts. These use the same separately consented fields, seven-day retry window, retention and erasure. No additional sending, public release or installation identity is introduced.","inputs":["deploy/telemetry-worker/src/installation-store.ts"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Traced signed-in group selection through comparison rows, charts and tooltips. Only paired days count, reported zeros remain visible and missing days are labeled. The opt-in design and product boundary still match.","inputs":["deploy/telemetry-worker/src/installation-page.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Traced signed-in group selection through comparison rows, charts and tooltips. Only paired days count, reported zeros remain visible and missing days are labeled. The opt-in design and product boundary still match.","inputs":["deploy/telemetry-worker/src/installation-page.ts"]}
+  ]
+}

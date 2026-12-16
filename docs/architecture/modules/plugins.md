@@ -23,7 +23,10 @@ managed-policy checks and enablement. The starter catalog retains the Agent
 and integration registrations. No external plugin code is loaded by listing the
 snapshot. The [source schema](../../../src-server/providers/registries/registry-source-configuration.ts)
 also bounds optional publisher artwork and plain-text walkthroughs on live
-and cached listings. Only package evidence supplies app facts and permission
+and cached listings. The [manifest provider](../../../src-server/providers/registries/json-manifest-registry.ts)
+passes validated tags to [Discover](../../../src-ui/src/views/apps/DiscoverView.tsx),
+which offers examples separately when other apps are available. Source and
+package IDs play no part in this filter. Only package evidence supplies app facts and permission
 decisions. See [distribution and installation](../../guides/plugins.md#kontour-ai).
 
 [The source manager](../../../src-server/providers/registries/registry-source-manager.ts)

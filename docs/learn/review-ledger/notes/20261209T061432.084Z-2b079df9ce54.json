@@ -1,0 +1,15 @@
+{
+  "revision": "e609125b01753eab4ab3c583a98928861250d47f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The development guide gained one new section, 'Use a custom frontend in the desktop app', after the dev UI section. No existing section, anchor or command that this page relies on changed.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"The development guide gained one new section, 'Use a custom frontend in the desktop app', after the dev UI section. No existing section, anchor or command that this page relies on changed.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/testing.md","note":"The development guide gained one new section, 'Use a custom frontend in the desktop app', after the dev UI section. No existing section, anchor or command that this page relies on changed.","inputs":["docs/guides/development.md"]},
+
+    {"path":"packages/shared/README.md","note":"The development guide gained one new section, 'Use a custom frontend in the desktop app', after the dev UI section. No existing section, anchor or command that this page relies on changed.","inputs":["docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"The development guide gained one new section, 'Use a custom frontend in the desktop app', after the dev UI section. No existing section, anchor or command that this page relies on changed.","inputs":["docs/guides/development.md"]}
+  ]
+}

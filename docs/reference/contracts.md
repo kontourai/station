@@ -1501,6 +1501,10 @@ Legacy payloads have no v1 guarantees and the strict parser rejects them.
 The same module owns per-publisher tiers, the identifier-free `station_daily`
 field catalog, fixed feedback reasons and bounded outbox records. Lite bodies
 use the daily catalog; Full uses the version1 observation envelope.
+The installation preview uses a separate `station-installation/v1` contract.
+`validInstallationReport` checks the closed shape and seven eligible UTC days.
+`installationManagement` on the Kontour publisher advertises availability,
+active sharing or a paused enrollment. Older hosts omit it.
 See [Usage telemetry](usage-telemetry.md) for consent, retry and privacy limits.
 
 ## Allowance observations and recovery ordering
@@ -2900,7 +2904,10 @@ their bytes and digests. A room advances to v4 on its first attachment-bearing
 message and permanently fences v2/v3 writers. The private request journal advances
 to `station.task-room-work-store/v4` when a request carries attachments; new readers
 retain support for previous versions, while older binaries refuse the upgraded
-journal. This addition does not claim old-binary write/read compatibility.
+journal. Reserving a shared request advances it to
+`station.task-room-work-store/v5` and preserves the personal records.
+Older readers refuse v5. See the [private reservation](../design/task-room-agent-requests.md#private-shared-reservation)
+for the combined journal limits.
 
 ### Keyed orchestration send identity
 
@@ -3440,7 +3447,11 @@ release availability.
 ### Shared Task agent request contracts
 
 `task-room-work` also declares separately negotiated shared work, context, and
-result versions. Shared requests bind an expected actor, Task incarnation,
+result versions. `hasSharedTaskIdentity` checks the Project ID, Task ID and
+canonical UTC creation time with millisecond precision. Use the enclosing
+message validator to check its remaining fields.
+
+Shared requests bind an expected actor, Task incarnation,
 operation, Agent, exact model, brief revision and digest, selected published
 results, prompt, and new or existing thread. The expected actor is an equality
 precondition; it is not authority. Result content digests cover the published
@@ -3450,14 +3461,20 @@ grant the private full answer. Unknown request fields are rejected. The closed
 Task identity including incarnation, operation ID, and original canonical input
 digest. These are equality preconditions, not credentials or authority. A closed
 `SharedWorkRefusalReply` adds `kind: not-sent` and a bounded refusal reason to
-that identity. A future receiver may issue it only before durable acceptance or
-mutation; it is an attestation, not a credential.
+that identity. A receiver can attest refusal only before durable acceptance or
+mutation. A missing reply leaves the outcome uncertain.
+
+`SharedAnswerDecisions` reports the reader’s current `canApprove` and an
+`accepted` list. Each `SharedAnswerAcceptance` binds an exact `SharedResultRef`
+to the approving account and a server timestamp. A decision contains no
+transcript, prompt or model output. Acceptance applies only within the
+current Task publication and shared conversation.
 
 `AgentExecutionConfig.sharedTurns` is an operator-owned, versioned model-only
 declaration with a nonempty unique allowlist. It is separate from Agent audience
-and Project execute permission. It neither provides compute consent by itself
-nor establishes runtime confinement. Shared routes and admission are not
-implemented by these declarations.
+and Project execute permission. The [preview routes](api.md#shared-task-agent-requests)
+also check the current publication, participating browser, original sign-in,
+saved Agent and provider generations, and exact installed local model.
 
 The retired Activity pane and Activity review pane subpaths are no longer exported.
 Child transcript tool calls and results carry an optional engine-issued `toolCallId`;

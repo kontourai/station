@@ -1459,14 +1459,14 @@ revision and current transport/account authority are checked again before
 effects and delivery. Membership changes wake subscribed streams; an invalid
 captured admission closes the stream, and the 15-second idle recheck remains.
 
-Account-bound Devices cannot settle `/room/batches` or reach room attachments,
-memory, review or agent-request leaves in this slice; the discovery response
-does not advertise document writing for them. Member-started agent turns are
-not part of this delivery. The default-off `task-collaboration` preview changes
-member presentation and adds a [publication review](#review-a-task-audience-before-publishing).
-Room permissions stay the same. These are personal runtime routes;
-local route and fixture-render evidence does not establish hosted or real
-two-person/device acceptance.
+Account-bound Devices cannot settle `/room/batches` or reach attachments,
+memory, personal review or personal agent requests. Discovery omits document writing.
+[Shared Task agent requests](#shared-task-agent-requests) use a separate
+preview, publication check and execute permission. General member history
+and live history updates exclude these answers. The default-off
+`task-collaboration` preview changes member presentation and adds a
+[publication review](#review-a-task-audience-before-publishing).
+Room permissions stay the same. Hosted and human acceptance remain open.
 
 ### Shared Task updates
 
@@ -2071,6 +2071,45 @@ The sync response includes `contextSync`. On group GET and list requests,
 pass `includeContextSync=1` to inspect a receipt. Older clients can continue
 reading the original group view. A receipt identifies observed completion
 and does not grant native, portable, or financial authority.
+
+## Shared Task agent requests
+
+The [Shared Task agents preview](../design/task-room-agent-requests.md#shared-work-negotiation)
+uses a personal host. Append each path below to `/api/tasks/:taskId/room`
+and supply exactly one `share` query parameter with the current publication
+UUID. Each call needs a direct local account, its participating browser
+(`orchestration:operate`) and current Project execute access. The response
+is never cached. A disabled preview returns 404 with
+`feature_preview_disabled`. Missing access or a changed publication can
+also return 404. A failed response cannot establish a command's outcome.
+
+| Method | Path | Result or input |
+| --- | --- | --- |
+| GET | `/agent-requests/shared-capabilities` | Eligible Agent IDs, exact local model IDs and the current Brief snapshot. |
+| POST | `/agent-requests/shared` | Submit a versioned `SharedAgentRequest` as JSON. Keep its operation ID and selected context for reconciliation. |
+| GET | `/agent-requests/shared` | Request records for this requester, original sign-in, browser grant and membership revision. |
+| DELETE | `/agent-requests/shared/:operationId` | Send the matching `SharedWithdrawalCommand` as JSON. Only a waiting request can be withdrawn. |
+| GET | `/agent-results/shared` | Published answer references, Agent, model and requester IDs. |
+| GET | `/agent-results/:sessionId/:turnId` | Add `sequence`, `proposalDigest` and `contentDigest` from that reference to read the exact Markdown answer. |
+| GET | `/agent-decisions/shared` | With Task review enabled, return `canApprove` and the accepted references, approvers and timestamps for this share. |
+| POST | `/agent-decisions/shared` | Send only `expectedActorId` and the exact published `reference`. Requires Project approve permission as well as execute. |
+
+A decision accepts one answer per shared conversation. The host verifies the
+published bytes and rejects an older answer or an unsettled successor.
+An identical retry while that answer is current returns the original receipt.
+A conflicting decision, lost permission or disabled review returns 404.
+Read the decisions again after a lost acknowledgement. Acceptance starts no
+run, grants no tool permission and leaves Task status unchanged.
+
+A POST can return `not-sent` for a new request when the selected context
+no longer matches (`context`) or the request exceeds the journal limits
+(`capacity`). Check the actor, Project, Task, creation time, operation ID
+and input digest before treating that reply as proof of non-acceptance.
+An exact retry of an accepted request uses its original snapshot even if
+the Brief has since changed.
+
+See the [HTTP handlers](../../src-server/routes/orchestration/task-room-shared-http.ts)
+and [SDK retry rules](sdk.md#shared-task-agent-request-negotiation).
 
 ## Personal Task room agent requests
 
@@ -3483,7 +3522,9 @@ entries returns 413 `custom_appearance_library_full`. Current total storage is
 `CustomAppearance.visual` optionally contains `background` (`dataUrl`,
 `size: cover|contain|tile`, `position: center|top|bottom|left|right`, `dim: 0..1`),
 `panelOpacity: 0.5..1`, `radius: 0..24` pixels and `fontSize: 12..20` pixels.
-Backgrounds must be bounded, canonical base64 PNG/JPEG/WebP raster data; remote
+Instead of `background`, `landscape: 0.05..1` sets the strength of the built-in
+river valley. Supplying both fields is invalid. Omit both for a plain background.
+Uploaded images must be bounded, canonical base64 PNG/JPEG/WebP raster data; remote
 URLs and SVG uploads are refused. Raster file bytes after base64 decoding are
 limited to 1 MiB, with at most 4,096 pixels per side and 16 million pixels;
 animated raster headers are refused. Portable theme packs are limited to
@@ -4049,6 +4090,17 @@ See the [broker README](../../packages/telemetry-broker/README.md) for the comma
 and qualification limits.
 
 ### Telemetry tiers
+
+`POST /api/usage-telemetry/installation` accepts a JSON action under
+`access:manage` from an operator or managing device. Agents and plugin panes
+cannot use it. The supported actions are `status`, `enroll`, `stop` and
+`erase`. Enrollment requires `revision: "station-installation/v1"` and
+`population` set to `external`, `internal` or `test`. A disabled or unsupported
+preview returns 404. Existing enrollments remain manageable for withdrawal
+and erasure. A consent mismatch returns 409. An unconfirmed deletion returns
+503 and leaves sending stopped. Successful replies carry status, group,
+pending and expired counts and recent day summaries, excluding secrets and
+codes. See [installation analytics](usage-telemetry.md#installation-analytics-feature-preview).
 
 `GET /api/usage-telemetry/status` uses the existing `orchestration:read` read
 scope and returns `data.publishers.kontour` and `data.publishers.operator`, each
@@ -7317,6 +7369,10 @@ Skills after a successful removal.
 
 `GET /api/registry/plugins` is operator-only and returns
 `{success: true, data}` with catalog installation status.
+
+A manifest can supply `tags` (up to 32 strings of 100 characters each).
+The `example` tag lets Discover separate tutorials from other apps. Listing
+and installing an item through the API are independent of this filter.
 
 A listing may carry a publisher's optional [`showcase`](../guides/plugins.md#kontour-ai)
 with a base64 WebP cover, alternative text, walkthrough steps and setup

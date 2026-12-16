@@ -1,8 +1,12 @@
 /** @vitest-environment jsdom */
-import { TASK_ROOM_WORK_VERSION } from '@kontourai/station-contracts/task-room-work';
+import {
+  TASK_ROOM_SHARED_CONTEXT_VERSION,
+  TASK_ROOM_SHARED_WORK_VERSION,
+  TASK_ROOM_WORK_VERSION,
+} from '@kontourai/station-contracts/task-room-work';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { _setApiBase } from '../api-core';
 import {
@@ -13,7 +17,11 @@ import { TaskRoomWorkNotSentError } from '../client/task-room-work';
 import { useAppendProjectTaskRoomHumanMessageMutation } from '../query-domains/projectTaskRooms';
 import { useTasksQuery } from '../query-domains/taskGraph';
 import { useSetTaskWorkChatMutation } from '../query-domains/taskRelationships';
-import { useSubmitTaskRoomAgentRequestMutation } from '../query-domains/taskRoomWork';
+import {
+  useSharedTaskRoomCapabilitiesQuery,
+  useSubmitSharedTaskRoomAgentRequestMutation,
+  useSubmitTaskRoomAgentRequestMutation,
+} from '../query-domains/taskRoomWork';
 
 const apiBase = 'https://room.test';
 const incarnation = '2026-09-30T12:00:00.000Z';
@@ -23,16 +31,16 @@ const input = {
   prompt: 'Explore this idea',
 };
 const clients: QueryClient[] = [];
-function wrapper() {
+function createQueryClient() {
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false } },
   });
   clients.push(client);
-  return function QueryWrapper({ children }: { children: ReactNode }) {
-    return (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    );
-  };
+  return client;
+}
+function QueryWrapper({ children }: { children: ReactNode }) {
+  const [client] = useState(createQueryClient);
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 function response(data: unknown) {
   return new Response(JSON.stringify({ success: true, data }), {
@@ -144,7 +152,7 @@ test('the real request mutation refreshes readiness and refuses another create w
         scope,
       ),
     }),
-    { wrapper: wrapper() },
+    { wrapper: QueryWrapper },
   );
   await waitFor(() =>
     expect(result.current.tasks.data?.[0].workChatConversationIds).toEqual([]),
@@ -202,7 +210,7 @@ test('linking and unlinking a work chat refreshes an already mounted Task list',
       tasks: useTasksQuery(undefined, { requestScope: scope }),
       mutation: useSetTaskWorkChatMutation(scope),
     }),
-    { wrapper: wrapper() },
+    { wrapper: QueryWrapper },
   );
   await waitFor(() =>
     expect(result.current.tasks.data?.[0].workChatConversationIds).toEqual([]),
@@ -237,7 +245,7 @@ test('a scoped human message ignores ambient Home selection and carries the exac
         requestScope: scope,
         taskCreatedAt: incarnation,
       }),
-    { wrapper: wrapper() },
+    { wrapper: QueryWrapper },
   );
   await act(async () => {
     await expect(
@@ -275,7 +283,7 @@ test('a principal rotation during credential resolution sends no human message u
         requestScope: scope,
         taskCreatedAt: incarnation,
       }),
-    { wrapper: wrapper() },
+    { wrapper: QueryWrapper },
   );
   let outcome!: Promise<unknown>;
   act(() => {
@@ -308,7 +316,7 @@ test('a late human acknowledgement cannot become success after its captured conn
         requestScope: scope,
         taskCreatedAt: incarnation,
       }),
-    { wrapper: wrapper() },
+    { wrapper: QueryWrapper },
   );
   let outcome!: Promise<unknown>;
   act(() => {
@@ -323,4 +331,76 @@ test('a late human acknowledgement cannot become success after its captured conn
     await expect(outcome).resolves.toBeInstanceOf(Error);
   });
   expect(result.current.isSuccess).toBe(false);
+});
+
+test('republishing a Task isolates shared capabilities and submission status from the prior publication', async () => {
+  const first = 'b6268a12-0d14-4cd5-921e-86d4a71948b4';
+  const second = 'bd5d0875-f9d7-4fea-a313-77dc4b6ea8fb';
+  const task = {
+    projectId: 'project',
+    taskId: 'task',
+    taskCreatedAt: incarnation,
+  };
+  const scope = { apiBase, authorityKey: 'room-a', isCurrent: () => true };
+  setClientCredentialResolver(() => credential(scope.isCurrent));
+  const fetcher = vi.fn<typeof fetch>(async (url) =>
+    response({
+      version: TASK_ROOM_SHARED_WORK_VERSION,
+      kind: 'unavailable',
+      reason:
+        new URL(String(url)).searchParams.get('share') === first
+          ? 'host'
+          : 'access',
+    }),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  const { result, rerender } = renderHook(
+    (shareId: string) => {
+      const publication = { ...scope, shareId };
+      return {
+        capability: useSharedTaskRoomCapabilitiesQuery(
+          'task',
+          incarnation,
+          publication,
+        ),
+        request: useSubmitSharedTaskRoomAgentRequestMutation(task, publication),
+      };
+    },
+    { initialProps: first, wrapper: QueryWrapper },
+  );
+  await waitFor(() =>
+    expect(result.current.capability.data).toMatchObject({ reason: 'host' }),
+  );
+  await act(async () => {
+    await expect(
+      result.current.request.mutateAsync({
+        ...input,
+        version: TASK_ROOM_SHARED_WORK_VERSION,
+        expectedActorId: 'actor',
+        taskCreatedAt: incarnation,
+        modelId: 'model',
+        context: {
+          version: TASK_ROOM_SHARED_CONTEXT_VERSION,
+          brief: { documentRevision: 'rev', digest: 'a'.repeat(64) },
+          results: [],
+        },
+        target: { kind: 'new-thread' },
+      }),
+    ).resolves.toEqual({ kind: 'not-sent', reason: 'unavailable' });
+  });
+  await waitFor(() =>
+    expect(result.current.request.data?.kind).toBe('not-sent'),
+  );
+  rerender(second);
+  expect(result.current.capability.data).toBeUndefined();
+  await waitFor(() =>
+    expect(result.current.capability.data).toMatchObject({ reason: 'access' }),
+  );
+  expect(result.current.request.data).toBeUndefined();
+  const path = `${apiBase}/api/tasks/task/room/agent-requests/shared-capabilities?share=`;
+  expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+    path + first,
+    path + first,
+    path + second,
+  ]);
 });

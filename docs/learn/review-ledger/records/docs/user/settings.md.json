@@ -20,6 +20,12 @@
 
     "src-server/services/feature-previews/feature-preview-registry.ts",
 
+    "config/feature-previews/native-attention-badge.json",
+
+    "config/feature-previews/linux-tray-actions.json",
+
+    "config/feature-previews/native-project-browser.json",
+
     "docs/user/html-replies.md",
 
     "src-ui/src/components/task-references/TaskReferenceMenu.tsx",
@@ -196,6 +202,12 @@
 
     "src-ui/src/views/station/__tests__/StationFleet.test.tsx",
 
+    "src-ui/src/views/station/ConversationMcpAccess.tsx",
+
+    "src-ui/src/views/station/ConversationMcpSetup.tsx",
+
+    "packages/cli/src/commands/conversation-mcp.ts",
+
     "src-server/services/plugins/plugin-operational-contributions.ts",
 
     "src-server/services/chat-apps/chat-app-core.ts",
@@ -224,6 +236,12 @@
 
     "src-ui/src/components/chat/SessionOutline.tsx",
 
+    "config/feature-previews/shared-task-agents.json",
+
+    "src-server/services/projects/task-room-shared-host.ts",
+
+    "src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx",
+
     "src-ui/src/views/settings/LocalAccountsSection.tsx",
 
     "src-ui/src/views/settings/AccountSharingSection.tsx",
@@ -236,9 +254,21 @@
 
     "src-ui/src/components/room/RoomAgentProfileDetails.tsx",
 
+    "src-ui/src/components/chat/ChatMessageList.tsx",
+
+    "src-ui/src/components/chat/MessageBubble.tsx",
+
+    "src-ui/src/__tests__/ChatMessageList.test.tsx",
+
+    "src-ui/src/components/room/AgentProfileTrigger.tsx",
+
     "config/feature-previews/task-inbox-actions.json",
 
-    "src-ui/src/components/chat-dock/useConversationWorkState.ts"
+    "src-ui/src/components/chat-dock/useConversationWorkState.ts",
+
+    "src-ui/src/views/settings/InstallationAnalytics.tsx",
+
+    "config/feature-previews/installation-analytics.json"
   ],
 
   "checks": [

@@ -1,0 +1,219 @@
+{
+  "revision": "76cdbb0663df54aff9c33b0ecbd319bc5882ae0a",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Compared the reviewed dependency versions, driver isolation and Windows and Linux checks with the manifests, both lockfiles and target configuration.","inputs":["docs/guides/desktop-build.md","package.json#/dependencies/@tauri-apps~1api","package.json#/devDependencies/@tauri-apps~1cli","src-desktop/Cargo.lock","src-desktop/Cargo.toml","src-desktop/src/desktop_companion.rs","src-desktop/src/lib.rs","src-desktop/src/tray.rs","src-desktop/tauri.nightly.conf.json","src-desktop/tauri.windows.conf.json","src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the separate-origin workflow, clearing behavior, unsupported platforms and redirect limitation. Existing session, device and Agent control instructions still refer to the shared host.","inputs":["docs/guides/browser-workspace.md","src-ui/src/views/SettingsView.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx","src-ui/src/workspace-panes/browser-pane/NativeProjectBrowser.tsx","src-desktop/src/project_browser.rs","src-desktop/plugins/project-browser/ios/Sources/ProjectBrowser.swift"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the bell projection, Undo, zero clearing and tray count. These previews introduce no new push subscription, background activity or automation delivery.","inputs":["docs/design/notification-delivery.md","src-desktop/src/lib.rs","src-ui/src/platform/native/NativeShellPreviews.tsx","src-desktop/src/native_previews.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the runtime versions and opt-in platform proof steps. Simulator, hardware, release and IPC evidence remain distinct. Existing recovery and relay procedures still apply.","inputs":["docs/guides/native-shell-verification.md","scripts/run-tauri-shell-e2e.mjs","src-desktop/Cargo.lock","src-desktop/src/lib.rs","tests/tauri-shell/plugin-host-security.e2e.ts","src-desktop/src/ipc_contract.rs","src-ui/src/platform/native/nativeCommandContract.json","tests/tauri-shell/native-shell-previews.e2e.ts"]},
+
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/mobile-credential-authority.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/connections.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/reference/api.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"Compared both command registration lists, the iOS plugin and pop-out accelerator setting. Existing sidecar ownership, profile credentials, pairing, relay, SSH, port selection, recovery and IPC refusal for untrusted browser windows remain in place.","inputs":["src-desktop/src/lib.rs"]},
+
+    {"path":"docs/README.md","note":"Checked that the new action is confined to an opt-in device window. It leaves the Chromium host, viewer controls, live stream, Agent permissions, tabs and conversation links unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked that the new action is confined to an opt-in device window. It leaves the Chromium host, viewer controls, live stream, Agent permissions, tabs and conversation links unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked that the new action is confined to an opt-in device window. It leaves the Chromium host, viewer controls, live stream, Agent permissions, tabs and conversation links unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked that the new action is confined to an opt-in device window. It leaves the Chromium host, viewer controls, live stream, Agent permissions, tabs and conversation links unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that the new action is confined to an opt-in device window. It leaves the Chromium host, viewer controls, live stream, Agent permissions, tabs and conversation links unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked that the new action is confined to an opt-in device window. It leaves the Chromium host, viewer controls, live stream, Agent permissions, tabs and conversation links unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked that the new action is confined to an opt-in device window. It leaves the Chromium host, viewer controls, live stream, Agent permissions, tabs and conversation links unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked that the new action is confined to an opt-in device window. It leaves the Chromium host, viewer controls, live stream, Agent permissions, tabs and conversation links unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked that the new action is confined to an opt-in device window. It leaves the Chromium host, viewer controls, live stream, Agent permissions, tabs and conversation links unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked that the new action is confined to an opt-in device window. It leaves the Chromium host, viewer controls, live stream, Agent permissions, tabs and conversation links unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked that the new action is confined to an opt-in device window. It leaves the Chromium host, viewer controls, live stream, Agent permissions, tabs and conversation links unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked Tauri 2.13.1, Wry 0.58.2, GTK bindings, KSNI and native plugin dependency resolution. The Android keyring patch, platform credential boundaries and signing flow are unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked Tauri 2.13.1, Wry 0.58.2, GTK bindings, KSNI and native plugin dependency resolution. The Android keyring patch, platform credential boundaries and signing flow are unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked Tauri 2.13.1, Wry 0.58.2, GTK bindings, KSNI and native plugin dependency resolution. The Android keyring patch, platform credential boundaries and signing flow are unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Checked Tauri 2.13.1, Wry 0.58.2, GTK bindings, KSNI and native plugin dependency resolution. The Android keyring patch, platform credential boundaries and signing flow are unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked Tauri 2.13.1, Wry 0.58.2, GTK bindings, KSNI and native plugin dependency resolution. The Android keyring patch, platform credential boundaries and signing flow are unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked Tauri 2.13.1, Wry 0.58.2, GTK bindings, KSNI and native plugin dependency resolution. The Android keyring patch, platform credential boundaries and signing flow are unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked Tauri 2.13.1, Wry 0.58.2, GTK bindings, KSNI and native plugin dependency resolution. The Android keyring patch, platform credential boundaries and signing flow are unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked Tauri 2.13.1, Wry 0.58.2, GTK bindings, KSNI and native plugin dependency resolution. The Android keyring patch, platform credential boundaries and signing flow are unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked Tauri 2.13.1, Wry 0.58.2, GTK bindings, KSNI and native plugin dependency resolution. The Android keyring patch, platform credential boundaries and signing flow are unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Checked Tauri 2.13.1, Wry 0.58.2, GTK bindings, KSNI and native plugin dependency resolution. The Android keyring patch, platform credential boundaries and signing flow are unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the coordinated Tauri and plugin pins, optional WebDriver, Linux KSNI and child WebView features and iOS-only site plugin against the native build and release guides. No release feature enables WebDriver.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked the coordinated Tauri and plugin pins, optional WebDriver, Linux KSNI and child WebView features and iOS-only site plugin against the native build and release guides. No release feature enables WebDriver.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the coordinated Tauri and plugin pins, optional WebDriver, Linux KSNI and child WebView features and iOS-only site plugin against the native build and release guides. No release feature enables WebDriver.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the coordinated Tauri and plugin pins, optional WebDriver, Linux KSNI and child WebView features and iOS-only site plugin against the native build and release guides. No release feature enables WebDriver.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Checked the coordinated Tauri and plugin pins, optional WebDriver, Linux KSNI and child WebView features and iOS-only site plugin against the native build and release guides. No release feature enables WebDriver.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked the coordinated Tauri and plugin pins, optional WebDriver, Linux KSNI and child WebView features and iOS-only site plugin against the native build and release guides. No release feature enables WebDriver.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Checked the coordinated Tauri and plugin pins, optional WebDriver, Linux KSNI and child WebView features and iOS-only site plugin against the native build and release guides. No release feature enables WebDriver.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Reviewed the runtime versions and opt-in platform proof steps. Simulator, hardware, release and IPC evidence remain distinct. Existing recovery and relay procedures still apply.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Reviewed the runtime versions and opt-in platform proof steps. Simulator, hardware, release and IPC evidence remain distinct. Existing recovery and relay procedures still apply.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the runtime versions and opt-in platform proof steps. Simulator, hardware, release and IPC evidence remain distinct. Existing recovery and relay procedures still apply.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Reviewed the runtime versions and opt-in platform proof steps. Simulator, hardware, release and IPC evidence remain distinct. Existing recovery and relay procedures still apply.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the runtime versions and opt-in platform proof steps. Simulator, hardware, release and IPC evidence remain distinct. Existing recovery and relay procedures still apply.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"Reviewed the runtime versions and opt-in platform proof steps. Simulator, hardware, release and IPC evidence remain distinct. Existing recovery and relay procedures still apply.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked Linux opt-in left activation and pending-count tooltip against the existing service menu, health refresh and local access watcher. Service, endpoint and quit actions retain their ownership checks.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked Linux opt-in left activation and pending-count tooltip against the existing service menu, health refresh and local access watcher. Service, endpoint and quit actions retain their ownership checks.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked Linux opt-in left activation and pending-count tooltip against the existing service menu, health refresh and local access watcher. Service, endpoint and quit actions retain their ownership checks.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked Linux opt-in left activation and pending-count tooltip against the existing service menu, health refresh and local access watcher. Service, endpoint and quit actions retain their ownership checks.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked Linux opt-in left activation and pending-count tooltip against the existing service menu, health refresh and local access watcher. Service, endpoint and quit actions retain their ownership checks.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked Linux opt-in left activation and pending-count tooltip against the existing service menu, health refresh and local access watcher. Service, endpoint and quit actions retain their ownership checks.","inputs":["src-desktop/src/tray.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the shared command metadata for the capability report and external URL. The command strings, payload and existing response parsing and capability decisions match.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked the shared command metadata for the capability report and external URL. The command strings, payload and existing response parsing and capability decisions match.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the shared command metadata for the capability report and external URL. The command strings, payload and existing response parsing and capability decisions match.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the shared command metadata for the capability report and external URL. The command strings, payload and existing response parsing and capability decisions match.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked the shared command metadata for the capability report and external URL. The command strings, payload and existing response parsing and capability decisions match.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Verified the WebView2 accelerator setting does not alter Nightly identity, startup visibility, updater, port or devtools configuration.","inputs":["src-desktop/tauri.nightly.conf.json"]},
+
+    {"path":"docs/guides/android-build.md","note":"Verified the WebView2 accelerator setting does not alter Nightly identity, startup visibility, updater, port or devtools configuration.","inputs":["src-desktop/tauri.nightly.conf.json"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Verified the WebView2 accelerator setting does not alter Nightly identity, startup visibility, updater, port or devtools configuration.","inputs":["src-desktop/tauri.nightly.conf.json"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Verified the WebView2 accelerator setting does not alter Nightly identity, startup visibility, updater, port or devtools configuration.","inputs":["src-desktop/tauri.nightly.conf.json"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Verified the WebView2 accelerator setting does not alter Nightly identity, startup visibility, updater, port or devtools configuration.","inputs":["src-desktop/tauri.nightly.conf.json"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Verified the Windows main WebView accelerator setting against the pop-out builder. Installer hooks, frame and resource paths remain unchanged.","inputs":["src-desktop/tauri.windows.conf.json"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Compared the three native preview descriptions, defaults and platform limits with Settings and the preview lifecycle records. No existing gate was promoted.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Compared the three native preview descriptions, defaults and platform limits with Settings and the preview lifecycle records. No existing gate was promoted.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the three native preview descriptions, defaults and platform limits with Settings and the preview lifecycle records. No existing gate was promoted.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the expected Station preview catalog additions against Settings and registration. Existing scope and policy expectations are retained.","inputs":["src-server/services/feature-previews/__tests__/feature-preview-registry.test.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Inspected Tauri API, CLI and plugin graph updates against release and privacy claims. No analytics SDK, reporting endpoint or new third-party telemetry was introduced.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Inspected Tauri API, CLI and plugin graph updates against release and privacy claims. No analytics SDK, reporting endpoint or new third-party telemetry was introduced.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Inspected Tauri API, CLI and plugin graph updates against release and privacy claims. No analytics SDK, reporting endpoint or new third-party telemetry was introduced.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the resolved Tauri API, CLI and platform binaries. The package changes preserve the reviewed dependency installation and privacy boundaries.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/privacy-policy.md","note":"Checked the resolved Tauri API, CLI and platform binaries. The package changes preserve the reviewed dependency installation and privacy boundaries.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Checked the resolved Tauri API, CLI and platform binaries. The package changes preserve the reviewed dependency installation and privacy boundaries.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the three new native options against their availability, labels and defaults. The surrounding settings and Agent efficiency guidance is unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the three new native options against their availability, labels and defaults. The surrounding settings and Agent efficiency guidance is unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Checked the separate-origin workflow, clearing behavior, unsupported platforms and redirect limitation. Existing session, device and Agent control instructions still refer to the shared host.","inputs":["docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"Checked the separate-origin workflow, clearing behavior, unsupported platforms and redirect limitation. Existing session, device and Agent control instructions still refer to the shared host.","inputs":["docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Verified explicit remote selection, recovery response and unavailable startup routes against the real WebView run. Unexpected requests, secret access and native transport remain guarded.","inputs":["tests/tauri-shell/plugin-host-security.e2e.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Verified explicit remote selection, recovery response and unavailable startup routes against the real WebView run. Unexpected requests, secret access and native transport remain guarded.","inputs":["tests/tauri-shell/plugin-host-security.e2e.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the test-only resource root and Node bridge receipt. Production quit, recovery and service ownership behavior did not change.","inputs":["src-desktop/src/desktop_companion.rs"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the test-only resource root and Node bridge receipt. Production quit, recovery and service ownership behavior did not change.","inputs":["src-desktop/src/desktop_companion.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked the CLI 2.13.1 lower bound against the Rust core, mobile commands and native packaging scripts. Signing and artifact selection remain unchanged.","inputs":["package.json#/devDependencies/@tauri-apps~1cli"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the CLI 2.13.1 lower bound against the Rust core, mobile commands and native packaging scripts. Signing and artifact selection remain unchanged.","inputs":["package.json#/devDependencies/@tauri-apps~1cli"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the JS API 2.13.0 lower bound against the coordinated Rust 2.13 line and locked plugin graph.","inputs":["package.json#/dependencies/@tauri-apps~1api"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the bell projection, Undo, zero clearing and tray count. These previews introduce no new push subscription, background activity or automation delivery.","inputs":["docs/design/notification-delivery.md"]}
+  ]
+}

@@ -1,10 +1,11 @@
 # Task room agent requests
 
-Status (2026-10-09): implementation in progress under [#3034](https://github.com/kontourai/station/issues/3034) (open).
-This slice implements a durable request path and an explicit agent composer for
-the [shared channel](shared-task-channels.md). Local controlled tests verify
-selection and retry behavior; browser, actual-provider and invited/public
-acceptance remain unfinished.
+The personal [shared channel](shared-task-channels.md) and the **Shared Task
+agents** Feature Preview have separate request paths. The preview lets an
+eligible person ask a Project Agent about a published Brief. Another eligible
+person can open that answer and refine it in the same thread. Ordinary replies
+stay in discussion. See the [pilot](../plans/multiplayer-validation.md)
+for the evidence required before wider release.
 
 The Task view records its selected view in the URL's `taskView` parameter;
 missing or unsupported values open **Overview**. The URL can survive authority
@@ -15,55 +16,96 @@ choice. **Plan** starts in preview; editing remains an explicit action.
 
 ## Shared work negotiation
 
-The shared work, context and published-result contracts are separate from the
-personal request path described below. The SDK reserves room-scoped paths and
-requires a supported capability before submission. Current hosts do not mount
-those shared paths. The Agent's `execution.sharedTurns` declaration does not
-itself admit a request or establish runtime confinement. A lost acknowledgement
-is unconfirmed; callers retain the exact operation and selected context. These
-contracts do not establish provider, invited-user, or UI behavior. The future
-shared withdrawal receiver (MP-X/B) must compare the URL and closed command body
-identities and match the expected actor, Task incarnation and input digest to
-the durable original before changing state. These preconditions confer no
-authority, and their runtime enforcement is not implemented. The future MP-X/B
-receiver may return a closed, versioned `SharedWorkRefusalReply` in the normal
-successful RPC data envelope only before durable acceptance or mutation. Its
-actor, Project, Task incarnation, operation and input digest must match the
-original intent. Generic HTTP errors and mismatched replies do not attest that
-nothing happened; a refused withdrawal does not prove the original work stopped.
+The [personal host](../../src-server/services/projects/task-room-shared-host.ts)
+binds the preview to the [shared routes](../reference/api.md#shared-task-agent-requests).
+The guest composer offers **Ask agent** only after a successful capability
+check for this publication. An absent or disabled host leaves **Reply** alone.
+In **Ask agent**, Enter adds a line. Only the send button submits an
+agent request. **Refine** attaches the selected answer to the draft.
+The [SDK](../reference/sdk.md#shared-task-agent-request-negotiation) keeps
+the same publication ID on every call.
 
-The [Agent editor](../guides/agent-configuration.md#inspect-shared-task-models)
-can display an existing model list even on an unsupported engine. It
-preserves that declaration on unrelated saves and omits it from new copies.
-The [update API](../reference/api.md#update-agent) checks the saved selection
-before applying an editor change. Neither inspection nor a successful save
-establishes shared execution support.
+| Step | What Station checks or records |
+| --- | --- |
+| Open | A direct local account session, its approved participating browser, current Project membership with execute permission, the published Task and its creation time. Native continuation grants and personal credentials cannot stand in for that session. |
+| Choose | An eligible Project Agent and an installed local model from its [approved selection](../guides/agent-configuration.md#inspect-shared-task-models). The selection binds both saved configuration generations to the EventStore epoch. Reverting a saved change does not revive the old generation. |
+| Ask | The requester, operation ID, exact Brief and selected answer references. A new thread gets opaque IDs that cannot open a personal Run. Only the original account session and Device can look up or withdraw their request. |
+| Refine | The next person opens the published answer under their own authority. The [request service](../../src-server/services/projects/task-room-shared-service.ts) checks the thread and reads the exact publication. Earlier private prompts stay out of shared history. |
+| Dispatch | The [inbox](../../src-server/services/projects/task-room-shared-inbox.ts) claims the expected row. The [local adapter](../../src-server/runtime/frameworks/shared-ollama.ts) checks authority again after SDK preparation, before a single provider request. It sends the authored instructions and bounded text without tools, hooks, private memory, redirects, credentials or automatic retries. |
+| Publish | Station rechecks the original authority and records the final answer in the room. The reader needs current access to the same publication. The result reference binds Session, turn, sequence, proposal and content digests. Only published text enters later history. |
 
-The proposed MP-A/X private model-only path is **not implemented or qualified**.
-It would require `execution.sharedTurns` in `model-only` mode with the exact
-model in `allowedModelIds`, and an explicitly selected, enabled Ollama LLM
-provider connection through `execution.modelConnectionId`. It must not select a
-default or sole provider, or use `execution.agentConnectionId` as a model
-provider binding. Initially it must admit only the source-owned default-local
-endpoint supported by the actual private Ollama adapter, refusing custom
-endpoints, authentication, headers, request defaults, unknown configuration,
-and external engine bindings as unavailable. The public `sharedTurns` shape
-is unchanged by this proposal.
+With **Task review** also enabled, the person accepting an answer needs
+Project approve access. Station verifies the exact published Markdown and
+holds the journal lock while it checks for successors and records the
+[decision](../../src-server/services/orchestration/task-review-store.ts).
+A later answer cannot inherit or replace that decision. A new share of the
+same Task has its own history of decisions.
 
-The existing private adapter does not yet enforce this path. MP-A/X must
-explicitly deliver the approved opted-in Agent's `spec.prompt`: the adapter
-currently ignores `input.agent` and reads `modelOptions.systemPrompt`. It must
-exclude tools, Skills, hooks and private memory. Native adapter history retains
-full output even when publication truncates it, so shared refinement must use
-canonical published shared history and context, with an unpublished-tail
-canary regression. The submitted explicit context remains frozen with the
-request. The proposed B/X placement step separately captures implicit published
-thread history once and records its inference digest; acceptance does not
-freeze the full thread history. Neither constraint is established by the MP0
-contract or SDK tests.
+The [generation store](../../src-server/services/orchestration/shared-compute-generations.ts)
+marks Agent and provider writes in progress before the file changes. Unfinished
+or missing generations make the selection unavailable. Changes made outside
+these storage owners have no such guarantee. On restart Station rechecks
+the original sign-in, Device grant, membership revision and saved selections.
+A replacement sign-in cannot resume the old work.
 
-See the
-[SDK reference](../reference/sdk.md#shared-task-agent-request-negotiation).
+### Private shared reservation
+
+The [request journal](../../src-server/services/projects/task-room-work-module.ts)
+can reserve one shared operation for its original actor and Task. It requires
+the server's closed admission validator, a synchronous check of the original standing and an
+authorized reader of published content. The journal does not grant access.
+
+The first reservation promotes the same file to `station.task-room-work-store/v5`.
+It preserves personal records and holds shared rows outside personal lists,
+reply admissions and publication lookups. Older readers reject v5. Under the
+file lock, the [reservation owner](../../src-server/services/projects/task-room-shared-reservation.ts)
+checks the submitted request digest, binds the Task and thread, and saves the
+selected Brief and ordered published answers. It checks each published byte
+digest and retains a separate digest of the combined context. Retry uses the
+stored binding and bytes without refreshing an edited Brief or substituting
+a newer answer. Changed intent conflicts. Lost authority after publication or
+while returning a replay leaves the outcome unconfirmed.
+
+A shared original fits in 64 KiB of compact JSON. Each reservation also sets
+aside 192 KiB for later inference input and 4 KiB for its terminal outcome.
+All rows and padding count toward the existing 4 MiB and 256-request limits.
+New shared requests can use up to half the bytes and rows left by personal
+work. One Project can use at most 1 MiB and 64 rows for shared work. With
+an empty journal, at most five requests per Project and ten across Projects
+can wait at a time. Personal work can use all remaining space.
+
+Placement and settlement replace reserved space with actual bytes. Withdrawal
+or refusal before placement releases unused inference space. The journal
+retains the original request and outcome for replay even at capacity.
+There is no automatic retirement. The [journal tests](../../src-server/services/projects/__tests__/task-room-shared-reservation.test.ts)
+use real files and controlled authority and publication sources. They do not
+establish live access, inbox placement, shared history settlement or inference.
+
+The [placement owner](../../src-server/services/projects/task-room-shared-placement.ts)
+uses the same lock for withdrawal, placement, dispatch and settlement. The
+requester can withdraw a waiting operation until placement commits. A thread
+keeps its share, Agent and provider generations and selected model. A different
+approval needs a different thread. Earlier unsettled work in the same thread
+holds placement, while other threads can advance independently.
+
+Once those earlier operations have settled, placement reads each published
+answer by its exact reference. It retains the ordered bytes with a separate
+inference digest bound to the original reservation. A missing publication
+holds the next turn. There is no implicit human transcript or private Session
+history. A verified cancellation or failure contributes no answer. Oversize
+history records a refusal without trimming. A trusted receiver can attest a
+terminal disposition even after the original requester loses access, without
+receiving any prompt or answer in return.
+
+Only the caller that commits the dispatch marker can receive a one-time
+receipt for the matching attempt. The receipt itself grants no authority. The marker is durable before the lock is
+released. A lost acknowledgement leaves dispatch unconfirmed and blocks
+another attempt. An authoritative settlement can release the next turn.
+The [placement tests](../../src-server/services/projects/__tests__/task-room-shared-placement.test.ts)
+exercise these transitions with controlled server checks. The bridge resumes
+queued work on startup and when the preview is enabled.
+An uncertain dispatch holds later work in that thread and blocks transfer
+until settlement. Turning off the preview cannot recall an effect already sent.
 
 ## Owners and transport
 
@@ -489,7 +531,11 @@ provider, complete invited/public and native acceptance remain unverified.
 Authorized history resolves human labels from the durable pairing registry and
 Agent names and run identities from the Agent/Session owners. Shared guest history
 keeps the pre-room anonymized Participant labels and excludes standalone status
-and thread-reply fragments. Publication side-effect failures are logged and do
+and thread-reply fragments. A returning guest can withdraw a waiting
+shared request from **Ask agent** without restoring its prompt. Shared
+answers are available through the checked publication reader. Losing
+execute access removes them from the member view, including room history.
+Publication side-effect failures are logged and do
 not turn an acknowledged dispatch or saved status into a client error. An answer
 that cannot be published retains a blocked room line with Open full run. These
 are local implementation contracts; rendered, live-provider and hosted evidence

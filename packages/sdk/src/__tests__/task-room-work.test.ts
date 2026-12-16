@@ -1,5 +1,6 @@
 import {
   TASK_ROOM_CONTEXT_VERSION,
+  TASK_ROOM_SHARED_RESULT_VERSION,
   TASK_ROOM_WORK_VERSION,
 } from '@kontourai/station-contracts/task-room-work';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -15,6 +16,7 @@ const input = {
   agentId: 'researcher',
   prompt: 'Explore this idea',
 };
+const shareId = 'ffeb2d01-b180-47cb-8e72-7e683fc99aea';
 const incarnation = '2026-09-30T12:00:00.000Z';
 const record = {
   version: TASK_ROOM_WORK_VERSION,
@@ -193,6 +195,9 @@ test.each([undefined, 'codex'])(
       replayed: true,
       record: recorded,
     });
+    expect(fetcher.mock.calls[0][0]).toBe(
+      'http://station.test/api/tasks/task-1/room/agent-requests',
+    );
     const write = fetcher.mock.calls[1];
     expect(write[0]).toBe('http://station.test/api/orchestration/delegations');
     expect(JSON.parse(String(write[1]?.body))).toEqual({
@@ -401,6 +406,241 @@ test('an explicit context refusal is not sent while a lost acknowledgement stays
   ).rejects.not.toBeInstanceOf(TaskRoomWorkNotSentError);
 });
 
+test.each([
+  '',
+  'publication',
+  `${shareId}&share=other`,
+  shareId.replace('-', '_'),
+  `g${shareId.slice(1)}`,
+  { toString: () => shareId } as unknown as string,
+])(
+  'a shared request with invalid publication %j sends no request',
+  async (invalid) => {
+    sharedAuthority();
+    const {
+      fetchSharedTaskRoomCapabilities,
+      fetchSharedTaskRoomRequests,
+      fetchSharedTaskRoomResult,
+      fetchSharedTaskRoomResults,
+      submitSharedTaskRoomAgentRequest,
+      withdrawSharedTaskRoomRequest,
+      TaskRoomWorkProtocolError,
+    } = await import('../client/task-room-work');
+    const {
+      TASK_ROOM_SHARED_WORK_VERSION,
+      TASK_ROOM_SHARED_CONTEXT_VERSION,
+      TASK_ROOM_SHARED_RESULT_VERSION,
+    } = await import('@kontourai/station-contracts/task-room-work');
+    const fetcher = vi.fn<typeof fetch>();
+    vi.stubGlobal('fetch', fetcher);
+    const base = 'http://station.test';
+    const options = {
+      shareId: invalid,
+      requestScope: { apiBase: base, authorityKey: 'a' },
+      isCurrent: () => true,
+    };
+    const task = {
+      projectId: 'project',
+      taskId: 'task',
+      taskCreatedAt: incarnation,
+    };
+    const request = {
+      version: TASK_ROOM_SHARED_WORK_VERSION,
+      expectedActorId: 'actor',
+      taskCreatedAt: incarnation,
+      operationId: 'op',
+      agentId: 'agent',
+      modelId: 'model',
+      context: {
+        version: TASK_ROOM_SHARED_CONTEXT_VERSION,
+        brief: { documentRevision: 'rev', digest: 'a'.repeat(64) },
+        results: [],
+      },
+      prompt: 'Hello',
+      target: { kind: 'new-thread' as const },
+    };
+    const reference = {
+      ...task,
+      conversationId: 'conversation',
+      originSessionId: 'origin',
+      version: TASK_ROOM_SHARED_RESULT_VERSION,
+      sessionId: 'session',
+      turnId: 'turn',
+      sequence: 2,
+      proposalDigest: 'a'.repeat(64),
+      contentDigest: 'b'.repeat(64),
+    };
+    for (const write of [
+      submitSharedTaskRoomAgentRequest,
+      withdrawSharedTaskRoomRequest,
+    ]) {
+      await expect(write(base, task, request, options)).resolves.toEqual({
+        kind: 'not-sent',
+        reason: 'authority',
+      });
+    }
+    await expect(
+      fetchSharedTaskRoomCapabilities(base, task.taskId, options),
+    ).rejects.toBeInstanceOf(TaskRoomWorkProtocolError);
+    await expect(
+      fetchSharedTaskRoomRequests(base, task, request, options),
+    ).rejects.toBeInstanceOf(TaskRoomWorkProtocolError);
+    await expect(
+      fetchSharedTaskRoomResults(base, task, options),
+    ).rejects.toBeInstanceOf(TaskRoomWorkProtocolError);
+    await expect(
+      fetchSharedTaskRoomResult(base, task, reference, options),
+    ).rejects.toBeInstanceOf(TaskRoomWorkProtocolError);
+    expect(fetcher).not.toHaveBeenCalled();
+  },
+);
+
+test('guest requests stay on the browser origin and work without a Device resolver', async () => {
+  const {
+    fetchSharedTaskRoomCapabilities,
+    fetchSharedTaskRoomResults,
+    submitSharedTaskRoomAgentRequest,
+    withdrawSharedTaskRoomRequest,
+    TaskRoomWorkProtocolError,
+  } = await import('@kontourai/station-sdk/client');
+  const {
+    TASK_ROOM_SHARED_WORK_VERSION: version,
+    TASK_ROOM_SHARED_CONTEXT_VERSION: contextVersion,
+    TASK_ROOM_SHARED_RESULT_VERSION: resultVersion,
+  } = await import('@kontourai/station-contracts/task-room-work');
+  const base = 'https://station.test';
+  vi.stubGlobal('window', { location: { origin: base } });
+  const task = {
+    projectId: 'project',
+    taskId: 'task',
+    taskCreatedAt: incarnation,
+  };
+  const input = {
+    version,
+    expectedActorId: 'actor',
+    taskCreatedAt: incarnation,
+    operationId: 'op',
+    agentId: 'agent',
+    modelId: 'model',
+    context: {
+      version: contextVersion,
+      brief: { documentRevision: 'rev', digest: 'a'.repeat(64) },
+      results: [],
+    },
+    prompt: 'Hello',
+    target: { kind: 'new-thread' as const },
+  };
+  const options = {
+    authentication: 'omit' as const,
+    shareId,
+    isCurrent: () => true,
+    signal: new AbortController().signal,
+    timeoutMs: 15000,
+  };
+  const refusal = {
+    version,
+    kind: 'not-sent',
+    reason: 'capacity',
+    expectedActorId: 'actor',
+    ...task,
+    operationId: 'op',
+    inputDigest:
+      '9abed33a631e3318fa62e61c14fa6eb35a859f0eb980a1e3623e2c6ca459e4f2',
+  };
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      response({
+        version,
+        kind: 'available',
+        contextVersion,
+        resultVersion,
+        mode: 'model-only',
+        nextTurn: 'durable',
+        agents: [
+          {
+            agentId: 'agent',
+            definitionFingerprint: `sha256:${'a'.repeat(64)}`,
+            modelIds: ['model'],
+          },
+        ],
+        context: null,
+      }),
+    )
+    .mockResolvedValueOnce(response(refusal))
+    .mockResolvedValueOnce(response(refusal))
+    .mockResolvedValueOnce(response([]));
+  vi.stubGlobal('fetch', fetcher);
+  for (const write of [
+    submitSharedTaskRoomAgentRequest,
+    withdrawSharedTaskRoomRequest,
+  ]) {
+    await expect(write(base, task, input, options)).resolves.toEqual({
+      kind: 'not-sent',
+      reason: 'capacity',
+    });
+  }
+  await expect(
+    fetchSharedTaskRoomResults(base, task, options),
+  ).resolves.toEqual([]);
+  expect(fetcher.mock.calls.map(([, init]) => init?.method)).toEqual([
+    'GET',
+    'POST',
+    'DELETE',
+    'GET',
+  ]);
+  for (const [url, init] of fetcher.mock.calls) {
+    expect(new URL(String(url)).origin).toBe(base);
+    expect(new URL(String(url)).searchParams.get('share')).toBe(shareId);
+    expect(new Headers(init?.headers).has('Authorization')).toBe(false);
+    expect(init?.redirect).toBe('error');
+    expect(init?.signal).toBeDefined();
+  }
+  fetcher.mockClear();
+  // A host-scoped request must still match a selected Device.
+  await expect(
+    fetchSharedTaskRoomCapabilities(base, task.taskId, {
+      shareId,
+      isCurrent: () => true,
+      requestScope: { apiBase: base, authorityKey: 'unresolved' },
+    }),
+  ).resolves.toMatchObject({ kind: 'unavailable' });
+  for (const destination of [
+    'https://other.test',
+    'http://station.test',
+    `${base}:7443`,
+    `${base}/nested`,
+    `${base}@other.test`,
+  ]) {
+    await expect(
+      submitSharedTaskRoomAgentRequest(destination, task, input, options),
+    ).resolves.toEqual({ kind: 'not-sent', reason: 'authority' });
+    await expect(
+      fetchSharedTaskRoomResults(destination, task, options),
+    ).rejects.toBeInstanceOf(TaskRoomWorkProtocolError);
+  }
+  for (const extra of [
+    { headers: { Authorization: 'Bearer override' } },
+    { headers: { 'X-Station-Test': 'override' } },
+    { credential: 'override' },
+    { credentialOrigin: base },
+    { requireCredential: true },
+    { requestScope: { apiBase: base, authorityKey: 'mixed' } },
+  ]) {
+    // Simulate an untyped caller adding conflicting options.
+    const mixed = { ...options };
+    Object.assign(mixed, extra);
+    await expect(
+      withdrawSharedTaskRoomRequest(base, task, input, mixed),
+    ).resolves.toEqual({ kind: 'not-sent', reason: 'authority' });
+  }
+  vi.stubGlobal('window', undefined);
+  await expect(
+    fetchSharedTaskRoomResults(base, task, options),
+  ).rejects.toBeInstanceOf(TaskRoomWorkProtocolError);
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
 test('shared discovery refuses unsupported hosts before POST', async () => {
   sharedAuthority();
   const { submitSharedTaskRoomAgentRequest } = await import(
@@ -431,6 +671,7 @@ test('shared discovery refuses unsupported hosts before POST', async () => {
       target: { kind: 'new-thread' },
     },
     {
+      shareId,
       requestScope: { apiBase: 'http://station.test', authorityKey: 'a' },
       isCurrent: () => true,
     },
@@ -528,33 +769,50 @@ test('shared acknowledgement binds intent and loss remains unconfirmed', async (
   };
   let reply: unknown = accepted;
   const fetcher = vi.fn<typeof fetch>().mockImplementation(async (url) => {
-    if (String(url).endsWith('shared-capabilities'))
+    if (new URL(String(url)).pathname.endsWith('shared-capabilities'))
       return response(capability);
     if (reply === null) throw new Error('connection lost');
     return response(reply);
   });
   vi.stubGlobal('fetch', fetcher);
+  const options = {
+    shareId,
+    requestScope: { apiBase: 'http://station.test', authorityKey: 'a' },
+    isCurrent: () => true,
+  };
+  const pending = submitSharedTaskRoomAgentRequest(
+    'http://station.test',
+    scope,
+    input,
+    options,
+  );
+  options.shareId = '3ef43fc0-966a-4a41-ae28-0ad9d305799a';
+  await expect(pending).resolves.toMatchObject({ kind: 'accepted' });
+  const path = 'http://station.test/api/tasks/task/room/agent-requests/shared';
   expect(
-    (
-      await submitSharedTaskRoomAgentRequest(
-        'http://station.test',
-        scope,
-        input,
-        {
-          requestScope: { apiBase: 'http://station.test', authorityKey: 'a' },
-          isCurrent: () => true,
-        },
-      )
-    ).kind,
-  ).toBe('accepted');
+    fetcher.mock.calls.map(([url, init]) => [init?.method ?? 'GET', url]),
+  ).toEqual([
+    ['GET', `${path}-capabilities?share=${shareId}`],
+    ['POST', `${path}?share=${shareId}`],
+  ]);
+  expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body))).toEqual(input);
+  options.shareId = shareId;
+  reply = {
+    version: TASK_ROOM_SHARED_WORK_VERSION,
+    records: [accepted.record],
+  };
+  const { fetchSharedTaskRoomRequests } = await import(
+    '../client/task-room-work'
+  );
+  await expect(
+    fetchSharedTaskRoomRequests('http://station.test', scope, input, options),
+  ).resolves.toEqual([accepted.record]);
+  expect(fetcher.mock.calls[2][0]).toBe(`${path}?share=${shareId}`);
+  expect(fetcher.mock.calls[2][1]?.method ?? 'GET').toBe('GET');
   reply = { ...accepted, record: { ...accepted.record, state: 'refused' } };
   const { withdrawSharedTaskRoomRequest } = await import(
     '../client/task-room-work'
   );
-  const options = {
-    requestScope: { apiBase: 'http://station.test', authorityKey: 'a' },
-    isCurrent: () => true,
-  };
   await expect(
     submitSharedTaskRoomAgentRequest(
       'http://station.test',
@@ -576,10 +834,7 @@ test('shared acknowledgement binds intent and loss remains unconfirmed', async (
         'http://station.test',
         scope,
         input,
-        {
-          requestScope: { apiBase: 'http://station.test', authorityKey: 'a' },
-          isCurrent: () => true,
-        },
+        options,
       )
     ).kind,
   ).toBe('unconfirmed');
@@ -599,10 +854,7 @@ test('shared acknowledgement binds intent and loss remains unconfirmed', async (
         'http://station.test',
         scope,
         input,
-        {
-          requestScope: { apiBase: 'http://station.test', authorityKey: 'a' },
-          isCurrent: () => true,
-        },
+        options,
       )
     ).kind,
   ).toBe('unconfirmed');
@@ -613,10 +865,7 @@ test('shared acknowledgement binds intent and loss remains unconfirmed', async (
         'http://station.test',
         scope,
         input,
-        {
-          requestScope: { apiBase: 'http://station.test', authorityKey: 'a' },
-          isCurrent: () => true,
-        },
+        options,
       )
     ).kind,
   ).toBe('unconfirmed');
@@ -626,10 +875,7 @@ test('shared acknowledgement binds intent and loss remains unconfirmed', async (
       'http://station.test',
       scope,
       input,
-      {
-        requestScope: { apiBase: 'http://station.test', authorityKey: 'a' },
-        isCurrent: () => true,
-      },
+      options,
     ),
   ).toEqual({ kind: 'unconfirmed', operationId: 'op', intent: input });
 });
@@ -662,6 +908,7 @@ test('shared discovery propagates cancellation after dispatch and accepts an act
   vi.stubGlobal('fetch', fetcher);
   const options = {
     signal: controller.signal,
+    shareId,
     requestScope: { apiBase: 'http://station.test', authorityKey: 'a' },
     isCurrent: () => true,
   };
@@ -702,7 +949,7 @@ test('cancellation after shared POST remains unconfirmed', async () => {
   } = await import('@kontourai/station-contracts/task-room-work');
   const controller = new AbortController();
   const fetcher = vi.fn<typeof fetch>().mockImplementation(async (url) => {
-    if (String(url).endsWith('shared-capabilities'))
+    if (new URL(String(url)).pathname.endsWith('shared-capabilities'))
       return response({
         version: TASK_ROOM_SHARED_WORK_VERSION,
         kind: 'available',
@@ -742,6 +989,7 @@ test('cancellation after shared POST remains unconfirmed', async () => {
       target: { kind: 'new-thread' },
     },
     {
+      shareId,
       requestScope: { apiBase: 'http://station.test', authorityKey: 'a' },
       isCurrent: () => true,
       signal: controller.signal,
@@ -792,6 +1040,7 @@ test('shared lookup refuses a malformed record rather than reporting an empty re
   };
   await expect(
     fetchSharedTaskRoomRequests('http://station.test', scope, request, {
+      shareId,
       requestScope: { apiBase: 'http://station.test', authorityKey: 'a' },
       isCurrent: () => true,
     }),
@@ -856,6 +1105,7 @@ test('shared withdrawal sends the frozen Task and intent preconditions', async (
   const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response({}));
   vi.stubGlobal('fetch', fetcher);
   const options = {
+    shareId,
     requestScope: { apiBase: 'http://station.test', authorityKey: 'a' },
     isCurrent: () => true,
   };
@@ -871,7 +1121,7 @@ test('shared withdrawal sends the frozen Task and intent preconditions', async (
   ).toBe('unconfirmed');
   expect(fetcher).toHaveBeenCalledOnce();
   expect(fetcher.mock.calls[0][0]).toBe(
-    'http://station.test/api/tasks/task/room/agent-requests/shared/op',
+    `http://station.test/api/tasks/task/room/agent-requests/shared/op?share=${shareId}`,
   );
   expect(fetcher.mock.calls[0][1]?.method).toBe('DELETE');
   expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({
@@ -893,6 +1143,165 @@ test('shared withdrawal sends the frozen Task and intent preconditions', async (
     ).kind,
   ).toBe('not-sent');
   expect(fetcher).toHaveBeenCalledOnce();
+});
+
+test('the public client discovers only same-Task published references and verifies each answer separately', async () => {
+  sharedAuthority();
+  const { fetchSharedTaskRoomResults, fetchSharedTaskRoomResult } =
+    await import('@kontourai/station-sdk/client');
+  const { TASK_ROOM_SHARED_RESULT_VERSION } = await import(
+    '@kontourai/station-contracts/task-room-work'
+  );
+  const base = 'http://station.test';
+  const task = {
+    projectId: 'project',
+    taskId: 'task',
+    taskCreatedAt: incarnation,
+  };
+  const reference = {
+    ...task,
+    conversationId: 'conversation',
+    originSessionId: 'origin',
+    version: TASK_ROOM_SHARED_RESULT_VERSION,
+    sessionId: 'session',
+    turnId: 'turn',
+    sequence: 2,
+    proposalDigest: 'a'.repeat(64),
+    contentDigest:
+      '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824',
+  };
+  const summary = {
+    agentId: 'agent',
+    modelId: 'model',
+    requesterId: 'teammate',
+    reference,
+  };
+  let current = true;
+  const options = {
+    shareId,
+    requestScope: { apiBase: base, authorityKey: 'a' },
+    isCurrent: () => current,
+  };
+  const fetcher = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(response([summary]))
+    .mockResolvedValueOnce(response({ reference, markdown: 'hello' }));
+  vi.stubGlobal('fetch', fetcher);
+  const originalTask = { ...task };
+  const discovery = fetchSharedTaskRoomResults(base, task, options);
+  task.projectId = 'other';
+  const publications = await discovery;
+  expect(publications).toEqual([summary]);
+  expect(fetcher).toHaveBeenCalledOnce();
+  expect(fetcher.mock.calls[0][0]).toBe(
+    `${base}/api/tasks/task/room/agent-results/shared?share=${shareId}`,
+  );
+  expect(fetcher.mock.calls[0][1]?.method ?? 'GET').toBe('GET');
+  await expect(
+    fetchSharedTaskRoomResult(
+      base,
+      originalTask,
+      publications[0].reference,
+      options,
+    ),
+  ).resolves.toBe('hello');
+  for (const invalid of [
+    { ...summary, prompt: 'private' },
+    { ...summary, agentId: ' ' },
+    { ...summary, modelId: 'x'.repeat(513) },
+    { ...summary, requesterId: 'private\nidentity' },
+    ...[
+      { projectId: 'other' },
+      { taskId: 'other' },
+      { taskCreatedAt: '2025-01-01T00:00:00.000Z' },
+      { sequence: 0 },
+      { contentDigest: 'invalid' },
+      { prompt: 'private' },
+    ].map((change) => ({ ...summary, reference: { ...reference, ...change } })),
+  ]) {
+    fetcher.mockResolvedValueOnce(response([summary, invalid]));
+    await expect(
+      fetchSharedTaskRoomResults(base, originalTask, options),
+    ).rejects.toThrow('Invalid shared result list');
+  }
+  fetcher.mockResolvedValueOnce(response([]));
+  await expect(
+    fetchSharedTaskRoomResults(base, originalTask, options),
+  ).resolves.toEqual([]);
+  fetcher.mockImplementationOnce(async () => {
+    current = false;
+    return response([summary]);
+  });
+  await expect(
+    fetchSharedTaskRoomResults(base, originalTask, options),
+  ).rejects.toThrow('connection changed');
+});
+
+test('public decision reads and writes stay bound to the Task, selected publication and human approver', async () => {
+  sharedAuthority();
+  const { fetchSharedAnswerDecisions, acceptSharedAnswer } = await import(
+    '@kontourai/station-sdk/client'
+  );
+  const base = 'http://station.test';
+  const task = {
+    projectId: 'project',
+    taskId: 'task',
+    taskCreatedAt: incarnation,
+  };
+  const reference = {
+    ...task,
+    version: TASK_ROOM_SHARED_RESULT_VERSION,
+    conversationId: 'conversation',
+    originSessionId: 'origin',
+    sessionId: 'session',
+    turnId: 'turn',
+    sequence: 2,
+    proposalDigest: 'a'.repeat(64),
+    contentDigest: 'b'.repeat(64),
+  } as const;
+  const receipt = { reference, approverId: 'bob', acceptedAt: incarnation };
+  let current = true;
+  const options = {
+    shareId,
+    requestScope: { apiBase: base, authorityKey: 'a' },
+    isCurrent: () => current,
+  };
+  const fetcher = vi.fn<typeof fetch>();
+  vi.stubGlobal('fetch', fetcher);
+  const read = () => fetchSharedAnswerDecisions(base, task, options);
+  const accept = () => acceptSharedAnswer(base, reference, 'bob', options);
+  fetcher.mockResolvedValueOnce(new Response(null, { status: 404 }));
+  await expect(read()).resolves.toBeNull();
+  fetcher.mockResolvedValueOnce(response(receipt));
+  await expect(accept()).resolves.toEqual(receipt);
+  const [url, init] = fetcher.mock.calls[1];
+  expect(url).toBe(
+    `${base}/api/tasks/task/room/agent-decisions/shared?share=${shareId}`,
+  );
+  expect(init?.method).toBe('POST');
+  expect(JSON.parse(String(init?.body))).toEqual({
+    expectedActorId: 'bob',
+    reference,
+  });
+  for (const change of [
+    { approverId: 'alice' },
+    { reference: { ...reference, contentDigest: 'c'.repeat(64) } },
+    { reference: { ...reference, turnId: 'other' } },
+    { prompt: 'private' },
+  ]) {
+    fetcher.mockResolvedValueOnce(response({ ...receipt, ...change }));
+    await expect(accept()).rejects.toThrow('Unconfirmed answer decision');
+  }
+  const accepted = [
+    { ...receipt, reference: { ...reference, taskId: 'other' } },
+  ];
+  fetcher.mockResolvedValueOnce(response({ canApprove: true, accepted }));
+  await expect(read()).rejects.toThrow('Invalid shared answer decisions');
+  fetcher.mockImplementationOnce(async () => {
+    current = false;
+    return response(receipt);
+  });
+  await expect(accept()).rejects.toThrow('connection changed');
 });
 
 test('shared result uses the captured publication reference throughout a delayed read', async () => {
@@ -934,6 +1343,7 @@ test('shared result uses the captured publication reference throughout a delayed
   });
   vi.stubGlobal('fetch', fetcher);
   const options = {
+    shareId,
     requestScope: { apiBase: 'http://station.test', authorityKey: 'a' },
     isCurrent: () => true,
   };
@@ -949,9 +1359,16 @@ test('shared result uses the captured publication reference throughout a delayed
   reference.contentDigest = 'b'.repeat(64);
   deliver(response({ reference: original, markdown: 'hello' }));
   await expect(pending).resolves.toBe('hello');
-  expect(String(fetcher.mock.calls[0][0])).toContain(
-    '/api/tasks/task/room/agent-results/session/turn?',
+  const resultUrl = new URL(String(fetcher.mock.calls[0][0]));
+  expect(resultUrl.pathname).toBe(
+    '/api/tasks/task/room/agent-results/session/turn',
   );
+  expect([...resultUrl.searchParams]).toEqual([
+    ['share', shareId],
+    ['sequence', '2'],
+    ['proposalDigest', original.proposalDigest],
+    ['contentDigest', original.contentDigest],
+  ]);
   await expect(
     fetchSharedTaskRoomResult('http://station.test', scope, original, options),
   ).rejects.toThrow('Invalid shared result reference');
@@ -1053,7 +1470,7 @@ test('shared submit and withdrawal accept only exact current refusal attestation
   let current = true;
   let drift = false;
   const fetcher = vi.fn<typeof fetch>().mockImplementation(async (url) => {
-    if (String(url).endsWith('shared-capabilities'))
+    if (new URL(String(url)).pathname.endsWith('shared-capabilities'))
       return response(capability);
     if (reply === null) throw new Error('lost acknowledgement');
     if (drift) current = false;
@@ -1061,6 +1478,7 @@ test('shared submit and withdrawal accept only exact current refusal attestation
   });
   vi.stubGlobal('fetch', fetcher);
   const options = {
+    shareId,
     requestScope: { apiBase: 'http://station.test', authorityKey: 'a' },
     isCurrent: () => current,
   };
@@ -1105,7 +1523,7 @@ test('shared submit and withdrawal accept only exact current refusal attestation
       dispatched = resolve;
     });
     fetcher.mockImplementation((url, init) => {
-      if (String(url).endsWith('shared-capabilities'))
+      if (new URL(String(url)).pathname.endsWith('shared-capabilities'))
         return Promise.resolve(response(capability));
       dispatched();
       return new Promise((_resolve, reject) =>
@@ -1127,7 +1545,7 @@ test('shared submit and withdrawal accept only exact current refusal attestation
       operationId: 'op',
     });
     fetcher.mockImplementation(async (url) => {
-      if (String(url).endsWith('shared-capabilities'))
+      if (new URL(String(url)).pathname.endsWith('shared-capabilities'))
         return response(capability);
       if (reply === null) throw new Error('lost acknowledgement');
       if (drift) current = false;
@@ -1192,6 +1610,7 @@ test('shared submit captures original authority across capability and digest', a
       return actualDigest(...args);
     });
   const options = {
+    shareId,
     requestScope: { apiBase: 'http://station.test', authorityKey: 'a' },
     isCurrent: currentA,
   };
@@ -1265,6 +1684,7 @@ test('shared result retains original currentness while hashing and the original 
   let current = true;
   const originalSignal = new AbortController();
   const options = {
+    shareId,
     requestScope: { apiBase: 'http://station.test', authorityKey: 'a' },
     isCurrent: () => current,
     signal: originalSignal.signal,

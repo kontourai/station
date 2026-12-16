@@ -24,6 +24,7 @@
         "width": 1200,
         "height": 800,
         "visible": false,
+        "browserAcceleratorKeys": false,
         "resizable": true,
         "fullscreen": false,
         "decorations": false,

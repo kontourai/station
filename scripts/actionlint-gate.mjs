@@ -902,6 +902,7 @@ const MERGE_QUEUE_WORKFLOWS = new Set([
   '.github/workflows/build-ios.yml',
   '.github/workflows/ci.yml',
   '.github/workflows/merge-queue-regression.yml',
+  SECRET_SCAN_WORKFLOW,
   '.github/workflows/security-analysis.yml',
   '.github/workflows/windows-pr-verification.yml',
 ]);
@@ -2539,9 +2540,15 @@ function hasExactPullRequestSecretScanWorkflow(file, document) {
       'jobs',
     ]) &&
     document.name === 'PR: Secret scan' &&
-    hasExactKeys(document.on, ['push', 'pull_request', 'workflow_dispatch']) &&
+    hasExactKeys(document.on, [
+      'push',
+      'pull_request',
+      MERGE_GROUP,
+      'workflow_dispatch',
+    ]) &&
     hasExactMainBranchTrigger(document.on.push) &&
     hasExactMainBranchTrigger(document.on.pull_request) &&
+    hasExactMergeGroupTrigger(document) &&
     document.on.workflow_dispatch === null &&
     hasOnlyReadContentsPermission(document.permissions) &&
     hasExactKeys(document.concurrency, ['group', 'cancel-in-progress']) &&
@@ -2594,9 +2601,10 @@ function mergeQueueWorkflowFindings(file, document) {
   // Synthetic runner-policy fixtures intentionally omit the workflow trigger
   // surface. Enforce this contract only on a candidate-routing document; the
   // real workflow corpus and trigger-deletion mutations all retain
-  // pull_request_target and therefore remain covered.
+  // pull_request_target or pull_request and therefore remain covered.
   if (
     !workflowHasTrigger(document, PULL_REQUEST_TARGET) &&
+    !workflowHasTrigger(document, 'pull_request') &&
     !workflowHasTrigger(document, MERGE_GROUP)
   )
     return [];
@@ -2908,7 +2916,7 @@ function isExactActionlintArtifactProducer(job) {
     createHash('sha256')
       .update(JSON.stringify(canonicalValue(job)))
       .digest('hex') ===
-    'a196af019371800fd200274758c681aa4c6024d83ecdb7712b439b1c7a207fc3'
+    '56a9d7161b901f02de9bb36ac5248bb6b2c1a69edb2e705caace2a2a5ae3ea6b'
   );
 }
 

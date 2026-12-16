@@ -380,6 +380,18 @@ test.each([1440, 390])(
         expect(
           await sourceToolbar.evaluate((el) => getComputedStyle(el).display),
         ).toBe('flex');
+        const picker = await sourceToolbar.getByRole('combobox').boundingBox();
+        const addSource = await sourceToolbar
+          .getByRole('button', { name: 'Add source' })
+          .boundingBox();
+        if (width === 390) {
+          const toolbar = await sourceToolbar.boundingBox();
+          expect(picker!.width).toBeCloseTo(toolbar!.width, 0);
+          expect(addSource!.y).toBeGreaterThan(picker!.y + picker!.height);
+        } else {
+          expect(addSource!.y).toBeCloseTo(picker!.y, 0);
+          expect(addSource!.height).toBeCloseTo(picker!.height, 0);
+        }
         await capture('add-tool-server-list');
         await listing.click();
         await page.getByRole('heading', { name: 'About' }).waitFor();

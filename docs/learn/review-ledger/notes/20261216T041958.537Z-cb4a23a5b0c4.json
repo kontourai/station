@@ -1,0 +1,13 @@
+{
+  "revision": "db5f95fa655bef6b7e111bebe876827936174bfe",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the Discover source list, Add and Manage dialogs, phone result count and Show examples against the plugin guide. The README and integration guide still link to the same installation and SDK flows. The extensibility audit remains accurate about host authority, and Browse apps in getting started still opens Discover without installing anything.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the Discover source list, Add and Manage dialogs, phone result count and Show examples against the plugin guide. The README and integration guide still link to the same installation and SDK flows. The extensibility audit remains accurate about host authority, and Browse apps in getting started still opens Discover without installing anything.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the Discover source list, Add and Manage dialogs, phone result count and Show examples against the plugin guide. The README and integration guide still link to the same installation and SDK flows. The extensibility audit remains accurate about host authority, and Browse apps in getting started still opens Discover without installing anything.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Discover source list, Add and Manage dialogs, phone result count and Show examples against the plugin guide. The README and integration guide still link to the same installation and SDK flows. The extensibility audit remains accurate about host authority, and Browse apps in getting started still opens Discover without installing anything.","inputs":["docs/guides/plugins.md"]}
+  ]
+}

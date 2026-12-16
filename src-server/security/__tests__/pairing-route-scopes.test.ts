@@ -1226,6 +1226,52 @@ describe('pairing-route-scopes: table-driven lookups', () => {
     ['GET', '/api/tasks/task-1/room/history', 'orchestration:read'],
     ['GET', '/api/tasks/task-1/room/document', 'orchestration:read'],
     ['GET', '/api/tasks/task-1/room/events', 'orchestration:read'],
+    ['GET', '/api/tasks/task-1/room/agent-requests', 'orchestration:read'],
+    [
+      'HEAD',
+      '/api/tasks/task-1/room/agent-results/sessionId/turnId',
+      'orchestration:operate',
+    ],
+    [
+      'GET',
+      '/api/tasks/task-1/room/agent-requests/shared-capabilities',
+      'orchestration:operate',
+    ],
+    [
+      'GET',
+      '/api/tasks/task-1/room/agent-requests/shared',
+      'orchestration:operate',
+    ],
+    [
+      'GET',
+      '/api/tasks/task-1/room/agent-results/shared',
+      'orchestration:operate',
+    ],
+    [
+      'GET',
+      '/api/tasks/task-1/room/agent-results/sessionId/turnId',
+      'orchestration:operate',
+    ],
+    [
+      'POST',
+      '/api/tasks/task-1/room/agent-requests/shared',
+      'orchestration:operate',
+    ],
+    [
+      'DELETE',
+      '/api/tasks/task-1/room/agent-requests/shared/operationId',
+      'orchestration:operate',
+    ],
+    [
+      'GET',
+      '/api/tasks/task-1/room/agent-decisions/shared',
+      'orchestration:operate',
+    ],
+    [
+      'POST',
+      '/api/tasks/task-1/room/agent-decisions/shared',
+      'orchestration:operate',
+    ],
     ['POST', '/api/tasks/task-1/room/messages', 'orchestration:operate'],
     ['POST', '/api/tasks/task-1/room/live', 'orchestration:operate'],
     ['POST', '/api/tasks/task-1/room/edit-plan', 'orchestration:operate'],

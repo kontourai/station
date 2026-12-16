@@ -458,7 +458,9 @@
 
     "packages/contracts/src/__tests__/work-follow-up.test.ts",
 
-    "src-server/services/projects/work-map.ts"
+    "src-server/services/projects/work-map.ts",
+
+    "packages/contracts/src/installation-analytics.ts"
   ],
 
   "checks": [

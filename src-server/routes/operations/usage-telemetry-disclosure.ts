@@ -14,7 +14,10 @@ import {
 import { grantedPairingScope } from '../../security/pairing-route-scopes.js';
 import { requestFromPluginPane } from '../../security/plugin-pane-context.js';
 import type { CurrentRuntimeRequestPrincipalSecurity } from '../../security/runtime-request-security.js';
-import { telemetryChoiceCapabilities } from '../../security/telemetry-choice-authority.js';
+import {
+  mayRaiseTelemetryChoice,
+  telemetryChoiceCapabilities,
+} from '../../security/telemetry-choice-authority.js';
 import type { UsageTelemetryService } from '../../services/usage-telemetry-service.js';
 import {
   checkOtelTelemetryConnection,
@@ -71,6 +74,61 @@ export function createUsageTelemetryDisclosureRoutes(
       await next();
     });
   }
+  app.post('/installation', bodyLimit({ maxSize: 512 }), async (c) => {
+    c.header('Cache-Control', 'private, no-store');
+    if (!mayRaiseTelemetryChoice(c.req.raw, grantedPairingScope(c)))
+      return c.json(
+        { success: false, error: { code: 'telemetry_user_action_required' } },
+        403,
+      );
+    const service = resolve();
+    if (!service)
+      return c.json(
+        { success: false, error: { code: 'telemetry_not_ready' } },
+        503,
+      );
+    const analytics = service.installationAnalytics;
+    const body = await c.req.json().catch(() => null);
+    const status = analytics?.status();
+    if (!analytics || (!status?.enrolled && !status?.available))
+      return c.json(
+        {
+          success: false,
+          error:
+            'Enable Installation analytics in Settings → Advanced → Feature previews and confirm anonymous usage counts.',
+          code: 'feature_preview_disabled',
+          previewId: 'installation-analytics',
+          settingsPath:
+            '/settings?view=feature-previews&highlight=feature-previews',
+        },
+        404,
+      );
+    if (body?.action === 'enroll') {
+      if (!telemetryAllowedByManagedPolicy())
+        return c.json(
+          { success: false, error: { code: 'telemetry_managed' } },
+          403,
+        );
+      if (
+        !(await service.withChoiceWriteLock(
+          async (pending) =>
+            !pending && analytics.enroll(body.population, body.revision),
+        ))
+      )
+        return c.json(
+          { success: false, error: { code: 'installation_consent_invalid' } },
+          409,
+        );
+    } else if (body?.action === 'stop' || body?.action === 'erase') {
+      if (!(await analytics.withdraw(body.action === 'erase')))
+        return c.json(
+          { success: false, error: { code: 'deletion_unconfirmed' } },
+          503,
+        );
+    } else if (body?.action !== 'status')
+      return c.json({ success: false, error: { code: 'invalid_action' } }, 400);
+    return c.json({ success: true, data: analytics.status() });
+  });
   app.on('POST', '/feedback', bodyLimit({ maxSize: 1024 }));
   app.on('POST', '/lite-notices', bodyLimit({ maxSize: 1024 }));
   app.get('/outbox', async (c) => {

@@ -1,0 +1,7 @@
+{
+  "revision": "4063b384b80f753f33be43e6be664c746d33efd0",
+
+  "notes": [
+    {"path":"docs/design/native-capabilities.md","note":"Verified the desktop polling fixture now waits for native imports before starting its clock. The five-second poll, single in-flight refresh and unmount assertions are unchanged.","inputs":["docs/design/native-capabilities.md","src-ui/src/__tests__/PlatformProfile.test.tsx"]}
+  ]
+}

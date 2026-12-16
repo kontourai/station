@@ -4616,6 +4616,18 @@ function overlaps(
   );
 }
 
+async function waitForRoomDialogHistory(page: Page) {
+  // A dialog can disappear before its cleanup Back commits.
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (key) => window.history.state?.[key] ?? null,
+        DIALOG_HISTORY_KEY,
+      ),
+    )
+    .toBeNull();
+}
+
 function roomConversationScreens(): Screen[] {
   return ROOM_SCENES.flatMap(({ scene, room }) =>
     (['dark', 'light'] as const).flatMap((theme) =>
@@ -4629,7 +4641,7 @@ function roomConversationScreens(): Screen[] {
           | undefined;
         let cleanupTask: (() => Promise<void>) | undefined;
         let restoreHandshake: (() => Promise<void>) | undefined;
-        let closeChannelDialogs: (() => Promise<void>) | undefined;
+        let closeRoomDialogs: (() => Promise<void>) | undefined;
         const screen: Screen = {
           name: `room-${room === 'task' ? 'task-' : ''}${scene}-${theme}-${width}`,
           title: `${room === 'task' ? 'Task' : 'Project'} room, ${scene} — ${theme}, ${viewport.width}px`,
@@ -4686,7 +4698,7 @@ function roomConversationScreens(): Screen[] {
               await expect(page).toHaveURL(
                 (url) => url.pathname === `/projects/${slug}`,
               );
-              closeChannelDialogs = async () => {
+              closeRoomDialogs = async () => {
                 for (const name of [
                   'Close channels',
                   'Close channel options',
@@ -4700,15 +4712,7 @@ function roomConversationScreens(): Screen[] {
                     await expect(close).toBeHidden();
                   }
                 }
-                // A drawer can disappear before its cleanup Back commits.
-                await expect
-                  .poll(() =>
-                    page.evaluate(
-                      (key) => window.history.state?.[key] ?? null,
-                      DIALOG_HISTORY_KEY,
-                    ),
-                  )
-                  .toBeNull();
+                await waitForRoomDialogHistory(page);
               };
             }
             await page.evaluate(
@@ -5142,6 +5146,13 @@ function roomConversationScreens(): Screen[] {
               }
               const picker = page.getByRole('dialog', { name: 'Add reaction' });
               await expect(picker).toBeVisible();
+              closeRoomDialogs = async () => {
+                await picker
+                  .getByRole('button', { name: 'Close reactions', exact: true })
+                  .click({ timeout: 5000 });
+                await expect(picker).toBeHidden();
+                await waitForRoomDialogHistory(page);
+              };
               await expect(
                 picker.getByRole('heading', { name: 'Recent' }),
               ).toBeVisible();
@@ -5338,18 +5349,18 @@ function roomConversationScreens(): Screen[] {
             await expectSeparateFaces();
           },
           async afterAudit() {
-            const close = closeChannelDialogs;
-            closeChannelDialogs = undefined;
+            const close = closeRoomDialogs;
+            closeRoomDialogs = undefined;
             await close?.();
           },
           async cleanup() {
-            const close = closeChannelDialogs;
-            closeChannelDialogs = undefined;
+            const close = closeRoomDialogs;
+            closeRoomDialogs = undefined;
             if (close) {
               // A failed capture still has its original error. Record a
               // secondary dialog cleanup failure with the test artifacts.
               await close().catch((error: unknown) =>
-                test.info().attach('Channel dialog cleanup failure', {
+                test.info().attach('Room dialog cleanup failure', {
                   body: String(error),
                   contentType: 'text/plain',
                 }),
@@ -6276,9 +6287,12 @@ function childChatScreens(): Screen[] {
             theme,
           );
           const dock = page.locator('#chat-dock');
-          await expect(
-            dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-          ).toBeVisible({ timeout: 20000 });
+          const breadcrumb = dock.getByRole('navigation', {
+            name: 'Chat breadcrumb',
+          });
+          await expect(breadcrumb).toBeVisible({
+            timeout: APP_SHELL_READY_TIMEOUT_MS,
+          });
           await expect(
             dock.getByText(
               'The navigation keeps the parent draft and header controls available.',
@@ -6295,18 +6309,18 @@ function childChatScreens(): Screen[] {
           await expect(page, 'child Back retains the parent URL').toHaveURL(
             beforeBack,
           );
-          await expect(
-            dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-          ).toBeHidden();
+          await expect(breadcrumb).toBeHidden();
           await expect(
             dock.getByText('The review is ready.', { exact: true }),
           ).toBeVisible();
-          // A full navigation: the same splash wait and breadcrumb budget as
-          // this screen's first load, not the 5 s default.
-          await gotoAppShell(page, reopen.toString());
-          await expect(
-            dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-          ).toBeVisible({ timeout: 20000 });
+          // Both ways back to the parent require a full app boot on reopen.
+          const reopenChild = async () => {
+            await gotoAppShell(page, reopen.toString());
+            await expect(breadcrumb).toBeVisible({
+              timeout: APP_SHELL_READY_TIMEOUT_MS,
+            });
+          };
+          await reopenChild();
           // Real pointer actions prove the way back survives header
           // clipping: ‹ on a phone, the long ancestor crumb on a wider bar.
           for (const name of viewport.width < 600
@@ -6314,9 +6328,10 @@ function childChatScreens(): Screen[] {
             : [
                 'Plan the change across the workspace and review every navigation boundary',
               ]) {
-            const control = dock
-              .getByRole('navigation', { name: 'Chat breadcrumb' })
-              .getByRole('button', { name, exact: true });
+            const control = breadcrumb.getByRole('button', {
+              name,
+              exact: true,
+            });
             await expect(control).toBeVisible();
             const box = (await control.boundingBox())!;
             expect(box.width).toBeGreaterThanOrEqual(44);
@@ -6334,16 +6349,11 @@ function childChatScreens(): Screen[] {
               `${name} is hit-testable at its center`,
             ).toBe(true);
             await control.click();
-            await expect(
-              dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-            ).toBeHidden();
+            await expect(breadcrumb).toBeHidden();
             await expect(
               dock.getByText('The review is ready.', { exact: true }),
             ).toBeVisible();
-            await page.goto(reopen.toString());
-            await expect(
-              dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-            ).toBeVisible();
+            await reopenChild();
           }
           if (viewport.width < 600)
             await dock
@@ -6368,9 +6378,7 @@ function childChatScreens(): Screen[] {
               'The implementation preserves the parent conversation.',
             ),
           ).toBeVisible();
-          await expect(
-            dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-          ).toContainText(
+          await expect(breadcrumb).toContainText(
             'Plan the change across the workspace and review every navigation boundary',
           );
           // The child's instruction history was read for this final document

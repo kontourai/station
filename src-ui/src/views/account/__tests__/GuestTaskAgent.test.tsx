@@ -1,0 +1,566 @@
+/** @vitest-environment jsdom */
+import { createHash, webcrypto } from 'node:crypto';
+import {
+  PROJECT_SHARED_TASK_VERSION,
+  type ProjectSharedTaskSummary,
+} from '@kontourai/station-contracts/project-shared-task';
+import {
+  type SharedAgentRequest,
+  type SharedWorkRecord,
+  TASK_ROOM_CONTEXT_VERSION,
+  TASK_ROOM_SHARED_CONTEXT_VERSION,
+  TASK_ROOM_SHARED_RESULT_VERSION,
+  TASK_ROOM_SHARED_WORK_VERSION,
+} from '@kontourai/station-contracts/task-room-work';
+import { taskRoomModelOptionsDigest } from '@kontourai/station-sdk/client';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { afterEach, expect, test, vi } from 'vitest';
+import { GuestTaskReply } from '../GuestTaskReply';
+
+const apiBase = window.location.origin;
+const principalId = `human:deployment:${'a'.repeat(64)}`;
+const replacement = `human:deployment:${'b'.repeat(64)}`;
+const shared: ProjectSharedTaskSummary = {
+  version: PROJECT_SHARED_TASK_VERSION,
+  shareId: '5c43244d-983d-4795-8b12-bf49c02632d6',
+  sharedAt: '2026-09-20T00:01:00.000Z',
+  project: {
+    stationId: 'test-station',
+    localProjectId: 'a',
+    localProjectSlug: 'alpha',
+    portableProjectId: 'a-portable',
+  },
+  task: {
+    id: 'review',
+    title: 'Rollout',
+    status: 'ready',
+    createdAt: '2026-09-20T00:00:00.000Z',
+  },
+};
+const task = {
+  taskId: shared.task.id,
+  taskCreatedAt: shared.task.createdAt,
+  projectId: shared.project.localProjectId,
+};
+const hash = (text: string) => createHash('sha256').update(text).digest('hex');
+const brief = {
+  version: TASK_ROOM_CONTEXT_VERSION,
+  title: 'Rollout',
+  description: '',
+  text: 'Friday at 11',
+  documentRevision: 'v1',
+  digest: hash(
+    JSON.stringify([
+      TASK_ROOM_CONTEXT_VERSION,
+      task.projectId,
+      task.taskId,
+      task.taskCreatedAt,
+      'Rollout',
+      '',
+      'v1',
+      'Friday at 11',
+    ]),
+  ),
+};
+const markdown =
+  '**Approved** [Notes](https://example.test) ![tracker](https://example.test/image) <img src="//example.test/pixel">';
+const thread = {
+  ...task,
+  conversationId: 'conversation',
+  originSessionId: 'session',
+};
+const reference = {
+  ...thread,
+  version: TASK_ROOM_SHARED_RESULT_VERSION,
+  sessionId: 'session',
+  turnId: 'published',
+  sequence: 5,
+  proposalDigest: 'b'.repeat(64),
+  contentDigest: hash(markdown),
+};
+const agentId = 'editor';
+const modelId = 'local-model';
+const ok = (data: unknown) => Response.json({ success: true, data });
+const button = (name: string) => screen.findByRole('button', { name });
+const field = () =>
+  screen.getByRole('textbox', { name: 'Ask about this Task' });
+
+function mount({
+  role = 'contributor',
+  granted = true,
+  writable = true,
+  origin = apiBase,
+  holdAnswer,
+  availableModels = [modelId],
+  loseAck = false,
+  refuseRetry = false,
+}: {
+  role?: string;
+  granted?: boolean;
+  writable?: boolean;
+  origin?: string;
+  holdAnswer?: Promise<void>;
+  availableModels?: string[];
+  loseAck?: boolean;
+  refuseRetry?: boolean;
+} = {}) {
+  vi.stubGlobal('crypto', webcrypto);
+  const commands: SharedAgentRequest[] = [];
+  const calls: string[] = [];
+  const approvals: unknown[] = [];
+  const auth: string[] = [];
+  const violations: string[] = [];
+  let session = principalId;
+  let accepted: SharedWorkRecord | undefined;
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    const request = new URL(url);
+    const path = request.pathname;
+    if (new Headers(init?.headers).has('authorization')) auth.push(path);
+    if (path === '/api/account-auth/session')
+      return ok({
+        principal: { id: session, kind: 'human', display: 'Guest' },
+        issuer: 'station:test',
+        expiresAt: '2099-01-01T00:00:00.000Z',
+        contacts: [],
+      });
+    if (path === '/api/tool-library/access')
+      return Response.json({
+        success: true,
+        principalId,
+        data: {
+          principalId,
+          station: { operator: false },
+          projects: [{ id: 'a', slug: 'alpha', role }],
+        },
+      });
+    if (path === '/api/tasks/review/room')
+      return ok({
+        kind: 'existing',
+        scope: { projectId: 'alpha', taskId: task.taskId },
+        channelId: 'task-room',
+        assurance: 'L0',
+        capabilities: {
+          historyRead: true,
+          messageWrite: writable,
+          live: true,
+          documentRead: true,
+          documentWrite: false,
+          revisionLinks: false,
+        },
+      });
+    calls.push(path);
+    if (
+      request.origin !== apiBase ||
+      request.searchParams.get('share') !== shared.shareId ||
+      init?.redirect !== 'error'
+    )
+      violations.push(path);
+    if (path.endsWith('/agent-requests/shared-capabilities'))
+      return granted
+        ? ok({
+            version: TASK_ROOM_SHARED_WORK_VERSION,
+            kind: 'available',
+            contextVersion: TASK_ROOM_SHARED_CONTEXT_VERSION,
+            resultVersion: TASK_ROOM_SHARED_RESULT_VERSION,
+            mode: 'model-only',
+            nextTurn: 'durable',
+            agents: [
+              {
+                agentId,
+                definitionFingerprint: `sha256:${'a'.repeat(64)}`,
+                modelIds: availableModels,
+              },
+            ],
+            context: brief,
+          })
+        : new Response(null, { status: 404 });
+    if (path.endsWith('/agent-decisions/shared')) {
+      if (init?.method === 'POST') {
+        approvals.push(JSON.parse(String(init.body)));
+        throw new Error('Acknowledgement lost');
+      }
+      return ok({
+        canApprove: role === 'admin',
+        accepted: approvals.length
+          ? [
+              {
+                reference,
+                approverId: principalId,
+                acceptedAt: '2026-12-01T12:00:00.000Z',
+              },
+            ]
+          : [],
+      });
+    }
+    if (path.endsWith('/agent-results/shared') && !granted)
+      return Response.json(
+        { success: false, error: 'Shared request unavailable.' },
+        { status: 404 },
+      );
+    if (path.endsWith('/agent-results/shared'))
+      return ok([{ agentId, modelId, requesterId: 'teammate', reference }]);
+    if (path.endsWith('/agent-results/session/published')) {
+      await holdAnswer;
+      return ok({ reference, markdown });
+    }
+    if (path.endsWith('/agent-requests/shared')) {
+      if (init?.method === 'POST') {
+        const command = JSON.parse(String(init.body)) as SharedAgentRequest;
+        commands.push(command);
+        if (loseAck && commands.length === 1)
+          throw new Error('connection closed');
+        if (refuseRetry && commands.length === 2)
+          return ok({
+            version: TASK_ROOM_SHARED_WORK_VERSION,
+            kind: 'not-sent',
+            reason: 'context',
+            ...task,
+            expectedActorId: principalId,
+            operationId: command.operationId,
+            inputDigest: await taskRoomModelOptionsDigest(command),
+          });
+        const context = {
+          version: TASK_ROOM_SHARED_CONTEXT_VERSION,
+          brief,
+          results: command.context.results.map((reference) => ({
+            reference,
+            markdown,
+          })),
+        } as const;
+        accepted = {
+          ...task,
+          version: TASK_ROOM_SHARED_WORK_VERSION,
+          operationId: command.operationId,
+          requesterId: principalId,
+          expectedActorId: principalId,
+          agentId,
+          modelId,
+          inputDigest: await taskRoomModelOptionsDigest(command),
+          context: {
+            ...context,
+            digest: await taskRoomModelOptionsDigest(context),
+          },
+          thread,
+          target: command.target,
+          state: 'waiting',
+        };
+        return ok({ kind: 'accepted', record: accepted, replayed: false });
+      }
+      return ok({
+        version: TASK_ROOM_SHARED_WORK_VERSION,
+        records: accepted ? [accepted] : [],
+      });
+    }
+    if (
+      accepted &&
+      path.endsWith(`/agent-requests/shared/${accepted.operationId}`) &&
+      init?.method === 'DELETE'
+    ) {
+      const command = JSON.parse(String(init.body));
+      if (
+        command.expectedActorId !== principalId ||
+        command.inputDigest !== accepted.inputDigest
+      )
+        violations.push('withdraw');
+      accepted = { ...accepted, state: 'withdrawn' };
+      return ok({ kind: 'accepted', record: accepted, replayed: false });
+    }
+    violations.push(path);
+    throw new Error(`Unexpected request ${path}`);
+  });
+  const client = new QueryClient();
+  const view = (actor: string) => (
+    <QueryClientProvider client={client}>
+      <GuestTaskReply
+        apiBase={origin}
+        principalId={actor}
+        shared={shared}
+        onSent={vi.fn()}
+      />
+    </QueryClientProvider>
+  );
+  const rendered = render(view(principalId));
+  return {
+    commands,
+    approvals,
+    calls,
+    auth,
+    violations,
+    client,
+    reopen: () => {
+      rendered.rerender(<div />);
+      rendered.rerender(view(principalId));
+    },
+    replace: () => {
+      session = replacement;
+      rendered.rerender(view(session));
+    },
+    downgrade: async () => {
+      role = 'commenter';
+      granted = false;
+      await act(async () => {
+        await client.refetchQueries({
+          queryKey: ['guest-agent-answers'],
+          type: 'active',
+        });
+      });
+    },
+    switchAccount: () => {
+      session = replacement;
+    },
+  };
+}
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+test('inspects a teammate’s text without loading assets, refines the reviewed answer and withdraws a waiting request', async () => {
+  const result = mount({});
+  const reply = await screen.findByRole('textbox', {
+    name: 'Reply to this Task',
+  });
+  fireEvent.change(reply, { target: { value: 'Private draft' } });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  const answer = await screen.findByRole('region', {
+    name: 'Published answer',
+  });
+  await waitFor(() =>
+    expect(answer.querySelector('strong')?.textContent).toBe('Approved'),
+  );
+  expect(answer.textContent).toContain('Notes');
+  expect(answer.textContent).toContain('Image omitted');
+  expect(answer.querySelector('img,iframe,a')).toBeNull();
+  fireEvent.click(await screen.findByText('Answer details'));
+  expect(
+    screen.getByText('Independent checks').nextElementSibling?.textContent,
+  ).toBe('None attached');
+  expect(screen.getByText('Funding').nextElementSibling?.textContent).toBe(
+    'Details unavailable',
+  );
+  expect(screen.queryByText('Accept this answer')).toBeNull();
+  fireEvent.click(await button('Plain text'));
+  expect(answer.textContent).toBe(markdown);
+  expect(answer.querySelector('img,iframe,a')).toBeNull();
+  fireEvent.click(await button('Refine'));
+  fireEvent.change(field(), { target: { value: 'Improve it' } });
+  expect(field().getAttribute('enterkeyhint')).toBe('enter');
+  expect(fireEvent.keyDown(field(), { key: 'Enter' })).toBe(true);
+  expect(result.commands).toHaveLength(0);
+  fireEvent.click(await button('Send to agent'));
+  fireEvent.click(await button('Withdraw'));
+  await screen.findByText('Request withdrawn');
+  expect(result.commands).toHaveLength(1);
+  expect(result.commands[0]).toMatchObject({
+    prompt: 'Improve it',
+    agentId,
+    modelId,
+    expectedActorId: principalId,
+    context: {
+      brief: { documentRevision: 'v1', digest: brief.digest },
+      results: [reference],
+    },
+    target: { kind: 'thread', thread },
+  });
+  expect(JSON.stringify(result.commands)).not.toContain('Private draft');
+  fireEvent.click(await button('Reply'));
+  expect(
+    screen.getByRole('textbox', { name: 'Reply to this Task' }),
+  ).toHaveProperty('value', 'Private draft');
+  expect(result.auth).toEqual([]);
+  expect(result.violations).toEqual([]);
+});
+
+test('an admin recovers a lost acceptance response and returns to the verified answer without another send', async () => {
+  const result = mount({ role: 'admin' });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  fireEvent.click(await button('Accept this answer'));
+  await screen.findByText('Accepted by you');
+  result.reopen();
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Open accepted answer 1'));
+  await screen.findByText('Approved', { selector: 'strong' });
+  await screen.findByText('Accepted by you');
+  expect(result.approvals).toEqual([
+    { expectedActorId: principalId, reference },
+  ]);
+  expect(result.commands).toEqual([]);
+  expect(result.violations).toEqual([]);
+  expect(result.auth).toEqual([]);
+});
+
+test('a refinement follows the original model even when another model is first', async () => {
+  const result = mount({ availableModels: ['another', modelId] });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  fireEvent.click(await button('Refine'));
+  const choice = screen.getByRole('combobox', { name: 'Agent and model' });
+  expect(choice).toHaveProperty('disabled', true);
+  fireEvent.change(field(), { target: { value: 'Shorter' } });
+  fireEvent.click(await button('Send to agent'));
+  await button('Withdraw');
+  expect(result.commands).toMatchObject([
+    { agentId, modelId, target: { kind: 'thread', thread } },
+  ]);
+});
+
+test('a removed model leaves its published answer readable without a misleading refinement', async () => {
+  const result = mount({ availableModels: ['another'] });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  await screen.findByText('The original agent or model is unavailable.');
+  expect(screen.queryByRole('button', { name: 'Refine' })).toBeNull();
+  expect(result.commands).toEqual([]);
+});
+
+test('recovers and withdraws waiting work on return without restoring or replaying the prompt', async () => {
+  const result = mount();
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.change(field(), { target: { value: 'First private request' } });
+  fireEvent.click(await button('Send to agent'));
+  await button('Withdraw');
+  result.reopen();
+  expect(screen.queryByRole('button', { name: 'Ask agent' })).toBeNull();
+  fireEvent.click(await button('Ask agent'));
+  const withdraw = await button('Withdraw earlier request 1 for editor');
+  expect(field()).toHaveProperty('value', '');
+  expect(screen.queryByText('First private request')).toBeNull();
+  fireEvent.click(withdraw);
+  await screen.findByText('Request withdrawn');
+  expect(result.commands).toHaveLength(1);
+  expect(result.violations).toEqual([]);
+  expect(result.auth).toEqual([]);
+});
+
+test('checks an unknown request before reusing exactly the same intent', async () => {
+  const result = mount({ role: 'admin', loseAck: true });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.change(field(), { target: { value: 'Summarize' } });
+  fireEvent.click(await button('Send to agent'));
+  await screen.findByText('Request unconfirmed');
+  fireEvent.click(await button('Retry'));
+  await screen.findByText('Waiting to start');
+  expect(result.commands).toHaveLength(2);
+  expect(result.commands[1]).toEqual(result.commands[0]);
+  expect(result.commands[0]).toMatchObject({
+    target: { kind: 'new-thread' },
+    context: { results: [] },
+  });
+  expect(result.auth).toEqual([]);
+  expect(result.violations).toEqual([]);
+});
+
+test('restores the draft when the exact retry confirms the Brief changed before acceptance', async () => {
+  const result = mount({ loseAck: true, refuseRetry: true });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  fireEvent.click(await button('Refine'));
+  fireEvent.change(field(), { target: { value: 'Summarize' } });
+  fireEvent.click(await button('Send to agent'));
+  fireEvent.click(await button('Retry'));
+  expect(
+    await screen.findByRole('textbox', { name: 'Ask about this Task' }),
+  ).toHaveProperty('value', 'Summarize');
+  expect(result.commands[1]).toEqual(result.commands[0]);
+  fireEvent.change(field(), { target: { value: 'What changed?' } });
+  fireEvent.click(await button('Send to agent'));
+  await button('Withdraw');
+  expect(result.commands[2]?.operationId).not.toBe(
+    result.commands[0]?.operationId,
+  );
+  expect(result.commands[2]).toMatchObject({
+    prompt: 'What changed?',
+    context: { results: [reference] },
+    target: { kind: 'thread', thread },
+  });
+});
+
+test.each([
+  { role: 'commenter' },
+  { role: 'viewer', writable: false },
+  { role: 'owner', origin: 'https://station.example.test' },
+  { role: 'contributor', granted: false },
+])(
+  'keeps ordinary discussion independent of agent availability for %o',
+  async (options) => {
+    const result = mount(options);
+    if (options.writable === false) await screen.findByText('Viewer');
+    else await screen.findByText(/Can reply/);
+    if (options.granted === false)
+      await waitFor(() => expect(result.calls.length).toBe(1));
+    await waitFor(() => expect(result.client.isFetching()).toBe(0));
+    expect(screen.queryByRole('button', { name: 'Ask agent' })).toBeNull();
+    if (options.granted !== false) expect(result.calls).toHaveLength(0);
+    expect(result.auth).toEqual([]);
+  },
+);
+
+test('a delayed answer and draft disappear when the guest account changes', async () => {
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const result = mount({ role: 'owner', holdAnswer: hold });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.change(field(), { target: { value: 'Old draft' } });
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  await waitFor(() =>
+    expect(result.calls.some((path) => path.endsWith('/published'))).toBe(true),
+  );
+  result.replace();
+  release();
+  await screen.findByRole('textbox', { name: 'Reply to this Task' });
+  await waitFor(() => expect(result.client.isFetching()).toBe(0));
+  expect(screen.queryByText(/Approved/)).toBeNull();
+  expect(screen.queryByDisplayValue('Old draft')).toBeNull();
+  expect(result.auth).toEqual([]);
+});
+
+test('account replacement before send blocks the request and clears the agent panel', async () => {
+  const result = mount({});
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.change(field(), { target: { value: 'Ask' } });
+  result.switchAccount();
+  fireEvent.click(await button('Send to agent'));
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Ask agent' })).toBeNull(),
+  );
+  expect(result.commands).toHaveLength(0);
+  expect(result.auth).toEqual([]);
+});
+
+test('losing execute access removes the live answer and waiting request but retains the discussion draft', async () => {
+  const result = mount();
+  const reply = await screen.findByRole('textbox', {
+    name: 'Reply to this Task',
+  });
+  fireEvent.change(reply, { target: { value: 'Still discussing' } });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  await screen.findByText('Approved', { selector: 'strong' });
+  fireEvent.change(field(), { target: { value: 'Explain the rollout' } });
+  fireEvent.click(await button('Send to agent'));
+  await button('Withdraw');
+  await result.downgrade();
+  await screen.findByText('Commenter · Can reply');
+  expect(
+    screen.getByRole('textbox', { name: 'Reply to this Task' }),
+  ).toHaveProperty('value', 'Still discussing');
+  expect(screen.queryByRole('region', { name: 'Published answer' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Ask agent' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Withdraw' })).toBeNull();
+  expect(screen.queryByText('Approved', { selector: 'strong' })).toBeNull();
+  expect(result.commands).toHaveLength(1);
+  expect(result.violations).toEqual([]);
+});

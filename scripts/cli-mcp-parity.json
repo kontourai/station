@@ -636,6 +636,10 @@
       "exempt": "person-only",
       "reason": "External MCP client credentials (/api/orchestration/station-control/external-clients)."
     },
+    "mcp-clients serve": {
+      "exempt": "local-host",
+      "reason": "Runs the local stdio MCP transport for a paired Station."
+    },
     "media-tools download": {
       "exempt": "local-host",
       "reason": "Downloads/inspects transcription binaries for this host."

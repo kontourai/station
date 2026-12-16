@@ -154,7 +154,19 @@
 
     "packages/telemetry-broker/passive-signals.mjs",
 
-    "deploy/telemetry-worker/src/insights-explorer.ts"
+    "deploy/telemetry-worker/src/insights-explorer.ts",
+
+    "src-server/services/installation-analytics.ts",
+
+    "src-ui/src/views/settings/InstallationAnalytics.tsx",
+
+    "packages/contracts/src/installation-analytics.ts",
+
+    "deploy/telemetry-worker/src/installation-store.ts",
+
+    "deploy/telemetry-worker/src/installation-page.ts",
+
+    "src-ui/src/views/settings/__tests__/InstallationAnalytics.test.tsx"
   ],
 
   "checks": [

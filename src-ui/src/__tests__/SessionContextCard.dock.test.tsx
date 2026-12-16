@@ -38,6 +38,10 @@ import {
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
+import {
+  getCustomAppearanceSnapshot,
+  publishPresentation,
+} from '../lib/custom-appearance/presentation';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { ChatSession } from '../types';
 import type { HomeWorkItem } from '../views/home/home-view-model';
@@ -620,6 +624,37 @@ const mismatchLabel = () =>
 const chip = () => screen.queryByRole('button', { name: /^This chat/ });
 
 describe('session context card visibility follows the dock body width', () => {
+  test('one landscape spans the reader and the inline details card', async () => {
+    fixture.surfaceWidth = 1200;
+    const previous = getCustomAppearanceSnapshot();
+    try {
+      publishPresentation({
+        ...previous,
+        active: {
+          version: 1,
+          name: 'Valley',
+          css: '',
+          palette: {},
+          visual: { landscape: 0.65 },
+        },
+      });
+      renderDock();
+      await waitFor(() => expect(card()).not.toBeNull());
+      const row = card()!.parentElement!;
+      expect(row.classList.contains('chat-dock__workspace')).toBe(true);
+      await waitFor(() =>
+        expect(
+          row.querySelector(':scope > .workspace-landscape'),
+        ).not.toBeNull(),
+      );
+      expect(row.querySelectorAll('.workspace-landscape')).toHaveLength(1);
+      act(() => publishPresentation(previous));
+      expect(row.querySelector('.workspace-landscape')).toBeNull();
+    } finally {
+      act(() => publishPresentation(previous));
+    }
+  });
+
   test('a wide dock shows the card and hides the header items it repeats', async () => {
     fixture.surfaceWidth = 1200;
     renderDock();
