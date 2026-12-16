@@ -188,7 +188,7 @@ decides trust.
 | **Impostor listener**: any process that binds the recorded port while the real Station is down, including another OS user and a sandboxed app | In scope | This is attempt 3 and Finding 1. Ports are not per user. | The app sends nothing until TLS proves the pinned host key. A port held by an impostor gives it only a refused handshake. |
 | **Another local OS user** | In scope | The OS separates users. Station must not undo that through loopback. | Owner-only Station home (mode checks on POSIX, DACL checks on Windows); pinned TLS; mint authority requires a private home write. |
 | **Agent subprocess Station starts, through Station's channels**: environment, argv, inherited handles, files Station writes into a workspace or temp directory, logs, transcripts, tool results, Station Control and MCP tools, HTTP with the agent's own token | In scope on every OS | Attempt 4 failed here. Station controls every one of these channels. | Nothing secret enters the server environment or argv; enrollment routes refuse any request carrying a Station credential or internal header; nothing is logged; canary tests at every spawn site. |
-| **Agent under OS confinement** (Seatbelt, bubblewrap, Codex's sandbox) | In scope where the profile applies | The profile is an OS boundary Station sets. | The profile hides the Station home and the credential store. Each profile must be tested to deny the challenge directory, the identity key and the credential store. Codex's profile is not yet shown to hide the Station home (see NOT_VERIFIED). |
+| **Agent under OS confinement** (Seatbelt, bubblewrap, Codex's sandbox) | In scope where the profile applies | The profile is an OS boundary Station sets. | The profile hides the Station home and the credential store. Each profile must be tested to deny the challenge directory, the identity key and the credential store. The Codex command profile denies Station paths. Its parent process and OS credential access still require separate confinement (see NOT_VERIFIED). |
 | **Unconfined agent, or any other same-user program, that deliberately attacks Station** | Outside protection once explicitly trusted, or independent of Station | It can read and rewrite the Station home, replace the service definition, read the credential store on Windows and Linux, inject into same-user processes on Windows, ptrace descendants on Linux, and send input to windows on Windows and X11. Station cannot defend a same-user boundary the OS does not draw. | Defense in depth only: no standing mint secret, so the trivial path (`cat local-grant.secret`) is gone; a mint leaves a visible Devices entry; macOS keychain prompts depend on the item ACL. |
 | **Malware with full same-user code execution** | Out of scope | Same as the row above, with intent. | Nothing in this design. |
 | **Root or administrator, physical access, a compromised OS keychain, a compromised Station build** | Out of scope | These defeat every local control. Build integrity is ADR 0020 D4's job. | None. |
@@ -698,8 +698,12 @@ S5 and S8 still require production clients.
    environment on current releases.
 4. That unconfined agents can read `<home>/security/environment.json` and
    `runtime/` on each OS (assumed; same-user file access).
-5. Codex's sandbox read scope: its profile denies `.codex` and `.claude` but
-   nothing found denies the Station home.
+5. Codex isolation beyond commands running under `station-workspace`.
+   The [sandbox probe](../../src-server/providers/__tests__/codex-project-config.process.test.ts)
+   covers synthetic Station files, a linked credential directory, a
+   workspace alias and the selected engine credential. Verify each OS,
+   read-only sessions, the engine process itself, tool servers and native
+   credential services separately before enabling enrollment.
 6. That a confined agent cannot reach Secret Service through any session bus.
 7. End-to-end enforcement of the pin, redirect and resumption rules by
    the native broker and CLI, including every profile mutation.

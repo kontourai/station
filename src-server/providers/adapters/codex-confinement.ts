@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import {
   copyFile,
   lstat,
@@ -27,7 +27,11 @@ import {
   isAllowedExtraDelegationGitPath,
   isHighRiskDelegationGitPath,
 } from '../../security/confinement/delegation-grants.js';
-import { discoverSeatbeltGitLayout } from '../../security/confinement/seatbelt.js';
+import {
+  canonicalPath,
+  discoverSeatbeltGitLayout,
+  hiddenSecretPaths,
+} from '../../security/confinement/seatbelt.js';
 import { execGit } from '../../utils/git-exec.js';
 import { isCanonicalPathWithin } from '../../utils/path-containment.js';
 import { resolveHomeDir } from '../../utils/paths.js';
@@ -279,18 +283,24 @@ function rootsConfined(
 export function codexConfinementConfigArgs(
   confinement: StationConfinement | undefined,
   git?: ConfinementPlan['delegatedCodexGit'],
+  configurationHome?: string,
 ): string[] {
   if (confinement === 'host') return [];
   const home = resolveHomeDir();
-  const keys = [delegationGrantKeyPath(home), autopilotGrantKeyPath(home)];
+  // Keep project writes and the engine's TMPDIR, but deny both the
+  // configured names and resolved targets, including secrets created later.
+  const secrets = [
+    ...hiddenSecretPaths({ stationHome: home }),
+    delegationGrantKeyPath(home),
+    autopilotGrantKeyPath(home),
+  ];
+  if (configurationHome) secrets.push(join(configurationHome, 'auth.json'));
   const rules = new Map<string, string>();
   for (const path of git?.writableDirectories ?? []) rules.set(path, 'write');
   for (const path of git?.readOnlyPaths ?? []) rules.set(path, 'read');
-  for (const key of keys) {
-    if (existsSync(key)) {
-      rules.set(key, 'deny');
-      rules.set(realpathSync(key), 'deny');
-    }
+  for (const path of secrets) {
+    rules.set(path, 'deny');
+    rules.set(canonicalPath(path), 'deny');
   }
   const paths = Array.from(
     rules,

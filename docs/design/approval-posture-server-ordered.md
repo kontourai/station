@@ -970,6 +970,12 @@ Its posture comes from the `sandbox` and `activePermissionProfile` of Codex's
     `.git` and `.agents` read-only, but a profile with its own
     `:workspace_roots` entries loses that (EXECUTED, codex-cli 0.162.1:
     `.git/hooks`, `refs/remotes` and `packed-refs` became writable).
+    The same profile denies the Station root and runtime home, the secret
+    paths shared with Seatbelt and bubblewrap, and the selected Codex
+    home's `auth.json`. It covers both the configured paths and their
+    resolved targets at launch. The engine process still needs its own
+    credentials. The profile applies to sandboxed commands and does not
+    isolate the app-server itself or block native credential APIs.
   - `-c sandbox_workspace_write.writable_roots=[]`, for a thread not under
     the profile (a `read-only` review start, or a Codex that does not apply
     it), whose tightening restores the reported workspace baseline.

@@ -765,7 +765,9 @@ describe('#3800: workspace configuration cannot widen a confined Codex sandbox',
     '-c',
     'default_permissions="station-workspace"',
     '-c',
-    'permissions.station-workspace={extends=":workspace",filesystem={":workspace_roots"={".git"="read",".agents"="read","**/.codex"="deny","**/.codex/**"="deny","**/.claude"="deny","**/.claude/**"="deny"}}}',
+    expect.stringContaining(
+      'permissions.station-workspace={extends=":workspace",filesystem={":workspace_roots"={".git"="read",".agents"="read","**/.codex"="deny","**/.codex/**"="deny","**/.claude"="deny","**/.claude/**"="deny"},',
+    ),
     '-c',
     'sandbox_workspace_write.writable_roots=[]',
     '-c',
@@ -783,6 +785,17 @@ describe('#3800: workspace configuration cannot widen a confined Codex sandbox',
     expect(run.outcome).toEqual({ ok: true });
     // Codex applies the last `-c` for a key, so the pin must come last.
     expect(run.spawnArgs?.slice(-PIN.length)).toEqual(PIN);
+    const profile = run.spawnArgs?.at(-5);
+    for (const secret of [
+      '.ssh',
+      '.aws',
+      '.git-credentials',
+      '.codex/auth.json',
+    ]) {
+      expect(profile).toContain(
+        `${JSON.stringify(join(homedir(), secret))}="deny"`,
+      );
+    }
     expect(run.spawnArgs?.slice(0, 2)).toEqual([
       '-c',
       'sandbox_workspace_write.writable_roots=["/"]',
