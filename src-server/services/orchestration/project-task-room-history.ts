@@ -33,6 +33,7 @@ import {
   projectTaskRoomHistoryOperations,
   projectTaskRoomHistoryPageRecords,
 } from '../../telemetry/metrics.js';
+import { deniedBeforeTaskCommit } from '../projects/task-transfer-fence.js';
 import { measureBoundedJson, plainDataObject } from './bounded-json.js';
 import {
   REPLICA_BYTES,
@@ -42,7 +43,13 @@ import {
   replicaScopeDigest,
   validReplicaAction,
 } from './project-task-room-replica.js';
+import {
+  captureReplicaFiles,
+  type ReadLocalFile,
+  readReplicaFile,
+} from './project-task-room-replica-files.js';
 import type { ProjectTaskRoomSourceSeal } from './project-task-room-source-seal.js';
+import type { SqliteDatabase } from './sqlite-database.js';
 
 export const PROJECT_TASK_ROOM_LIMITS = Object.freeze({
   requestBytes: 48 * 1024,
@@ -206,10 +213,18 @@ export interface ProjectTaskRoomHistory extends ProjectTaskRoomAuthority {
     proposalId: string;
   }): Promise<ProjectTaskRoomRecord | undefined>;
 
+  readReplicaAttachment?(input: {
+    grant: ProjectTaskRoomGrant<'history-read' | 'message-write'>;
+    taskCreatedAt: string;
+    id: string;
+  }): Promise<ReturnType<ReadLocalFile>>;
   transferReplica(
     input: ReplicaIntent & {
       grant: ProjectTaskRoomGrant<'home-transfer'>;
       replica: ReplicaAction;
+      taskCreatedAt?: string;
+      taskDigest?: string;
+      readLocalFile?: ReadLocalFile;
       current: () => boolean;
     },
   ): Promise<ReplicaOutcome>;
@@ -241,6 +256,7 @@ export interface ProjectTaskRoomOutputFeedbackTargets {
   ): Promise<'admitted' | 'denied' | 'unavailable'>;
 }
 interface ProjectTaskRoomHistoryInput {
+  replicaFiles?: Pick<SqliteDatabase, 'prepare'>;
   outputFeedbackTargets?: ProjectTaskRoomOutputFeedbackTargets;
   databasePath: string;
   capabilities: ProjectTaskRoomCapabilityAuthority;
@@ -856,7 +872,8 @@ function createProjectTaskRoomHistoryInternal(
     input: Parameters<ProjectTaskRoomHistory['sealSource']>[0],
   ): ReturnType<ProjectTaskRoomHistory['sealSource']> {
     const result = await writeTransfer(input);
-    return result.kind === 'ready' ||
+    return result.kind === 'activated' ||
+      result.kind === 'ready' ||
       result.kind === 'imported' ||
       result.kind === 'exported'
       ? { kind: 'unavailable' }
@@ -866,11 +883,14 @@ function createProjectTaskRoomHistoryInternal(
     input: Parameters<ProjectTaskRoomHistory['transferReplica']>[0],
   ): Promise<ReplicaOutcome> {
     if (!validReplicaAction(input.replica) || !input.current())
-      return { kind: 'denied' };
+      return deniedBeforeTaskCommit;
     const result = await writeTransfer(
       input,
       structuredClone(input.replica),
       input.current,
+      input.taskCreatedAt,
+      input.taskDigest,
+      input.readLocalFile,
     );
     return result.kind === 'sealed' ? { kind: 'unavailable' } : result;
   }
@@ -883,6 +903,9 @@ function createProjectTaskRoomHistoryInternal(
     }: Parameters<ProjectTaskRoomHistory['sealSource']>[0],
     replica?: ReplicaAction,
     current: () => boolean = () => true,
+    taskCreatedAt?: string,
+    taskDigest?: string,
+    readLocalFile?: ReadLocalFile,
   ): Promise<
     ReplicaOutcome | { kind: 'sealed'; seal: ProjectTaskRoomSourceSeal }
   > {
@@ -901,11 +924,13 @@ function createProjectTaskRoomHistoryInternal(
       resolved.kind !== 'granted' ||
       resolved.receipt.principal.kind !== 'operator'
     )
-      return { kind: 'denied' };
+      return deniedBeforeTaskCommit;
     if (
-      replica?.action === 'export' &&
+      replica &&
+      'scopeDigest' in replica &&
       replica.scopeDigest !==
         replicaScopeDigest({
+          taskDigest,
           scope: resolved.receipt.scope,
           channelId: projectTaskRoomChannelId(resolved.receipt.scope),
           policyRevision: resolved.receipt.policyRevision,
@@ -915,11 +940,49 @@ function createProjectTaskRoomHistoryInternal(
         })
     )
       return { kind: 'conflict' };
+    let capturedFiles: string | undefined;
+    try {
+      if (
+        (replica?.action === 'export' || replica?.action === 'inspect') &&
+        taskCreatedAt &&
+        readLocalFile &&
+        input.replicaFiles
+      ) {
+        capturedFiles = captureReplicaFiles(
+          input.replicaFiles,
+          projectTaskRoomChannelId(resolved.receipt.scope),
+          readLocalFile,
+          REPLICA_BYTES,
+        );
+      }
+      if (replica?.action === 'import') {
+        const archive: unknown = JSON.parse(replica.packet);
+        if (!Array.isArray(archive) || !Array.isArray(archive[9]))
+          return { kind: 'conflict' };
+        const files = archive[9];
+        if (
+          files.length &&
+          (!readLocalFile ||
+            !input.replicaFiles ||
+            files.length > 1280 ||
+            files.some(
+              (row) =>
+                !Array.isArray(row) ||
+                typeof row[0] !== 'string' ||
+                readLocalFile(row[0]),
+            ))
+        )
+          return { kind: 'conflict' };
+      }
+    } catch {
+      return { kind: 'conflict' };
+    }
     const stored = await totalStorage(
       storage,
       {
         type: 'seal-source',
-        ...(replica ? { replica } : {}),
+        ...(capturedFiles ? { capturedFiles } : {}),
+        ...(replica ? { replica, taskCreatedAt, taskDigest } : {}),
         scope: resolved.receipt.scope,
         channelId: projectTaskRoomChannelId(resolved.receipt.scope),
         policyRevision: resolved.receipt.policyRevision,
@@ -939,6 +1002,12 @@ function createProjectTaskRoomHistoryInternal(
       },
     );
     if (!active(operationGeneration)) return { kind: 'unavailable' };
+    if (
+      isPlainOwn(stored, ['kind', 'rolledBack']) &&
+      stored.kind === 'denied' &&
+      stored.rolledBack === true
+    )
+      return deniedBeforeTaskCommit;
     if (
       isPlainOwn(stored, ['kind']) &&
       [
@@ -978,13 +1047,23 @@ function createProjectTaskRoomHistoryInternal(
       )
         return { kind: 'exported', packet: stored.packet };
       if (
-        replica.action === 'check' &&
+        (replica.action === 'check' ||
+          replica.action === 'reserve' ||
+          replica.action === 'inspect') &&
         isPlainOwn(stored, ['kind', 'scopeDigest']) &&
         stored.kind === 'ready' &&
+        (replica.action === 'check' ||
+          replica.scopeDigest === stored.scopeDigest) &&
         typeof stored.scopeDigest === 'string' &&
         /^[a-f0-9]{64}$/.test(stored.scopeDigest)
       )
         return { kind: 'ready', scopeDigest: stored.scopeDigest };
+      if (
+        replica.action === 'activate' &&
+        isPlainOwn(stored, ['kind']) &&
+        stored.kind === 'activated'
+      )
+        return { kind: 'activated' };
       if (
         replica.action === 'import' &&
         isPlainOwn(stored, ['kind']) &&
@@ -1077,6 +1156,34 @@ function createProjectTaskRoomHistoryInternal(
     })();
     return closeSettlement;
   }
+  async function readReplicaAttachment({
+    grant,
+    taskCreatedAt,
+    id,
+  }: Parameters<
+    NonNullable<ProjectTaskRoomHistory['readReplicaAttachment']>
+  >[0]) {
+    const operationGeneration = generation;
+    if (
+      !input.replicaFiles ||
+      !active(operationGeneration) ||
+      (grant.capability !== 'history-read' &&
+        grant.capability !== 'message-write')
+    )
+      return;
+    const resolved = await resolveAuthorized(grant, grant.capability);
+    if (resolved.kind !== 'granted' || !active(operationGeneration)) return;
+    try {
+      return readReplicaFile(
+        input.replicaFiles,
+        resolved.receipt.scope,
+        taskCreatedAt,
+        id,
+      );
+    } catch {
+      return;
+    }
+  }
   function dispose() {
     void close();
   }
@@ -1087,6 +1194,7 @@ function createProjectTaskRoomHistoryInternal(
     sealSource,
     transferReplica,
     readSourceSeal,
+    readReplicaAttachment,
     findByProposal,
     close,
     dispose,

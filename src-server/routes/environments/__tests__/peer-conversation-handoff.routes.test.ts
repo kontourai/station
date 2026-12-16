@@ -41,12 +41,18 @@ function fixture(
     source?:
       | { agentSlug: string; title: string; messages: ConversationMessage[] }
       | undefined;
+    readPatch?: () => Promise<{
+      patch: string;
+      revision: string;
+      current: () => boolean;
+    }>;
     readSourceError?: Error;
     isCurrent?: () => boolean;
     owner?: boolean;
     preview?: boolean;
     /** Conversations an automation rule started that are held. */
     held?: readonly string[];
+    patchPreview?: boolean;
   } = {},
 ) {
   const peer = {
@@ -66,7 +72,15 @@ function fixture(
         ? options.source
         : { agentSlug: 'helper', title: 'Move plan', messages: HISTORY };
     return (
-      source && { ...source, isCurrent: options.isCurrent ?? (() => true) }
+      source && {
+        ...source,
+        completedTurn: {
+          threadId: 'source-session',
+          turnId: 'source-turn',
+          checkpoint: [{ sessionId: 'source-session', sequence: 9 }],
+        },
+        isCurrent: options.isCurrent ?? (() => true),
+      }
     );
   });
   const app = createPeerChatRoutes({
@@ -89,6 +103,13 @@ function fixture(
             ? { held: true, taskId: 'rule-task' }
             : undefined,
       },
+      readPatch: options.readPatch,
+      patchPreview: {
+        select: (branches) =>
+          options.patchPreview === false
+            ? branches.disabled()
+            : branches.enabled(),
+      },
     },
   });
   const fetch = vi.fn(
@@ -101,7 +122,10 @@ function fixture(
             authentication: { scheme: 'bearer', protocolVersion: 1 },
             transports: { http: 1, sse: 1, websocket: 1 },
             compatibility: HOST_STATION_COMPATIBILITY,
-            capabilities: options.flags ?? { conversationStationHandoff: true },
+            capabilities: options.flags ?? {
+              conversationStationHandoff: true,
+              conversationStationCheckpoint: true,
+            },
           },
         );
       return (
@@ -227,6 +251,125 @@ describe('continuing a conversation on a paired Station (source side)', () => {
       shortenedMessages: 0,
     });
   });
+
+  const patch =
+    'diff --git a/one.ts b/one.ts\n--- a/one.ts\n+++ b/one.ts\n@@ -1 +1 @@\n-old\n+new\n';
+  const review = {
+    reviewKey: 'op-1',
+    conversationId: 'conversation-one',
+    targetAgent: 'helper',
+  };
+
+  test('requires Parallel worktree changes before reading a patch or chat for review or transfer', async () => {
+    const { call, fetch, readSource } = fixture({ patchPreview: false });
+    for (const request of [
+      review,
+      {
+        idempotencyKey: review.reviewKey,
+        conversationId: review.conversationId,
+        targetAgent: review.targetAgent,
+        checkpointDigest: 'a'.repeat(64),
+      },
+    ]) {
+      const reply = await call(request);
+      expect(reply.status).toBe(404);
+      expect(await reply.json()).toMatchObject({
+        code: 'feature_preview_disabled',
+        previewId: 'parallel-worktree',
+      });
+    }
+    expect(readSource).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect((await call()).status).toBe(200);
+  });
+
+  test('only the exact reviewed patch can leave after a local review, and an unconfirmed receipt is ambiguous', async () => {
+    let currentPatch = patch;
+    const readPatch = vi.fn(async () => ({
+      patch: currentPatch,
+      revision: 'a'.repeat(64),
+      current: () => true,
+    }));
+    const { call, fetch, imports } = fixture({ readPatch });
+    const response = await call(review);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toContain('no-store');
+    expect(fetch).not.toHaveBeenCalled();
+    const { data } = (await response.json()) as {
+      data: { patch: string; digest: string };
+    };
+    expect(data.patch).toEqual(patch);
+    const submit = {
+      idempotencyKey: review.reviewKey,
+      conversationId: review.conversationId,
+      targetAgent: review.targetAgent,
+      checkpointDigest: data.digest,
+    };
+    const unconfirmed = await call(submit);
+    expect(unconfirmed.status).toBe(502);
+    expect(await unconfirmed.json()).toMatchObject({
+      outcome: 'indeterminate',
+    });
+    const sent = JSON.parse(String(imports()[0]![1]?.body));
+    expect(sent.checkpoint).toMatchObject({ digest: data.digest, patch });
+    expect(JSON.stringify(sent)).not.toContain('source-session');
+    currentPatch = patch.replace('+new', '+unreviewed');
+    await call(submit);
+    const lookup = JSON.parse(String(imports()[1]![1]?.body));
+    expect(lookup).toEqual({
+      version: 1,
+      idempotencyKey: 'op-1',
+      source: { conversationId: 'conversation-one', agent: 'helper' },
+      lookupCheckpointDigest: data.digest,
+    });
+  });
+
+  test('an older receiver gets no patch, credential or chat text', async () => {
+    const { call, imports } = fixture({
+      flags: { conversationStationHandoff: true },
+      readPatch: async () => ({
+        patch,
+        revision: 'a'.repeat(64),
+        current: () => true,
+      }),
+    });
+    const reviewed = await call(review);
+    const { data } = (await reviewed.json()) as { data: { digest: string } };
+    const response = await call({
+      idempotencyKey: review.reviewKey,
+      conversationId: review.conversationId,
+      targetAgent: review.targetAgent,
+      checkpointDigest: data.digest,
+    });
+    expect(response.status).toBe(409);
+    expect(imports()).toHaveLength(0);
+  });
+
+  test.each([
+    patch.replace('+new', '+Authorization: Bearer example'),
+    patch.replaceAll('one.ts', '.env.local'),
+    `${patch}Binary files a/pic and b/pic differ`,
+    `${patch}index aaaaaaa..bbbbbbb 120000`,
+    `${patch}${'x'.repeat(12 * 1024)}`,
+    '',
+  ])(
+    'withholds an unsuitable workspace patch before any contact %#',
+    async (unsafe) => {
+      const { call, fetch } = fixture({
+        readPatch: async () => ({
+          patch: unsafe,
+          revision: 'a'.repeat(64),
+          current: () => true,
+        }),
+      });
+      const response = await call(review);
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({
+        error: 'No shareable patch for the last completed turn.',
+      });
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
 
   test('checks identity without a bearer and withholds history if the source changed during the handshake', async () => {
     const { call, fetch, imports } = fixture({ isCurrent: () => false });

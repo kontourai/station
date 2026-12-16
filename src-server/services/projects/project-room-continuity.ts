@@ -7,6 +7,7 @@ import {
   roomDigest,
   unavailable,
 } from './project-room-mirror-journal.js';
+import type { WitnessSend } from './project-room-mirror-witness.js';
 import type {
   ProjectRoomReplicaTransfer,
   ProjectRoomStore,
@@ -49,8 +50,16 @@ export const mirrorCommand = z.discriminatedUnion('kind', [
     .object({ kind: z.literal('grant'), version, digest: roomDigest, ticket })
     .strict(),
   z.object({ kind: z.literal('publish'), version, snapshot, ticket }).strict(),
+  z
+    .object({
+      kind: z.literal('checkpoint'),
+      version,
+      snapshot,
+      heartbeat: version,
+    })
+    .strict(),
 ]);
-export type MirrorCommand = z.infer<typeof mirrorCommand>;
+type MirrorCommand = z.infer<typeof mirrorCommand>;
 type Current = () => void;
 
 interface Mirror {
@@ -58,18 +67,54 @@ interface Mirror {
   journal: MirrorJournal;
   transfer: ProjectRoomReplicaTransfer;
   now: () => number;
+  witness?: WitnessSend;
 }
 
-// The standby is also the arbiter. Admission and promotion compete for
-// exactly the same durable ready state. Losing contact cannot revoke a grant.
-export function createRoomStandby({ rooms, journal, transfer, now }: Mirror) {
-  function receive(scope: Scope, command: MirrorCommand, current: Current) {
+// Without a witness the standby itself arbitrates. Only one of these two
+// protocols can ever be used for a given enrollment.
+export function createRoomStandby({
+  rooms,
+  journal,
+  transfer,
+  now,
+  witness,
+}: Mirror) {
+  async function receive(
+    scope: Scope,
+    command: MirrorCommand,
+    current: Current,
+  ) {
     current();
     const state = journal.read();
     const check = () => {
       current();
       journal.requireState(state);
     };
+    if (command.kind === 'checkpoint') {
+      if (
+        !witness ||
+        state?.phase !== 'ready' ||
+        state.version > command.version ||
+        state.heartbeat >= command.heartbeat ||
+        (command.version === state.version &&
+          command.snapshot.digest !== state.digest)
+      )
+        unavailable();
+      // Stage first. If the process stops before the journal commit, a
+      // subsequent checkpoint repairs the mismatch. Activation checks both.
+      rooms.stageReplica(scope, transfer, command.snapshot, check);
+      current();
+      journal.change(state, {
+        ...state,
+        version: command.version,
+        digest: command.snapshot.digest,
+        heartbeat: command.heartbeat,
+        updated: now(),
+      });
+      return;
+    }
+    if (witness && (command.kind === 'grant' || command.kind === 'publish'))
+      unavailable();
     if (
       state &&
       (state.phase === 'ready' ||
@@ -80,6 +125,7 @@ export function createRoomStandby({ rooms, journal, transfer, now }: Mirror) {
     switch (command.kind) {
       case 'prepare':
         if (state) unavailable();
+        if (witness) await witness({ kind: 'probe' }, current);
         rooms.stageReplica(scope, transfer, command.snapshot, check);
         return;
       case 'arm': {
@@ -161,10 +207,19 @@ export function createRoomStandby({ rooms, journal, transfer, now }: Mirror) {
       }
     }
   }
-  function tick(scope: Scope, current: Current) {
+  async function tick(scope: Scope, current: Current) {
     current();
     let state = journal.read();
     if (state?.phase === 'ready' && now() - state.updated >= 90_000) {
+      if (rooms.readReplicaStage(scope, transfer, current) !== state.digest)
+        unavailable();
+      if (witness) {
+        await witness(
+          { kind: 'promote', version: state.version, digest: state.digest },
+          current,
+        );
+        current();
+      }
       // Persist the decision before making any channel writable. A crash
       // between the two commits can only continue the same promotion.
       state = journal.change(state, {
@@ -191,6 +246,7 @@ export function createRoomSource({
   transfer,
   now,
   send,
+  witness,
 }: Mirror & {
   send(command: MirrorCommand, current: Current): Promise<void>;
 }) {
@@ -198,6 +254,8 @@ export function createRoomSource({
     rooms.exportReplica(scope, transfer, current);
   async function start(scope: Scope, current: Current) {
     const snapshot = exportCurrent(scope, current);
+    // Check both witness pairings before permanently fencing the source.
+    if (witness) await witness({ kind: 'probe' }, current);
     await send({ kind: 'prepare', snapshot }, current);
     current();
     rooms.protectReplica(scope, transfer, snapshot.digest, () => {
@@ -217,15 +275,15 @@ export function createRoomSource({
     if (state.phase !== 'settling' || !state.ticket) unavailable();
     const snapshot = exportCurrent(scope, current);
     journal.requireState(state);
-    await send(
-      {
-        kind: 'publish',
-        version: state.version,
-        snapshot,
-        ticket: state.ticket,
-      },
-      current,
-    );
+    const publication = { version: state.version, ticket: state.ticket };
+    if (witness) {
+      await witness(
+        { kind: 'settle', ...publication, digest: snapshot.digest },
+        current,
+      );
+    } else {
+      await send({ kind: 'publish', ...publication, snapshot }, current);
+    }
     current();
     journal.change(state, {
       ...state,
@@ -237,7 +295,7 @@ export function createRoomSource({
   }
   async function reserve(state: MirrorState, current: Current) {
     if (state.phase !== 'granted' || !state.ticket) unavailable();
-    await send(
+    await (witness ?? send)(
       {
         kind: 'grant',
         version: state.version,
@@ -268,9 +326,16 @@ export function createRoomSource({
       case 'arming': {
         const snapshot = exportCurrent(scope, current);
         if (snapshot.digest !== state.digest) unavailable();
+        if (witness)
+          await witness({ kind: 'enroll', digest: snapshot.digest }, current);
         await send({ kind: 'arm', snapshot }, current);
         current();
-        journal.change(state, { ...state, phase: 'ready', updated: now() });
+        journal.change(state, {
+          ...state,
+          phase: 'ready',
+          ...(witness ? { standbyVersion: 0 } : {}),
+          updated: now(),
+        });
         break;
       }
       case 'ready': {
@@ -279,17 +344,35 @@ export function createRoomSource({
           ...state,
           heartbeat: state.heartbeat + 1,
         });
-        await send(
-          {
-            kind: 'heartbeat',
-            heartbeat: next.heartbeat,
-            digest: state.digest,
-            version: state.version,
-          },
-          current,
-        );
+        const heartbeat = {
+          kind: 'heartbeat',
+          heartbeat: next.heartbeat,
+          digest: state.digest,
+          version: state.version,
+        } as const;
+        if (witness) await witness(heartbeat, current);
+        if (witness && state.standbyVersion !== state.version) {
+          const snapshot = exportCurrent(scope, current);
+          if (snapshot.digest !== state.digest) unavailable();
+          journal.requireState(next);
+          await send(
+            {
+              kind: 'checkpoint',
+              heartbeat: next.heartbeat,
+              version: next.version,
+              snapshot,
+            },
+            current,
+          );
+        } else {
+          await send(heartbeat, current);
+        }
         current();
-        journal.change(next, { ...next, updated: now() });
+        journal.change(next, {
+          ...next,
+          ...(witness ? { standbyVersion: state.version } : {}),
+          updated: now(),
+        });
         break;
       }
       case 'granted':

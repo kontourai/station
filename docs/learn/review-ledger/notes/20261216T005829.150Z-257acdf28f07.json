@@ -1,0 +1,7 @@
+{
+  "revision": "51dd27dc302faf45f0911fa0a59c4f19253c076a",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the compact room controls with the route and copy badge together. Giving the Station names more space lets actions wrap before the destination name breaks at larger text sizes. The setup flow, confirmation and authority requirements are unchanged.","inputs":["src-ui/src/views/project-page/RoomStandbySetup.css"]}
+  ]
+}
