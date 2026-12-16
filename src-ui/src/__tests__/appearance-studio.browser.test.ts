@@ -298,7 +298,16 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
       }
     await choose('Moonlit dunes').click();
     await layer('dunes').waitFor();
-    await clickKeep(page);
+    const keepBackground = async () => {
+      const response = page.waitForResponse(
+        (res) =>
+          res.url().endsWith('/api/me/appearance') &&
+          res.request().method() === 'PUT',
+      );
+      await clickKeep(page);
+      expect((await response).status()).toBe(200);
+    };
+    await keepBackground();
     await backgrounds
       .locator('button[aria-pressed="true"]:enabled')
       .filter({ hasText: 'Moonlit dunes' })
@@ -311,7 +320,7 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
     });
     await choose('River valley').click();
     await layer('valley').waitFor();
-    await clickKeep(page);
+    await keepBackground();
     await backgrounds
       .locator('button[aria-pressed="true"]:enabled')
       .filter({ hasText: 'River valley' })

@@ -191,7 +191,8 @@ function useManualAppearancePreview(
 ) {
   const scope = useHostRequestAuthorityScope();
   const client = useQueryClient();
-  return (appearance: CustomAppearance, clear = false) =>
+  const [saving, setSaving] = useState(false);
+  const preview = (appearance: CustomAppearance, clear = false) =>
     previewCustomAppearance(appearance, {
       fromAgent: false,
       onKeep: () => {
@@ -200,38 +201,44 @@ function useManualAppearancePreview(
         // not this component's mutation, so its outcome lands even if the
         // person has left the page; a refused save re-reads the server's copy.
         const nextAppearance = clear ? null : appearance;
+        setSaving(true);
         setActiveCustomAppearance(nextAppearance);
         saveCustomAppearance(
           scope.apiBase,
           { revision: document.revision, appearance: nextAppearance },
           { requestScope: scope },
-        ).then(
-          (next) => {
-            client.setQueryData(customAppearanceKey(scope), next);
-            if (scope.isCurrent()) {
-              setActiveCustomAppearance(next.active);
-              onSaved();
-            }
-          },
-          (error) => {
-            if (!scope.isCurrent()) return;
-            onFailed(errorText(error));
-            getCustomAppearance(scope.apiBase, { requestScope: scope }).then(
-              (current) => {
-                client.setQueryData(customAppearanceKey(scope), current);
-                if (scope.isCurrent())
-                  setActiveCustomAppearance(current.active);
-              },
-              () => {
-                if (scope.isCurrent())
-                  setActiveCustomAppearance(document.active);
-              },
-            );
-          },
-        );
+        )
+          .then(
+            (next) => {
+              client.setQueryData(customAppearanceKey(scope), next);
+              if (scope.isCurrent()) {
+                setActiveCustomAppearance(next.active);
+                onSaved();
+              }
+            },
+            (error) => {
+              if (!scope.isCurrent()) return;
+              onFailed(errorText(error));
+              return getCustomAppearance(scope.apiBase, {
+                requestScope: scope,
+              }).then(
+                (current) => {
+                  client.setQueryData(customAppearanceKey(scope), current);
+                  if (scope.isCurrent())
+                    setActiveCustomAppearance(current.active);
+                },
+                () => {
+                  if (scope.isCurrent())
+                    setActiveCustomAppearance(document.active);
+                },
+              );
+            },
+          )
+          .finally(() => setSaving(false));
       },
       onDiscard: () => undefined,
     });
+  return { preview, saving };
 }
 
 function Editor({
@@ -295,7 +302,11 @@ function Editor({
         onError,
       },
     );
-  const preview = useManualAppearancePreview(document, onSaved, onFailed);
+  const { preview, saving } = useManualAppearancePreview(
+    document,
+    onSaved,
+    onFailed,
+  );
   return (
     <div className="appearance-custom__editor content-stack">
       {imported && (
@@ -432,7 +443,7 @@ function Editor({
         secondary={
           <Button
             onClick={() => preview(appearance)}
-            disabled={invalid || safe}
+            disabled={invalid || safe || saving}
           >
             Preview
           </Button>
@@ -442,7 +453,7 @@ function Editor({
             <Button
               variant="primary"
               onClick={() => save()}
-              disabled={invalid}
+              disabled={invalid || saving}
               pending={mutation.isPending}
             >
               Save
@@ -511,7 +522,7 @@ function ScopedCustomAppearanceSection({
   const [editorKey, setEditorKey] = useState(0);
   const [keepError, setKeepError] = useState<string | null>(null);
   const document = query.data;
-  const manualPreview = useManualAppearancePreview(
+  const { preview: manualPreview, saving } = useManualAppearancePreview(
     document ?? {
       revision: '',
       active: null,
@@ -522,6 +533,7 @@ function ScopedCustomAppearanceSection({
     setKeepError,
   );
 
+  const busy = saving || mutation.isPending;
   const status = (query.error as { status?: number } | null)?.status;
   if (status === 404 || status === 403) return null;
 
@@ -574,7 +586,7 @@ function ScopedCustomAppearanceSection({
             disabled={
               (!!snapshot.previewing &&
                 snapshot.previewing !== backgroundPreview) ||
-              mutation.isPending
+              busy
             }
             visual={(snapshot.previewing ?? document.active)?.visual}
             onChange={(visual) => {
@@ -665,7 +677,10 @@ function ScopedCustomAppearanceSection({
                     <ActionRow
                       overflowLabel="More current theme actions"
                       primary={
-                        <Button onClick={() => edit(document.active)}>
+                        <Button
+                          disabled={busy}
+                          onClick={() => edit(document.active)}
+                        >
                           Edit current theme
                         </Button>
                       }
@@ -674,7 +689,7 @@ function ScopedCustomAppearanceSection({
                           (!document.active.visual?.background &&
                             !document.active.visual?.landscape)) && (
                           <Button
-                            disabled={mutation.isPending}
+                            disabled={busy}
                             onClick={() =>
                               mutation.mutate(
                                 {
@@ -711,14 +726,16 @@ function ScopedCustomAppearanceSection({
                       <Button
                         variant="primary"
                         onClick={() => proposalAction(document, 'preview')}
-                        disabled={!!snapshot.previewing || snapshot.safe}
+                        disabled={
+                          busy || !!snapshot.previewing || snapshot.safe
+                        }
                       >
                         Preview
                       </Button>
                     }
                     secondary={
                       <Button
-                        disabled={mutation.isPending}
+                        disabled={busy}
                         onClick={() => proposalAction(document, 'dismiss')}
                       >
                         Dismiss
@@ -752,7 +769,7 @@ function ScopedCustomAppearanceSection({
             )}
             {studioEnabled && !editing && (
               <AppearanceLibrary
-                disabled={!!snapshot.previewing || snapshot.safe}
+                disabled={busy || !!snapshot.previewing || snapshot.safe}
                 onApply={manualPreview}
                 onEdit={edit}
               />
@@ -772,7 +789,11 @@ function ScopedCustomAppearanceSection({
             ) : !studioEnabled && !document.active ? (
               <ActionRow
                 overflowLabel="More custom appearance actions"
-                secondary={<Button onClick={() => edit(null)}>Create </Button>}
+                secondary={
+                  <Button disabled={busy} onClick={() => edit(null)}>
+                    Create
+                  </Button>
+                }
               />
             ) : null}
           </>

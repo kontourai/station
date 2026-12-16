@@ -10,7 +10,7 @@ import {
   useCustomAppearanceLibraryQuery,
 } from '@kontourai/station-sdk';
 import { Field, Select } from '@kontourai/ui/react';
-import { useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
 import { CheckGlyph, PlusGlyph } from '../components/icons/Glyph';
@@ -201,6 +201,11 @@ export function BackgroundControls({
   const fitId = useId();
   const positionId = useId();
   const background = visual?.background;
+  // Decoding may outlive this picker or overlap a separate layout edit.
+  const current = useRef({ disabled, visual, onChange });
+  useLayoutEffect(() => {
+    current.current = { disabled, visual, onChange };
+  });
   const upload = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
@@ -208,9 +213,14 @@ export function BackgroundControls({
     onPreparing?.(true);
     try {
       const dataUrl = await prepareImage(file);
-      if (!scope?.isCurrent()) return;
-      onChange({
-        ...visual,
+      if (
+        !imageInput.current ||
+        current.current.disabled ||
+        !scope?.isCurrent()
+      )
+        return;
+      current.current.onChange({
+        ...current.current.visual,
         scene: undefined,
         landscape: undefined,
         background: { dataUrl, size: 'cover', position: 'center', dim: 0.35 },
@@ -470,9 +480,16 @@ export function AppearanceLibrary({
       <h3>Theme library</h3>
       <ActionRow
         overflowLabel="More theme library actions"
-        primary={<Button onClick={() => onEdit(null)}>New theme</Button>}
+        primary={
+          <Button disabled={disabled} onClick={() => onEdit(null)}>
+            New theme
+          </Button>
+        }
         secondary={
-          <Button onClick={() => importInput.current?.click()}>
+          <Button
+            disabled={disabled}
+            onClick={() => importInput.current?.click()}
+          >
             Import theme pack
           </Button>
         }

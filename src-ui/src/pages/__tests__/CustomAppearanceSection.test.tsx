@@ -253,6 +253,23 @@ describe('Appearance studio', () => {
     );
   });
 
+  test('the picker waits for Keep to save before accepting a second background', async () => {
+    query.data = doc();
+    let finish!: (value: CustomAppearanceDocument) => void;
+    saveAppearance.mockReturnValueOnce(
+      new Promise<CustomAppearanceDocument>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    render(<CustomAppearanceSection />);
+    fireEvent.click(screen.getByRole('button', { name: 'Beacon coast' }));
+    act(() => preview.mock.calls[0]![1].onKeep());
+    const dunes = screen.getByRole('button', { name: 'Moonlit dunes' });
+    expect(dunes.matches(':disabled')).toBe(true);
+    await act(async () => finish(doc({ revision: 'r2' })));
+    expect(dunes.matches(':disabled')).toBe(false);
+  });
+
   test('a plain workspace requires no custom theme and stays clear on the server', () => {
     query.data = doc({
       active: { ...appearance('River valley'), visual: { landscape: 0.65 } },
