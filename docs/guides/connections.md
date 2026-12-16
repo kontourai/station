@@ -1922,7 +1922,11 @@ from a device you granted full access) runs under a Codex permission profile
 Station defines, `station-workspace`. Its sandbox lets it write only inside
 its folder and its temp directories, and on macOS it cannot create, change or
 read any `.codex` or `.claude` directory in the folder, at any depth, which
-other sessions there would load. It ignores every
+other sessions there would load. The profile also denies commands access to
+Station's private data and common credential locations, including SSH keys
+and the selected Codex login file. Codex itself still uses its own login to
+reach the model. This command sandbox does not isolate the entire engine.
+It ignores every
 `sandbox_workspace_write.writable_roots` setting and every `sandbox_mode` or
 `default_permissions` setting, whether from the folder's configuration or
 your own. It also ignores `sandbox_workspace_write.network_access`: to give
