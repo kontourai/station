@@ -157,22 +157,22 @@
 .chat-voice-call--compact .call-activity > span {
   width: var(--k-border-thick);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .call-activity[data-mode="pulse"] > span {
-    animation: call-pulse 660ms ease-in-out 6 alternate;
-  }
-  .call-activity[data-mode="pending"] > span {
-    animation: call-pending 720ms ease-in-out 6 alternate;
-  }
-  .call-activity[data-mode] > span:nth-child(3n + 2) {
-    animation-delay: -420ms;
-  }
-  .call-activity[data-mode] > span:nth-child(3n) {
-    animation-delay: -840ms;
-  }
-  .call-activity[data-mode] > span:nth-child(5n) {
-    animation-delay: -160ms;
-  }
+.call-activity[data-mode="pulse"] > span {
+  animation: call-pulse calc(var(--motion-status-pulse) / 2)
+    var(--ease-standard) 6 alternate;
+}
+.call-activity[data-mode="pending"] > span {
+  animation: call-pending calc(var(--motion-status-pulse) / 2)
+    var(--ease-standard) 6 alternate;
+}
+.call-activity[data-mode] > span:nth-child(3n + 2) {
+  animation-delay: calc(-1 * var(--motion-base));
+}
+.call-activity[data-mode] > span:nth-child(3n) {
+  animation-delay: calc(-2 * var(--motion-base));
+}
+.call-activity[data-mode] > span:nth-child(5n) {
+  animation-delay: calc(-1 * var(--motion-fast));
 }
 @keyframes call-pulse {
   to {

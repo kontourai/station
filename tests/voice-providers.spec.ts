@@ -490,22 +490,31 @@ test.describe('Voice Providers — Station Voice calls', () => {
       );
       const activity = call.locator('.call-activity');
       await expect(activity).toBeVisible();
-      await expect(activity.locator('span').first()).not.toHaveCSS(
-        'animation-name',
-        'none',
-      );
+      const pulseDuration = () =>
+        activity
+          .locator('span')
+          .first()
+          .evaluate((element) =>
+            Number.parseFloat(getComputedStyle(element).animationDuration),
+          );
+      await expect.poll(pulseDuration).toBeGreaterThan(0.1);
       for (const theme of ['dark', 'light'] as const) {
         await page.emulateMedia({ colorScheme: theme });
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await call.evaluate(async (element) => {
+          const transitions = element
+            .getAnimations({ subtree: true })
+            .filter((animation) => animation instanceof CSSTransition);
+          await Promise.allSettled(
+            transitions.map((animation) => animation.finished),
+          );
+        });
         await page.screenshot({
           path: testInfo.outputPath(`listening-${width}-${theme}.png`),
         });
       }
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await expect(activity.locator('span').first()).toHaveCSS(
-        'animation-name',
-        'none',
-      );
+      await expect.poll(pulseDuration).toBeLessThan(0.001);
       if (width === 1440) {
         const handle = call.getByText('Dev Agent', { exact: true });
         const start = await call.boundingBox();
