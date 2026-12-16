@@ -19,7 +19,11 @@ export async function exerciseGuestAgentHandoff(input: {
   viewer: Page;
   operatorHeaders: Record<string, string>;
   operatorOptions: NonNullable<Parameters<typeof getProjectAccess>[2]>;
-  capture(name: string, page: Page): Promise<void>;
+  capture(
+    name: string,
+    page: Page,
+    options?: { fullPage: boolean },
+  ): Promise<void>;
 }) {
   const {
     api,
@@ -344,11 +348,13 @@ export async function exerciseGuestAgentHandoff(input: {
           dialog.evaluate((node) => node.scrollWidth <= node.clientWidth),
         )
         .toBe(true);
-      await capture(`review-preview-${width}-${theme}.png`, page);
+      await capture(`review-preview-${width}-${theme}.png`, page, {
+        fullPage: false,
+      });
     }
     if (page === guest) {
       await page.setViewportSize({ width: 1440, height: 900 });
-      await dialog.getByRole('button', { name: 'Back' }).click();
+      await dialog.getByRole('button', { name: 'Back', exact: true }).click();
       await choose.getByRole('button', { name: 'Cancel' }).click();
       await expect(choose).toHaveCount(0);
     }

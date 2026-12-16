@@ -396,10 +396,14 @@ test.describe
         mkdirSync(evidenceDir, { recursive: true });
         cpSync(testInfo.outputPath(name), join(evidenceDir, name));
       };
-      const capture = async (name: string, page: typeof operator) => {
+      const capture = async (
+        name: string,
+        page: typeof operator,
+        { fullPage = true } = {},
+      ) => {
         await page.screenshot({
           path: testInfo.outputPath(name),
-          fullPage: true,
+          fullPage,
           animations: 'disabled',
         });
         retainCapture(name);
