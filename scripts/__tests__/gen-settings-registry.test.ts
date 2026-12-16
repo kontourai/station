@@ -331,6 +331,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'diff-style': 'account',
   'diff-wrap': 'account',
   theme: 'account',
+  'text-size': 'device',
   'haptic-feedback': 'device',
   'terminal-screen-reader': 'device',
   'confirm-conversation-delete': 'account',

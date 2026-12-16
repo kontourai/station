@@ -1,4 +1,5 @@
 import type { AccountPreferencesView } from '@kontourai/station-contracts/account-preferences';
+import { DEVICE_SETTINGS_REGISTRY } from '@kontourai/station-contracts/device-settings';
 import { expect, type Page } from '@playwright/test';
 import type { AuthenticatedE2ERequest } from './authenticated-request';
 import { resolveE2EApiBase } from './e2e-target';
@@ -95,22 +96,29 @@ async function enableDevicePreviews(page: Page, previewCount: number) {
     page.locator('#section-feature-previews [role=switch][aria-checked=true]'),
   ).toHaveCount(previewCount);
   await page.goto('/settings?view=developer-tools');
-  const switches = page.locator('#section-developer-tools').getByRole('switch');
   await enableDeveloperTools(page);
-  const device = page
-    .locator('.settings__experimental-features')
-    .getByRole('switch');
-  await expect(device.first()).toBeVisible();
-  const count = await device.count();
-  for (const control of await device.all()) {
+  const section = page.locator('#section-developer-tools');
+  const previews = DEVICE_SETTINGS_REGISTRY.filter(({ key }) =>
+    /^experimental.+Enabled$/.test(key),
+  );
+  expect(previews.length).toBeGreaterThan(0);
+  const switches = previews.map(({ label }) =>
+    section.getByRole('switch', { name: label, exact: true }),
+  );
+  await expect(section.getByRole('switch')).toHaveCount(switches.length + 1);
+  for (const control of switches) {
     if (!(await control.isChecked())) await control.click();
     await expect(control).toBeChecked();
   }
   await page.reload();
-  await expect(switches).toHaveCount(count + 1);
-  for (const control of await switches.all())
-    await expect(control).toBeChecked();
+  await expect(
+    section.getByRole('switch', {
+      name: 'Enable developer tools',
+      exact: true,
+    }),
+  ).toBeChecked();
+  for (const control of switches) await expect(control).toBeChecked();
   console.log(
-    `Verified ${previewCount} Station previews and ${count} device previews`,
+    `Verified ${previewCount} Station previews and ${switches.length} device previews`,
   );
 }

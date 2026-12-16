@@ -235,6 +235,11 @@ new unique bytes would exceed the store's size budget, upload returns 409.
 Earlier eviction can still leave a history descriptor with unavailable bytes.
 See [attachment storage settings](../reference/config.md#chat-attachments).
 
+An approved [Task copy](../guides/home-transfer-controller.md#copy-a-sealed-task-room)
+also carries the bytes linked from retained messages. The target checks the
+Task incarnation and current room access before serving a copied attachment
+or accepting it in a new message. Draft uploads stay on the source.
+
 The [room routes](../../src-server/routes/orchestration/project-task-rooms.ts)
 expose upload and authenticated byte reads under `/api/tasks/:taskId/room/attachments`.
 Initial requests and replies resolve references under Task authority and pass the

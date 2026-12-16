@@ -90,7 +90,10 @@ const source: ChatSession = {
 };
 const scope = { apiBase: 'http://station.test', authorityKey: 'authority' };
 
-function mount(requestScope = scope) {
+function mount(
+  requestScope = scope,
+  attachments: ChatSession['attachments'] = [],
+) {
   const report = vi.fn();
   const clear = vi.fn();
   const prepared = vi.fn(async () => ({
@@ -99,7 +102,7 @@ function mount(requestScope = scope) {
     quotes: [],
   }));
   const composer = {
-    attachments: [],
+    attachments,
     attachmentStages: [],
     prepareOutgoingText: prepared,
     handleClearInput: clear,
@@ -118,7 +121,13 @@ function mount(requestScope = scope) {
       report,
     }),
   );
-  return { ...mounted, clear, prepared, report };
+  return {
+    ...mounted,
+    clear,
+    prepared,
+    report,
+    cancelStage: composer.cancelAttachmentStage,
+  };
 }
 
 beforeEach(() => {
@@ -203,6 +212,44 @@ test('Send binds the selected model and source, then retries the original reques
     }),
   );
   expect(clear).toHaveBeenCalledTimes(1);
+  expect(result.current.pending).toBeUndefined();
+});
+
+test('a staged Send keeps a newer draft and replacement file when the receipt arrives', async () => {
+  const sent = {
+    id: 'sent',
+    name: 'first.png',
+    type: 'image/png',
+    size: 1,
+    data: 'data:image/png;base64,YQ==',
+  };
+  const original = { ...sent, id: 'second', name: 'second.png' };
+  const replacement = { ...original, data: 'data:image/png;base64,Yg==' };
+  const { result, clear, cancelStage } = mount(scope, [sent, original]);
+  act(() => result.current.stage(agentB));
+  harness.post.mockImplementationOnce(async () => {
+    harness.readChats.mockReturnValue({
+      chat: { ...source, input: 'next turn', attachments: [sent, replacement] },
+    });
+    return {
+      handoff: {
+        currentSessionId: 'new-session',
+        predecessorSessionId: 'source',
+        target: { agentId: 'agent-b', engine: { kind: 'station' } },
+      },
+    };
+  });
+  await act(async () => result.current.send());
+  expect(harness.post.mock.calls[0]?.[2].attachments).toMatchObject([
+    { clientAttachmentId: sent.id, dataUrl: sent.data },
+    { clientAttachmentId: original.id, dataUrl: original.data },
+  ]);
+  expect(clear).not.toHaveBeenCalled();
+  expect(cancelStage).toHaveBeenCalledExactlyOnceWith(sent.id);
+  expect(harness.updateChat).toHaveBeenCalledWith(
+    'chat',
+    expect.objectContaining({ attachments: [replacement] }),
+  );
   expect(result.current.pending).toBeUndefined();
 });
 

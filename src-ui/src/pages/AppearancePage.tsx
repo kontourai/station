@@ -10,6 +10,8 @@ import { CheckGlyph } from '../components/icons/Glyph';
 import { PageCallout } from '../components/PageCallout';
 import { PageRow } from '../components/PageRow';
 import { PageSection } from '../components/PageSection';
+import { SegmentedChoice } from '../components/SegmentedChoice';
+import { TextSizeControl } from '../components/TextSizeControl';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import {
   useDeviceSettings,
@@ -52,8 +54,7 @@ import {
 import { AccentColorPicker } from '../views/settings/AccentColorPicker';
 import { formatSettingsMessage } from '../views/settings/settings-catalog';
 import { CustomAppearanceSection } from './CustomAppearanceSection';
-import '../components/Segmented.css';
-import { FontChoiceRow, TextSizeRow } from './TextAppearanceRows';
+import { FontChoiceRow } from './TextAppearanceRows';
 import './AppearancePage.css';
 import '../views/page-layout.css';
 
@@ -182,69 +183,16 @@ function ModeControl({
   const mobile = useIsMobile();
   return (
     <div className="appearance-mode">
-      <div className="segmented" role="radiogroup" aria-label="Mode">
-        {MODE_OPTIONS.map(({ value, label }) => (
-          <label
-            key={value}
-            className={`segmented__option appearance-mode__option${preference === value ? ' is-selected' : ''}`}
-          >
-            <input
-              type="radio"
-              className="appearance__radio"
-              name="appearance-mode"
-              value={value}
-              checked={preference === value}
-              onChange={() => onChange(value)}
-            />
-            {label}
-          </label>
-        ))}
-      </div>
+      <SegmentedChoice
+        name="appearance-mode"
+        label="Mode"
+        options={MODE_OPTIONS}
+        value={preference}
+        onChange={onChange}
+      />
       {!touch && !mobile && !unbound && shortcut && (
         <span className="appearance__hint">{shortcut} switches modes.</span>
       )}
-    </div>
-  );
-}
-
-/**
- * One choice as native radios sharing a name, styled like Mode: the browser
- * gives the group one tab stop and arrow-key movement, and each option keeps
- * the 44px hit area Mode's options have.
- */
-function SegmentedChoice<T extends string>({
-  name,
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  name: string;
-  label: string;
-  options: readonly { value: T; label: string }[];
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div className="appearance-mode">
-      <div className="segmented" role="radiogroup" aria-label={label}>
-        {options.map((option) => (
-          <label
-            key={option.value}
-            className={`segmented__option appearance-mode__option${value === option.value ? ' is-selected' : ''}`}
-          >
-            <input
-              type="radio"
-              className="appearance__radio"
-              name={name}
-              value={option.value}
-              checked={value === option.value}
-              onChange={() => onChange(option.value)}
-            />
-            {option.label}
-          </label>
-        ))}
-      </div>
     </div>
   );
 }
@@ -253,9 +201,9 @@ const ANSWER_WIDTH_OPTIONS: readonly {
   value: 'comfortable' | 'wide' | 'full';
   label: string;
 }[] = [
-  { value: 'comfortable', label: 'Comfortable' },
+  { value: 'comfortable', label: 'Narrow' },
   { value: 'wide', label: 'Wide' },
-  { value: 'full', label: 'Full width' },
+  { value: 'full', label: 'Full' },
 ];
 
 const DENSITY_OPTIONS: readonly { value: DensityPreference; label: string }[] =
@@ -432,36 +380,19 @@ export function AppearancePage() {
 
   return (
     <div className="appearance">
-      <p className="appearance__scope">
-        {formatSettingsMessage('scopeAccount', locale)}
-      </p>
-
-      <PageSection className="appearance__section" title="Conversation">
-        <PageRow
-          title="Answer width"
-          description="Space available to assistant answers."
-        >
-          <SegmentedChoice
-            name="appearance-answer-width"
-            label="Answer width"
-            options={ANSWER_WIDTH_OPTIONS}
-            value={settings.chatAnswerWidth}
-            onChange={(width) => setDeviceSetting('chatAnswerWidth', width)}
-          />
-        </PageRow>
-      </PageSection>
-      <PageSection className="appearance__section">
+      <PageSection
+        className="appearance__section"
+        title="Display"
+        description={formatSettingsMessage('scopeAccount', locale)}
+      >
         <PageRow
           title="Mode"
-          description="Every theme has a light and a dark version. System follows this device."
+          description="System follows this device’s light or dark mode."
           control={<ModeControl preference={preference} onChange={setMode} />}
         />
-      </PageSection>
-
-      <PageSection className="appearance__section" title="Display">
         <PageRow
           title="Density"
-          description="Comfortable reads at 13px. Compact reads at 12.5px and tightens spacing to fit more."
+          description="Compact uses smaller text and tighter spacing."
           control={
             <SegmentedChoice
               name="appearance-density"
@@ -474,7 +405,7 @@ export function AppearancePage() {
         />
         <PageRow
           title="Motion"
-          description="System follows this device. Reduced keeps animation to a minimum."
+          description="Reduced limits animation."
           control={
             <SegmentedChoice
               name="appearance-motion"
@@ -482,6 +413,19 @@ export function AppearancePage() {
               options={MOTION_OPTIONS}
               value={resolveMotion(settings.motion)}
               onChange={(next) => setDeviceSetting('motion', next)}
+            />
+          }
+        />
+        <PageRow
+          title="Answer width"
+          description="Applies to replies in chat."
+          control={
+            <SegmentedChoice
+              name="appearance-answer-width"
+              label="Answer width"
+              options={ANSWER_WIDTH_OPTIONS}
+              value={settings.chatAnswerWidth}
+              onChange={(width) => setDeviceSetting('chatAnswerWidth', width)}
             />
           }
         />
@@ -493,9 +437,10 @@ export function AppearancePage() {
         id="appearance-text"
         description={formatSettingsMessage('scopeDevice', locale)}
       >
-        <TextSizeRow
-          value={settings.textSize}
-          onChange={(next) => setDeviceSetting('textSize', next)}
+        <PageRow
+          title="Text size"
+          description="Scales text across Station."
+          control={<TextSizeControl />}
         />
         <FontChoiceRow
           kind="interface"

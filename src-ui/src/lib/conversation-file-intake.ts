@@ -23,7 +23,7 @@ export interface FileIntakeOperation {
   isCurrent?: () => boolean;
   allOrNothing?: boolean;
   textAlternative?: FileIntakeTextAlternative;
-  /** Chosen by the receiving composer, committed with its attachments. */
+  /** Committed atomically with the images by the receiving composer. */
   draftText?: string;
 }
 type Receiver = {
@@ -40,6 +40,7 @@ type Pending = {
   sessionId: string;
   files: File[];
   allOrNothing: boolean;
+  draftText?: string;
   textAlternative?: FileIntakeTextAlternative;
   controller: AbortController;
   claimed?: Receiver;
@@ -95,6 +96,7 @@ function drain() {
           stagingScope: request.stagingScope,
           signal: request.controller.signal,
           allOrNothing: request.allOrNothing,
+          draftText: request.draftText,
           textAlternative: request.textAlternative,
         }),
       )
@@ -156,6 +158,7 @@ export function requestConversationFileIntake(
   activate: () => void,
   options: {
     allOrNothing?: boolean;
+    draftText?: string;
     textAlternative?: FileIntakeTextAlternative;
     stagingScope?: FileIntakeScope;
   } = {},
@@ -197,7 +200,11 @@ export function requestConversationFileIntake(
       stagingScope: options.stagingScope,
       sessionId,
       files: [...files],
-      allOrNothing: options.allOrNothing === true || alternative !== undefined,
+      allOrNothing:
+        options.allOrNothing === true ||
+        alternative !== undefined ||
+        options.draftText !== undefined,
+      draftText: options.draftText,
       textAlternative: alternative,
       controller: new AbortController(),
       resolve,
@@ -262,7 +269,7 @@ export function registerChatFileReceiver(
         throw new Error('This chat cannot currently accept attachments.');
       const result = await select(alternative?.files ?? files, {
         ...operation,
-        draftText: alternative?.text,
+        draftText: alternative?.text ?? operation.draftText,
         isCurrent: () =>
           operation.requestScope.isCurrent() &&
           owner.current.apiBase === apiBase &&

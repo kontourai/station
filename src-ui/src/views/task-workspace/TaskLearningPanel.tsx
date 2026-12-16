@@ -8,13 +8,16 @@ import {
   usePromoteTaskLearningMutation,
   useTaskLearningQuery,
 } from '@kontourai/station-sdk';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import type { LearningReviewRequestScope } from '@kontourai/station-sdk/learning-review-query';
+import { Input } from '@kontourai/ui/react';
 import { type FormEvent, useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { errorText } from '../../utils/errorText';
+import { isStationTransportFailure } from '../../utils/stationTransportFailure';
 import { LearningRecordReviewButton } from '../learning-review/LearningRecordActions';
 
 const KIND_LABEL = { decision: 'Decision', dead_end: 'Dead end' } as const;
@@ -44,7 +47,15 @@ export function TaskLearningPanel({
 }) {
   const learning = useTaskLearningQuery(taskId);
   const titleId = useId();
-  const view = learning.data;
+  // Keep the editor mounted across a connection failure, never a refused read.
+  const failure = learning.error;
+  const transient =
+    failure instanceof StationHttpError
+      ? failure.status >= 500 ||
+        failure.status === 408 ||
+        failure.status === 429
+      : isStationTransportFailure(failure);
+  const view = failure && !transient ? undefined : learning.data;
   // A pending promotion still needs a person: it stays with the open ones.
   const needsReview = (c: TaskLearningCandidate) =>
     c.review.state === 'open' || c.review.state === 'pending';
@@ -61,42 +72,74 @@ export function TaskLearningPanel({
           <h3 id={titleId} className="task-workspace__section-title">
             Lessons for the Project
           </h3>
-          <p>
-            This Task is done. Promote the decisions and dead ends worth keeping
-            into the Project’s knowledge store, or dismiss them.
-          </p>
+          {view && !failure && (
+            <p>
+              Promote lessons to share them with{' '}
+              <strong>{view.projectSlug}</strong>.
+            </p>
+          )}
         </div>
       </div>
       {learning.isLoading ? (
         <SkeletonList count={2} label="Reading the Task’s lessons" />
-      ) : learning.error || !view ? (
+      ) : failure || !view ? (
         <ErrorState
           variant="compact"
-          title="Couldn’t read the Task’s lessons"
-          description={errorText(learning.error)}
+          title={
+            view
+              ? 'Couldn’t refresh lessons'
+              : 'Couldn’t read the Task’s lessons'
+          }
+          description={errorText(failure)}
           action={
-            <Button onClick={() => void learning.refetch()}>Retry</Button>
+            <Button
+              disabled={learning.isFetching}
+              onClick={() => void learning.refetch()}
+            >
+              Retry
+            </Button>
           }
         />
-      ) : (
+      ) : null}
+      {view && (
         <>
-          {view.stores.length === 0 ? <NoStore view={view} /> : null}
-          {view.candidates.length === 0 ? (
+          {!failure && view.stores.length === 0 ? (
+            <NoStore view={view} />
+          ) : null}
+          {!failure && view.candidates.length === 0 ? (
             <Empty
               variant="compact"
               label="Nothing to promote"
               description="This Task recorded no standing decisions or dead ends."
             />
-          ) : open.length === 0 ? (
+          ) : !failure && open.length === 0 ? (
             <Empty variant="compact" label="Every lesson has been reviewed" />
           ) : (
-            <ul className="task-memory__entries">
+            <ul
+              className="task-memory__entries"
+              key={JSON.stringify([
+                authority?.apiBase,
+                authority?.authorityKey,
+                projectId,
+                taskId,
+                taskCreatedAt,
+              ])}
+            >
               {open.map((candidate) => (
                 <CandidateItem
                   key={candidate.knowledgeRecordId}
                   taskId={taskId}
                   candidate={candidate}
                   stores={view.stores}
+                  project={view.projectSlug}
+                  refreshState={
+                    failure
+                      ? 'failed'
+                      : learning.isFetching
+                        ? 'pending'
+                        : 'ready'
+                  }
+                  refreshStores={() => void learning.refetch()}
                   learningContext={
                     projectId && projectSlug && taskCreatedAt && authority
                       ? { projectId, projectSlug, taskCreatedAt, authority }
@@ -106,7 +149,7 @@ export function TaskLearningPanel({
               ))}
             </ul>
           )}
-          {reviewed.length ? (
+          {!failure && reviewed.length ? (
             <details className="task-memory__history">
               <summary>Reviewed ({reviewed.length})</summary>
               <ul className="task-memory__entries">
@@ -163,7 +206,11 @@ export function TaskLearningPanel({
 }
 
 function storeName(stores: readonly TaskLearningStore[], rootId: string) {
-  return stores.find((s) => s.rootId === rootId)?.displayName ?? rootId;
+  const name = stores.find((s) => s.rootId === rootId)?.displayName;
+  if (!name) return rootId;
+  return stores.some((s) => s.displayName === name && s.rootId !== rootId)
+    ? `${name} · ${rootId}`
+    : name;
 }
 
 function NoStore({ view }: { view: TaskLearningView }) {
@@ -171,8 +218,8 @@ function NoStore({ view }: { view: TaskLearningView }) {
   return (
     <div className="task-learning__no-store" role="status">
       <p>
-        This Project has no knowledge store, so nothing can be promoted yet.
-        Create one under Knowledge stores on the Project page.
+        This Project has no writable knowledge store. Create one under Knowledge
+        stores.
       </p>
       <Button size="sm" onClick={() => setProject(view.projectSlug)}>
         Open the Project
@@ -185,11 +232,17 @@ function CandidateItem({
   taskId,
   candidate,
   stores,
+  project,
+  refreshState,
+  refreshStores,
   learningContext,
 }: {
   taskId: string;
   candidate: TaskLearningCandidate;
   stores: readonly TaskLearningStore[];
+  project: string;
+  refreshState: 'pending' | 'failed' | 'ready';
+  refreshStores: () => void;
   learningContext?: {
     projectId: string;
     projectSlug: string;
@@ -198,6 +251,7 @@ function CandidateItem({
   };
 }) {
   const { record, review } = candidate;
+  const refreshing = refreshState !== 'ready';
   // A promotion is recorded and its store is here, but the record is not in
   // it: it can only be finished, in that store (review round 5).
   const pending = review.state === 'pending' ? review : undefined;
@@ -206,13 +260,23 @@ function CandidateItem({
     : stores;
   const promote = usePromoteTaskLearningMutation(taskId);
   const dismiss = useDismissTaskLearningMutation(taskId);
-  const [draft, setDraft] = useState<
-    { title: string; text: string; rootId: string } | undefined
-  >(undefined);
+  const group = useId();
+  const [draft, setDraft] = useState<{
+    title: string;
+    text: string;
+    store?: TaskLearningStore;
+  }>();
+  // The list may refresh while the person edits. A reused root ID can
+  // point to a different library, even if the label stayed the same.
+  const target = pinnedStores.find(
+    (store) =>
+      store.rootId === draft?.store?.rootId &&
+      store.registrationId === draft.store.registrationId,
+  );
   const dirty =
     draft !== undefined &&
     (draft.text !== record.text || draft.title !== defaultTitle(candidate));
-  const { DiscardModal } = useUnsavedGuard(dirty);
+  const { guard, DiscardModal } = useUnsavedGuard(dirty);
   const identity = {
     kind: record.kind,
     key: record.key,
@@ -220,14 +284,43 @@ function CandidateItem({
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!draft?.text.trim() || !draft.title.trim()) return;
-    promote.mutate({ ...identity, ...draft });
+    if (
+      !draft?.text.trim() ||
+      !draft.title.trim() ||
+      !target ||
+      busy ||
+      refreshing
+    )
+      return;
+    promote.mutate(
+      {
+        ...identity,
+        title: draft.title,
+        text: draft.text,
+        rootId: target.rootId,
+        ...(target.registrationId
+          ? { expectedRegistrationId: target.registrationId }
+          : {}),
+      },
+      {
+        onError: (error) => {
+          if (
+            error instanceof StationHttpError &&
+            error.code === 'task_learning_store_changed'
+          ) {
+            setDraft({ ...draft, store: undefined });
+            refreshStores();
+          }
+        },
+      },
+    );
   };
   const busy = promote.isPending || dismiss.isPending;
+  if (refreshState === 'failed' && !draft) return null;
   return (
     <li className="task-memory__entry" data-testid="task-learning-candidate">
       <p className="task-memory__text">{record.text}</p>
-      {learningContext && (
+      {refreshState !== 'failed' && learningContext && (
         <LearningRecordReviewButton
           slug={learningContext.projectSlug}
           projectId={learningContext.projectId}
@@ -257,10 +350,10 @@ function CandidateItem({
       ) : null}
       {draft ? (
         <form className="task-memory__form" onSubmit={submit}>
-          <label className="task-memory__field">
+          <label className="task-memory__field" htmlFor={`${group}-title`}>
             <span>Title</span>
-            <input
-              className="task-learning__input"
+            <Input
+              id={`${group}-title`}
               value={draft.title}
               disabled={busy}
               onChange={(event) =>
@@ -279,31 +372,40 @@ function CandidateItem({
               }
             />
           </label>
-          {pinnedStores.length > 1 ? (
-            <label className="task-memory__field">
-              <span>Knowledge store</span>
-              <select
-                className="task-learning__input"
-                value={draft.rootId}
-                disabled={busy}
-                onChange={(event) =>
-                  setDraft({ ...draft, rootId: event.target.value })
-                }
-              >
-                {pinnedStores.map((store) => (
-                  <option key={store.rootId} value={store.rootId}>
-                    {store.displayName}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <p className="task-memory__hint">
-              Into {pinnedStores[0]?.displayName ?? 'the Project store'}, with
-              this Task and record version as its source.
-            </p>
-          )}
-          {promote.error ? (
+          {pinnedStores.length ? (
+            <div
+              className="task-memory__field"
+              role="radiogroup"
+              aria-labelledby={group}
+            >
+              <span id={group}>Knowledge store · {project}</span>
+              {!target && !refreshing && (
+                <span role="status">
+                  Destination changed. Choose a store to continue.
+                </span>
+              )}
+              {pinnedStores.map((store) => (
+                <label
+                  className="task-learning__store choice-tile"
+                  key={store.rootId}
+                >
+                  <input
+                    type="radio"
+                    name={group}
+                    value={store.rootId}
+                    checked={target === store}
+                    disabled={busy || refreshing}
+                    onChange={() => {
+                      promote.reset();
+                      setDraft({ ...draft, store });
+                    }}
+                  />
+                  <span>{storeName(pinnedStores, store.rootId)}</span>
+                </label>
+              ))}
+            </div>
+          ) : null}
+          {target && promote.error ? (
             <p className="task-memory__note" role="alert">
               {errorText(promote.error)}
             </p>
@@ -313,7 +415,12 @@ function CandidateItem({
               type="submit"
               size="sm"
               variant="primary"
-              disabled={!draft.text.trim() || !draft.title.trim()}
+              disabled={
+                refreshing ||
+                !target ||
+                !draft.text.trim() ||
+                !draft.title.trim()
+              }
               pending={promote.isPending}
               pendingLabel={pending ? 'Finishing…' : 'Promoting…'}
             >
@@ -324,10 +431,12 @@ function CandidateItem({
               size="sm"
               variant="ghost"
               disabled={busy}
-              onClick={() => {
-                setDraft(undefined);
-                promote.reset();
-              }}
+              onClick={() =>
+                guard(() => {
+                  setDraft(undefined);
+                  promote.reset();
+                })
+              }
             >
               Cancel
             </Button>
@@ -344,7 +453,7 @@ function CandidateItem({
                 setDraft({
                   title: defaultTitle(candidate),
                   text: record.text,
-                  rootId: pinnedStores[0]?.rootId ?? '',
+                  store: pinnedStores[0],
                 })
               }
             >

@@ -25,6 +25,14 @@ function fullInput(
     taskContext: { checked: false, onToggle: vi.fn() },
     browseTurns: vi.fn(),
     history: vi.fn(),
+    chatCommands: [
+      {
+        key: 'private-memory',
+        label: 'Private memory',
+        haspopup: 'dialog',
+        onSelect: vi.fn(),
+      },
+    ],
     turnIntoTask: { shaping: false, onSelect: vi.fn() },
     saveToProject: vi.fn(),
     inventory: { ready: true, open: false, onSelect: vi.fn() },
@@ -126,6 +134,7 @@ describe('the one chat action list', () => {
     const desktop = desktopNames(actions);
     const phone = phoneNames(actions);
 
+    expect(shared).toContain('Private memory');
     // Every shared row is on both surfaces...
     for (const label of shared) {
       expect(desktop, `desktop is missing "${label}"`).toContain(label);

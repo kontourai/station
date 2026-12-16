@@ -446,7 +446,9 @@ test('default sources have unique labels that do not differ only by punctuation,
       enabled: true,
       status: 'ready',
     });
-  render(<MarketplaceSources selected="all" onSelect={select} />);
+  const { rerender } = render(
+    <MarketplaceSources selected="all" onSelect={select} />,
+  );
   const options = within(screen.getByLabelText('Source'))
     .getAllByRole('option')
     .map((option) => option.textContent ?? '');
@@ -462,6 +464,24 @@ test('default sources have unique labels that do not differ only by punctuation,
   expect(options.some((option) => option.includes('someone'))).toBe(false);
   const keys = labels.map((label) => labelKey(label.split(' — ')[0]!));
   expect(new Set(keys).size).toBe(keys.length);
+
+  rerender(
+    <MarketplaceSources
+      selected="all"
+      onSelect={select}
+      pathsInOptions={false}
+    />,
+  );
+  const local = screen.getByRole('option', { name: 'Claude skills · user' });
+  expect(local.title).toBe('~/.claude/.agents/skills');
+  expect(
+    screen.getByRole('option', { name: 'Community (disabled)' }).title,
+  ).toBe('/catalog');
+  expect(
+    screen.getByRole('option', {
+      name: 'anthropics/skills (default) — github.com/anthropics/skills/skills @ main',
+    }).title,
+  ).toBe('');
 });
 
 test('sources a person named alike are told apart by more than punctuation', () => {

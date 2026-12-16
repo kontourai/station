@@ -51,6 +51,10 @@ import {
   test,
   vi,
 } from 'vitest';
+import {
+  readStartChatSelection,
+  type StartChatArguments,
+} from '../components/chat-start/startChatSelection';
 import type { AgentData } from '../contexts/AgentsContext';
 import type { ProjectMetadata } from '../contexts/ProjectsContext';
 import {
@@ -240,20 +244,29 @@ vi.mock('../contexts/AuthorityPersistenceContext', () => ({
     status: 'verified',
   }),
 }));
-vi.mock('@kontourai/station-sdk', () => ({
-  useFeaturePreviewsQuery: () => ({ data: featurePreviews.current }),
-  useAgentsQuery: () => ({ data: selectionModelState.agents }),
-  useConfigQuery: () => ({ data: {}, dataUpdatedAt: 1, refetch: vi.fn() }),
-  useSkillExperienceInventoryQuery: (config?: { enabled?: boolean }) => {
-    experienceInventory.queried = config?.enabled;
-    return {
-      data: experienceInventory.current,
-      refetch: vi.fn(),
-    };
-  },
-  useMaterializeEngineAgentMutation: () => ({ mutateAsync: materializeMock }),
-  useConnectAndMaterializeEngineMutation: () => ({ mutateAsync: connectMock }),
-}));
+vi.mock('@kontourai/station-sdk', async (original) => {
+  const sdk = await original<typeof import('@kontourai/station-sdk')>();
+  return {
+    createPrivateMemoryClient: sdk.createPrivateMemoryClient,
+    PrivateMemoryRequestError: sdk.PrivateMemoryRequestError,
+    useApiQuery: sdk.useApiQuery,
+    useApiMutation: sdk.useApiMutation,
+    useFeaturePreviewsQuery: () => ({ data: featurePreviews.current }),
+    useAgentsQuery: () => ({ data: selectionModelState.agents }),
+    useConfigQuery: () => ({ data: {}, dataUpdatedAt: 1, refetch: vi.fn() }),
+    useSkillExperienceInventoryQuery: (config?: { enabled?: boolean }) => {
+      experienceInventory.queried = config?.enabled;
+      return {
+        data: experienceInventory.current,
+        refetch: vi.fn(),
+      };
+    },
+    useMaterializeEngineAgentMutation: () => ({ mutateAsync: materializeMock }),
+    useConnectAndMaterializeEngineMutation: () => ({
+      mutateAsync: connectMock,
+    }),
+  };
+});
 
 // The Station list is the SDK's environment and peer reads, which this file
 // stands in for wholesale: this Station and one paired peer, so the Station
@@ -2108,6 +2121,72 @@ describe('the start composer in the dock', () => {
     ).toBeTruthy();
     expect(getContextAgent('authority-1', '__global__')).toBeUndefined();
   });
+
+  test.each(['dock', 'home'] as const)(
+    'the %s memory picker scopes a restricted start without saving before the first message',
+    async (surface) => {
+      const authority = {
+        apiBase: 'http://station.test',
+        authorityKey: 'owner',
+        isCurrent: () => true,
+      };
+      hostScope.current = authority;
+      featurePreviews.current = [{ id: 'private-memory', enabled: true }];
+      const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+        Response.json({
+          success: true,
+          data: { modes: ['normal', 'read-only', 'temporary'] },
+        }),
+      );
+      vi.stubGlobal('fetch', fetch);
+      setClientCredentialResolver(() => ({
+        origin: authority.apiBase,
+        requestAuthority: authority,
+      }));
+      const onSelect = start(vi.fn(), {
+        initialPrompt: 'Keep this request',
+        requestAuthority: authority,
+        ...(surface === 'home' ? { handoff: { kind: 'memory' as const } } : {}),
+      });
+      if (surface === 'dock') {
+        expect(fetch).not.toHaveBeenCalled();
+        fireEvent.click(
+          screen.getByRole('button', { name: 'More start options' }),
+        );
+        fireEvent.click(
+          await screen.findByRole('menuitem', { name: 'Private memory' }),
+        );
+      }
+      fireEvent.click(
+        await screen.findByRole(
+          'radio',
+          { name: 'Temporary' },
+          { timeout: 10000 },
+        ),
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Use for this chat' }),
+      );
+      const reset = await screen.findByRole('button', {
+        name: 'Reset private memory to Normal',
+      });
+      expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+        'http://station.test/api/knowledge/memory/chat-modes',
+      ]);
+      expect(onSelect).not.toHaveBeenCalled();
+      if (surface === 'dock') fireEvent.click(reset);
+      fireEvent.click(startButton());
+      await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(1));
+      expect(onSelect.mock.calls[0][3]).toBe('Keep this request');
+      const selection = readStartChatSelection(
+        onSelect.mock.calls[0] as StartChatArguments,
+      );
+      expect(selection.workspaceMode).toBeUndefined();
+      expect(selection.permissions?.initialChatMemoryMode).toBe(
+        surface === 'home' ? 'temporary' : undefined,
+      );
+    },
+  );
 
   // Review FI-2: a skills hand-off from Home opens the skills picker here.
   test("a skills hand-off opens the visual skills list with Home's message", () => {

@@ -15,6 +15,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { PENDING_TURN_INTERRUPT_TTL_MS } from '@kontourai/station-contracts/orchestration';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { delegatedKnowledge } from '../../knowledge/delegated-knowledge.js';
 import { UntrustedContentLedger } from '../../plugins/untrusted-content-policy.js';
 import {
   createDelegationResultSteerPort,
@@ -117,6 +118,42 @@ describe('delegation result retention (#3158)', () => {
     clock.now = 31 * DAY;
     store.prune();
     expect(store.owner('child')).toBeDefined();
+  });
+
+  test('source pins survive owner expiry and refuse overflow without losing a dependency', () => {
+    const db = new DatabaseSync(':memory:');
+    try {
+      db.exec(DELEGATION_RESULT_DELIVERY_SCHEMA);
+      db.exec(
+        "CREATE TABLE orchestration_events(thread_id TEXT); CREATE TABLE orchestration_conversation_sessions(conversation_id TEXT); INSERT INTO orchestration_events VALUES ('child')",
+      );
+      let now = 0;
+      const store = createSqliteDelegationResultStore(db, () => now);
+      store.arm({
+        childConversationId: 'child',
+        taskId: 'child',
+        parentConversationId: 'parent',
+        actor: { userId: 'human:local:owner', attribution: 'verified-bound' },
+      });
+      const pins = Array.from({ length: 128 }, (_, index) =>
+        createHash('sha256').update(String(index)).digest('hex'),
+      );
+      expect(store.rememberKnowledgeReads('child', ['invalid'])).toBe(false);
+      expect(store.rememberKnowledgeReads('child', pins)).toBe(true);
+      expect(store.rememberKnowledgeReads('child', pins)).toBe(true);
+      expect(store.rememberKnowledgeReads('child', ['a'.repeat(64)])).toBe(
+        false,
+      );
+      now = 31 * DAY;
+      store.prune();
+      expect(store.owner('child')).toBeUndefined();
+      expect(store.knowledgeReads('child')).toEqual(pins);
+      db.exec('DELETE FROM orchestration_events');
+      store.prune();
+      expect(store.knowledgeReads('child')).toEqual([]);
+    } finally {
+      db.close();
+    }
   });
 
   test('an idle owner is pruned after the retention window', () => {
@@ -1097,9 +1134,11 @@ describe('unconfirmed steer re-drive over the real steer receipt (#3158)', () =>
     world: ReturnType<typeof open>,
     steer: DelegationResultDeliveryPortsSteer,
     starts: string[],
+    mayShareKnowledge?: DelegationResultDeliveryPorts['mayShareKnowledge'],
   ) {
     return new DelegationResultDelivery({
       store: world.eventStore.delegationResultStore(),
+      mayShareKnowledge,
       foldEvents: (threadId) =>
         world.eventStore
           .listEventsByMethods(threadId, ACTIVE_TURN_FOLD_METHODS)
@@ -1155,6 +1194,124 @@ describe('unconfirmed steer re-drive over the real steer receipt (#3158)', () =>
     createDelegationResultSteerPort((command, context) =>
       world.service.dispatchWithReceipt(command, context),
     );
+
+  test.each([
+    'current',
+    'reconnected',
+    'revoked',
+    'preview-off',
+    'moved-parent',
+    'different-owner',
+    'unavailable',
+    's3-current',
+    's3-disconnected',
+    'nested',
+  ])('rechecks a delegated source after restart (%s)', async (scenario) => {
+    const path = join(makeTempDir('source-redrive-'), 'orchestration.sqlite');
+    const userId = 'human:local:owner';
+    const root = {
+      id: 'root:project-notes',
+      registrationId: 'initial',
+      scope: { kind: 'project' as const, projectSlug: 'notes' },
+      projectId: 'project-id',
+      adapterId: 'kit-default-store',
+      displayName: 'Notes',
+      storeRoot: '/private/location',
+      createdAt: new Date(0).toISOString(),
+    };
+    const s3 = {
+      id: 'source-id',
+      projectId: root.projectId,
+      displayName: 'Shared',
+      accountId: '000000000000',
+      region: 'us-west-1',
+      bucket: 'notes',
+      prefix: 'public/',
+      createdAt: root.createdAt,
+    };
+    const allowed = ['current', 's3-current', 'nested'].includes(scenario);
+    const access = (world: ReturnType<typeof open>, state: string) =>
+      delegatedKnowledge({
+        store: () => world.eventStore.delegationResultStore(),
+        conversationOf: (id) => (id === PARENT_THREAD ? 'parent' : id),
+        delegated: (id) =>
+          id === 'child' || (id === 'parent' && state === 'nested'),
+        record: (id) => ({
+          principal: {
+            id:
+              id === 'child' && state === 'different-owner' ? 'other' : userId,
+          },
+          projectSlug: 'notes',
+          projectIdSource: 'session-record',
+          localProjectId:
+            id === PARENT_THREAD && state === 'moved-parent'
+              ? 'other'
+              : root.projectId,
+        }),
+        currentProjectId: () => root.projectId,
+        mayView: (user, project) =>
+          user === userId && project === root.projectId && state !== 'revoked',
+        roots: () =>
+          state === 'reconnected'
+            ? [{ ...root, registrationId: 'new' }]
+            : [root],
+        s3Sources: () => (state === 's3-disconnected' ? [] : [s3]),
+        enabled: () => state !== 'preview-off',
+      });
+    const first = open(path);
+    try {
+      expect(
+        access(first, 'current').remember(
+          'child',
+          userId,
+          scenario.startsWith('s3-') ? [s3, root] : [root],
+        ),
+      ).toBe(true);
+      first.eventStore.delegationResultStore().arm({
+        childConversationId: 'child',
+        taskId: 'child',
+        parentConversationId: 'parent',
+        actor: { userId, attribution: 'verified-bound' },
+      });
+      first.append(PARENT_THREAD, 'session.started', {
+        sessionId: PARENT_THREAD,
+        metadata: { userId },
+      });
+      first.append('child', 'turn.started', { turnId: 'child-turn' });
+      first.append('child', 'turn.completed', {
+        turnId: 'child-turn',
+        outputText: 'source-backed result',
+      });
+    } finally {
+      first.eventStore.close();
+    }
+    const second = open(path);
+    const starts: string[] = [];
+    const delivery = coordinator(
+      second,
+      realSteer(second),
+      starts,
+      scenario === 'unavailable'
+        ? undefined
+        : access(second, scenario).mayShare,
+    );
+    try {
+      await delivery.reconcile();
+      await delivery.reconcile();
+      await delivery.idle();
+      expect(starts).toHaveLength(allowed ? 1 : 0);
+      const store = second.eventStore.delegationResultStore();
+      expect(store.knowledgeReads('parent')).toEqual(
+        scenario === 'nested' ? store.knowledgeReads('child') : [],
+      );
+      expect(store.listForChild('child')).toEqual([
+        expect.objectContaining({ state: allowed ? 'delivered' : 'refused' }),
+      ]);
+    } finally {
+      delivery.stop();
+      second.eventStore.close();
+    }
+  });
 
   async function steerLostThenRestart(options: {
     /** The engine took the steer before its answer was lost. */

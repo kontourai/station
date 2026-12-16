@@ -14,8 +14,8 @@ import { CommandLauncher } from '../components/chat-dock/CommandLauncher';
 import {
   buildCommandLauncherPreview,
   COMMAND_LAUNCHER_SUGGESTIONS,
-  submitCommandLauncherIntent,
 } from '../components/chat-dock/command-launcher-model';
+import { submitCommandLauncherIntent } from '../components/chat-dock/submitCommandLauncherIntent';
 
 const context = {
   project: 'Station',

@@ -13,8 +13,13 @@ import {
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
-import { DisclosureToggle } from '../../components/DisclosureToggle';
-import { LockGlyph } from '../../components/icons/Glyph';
+import { Dialog } from '../../components/Dialog';
+import {
+  ArrowRightGlyph,
+  LockGlyph,
+  PlugGlyph,
+  SparkleGlyph,
+} from '../../components/icons/Glyph';
 import { MarketplaceSources } from '../../components/registry/MarketplaceSources';
 import {
   getRegistryItemId,
@@ -55,7 +60,51 @@ import {
   WORKS_WITH_LABELS,
 } from './discoverModel';
 
-const MORE_FILTERS_ID = 'discover-more-filters';
+function PhoneFilters({
+  active,
+  count,
+  children,
+}: {
+  active: string[];
+  count: number | undefined;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  return (
+    <>
+      <Button
+        className="discover__more-toggle"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      >
+        <span>
+          {active.length
+            ? `More filters · ${active.join(', ')}`
+            : 'More filters'}
+        </span>
+        <ArrowRightGlyph />
+      </Button>
+      {open && (
+        <Dialog
+          title="More filters"
+          closeLabel="Close filters"
+          onClose={close}
+          footer={
+            <Button variant="primary" onClick={close}>
+              {count === undefined
+                ? 'View results'
+                : `Show ${count} ${count === 1 ? 'app' : 'apps'}`}
+            </Button>
+          }
+        >
+          {children}
+        </Dialog>
+      )}
+    </>
+  );
+}
 
 /**
  * Apps › Discover: the plugin catalogue, described by what each entry's
@@ -75,7 +124,6 @@ export function DiscoverView() {
   // On a phone the other filters fold under one control so the apps stay
   // near the top; on a wider screen they are always shown.
   const phone = useIsMobile();
-  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
   const removeApps = useRemovePluginPaneAppsMutation();
   const [message, setMessage] = useState<string | null>(null);
   const [overrides, setOverrides] = useState(() => new Map<string, boolean>());
@@ -190,6 +238,73 @@ export function DiscoverView() {
 
   const remoteAccess = <StationExtensionsAccess />;
 
+  const worksFilter = (
+    <FacetGroup
+      className="discover__facet-group--works"
+      shown={catalogueHasWorksWith}
+      title="Works with"
+      allLabel="Everything"
+      selected={filter.worksWith}
+      values={worksWith}
+      onSelect={(worksWith: RegistryAppWorksWith | null) =>
+        setFilter((current) => ({ ...current, worksWith }))
+      }
+    />
+  );
+
+  const moreFilters = (
+    <div className="discover__more-filters">
+      <div className="discover__facet-group discover__facet-group--from">
+        <MarketplaceSources
+          selected={source}
+          onSelect={(id) => {
+            setSource(id);
+            resetFacets();
+          }}
+          kinds={['plugins']}
+          manage="sidebar"
+          manageAll
+          label="Sources"
+        />
+        {mixed && (
+          <Checkbox
+            checked={showExamples}
+            onChange={(checked) => {
+              setShowExamples(checked);
+              resetFacets();
+            }}
+          >
+            Show examples
+          </Checkbox>
+        )}
+      </div>
+      {!phone && worksFilter}
+      <FacetGroup
+        className="discover__facet-group--opens"
+        shown={catalogueHasOpensAs}
+        title="Opens as"
+        allLabel="Anywhere"
+        selected={filter.opensAs}
+        values={opensAs}
+        onSelect={(opensAs: RegistryAppPlacement | null) =>
+          setFilter((current) => ({ ...current, opensAs }))
+        }
+      />
+      <nav className="discover__elsewhere" aria-label="Explore more">
+        <h2 className="discover__facet-title">Explore more</h2>
+        <Button variant="ghost" onClick={() => navigate('/skills')}>
+          <SparkleGlyph /> Skills <ArrowRightGlyph />
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={() => navigate('/customize/tools/new?from=list')}
+        >
+          <PlugGlyph /> Tools <ArrowRightGlyph />
+        </Button>
+      </nav>
+    </div>
+  );
+
   return (
     <div className="discover">
       {extensionAccess.blocked && remoteAccess}
@@ -208,100 +323,17 @@ export function DiscoverView() {
             }))
           }
         />
-        <FacetGroup
-          className="discover__facet-group--works"
-          shown={catalogueHasWorksWith}
-          title="Works with"
-          allLabel="Everything"
-          selected={filter.worksWith}
-          values={worksWith}
-          onSelect={(worksWith: RegistryAppWorksWith | null) =>
-            setFilter((current) => ({ ...current, worksWith }))
-          }
-        />
+        {phone && worksFilter}
         <aside className="discover__facets" aria-label="More filters">
-          {phone && (
-            <DisclosureToggle
-              expanded={moreFiltersOpen}
-              onToggle={() => setMoreFiltersOpen((open) => !open)}
-              controls={MORE_FILTERS_ID}
-              className="discover__more-toggle"
+          {phone ? (
+            <PhoneFilters
+              active={activeMoreFilters}
+              count={catalog.data ? shown.length : undefined}
             >
-              {activeMoreFilters.length > 0
-                ? `More filters · ${activeMoreFilters.join(', ')}`
-                : 'More filters'}
-            </DisclosureToggle>
-          )}
-          {(!phone || moreFiltersOpen) && (
-            <div id={MORE_FILTERS_ID} className="discover__more-filters">
-              <FacetGroup
-                className="discover__facet-group--opens"
-                shown={catalogueHasOpensAs}
-                title="Opens as"
-                allLabel="Anywhere"
-                selected={filter.opensAs}
-                values={opensAs}
-                onSelect={(opensAs: RegistryAppPlacement | null) =>
-                  setFilter((current) => ({ ...current, opensAs }))
-                }
-              />
-              <div className="discover__facet-group discover__facet-group--from">
-                <h2 className="discover__facet-title">From</h2>
-                <MarketplaceSources
-                  selected={source}
-                  onSelect={(id) => {
-                    setSource(id);
-                    resetFacets();
-                  }}
-                  kinds={['plugins']}
-                  manage="dialog"
-                  // Discover is where sources are managed: every source is
-                  // listed there, including one that only supplies agents,
-                  // which no page browses.
-                  manageAll
-                  label="Show apps from"
-                  hideLabel
-                  // A path is not a name: a local catalogue is named alone,
-                  // with its location in the option's tooltip.
-                  pathsInOptions={false}
-                />
-                {mixed && (
-                  <Checkbox
-                    checked={showExamples}
-                    onChange={(checked) => {
-                      setShowExamples(checked);
-                      resetFacets();
-                    }}
-                  >
-                    Show examples
-                  </Checkbox>
-                )}
-              </div>
-              {/* The sentence ends before the links, so a phone that puts
-                  each link on its own touch target never strands a word or
-                  the full stop. */}
-              <div className="discover__elsewhere">
-                <p className="discover__elsewhere-text">
-                  Skills and tool servers are found where you use them.
-                </p>
-                <div className="discover__elsewhere-links">
-                  <button
-                    type="button"
-                    className="discover__link"
-                    onClick={() => navigate('/skills')}
-                  >
-                    Skills
-                  </button>
-                  <button
-                    type="button"
-                    className="discover__link"
-                    onClick={() => navigate('/customize/tools/new?from=list')}
-                  >
-                    Tools
-                  </button>
-                </div>
-              </div>
-            </div>
+              {moreFilters}
+            </PhoneFilters>
+          ) : (
+            moreFilters
           )}
         </aside>
         <section className="discover__results" aria-label="Apps">

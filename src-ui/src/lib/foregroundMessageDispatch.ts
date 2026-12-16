@@ -64,6 +64,7 @@ type ForegroundInput = {
   ambientContext?: string;
   clientTurnId: string;
   automaticBackground?: boolean;
+  initialChatMemoryMode?: import('@kontourai/station-contracts/knowledge-memory').InitialChatMemoryMode;
   skillExperience?: SkillExperienceStartInputV1;
   skillExperienceAttachmentRoles?: string[];
   skillExperienceAttachmentAssignments?: Record<string, string[]>;
@@ -89,6 +90,14 @@ async function foregroundRequest(input: ForegroundInput) {
       'An approval pick needs the decision it was based on (null when none had been seen).',
     );
   }
+  if (
+    input.initialChatMemoryMode &&
+    (input.automaticBackground ||
+      input.executionOnCurrentStation === false ||
+      input.mcpPromptOrigin ||
+      (input.conversationId && input.conversationId !== input.sessionId))
+  )
+    throw new Error('Choose private memory for a new chat on this Station.');
   const resolved = resolveTurnModel(input);
   const defaultRequested = resolved.kind === 'engine-selected';
   // No approval posture rides the options (#2436): the server applies the
@@ -177,14 +186,15 @@ async function foregroundRequest(input: ForegroundInput) {
     throw new Error(
       'Composer files must have distinct identities before assigning visual skill roles.',
     );
+  const local =
+    input.initialChatMemoryMode ||
+    input.startWorkspaceMode ||
+    !input.projectSlug ||
+    input.executionAgentId ||
+    input.executionOnCurrentStation;
   const body = {
     target: {
-      ...(!input.projectSlug ||
-      input.executionAgentId ||
-      input.executionOnCurrentStation ||
-      input.startWorkspaceMode
-        ? { environment: { kind: 'current' as const } }
-        : {}),
+      ...(local ? { environment: { kind: 'current' as const } } : {}),
       agent: input.executionAgentId
         ? {
             kind: 'agent-execution-override' as const,
@@ -198,10 +208,7 @@ async function foregroundRequest(input: ForegroundInput) {
               : {}),
           }
         : agentId(input.agentSlug),
-      ...(input.expectedEngine &&
-      (!input.projectSlug ||
-        input.executionAgentId ||
-        input.executionOnCurrentStation)
+      ...(input.expectedEngine && local
         ? { expectedEngine: input.expectedEngine }
         : {}),
       ...(input.expectedCredential
@@ -236,6 +243,9 @@ async function foregroundRequest(input: ForegroundInput) {
     ambientContext: input.ambientContext,
     clientTurnId: input.clientTurnId,
     automaticBackground: input.automaticBackground,
+    ...(input.initialChatMemoryMode !== undefined
+      ? { initialChatMemoryMode: input.initialChatMemoryMode }
+      : {}),
     ...(input.skillExperience
       ? {
           skillExperience: {

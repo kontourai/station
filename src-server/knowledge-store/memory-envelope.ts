@@ -5,12 +5,19 @@ import {
 } from '@kontourai/flow-agents/memory-claims';
 
 /**
+ * Replacing something Station remembers is always a person's decision. The Kit
+ * routes a replacement only for properties or subject types the host lists, and
+ * lists none by default; `*` lists them all.
+ */
+export const ROUTING_POLICY = {
+  consequential: { properties: ['*'], subjectTypes: [] },
+};
+
+/**
  * A distilled claim travels in a Corpus create proposal as one JSON envelope
- * (flow-agents `kits/knowledge/dream/envelope.js`, version 1.2). Station reads
- * that shape; it never writes it. Flow Agents 9.14 publishes the Kit's decoder
- * (`@kontourai/flow-agents/memory-envelope`, kontourai/flow-agents#1611), but
- * adopting it is a separate decision; until then this reads only the fields
- * the host needs and rejects anything that does not verify:
+ * (Flow Agents version 1.2). New operator drafts use the published encoder.
+ * For compatibility with existing producers this reader requires only the
+ * fields the host uses:
  *
  * - the claim must pass the Kit's own `assertMemoryClaim`, which recomputes the
  *   content-addressed id, so an edited body is refused;

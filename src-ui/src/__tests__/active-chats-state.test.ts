@@ -150,6 +150,19 @@ describe('active chat state helpers', () => {
     });
   });
 
+  test('a restricted start retains its choice with queued drafts but never carries it to follow-ups', () => {
+    const draft = {
+      ...createDefaultChatState(),
+      agentSlug: 'assistant',
+      initialChatMemoryMode: 'temporary' as const,
+      queuedMessages: ['Follow-up'],
+    };
+    const restored = hydrateActiveChats(serializeActiveChats({ draft })).draft;
+    expect(restored.initialChatMemoryMode).toBe('temporary');
+    expect(
+      assignConversationIdState(restored, 'confirmed').initialChatMemoryMode,
+    ).toBeUndefined();
+  });
   test('hydrates and serializes only conversation-backed sessions', () => {
     const planArtifact: PlanArtifact = {
       source: 'reasoning',

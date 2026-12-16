@@ -13,6 +13,7 @@ export const TABLED_CAPABILITY_FLAGS: readonly string[] = Object.freeze([
   'childWorkSteering',
   'connectionRoutes',
   'conversationStationHandoff',
+  'conversationStationCheckpoint',
   'coordinatorSession',
   'eventStreamResume',
   'followUpAttachments',

@@ -519,6 +519,8 @@ export interface TaskLearningCandidate {
 /** A Project knowledge store a candidate can be promoted into. */
 export interface TaskLearningStore {
   readonly rootId: string;
+  /** Opaque identity of this connection, absent on older stores and hosts. */
+  readonly registrationId?: string;
   readonly displayName: string;
 }
 
@@ -545,6 +547,8 @@ export interface TaskLearningPromotion {
   /** The version the person reviewed; a newer version is refused. */
   readonly version: number;
   readonly rootId: string;
+  /** Return the selected store's registration when offered. A changed destination requires review. */
+  readonly expectedRegistrationId?: string;
   readonly title: string;
   /** The person's edited text: the knowledge record's body. */
   readonly text: string;

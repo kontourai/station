@@ -966,12 +966,16 @@ test('Reach from requires a bound, enabled channel and linked owner for Discord 
     expect(disabled.status).toBe(403);
     expect(await disabled.json()).toMatchObject({ code: 'channel_disabled' });
     expect(service.read(userId, id).channels).toEqual([]);
+    expect(service.channelKnowledgeScope(conversationId)).toBeUndefined();
 
     kill(false);
     expect((await change(path, 'POST', channel)).status).toBe(200);
     emitMessage(socket, { author: { id: '4'.repeat(18) } });
     await settle();
     await registry.setEnabled('standing-agents', false);
+    expect(service.channelKnowledgeScope(conversationId)).toEqual({
+      projectId: 'original-project',
+    });
     emitMessage(socket);
     await settle();
     await registry.setEnabled('standing-agents', true);
@@ -1028,6 +1032,7 @@ test('Reach from requires a bound, enabled channel and linked owner for Discord 
     await settle();
     expect(executeForegroundMessage).toHaveBeenCalledTimes(3);
     expect((await change(path, 'DELETE', channel)).status).toBe(200);
+    expect(service.channelKnowledgeScope(conversationId)).toBeUndefined();
     bus.emitTurnCompleted(
       'reached-turn',
       conversationId,

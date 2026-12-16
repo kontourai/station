@@ -182,8 +182,9 @@ export function ChatDockMobileOverflowSheet({
             role="menuitem"
             className="composer-actions-menu__item"
             disabled={action.disabled}
+            aria-haspopup={action.haspopup}
             onClick={(event) => {
-              const trigger = event.currentTarget;
+              const trigger = returnFocusTarget ?? event.currentTarget;
               run(() => action.onSelect(trigger));
             }}
           >

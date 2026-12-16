@@ -1,0 +1,7 @@
+{
+  "revision": "62ce26ec2985ccb7e2cb43e5bbc9a4eacaa95623",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the private-memory first-turn route and shared foreground handler against the turn deduplication section and the composed route inventory. Supplying the required temporary mode in the probe reaches the existing missing-key refusal before dispatch. No change to key ownership, delivery or storage.","inputs":["docs/architecture/module-map.md","src-server/runtime/routes/__tests__/send-route-key-inventory.test.ts"]}
+  ]
+}

@@ -13,7 +13,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { type ReactNode, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   AGENT,
@@ -25,6 +25,7 @@ import { ConversationInboxMessages } from '../components/chat/ConversationInboxM
 import { ChatDockBody } from '../components/chat-dock/ChatDockBody';
 import { ActiveChatsProvider } from '../contexts/ActiveChatsContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
+import { NavigationProvider } from '../contexts/NavigationContext';
 import { PreviewProvider } from '../contexts/PreviewContext';
 import { useChatInput } from '../hooks/useChatInput';
 import { useOutboundQueueFlush } from '../hooks/useOutboundQueueFlush';
@@ -75,15 +76,6 @@ vi.mock('../contexts/AgentsContext', () => ({
   useAgentsLoaded: () => true,
   useAgent: () => ({ slug: AGENT, name: 'Claude' }),
 }));
-vi.mock('../contexts/NavigationContext', () => {
-  const navigation = () => ({ navigate: vi.fn() });
-  return {
-    useNavigation: (
-      selector?: (state: ReturnType<typeof navigation>) => unknown,
-    ) => (selector ? selector(navigation()) : navigation()),
-    useNavigationActions: navigation,
-  };
-});
 vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => ({ user: { alias: 'operator' } }),
 }));
@@ -186,6 +178,33 @@ function Composer() {
   );
 }
 
+function mountComposer({ flushOutbox = false } = {}) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, enabled: false } },
+  });
+  const tree = () => (
+    <QueryClientProvider client={client}>
+      <SDKProvider value={{ apiBase, contexts: {}, hooks: {} }}>
+        <NavigationProvider>
+          <ActiveChatsProvider>
+            {flushOutbox && <Flush />}
+            <Composer />
+          </ActiveChatsProvider>
+        </NavigationProvider>
+      </SDKProvider>
+    </QueryClientProvider>
+  );
+  const mounted = render(tree());
+  return {
+    client,
+    rerender: () => mounted.rerender(tree()),
+    unmount() {
+      mounted.unmount();
+      client.clear();
+    },
+  };
+}
+
 describe('mounted composer inbox handoff (test-scoped caller)', () => {
   const station = createInboxHarness();
   beforeEach(() => {
@@ -276,20 +295,7 @@ describe('mounted composer inbox handoff (test-scoped caller)', () => {
         messages: [],
         input: 'held follow-up',
       });
-      const client = new QueryClient({
-        defaultOptions: { queries: { retry: false, enabled: false } },
-      });
-      const tree = () => (
-        <QueryClientProvider client={client}>
-          <SDKProvider value={{ apiBase, contexts: {}, hooks: {} }}>
-            <ActiveChatsProvider>
-              <Flush />
-              <Composer />
-            </ActiveChatsProvider>
-          </SDKProvider>
-        </QueryClientProvider>
-      );
-      const mounted = render(tree());
+      const mounted = mountComposer({ flushOutbox: true });
       fireEvent.click(await screen.findByRole('button', { name: 'Send' }));
       if (path === 'outbox send') {
         await waitFor(async () =>
@@ -302,7 +308,7 @@ describe('mounted composer inbox handoff (test-scoped caller)', () => {
         );
         online = true;
         connection.status = 'connected';
-        mounted.rerender(tree());
+        mounted.rerender();
         fireEvent(window, new Event('online'));
       }
       const notices = () =>
@@ -333,7 +339,6 @@ describe('mounted composer inbox handoff (test-scoped caller)', () => {
       }
       expect(world.inbox.list(CONVERSATION)).toEqual([]);
       mounted.unmount();
-      client.clear();
       connection.status = 'connected';
     });
   }
@@ -386,20 +391,7 @@ describe('mounted composer inbox handoff (test-scoped caller)', () => {
       messages: [],
       input: 'offline follow-up',
     });
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false, enabled: false } },
-    });
-    const tree = () => (
-      <QueryClientProvider client={client}>
-        <SDKProvider value={{ apiBase, contexts: {}, hooks: {} }}>
-          <ActiveChatsProvider>
-            <Flush />
-            <Composer />
-          </ActiveChatsProvider>
-        </SDKProvider>
-      </QueryClientProvider>
-    );
-    const mounted = render(tree());
+    const mounted = mountComposer({ flushOutbox: true });
     fireEvent.click(
       await screen.findByRole('button', { name: 'Queue for next turn' }),
     );
@@ -434,7 +426,7 @@ describe('mounted composer inbox handoff (test-scoped caller)', () => {
     );
     online = true;
     connection.status = 'connected';
-    mounted.rerender(tree());
+    mounted.rerender();
     fireEvent(window, new Event('online'));
     await waitFor(async () =>
       expect({
@@ -471,7 +463,6 @@ describe('mounted composer inbox handoff (test-scoped caller)', () => {
       ).toHaveLength(0),
     );
     mounted.unmount();
-    client.clear();
   });
 
   test('ordinary Send queues if a native turn starts while the draft is being prepared', async () => {
@@ -498,18 +489,7 @@ describe('mounted composer inbox handoff (test-scoped caller)', () => {
       messages: [],
       input: 'ordinary follow-up',
     });
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false, enabled: false } },
-    });
-    const mounted = render(
-      <QueryClientProvider client={client}>
-        <SDKProvider value={{ apiBase, contexts: {}, hooks: {} }}>
-          <ActiveChatsProvider>
-            <Composer />
-          </ActiveChatsProvider>
-        </SDKProvider>
-      </QueryClientProvider>,
-    );
+    const mounted = mountComposer();
     const send = await screen.findByRole('button', { name: 'Send' });
     expect(
       screen.queryByRole('button', { name: 'Stop the current turn' }),
@@ -543,7 +523,6 @@ describe('mounted composer inbox handoff (test-scoped caller)', () => {
       world.prompts().filter((text) => text === 'ordinary follow-up'),
     ).toHaveLength(1);
     mounted.unmount();
-    client.clear();
   });
 
   test('shows a queued receipt while the list refresh waits and shares the entry with another reader', async () => {
@@ -593,17 +572,8 @@ describe('mounted composer inbox handoff (test-scoped caller)', () => {
       messages: [],
       input: 'then summarize',
     });
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false, enabled: false } },
-    });
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={client}>
-        <SDKProvider value={{ apiBase, contexts: {}, hooks: {} }}>
-          <ActiveChatsProvider>{children}</ActiveChatsProvider>
-        </SDKProvider>
-      </QueryClientProvider>
-    );
-    const mounted = render(<Composer />, { wrapper });
+    const mounted = mountComposer();
+    const { client } = mounted;
     const textbox = await screen.findByRole('textbox');
     await waitFor(() =>
       expect(
@@ -675,7 +645,6 @@ describe('mounted composer inbox handoff (test-scoped caller)', () => {
       [],
     );
     mounted.unmount();
-    client.clear();
     // A fresh client cache models a second view and a reload. This uses the
     // fixture's route caller, rather than proving browser authentication.
     const scope = {

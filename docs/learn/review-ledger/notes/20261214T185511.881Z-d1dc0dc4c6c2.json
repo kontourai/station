@@ -1,0 +1,11 @@
+{
+  "revision": "47edf6c94cf56955032bc6439c25588ee3bb95b8",
+
+  "notes": [
+    {"path":"docs/guides/home-transfer-controller.md","note":"Verified that the portable test barrier still pauses the real destination check, background copy and final confirmation before posting through ProjectRoomService. The local write and single-writer guarantees stay unchanged.","inputs":["src-server/runtime/routes/__tests__/project-room-setup.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified that the portable test barrier still pauses the real destination check, background copy and final confirmation before posting through ProjectRoomService. The local write and single-writer guarantees stay unchanged.","inputs":["src-server/runtime/routes/__tests__/project-room-setup.test.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Verified that the portable test barrier still pauses the real destination check, background copy and final confirmation before posting through ProjectRoomService. The local write and single-writer guarantees stay unchanged.","inputs":["src-server/runtime/routes/__tests__/project-room-setup.test.ts"]}
+  ]
+}
