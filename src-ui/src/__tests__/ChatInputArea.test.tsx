@@ -3133,8 +3133,10 @@ test.each([
   (override) => {
     renderChatInputArea(override);
     const trigger = screen.getByTestId('run-setup-trigger');
-    expect(trigger.textContent).not.toContain('⚠');
-    expect(trigger.textContent).toContain('·');
+    expect(trigger.querySelector('.composer-run-control__safety')).toBeNull();
+    expect(
+      trigger.querySelector('.composer-run-control__changed'),
+    ).toBeTruthy();
     expect(trigger.getAttribute('aria-label')).toContain(
       'changed for this conversation',
     );

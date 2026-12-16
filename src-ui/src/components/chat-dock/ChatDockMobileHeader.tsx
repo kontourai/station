@@ -9,6 +9,7 @@ import { Button } from '../Button';
 import {
   ArrowDownGlyph,
   ArrowLeftGlyph,
+  CodeGlyph,
   ExpandGlyph,
   MenuGlyph,
   NewChatGlyph,
@@ -169,6 +170,7 @@ interface ChatDockMobileHeaderProps {
   onDragClickCapture: (event: ReactMouseEvent<HTMLElement>) => void;
   dockToggle: ChatDockMobileDockToggle | null;
   extentToggle?: ChatDockMobileExtentToggle | null;
+  codingLayout?: { label: string; onSelect: () => void };
   onNewChat: () => void;
   overflow: ChatDockMobileOverflowActions;
   notice?: ReactNode;
@@ -200,6 +202,7 @@ export function ChatDockMobileHeader({
   onDragClickCapture,
   dockToggle,
   extentToggle = null,
+  codingLayout,
   onNewChat,
   overflow,
 }: ChatDockMobileHeaderProps) {
@@ -367,6 +370,18 @@ export function ChatDockMobileHeader({
             className="chat-dock__mobile-inbox-tools"
             ref={inboxToolsHostRef}
           />
+        )}
+        {!inboxActive && !collapsedInbox && !childTrail && codingLayout && (
+          <button
+            type="button"
+            className="app-toolbar__icon-btn chat-dock__mobile-header-icon chat-dock__mobile-coding"
+            aria-label={codingLayout.label}
+            title={codingLayout.label}
+            data-no-dock-drag=""
+            onClick={codingLayout.onSelect}
+          >
+            <CodeGlyph />
+          </button>
         )}
         {extentToggle && (
           <button

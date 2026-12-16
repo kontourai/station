@@ -4762,6 +4762,25 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const chatActions = buildChatActions({
     workspacePreview: chatWorkspace,
     projectSlug: activeSession?.projectSlug,
+    openInCoding:
+      !showNewChatModal && !showOpeningIdentity && !readerCovered
+        ? codingLayoutAction
+        : undefined,
+    openTerminal:
+      !isMobile &&
+      !showNewChatModal &&
+      !showOpeningIdentity &&
+      !readerCovered &&
+      activeSession?.projectSlug
+        ? {
+            disabledReason: !sessionDisplayCwd
+              ? 'Set a working directory first'
+              : terminalProjectMismatch
+                ? `Dock is on ${terminalPaneProjectSlug ?? 'no project'}`
+                : undefined,
+            onSelect: openDockTerminal,
+          }
+        : undefined,
     sideChat:
       chatWorkspace &&
       !showNewChatModal &&
@@ -6414,6 +6433,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         : undefined
                     }
                     changes={previewChanges}
+                    codingLayout={
+                      !showNewChatModal &&
+                      !showOpeningIdentity &&
+                      !readerCovered
+                        ? codingLayoutAction
+                        : undefined
+                    }
                     actions={previewActions}
                     notice={workspaceShown ? <WorkspaceStationState /> : null}
                   />
@@ -6421,6 +6447,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   <ChatDockMobileHeader
                     inboxActive={mobileInboxShown}
                     isCollapsedDragPreview={isCollapsedDragPreview}
+                    codingLayout={
+                      !showNewChatModal &&
+                      !showOpeningIdentity &&
+                      !readerCovered
+                        ? codingLayoutAction
+                        : undefined
+                    }
                     hasConversation={Boolean(
                       activeChat || importedSessionId || showNewChatModal,
                     )}
