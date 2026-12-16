@@ -70,7 +70,9 @@ export function KnowledgeSearchPanel({
     <PageSection
       title="Search sources"
       region
-      className={sources.needsSetup ? 'page-section--embedded' : undefined}
+      className={
+        sources.needsSetup ? 'page-section--embedded' : 'knowledge-search-panel'
+      }
       actions={
         sources.needsSetup ? (
           <InlineLink

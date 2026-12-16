@@ -128,7 +128,7 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
       'All sources (2)',
     );
     expect(await methodPicker.inputValue()).toBe('local');
-    for (const width of [320, 390, 1440]) {
+    for (const width of [320, 390, 550, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       for (const scale of ['0.9', '1.25', '1']) {
         await page.evaluate((scale) => {
@@ -150,21 +150,24 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
               parseFloat(getComputedStyle(el).fontSize),
             ),
           ).toBeGreaterThanOrEqual(16);
-          const available = await picker.evaluate((el) => {
-            const style = getComputedStyle(el);
-            const canvas = document.createElement('canvas').getContext('2d')!;
-            canvas.font = style.font;
-            return (
-              el.clientWidth -
-              parseFloat(style.paddingLeft) -
-              parseFloat(style.paddingRight) -
-              canvas.measureText(
-                (el as HTMLSelectElement).selectedOptions[0].text,
-              ).width
-            );
-          });
-          expect(available).toBeGreaterThanOrEqual(0);
         }
+        const available = await picker.evaluate((el) => {
+          const style = getComputedStyle(el);
+          const canvas = document.createElement('canvas').getContext('2d')!;
+          canvas.font = style.font;
+          return (
+            el.clientWidth -
+            parseFloat(style.paddingLeft) -
+            parseFloat(style.paddingRight) -
+            canvas.measureText(
+              (el as HTMLSelectElement).selectedOptions[0].text,
+            ).width
+          );
+        });
+        expect(
+          available,
+          `source label at ${width}px × ${scale}`,
+        ).toBeGreaterThanOrEqual(0);
       }
     }
     await picker.selectOption({ label: 'Personal' });
