@@ -39,14 +39,17 @@ function dispatcherStatus(home) {
     });
     const [expected] = readHooks(scratch).hooks.PreToolUse;
     const groups = readHooks(home).hooks?.PreToolUse ?? [];
-    const matches = groups.filter((group) =>
-      isDeepStrictEqual(group, expected),
+    const identity = expected.hooks[0].statusMessage;
+    if (!identity) throw new Error('Installer returned no dispatcher identity');
+    const matches = groups.flatMap((group) =>
+      group.hooks
+        .filter((handler) => handler.statusMessage === identity)
+        .map(() => group),
     );
-    return matches.length === 1
+    if (matches.length > 1) return 'duplicate';
+    return isDeepStrictEqual(matches[0], expected)
       ? 'matched'
-      : matches.length
-        ? 'duplicate'
-        : 'missing or different';
+      : 'missing or different';
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }

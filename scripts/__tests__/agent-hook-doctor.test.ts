@@ -38,11 +38,18 @@ it('checks the installed dispatcher independently of host trust and never execut
     'veritas:codex-hook:install',
   ]);
   execFileSyncBounded(command, args, options);
+  const original = JSON.parse(readFileSync(config, 'utf8'));
+  const groups = original.hooks.PreToolUse;
+  const correct = structuredClone(groups[0]);
+  groups.push({
+    matcher: 'Other',
+    hooks: [{ type: 'command', statusMessage: 'Unrelated', command: 'exit 1' }],
+  });
+  writeFileSync(config, JSON.stringify(original));
   const installed = doctor();
   expect(installed.status, installed.stderr).toBe(0);
   expect(installed.stdout).toContain('Repository dispatcher: matched');
   expect(installed.stdout).toContain('NOT_VERIFIED');
-  const original = JSON.parse(readFileSync(config, 'utf8'));
   const marker = join(home, 'unexpected');
   original.hooks.PreToolUse[0].hooks[0].command =
     "node -e \"require('fs').writeFileSync(process.env.CODEX_HOME+'/unexpected','executed')\"";
@@ -50,6 +57,11 @@ it('checks the installed dispatcher independently of host trust and never execut
   const altered = doctor();
   expect(altered.status, altered.stderr).toBe(2);
   expect(altered.stdout).toContain('missing or different');
+  groups.push(correct);
+  writeFileSync(config, JSON.stringify(original));
+  const duplicate = doctor();
+  expect(duplicate.status, duplicate.stderr).toBe(2);
+  expect(duplicate.stdout).toContain('Repository dispatcher: duplicate');
   expect(existsSync(marker)).toBe(false);
   writeFileSync(config, 'private-fixture-value');
   const invalid = doctor();
