@@ -19,7 +19,6 @@ import {
 import { displayProvider } from '../../utils/sessionDisplay';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { ConversationBody } from '../conversation/ConversationBody';
-import { Dialog } from '../Dialog';
 import { SkeletonBlock } from '../state';
 
 const REMOTE_HISTORY_TURNS = 10;
@@ -112,11 +111,9 @@ export function remoteHistoryFailureCopy(
 export function RemoteSessionReader({
   request,
   station,
-  onClose,
 }: {
   request: RemoteSessionReaderRequest;
   station: StationConnection;
-  onClose: () => void;
 }) {
   const connection = useMemo(
     () => ({
@@ -234,20 +231,12 @@ export function RemoteSessionReader({
   }
 
   return (
-    <Dialog
-      title={request.title}
-      subtitle={`On ${request.environmentLabel} · Read only`}
-      closeLabel="Close remote session"
-      size="lg"
-      onClose={onClose}
+    <div
+      className="remote-session-reader"
+      data-testid="remote-session-reader"
+      data-environment-id={request.environmentId}
     >
-      <div
-        className="remote-session-reader"
-        data-testid="remote-session-reader"
-        data-environment-id={request.environmentId}
-      >
-        {body}
-      </div>
-    </Dialog>
+      {body}
+    </div>
   );
 }
