@@ -204,7 +204,13 @@
 
     "packages/sdk/src/components/PackageDialog.tsx",
 
-    "scripts/lib/literal-dialog-ratchet.mjs"
+    "scripts/lib/literal-dialog-ratchet.mjs",
+
+    "src-ui/src/components/SplitPaneCompanion.tsx",
+
+    "src-ui/src/components/SplitPaneLayout.tsx",
+
+    "src-ui/src/components/SplitPaneLayout.css"
   ],
 
   "checks": [

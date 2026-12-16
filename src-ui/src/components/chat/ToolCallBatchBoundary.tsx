@@ -1,10 +1,4 @@
-import {
-  type ComponentType,
-  createElement,
-  type ReactNode,
-  useEffect,
-  useState,
-} from 'react';
+import { createElement, type ReactNode, useEffect, useState } from 'react';
 import { BrainGlyph, PlugGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import type { ToolCallBatchProps } from './ToolCallBatch';
@@ -18,7 +12,7 @@ import { useRunWithObservedRunningCalls } from './useObservedRunningToolCalls';
 /** The batch's own limit (`ToolCallBatch`'s `MAX_LIVE_CALL_ROWS`). */
 const MAX_RUNNING_ROWS = 2;
 
-type AnyToolCallBatch = ComponentType<ToolCallBatchProps<ToolCallLike>>;
+type BatchComponent = typeof import('./ToolCallBatch').ToolCallBatch;
 
 /**
  * The batch chunk, once it has loaded. A lazy boundary suspends for at least
@@ -29,13 +23,13 @@ type AnyToolCallBatch = ComponentType<ToolCallBatchProps<ToolCallLike>>;
  * the collapsed line. Holding the resolved component lets every later mount
  * render the batch in its first commit.
  */
-let loadedToolCallBatch: AnyToolCallBatch | undefined;
-let toolCallBatchLoad: Promise<{ default: AnyToolCallBatch }> | undefined;
+let loadedToolCallBatch: BatchComponent | undefined;
+let toolCallBatchLoad: Promise<{ default: BatchComponent }> | undefined;
 
-const loadToolCallBatch = (): Promise<{ default: AnyToolCallBatch }> => {
+const loadToolCallBatch = (): Promise<{ default: BatchComponent }> => {
   toolCallBatchLoad ??= import('./ToolCallBatch').then(
     (module) => {
-      loadedToolCallBatch = module.ToolCallBatch as AnyToolCallBatch;
+      loadedToolCallBatch = module.ToolCallBatch;
       return { default: loadedToolCallBatch };
     },
     (error: unknown) => {
@@ -190,22 +184,16 @@ export function ToolCallBatchBoundary<P extends ToolCallLike>({
   // Read once per mount: a boundary that mounted before the chunk loaded
   // keeps its lazy path, so it is not unmounted and remounted (losing an open
   // disclosure) the moment the chunk lands.
-  const [loaded] = useState(
-    () =>
-      loadedToolCallBatch as ComponentType<ToolCallBatchProps<P>> | undefined,
-  );
+  const [loaded] = useState(() => loadedToolCallBatch);
   const [open, setOpen] = useState(false);
   const disclosure = { open, toggle: () => setOpen((current) => !current) };
   if (loaded)
-    return createElement(loaded, {
+    return createElement(loaded<P>, {
       run,
       renderCall,
       renderInterlude,
       disclosure,
     });
-  const load = loadToolCallBatch as unknown as () => Promise<{
-    default: ComponentType<ToolCallBatchProps<P>>;
-  }>;
   const condensed = (onRetry?: () => void) => (
     <CondensedRun
       run={run}
@@ -220,8 +208,8 @@ export function ToolCallBatchBoundary<P extends ToolCallLike>({
   );
 
   return (
-    <LazyBoundary
-      load={load}
+    <LazyBoundary<ToolCallBatchProps<P>>
+      load={loadToolCallBatch}
       componentProps={{ run, renderCall, renderInterlude, disclosure }}
       pending={condensed()}
       // A chunk that cannot load keeps the run on one line; opening it shows

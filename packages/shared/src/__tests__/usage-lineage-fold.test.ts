@@ -170,6 +170,14 @@ describe('foldLineageUsageEvents (#5389)', () => {
       (engine) => engine.provider === 'codex',
     )?.inputTokens;
 
+  it('folds resumed histories larger than the JS argument limit', () => {
+    const resumed = codexSession('s2', 'X', 450, true);
+    const filler = Array.from({ length: 200_000 }, () => resumed[1]!);
+    expect(
+      codexInput([codexSession('s1', 'X', 300), filler.concat(resumed)]),
+    ).toBe(450);
+  });
+
   it('adds a fresh Codex thread to the earlier one and continues a resumed thread', () => {
     expect(
       codexInput([codexSession('s1', 'X', 1100), codexSession('s2', 'Y', 220)]),
@@ -387,6 +395,12 @@ describe('foldLineageUsageEvents (#5389)', () => {
         threadId,
         metadata: { codexThreadId: thread },
       }),
+      ev({
+        method: 'session.configured',
+        provider: 'codex',
+        threadId,
+        model: thread,
+      }),
       ...contextTurn('codex', threadId, `${threadId}:t`, {
         contextTokens: context,
       }),
@@ -404,5 +418,6 @@ describe('foldLineageUsageEvents (#5389)', () => {
       ],
     ]);
     expect(aggregate.contextTokens).toBe(1_000);
+    expect(aggregate.engines?.[0]?.lastModelId).toBe('X');
   });
 });

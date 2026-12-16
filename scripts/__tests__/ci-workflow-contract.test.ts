@@ -2295,7 +2295,6 @@ describe('CI verification workflow contracts', () => {
     expect(plan.outputs).toEqual({
       // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
       legacy: '${{ steps.mode.outputs.legacy }}',
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
       'integration-ready':
         '${{ steps.merge-decision.outputs.integration-ready }}',
       // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.

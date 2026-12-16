@@ -1,0 +1,17 @@
+{
+  "revision": "938246601e37eea93caa4f72ffe0f80e2c71bbc0",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Reviewed the changes to the receipt drilldown. The Terminal socket credit protocol, Project S3 source routes and integration authentication examples are unchanged. The usage section documents UTC bounds, empty pages with continuations and the aggregate-only option.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the changes to the receipt drilldown. The Terminal socket credit protocol, Project S3 source routes and integration authentication examples are unchanged. The usage section documents UTC bounds, empty pages with continuations and the aggregate-only option.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the Connections guide and SDK and contracts references. Per-source continuations are opaque, source failures still disclose coverage, and aggregate task counts and money use reconciled receipts. The usage wire schema preserves the documented pricing and attribution fields.","inputs":["src-server/analytics/usage-rollup-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the Connections guide and SDK and contracts references. Per-source continuations are opaque, source failures still disclose coverage, and aggregate task counts and money use reconciled receipts. The usage wire schema preserves the documented pricing and attribution fields.","inputs":["src-server/analytics/usage-rollup-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the Connections guide and SDK and contracts references. Per-source continuations are opaque, source failures still disclose coverage, and aggregate task counts and money use reconciled receipts. The usage wire schema preserves the documented pricing and attribution fields.","inputs":["src-server/analytics/usage-rollup-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the Connections guide and SDK and contracts references. Per-source continuations are opaque, source failures still disclose coverage, and aggregate task counts and money use reconciled receipts. The usage wire schema preserves the documented pricing and attribution fields.","inputs":["src-server/analytics/usage-rollup-service.ts"]}
+  ]
+}

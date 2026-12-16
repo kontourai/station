@@ -58,12 +58,6 @@ export function getActiveReplay(): ActiveReplay | null {
   return active;
 }
 
-export function setActiveReplay(next: ActiveReplay | null): void {
-  active = next;
-  if (active && !active.player.lastObservation) active.player.observe();
-  publishReplayApi();
-}
-
 function publishReplayApi(): void {
   if (typeof window === 'undefined') return;
   const host = window as Window & {

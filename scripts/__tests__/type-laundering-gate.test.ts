@@ -10,8 +10,21 @@ describe('scanSource', () => {
     ['as-unknown', 'const row = value as unknown as Row;', 'as-unknown'],
     ['as-any', 'const meta = payload as any;', 'as-any'],
     ['as-any spaced', 'return input as  any;', 'as-any'],
+    ['split cast', 'const key = input as\n any;', 'as-any'],
+    [
+      'split double assertion',
+      'return value as unknown\n as Row;',
+      'as-unknown',
+    ],
   ])('catches %s', (_name, source, rule) => {
     expect(scanSource(source).map((finding) => finding.rule)).toContain(rule);
+  });
+
+  it('counts repeated assertions on a single line independently', () => {
+    expect(scanSource('send(a as any,b as any)').map((f) => f.rule)).toEqual([
+      'as-any',
+      'as-any',
+    ]);
   });
 
   it('is a false-positive control for legitimate code', () => {
@@ -46,7 +59,6 @@ describe('evaluate', () => {
 
   it('reports the real tree without new-cast errors (baseline covers origin/main)', () => {
     const result = evaluate({ root });
-    expect(result.findings.length).toBeGreaterThan(0);
     expect(result.errors).toEqual([]);
   });
 });

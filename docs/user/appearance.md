@@ -56,7 +56,7 @@ bar says why. Discard it or let it revert.
 
 When you preview a proposal, Station tells the agent what it saw: which parts
 of the page its CSS matched, any colors that became hard to read, and any CSS
-Station removed. The agent cannot see your screen otherwise.
+Station removed. The report does not include a screenshot.
 
 ## Edit it yourself
 

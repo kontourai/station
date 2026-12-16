@@ -2406,6 +2406,13 @@ permission has recorded request evidence, its row offers **Approve once** and
 **Deny**; **Details** shows the full request first. Both answer that exact
 request version, once. A review request with recorded evidence offers
 **Inspect request** instead, where **Request identity** shows its exact record.
+
+With **Notification inbox** enabled in **Settings → Advanced → Feature previews**,
+Notifications opens on **Needs attention**. Select a row to review it beside
+the list. On a phone, use **Back to list** to return. **All** includes your
+mentions and activity. Choose **Group by Project** to keep related rows
+together. Opening a mention in its room marks it read.
+
 On the Notifications page, use **Mark done** for attention items and
 **Dismiss** for Activity notifications. **Undo** (or **⌘Z**) cancels the write
 while the notice is open. Reloading, closing the tab or switching Stations

@@ -17,6 +17,8 @@ import {
   CANDIDATE,
   createFixture,
   fixtureRoot,
+  installerPortProbe,
+  installerStubs,
   macosInstallerTest,
 } from './fixture.js';
 import { runInstallerProcess } from './installer-process.js';
@@ -210,10 +212,7 @@ export function registerInstallerStaticAndLaunchdRollback() {
         copyFileSync(plist, oldPlist);
         writeFileSync(launchState, 'loaded');
 
-        const stub = (name: string, source: string) =>
-          writeFileSync(path.join(fakeBin, name), `#!/bin/sh\n${source}\n`, {
-            mode: 0o700,
-          });
+        const stub = installerStubs(fakeBin);
         for (const name of ['npm', 'gh', 'curl', 'ps']) {
           stub(name, 'exit 0');
         }
@@ -225,7 +224,8 @@ exit 0`,
         const realNode = process.execPath;
         stub(
           'node',
-          `case "$1" in
+          `${installerPortProbe}
+case "$1" in
   *station-dogfood-reconcile.mjs)
     case "$2" in
       validate-config) printf '{"ok":true}\n'; exit 0;;
@@ -241,7 +241,6 @@ exit 0`,
 esac
 exec "$REAL_NODE" "$@"`,
         );
-        stub('plutil', 'exit 0');
         stub(
           'tailscale',
           `
@@ -287,6 +286,7 @@ exit 0`,
             ...process.env,
             PATH: `${fakeBin}:${process.env.PATH}`,
             HOME: home,
+            STATION_INSTANCE: 'dogfood',
             REAL_NODE: realNode,
             SUPPORT_TEST: support,
             STATION_REPO: repoRoot,

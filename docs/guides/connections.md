@@ -3051,7 +3051,7 @@ Each relationship has one clear home:
   person's account. Save definition changes before managing the account.
   These controls expose the existing remote manual OAuth flow; they do not add
   hosted, unattended or membership-revocation support to personal credentials.
-- **Knowledge** shows the search model and index status, links to each Project and **Your knowledge**, and lists index storage under **Advanced**. Turn on [Scoped recall](knowledge.md#scoped-recall-preview) to search a source or add a personal note here.
+- **Knowledge** shows the search model and index status, links to each Project and **Your knowledge**, and lists index storage under **Advanced**. Turn on [Scoped recall](knowledge.md#scoped-recall-preview) to search across file sources, look up Tasks and messages, or add a personal note here.
 - When an agent tool depends on a disconnected tool server, **Repair
   connection** opens that exact server. Station does not label the tool
   available or ask the user to add it first.
