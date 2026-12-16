@@ -320,7 +320,11 @@
 
     "src-ui/src/views/customize/useCustomizePins.ts",
 
-    "src-ui/src/components/project-sidebar/PinnedRows.tsx"
+    "src-ui/src/components/project-sidebar/PinnedRows.tsx",
+
+    "src-ui/src/components/project-sidebar/SidebarSections.tsx",
+
+    "src-ui/src/components/project-sidebar/SidebarSections.css"
   ],
 
   "checks": [
