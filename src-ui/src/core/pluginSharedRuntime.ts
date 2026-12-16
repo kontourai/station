@@ -83,14 +83,42 @@ let onDemandModules: Promise<void> | null = null;
  * bundle, or via `window.__station_ai_shared_ready` from the page.
  */
 export function ensurePluginSharedRuntimeReady(): Promise<void> {
-  onDemandModules ??= import('./pluginSharedModules')
-    .then(({ installPluginSharedModules }) =>
-      installPluginSharedModules(sharedModules()),
-    )
-    .catch((error) => {
-      // A failed fetch must not poison the memo — a later plugin load retries.
-      onDemandModules = null;
-      throw error;
-    });
+  onDemandModules ??= (async () => {
+    const [sdk, components, agentSdk, sdkClient, voiceSdk, zod, dompurify] =
+      await Promise.all([
+        import('@kontourai/station-sdk'),
+        import('../components/modals/UserDetailModal'),
+        import('@kontourai/station-sdk/agent'),
+        import('@kontourai/station-sdk/client'),
+        import('@kontourai/station-sdk/voice'),
+        import('zod/v3'),
+        import('dompurify'),
+      ]);
+    const DOMPurify = dompurify.default;
+    const shared = sharedModules();
+    shared['@kontourai/station-sdk'] = sdk;
+    shared['@kontourai/station-components'] = {
+      UserDetailModal: components.UserDetailModal,
+    };
+    shared['@kontourai/station-sdk/agent'] = agentSdk;
+    shared['@kontourai/station-sdk/client'] = sdkClient;
+    shared['@kontourai/station-sdk/voice'] = voiceSdk;
+    shared.zod = zod;
+    // Plugins call `require('dompurify')` as a function *and* reach for its
+    // named members, so the bridge value keeps both shapes.
+    shared.dompurify = Object.assign(
+      (dirty: string, cfg?: Parameters<typeof DOMPurify.sanitize>[1]) =>
+        DOMPurify.sanitize(dirty, cfg),
+      {
+        ...DOMPurify,
+        default: DOMPurify,
+        __esModule: true,
+      },
+    );
+  })().catch((error) => {
+    // A failed fetch must not poison the memo — a later plugin load retries.
+    onDemandModules = null;
+    throw error;
+  });
   return onDemandModules;
 }

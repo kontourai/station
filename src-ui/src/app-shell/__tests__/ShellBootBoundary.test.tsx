@@ -134,9 +134,10 @@ test('a server boot request opens the standalone Safe mode view', async () => {
 });
 
 test('a failed Chat module import opens Safe mode before plugin admission', async () => {
-  vi.spyOn(admission, 'loadBuiltinChat').mockRejectedValue(
-    new Error('Chat chunk unavailable'),
-  );
+  vi.spyOn(
+    await import('../builtinViewLoaders'),
+    'loadBuiltinChat',
+  ).mockRejectedValue(new Error('Chat chunk unavailable'));
 
   renderShell();
 

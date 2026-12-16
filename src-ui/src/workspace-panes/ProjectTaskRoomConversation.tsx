@@ -39,7 +39,7 @@ import {
 import { RoomThreadSummary } from '../components/room/RoomThreadSummary';
 import { useMarkRoomRead } from '../components/room/useMarkRoomRead';
 import { roomDraftKey, useRoomDraft } from '../components/room/useRoomDraft';
-import { SplitPaneCompanion } from '../components/SplitPaneLayout';
+import { SplitPaneCompanion } from '../components/SplitPaneCompanion';
 import { Empty, SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { openChatsStore } from '../contexts/open-chats-store';
