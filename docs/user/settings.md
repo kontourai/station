@@ -853,15 +853,20 @@ The row’s Details menu offers the same actions with the preview off. On a
 phone, the same swipe on a notification in the bell panel reveals its
 available actions.
 
-**Station routes preview** adds **Routes** to the Devices page: every address
-this device reaches the current Station on, which one is in use, which failed
-and why, and **Add route** for an address you type. **Edit** removes routes you
-added. While connected, the app also learns the LAN, Tailscale and Tailscale
-HTTPS addresses the Station reports, marked "found automatically". Native apps
-retain the saved canonical address; the host can temporarily admit published
-HTTPS app origins for that same Station after checking its authenticated routes
-and fresh public proof. Nearby hints alone never authorize credential use.
-Installed-shell failover remains NOT_VERIFIED; see
+To see how this device reaches a Station, turn on **Station routes preview**
+on this device or **Dynamic HTTPS routes** on the Station. Either one adds
+**Routes** to the Devices page. It shows the address in use and explains any
+failed attempts. While connected, the app learns the LAN, Tailscale and
+Tailscale HTTPS addresses the Station reports and marks them "found
+automatically". These addresses reach the same Station. Learning an address
+doesn't give another Station permission to send tasks.
+
+For editable connections, use **Add route** to enter an address and **Edit**
+to remove one you added. Native apps retain the saved canonical address.
+The host can temporarily admit published HTTPS app origins for that same
+Station after checking its authenticated routes and fresh public proof.
+Nearby hints alone never authorize credential use. Failover in installed apps
+remains unverified. See
 [Station routes](https://github.com/kontourai/station/blob/main/docs/design/station-routes.md).
 
 ## GitHub automations
