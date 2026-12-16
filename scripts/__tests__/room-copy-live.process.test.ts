@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { resolve } from 'node:path';
-import { expect, test } from 'vitest';
+import { expect, onTestFinished, test } from 'vitest';
 import {
   captureOwnedProcessOutput,
   executeOwnedCommand,
@@ -40,6 +40,19 @@ function launch(role: string, env: Record<string, string>) {
     },
   );
   const capture = captureOwnedProcessOutput(execution, { maxBytes: 64 * 1024 });
+  // One termination per child, awaited by result() and by test teardown, so
+  // an assertion failing before result() still settles the process.
+  let stopped: ReturnType<typeof terminateSuiteExecution> | undefined;
+  const stop = () =>
+    (stopped ??= terminateSuiteExecution(execution, {
+      waitForSuiteSettlement,
+      terminationGraceMs: 2000,
+      terminationForceMs: 3000,
+      processLabel: `room copy live ${role}`,
+    }));
+  onTestFinished(async () => {
+    expect(await stop()).toMatchObject({ settled: true, errors: [] });
+  });
   return {
     async result(ms: number) {
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -57,13 +70,7 @@ function launch(role: string, env: Record<string, string>) {
         return { status, text: output.stdout.text + output.stderr.text };
       } finally {
         clearTimeout(timer);
-        const cleanup = await terminateSuiteExecution(execution, {
-          waitForSuiteSettlement,
-          terminationGraceMs: 2000,
-          terminationForceMs: 3000,
-          processLabel: `room copy live ${role}`,
-        });
-        expect(cleanup).toMatchObject({ settled: true, errors: [] });
+        await stop();
       }
     },
   };

@@ -7,16 +7,19 @@
 // supplies an authenticated tunnel so that the source's 127.0.0.1:PORT reaches
 // the target's 127.0.0.1:PORT. Nothing else leaves the machine.
 //
-//   target host: STATION_ROOM_LIVE_PORT=47311 STATION_ROOM_LIVE_KEY=<hex> \
-//                node --import tsx scripts/room-copy-live.mts target
-//   source host: STATION_ROOM_LIVE_PORT=47311 STATION_ROOM_LIVE_KEY=<hex> \
-//                node --import tsx scripts/room-copy-live.mts source
+// Generate the shared key once (`openssl rand -hex 32`) and paste it at a
+// hidden prompt on each host so no command line or shell history keeps it:
 //
-// Generate the shared key once (`openssl rand -hex 32`) and pass it to both
-// hosts through the environment only. It seals a test-only control endpoint
-// (pairing, operator approval, a real outage, inspection) and is never
-// logged. Either process may start first. Exit 0 means the whole scenario
-// passed on both sides; any refusal, mismatch or expiry exits nonzero.
+//   POSIX:      read -rs STATION_ROOM_LIVE_KEY && export STATION_ROOM_LIVE_KEY
+//   PowerShell: $env:STATION_ROOM_LIVE_KEY = Read-Host -MaskInput
+//
+// Then set STATION_ROOM_LIVE_PORT (for example 47311, not secret) and run
+// `node --import tsx scripts/room-copy-live.mts target` on one host and
+// `... source` on the other. The key reaches the process only through the
+// environment. It seals a test-only control endpoint (pairing, operator
+// approval, a real outage, inspection) and is never logged. Either process
+// may start first. Exit 0 means the whole scenario passed on both sides; any
+// refusal, mismatch or expiry exits nonzero.
 // STATION_ROOM_LIVE_LIFETIME_MS (default 600000) bounds each process.
 import assert from 'node:assert/strict';
 import {
@@ -116,6 +119,28 @@ const envelope = z
   .passthrough();
 type Command = z.infer<typeof command>;
 const handshake = z.object({ environmentId: z.string().min(1) }).passthrough();
+// Only the fields the scenario reads; anything else is ignored.
+const operatorView = z.object({
+  data: z.object({
+    phase: z.string(),
+    ticket: z.string().optional(),
+    moveTicket: z.string().uuid().optional(),
+  }),
+});
+const controlReply = z
+  .object({
+    error: z.string().optional(),
+    code: z.unknown(),
+    phase: z.string().optional(),
+    messages: z.array(z.string()).nullable().optional(),
+  })
+  .passthrough();
+const enrollment = z.object({
+  environmentId: z.string().min(1),
+  credential: z.string().min(1),
+  platform: z.string(),
+  node: z.string(),
+});
 
 // Never let a Station module resolve the operator's own home or a hosted mode.
 function isolate(root: string) {
@@ -318,10 +343,10 @@ async function loadStation() {
         );
         if (response.status !== 200) {
           await response.body?.cancel();
-          return { status: response.status } as const;
+          return { status: response.status, data: undefined };
         }
-        const body = (await response.json()) as { data: Record<string, any> };
-        return { status: 200, data: body.data } as const;
+        const { data } = operatorView.parse(await response.json());
+        return { status: 200, data };
       },
     };
   }
@@ -527,29 +552,31 @@ async function runSource(config: Config, root: string) {
       await response.body?.cancel();
       throw new Error(`target refused ${input.kind}: HTTP ${response.status}`);
     }
-    return box.open(`response:${nonce}`, await response.json()) as Record<
-      string,
-      any
-    >;
+    return controlReply.parse(
+      box.open(`response:${nonce}`, await response.json()),
+    );
   }
   async function ask(input: Command) {
     const reply = await control(input);
     if (reply.error) throw new Error(`target ${input.kind}: ${reply.error}`);
     return reply;
   }
+  // Undefined only when nothing answered at the network level. Any HTTP
+  // answer other than a valid handshake fails the run instead of counting
+  // as an outage or a recovery.
   async function reachable() {
+    let status: number, text: string;
     try {
       const response = await fetch(target + HANDSHAKE_PATH, {
         signal: AbortSignal.timeout(3000),
       });
-      if (!response.ok) {
-        await response.body?.cancel();
-        return undefined;
-      }
-      return handshake.parse(await response.json()).environmentId;
+      status = response.status;
+      text = await response.text();
     } catch {
       return undefined;
     }
+    if (status !== 200) throw new Error(`target handshake: HTTP ${status}`);
+    return handshake.parse(JSON.parse(text)).environmentId;
   }
   async function until<T>(
     label: string,
@@ -574,6 +601,7 @@ async function runSource(config: Config, root: string) {
       );
       if (failure && expected !== 'interrupted') throw failure.error;
       const view = await host.operator();
+      assert.equal(view.status, 200, 'source room status refused');
       return view.data?.phase === expected ? view.data : undefined;
     });
   }
@@ -589,10 +617,9 @@ async function runSource(config: Config, root: string) {
   try {
     const first = await until('target reachable', reachable, config.lifetimeMs);
     const manifest = host.manifests.readRecord(host.project.slug);
-    const enrolled = await ask({
-      kind: 'enroll',
-      manifest: JSON.stringify(manifest),
-    });
+    const enrolled = enrollment.parse(
+      await ask({ kind: 'enroll', manifest: JSON.stringify(manifest) }),
+    );
     assert.equal(enrolled.environmentId, first, 'target identity changed');
     await host.peers.upsert({
       environmentId: enrolled.environmentId,
@@ -612,7 +639,7 @@ async function runSource(config: Config, root: string) {
     assert.equal(review.data?.phase, 'review', 'destination check refused');
     const started = await host.operator({
       kind: 'start',
-      ticket: review.data.ticket,
+      ticket: review.data?.ticket,
     });
     assert.equal(started.status, 200, 'standby installation refused');
     const ready = await phase('ready');
@@ -622,6 +649,9 @@ async function runSource(config: Config, root: string) {
     assert.equal(early.code, 'writer_unavailable', 'standby accepted a write');
     step('copied to a read-only standby');
 
+    // The refused move must carry the ready copy's valid ticket, so its 409
+    // can only come from the destination failing at the network level.
+    assert(ready.moveTicket, 'no move offered for a ready copy');
     await ask({ kind: 'outage', ms: OUTAGE_MS });
     await until('target unreachable', async () =>
       (await reachable()) ? undefined : true,
