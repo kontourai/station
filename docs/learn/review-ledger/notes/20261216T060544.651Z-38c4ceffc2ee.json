@@ -1,0 +1,7 @@
+{
+  "revision": "3b8b83f670a33af24392c5f2511a7c64714b385c",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the merged Task room runtime against the API sections for member access, shared agent requests, attachments and Task replicas. General member history filters shared answers. Publication requires the exact current turn and Task incarnation. Copied files retain history-read and message-write checks. The history worker blocks sealing during pending shared execution, and the target requires separate activation. The documented routes and permissions remain accurate. This review covers source and test cases only.","inputs":["docs/reference/api.md","src-server/services/orchestration/project-task-room-runtime.ts"]}
+  ]
+}
