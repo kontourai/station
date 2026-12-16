@@ -40,8 +40,10 @@ export interface CustomAppearanceVisual {
     position: 'center' | 'top' | 'bottom' | 'left' | 'right';
     dim: number;
   };
-  /** Intensity of the built-in river valley. Mutually exclusive with a raster. */
+  /** Intensity of the built-in scene. Mutually exclusive with a raster. */
   landscape?: number;
+  /** Omission with a strength selects River valley, including older packs. */
+  scene?: 'coast' | 'dunes';
   panelOpacity?: number;
   radius?: number;
   fontSize?: number;
@@ -701,6 +703,7 @@ function parseVisual(
       ![
         'background',
         'landscape',
+        'scene',
         'panelOpacity',
         'radius',
         'fontSize',
@@ -723,6 +726,13 @@ function parseVisual(
     )
       shape(`visual.${key} must be ${min} to ${max}.`);
     else visual[key] = value;
+  }
+  if (input.scene !== undefined) {
+    if (visual.landscape === undefined)
+      shape('A scene needs a landscape strength.');
+    else if (input.scene === 'coast' || input.scene === 'dunes')
+      visual.scene = input.scene;
+    else shape('Unknown landscape scene.');
   }
   if (input.background !== undefined) {
     if (input.landscape !== undefined)

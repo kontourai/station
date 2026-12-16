@@ -115,3 +115,21 @@
   width: 100vw;
   height: 100vh;
 }
+
+.station-sky[data-scene="coast"] {
+  --horizon: color-mix(in srgb, var(--sky), var(--k-caution) 34%);
+  --middle: color-mix(in srgb, var(--sky), var(--k-action) 36%);
+}
+
+.station-sky[data-scene="dunes"] {
+  --horizon: color-mix(in srgb, var(--sky), var(--k-caution) 44%);
+  --far: color-mix(in srgb, var(--horizon), var(--k-negative) 26%);
+  --middle: color-mix(in srgb, var(--far), var(--near) 24%);
+  --ridge: color-mix(in srgb, var(--far), var(--near) 47%);
+  --forest: color-mix(in srgb, var(--far), var(--near) 72%);
+  --near: color-mix(in srgb, var(--k-text), var(--k-bg) 88%);
+}
+
+[data-theme="light"] .station-sky[data-scene="dunes"] {
+  --near: color-mix(in srgb, var(--k-text), var(--k-negative) 24%);
+}

@@ -3544,7 +3544,7 @@ Every route but GET and the proposal refuses a request that may be an agent's
 (403 `custom_appearance_person_only`). A stale revision, or a report or keep
 for a proposal that is no longer pending, is 409 `custom_appearance_changed`.
 An invalid appearance is 400 `invalid_custom_appearance` with `violations`
-(shape, colour, role, CSS and contrast); bodies over 160 KiB (1.5 MiB with Appearance studio enabled) are 413, and a
+(shape, colour, role, CSS and contrast). Bodies over 160 KiB (1.5 MiB for personal saves or with Appearance studio enabled) are 413, and a
 change that would take the stored document over 16 MiB is 413
 `custom_appearance_store_full`. The render report's `stripped` list holds one
 `{where: "(sheet)", what: "*"}` entry when the browser refused the whole sheet.
@@ -3571,13 +3571,17 @@ entries returns 413 `custom_appearance_library_full`. Current total storage is
 `size: cover|contain|tile`, `position: center|top|bottom|left|right`, `dim: 0..1`),
 `panelOpacity: 0.5..1`, `radius: 0..24` pixels and `fontSize: 12..20` pixels.
 Instead of `background`, `landscape: 0.05..1` sets the strength of the built-in
-river valley. Supplying both fields is invalid. Omit both for a plain background.
+scene. The optional `scene: coast|dunes` requires `landscape`. A strength
+alone selects River valley. Omit all three fields for a plain background.
+New Station homes start with River valley at 0.65 for a person without a
+document. A saved null clears it and persists across restarts.
 Uploaded images must be bounded, canonical base64 PNG/JPEG/WebP raster data; remote
 URLs and SVG uploads are refused. Raster file bytes after base64 decoding are
 limited to 1 MiB, with at most 4,096 pixels per side and 16 million pixels;
 animated raster headers are refused. Portable theme packs are limited to
-1.5 MiB of UTF-8 JSON. Appearance studio must be enabled for new
-visual proposal/save/keep and library operations. Disabled requests return
+1.5 MiB of UTF-8 JSON. Personal background saves work without Appearance
+studio. The preview gates new or changed panel opacity, radius or font size,
+visual proposals and their acceptance, and library operations. Disabled requests return
 404 `feature_preview_disabled` with `previewId` and `settingsPath`; accepted
 appearances, ordinary reads, turn-off and legacy palette/CSS operations remain.
 Proposal `sourceSessionId` is derived from the verified runtime caller. It is

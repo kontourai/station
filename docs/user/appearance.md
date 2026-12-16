@@ -10,6 +10,34 @@ swatches. Search Settings for “text size” to change it right there. From
 the command palette, choose **Settings: Text size** to focus the current
 size. Use the arrow keys to change it or **Reset** to return to 100%.
 
+## Background
+
+Open **Settings → Appearance → Open Appearance** and go to **Background**.
+New Stations start with **River valley**, the scene from desktop setup.
+Upgrading keeps your existing choice.
+
+- Select **River valley**, **Beacon coast** or **Moonlit dunes**. Each scene
+  uses your current colors and follows light and dark mode. You can switch
+  color themes without losing the background.
+- Select **Choose image** or drop a PNG, JPEG or WebP. The image keeps
+  its own colors. Use **Edit current theme** to adjust the fit, position
+  and dimming.
+- Select **Plain** to remove the image while keeping your other changes.
+
+Choosing a background starts a preview. Select **Keep** within 20 seconds,
+or use **Discard** or Escape to restore the previous look. This changes your
+appearance on this Station without editing a saved library copy. You can
+also choose a background while editing a custom theme.
+
+The picture extends across the chat list, conversation and inline details.
+Menus and sheets keep their own surface. Station hides scenes in forced
+colors and higher contrast modes. Backgrounds pause during approvals.
+
+The browser scales uploads to 1,920 pixels on the longest side if needed
+and embeds the result. The server accepts up to 1 MiB of decoded file
+bytes, 4,096 pixels per side and 16 million pixels total. It checks the
+signature, headers and dimensions. The browser decodes the pixels.
+
 ## Text size and fonts
 
 **Text size** (90%, 100%, 110% or 125%), **Interface font** and **Code font**
@@ -60,9 +88,10 @@ Station removed. The report does not include a screenshot.
 
 ## Edit it yourself
 
-Choose **Create** (or **Edit**) to set colors for dark and light mode and to
-write CSS. Leave a color empty to keep your theme's. **Preview** tries it the
-same way; **Save** uses it at once.
+Choose **Create** or **Edit current theme**, then **Edit palette** to set
+colors for each mode. Leave a color empty to keep your theme's. Expand
+**Advanced CSS** to write rules. **Preview** tries the changes and **Save**
+uses them at once.
 
 Station refuses CSS that loads anything from elsewhere: `@import`, fonts,
 remote images and `url()` other than `data:` (and `#id` links in filters,
@@ -87,33 +116,15 @@ then off in that tab until you turn it back on from the Appearance page.
 
 ## Appearance studio
 
-Turn on **Appearance studio** in Settings → Advanced → Feature previews to use
-visual controls, a saved theme library and portable theme files. It is off by
-default. Turning it off hides these new actions; your accepted appearance
-keeps rendering, and you can still turn custom appearance off.
+Turn on **Appearance studio** in **Settings → This Station → Feature previews**
+for panel opacity, corner rounding, text size, saved themes and portable
+theme files. It starts off. Your accepted look stays in place if you turn
+the preview off. You can still change the background.
 
-In **Appearance → Custom**, choose **New theme**. To change your current
-theme, open **More theme library actions → Edit current theme**. Under
-**Background**, choose **River valley** and adjust **Landscape strength**.
-The sky and hills take their colors from your theme. Switch to light mode
-for a sunrise or dark mode for stars. Choose **Plain** to clear the background
-while keeping your other changes.
-
-Choose **Preview** to try it across Station, then **Keep** within 20 seconds
-to apply it. **Discard** or Escape restores your previous appearance. The
-background extends across the chat list, conversation and inline details.
-Menus and sheets keep their own surface. Station hides the landscape in
-forced colors and higher contrast modes. You can also
-adjust panel opacity, corner rounding and text size, or expand **Advanced CSS**.
-
-To replace the valley, choose or drop a PNG, JPEG or WebP image. The browser opens it, scales it
-to at most 1,920 pixels on its longest side, and encodes a bounded image inside
-the theme. No remote image link is needed. Accepted background files have at
-most 1 MiB of raster bytes after base64 decoding, at most 4,096 pixels per
-side and 16 million pixels. The server checks their signatures, structural
-headers and dimensions; the browser must still decode their compressed pixels.
-Background images and visual styling pause alongside custom CSS while an
-approval or consent prompt is open.
+In **Appearance → Custom**, choose **New theme** or **Edit current theme**.
+Choose a background and adjust **Landscape strength** or the image controls.
+Use **Edit palette** for light and dark colors and **Advanced CSS** for
+rules. Choose **Preview**, then **Keep** within 20 seconds to apply the draft.
 
 ### Save and share themes
 
