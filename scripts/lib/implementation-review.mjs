@@ -145,8 +145,12 @@ function reviewPackages({ file, before, after }) {
   return checks;
 }
 
-// Only compare substantial bodies across this change. The repository-wide
-// clone and unused-export analysis belongs to the code-health gate.
+/**
+ * Only compare substantial bodies across this change. Repository-wide
+ * clone and unused-export analysis belongs to the code-health gate.
+ * @param {Array<{file:string, before:string, after:string}>} changes
+ * @returns {Array<{file:string, rule:string, line?:number, blocking?:boolean, related?:string, name?:string}>}
+ */
 export function reviewChanges(changes) {
   const findings = [];
   const bodies = new Map();
