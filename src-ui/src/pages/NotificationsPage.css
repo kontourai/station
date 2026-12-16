@@ -201,3 +201,161 @@
   -webkit-line-clamp: 4;
   line-clamp: 4;
 }
+
+.notifications-page__filters {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-3);
+}
+
+.notification-inbox .notifications-page__filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+.notifications-page__date-input {
+  box-sizing: border-box;
+  min-height: 36px;
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-control);
+  background: var(--k-panel);
+  color: var(--k-text);
+  font: inherit;
+  font-size: var(--k-text-sm);
+}
+
+.notifications-page__date-input:focus {
+  border-color: var(--k-focus);
+}
+
+.notifications-page__date-filter {
+  display: flex;
+  gap: var(--k-space-2);
+}
+
+.notifications-page__date-field {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+}
+
+.notifications-page__date-input {
+  padding: 0 var(--k-space-2);
+  color-scheme: dark;
+}
+
+/* The native picker glyph follows color-scheme; an unconditional `dark`
+   painted a light glyph on the light theme's light field. */
+[data-theme="light"] .notifications-page__date-input {
+  color-scheme: light;
+}
+
+.notifications-page__date-input[aria-invalid="true"] {
+  border-color: var(--st-danger);
+}
+
+.notifications-page__chip-row {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  min-width: 0;
+}
+
+.notifications-page__category-filter {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.notifications-page__category-chips {
+  display: flex;
+  gap: var(--k-space-2);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.notifications-page__category-chip {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 0 var(--k-space-3);
+  border: 1px solid var(--k-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--k-text-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+}
+
+.notifications-page__category-chip:hover {
+  border-color: var(--k-line-strong);
+  color: var(--k-text);
+}
+
+.notifications-page__category-chip[aria-pressed="true"] {
+  border-color: var(--st-accent);
+  background: color-mix(in oklab, var(--st-accent) 14%, transparent);
+  color: var(--k-text);
+}
+
+.notifications-page__reset-filters {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 0 var(--k-space-2);
+  border: none;
+  background: none;
+  color: var(--k-action);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+}
+
+.notifications-page__reset-filters:hover {
+  text-decoration: underline;
+}
+
+.notifications-page__filter-error {
+  margin: 0;
+  color: var(--k-negative);
+  font-size: var(--k-text-sm);
+}
+
+.notification-inbox .notifications-page__category-chips,
+.notification-inbox .notifications-page__chip-row {
+  flex-wrap: wrap;
+}
+
+/* ── Phones and touch: 44px targets ── */
+@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  .notification-inbox
+    :is(
+      .notifications-page__category-chip,
+      .notifications-page__date-input,
+      .notifications-page__reset-filters
+    ) {
+    min-height: var(--st-touch);
+    font-size: max(var(--st-field-floor), var(--st-body));
+  }
+
+  .notifications-page__date-filter {
+    flex: 1 1 100%;
+  }
+
+  .notifications-page__date-field {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .notifications-page__date-input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}

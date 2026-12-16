@@ -11,7 +11,7 @@ import { PageSection } from '../PageSection';
 import { Empty } from '../state';
 import { AttentionCard } from './AttentionCard';
 
-function unavailableSourcesNotice(
+export function unavailableSourcesNotice(
   sources: readonly AttentionSourceUnavailable[],
 ): string {
   const detail = sources

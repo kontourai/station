@@ -51,6 +51,7 @@ export interface InboxContextPart {
   brief?: string;
   agent?: ComponentProps<typeof AgentIcon>['agent'];
   projectIcon?: string;
+  projectSlug?: string;
 }
 
 const PART_LABEL: Record<InboxContextPart['kind'], string> = {
@@ -84,7 +85,7 @@ interface ContextFacts {
   engine?: string;
   agent?: string;
   agentIdentity?: ComponentProps<typeof AgentIcon>['agent'];
-  projectIdentity?: { name: string; icon?: string };
+  projectIdentity?: { name: string; slug: string; icon?: string };
   /** This Station's own name, for work that runs here. */
   localStationName?: string;
 }
@@ -130,8 +131,14 @@ export function inboxContextParts(facts: ContextFacts): InboxContextPart[] {
       (session ? sessionProjectLabel(session) : null),
   );
   const project = parts.at(-1);
-  if (project?.kind === 'project')
+  if (project?.kind === 'project') {
     project.projectIcon = facts.projectIdentity?.icon;
+    project.projectSlug =
+      facts.projectIdentity?.slug ??
+      facts.projectSlug ??
+      session?.delegation?.projectSlug ??
+      session?.projectSlug;
+  }
   const chat = facts.chatTitle ?? (session ? sessionTitle(session) : undefined);
   if (chat && chat !== facts.title && !facts.body?.includes(`“${chat}”`))
     push('chat', chat);
@@ -221,6 +228,7 @@ export function useInboxContext() {
         agentIdentity: agents.find((candidate) => candidate.slug === agentSlug),
         projectIdentity: project && {
           name: project.name,
+          slug: project.slug,
           icon: displayableProjectIcon(
             project.icon ??
               (project.iconDisabled ? undefined : project.derivedIcon),

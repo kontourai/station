@@ -27,6 +27,7 @@ import {
   type ExactRequestDecision,
   useExactRequestDecision,
 } from './RequestInspectionDialog';
+import { useAttentionDraft } from './useAttentionDraft';
 import './ExactRequestInline.css';
 
 type CapturedAuthority = NonNullable<
@@ -116,6 +117,7 @@ function ExactRequestDecisionRow({
     instanceKey,
   );
   const { query, response, result } = decision;
+  useAttentionDraft(false, response.isPending);
   const reconcile = useBackgroundStatusReconciliation({
     active: response.isError && decision.current,
     resetKey: JSON.stringify([

@@ -94,6 +94,7 @@ import { GuardianApprovalReason } from './GuardianApprovalReason';
 import { InboxApprovalDecision } from './InboxApprovalDecision';
 import { InboxOpenChat } from './InboxOpenChat';
 import type { ExactRequestDecision } from './RequestInspectionDialog';
+import { useAttentionDraft } from './useAttentionDraft';
 import {
   PULL_REQUEST_FEEDBACK_READER_REMEDY,
   usePullRequestFeedbackChange,
@@ -132,6 +133,7 @@ export function AttentionCard({
   onOpen,
   confirmedDecision,
   onDecisionConfirmed,
+  markDoneAvailable = true,
 }: {
   item: AttentionItem;
   focused?: boolean;
@@ -157,6 +159,7 @@ export function AttentionCard({
     decision: InboxCardConfirmation,
     hadFocus: boolean,
   ) => void;
+  markDoneAvailable?: boolean;
 }) {
   const cardRef = useRef<HTMLElement>(null);
   const openOnly =
@@ -174,6 +177,7 @@ export function AttentionCard({
   // labels come from the shared action model.
   const dismissItems: RowMenuItem[] =
     menuMode &&
+    markDoneAvailable &&
     !isNeedsYouAttentionItem(item) &&
     item.kind !== 'approval' &&
     isAcknowledgeableAttentionItem(item)
@@ -704,6 +708,7 @@ function ProposedChangeActions({
 }) {
   useDecisionSurface('proposed-change');
   const decision = useProposedChangeDecision(INBOX_DECISION_SURFACE);
+  useAttentionDraft(false, decision.pending);
   return (
     <>
       <div className="notice-actions">
@@ -771,6 +776,7 @@ function ApprovalActions({
   const recordDecision = useRecordInboxDecision();
   const mutation = useNotificationActionMutation();
   const dismissMutation = useDismissNotificationMutation();
+  useAttentionDraft(false, mutation.isPending);
   const livePending = isApprovalLivePending(item);
   useDecisionSurface('attention-approval-actions', livePending);
   // archive#3779: measured — this does NOT delete. `DELETE /notifications/:id`
@@ -887,6 +893,7 @@ function PeerHostedAction({
         />
       ) : decision.kind === 'answer' ? (
         <PeerInputAnswer
+          key={requestInstanceKey(item)}
           reference={decision.reference}
           instanceKey={requestInstanceKey(item)}
         />
@@ -936,6 +943,7 @@ function PeerRequestDecisionActions({
       ]);
     },
   });
+  useAttentionDraft(false, mutation.isPending);
   return (
     <>
       <div className="notice-actions">
@@ -1003,6 +1011,7 @@ function PeerInputAnswer({
       ]);
     },
   });
+  useAttentionDraft(Boolean(answer), mutation.isPending);
   return (
     <>
       <form

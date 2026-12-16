@@ -2406,6 +2406,12 @@ For an approval that Station can verify, the row shows the command before
 session permission choices. A confirmed answer stays in place in the list
 until it refreshes. Answer a local question by writing in its row.
 
+With **Notification inbox** enabled in **Settings → Advanced → Feature previews**,
+Inbox opens on **Needs attention**. Select a row to review it beside
+the list. On a phone, use **Back to list** to return. **All** includes your
+mentions and activity. Choose **Group by Project** to keep related rows
+together. Opening a mention in its room marks it read.
+
 If a chat fails again in a new Session, its row shows the latest cause and
 how many times the chat failed. For a usage or rate limit, it shows the reset
 time when the provider reports one. **Mark done** clears the related failure

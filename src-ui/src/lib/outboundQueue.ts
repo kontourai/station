@@ -1170,18 +1170,18 @@ function isTerminalEvidence(value: unknown): value is TerminalEvidence {
   );
 }
 
-function normalizeEntry(entry: QueuedOutboundTurn): QueuedOutboundTurn {
-  // One-way read migration for the short-lived earlier queue vocabulary.
-  const legacy = entry as unknown as {
+// Earlier queue rows used different names for sends that may have reached the engine.
+function normalizeEntry(
+  entry: Omit<QueuedOutboundTurn, 'status'> & {
     status?: OutboundDispatchStatus | 'dispatching' | 'indeterminate';
-    indeterminateClaim?: boolean;
-  };
+  },
+): QueuedOutboundTurn {
   const status =
-    legacy.status === 'dispatching'
+    entry.status === 'dispatching'
       ? 'invoking'
-      : legacy.status === 'indeterminate'
+      : entry.status === 'indeterminate'
         ? 'may-have-started'
-        : (legacy.status ?? 'pending');
+        : (entry.status ?? 'pending');
   if (
     status === 'accepted' &&
     (typeof entry.providerTurnId !== 'string' ||

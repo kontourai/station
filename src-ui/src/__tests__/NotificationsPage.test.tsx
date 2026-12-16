@@ -30,11 +30,14 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { foregroundMessageReceiptEnvelope } from '../../../tests/helpers/execution-receipt';
 import { getLegacyPathRedirect } from '../app-shell/routing';
 import { NotificationHistory } from '../components/notifications/NotificationHistory';
-import { resetUndoableActionsForTest } from '../components/undo/undoable-actions';
+import {
+  resetUndoableActionsForTest,
+  undoLatestAction,
+} from '../components/undo/undoable-actions';
 import { navigationStore } from '../contexts/navigation-store';
 import { toastStore } from '../contexts/ToastContext';
 import { openNotificationTarget } from '../lib/notification-open-runtime';
@@ -57,6 +60,8 @@ let principal: string | undefined;
 let attention: AttentionProjection;
 let attentionLoading: boolean;
 let notifications: Notification[];
+let personFeed: Notification[] = [];
+const markPersonRead = vi.fn(async () => 'read');
 let previews: { id: string; enabled: boolean }[];
 let noticeError: Error | undefined;
 let noticesReadable: boolean;
@@ -98,6 +103,7 @@ vi.mock('../contexts/ProjectsContext', () => ({
 }));
 vi.mock('../contexts/NavigationContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  useNavigationActions: () => ({ navigate }),
   useNavigation: () => ({ navigate }),
 }));
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
@@ -130,8 +136,10 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     useFeaturePreviewsQuery: () => ({ data: previews }),
     useOrchestrationSessionsQuery: () => ({ data: [], isSuccess: true }),
     useDevicePresentation: () => undefined,
-    usePersonNotificationsQuery: () => ({ data: [], isSuccess: true }),
-    useMarkPersonNotificationReadMutation: () => ({}),
+    usePersonNotificationsQuery: () => ({ data: personFeed, isSuccess: true }),
+    useMarkPersonNotificationReadMutation: () => ({
+      mutateAsync: markPersonRead,
+    }),
     useConfirmDevicePairingRequestMutation: () => {
       const mutation = sdk.useConfirmDevicePairingRequestMutation();
       return matrixTransport
@@ -281,6 +289,8 @@ beforeEach(() => {
   principal = 'operator';
   attention = { items: [], pendingCount: 0 };
   notifications = [];
+  personFeed = [];
+  markPersonRead.mockClear();
   previews = [];
   noticeError = undefined;
   noticesReadable = true;
@@ -2349,4 +2359,234 @@ test('an Inbox with decisions alone omits the Updates section', () => {
   mount();
   expect(screen.getByText('Build approval one')).toBeTruthy();
   expect(screen.queryByRole('region', { name: /Updates/ })).toBeNull();
+});
+
+test.each([
+  { inbox: 'empty', key: '{Enter}' },
+  { inbox: 'non-empty', key: ' ' },
+  { inbox: 'split', key: '{Enter}' },
+])(
+  'an unread mention opens from the keyboard in a $inbox inbox and hides the full Inbox empty state',
+  async ({ inbox, key }) => {
+    const id = 'c1000000-0000-4000-8000-000000000001';
+    const messageId = 'a1000000-0000-4000-8000-000000000009';
+    const path = `/projects/room-live?section=room&message=${messageId}`;
+    const at = '2026-11-15T12:00:00.000Z';
+    personFeed = [
+      {
+        id,
+        source: 'project-room',
+        category: 'room-mention',
+        title: 'Lin mentioned you in #general',
+        body: '@Ada the pricing copy is ready.',
+        priority: 'normal',
+        status: 'delivered',
+        scheduledAt: null,
+        deliveredAt: at,
+        metadata: {
+          projectSlug: 'room-live',
+          messageId,
+          envelope: {
+            v: 1,
+            source: { kind: 'system', subsystem: 'project-room' },
+            audience: {
+              kind: 'principal',
+              principalId: 'human:local:ada',
+              projectId: 'project-room-live',
+            },
+            urgency: 'attention',
+            target: { kind: 'path', path },
+            interrupt: 'default',
+          },
+        },
+        createdAt: at,
+        updatedAt: at,
+      } as Notification,
+    ];
+    if (inbox === 'non-empty')
+      notifications = [
+        {
+          id: 'activity-1',
+          source: 'scheduler',
+          category: 'turn-completed',
+          title: 'Your agent finished',
+          priority: 'normal',
+          status: 'delivered',
+          scheduledAt: null,
+          deliveredAt: at,
+          createdAt: at,
+          updatedAt: at,
+        } as Notification,
+      ];
+    const open = vi
+      .spyOn(navigationStore, 'navigate')
+      .mockImplementation(() => {});
+    try {
+      if (inbox === 'split') {
+        previews = [{ id: 'notification-inbox', enabled: true }];
+        mount();
+        fireEvent.click(
+          screen.getByRole('tab', { name: 'Mentions, needs attention' }),
+        );
+        expect(markPersonRead).not.toHaveBeenCalled();
+        expect(
+          screen.getByText('@Ada the pricing copy is ready.'),
+        ).toBeTruthy();
+        screen.getByRole('button', { name: 'Open in room' }).focus();
+      } else {
+        mount();
+        const forYou = screen.getByRole('region', { name: 'For you' });
+        const row = within(forYou).getByRole('button', {
+          name: /Lin mentioned you in #general, unread/,
+        });
+        expect(
+          screen.queryByText(
+            'Approvals, questions, and finished or failed work land here.',
+          ),
+        ).toBeNull();
+        row.focus();
+      }
+      await userEvent.keyboard(key);
+      await waitFor(() =>
+        expect(markPersonRead).toHaveBeenCalledWith(
+          expect.objectContaining({ id }),
+        ),
+      );
+      expect(open).toHaveBeenCalledWith(path);
+    } finally {
+      previews = [];
+      open.mockRestore();
+    }
+  },
+);
+describe('Notification inbox preview', () => {
+  beforeEach(() => {
+    previews = [{ id: 'notification-inbox', enabled: true }];
+    attention = {
+      pendingCount: 2,
+      items: [
+        { ...failed('one', { title: 'Build failed' }), projectSlug: 'store' },
+        { ...failed('two', { title: 'Tests failed' }), projectSlug: 'web' },
+      ],
+    };
+    notifications = [
+      {
+        id: 'notice',
+        source: 'scheduler',
+        category: 'info',
+        title: 'Release ready',
+        priority: 'normal',
+        status: 'delivered',
+        createdAt: time,
+        updatedAt: time,
+        metadata: { projectSlug: 'store' },
+      },
+    ];
+  });
+  afterEach(() => {
+    previews = [];
+  });
+
+  test('keeps the selected request on refresh, groups both feeds and restores the original page when disabled', () => {
+    const view = mount();
+    expect(
+      screen.getByRole('tab', {
+        name: /^Needs attention\s*2$/,
+        selected: true,
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Release ready' })).toBeNull();
+    const detail = () =>
+      within(screen.getByRole('region', { name: 'Notification details' }));
+    expect(detail().getByText('Build failed')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Tests failed' }));
+    attention = {
+      pendingCount: 3,
+      items: [failed('new', { title: 'Deploy failed' }), ...attention.items],
+    };
+    view.refresh();
+    expect(
+      screen.getAllByRole('button', { name: /failed$/ })[0]?.textContent,
+    ).toContain('Deploy failed');
+    expect(detail().getByText('Tests failed')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Group by Project' }));
+    fireEvent.click(screen.getByRole('button', { name: 'web' }));
+    expect(screen.queryByRole('button', { name: 'Tests failed' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Build failed' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Release ready' }));
+    expect(detail().getByText('Release ready')).toBeTruthy();
+    previews = [];
+    view.refresh();
+    expect(
+      screen.queryByRole('tablist', { name: 'Notification views' }),
+    ).toBeNull();
+    expect(screen.getByRole('tablist', { name: 'Inbox views' })).toBeTruthy();
+    expect(screen.getByText('Deploy failed')).toBeTruthy();
+  });
+
+  test('resolves a pairing link once and keeps a later choice when the target disappears', () => {
+    window.history.replaceState({}, '', '/inbox?pairing=target');
+    const view = mount();
+    expect(screen.queryByTestId('attention-item')).toBeNull();
+    const previous = attention;
+    attention = {
+      pendingCount: 3,
+      items: [
+        ...previous.items,
+        {
+          id: 'device-pairing:target',
+          kind: 'device-pairing',
+          title: 'Pair tablet',
+          createdAt: time,
+          updatedAt: time,
+          deviceName: 'tablet',
+          viewerCanDecide: true,
+          openHref: '/connections',
+          source: { requestId: 'target' },
+        },
+      ],
+    };
+    view.refresh();
+    expect(screen.getByTestId('attention-item').textContent).toContain(
+      'Pair tablet',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Tests failed' }));
+    attention = previous;
+    view.refresh();
+    expect(screen.getByTestId('attention-item').textContent).toContain(
+      'Tests failed',
+    );
+  });
+
+  test('a failed activity read keeps attention actionable and a missing link never selects another decision', () => {
+    noticeError = new TypeError('Failed to fetch');
+    window.history.replaceState({}, '', '/inbox?pairing=gone');
+    const view = mount();
+    expect(
+      screen.getByText('That pairing request is no longer available.'),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('attention-item')).toBeNull();
+    expect(screen.getByText("Couldn't load activity")).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+    const search = screen.getByPlaceholderText('Search notifications…');
+    search.focus();
+    fireEvent.change(search, { target: { value: 'unmatched' } });
+    expect(document.activeElement).toBe(search);
+    fireEvent.change(search, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Build failed' }));
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+    noticeError = undefined;
+    view.refresh();
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(screen.getByText('Mark done'));
+    expect(screen.queryByRole('button', { name: 'Build failed' })).toBeNull();
+    expect(
+      screen.getByRole('tab', { name: /^Needs attention\s*1$/ }),
+    ).toBeTruthy();
+    act(() => {
+      expect(undoLatestAction()).toBe(true);
+    });
+    expect(screen.getByRole('button', { name: 'Build failed' })).toBeTruthy();
+  });
 });

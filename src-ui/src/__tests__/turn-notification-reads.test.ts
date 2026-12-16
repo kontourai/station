@@ -14,14 +14,14 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const { markNotificationRead, notificationFeed } = vi.hoisted(() => ({
   markNotificationRead: vi.fn(),
-  notificationFeed: [] as Notification[],
+  notificationFeed: { data: [] as Notification[] },
 }));
 vi.mock('@kontourai/station-sdk/notification-read', () => ({
   markNotificationRead,
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  useNotificationsQuery: () => ({ data: notificationFeed }),
+  useNotificationsQuery: () => notificationFeed,
 }));
 
 import { act, renderHook } from '@testing-library/react';
@@ -102,7 +102,7 @@ beforeEach(() => {
   focused = true;
   principal = 'operator';
   readerBase = 'https://station.test';
-  notificationFeed.length = 0;
+  notificationFeed.data = [];
   vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
   markNotificationRead.mockReset().mockResolvedValue('read');
@@ -204,13 +204,36 @@ test('a failed read is retried on the next change', async () => {
 
 // An OS alert's open link names its record (`openedNotification`, added by
 // the server's link builder). Opening it reads that record with no input.
+test('input before the reader loads counts for the first live turn, only while recent', async () => {
+  const view = renderHook(() => useTurnNotificationReads());
+  try {
+    input();
+    vi.advanceTimersByTime(FOCUS_INPUT_RECENCY_MS - 1);
+    notificationFeed.data = [turnRecord('first')];
+    view.rerender();
+    await vi.dynamicImportSettled();
+    expect(readIds()).toEqual(['first']);
+
+    vi.advanceTimersByTime(2);
+    notificationFeed.data = [turnRecord('next')];
+    view.rerender();
+    expect(readIds()).toEqual(['first']);
+    input();
+    expect(readIds()).toEqual(['first', 'next']);
+  } finally {
+    view.unmount();
+  }
+});
+
 test('a Web Push tap: the page loads on the link, the parameter leaves the URL on mount, and the record is read', async () => {
   window.history.replaceState(
     null,
     '',
     '/?surface=activity&session=thread-watched&openedNotification=n-tapped',
   );
-  const view = renderHook(() => useTurnNotificationReads());
+  const view = renderHook(() => useTurnNotificationReads(), {
+    reactStrictMode: true,
+  });
   // Taken off the URL on mount, before the reader's chunk has loaded.
   const params = new URLSearchParams(window.location.search);
   expect(params.has('openedNotification')).toBe(false);
@@ -236,7 +259,7 @@ test('an alert opened before the reader loads is still read once it does', async
 });
 
 test('the first input starts the reader and marks the notification for the visible chat', async () => {
-  notificationFeed.push(turnRecord('n-attended'));
+  notificationFeed.data.push(turnRecord('n-attended'));
   const view = renderHook(() => useTurnNotificationReads());
   try {
     expect(readIds()).toEqual([]);

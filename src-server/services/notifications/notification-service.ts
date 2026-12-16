@@ -615,7 +615,7 @@ export class NotificationService {
       }
       metadata[key] = derived;
     }
-    metadata.envelope = parsed as unknown as Record<string, unknown>;
+    metadata.envelope = parsed;
     if (parsed.audience.kind === 'principal') {
       if (!parsed.audience.projectId)
         throw new NotificationEnvelopeValidationError();
@@ -846,7 +846,7 @@ export class NotificationService {
         // publish a second notification for the same provider item.
         if (opts.dedupeTag) {
           let existing = all.find(
-            (n) => (n.metadata as any)?.dedupeTag === opts.dedupeTag,
+            (n) => n.metadata?.dedupeTag === opts.dedupeTag,
           );
           if (existing && existing.source !== source) {
             // A record under a source that is neither internal nor a
@@ -1022,10 +1022,7 @@ export class NotificationService {
     if (created && notification.status === 'delivered') {
       this.eventBus.emit(
         SERVER_EVENTS.NOTIFICATION_DELIVERED,
-        toPublicNotification(notification) as unknown as Record<
-          string,
-          unknown
-        >,
+        toPublicNotification(notification),
       );
       if (notification.ttl && notification.ttl > 0) {
         this.scheduleExpiryTimer(notification);
@@ -1047,10 +1044,7 @@ export class NotificationService {
       if (envelope || actionsChanged) {
         this.eventBus.emit(
           SERVER_EVENTS.NOTIFICATION_UPDATED,
-          toPublicNotification(notification) as unknown as Record<
-            string,
-            unknown
-          >,
+          toPublicNotification(notification),
         );
       }
     }
@@ -1109,10 +1103,7 @@ export class NotificationService {
     if (notification) {
       this.eventBus.emit(
         SERVER_EVENTS.NOTIFICATION_UPDATED,
-        toPublicNotification(notification) as unknown as Record<
-          string,
-          unknown
-        >,
+        toPublicNotification(notification),
       );
     }
   }
@@ -1165,10 +1156,7 @@ export class NotificationService {
     notificationOps.add(1, { op: 'read' });
     this.eventBus.emit(
       SERVER_EVENTS.NOTIFICATION_UPDATED,
-      toPublicNotification(result.notification) as unknown as Record<
-        string,
-        unknown
-      >,
+      toPublicNotification(result.notification),
     );
     return 'read';
   }
@@ -1225,10 +1213,7 @@ export class NotificationService {
     this.clearTimer(id);
     this.eventBus.emit(
       SERVER_EVENTS.NOTIFICATION_DISMISSED,
-      toPublicNotification(result.notification) as unknown as Record<
-        string,
-        unknown
-      >,
+      toPublicNotification(result.notification),
     );
     if (
       options.notifyProvider &&
@@ -1282,7 +1267,7 @@ export class NotificationService {
     this.clearTimer(id);
     this.eventBus.emit(
       SERVER_EVENTS.NOTIFICATION_UPDATED,
-      toPublicNotification(finalized) as unknown as Record<string, unknown>,
+      toPublicNotification(finalized),
     );
     return 'actioned';
   }
@@ -1307,7 +1292,7 @@ export class NotificationService {
     this.scheduleTimer(n);
     this.eventBus.emit(
       SERVER_EVENTS.NOTIFICATION_UPDATED,
-      toPublicNotification(n) as unknown as Record<string, unknown>,
+      toPublicNotification(n),
     );
   }
 
@@ -1492,7 +1477,7 @@ export class NotificationService {
       notificationOps.add(1, { op: 'deliver' });
       this.eventBus.emit(
         SERVER_EVENTS.NOTIFICATION_DELIVERED,
-        toPublicNotification(n) as unknown as Record<string, unknown>,
+        toPublicNotification(n),
       );
     }
     if (this.timers.get(id) === timer) {
@@ -1531,7 +1516,7 @@ export class NotificationService {
     if (expired)
       this.eventBus.emit(
         SERVER_EVENTS.NOTIFICATION_UPDATED,
-        toPublicNotification(expired) as unknown as Record<string, unknown>,
+        toPublicNotification(expired),
       );
   }
 
@@ -1991,7 +1976,7 @@ export class NotificationService {
             const notification = all.find(
               (n) =>
                 n.source === provider.id &&
-                (n.metadata as any)?.dedupeTag === update.dedupeTag &&
+                n.metadata?.dedupeTag === update.dedupeTag &&
                 !Object.hasOwn(n.metadata ?? {}, 'envelope'),
             );
             if (!notification) continue;
@@ -2219,7 +2204,9 @@ function expirePrincipalNotification(
   return true;
 }
 
-function toPublicNotification(notification: StoredNotification): Notification {
+function toPublicNotification(
+  notification: StoredNotification,
+): Notification & Record<string, unknown> {
   const {
     actionLease: _actionLease,
     revision: _revision,
@@ -2294,7 +2281,10 @@ const NOTIFICATION_ID_PATTERN =
 
 function validateNotificationDocument(value: unknown): StoredNotification[] {
   if (!Array.isArray(value)) throw new NotificationStoreValidationError();
-  const notifications = value.map(validateStoredNotification);
+  const notifications = value.map((notification: unknown) => {
+    assertStoredNotification(notification);
+    return notification;
+  });
   const ids = new Set<string>();
   const dedupeTags = new Set<string>();
   for (const notification of notifications) {
@@ -2330,7 +2320,25 @@ function migrateLegacyNotificationDocument(
   );
 }
 
-function validateStoredNotification(value: unknown): StoredNotification {
+function hasValidDeliveryFields(value: Record<string, unknown>) {
+  return (
+    isNotificationPriority(value.priority) &&
+    isNotificationStatus(value.status) &&
+    isTimestampOrNull(value.scheduledAt) &&
+    isTimestampOrNull(value.deliveredAt) &&
+    (!Object.hasOwn(value, 'ttl') || isPositiveOrZeroInteger(value.ttl)) &&
+    (!Object.hasOwn(value, 'actions') ||
+      isNotificationActions(value.actions)) &&
+    isPositiveInteger(value.revision) &&
+    (!Object.hasOwn(value, 'actionLease') ||
+      isActionLease(value.actionLease, value.revision)) &&
+    hasConsistentNotificationState(value)
+  );
+}
+
+function assertStoredNotification(
+  value: unknown,
+): asserts value is StoredNotification {
   if (!isRecord(value)) throw new NotificationStoreValidationError();
   if (
     REQUIRED_NOTIFICATION_FIELDS.some(
@@ -2342,24 +2350,13 @@ function validateStoredNotification(value: unknown): StoredNotification {
     !isCanonicalText(value.category) ||
     !isCanonicalText(value.title) ||
     (Object.hasOwn(value, 'body') && !isCanonicalOptionalText(value.body)) ||
-    !isNotificationPriority(value.priority) ||
-    !isNotificationStatus(value.status) ||
-    !isTimestampOrNull(value.scheduledAt) ||
-    !isTimestampOrNull(value.deliveredAt) ||
-    (Object.hasOwn(value, 'ttl') && !isPositiveOrZeroInteger(value.ttl)) ||
-    (Object.hasOwn(value, 'actions') &&
-      !isNotificationActions(value.actions)) ||
     !isJsonRecord(value.metadata) ||
     !isCanonicalTimestamp(value.createdAt) ||
     !isCanonicalTimestamp(value.updatedAt) ||
-    !isPositiveInteger(value.revision) ||
-    (Object.hasOwn(value, 'actionLease') &&
-      !isActionLease(value.actionLease, value.revision)) ||
-    !hasConsistentNotificationState(value)
+    !hasValidDeliveryFields(value)
   ) {
     throw new NotificationStoreValidationError();
   }
-  return value as unknown as StoredNotification;
 }
 
 function hasConsistentNotificationState(

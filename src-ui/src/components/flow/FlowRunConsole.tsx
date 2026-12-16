@@ -665,9 +665,7 @@ function EnabledFlowRunConsole({
   projectSlug: projectSlugProp,
   initialRunId,
 }: FlowRunConsoleProps = {}) {
-  const navigation = useNavigation() as unknown as {
-    selectedProject?: string | null;
-  };
+  const navigation = useNavigation();
   const projectSlug = projectSlugProp ?? navigation.selectedProject ?? null;
   const [selectedRunId, setSelectedRunId] = useState<string | null>(
     initialRunId ?? null,

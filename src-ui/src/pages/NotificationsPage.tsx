@@ -60,6 +60,7 @@ import {
   notificationCategoryLabel,
 } from '../utils/notificationLabels';
 import { LazyWorkMap } from '../views/work-follow-up/LazyWorkMap';
+import { NotificationInbox } from './NotificationInbox';
 import {
   EMPTY_NOTIFICATION_HISTORY_FILTERS,
   filterNotificationHistory,
@@ -78,7 +79,8 @@ export function NotificationsPage() {
   const { projects } = useProjects();
   const mobile = useIsMobile();
   const inbox = useAttentionInbox();
-  const workMap = useSurfaceVisibilityFlags().has('work-follow-up');
+  const flags = useSurfaceVisibilityFlags();
+  const workMap = flags.has('work-follow-up');
   const current = inbox.authority?.isCurrent();
   const snooze = useInboxSnooze();
   const completion = useInboxUpdateCompletion(inbox);
@@ -232,6 +234,63 @@ export function NotificationsPage() {
       }
     />
   );
+
+  if (current && flags.has('notification-inbox')) {
+    return (
+      <>
+        {workMap && <LazyWorkMap />}
+        <NotificationInbox
+          key={JSON.stringify([
+            inbox.authority?.apiBase,
+            inbox.authority?.authorityKey,
+            linkKey,
+          ])}
+          inbox={inbox}
+          completion={completion}
+          attention={listedItems.filter(isPendingAttentionItem)}
+          activity={notifications.filter(
+            (item) => !snooze.enabled || !isDeferredNotification(item),
+          )}
+          onOpenSettings={() =>
+            navigate('/settings', { view: 'notifications' })
+          }
+          linked={
+            focused
+              ? `attention:${requestInstanceKey(focused)}`
+              : linkKey
+                ? null
+                : undefined
+          }
+          missing={
+            missingTarget
+              ? approval
+                ? 'That approval request is no longer available.'
+                : pairing
+                  ? 'That pairing request is no longer available.'
+                  : 'That tool request is no longer available.'
+              : undefined
+          }
+          pendingPairingCount={
+            inbox.items.filter(isPendingPairingRequest).length
+          }
+        />
+        {snoozedCount > 0 && (
+          <SnoozedSection
+            items={listedItems.filter((item) => item.snoozedUntil)}
+            notifications={notifications.filter(isDeferredNotification)}
+            focusedInstanceKey={
+              focusedSnoozed && requestInstanceKey(focusedSnoozed)
+            }
+            receiptFor={inbox.receiptFor}
+            onUnsnooze={wakeItem}
+            isUnsnoozing={snooze.unsnoozePending}
+            unsnoozingInstanceKey={snooze.unsnoozingInstanceKey}
+          />
+        )}
+        <RecentAppMessages />
+      </>
+    );
+  }
 
   return (
     <div className="notifications-page">

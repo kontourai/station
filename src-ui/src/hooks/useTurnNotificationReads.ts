@@ -1,26 +1,22 @@
-import type { Notification } from '@kontourai/station-contracts/notification';
+import {
+  type Notification,
+  TURN_COMPLETION_NOTIFICATION_SOURCE,
+} from '@kontourai/station-contracts/notification';
 import {
   LIVE_NOTIFICATION_STATUSES,
   useNotificationsQuery,
 } from '@kontourai/station-sdk';
 import { useEffect, useRef } from 'react';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
-import {
-  NOTIFICATION_READ_INPUT_EVENTS,
-  startOpenedNotificationCapture,
-} from './orchestration/openedNotificationRead';
+import { startOpenedNotificationCapture } from './orchestration/openedNotificationRead';
+import { subscribeToTurnInput } from './orchestration/turnNotificationInput';
 import type {
   OpenedNotificationRead,
+  startTurnNotificationReads,
   TurnNotificationReader,
 } from './orchestration/turnNotificationReads';
 
-/**
- * Mount once, in App: marks a turn-completion record read while the person
- * attends to its chat — on screen in a focused window with recent input
- * (`turnNotificationReads.ts`). Shares the live-notification query the
- * OS-alert hook reads; the reader loads when input or an opened alert can
- * mark a record read. The app captures the alert URL before loading it.
- */
+/** Share the OS-alert query, but load the reader only for a turn or an opened alert. */
 export function useTurnNotificationReads(): void {
   const { data } = useNotificationsQuery({
     status: LIVE_NOTIFICATION_STATUSES,
@@ -28,68 +24,69 @@ export function useTurnNotificationReads(): void {
   const scope = useHostRequestAuthorityScope();
   const currentScope = useRef(scope);
   currentScope.current = scope;
-  const reader = useRef<TurnNotificationReader | undefined>(undefined);
-  const latest = useRef<readonly Notification[]>([]);
-  latest.current = data ?? [];
+  const update = useRef<TurnNotificationReader['update'] | null>(null);
+  // The URL is consumed once, even when Strict Mode restarts the effect.
+  const pendingOpens = useRef<OpenedNotificationRead[]>([]);
   useEffect(() => {
-    let stop: (() => void) | undefined;
-    let unmounted = false;
-    let lastInputAt = Number.NEGATIVE_INFINITY;
+    let reader: ReturnType<typeof startTurnNotificationReads> | undefined;
+    let latest: readonly Notification[] = [];
     let loading = false;
-    let failed = false;
-    const opened: OpenedNotificationRead[] = [];
-    let markOpened: ((target: OpenedNotificationRead) => void) | undefined;
-    const detachBootstrapInput = () => {
-      for (const type of NOTIFICATION_READ_INPUT_EVENTS) {
-        window.removeEventListener(type, onInput, true);
-      }
-    };
-    const loadReader = () => {
+    let unmounted = false;
+    const opened = pendingOpens.current;
+    // A turn can finish just after the person interacts with its chat.
+    // Hand the reader the actual input time, never the time its chunk arrived.
+    let lastInputAt = Number.NEGATIVE_INFINITY;
+    const stopInput = subscribeToTurnInput(() => {
+      lastInputAt = Date.now();
+    });
+    const load = () => {
       if (loading) return;
       loading = true;
       void import('./orchestration/turnNotificationReads')
         .then((module) => {
           if (unmounted) return;
-          detachBootstrapInput();
-          const started = module.startTurnNotificationReads(lastInputAt);
-          reader.current = started;
-          stop = started.stop;
-          markOpened = started.markOpened;
-          for (const target of opened.splice(0)) started.markOpened(target);
-          started.update(latest.current);
+          stopInput();
+          reader = module.startTurnNotificationReads(lastInputAt);
+          for (const target of opened.splice(0)) reader.markOpened(target);
+          reader.update(latest);
         })
         .catch(() => {
-          failed = true;
-          detachBootstrapInput();
+          if (unmounted) return;
+          // A later alert or query update can try loading the reader again.
           opened.length = 0;
+          loading = false;
         });
     };
-    function onInput() {
-      lastInputAt = Date.now();
-      loadReader();
-    }
-    for (const type of NOTIFICATION_READ_INPUT_EVENTS) {
-      window.addEventListener(type, onInput, { passive: true, capture: true });
-    }
+    if (opened.length) load();
     const stopCapture = startOpenedNotificationCapture((id) => {
       const authority = currentScope.current;
-      if (failed || !authority?.isCurrent()) return;
+      if (!authority?.isCurrent()) return;
       const target = { id, authority };
-      if (markOpened) markOpened(target);
+      if (reader) reader.markOpened(target);
       else {
         opened.push(target);
-        loadReader();
+        load();
       }
     });
+    update.current = (notifications) => {
+      latest = notifications;
+      if (reader) return reader.update(latest);
+      if (
+        latest.some(
+          (item) => item.source === TURN_COMPLETION_NOTIFICATION_SOURCE,
+        )
+      )
+        load();
+    };
     return () => {
       unmounted = true;
-      reader.current = undefined;
-      detachBootstrapInput();
+      update.current = null;
       stopCapture();
-      stop?.();
+      stopInput();
+      reader?.stop();
     };
   }, []);
   useEffect(() => {
-    reader.current?.update(data ?? []);
+    update.current?.(data ?? []);
   }, [data]);
 }

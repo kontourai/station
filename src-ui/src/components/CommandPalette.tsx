@@ -45,6 +45,7 @@ import {
 import { KERNEL_RESERVED_SHORTCUTS } from '../contexts/kernelReservedShortcuts';
 import { useNavigation } from '../contexts/NavigationContext';
 import {
+  chatFocusSource,
   openChatIdentitiesSnapshot,
   openChatsStore,
 } from '../contexts/open-chats-store';
@@ -1150,13 +1151,8 @@ export function CommandPalette() {
     if (query.trim().length >= 2) {
       for (const match of messageMatches) {
         if (!match.agentSlug) continue;
-        const remote =
-          match.sourceInstanceId && match.sourceInstanceName
-            ? {
-                sourceInstanceId: match.sourceInstanceId,
-                sourceInstanceName: match.sourceInstanceName,
-              }
-            : undefined;
+        const remote = chatFocusSource(match);
+        if (remote === null) continue;
         list.push({
           id: `message:${match.sourceInstanceId ?? 'local'}:${match.conversationId}:${match.messageId}`,
           label: match.excerpt,

@@ -53,6 +53,18 @@ export function useAttentionInbox() {
 
   return {
     items,
+    attentionQuery: {
+      error: query.error,
+      isLoading: query.isLoading,
+      isFetching: query.isFetching,
+      refetch: query.refetch,
+    },
+    notificationsQuery: {
+      error: notificationsQuery.error,
+      isLoading: notificationsQuery.isLoading,
+      isFetching: notificationsQuery.isFetching,
+      refetch: notificationsQuery.refetch,
+    },
     receipts,
     receiptFor: (item: AttentionItem) =>
       receipts.get(requestInstanceKey(item))?.label,
