@@ -141,31 +141,43 @@ function BackgroundChoices({
   return (
     <>
       <div className="appearance-studio__backgrounds">
-        {(['valley', 'coast', 'dunes', 'plain'] as const).map((key) => {
-          const scene = key === 'valley' || key === 'plain' ? undefined : key;
-          return (
-            <Button
-              key={key}
-              className="appearance-studio__choice"
-              aria-pressed={selected === key}
-              onClick={() =>
-                onChange({
-                  ...visual,
-                  scene,
-                  landscape:
-                    key === 'plain' ? undefined : (visual?.landscape ?? 0.65),
-                  background: undefined,
-                })
-              }
-            >
-              <span className="appearance-studio__sample">
-                {key !== 'plain' && <StationLandscape scene={scene} />}
-              </span>
-              <span>{key === 'plain' ? 'Plain' : SCENE_NAMES[key]}</span>
-              {selected === key && <CheckGlyph />}
-            </Button>
-          );
-        })}
+        {(
+          [
+            ['valley', 'coast'],
+            ['dunes', 'plain'],
+          ] as const
+        ).map((pair) => (
+          <div key={pair[0]} className="appearance-studio__pair">
+            {pair.map((key) => {
+              const scene =
+                key === 'valley' || key === 'plain' ? undefined : key;
+              return (
+                <Button
+                  key={key}
+                  className="appearance-studio__choice"
+                  aria-pressed={selected === key}
+                  onClick={() =>
+                    onChange({
+                      ...visual,
+                      scene,
+                      landscape:
+                        key === 'plain'
+                          ? undefined
+                          : (visual?.landscape ?? 0.65),
+                      background: undefined,
+                    })
+                  }
+                >
+                  <span className="appearance-studio__sample">
+                    {key !== 'plain' && <StationLandscape scene={scene} />}
+                  </span>
+                  <span>{key === 'plain' ? 'Plain' : SCENE_NAMES[key]}</span>
+                  {selected === key && <CheckGlyph />}
+                </Button>
+              );
+            })}
+          </div>
+        ))}
       </div>
       <div className="appearance-studio__image">
         {visual?.background && (

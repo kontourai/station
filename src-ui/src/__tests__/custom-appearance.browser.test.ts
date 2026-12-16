@@ -235,6 +235,87 @@ describe('custom appearance in Chromium', () => {
     }
   });
 
+  test('photos leave gaps visible and protect reading surfaces across theme switches', async () => {
+    const style = await page.addStyleTag({
+      content: `${readFileSync(resolve(REPO_ROOT, 'src-ui/src/tokens.css'), 'utf8')}
+        :root { --k-bg:#0a0e13; --k-panel:#101820; }
+        :root.light-photo { --k-bg:#f5f4ef; --k-panel:#ffffff; }`,
+    });
+    const dock = page.locator('.chat-dock__workspace');
+    const rows = dock.locator('[data-photo-probe]');
+    const colors = () =>
+      rows.evaluateAll((elements) =>
+        elements.map((el) => getComputedStyle(el).backgroundColor),
+      );
+    const photo = () =>
+      dock.evaluate((el) => getComputedStyle(el).backgroundImage);
+    try {
+      const dataUrl = await dock.evaluate((el) => {
+        for (const [parent, name] of [
+          ['.chat-dock-inbox', 'inbox-row'],
+          ['#dock-transcript', 'message-row'],
+          ['.session-context-card', 'session-context-card__rows'],
+        ] as const) {
+          const row = document.createElement('div');
+          row.dataset.photoProbe = '';
+          row.className = name;
+          if (name === 'message-row') row.dataset.surface = 'message';
+          el.querySelector(parent)!.append(row);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = 2;
+        canvas.height = 1;
+        const context = canvas.getContext('2d')!;
+        context.fillRect(0, 0, 1, 1);
+        context.fillStyle = 'white';
+        context.fillRect(1, 0, 1, 1);
+        return canvas.toDataURL();
+      });
+      await harness('setVisual', {
+        background: { dataUrl, size: 'tile', position: 'center', dim: 0 },
+        panelOpacity: 0.5,
+      });
+      expect(await photo()).toContain(dataUrl);
+      expect(await colors()).toEqual([
+        'rgb(16, 24, 32)',
+        'rgb(10, 14, 19)',
+        'rgb(16, 24, 32)',
+      ]);
+      await page.evaluate(() =>
+        document.documentElement.classList.add('light-photo'),
+      );
+      expect(await colors()).toEqual([
+        'rgb(255, 255, 255)',
+        'rgb(245, 244, 239)',
+        'rgb(255, 255, 255)',
+      ]);
+      await page.emulateMedia({ contrast: 'more' });
+      expect(await photo()).toBe('none');
+      await page.emulateMedia({
+        contrast: 'no-preference',
+        forcedColors: 'active',
+      });
+      expect(await photo()).toBe('none');
+      await page.emulateMedia({ forcedColors: 'none' });
+      expect(await photo()).toContain(dataUrl);
+      await harness('setVisual', { landscape: 0.65 });
+      expect(await colors()).toEqual(Array(3).fill('rgba(0, 0, 0, 0)'));
+    } finally {
+      await page.emulateMedia({
+        contrast: 'no-preference',
+        forcedColors: 'none',
+      });
+      await harness('setActive', null);
+      await rows.evaluateAll((elements) =>
+        elements.forEach((el) => el.remove()),
+      );
+      await page.evaluate(() =>
+        document.documentElement.classList.remove('light-photo'),
+      );
+      await style.evaluate((el) => el.remove());
+    }
+  });
+
   test('a typed raster background remains visible in a sibling dock when mobile hides main content', async () => {
     const image =
       'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jU1sAAAAASUVORK5CYII=';

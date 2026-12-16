@@ -30,8 +30,11 @@ appearance on this Station without editing a saved library copy. You can
 also choose a background while editing a custom theme.
 
 The picture extends across the chat list, conversation and inline details.
-Menus and sheets keep their own surface. Station hides scenes in forced
-colors and higher contrast modes. Backgrounds pause during approvals.
+With your own picture, Station puts your theme’s colors behind replies,
+inbox rows and chat details so a bright or dark patch stays clear of the
+text. You can still see the image between rows. Menus and sheets keep
+their own surface. Station hides pictures and scenes in forced colors and
+higher contrast modes. Backgrounds pause during approvals.
 
 The browser scales uploads to 1,920 pixels on the longest side if needed
 and embeds the result. The server accepts up to 1 MiB of decoded file

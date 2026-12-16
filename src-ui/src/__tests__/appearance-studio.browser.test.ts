@@ -292,6 +292,26 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
         expect(
           await backgrounds.evaluate((el) => el.scrollWidth <= el.clientWidth),
         ).toBe(true);
+        const boxes = await backgrounds
+          .locator('button[aria-pressed]')
+          .evaluateAll((buttons) =>
+            buttons.map((button) => {
+              const { x, y, width, height } = button.getBoundingClientRect();
+              return { x, y, width, height };
+            }),
+          );
+        expect(boxes).toHaveLength(4);
+        expect(new Set(boxes.map((box) => box.x)).size).toBe(
+          width === 390 ? 2 : 4,
+        );
+        expect(boxes[0]!.y).toBe(boxes[1]!.y);
+        expect(boxes[2]!.y).toBe(boxes[3]!.y);
+        expect(boxes.every((box) => box.height >= 44 && box.width >= 44)).toBe(
+          true,
+        );
+        expect(
+          (await choose('Choose image').boundingBox())!.height,
+        ).toBeGreaterThanOrEqual(44);
         await backgrounds.screenshot({
           path: join(screenshotDir, `backgrounds-${theme}-${width}.png`),
         });

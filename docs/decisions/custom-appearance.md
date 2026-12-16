@@ -344,6 +344,13 @@ workspace layer, so a decision suspends it synchronously. Older parsers
 reject this field. To exchange a theme with an older Station, choose Plain
 or an embedded image before exporting.
 
+An uploaded picture can have a bright or dark patch under any line of text.
+Reply rows, inbox items, the composer and inline details use the theme’s
+opaque reading surfaces over photos. The spaces between rows retain the
+chosen dimming. The typed visual sheet follows the shared decoration tokens
+for forced colors and increased contrast. This preserves the theme's own
+contrast on those surfaces. It cannot certify arbitrary custom CSS.
+
 Images are PNG/JPEG/WebP base64 data with bounded file bytes, signatures,
 structural headers and dimensions; they are not decompressed by the contract
 parser. A browser decode can still reject malformed compressed pixels. A

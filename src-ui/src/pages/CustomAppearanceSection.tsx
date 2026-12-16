@@ -578,7 +578,7 @@ function ScopedCustomAppearanceSection({
           region
           title="Background"
           className="appearance__section"
-          description="Preview a scene with your theme. Its colors follow light and dark mode."
+          description="Scenes follow your theme in light and dark mode."
         >
           <BackgroundControls
             quick
@@ -670,7 +670,7 @@ function ScopedCustomAppearanceSection({
                     ? hasCustomStyle(document.active)
                       ? `“${document.active.name}” is applied on top of your theme.`
                       : `Adjust the background or add your own colors.`
-                    : 'None. Station uses your theme as it is.'
+                    : 'Station uses your theme as it is.'
                 }
                 control={
                   document.active ? (
@@ -711,6 +711,10 @@ function ScopedCustomAppearanceSection({
                         )
                       }
                     />
+                  ) : !studioEnabled ? (
+                    <Button disabled={busy} onClick={() => edit(null)}>
+                      Create
+                    </Button>
                   ) : undefined
                 }
               />
@@ -785,15 +789,6 @@ function ScopedCustomAppearanceSection({
                 onCancel={() => setEditing(false)}
                 onSaved={() => setEditing(false)}
                 onFailed={setKeepError}
-              />
-            ) : !studioEnabled && !document.active ? (
-              <ActionRow
-                overflowLabel="More custom appearance actions"
-                secondary={
-                  <Button disabled={busy} onClick={() => edit(null)}>
-                    Create
-                  </Button>
-                }
               />
             ) : null}
           </>
