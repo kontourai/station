@@ -562,9 +562,9 @@ which read a successful push run for the exact main SHA, keep working.
 `PR: Docs kit` has no push trigger: its merge-group run is a superset of a
 push run and nothing consumes a main-push result; the next merge-group run
 checks the whole corpus, including any commit that reached main outside the
-queue. `PR: Secret scan` keeps its push trigger: it has no merge-group run,
-it is the only scan of main's own history (including bot ledger commits that
-bypass the queue), and `Main: Health` tracks its main-push result.
+queue. `PR: Secret scan` scans the history reachable from the PR merge ref
+and again from the merge queue candidate. Its main-push scan also covers
+bot ledger commits that bypass the queue. `Main: Health` tracks that result.
 
 ### Scheduled workflow failures
 
@@ -712,7 +712,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`release-advisory.yml`](../../.github/workflows/release-advisory.yml) | Release dependency advisory gate | **Release: Dependency advisory gate** | reused by tagged staging, protected release publication, manual npm publication and Stable TestFlight. |
 | [`release.yml`](../../.github/workflows/release.yml) | Stage Station release | **Release: Stage** | `v*` tag pushes. |
 | [`seatbelt-kernel.yml`](../../.github/workflows/seatbelt-kernel.yml) | Tool: Seatbelt kernel legs | **Main: Seatbelt kernel legs** | main pushes (path filtered); manual dispatch. |
-| [`secret-scan.yml`](../../.github/workflows/secret-scan.yml) | Secret Scan | **PR: Secret scan** | PR events; main pushes; manual dispatch. |
+| [`secret-scan.yml`](../../.github/workflows/secret-scan.yml) | Secret Scan | **PR: Secret scan** | PR events, merge queue, main pushes and manual dispatch. |
 | [`security-analysis.yml`](../../.github/workflows/security-analysis.yml) | Security analysis | **PR: Security analysis** | PR events (dependency review; CodeQL only when the PR changes `.github/`, otherwise reported skipped); merge queue; UTC schedule: `11 9 * * *`; manual dispatch. |
 | [`source-availability.yml`](../../.github/workflows/source-availability.yml) | Source availability | **Main: Source availability** | main pushes. |
 | [`starved-pr-report.yml`](../../.github/workflows/starved-pr-report.yml) | Starved pull request report | **Repo: Starved PR report** | UTC schedule: `17 * * * *`; manual dispatch. |
