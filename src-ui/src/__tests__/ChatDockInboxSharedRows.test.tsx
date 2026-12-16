@@ -1145,6 +1145,40 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
     }
   });
 
+  it('keeps Task identity actions separate from chat commands in mobile Details', async () => {
+    enableInboxRowActions();
+    renderSheetHost(
+      workItem({
+        id: 'task-id',
+        kind: 'task',
+        chatSessionId: undefined,
+        taskSessionId: 'task-session',
+      }),
+    );
+    const row = screen.getByRole('button', {
+      name: /^Open task Shared row title/,
+    });
+    fireEvent.keyDown(row, { key: 'ContextMenu' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
+    const sheet = within(
+      await screen.findByRole('dialog', {
+        name: 'Details for Shared row title',
+      }),
+    );
+    expect(sheet.getByRole('button', { name: 'Copy task ID' })).toBeTruthy();
+    expect(sheet.getByRole('button', { name: 'Copy session ID' })).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: 'Open chat' })).toBeNull();
+    fireEvent.click(sheet.getByRole('button', { name: 'Pin to top' }));
+    const pinned = await screen.findByRole('region', {
+      name: /^Pinned(?: · 1)?$/,
+    });
+    expect(
+      within(pinned).getByRole('button', {
+        name: /^Open task Shared row title/,
+      }),
+    ).toBeTruthy();
+  });
+
   it('offers Pin and identity actions in mobile selection and Details', async () => {
     enableInboxRowActions();
     renderSheetHost(

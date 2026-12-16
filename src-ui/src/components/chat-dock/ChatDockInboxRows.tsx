@@ -56,11 +56,8 @@ import {
 import { DiscardDraftButton } from '../drafts/DiscardDraftButton';
 import {
   CheckGlyph,
-  CopyGlyph,
-  DiscardGlyph,
   EditGlyph,
   FolderGlyph,
-  MessageGlyph,
   MoreGlyph,
   PinGlyph,
   RefreshGlyph,
@@ -78,7 +75,6 @@ import {
 } from '../inbox-row/InboxRowStatus';
 import {
   type InboxRowAction,
-  type InboxRowCommand,
   type InboxRowSnoozeAction,
   inboxRowActions,
 } from '../inbox-row/inbox-row-actions';
@@ -451,84 +447,11 @@ export function isContextMenuKey(event: React.KeyboardEvent) {
   return event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10');
 }
 
-export function InboxIdentityCommands({
-  actions,
-}: {
-  actions: readonly ContextMenuAction[];
-}) {
-  return (
-    <div className="menu-group">
-      {actions.map((action) => (
-        <Button
-          key={action.key}
-          variant="ghost"
-          className="menu-row"
-          onClick={action.onSelect}
-        >
-          <span className="menu-row__glyph" aria-hidden="true">
-            {action.key === 'pin' ? <PinGlyph /> : <CopyGlyph />}
-          </span>
-          {action.label}
-        </Button>
-      ))}
-    </div>
-  );
-}
-
 function InboxPinIndicator() {
   return (
     <span className="inbox-row__pin" aria-hidden="true">
       <PinGlyph />
     </span>
-  );
-}
-
-function InboxCommandButton({
-  action,
-  placement,
-  onSelect = action.select,
-}: {
-  action: InboxRowCommand;
-  placement: 'row' | 'sheet' | 'swipe';
-  onSelect?: (trigger: HTMLButtonElement) => void;
-}) {
-  const icons = {
-    open: MessageGlyph,
-    done: CheckGlyph,
-    reopen: RefreshGlyph,
-    discard: DiscardGlyph,
-  };
-  const Glyph = icons[action.icon];
-  return (
-    <Button
-      variant="ghost"
-      className={[
-        placement === 'sheet'
-          ? 'menu-row'
-          : placement === 'row'
-            ? 'chat-dock-inbox__row-action inbox-row__action'
-            : `inbox-row__swipe-${action.id}`,
-        action.danger ? 'action-overflow__row--danger' : '',
-      ]
-        .filter(Boolean)
-        .join(' ')}
-      disabled={action.pending}
-      title={action.label}
-      aria-label={
-        placement !== 'sheet' || action.id === 'discard-unsent'
-          ? action.accessibleLabel
-          : undefined
-      }
-      onClick={(event) => onSelect(event.currentTarget)}
-    >
-      <span
-        className={placement === 'sheet' ? 'menu-row__glyph' : undefined}
-        aria-hidden="true"
-      >
-        <Glyph />
-      </span>
-      {placement !== 'row' && <span>{action.label}</span>}
-    </Button>
   );
 }
 
@@ -1135,73 +1058,6 @@ export function InboxRow({
       }}
     />
   );
-  const sheetMenu =
-    hoverCard &&
-    detailsOpen &&
-    mounted &&
-    (rowActionsEnabled || actions.some((action) => action.id !== 'open')) ? (
-      <div
-        className="menu-surface chat-dock-inbox-details__menu"
-        data-testid="inbox-row-details-actions"
-      >
-        {rowActionsEnabled && (
-          <InboxIdentityCommands actions={[pinAction, ...copyActions]} />
-        )}
-        {actions.map((action) =>
-          action.kind === 'snooze' && !action.isSnoozed ? (
-            <fieldset key={action.id} className="menu-group">
-              <legend className="menu-group__label">Snooze until</legend>
-              {action.choices().map((choice) => (
-                <Button
-                  key={choice.label}
-                  variant="ghost"
-                  className="menu-row"
-                  onClick={() =>
-                    fromSheet((trigger) =>
-                      action.choose(choice.wakeAt, trigger),
-                    )
-                  }
-                >
-                  <span className="menu-row__glyph" aria-hidden="true">
-                    <TimeGlyph />
-                  </span>
-                  <span>{choice.label}</span>
-                  <span className="row-menu__hint">
-                    <span className="sr-only">, </span>
-                    {choice.hint}
-                  </span>
-                </Button>
-              ))}
-            </fieldset>
-          ) : (
-            <div key={action.id} className="menu-group">
-              {action.kind === 'snooze' ? (
-                <Button
-                  variant="ghost"
-                  className="menu-row"
-                  onClick={() =>
-                    fromSheet((trigger) => action.choose(null, trigger))
-                  }
-                >
-                  <span className="menu-row__glyph" aria-hidden="true">
-                    <ReturnGlyph />
-                  </span>
-                  {action.label}
-                </Button>
-              ) : action.kind === 'discard' ? (
-                renderDiscard(action, true)
-              ) : (
-                <InboxCommandButton
-                  action={action}
-                  placement="sheet"
-                  onSelect={() => fromSheet(action.select)}
-                />
-              )}
-            </div>
-          ),
-        )}
-      </div>
-    ) : undefined;
   const gesture = useContextMenuGesture({
     enabled: chrome === 'hover' ? rowActionsEnabled : details || !!onHoldRow,
     touchHold: chrome !== 'hover',
@@ -1391,11 +1247,20 @@ export function InboxRow({
             action.kind === 'snooze' ? (
               <SnoozeActions key={action.id} action={action} showLabel />
             ) : action.kind === 'command' ? (
-              <InboxCommandButton
+              <Button
                 key={action.id}
-                action={action}
-                placement="swipe"
-              />
+                variant="ghost"
+                className={`inbox-row__swipe-${action.id}`}
+                disabled={action.pending}
+                title={action.label}
+                aria-label={action.accessibleLabel}
+                onClick={(event) => action.select(event.currentTarget)}
+              >
+                <span aria-hidden="true">
+                  {action.icon === 'reopen' ? <RefreshGlyph /> : <CheckGlyph />}
+                </span>
+                <span>{action.label}</span>
+              </Button>
             ) : null,
           )}
         </div>
@@ -1773,7 +1638,10 @@ export function InboxRow({
               projectIcon,
               triggerRef: sheetTriggerRef,
               onClose: () => setDetailsOpen(false),
-              actions: sheetMenu,
+              menu: {
+                identity: rowActionsEnabled ? [pinAction, ...copyActions] : [],
+                chat: { actions, fromSheet, renderDiscard },
+              },
             }}
           />
         )}

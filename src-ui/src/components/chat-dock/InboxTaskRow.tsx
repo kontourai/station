@@ -21,7 +21,6 @@ import { useInboxRowIdentityActions } from '../inbox-row/useInboxRowIdentityActi
 import { LazyBoundary } from '../LazyBoundary';
 import { Tag } from '../Tag';
 import {
-  InboxIdentityCommands,
   InboxRowProjectLine,
   type InboxRowProps,
   InboxRowSummary,
@@ -202,11 +201,7 @@ export function InboxTaskRow({
             projectIcon,
             triggerRef: rowButtonRef,
             onClose: () => onDetailsOpenChange(false),
-            actions: (
-              <div className="menu-surface chat-dock-inbox-details__menu">
-                <InboxIdentityCommands actions={[pinAction, ...copyActions]} />
-              </div>
-            ),
+            menu: { identity: [pinAction, ...copyActions] },
           }}
         />
       )}
