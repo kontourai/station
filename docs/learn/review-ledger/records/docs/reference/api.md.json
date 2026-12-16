@@ -754,7 +754,11 @@
 
     "src-server/capabilities/__tests__/consumed-capability-flags.test.ts",
 
-    "src-server/services/installation-analytics.ts"
+    "src-server/services/installation-analytics.ts",
+
+    "src-server/routes/plugins/plugin-rollout-routes.ts",
+
+    "src-server/services/plugins/plugin-rollout.ts"
   ],
 
   "checks": [

@@ -462,7 +462,9 @@
 
     "src-server/services/projects/work-map.ts",
 
-    "packages/contracts/src/installation-analytics.ts"
+    "packages/contracts/src/installation-analytics.ts",
+
+    "src-server/routes/plugins/plugin-rollout-routes.ts"
   ],
 
   "checks": [
