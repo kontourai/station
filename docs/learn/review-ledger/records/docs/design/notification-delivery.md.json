@@ -114,7 +114,10 @@
 
     "src-ui/src/lib/notification-open-runtime.ts",
 
-    "src-ui/src/hooks/useTurnNotificationReads.ts"
+    "src-ui/src/hooks/useTurnNotificationReads.ts",
+    "src-ui/src/platform/native/NativeShellPreviews.tsx",
+
+    "src-desktop/src/native_previews.rs"
   ],
 
   "checks": [

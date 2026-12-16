@@ -74,7 +74,7 @@ export type TaskRoomWorkOutcome =
       reason: 'access' | 'conflict' | 'capacity' | 'input' | 'context';
     };
 
-// UNWIRED(#4659): negotiation only; no shared runtime is mounted yet.
+// Shared Task agents negotiate these independently of personal Task work.
 export const TASK_ROOM_SHARED_WORK_VERSION =
   'station.task-room-shared-work/v1' as const;
 export const TASK_ROOM_SHARED_CONTEXT_VERSION =
@@ -214,11 +214,20 @@ const threadKeys = [
   'conversationId',
   'originSessionId',
 ] as const;
-function threadFields(value: Record<string, unknown>): boolean {
+/** Check the identity fields shared by requests, threads and recovery reads. */
+export function hasSharedTaskIdentity(
+  value: unknown,
+): value is SharedTaskIdentity {
   return (
+    sharedObject(value) &&
     sharedText(value.projectId, 160) &&
     sharedText(value.taskId, 160) &&
-    timestamp(value.taskCreatedAt) &&
+    timestamp(value.taskCreatedAt)
+  );
+}
+function threadFields(value: Record<string, unknown>): boolean {
+  return (
+    hasSharedTaskIdentity(value) &&
     sharedText(value.conversationId, 160) &&
     sharedText(value.originSessionId, 160)
   );
@@ -238,9 +247,7 @@ export function isSharedWithdrawalCommand(
     ]) &&
     value.version === TASK_ROOM_SHARED_WORK_VERSION &&
     sharedText(value.expectedActorId, 512) &&
-    sharedText(value.projectId, 160) &&
-    sharedText(value.taskId, 160) &&
-    timestamp(value.taskCreatedAt) &&
+    hasSharedTaskIdentity(value) &&
     sharedText(value.operationId, 160) &&
     digest(value.inputDigest)
   );
@@ -269,9 +276,7 @@ export function isSharedWorkRefusalReply(
       value.reason === 'conflict' ||
       value.reason === 'unavailable') &&
     sharedText(value.expectedActorId, 512) &&
-    sharedText(value.projectId, 160) &&
-    sharedText(value.taskId, 160) &&
-    timestamp(value.taskCreatedAt) &&
+    hasSharedTaskIdentity(value) &&
     sharedText(value.operationId, 160) &&
     digest(value.inputDigest)
   );

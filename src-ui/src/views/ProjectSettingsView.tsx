@@ -903,12 +903,24 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
             </PageSection>
           </div>
 
-          {/* Layouts — list + save as template */}
+          {/* Agents */}
           <div
             className="project-settings__panel"
             hidden={activeSection !== 'agents'}
           >
-            <AgentsSection form={form} setForm={setForm} projectSlug={slug} />
+            <AgentsSection
+              form={form}
+              setForm={setForm}
+              projectSlug={slug}
+              setupProject={
+                activeSection === 'agents' &&
+                previewFlags.has('shared-task-agents') &&
+                project?.slug === slug &&
+                !isLoadError
+                  ? project
+                  : undefined
+              }
+            />
           </div>
           <div
             className="project-settings__panel"

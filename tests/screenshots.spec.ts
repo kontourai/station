@@ -6295,9 +6295,12 @@ function childChatScreens(): Screen[] {
             theme,
           );
           const dock = page.locator('#chat-dock');
-          await expect(
-            dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-          ).toBeVisible({ timeout: 20000 });
+          const breadcrumb = dock.getByRole('navigation', {
+            name: 'Chat breadcrumb',
+          });
+          await expect(breadcrumb).toBeVisible({
+            timeout: APP_SHELL_READY_TIMEOUT_MS,
+          });
           await expect(
             dock.getByText(
               'The navigation keeps the parent draft and header controls available.',
@@ -6314,18 +6317,18 @@ function childChatScreens(): Screen[] {
           await expect(page, 'child Back retains the parent URL').toHaveURL(
             beforeBack,
           );
-          await expect(
-            dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-          ).toBeHidden();
+          await expect(breadcrumb).toBeHidden();
           await expect(
             dock.getByText('The review is ready.', { exact: true }),
           ).toBeVisible();
-          // A full navigation: the same splash wait and breadcrumb budget as
-          // this screen's first load, not the 5 s default.
-          await gotoAppShell(page, reopen.toString());
-          await expect(
-            dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-          ).toBeVisible({ timeout: 20000 });
+          // Both ways back to the parent require a full app boot on reopen.
+          const reopenChild = async () => {
+            await gotoAppShell(page, reopen.toString());
+            await expect(breadcrumb).toBeVisible({
+              timeout: APP_SHELL_READY_TIMEOUT_MS,
+            });
+          };
+          await reopenChild();
           // Real pointer actions prove the way back survives header
           // clipping: ‹ on a phone, the long ancestor crumb on a wider bar.
           for (const name of viewport.width < 600
@@ -6333,9 +6336,10 @@ function childChatScreens(): Screen[] {
             : [
                 'Plan the change across the workspace and review every navigation boundary',
               ]) {
-            const control = dock
-              .getByRole('navigation', { name: 'Chat breadcrumb' })
-              .getByRole('button', { name, exact: true });
+            const control = breadcrumb.getByRole('button', {
+              name,
+              exact: true,
+            });
             await expect(control).toBeVisible();
             const box = (await control.boundingBox())!;
             expect(box.width).toBeGreaterThanOrEqual(44);
@@ -6353,16 +6357,11 @@ function childChatScreens(): Screen[] {
               `${name} is hit-testable at its center`,
             ).toBe(true);
             await control.click();
-            await expect(
-              dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-            ).toBeHidden();
+            await expect(breadcrumb).toBeHidden();
             await expect(
               dock.getByText('The review is ready.', { exact: true }),
             ).toBeVisible();
-            await page.goto(reopen.toString());
-            await expect(
-              dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-            ).toBeVisible();
+            await reopenChild();
           }
           if (viewport.width < 600)
             await dock
@@ -6387,9 +6386,7 @@ function childChatScreens(): Screen[] {
               'The implementation preserves the parent conversation.',
             ),
           ).toBeVisible();
-          await expect(
-            dock.getByRole('navigation', { name: 'Chat breadcrumb' }),
-          ).toContainText(
+          await expect(breadcrumb).toContainText(
             'Plan the change across the workspace and review every navigation boundary',
           );
           // The child's instruction history was read for this final document

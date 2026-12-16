@@ -1,0 +1,11 @@
+{
+  "revision": "eb19f31154410e74b165fa67dd93a2c05093b3c6",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Followed the setup link from public Settings to the GitHub guide heading and checked the preview table against its setup action. The guide lives outside Pages. Neither the preview policy nor the Agent efficiency controls changed.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Followed the setup link from public Settings to the GitHub guide heading and checked the preview table against its setup action. The guide lives outside Pages. Neither the preview policy nor the Agent efficiency controls changed.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Followed the setup link from public Settings to the GitHub guide heading and checked the preview table against its setup action. The guide lives outside Pages. Neither the preview policy nor the Agent efficiency controls changed.","inputs":["docs/user/settings.md"]}
+  ]
+}

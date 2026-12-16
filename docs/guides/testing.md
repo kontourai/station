@@ -1164,16 +1164,18 @@ Independent workflows can still start and enforce the frozen install checks.
 #### Heavy checks when armed
 
 The repository variable `STATION_PR_HEAVY_CHECKS` chooses when a
-same-repository pull request runs the heavy part of `PR: CI`: the
-affected-test shards, the critical browser journeys, the `UI entry bundle
-delta` report and delivery validation. Unset or `every-push`, every push runs
-them, as before the switch existed. `when-armed` runs only the cheap part on an
-unarmed push (the plan, the `ci:fast` statics, which include lint, every
-typecheck lane and the `git diff --check` whitespace gate, and `Repository
-source scans`, which nothing else runs before landing) and the heavy part once
-the pull request is armed for auto-merge. The merge queue runs the journeys
-again in its statics; delivery validation runs only on pull requests and in
-scheduled main qualification. Merge
+same-repository pull request runs the heavy part of `PR: CI`. With the
+variable unset or set to `every-push`, every push runs the full checks.
+With `when-armed`, an unarmed push plans the tests and runs `Repository
+source scans`. The aggregate records the deferral and source verification
+stays pending. Arming runs the affected-test shards, static checks (including
+lint, typechecks and `git diff --check`), critical browser journeys, UI bundle
+report and delivery validation. The pinned actionlint download waits for
+the jobs that use it. This avoids reserving a static check slot twice when
+a contributor opens and then arms the same revision.
+
+The merge queue runs the journeys again in its static checks. Delivery
+validation runs only on pull requests and in scheduled main qualification. Merge
 groups, pushes to `main`, manual dispatches and fork pull requests always run
 everything. The `PR source admission` job decides with
 [`pr-heavy-checks-decision.mjs`](../../scripts/pr-heavy-checks-decision.mjs)
@@ -1215,8 +1217,8 @@ no native inputs. Platform completions can wake the publisher if CI finishes
 first. It reads both platforms again before publishing. A verified head
 from before rollout keeps its prior approval until a new admission runs.
 
-The saving for `PR: CI` alone is modest: on the 2026-11-09 to 11-16 runs,
-roughly 350–480 runner-minutes a day (about 3,330 a week: 11,871 heavy minutes
+Before statics also moved to arming, the 2026-11-09 to 11-16 sample
+put the estimated saving for `PR: CI` alone at roughly 350–480 runner-minutes a day (about 3,330 a week: 11,871 heavy minutes
 before arming, less a full run for each first arm and a cheap run for each
 re-arm), about 1.6% of daily runner time. Before enabling deferral, with the switch still off, arm one pull request and confirm a
 `PR armed` run appears (GitHub delivered the event), then push to that armed
@@ -3157,9 +3159,9 @@ artifact of the run when `artifact-ids` is empty. `fast-checks-shard`,
 succeeded, download that exact ID into a fresh `$RUNNER_TEMP` path, require a
 regular file that is not a symbolic link, verify the SHA-256 again and only
 then extract it with `tar` into a new directory. If the producer fails, its
-consumers are skipped. On events admitted to `fast-checks`, the required
-aggregate fails when those required jobs skip; no consumer falls back to
-fetching the archive itself. `scripts/actionlint-gate.mjs` pins the producer
+consumers are skipped. On full runs, the aggregate fails if a required
+consumer skips. When an unarmed push defers both shards and statics, the
+producer skips too. No consumer falls back to fetching the archive itself. `scripts/actionlint-gate.mjs` pins the producer
 job by digest and admits exactly one reviewed download step in the statics and
 fork jobs.
 
@@ -3918,9 +3920,9 @@ files the adaptive range of 5 to 16 slices applies. It was 40
 until hosted runs showed medium plans over-split: a 145-file plan used four
 runners for two to three minutes of tests each behind ~two minutes of setup. With
 `STATION_FAST_CHECKS_SKIP_EMPTY_SHARDS=true`, an empty plan allocates no shard
-runner. The aggregate independently validates that the exact-head plan is empty
-and requires successful plan/statics jobs; it does not fabricate an execution
-receipt. Without that compatibility opt-in, empty plans retain the old shard path. The planner knows
+runner. On full runs the aggregate independently validates that the exact-head
+plan is empty and requires successful plan and statics jobs. It never
+fabricates an execution receipt. Without that compatibility opt-in, empty plans retain the old shard path. The planner knows
 file count, not test duration; the repository keeps no per-file durations.
 This is a tunable proxy, first justified by #3101's 2026-10-01 sample (1.4
 minutes of setup for 0.2 minutes of tests per shard while the 20-job pool was
@@ -3965,7 +3967,10 @@ receipt); `fast-checks-statics` runs `ci:fast` with
 `STATION_CI_FAST_SCOPE=statics` plus the browser smoke, performance smoke and
 entry CSS budget, enforced by the fresh browser startup build. The separate
 [Cold Home first paint](development.md#cold-home-first-paint) job measures
-pre-paint JavaScript on the exact merge-group pair. `fast-checks` requires successful plan/statics jobs.
+pre-paint JavaScript on the exact merge-group pair. On full runs,
+`fast-checks` requires successful plan and statics jobs. A
+[deferred run](#heavy-checks-when-armed) requires a successful plan and
+skipped statics and shards. It supplies no execution proof.
 The `aggregate` command independently validates empty-plan omission or proves
 that each allocated shard ran its exact slice. Each nonempty resource group also
 compares Vitest’s reported file identities with its planned files; missing,
@@ -3980,8 +3985,9 @@ claiming that the PR completed global verification.
 Local `npm run ci:fast` and fork-smoke still run the whole lane unsharded.
 Transitionally, a pull request branched before the sharded lane (no
 `scripts/fast-checks-shard.mjs`) runs its whole unsharded `ci:fast` in
-`fast-checks-plan` instead, its shards skip, and `fast-checks` requires that
-job and `fast-checks-statics`; its statics therefore run twice. That path is
+`fast-checks-plan` instead, its shards skip, and on full runs
+`fast-checks` requires that job and `fast-checks-statics`. Legacy candidates
+therefore run statics twice on full runs and once on deferred runs. That path is
 removed once open pull requests have merged `main`.
 
 The `fast-checks` check, reconciled by the required `Source verification

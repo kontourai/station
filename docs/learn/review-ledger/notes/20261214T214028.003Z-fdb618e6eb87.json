@@ -1,0 +1,11 @@
+{
+  "revision": "10470be52945c0067a1c35b80f25089dcac97fe8",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the setup instructions, preview scope and acceptance path against Project Agents. Create agent still requires explicit model selection and preserves personal defaults. The mounted test now verifies that the header close button disappears during creation along with disabling Cancel. No change to approvals or stored settings.","inputs":["src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the setup instructions, preview scope and acceptance path against Project Agents. Create agent still requires explicit model selection and preserves personal defaults. The mounted test now verifies that the header close button disappears during creation along with disabling Cancel. No change to approvals or stored settings.","inputs":["src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the setup instructions, preview scope and acceptance path against Project Agents. Create agent still requires explicit model selection and preserves personal defaults. The mounted test now verifies that the header close button disappears during creation along with disabling Cancel. No change to approvals or stored settings.","inputs":["src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]}
+  ]
+}
