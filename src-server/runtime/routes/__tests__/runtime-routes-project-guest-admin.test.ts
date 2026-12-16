@@ -40,7 +40,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -62,7 +61,9 @@ import {
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { SoftwareAuthenticator } from '../../../__test-utils__/software-authenticator.js';
 import { readStreamUntil } from '../../../__test-utils__/sse-helpers.js';
+import { removeTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { SqliteVecIndexProvider } from '../../../knowledge-index/sqlite-vec-index-provider.js';
 import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store-provider.js';
 import { resolveStationBrowserOrigins } from '../../../security/station-browser-origins.js';
 import { ConsentChannelService } from '../../../services/consent/consent-channel.js';
@@ -317,8 +318,7 @@ describe('project guest administration over the production composition', () => {
     else process.env.ALLOWED_ORIGINS = ambientOrigins;
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
-    for (const directory of directories.splice(0))
-      rmSync(directory, { recursive: true, force: true });
+    removeTempDirs(directories.splice(0));
   });
 
   async function setup(
@@ -390,8 +390,6 @@ describe('project guest administration over the production composition', () => {
       localAccounts,
       (value: string) => security.devicePairing.identifyDevice(value),
     );
-    fixtureClosers.push(() => applicationSessions?.close());
-
     fixtureClosers.push(() => applicationSessions?.close());
 
     let appConfig: Record<string, unknown> = {};
@@ -4856,6 +4854,14 @@ describe('project guest administration over the production composition', () => {
     expect((await h.request('/api/knowledge/memory/proposals')).status).toBe(
       401,
     );
+    // The route owns its SQLite index. Keep the real rebuild and release
+    // its handle before removing the isolated Station home on Windows.
+    const rebuild = vi.spyOn(SqliteVecIndexProvider.prototype, 'rebuildRoot');
+    fixtureClosers.push(() => {
+      for (const index of new Set(rebuild.mock.contexts)) {
+        if (index instanceof SqliteVecIndexProvider) index.close();
+      }
+    });
     const rebuilt = await h.request(
       '/api/knowledge/index/rebuild',
       h.operatorHeaders({
@@ -4865,6 +4871,7 @@ describe('project guest administration over the production composition', () => {
       }),
     );
     expect(rebuilt.status, await rebuilt.clone().text()).toBe(200);
+    expect(rebuild).toHaveBeenCalled();
     const search = await h.request(
       '/api/knowledge/index/search',
       guest({
