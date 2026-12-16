@@ -247,7 +247,8 @@ any Android foldable emulator have only fixture evidence.
 With [**Visual assistance**](visual-assistance.md) enabled, choose **Ask** on
 an interactive device view. **Share live view** lets you keep tapping and
 swiping while asking questions about recent pictures. **Pause** clears
-those pictures. Choose **⋯ → Review a snapshot** to check a picture first.
+those pictures. Choose **Hand back to agent** or **Take control** beside
+the control status. Use **⋯ → Review a snapshot** to check a picture first.
 Start outside immersive mode on a full device display.
 
 - **Capture → Save screenshot** downloads a PNG.

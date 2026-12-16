@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import {
   encodeLiveSurfaceRecord,
   LIVE_SURFACE_FRAMES_CONTENT_TYPE,
+  type LiveSurfaceControlLease,
 } from '@kontourai/station-contracts/live-surface';
 import { expect, type Page } from '@playwright/test';
 import { installSpeechInput } from './dictation';
@@ -22,17 +23,20 @@ export async function checkLiveConversation(
     ? { width: 390, height: 780 }
     : { width: 1120, height: 680 };
   await source.setViewportSize(size);
-  await source.setContent(`<!doctype html><style>
+  await source.setContent(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>
   body{margin:0;font:18px system-ui;color:#17243a;background:#f3f6fa}header{background:#1b3147;color:white;padding:22px 6%}main{margin:7%}h1{font-size:30px}p{color:#526479}
   article{background:white;border:1px solid #cfdae4;border-radius:12px;padding:22px;margin-bottom:16px}
   button{font:inherit;background:#116959;color:white;padding:12px 22px;border:0;border-radius:8px}
   </style><header>Field notes</header><main><h1>Weekend trip</h1><p>Saturday · 9:00 AM</p>
   <article>Forest trail</article><article>Lookout point</article><button>Save trip</button></main>`);
-  const before = await source.screenshot();
+  await expect
+    .poll(() => source.evaluate(() => window.innerWidth))
+    .toBe(size.width);
+  const before = await source.screenshot({ scale: 'css' });
   await source.getByRole('button').evaluate((button) => {
     button.textContent = 'Trip saved';
   });
-  const after = await source.screenshot();
+  const after = await source.screenshot({ scale: 'css' });
   const box = await source.getByRole('button').boundingBox();
   if (!box) throw Error('Source button missing');
   const x = Math.round((100 * (box.x + box.width / 2)) / size.width);
@@ -42,10 +46,11 @@ export async function checkLiveConversation(
     principal: 'human:local:operator',
     device: 'fixture-device',
   };
-  const lease = {
+  const human = { kind: 'human' as const, ...viewer };
+  let lease: LiveSurfaceControlLease = {
     surfaceId,
     epoch: 1,
-    holder: { kind: 'human' as const, ...viewer },
+    holder: human,
     expiresAt: Date.now() + 60000,
   };
   let saved = false;
@@ -98,7 +103,7 @@ export async function checkLiveConversation(
           header: {
             surfaceId,
             seq: ++seq,
-            epoch: 1,
+            epoch: lease.epoch,
             codec: 'png',
             ...size,
             deviceScaleFactor: 1,
@@ -175,9 +180,41 @@ export async function checkLiveConversation(
         body.action === 'close-input-source'
       )
         return route.fulfill({ json: { success: true } });
+      if (
+        url.pathname.endsWith('/lease') &&
+        (body.action === 'release' || body.action === 'claim')
+      ) {
+        if (body.action === 'release') expect(body.epoch).toBe(lease.epoch);
+        lease = {
+          ...lease,
+          epoch: lease.epoch + 1,
+          holder:
+            body.action === 'release'
+              ? {
+                  kind: 'agent',
+                  principal: 'agent:fixture',
+                  sessionId: 'session',
+                }
+              : human,
+        };
+        return route.fulfill({
+          json: { success: true, data: { ok: true, lease } },
+        });
+      }
       if (url.pathname.endsWith('/input') && body.sourceId === sourceId) {
-        if (body.events.some((e: { type: string }) => e.type === 'down'))
+        const down = body.events.find(
+          (event: { kind: string; type: string }) =>
+            event.kind === 'pointer' && event.type === 'down',
+        );
+        if (down) {
+          expect(down.x).toBeGreaterThanOrEqual(box.x);
+          expect(down.x).toBeLessThan(box.x + box.width);
+          expect(down.y).toBeGreaterThanOrEqual(box.y);
+          expect(down.y).toBeLessThan(box.y + box.height);
+          if (lease.holder?.kind === 'agent')
+            lease = { ...lease, epoch: lease.epoch + 1, holder: human };
           saved = !saved;
+        }
         return route.fulfill({
           json: {
             success: true,
@@ -193,15 +230,19 @@ export async function checkLiveConversation(
       return route.fulfill({
         json: {
           success: true,
-          response: `The button now says “Trip saved”.\nPOINT ${x} ${y}`,
+          response: `${saved ? 'The button now says “Trip saved”.' : 'Choose “Save trip” to save the route.'}\nPOINT ${x} ${y}`,
         },
       });
     });
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) =>
+      pageErrors.push(error.stack || error.message),
+    );
     await open();
     const canvas = page.getByTestId('live-surface-canvas');
     const ask = page.getByRole('button', { name: 'Visual assistance' });
     const screenshot = async (step: string) => {
-      const root = '.kontourai/live-view';
+      const root = `.kontourai/live-view/${page.context().browser()?.browserType().name()}`;
       await mkdir(root, { recursive: true });
       const testInfo = test.info();
       const name = `${kind}-${width}-${theme}-${step}.png`;
@@ -270,6 +311,11 @@ export async function checkLiveConversation(
       .toBeLessThan(2);
     await screenshot('answer');
     const layout = async () => {
+      await expect(question).toBeInViewport({ ratio: 1 });
+      const picture = await canvas.boundingBox();
+      if (!picture) throw Error('Missing live picture');
+      expect(picture.height).toBeGreaterThanOrEqual(180);
+      expect(picture.width).toBeGreaterThanOrEqual(90);
       const rows = await bar
         .locator('.view-talk__bar, .view-talk__input')
         .evaluateAll((items) =>
@@ -288,6 +334,19 @@ export async function checkLiveConversation(
             }),
           ),
         );
+      expect(rows).toHaveLength(2);
+      const right = rows.map((row) => {
+        const last = row.at(-1)!;
+        return last.x + last.width;
+      });
+      expect(Math.abs(right[0]! - right[1]!)).toBeLessThan(1);
+      if (device) {
+        const handoff = await page
+          .getByRole('button', { name: 'Hand back to agent' })
+          .boundingBox();
+        if (!handoff) throw Error('Missing Device handoff');
+        expect(Math.abs(handoff.x + handoff.width - right[0]!)).toBeLessThan(1);
+      }
       for (const controls of rows) {
         expect(controls.length).toBeGreaterThan(1);
         for (const [index, control] of controls.entries()) {
@@ -337,9 +396,24 @@ export async function checkLiveConversation(
     expect(
       await bar.evaluate((el) => el.scrollWidth - el.clientWidth),
     ).toBeLessThanOrEqual(1);
+    if (!device)
+      await page.getByRole('button', { name: /Control options/ }).click();
+    await page
+      .getByRole(device ? 'button' : 'menuitem', { name: 'Hand back to agent' })
+      .click();
+    await expect.poll(() => lease.holder?.kind).toBe('agent');
+    await expect(bar).toBeVisible();
+    if (device) {
+      await page.getByRole('button', { name: 'Take control' }).click();
+      await expect.poll(() => lease.holder?.kind).toBe('human');
+    } else
+      await expect(
+        page.getByRole('button', { name: /Recent actions/ }),
+      ).toBeVisible();
     const current = await target();
     await page.mouse.click(current.x, current.y);
     await expect.poll(() => saved).toBe(false);
+    await expect.poll(() => lease.holder?.kind).toBe('human');
     await expect(marker).toHaveCount(0);
     await question.fill('What did I ask you before?');
     await bar.getByRole('button', { name: 'Ask', exact: true }).click();
@@ -351,9 +425,13 @@ export async function checkLiveConversation(
     await expect(marker).toHaveCount(0);
     await expect(question).toHaveCount(0);
     await bar.getByRole('button', { name: 'Resume' }).click();
-    await question.fill('What is visible?');
+    await question.click();
+    await expect(question).toBeFocused();
+    await page.keyboard.type('What is visible?');
+    await expect(question).toHaveValue('What is visible?');
     await bar.getByRole('button', { name: 'Ask', exact: true }).click();
     await expect.poll(() => requests.length).toBe(3);
+    expect(requests[2]!.prompt).toMatch(/What is visible\?$/);
     expect(requests[2]!.visual.frames).toHaveLength(1);
     await bar.getByRole('button', { name: 'Hands-free' }).click();
     await expect(bar.getByText('Listening', { exact: true })).toHaveCount(0);
@@ -367,7 +445,7 @@ export async function checkLiveConversation(
     await expect(bar.getByText('Speaking', { exact: true })).toBeVisible();
     await expect(page.locator('body')).toHaveAttribute(
       'data-reply',
-      'The button now says “Trip saved”.',
+      'Choose “Save trip” to save the route.',
     );
     expect(requests).toHaveLength(4);
     expect(requests[3]!.prompt).toMatch(/the release notes$/);
@@ -384,6 +462,7 @@ export async function checkLiveConversation(
     await bar.getByRole('button', { name: 'End', exact: true }).click();
     await expect(bar).toHaveCount(0);
     await expect(ask).toBeVisible();
+    expect(pageErrors).toEqual([]);
   } finally {
     server.closeAllConnections();
     await new Promise<void>((resolve, reject) =>

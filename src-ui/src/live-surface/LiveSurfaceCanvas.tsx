@@ -1685,26 +1685,31 @@ export function LiveSurfaceCanvas(props: LiveSurfaceCanvasProps) {
       {(props.hostControls || immersive) &&
       surface.status !== 'unavailable' &&
       surface.status !== 'denied' ? null : (
-        <div className="live-surface__toolbar">
+        <div
+          className="live-surface__toolbar"
+          data-assist={assistKey ? '' : undefined}
+        >
           {props.hostControls ? null : (
             <p
               className={`live-surface__controller live-surface__controller--${controller.tone}`}
               aria-live="polite"
             >
-              {controller.text}
+              {assistKey ? DRIVER_TEXT[tone] : controller.text}
             </p>
           )}
           <div className="live-surface__actions">
             {!props.hostControls &&
             !props.readOnly &&
-            controller.tone !== 'you' &&
-            surface.status === 'live' ? (
+            status === 'live' &&
+            (!holding || assistKey) ? (
               <Button
                 size="sm"
                 className="live-surface__claim"
-                onClick={() => void surface.claimControl()}
+                onClick={() =>
+                  void (holding ? releaseControl() : claimControl())
+                }
               >
-                Take control
+                {holding ? 'Hand back to agent' : 'Take control'}
               </Button>
             ) : null}
             {surface.status === 'unavailable' || surface.status === 'denied' ? (

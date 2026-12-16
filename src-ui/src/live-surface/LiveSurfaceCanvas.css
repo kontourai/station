@@ -28,6 +28,14 @@
   margin: 0;
 }
 
+.live-surface__toolbar[data-assist] {
+  padding-inline: var(--k-space-3);
+}
+
+.live-surface__toolbar[data-assist] .live-surface__controller {
+  flex-basis: 8rem;
+}
+
 .live-surface__controller--agent {
   color: var(--accent-warning, var(--text-primary));
 }

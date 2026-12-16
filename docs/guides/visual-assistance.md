@@ -32,8 +32,9 @@ To work with an Agent, select **Use the open chat** before sharing. Keep a
 writable, image-capable chat open in the same Project on this Station with
 its composer clear. **Send** or hands-free speech adds the pictures and
 question to that chat. The Agent can use its normal tools and approvals.
-Sharing alone leaves control with you. Use the pane’s control menu to hand
-control back to the Agent or take control again.
+Sharing alone leaves control with you. Use **Hand back to agent** beside
+the Device status or in the Browser control menu. Tap the page or choose
+**Take control** on Device to drive again.
 
 **Pause** clears recent pictures and stops listening and playback. **End**
 also clears local conversation history. Hiding the page ends sharing. These
