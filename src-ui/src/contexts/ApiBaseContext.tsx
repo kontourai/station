@@ -176,33 +176,14 @@ export function ApiBaseProvider({ children }: { children: ReactNode }) {
     if (!profile.isTauri) return;
     let disposed = false;
     let supervisor: { start(): void; stop(): void } | undefined;
-    void Promise.all([
-      import('../platform/native/nativeRelayGrantRenewalSupervisor'),
-      import('../platform/native/nativeRelayGrantRenewalAdapter'),
-    ])
-      .then(
-        ([
-          { NativeRelayGrantRenewalSupervisor },
-          { nativeRelayGrantRenewalAdapter },
-        ]) => {
-          if (disposed) return;
-          supervisor = new NativeRelayGrantRenewalSupervisor(
-            nativeProfileRepository(),
-            nativeRelayGrantRenewalAdapter,
-            undefined,
-            Date.now,
-            undefined,
-            undefined,
-            (issue) => {
-              if (issue)
-                console.error(
-                  `Native relay grant renewal paused: ${issue.routeCount} saved routes exceed the ${issue.maxRoutes}-route limit.`,
-                );
-            },
-          );
-          supervisor.start();
-        },
-      )
+    void import('../platform/native/nativeRelayGrantRenewalAdapter')
+      .then(({ createNativeRelayRenewalSupervisor }) => {
+        if (disposed) return;
+        supervisor = createNativeRelayRenewalSupervisor(
+          nativeProfileRepository(),
+        );
+        supervisor.start();
+      })
       .catch((error: unknown) => {
         if (!disposed)
           console.error('Native relay grant renewal could not start.', error);
