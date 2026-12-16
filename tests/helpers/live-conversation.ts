@@ -464,7 +464,14 @@ export async function checkLiveConversation(
     await bar.getByRole('button', { name: 'Start listening' }).click();
     const listening = bar.getByText('Listening', { exact: true });
     await expect(listening).toBeVisible();
-    await expect(bar.getByText(/Auto-send on/)).toBeVisible();
+    await expect(bar.getByText('Auto-send', { exact: true })).toBeVisible();
+    const recipient = bar
+      .getByRole('status')
+      .getByText('Station', { exact: true });
+    await expect(recipient).toBeVisible();
+    expect(
+      await recipient.evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(1);
     const controls = bar.locator('.view-talk__controls');
     expect(
       await controls.evaluate((el) => el.clientHeight),

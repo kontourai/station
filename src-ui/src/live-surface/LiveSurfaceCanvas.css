@@ -572,11 +572,14 @@
   transform: translate(-50%, -50%);
   border: 3px solid var(--k-brand);
   border-radius: 50%;
-  mask:
-    linear-gradient(black 26%, transparent 26% 74%, black 74%),
-    linear-gradient(to right, black 26%, transparent 26% 74%, black 74%);
-  mask-composite: intersect;
+  mask: repeating-conic-gradient(
+    transparent 0deg 12deg,
+    black 12deg 78deg,
+    transparent 78deg 90deg
+  );
+  box-shadow: var(--st-elev-1);
   outline: 2px solid white;
+  outline-offset: -4px;
   animation: point-arrival var(--motion-slow) var(--ease-out);
 }
 @keyframes point-arrival {

@@ -409,7 +409,7 @@ function Conversation({
             <div>
               <strong>{status}</strong>
               <div className="view-talk__detail">
-                {auto && <span>Auto-send on · </span>}
+                {auto && <span>Auto-send</span>}
                 <span title={title}>{title}</span>
               </div>
             </div>
