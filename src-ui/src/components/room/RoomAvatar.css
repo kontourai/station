@@ -25,3 +25,16 @@
   background: var(--k-brand);
   color: var(--k-brand-contrast);
 }
+
+/* Keep retry usable even when the profile button's own stylesheet failed. */
+.button.room-avatar-retry {
+  align-self: start;
+  width: 44px;
+  height: 44px;
+  margin: calc((var(--room-avatar-size, 44px) - 44px) / 2);
+  padding: 0;
+}
+
+.room-avatar-retry .task-room-avatar {
+  align-self: center;
+}

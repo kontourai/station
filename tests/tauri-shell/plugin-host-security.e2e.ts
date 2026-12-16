@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { createServer, type RequestListener, type Server } from 'node:http';
 import { build } from 'esbuild';
 import { buildPluginHostFrameDocument } from '../../src-server/runtime/mcp/mcp-ui-frame-server.js';
@@ -6,6 +7,10 @@ import {
   E2E_STATION_CAPABILITIES,
   E2E_STATION_COMPATIBILITY,
 } from '../helpers/current-station-contract.js';
+import {
+  SHELL_FIXTURE_ENVIRONMENT_ID,
+  shellAuthorityObservation,
+} from '../helpers/station-shell-fixtures.js';
 import {
   type DirectWebDriver,
   startTauriShellFixture,
@@ -16,20 +21,33 @@ const PLUGIN_NAME = 'hostile-plugin';
 const DECLARED_SLUG = 'hostile-panel';
 const PWNED_KEY = 'plugin-host-pwned';
 
+// The WebView persists app config by authority across launches. Each pairing
+// needs its own device grant so it cannot restore a previous frame server's port.
+const pairedAuthority = shellAuthorityObservation(
+  SHELL_FIXTURE_ENVIRONMENT_ID,
+  randomUUID(),
+);
+
 const unavailableFixtureRoutes = new Set([
   'GET /acp/connections',
+  'GET /acp/registry',
   'GET /api/agents',
   'GET /api/attention',
-  'GET /api/auth/authority',
   'GET /api/boot',
   'GET /api/connections/agents',
   'GET /api/connections/models',
   'GET /api/consent/native-eligibility',
   'GET /api/conversations',
+  'GET /api/environments/peers',
+  'GET /api/environments/ssh',
   'GET /api/environments/ssh/sessions',
   'GET /api/feature-previews',
   'GET /api/me/appearance',
   'GET /api/me/layouts',
+  'GET /api/me/preferences',
+  'GET /api/mobile-devices/hosts',
+  'GET /api/mobile-devices/hosts/local/devices',
+  'GET /api/mobile-devices/hosts/local/sessions',
   'GET /api/models',
   'GET /api/models/capabilities',
   'GET /api/notifications/deliveries',
@@ -37,13 +55,16 @@ const unavailableFixtureRoutes = new Set([
   'GET /api/orchestration/pane-host/hostile/catalog',
   'GET /api/orchestration/sessions/read-model',
   'GET /api/orchestration/work-claims',
+  'GET /api/plugins/home-role',
   'GET /api/projects/hostile/channels',
   'GET /api/projects/hostile/operating-state/availability',
+  'GET /api/projects/run-locations',
   'GET /api/settings/managed-policy',
   'GET /api/system/capabilities',
   'GET /api/system/core-update',
   'GET /api/system/skills',
   'GET /api/tasks',
+  'GET /integrations',
   'GET /notifications',
   'POST /api/presence/focus',
   'POST /api/telemetry/panes',
@@ -216,7 +237,7 @@ function remoteResponse(
   if (pathname === '/.well-known/station/v1') {
     return json(response, {
       schemaVersion: 1,
-      environmentId: '11111111-1111-4111-8111-111111111111',
+      environmentId: SHELL_FIXTURE_ENVIRONMENT_ID,
       authentication: { scheme: 'bearer', protocolVersion: 1 },
       transports: { http: 1, sse: 1, websocket: 1 },
       compatibility: E2E_STATION_COMPATIBILITY,
@@ -242,6 +263,9 @@ function remoteResponse(
         detected: { ollama: false, bedrock: false },
       },
     });
+  }
+  if (pathname === '/api/plugins/safe-mode') {
+    return json(response, { bootRequested: false, canManage: false });
   }
   if (pathname === '/api/plugins') {
     return json(response, {
@@ -283,6 +307,9 @@ function remoteResponse(
       success: true,
       data: { acknowledged: true, events: {} },
     });
+  }
+  if (request.method === 'GET' && pathname === '/api/auth/authority') {
+    return json(response, pairedAuthority);
   }
   if (pathname === '/api/auth/status') {
     return json(response, { authenticated: true });
@@ -475,26 +502,30 @@ async function runProof() {
   await browser.execute(
     ({
       remoteOrigin,
-      frameOrigin,
       pwnedKey,
     }: {
       remoteOrigin: string;
-      frameOrigin: string;
       pwnedKey: string;
     }) => {
       localStorage.setItem('station:onboarding-setup-dismissed', '1');
       localStorage.removeItem(pwnedKey);
       localStorage.removeItem('station-connect-connections');
       localStorage.removeItem('station-connect-connections-active');
+      // A CLI default does not select a remote Station over the bundled owner.
+      localStorage.setItem(
+        'station-native-profile-selection-v1',
+        JSON.stringify({
+          schemaVersion: 1,
+          connectionId: 'station-profile:remote-plugin-proof',
+        }),
+      );
       localStorage.setItem(
         'station:plugin-registry:remote-bundles-allowed:station-profile:remote-plugin-proof',
         remoteOrigin,
       );
-      localStorage.setItem('plugin-host-frame-origin', frameOrigin);
     },
     {
       remoteOrigin: remote.origin,
-      frameOrigin: frame.origin,
       pwnedKey: PWNED_KEY,
     },
   );
@@ -510,49 +541,52 @@ async function runProof() {
   const panePath =
     '/projects/hostile/layouts/proof/panes/hostile-pane/hostile-instance';
   await browser.navigate(new URL(panePath, stationOrigin).href);
+  // The bridge can appear before WebKit finishes committing the route.
+  // Install the listeners once in the right document, even when a busy
+  // WebView acknowledges a completed script after the driver times out.
   await browser.waitUntil(
-    async () =>
-      (await browser.execute(
-        () =>
-          typeof (window as unknown as { __TAURI_INTERNALS__?: unknown })
-            .__TAURI_INTERNALS__,
-      )) === 'object',
+    () =>
+      browser.execute(
+        (frameOrigin: string, path: string) => {
+          const proofWindow = window as unknown as {
+            __TAURI_INTERNALS__?: unknown;
+            __pluginProof?: unknown[];
+            __tauriShellErrors?: string[];
+          };
+          if (location.pathname !== path || !proofWindow.__TAURI_INTERNALS__)
+            return false;
+          if (proofWindow.__tauriShellErrors) return true;
+          const errors: string[] = [];
+          addEventListener('message', (event) => {
+            const pluginFrame = document.querySelector<HTMLIFrameElement>(
+              'iframe[title="Plugin: hostile-panel"]',
+            );
+            if (
+              event.data?.method === 'fill' &&
+              event.origin === frameOrigin &&
+              event.source === pluginFrame?.contentWindow
+            ) {
+              proofWindow.__pluginProof ??= [];
+              proofWindow.__pluginProof.push(event.data.params);
+            }
+          });
+          window.addEventListener('error', (event) => {
+            errors.push(String(event.error ?? event.message));
+          });
+          window.addEventListener('unhandledrejection', (event) => {
+            errors.push(String(event.reason));
+          });
+          proofWindow.__tauriShellErrors = errors;
+          return true;
+        },
+        frame.origin,
+        panePath,
+      ),
     {
       timeout: 20_000,
-      timeoutMsg: 'Tauri core bridge did not return after fixture reload.',
+      timeoutMsg: 'The pane did not install its plugin observers after reload.',
     },
   );
-  await browser.execute((frameOrigin: string) => {
-    addEventListener('message', (event) => {
-      const pluginFrame = document.querySelector<HTMLIFrameElement>(
-        'iframe[title="Plugin: hostile-panel"]',
-      );
-      if (
-        event.data?.method === 'fill' &&
-        event.origin === frameOrigin &&
-        event.source === pluginFrame?.contentWindow
-      ) {
-        const proofWindow = window as unknown as { __pluginProof?: unknown[] };
-        proofWindow.__pluginProof ??= [];
-        proofWindow.__pluginProof.push(event.data.params);
-      }
-    });
-  }, frame.origin);
-  await browser.execute(() => {
-    (
-      window as unknown as { __tauriShellErrors?: string[] }
-    ).__tauriShellErrors = [];
-    window.addEventListener('error', (event) => {
-      (
-        window as unknown as { __tauriShellErrors: string[] }
-      ).__tauriShellErrors.push(String(event.error ?? event.message));
-    });
-    window.addEventListener('unhandledrejection', (event) => {
-      (
-        window as unknown as { __tauriShellErrors: string[] }
-      ).__tauriShellErrors.push(String(event.reason));
-    });
-  });
   releaseHostileBundle();
   // The embedded macOS driver executes element lookup on the WebView's main
   // loop. Give the lazy isolation chunk one command-free turn to resolve;
@@ -605,12 +639,27 @@ async function runProof() {
       { cause: error },
     );
   }
+  assert.equal(
+    await browser.execute(
+      (selector: string) =>
+        document.querySelector<HTMLIFrameElement>(selector)?.src,
+      outerFrameSelector,
+    ),
+    `${frame.origin}/plugin-host/frame`,
+  );
   await browser.waitUntil(
     async () =>
-      (await browser.execute((selector: string) => {
+      browser.execute((selector: string) => {
         const frame = document.querySelector<HTMLElement>(selector);
-        return frame ? Number.parseInt(getComputedStyle(frame).height, 10) : 0;
-      }, outerFrameSelector)) === 721,
+        const proof = (
+          window as unknown as { __pluginProof?: { height: number }[] }
+        ).__pluginProof;
+        return (
+          !!frame &&
+          Number.parseInt(getComputedStyle(frame).height, 10) === 721 &&
+          proof?.at(-1)?.height === 721
+        );
+      }, outerFrameSelector),
     {
       timeout: 20_000,
       timeoutMsg:

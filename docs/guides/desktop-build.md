@@ -544,10 +544,22 @@ Keep the Rust core and JavaScript API on compatible minor releases.
 Compare each Rust plugin with its JavaScript package when updating either
 side. See [Tauri’s dependency update guide](https://v2.tauri.app/develop/updating-dependencies/).
 
-Run `npm run tauri:context -- --platform macos` on a Mac to check the
-toolchain and configuration. The report warns when the installed CLI and
-the pinned Rust core differ in major or minor version. Verify the packaged
-app separately on each target platform.
+Update the exact pins in each local plugin too. The test-only WDIO driver
+uses 2.0.0-next.1 to match the GTK binding used by Wry. Keep `webdriver`
+out of release builds.
+
+Run `npm run tauri:context -- --platform all` to check the toolchain and
+configuration. The report warns when the installed CLI and the pinned Rust
+core differ in major or minor version. Follow
+[native shell verification](native-shell-verification.md) to verify the
+packaged app separately on each target platform.
+
+On Windows, the main window and workspace pop-outs disable WebView2 browser
+accelerators so the system browser shortcuts do not take over Station commands.
+Check both Stable and Nightly window overrides and exercise copy, paste, undo,
+reload and pane shortcuts in a packaged shell. Linux uses the StatusNotifierItem
+tray backend. Test menu access with the preview off and on, including on a
+desktop that does not expose activation events.
 
 ## Desktop Content Security Policy
 
