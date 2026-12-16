@@ -31,6 +31,13 @@ export function dismissOnEscape(event: EscapeEvent, dismiss: () => void) {
   return true;
 }
 
+function menuTargetIndex(key: string, current: number, count: number) {
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  if (key === 'ArrowDown') return (current + 1) % count;
+  return current <= 0 ? count - 1 : current - 1;
+}
+
 export function useMenuFocus<T extends HTMLElement>(
   isOpen: boolean,
   onClose?: () => void,
@@ -375,26 +382,10 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
       if (items.length === 0) return;
       event.preventDefault();
       event.stopPropagation();
-      const current = items.indexOf(
-        document.activeElement as unknown as HTMLElement,
-      );
-      const next =
-        event.key === 'Home'
-          ? 0
-          : event.key === 'End'
-            ? items.length - 1
-            : current < 0
-              ? // Nothing inside the menu holds focus yet (the container does):
-                // Down enters at the top, Up enters at the bottom.
-                event.key === 'ArrowDown'
-                ? 0
-                : items.length - 1
-              : // Wraps, which is what a menu does: the last row's Down is the
-                // first row, not a dead key.
-                (current +
-                  (event.key === 'ArrowDown' ? 1 : -1) +
-                  items.length) %
-                items.length;
+      const active = document.activeElement;
+      const current =
+        active instanceof HTMLElement ? items.indexOf(active) : -1;
+      const next = menuTargetIndex(event.key, current, items.length);
       items[next]?.focus();
     };
 

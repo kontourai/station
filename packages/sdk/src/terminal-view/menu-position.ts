@@ -1,7 +1,7 @@
 /** Space kept between a menu and the viewport edge. */
 const EDGE = 8;
 
-function fit(start: number, size: number, limit: number): number {
+function fitMenuAxis(start: number, size: number, limit: number): number {
   const flipped = start + size + EDGE > limit ? start - size : start;
   return Math.max(EDGE, Math.min(flipped, limit - size - EDGE));
 }
@@ -16,7 +16,7 @@ export function placeMenu(
   viewport: { width: number; height: number },
 ): { x: number; y: number } {
   return {
-    x: fit(at.x, size.width, viewport.width),
-    y: fit(at.y, size.height, viewport.height),
+    x: fitMenuAxis(at.x, size.width, viewport.width),
+    y: fitMenuAxis(at.y, size.height, viewport.height),
   };
 }

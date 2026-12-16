@@ -7,15 +7,20 @@ import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { Button } from '../components/Button';
+import { InlineLink } from '../components/InlineLink';
 import {
+  canAddPersonalNote,
   canSearchText,
   SourceSearch,
 } from '../components/KnowledgeSourceSearch';
 import { PageSection } from '../components/PageSection';
-import { Empty, ErrorState, Skeleton } from '../components/state';
+import { ErrorState, Skeleton } from '../components/state';
 
 type Registered = KnowledgeStoreRoot & { registrationId: string };
 type PanelProps = { authority: ApiRequestScope; indexReady: boolean };
+
+export const YOUR_KNOWLEDGE_PATH =
+  '/settings?view=knowledge&highlight=personal-knowledge-store';
 
 function label(root: Registered) {
   const scope =
@@ -27,12 +32,15 @@ function selection(root: Registered) {
   return JSON.stringify([root.id, root.registrationId]);
 }
 
-export function KnowledgeSearchPanel({ authority, indexReady }: PanelProps) {
+export function useKnowledgeSources(
+  authority: ApiRequestScope | null | undefined,
+) {
   const query = useKnowledgeRootsQuery({
-    requestScope: authority,
+    requestScope: authority ?? undefined,
     requireRequestScope: true,
     keepPreviousData: false,
   });
+  if (!authority) return null;
   const roots = (query.data ?? []).filter((root): root is Registered =>
     Boolean(
       root.registrationId &&
@@ -40,15 +48,49 @@ export function KnowledgeSearchPanel({ authority, indexReady }: PanelProps) {
         root.adapterId !== 'conversation-store',
     ),
   );
+  return {
+    authority,
+    query,
+    roots,
+    needsSetup: !query.isPending && !query.isError && roots.length === 0,
+  };
+}
+
+export function KnowledgeSearchPanel({
+  sources,
+  indexReady,
+}: {
+  sources: NonNullable<ReturnType<typeof useKnowledgeSources>>;
+  indexReady: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const { authority, roots, query } = sources;
   const refresh = () => void query.refetch();
   return (
     <PageSection
       title="Search sources"
       region
+      className={sources.needsSetup ? 'page-section--embedded' : undefined}
       actions={
-        <Button variant="ghost" onClick={refresh} disabled={query.isFetching}>
-          Refresh
-        </Button>
+        sources.needsSetup ? (
+          <InlineLink
+            to={YOUR_KNOWLEDGE_PATH}
+            className="knowledge-status__link"
+          >
+            Connect a source
+          </InlineLink>
+        ) : (
+          !query.isError &&
+          roots.length > 0 && (
+            <Button
+              variant="ghost"
+              onClick={refresh}
+              disabled={editing || query.isFetching}
+            >
+              Refresh
+            </Button>
+          )
+        )
       }
     >
       {query.isError ? (
@@ -61,25 +103,28 @@ export function KnowledgeSearchPanel({ authority, indexReady }: PanelProps) {
         <Skeleton variant="block" />
       ) : roots.length ? (
         <SourcePicker
+          editing={editing}
+          onEditingChange={setEditing}
           roots={roots}
           authority={authority}
           indexReady={indexReady}
         />
-      ) : (
-        <Empty
-          variant="compact"
-          label="Connect a personal or project store to search it."
-        />
-      )}
+      ) : null}
     </PageSection>
   );
 }
 
 function SourcePicker({
+  editing,
+  onEditingChange,
   roots,
   authority,
   indexReady,
-}: PanelProps & { roots: Registered[] }) {
+}: PanelProps & {
+  roots: Registered[];
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
+}) {
   const [selected, setSelected] = useState(() =>
     selection(
       roots.find(
@@ -100,6 +145,7 @@ function SourcePicker({
     <div className="knowledge-source-picker">
       <Select
         aria-label="Knowledge source"
+        disabled={editing}
         title={root && label(root)}
         value={root ? selected : ''}
         onChange={(event) => {
@@ -124,7 +170,8 @@ function SourcePicker({
         <p role="status">Choose a search model to use the index.</p>
       ) : (
         <SourceSearch
-          key={JSON.stringify([selected, indexReady])}
+          key={selected}
+          onEditingChange={onEditingChange}
           rootId={root.id}
           registrationId={root.registrationId}
           authority={authority}
@@ -134,7 +181,7 @@ function SourcePicker({
             indexReady &&
             root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID
           }
-          canAddNote={false}
+          canAddNote={canAddPersonalNote(root)}
         />
       )}
     </div>

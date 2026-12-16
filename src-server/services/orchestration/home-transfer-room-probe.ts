@@ -86,9 +86,11 @@ export function transferHomeRoomReplica(
           packet: replica.packet,
           digest: replicaDigest(replica.packet),
         }
-      : replica.action === 'export'
+      : 'scopeDigest' in replica
         ? { ...fields, scopeDigest: replica.scopeDigest }
-        : fields,
+        : replica.action === 'activate'
+          ? { ...fields, packetDigest: replica.packetDigest }
+          : fields,
     replica.action === 'export' ? REPLICA_HTTP_BYTES : 8192,
     fetcher,
   );

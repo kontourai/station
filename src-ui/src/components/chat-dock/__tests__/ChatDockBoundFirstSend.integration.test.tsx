@@ -60,8 +60,8 @@ import {
   noteCurrentStation,
 } from '../../../lib/outboundQueue';
 import { resetEngineState } from '../../home/__tests__/fakeSignInEngine';
+import { GLOBAL_CONTEXT } from '../../modals/new-chat-modal-utils';
 
-/** The fake engine, and what Station has read of it. */
 /** The fake engine, and what Station has read of it (shared with the dock's integration test). */
 const { engine, useEngineVersion, connections, agents } = await vi.hoisted(
   () => import('../../home/__tests__/fakeSignInEngine'),
@@ -482,6 +482,7 @@ const firstSend = vi.hoisted(() => ({
   bodies: [] as Array<Record<string, any>>,
   /** The held start carries a file whose upload never finishes. */
   heldFile: false,
+  memory: undefined as 'temporary' | undefined,
 }));
 vi.mock('@kontourai/station-sdk/client', async (importOriginal) => {
   const actual =
@@ -586,10 +587,11 @@ vi.mock('../../modals/NewChatModal', async () => {
           props.startBinding && firstSend.heldFile
             ? [new File(['held'], 'held.txt', { type: 'text/plain' })]
             : undefined;
+        const context = props.startSelection?.context;
         if (agent)
           props.onSelect(
             agent,
-            undefined,
+            context === GLOBAL_CONTEXT ? undefined : context,
             undefined,
             props.initialPrompt,
             undefined,
@@ -605,6 +607,11 @@ vi.mock('../../modals/NewChatModal', async () => {
             undefined,
             undefined,
             files,
+            undefined,
+            undefined,
+            undefined,
+            props.startSelection?.workspaceMode,
+            firstSend.memory,
           );
       }, []);
       return <section aria-label="New chat picker" />;
@@ -717,6 +724,7 @@ beforeEach(() => {
   firstSend.bodies.length = 0;
   firstSend.answer = 'admitted';
   firstSend.heldFile = false;
+  firstSend.memory = undefined;
   memoryOutbox();
   resetStartChoicesForTests();
   resetRecordNewChatDefaultForTests();
@@ -804,7 +812,66 @@ describe('the verdict belongs to the send that was dispatched', () => {
   });
 });
 
+test('a Project start sends the chosen workspace and private memory together and clears both on admission', async () => {
+  firstSend.memory = 'temporary';
+  renderHomeAndDock();
+  act(() => {
+    dispatchNewChatIntent({
+      startWithDefault: true,
+      initialPrompt: DRAFT,
+      selection: {
+        context: 'notes',
+        agentSlug: 'claude',
+        workspaceMode: 'worktree',
+      },
+    });
+  });
+  await waitFor(() => expect(firstSend.bodies).toHaveLength(1), {
+    timeout: 15_000,
+  });
+  expect(firstSend.bodies[0]).toMatchObject({
+    message: DRAFT,
+    target: {
+      environment: { kind: 'current' },
+      workspace: { kind: 'project', projectSlug: 'notes' },
+    },
+    startWorkspaceMode: 'worktree',
+    initialChatMemoryMode: 'temporary',
+    automaticBackground: false,
+  });
+  await waitFor(() =>
+    expect(
+      Object.values(activeChatsStore.getSnapshot()).find(
+        (chat) => chat.conversationId === firstSend.bodies[0]?.conversationId,
+      ),
+    ).toMatchObject({
+      orchestrationSessionStarted: true,
+      startWorkspaceMode: undefined,
+      initialChatMemoryMode: undefined,
+    }),
+  );
+});
+
 describe('the first-run default follows the dock’s first send', () => {
+  test('the dock carries the picker’s memory choice from selection to the real composer send, then consumes it', async () => {
+    firstSend.memory = 'temporary';
+    await signInAndStart();
+    expect(firstSend.bodies[0]).toMatchObject({
+      message: DRAFT,
+      initialChatMemoryMode: 'temporary',
+      automaticBackground: false,
+    });
+    await waitFor(() =>
+      expect(
+        Object.values(activeChatsStore.getSnapshot()).find(
+          (chat) => chat.conversationId === firstSend.bodies[0]?.conversationId,
+        ),
+      ).toMatchObject({
+        orchestrationSessionStarted: true,
+        initialChatMemoryMode: undefined,
+      }),
+    );
+  });
   test('an admitted first send records the engine as the default, for the account that was signed in to', async () => {
     firstSend.answer = 'admitted';
     await signInAndStart();

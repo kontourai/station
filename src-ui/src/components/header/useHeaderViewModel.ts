@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useShowSurface } from '../../contexts/useShowSurface';
+import { useAccountPreview } from '../../hooks/useAccountPreview';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import type { NavigationView } from '../../types';
 import { getInitials } from '../../utils/layout';
@@ -42,7 +43,8 @@ export function useHeaderViewModel({
     [],
   );
 
-  const breadcrumb = getHeaderBreadcrumb(currentView);
+  const accountPreview = useAccountPreview();
+  const breadcrumb = getHeaderBreadcrumb(currentView, accountPreview);
   const userName = authUser?.name || authUser?.alias || 'User';
   const userInitials = getInitials(userName);
 

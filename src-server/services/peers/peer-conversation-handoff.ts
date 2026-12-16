@@ -15,12 +15,12 @@ import {
   boundLabelKeepingTail,
   cleanLabel,
 } from '../orchestration/quoted-text.js';
+import { checkpointDigest, portablePatch } from './peer-handoff-checkpoint.js';
 
 /**
  * Continuing a conversation on a paired Station (`PeerConversationHandoff*`
- * in the peer-chat contract). The source carries text history only, under the
- * contract's bounds; the receiver saves it as a fork context. No file, tool
- * output or attachment crosses.
+ * in the peer-chat contract). Only an approved checkpoint adds an observed
+ * patch to the receiver's context. Attachments and tool output stay local.
  */
 
 /**
@@ -135,6 +135,7 @@ export function boundCarriedMessages(
   };
 }
 
+const digest = z.string().regex(/^[a-f0-9]{64}$/);
 const count = z.number().int().min(0).max(1_000_000);
 
 /**
@@ -167,6 +168,17 @@ export const conversationImportRequestSchema: z.ZodType<ConversationImportReques
         })
         .strict(),
       projectSlug: z.string().min(1).max(512).optional(),
+      checkpoint: z
+        .object({
+          digest,
+          patch: z
+            .string()
+            .max(12 * 1024)
+            .refine(portablePatch),
+          revision: digest,
+        })
+        .strict()
+        .optional(),
       messages: z
         .array(
           z
@@ -214,17 +226,51 @@ export const conversationImportRequestSchema: z.ZodType<ConversationImportReques
       nonTextMessages: count,
       shortenedMessages: count,
     })
-    .strict();
+    .strict()
+    .refine(
+      (request) =>
+        !request.checkpoint ||
+        request.checkpoint.digest ===
+          checkpointDigest(
+            request,
+            request.checkpoint.revision,
+            request.checkpoint.patch,
+          ),
+    );
+
+export const importOrCheckpointLookupSchema =
+  conversationImportRequestSchema.or(
+    z
+      .object({
+        version: z.literal(1),
+        idempotencyKey: z.string().min(1).max(128),
+        source: z
+          .object({
+            conversationId: z.string().min(1).max(256),
+            agent: z.string().min(1).max(64),
+          })
+          .strict(),
+        projectSlug: z.string().min(1).max(512).optional(),
+        lookupCheckpointDigest: digest,
+      })
+      .strict(),
+  );
 
 /** The browser's request to its own Station (`PeerConversationHandoffRequestV1`). */
-export const peerConversationHandoffRequestSchema = z
-  .object({
-    idempotencyKey: z.string().min(1).max(128),
-    conversationId: z.string().min(1).max(256),
-    targetAgent: z.string().min(1).max(64),
-    projectSlug: z.string().min(1).max(512).optional(),
+const handoffTarget = z.object({
+  conversationId: z.string().min(1).max(256),
+  targetAgent: z.string().min(1).max(64),
+  projectSlug: z.string().min(1).max(512).optional(),
+});
+const key = z.string().min(1).max(128);
+// A review has no idempotencyKey, so an older sender can never mistake it for an import.
+export const peerConversationHandoffRequestSchema = handoffTarget
+  .extend({
+    idempotencyKey: key,
+    checkpointDigest: digest.optional(),
   })
-  .strict();
+  .strict()
+  .or(handoffTarget.extend({ reviewKey: key }).strict());
 
 /**
  * The fork-context source identity of an imported conversation, keyed by the

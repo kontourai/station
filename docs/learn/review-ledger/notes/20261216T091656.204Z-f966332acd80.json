@@ -1,0 +1,39 @@
+{
+  "revision": "d7d141005c5989e9ff6bec6ef87316cd694cbb47",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Checked both VoltAgent callers, CLI UUID use, telemetry exporter APIs, logger SDK and the removed risk records against the installed graph. Reviewed AI SDK 6.0.330 to 6.0.336 source and verified the installed CommonJS and ESM entries against the archive. All eight stream finish cases passed on 6.0.336 with the original ordering and cleanup assertions. The six-view policy still fails for Zod 3.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots","pnpm-workspace.yaml","scripts/__tests__/dependency-availability.test.ts","scripts/dependency-advisory-exceptions.json","src-server/runtime/frameworks/__tests__/__fixtures__/voltagent-stream-finish-flush.mts","src-server/runtime/frameworks/__tests__/voltagent-stream-finish-flush.process.test.ts"]},
+
+    {"path":".changeset/README.md","note":"Reviewed the scoped VoltAgent overrides against the installation, changeset, workspace and operator guides. Workspace membership, scripts, lifecycle permissions, runner selection and application authority are unchanged. Home transfer identifiers do not use the VoltAgent UUID dependency.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Reviewed the scoped VoltAgent overrides against the installation, changeset, workspace and operator guides. Workspace membership, scripts, lifecycle permissions, runner selection and application authority are unchanged. Home transfer identifiers do not use the VoltAgent UUID dependency.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the scoped VoltAgent overrides against the installation, changeset, workspace and operator guides. Workspace membership, scripts, lifecycle permissions, runner selection and application authority are unchanged. Home transfer identifiers do not use the VoltAgent UUID dependency.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the scoped VoltAgent overrides against the installation, changeset, workspace and operator guides. Workspace membership, scripts, lifecycle permissions, runner selection and application authority are unchanged. Home transfer identifiers do not use the VoltAgent UUID dependency.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the scoped VoltAgent overrides against the installation, changeset, workspace and operator guides. Workspace membership, scripts, lifecycle permissions, runner selection and application authority are unchanged. Home transfer identifiers do not use the VoltAgent UUID dependency.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed the scoped VoltAgent overrides against the installation, changeset, workspace and operator guides. Workspace membership, scripts, lifecycle permissions, runner selection and application authority are unchanged. Home transfer identifiers do not use the VoltAgent UUID dependency.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed the scoped VoltAgent overrides against the installation, changeset, workspace and operator guides. Workspace membership, scripts, lifecycle permissions, runner selection and application authority are unchanged. Home transfer identifiers do not use the VoltAgent UUID dependency.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed the scoped VoltAgent overrides against the installation, changeset, workspace and operator guides. Workspace membership, scripts, lifecycle permissions, runner selection and application authority are unchanged. Home transfer identifiers do not use the VoltAgent UUID dependency.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the scoped VoltAgent overrides against the installation, changeset, workspace and operator guides. Workspace membership, scripts, lifecycle permissions, runner selection and application authority are unchanged. Home transfer identifiers do not use the VoltAgent UUID dependency.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed the scoped VoltAgent overrides against the installation, changeset, workspace and operator guides. Workspace membership, scripts, lifecycle permissions, runner selection and application authority are unchanged. Home transfer identifiers do not use the VoltAgent UUID dependency.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Both VoltAgent Core versions and the CLI now resolve uuid 11.1.1. The OTLP packages and log SDK resolve 0.219.0 with core 2.8.0 through the affected paths. Reviewed the production graph, managed telemetry denial and allowed local export controls. Station's telemetry destinations, consent and data inventory remain unchanged.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/privacy-policy.md","note":"Both VoltAgent Core versions and the CLI now resolve uuid 11.1.1. The OTLP packages and log SDK resolve 0.219.0 with core 2.8.0 through the affected paths. Reviewed the production graph, managed telemetry denial and allowed local export controls. Station's telemetry destinations, consent and data inventory remain unchanged.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Both VoltAgent Core versions and the CLI now resolve uuid 11.1.1. The OTLP packages and log SDK resolve 0.219.0 with core 2.8.0 through the affected paths. Reviewed the production graph, managed telemetry denial and allowed local export controls. Station's telemetry destinations, consent and data inventory remain unchanged.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Both VoltAgent Core versions and the CLI now resolve uuid 11.1.1. The OTLP packages and log SDK resolve 0.219.0 with core 2.8.0 through the affected paths. Reviewed the production graph, managed telemetry denial and allowed local export controls. Station's telemetry destinations, consent and data inventory remain unchanged.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Both VoltAgent Core versions and the CLI now resolve uuid 11.1.1. The OTLP packages and log SDK resolve 0.219.0 with core 2.8.0 through the affected paths. Reviewed the production graph, managed telemetry denial and allowed local export controls. Station's telemetry destinations, consent and data inventory remain unchanged.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Both VoltAgent Core versions and the CLI now resolve uuid 11.1.1. The OTLP packages and log SDK resolve 0.219.0 with core 2.8.0 through the affected paths. Reviewed the production graph, managed telemetry denial and allowed local export controls. Station's telemetry destinations, consent and data inventory remain unchanged.","inputs":["pnpm-lock.yaml#/snapshots"]}
+  ]
+}

@@ -282,10 +282,12 @@ export interface KnowledgeStoreAdapter {
     idOrHandle: string,
   ): Promise<{ forward: KitLink[]; reverse: KitReverseLink[] }>;
   /** Optional bounded read for direct recall. Includes retired records so
-   * the caller can apply one freshness policy across the entire batch. */
+   * the caller can apply one freshness policy across the entire batch.
+   * File stores may reserve a slot for a matching ID they already list. */
   readRecordBatch?(
     limit: number,
     signal?: AbortSignal,
+    preferredId?: string,
   ): Promise<{
     records: KitRecord[];
     examined: number;

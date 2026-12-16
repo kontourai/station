@@ -21,6 +21,7 @@ async function setup(
   options: {
     maxInFlight?: number;
     beforeGuardReturn?: () => Promise<void>;
+    sessionAllowsRead?: (owner: string, conversationId: string) => boolean;
   } = {},
 ) {
   const home = makeTempDir('station-memory-brief-');
@@ -73,6 +74,7 @@ async function setup(
     manager,
     review,
     enabled: () => state.enabled,
+    sessionAllowsRead: options.sessionAllowsRead,
     authority: () => state.who,
     isRequestCurrent: () => state.current,
     mayReadRoot: async () => state.allowRead,
@@ -83,6 +85,10 @@ async function setup(
   });
   return {
     state,
+    manager,
+    review,
+    root,
+    memory,
     provider,
     request: new Request('http://station.test/chat'),
   };
@@ -163,6 +169,55 @@ test.each(['preview', 'request'] as const)(
     retry?.abandoned();
   },
 );
+
+test.each([undefined, OWNER])(
+  'chat policy gates lookup and delivery for relay owner %s',
+  async (relayOwner) => {
+    let allowed = false;
+    const authorize = vi.fn((owner: string, conversation: string) => {
+      if (!allowed) throw new Error('Chat policy unavailable');
+      return owner === OWNER && conversation === 'private';
+    });
+
+    const { provider, request, manager } = await setup({
+      sessionAllowsRead: authorize,
+    });
+    const find = vi.spyOn(manager, 'findRoot');
+    const session = { conversationId: 'private', relayOwner };
+    expect(await provider(request, session)).toBeNull();
+    expect(find).not.toHaveBeenCalled();
+    allowed = true;
+    const brief = await provider(request, session);
+    expect(brief?.entries).toBe(1);
+    allowed = false;
+    expect(brief?.isCurrent()).toBe(false);
+    expect(await brief?.recheck()).toBe(false);
+    brief?.abandoned();
+    allowed = true;
+    expect((await provider(request, session))?.entries).toBe(1);
+  },
+);
+
+test('a correction between reservation and delivery invalidates the old text', async () => {
+  const { provider, request, review, root, memory } = await setup();
+  const session = { conversationId: 'in-flight' };
+  const reserved = await provider(request, session);
+  expect(reserved?.text).toContain('eu-west-1');
+  await review.decide(
+    owner,
+    root,
+    () => {},
+    `memory-change.${memory.id.replace(/^sha256:/, '').slice(0, 32)}`,
+    { outcome: 'correct', correctedValue: 'us-west-2' },
+    'human',
+  );
+  expect(await reserved?.recheck()).toBe(false);
+  reserved?.abandoned();
+  const fresh = await provider(request, session);
+  expect(fresh?.text).toContain('us-west-2');
+  expect(await fresh?.recheck()).toBe(true);
+  fresh?.delivered();
+});
 
 test('a hosted authority is never briefed', async () => {
   const each = await setup();

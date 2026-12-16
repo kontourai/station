@@ -1,0 +1,67 @@
+{
+  "revision": "fd9de3c51cee91653afbfaf2ca3a523b8289961a",
+
+  "notes": [
+    {"path":"docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md","note":"The shared runtime still resolves the root SDK and Agent SDK through separate entries before a plugin runs.","inputs":["docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md","src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked AppViewContent and ShellBootBoundary against the new loader module. Home and Chat retain their view targets and the shell owns admission.","inputs":["docs/architecture/module-map.md","src-ui/src/app-shell/AppViewContent.tsx","src-ui/src/app-shell/ShellBootBoundary.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified pending microphone exclusion in ChatVoiceCall and transcript ownership across composers. ChatDock retains its inspection slots.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/hooks/useSTT.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Compared the moved companion with its previous implementation. Chat keeps its conversation and supporting inspection separate without changing pane relationships.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/SplitPaneLayout.tsx","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"RegionShells still loads ChatDock for its region. Both side dock placement predicates still control inspection fit.","inputs":["docs/design/placement.md","src-ui/src/app-shell/RegionShells.tsx","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Traced built-in recovery through ShellBootBoundary. Home and Chat retain their import targets and the same admission and recovery checks.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/app-shell/ShellBootBoundary.tsx","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"SplitPaneLayout retains its skeleton markup and CSS after extracting the companion. Chromium verified skeleton row geometry.","inputs":["docs/design/shell-skeletons.md","src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"ProjectTaskRoomConversation still opens the agent thread as a page on phones and dismisses it through changeThread. Request dispatch is unchanged.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Verified that the runtime still publishes the Agent SDK under its external name before loading a plugin.","inputs":["docs/guides/agent-development.md","src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the provider inspection layout. The list and detail slots retain their structure after extracting the separate companion.","inputs":["docs/guides/connections.md","src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"The runtime still imports zod/v3 and DOMPurify and supports callable and named sanitizer access. The loader edit changes no dependency version.","inputs":["docs/guides/dependency-security.md","src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Compared ChatDock handlers with main. The companion import moved without changing focus handlers or shortcut registration.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked shell recovery and plugin startup. Built-in loaders still resolve Home and Chat independently of plugin bundle admission.","inputs":["docs/guides/plugins.md","src-ui/src/app-shell/ShellBootBoundary.tsx","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Traced Chat inspection refs into the extracted companion and checked the 895px container rule. The support slot covers the mounted main slot in a narrow dock. List stacking retains its separate query.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/SplitPaneCompanion.tsx","src-ui/src/components/SplitPaneLayout.tsx","src-ui/src/components/SplitPaneLayout.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Compared the Task Room conversation caller with main. Opening a room and inspecting an agent thread use the same handlers.","inputs":["docs/guides/starter-work.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Compared both captures with their captions. The conversation import and layout extraction leave the saved Brief and provider detail fields unchanged.","inputs":["docs/learn/walkthroughs.md","src-ui/src/components/SplitPaneLayout.tsx","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The extraction preserves list selection and detail rendering. It changes neither smoke execution nor the evidence a smoke run collects.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Compared ChatDock request handling with main. Only the companion import changed, leaving API calls and payloads intact.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked ChatDock configuration reads and defaults. The moved inspection import leaves them unchanged.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the Task Room thread caller. Its route and entry history modes, thread dismissal and message handling are unchanged.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the client and voice entries against the registry. Composer ownership and the audio claim stay in the host hook without changing the SDK provider contract.","inputs":["docs/reference/sdk.md","src-ui/src/core/pluginSharedRuntime.ts","src-ui/src/hooks/useSTT.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Matched the shared externals to the host readiness promise. The SDK client imports directly alongside the agent and voice entries before a plugin runs.","inputs":["docs/reference/shared.md","src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"ChatDock retains the same supporting inventory and conversation. The inspection import leaves chat and workspace navigation intact.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared Work details, Chat and Task Room callers with main. They retain the same controls for inspecting work and opening conversations.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/views/work-follow-up/WorkFollowUp.tsx","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Compared ChatDock with main. Moving the inspection import leaves board context and chat actions intact.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Verified that PullRequestsPanel still mounts review content in the container-fit support slot with the same content marker and selection logic.","inputs":["docs/user/pull-request-guides.md","src-ui/src/components/coding-layout/PullRequestsPanel.tsx"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Verified that useRegisteredSTT takes the first supported registry entry and skips unsupported placeholders. The example distinguishes that order from the host device preference.","inputs":["examples/meeting-transcription/README.md","examples/meeting-transcription/src/useRegisteredSTT.ts","src-ui/src/core/pluginSharedRuntime.ts","src-ui/src/hooks/useSTT.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the host bridge against the documented root, client and voice exports. All still resolve under the same package names.","inputs":["packages/sdk/README.md","src-ui/src/core/pluginSharedRuntime.ts"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Inspected the Plan screenshot and its Brief, goal, checklist, decisions and blockers. The Task Room change only moves the thread component import.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Inspected the local provider screenshot, including Models, Usage and Connection. The extraction leaves the provider detail markup and list layout intact.","inputs":["docs/learn/media/connections-models.png","src-ui/src/components/SplitPaneLayout.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked explicit device choices against the voice context and preference tests. A missing saved provider stays inactive until the person selects a service or the provider returns.","inputs":["docs/user/settings.md"]}
+  ]
+}

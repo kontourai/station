@@ -43,6 +43,26 @@ function renderViewModel(
 }
 
 describe('useSessionManagementViewModel — MED-2/round-3: every resolved agent gets an engine chip', () => {
+  test.each([
+    { content: 'First message', expected: 'First message' },
+    { content: [{ text: 'First part' }], expected: 'First part' },
+    { content: [{ text: { bad: true } }], expected: 'Untitled' },
+    { content: [], expected: 'Untitled' },
+  ])(
+    'normalizes a legacy conversation title with content $content',
+    ({ content, expected }) => {
+      INVENTORY = [{ ...conversation('legacy'), title: [{ content }] }];
+      const { result } = renderViewModel([]);
+      expect(result.current.conversations[0]?.title).toBe(expected);
+    },
+  );
+
+  test('shows a fallback when an inventory row lacks a title', () => {
+    INVENTORY = [{ ...conversation('untitled'), title: null }];
+    const { result } = renderViewModel([]);
+    expect(result.current.conversations[0]?.title).toBe('Untitled');
+  });
+
   test('orders History newest-first, puts invalid timestamps last, and breaks equal timestamps by id', async () => {
     INVENTORY = [
       conversation('older', '2026-08-08T12:00:00.000Z'),

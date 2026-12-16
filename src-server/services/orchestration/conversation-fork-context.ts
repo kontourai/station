@@ -243,6 +243,16 @@ const snapshotSchema = z
   .object({
     protocolVersion: z.literal(1),
     forkEventId: z.string().min(1),
+    checkpoint: z
+      .object({
+        digest: nativeForkDigest,
+        context: z
+          .string()
+          .min(1)
+          .max(13 * 1024),
+      })
+      .strict()
+      .optional(),
     sourceConversationId: z.string().min(1),
     sourceAgent: z.string().min(1),
     targetConversationId: z.string().min(1),
@@ -310,6 +320,9 @@ function contextDigest(
         // Appended only when set, so a snapshot saved before the marker
         // existed keeps the digest it was stored with.
         ...(snapshot.relation ? [snapshot.relation] : []),
+        ...(snapshot.checkpoint
+          ? [snapshot.checkpoint.digest, snapshot.checkpoint.context]
+          : []),
       ]),
     )
     .digest('hex');
@@ -335,8 +348,19 @@ export function createConversationForkContext(
     sourceTitle,
     sourceAgent: input.sourceAgent,
     messages,
-    ...(imported ? { imported } : {}),
+    ...(imported
+      ? {
+          imported: {
+            ...imported,
+            checkpointContext: identity.checkpoint?.context,
+          },
+        }
+      : {}),
   });
+  if (identity.checkpoint && !seed.text.includes(identity.checkpoint.context))
+    throw new ConversationForkContextError(
+      'The reviewed patch exceeds the context budget.',
+    );
   const seedPin = createConversationContextSeedPin({
     text: seed.text,
     sourceCutoffs: [],
@@ -508,6 +532,8 @@ export function forkRequestMatches(
 }
 
 export interface InitialConversationForkContext {
+  /** Station-memory engines already have the messages, but need the one-turn patch separately. */
+  checkpointContext?: string;
   contextId: string;
   contextDigest: string;
   seed: ReturnType<typeof readConversationContextSeedPin>;
@@ -728,6 +754,9 @@ export class ConversationForkContextModule {
       contextId: reference.forkEventId,
       contextDigest: reference.digest,
       seed: readConversationContextSeedPin(snapshot.seedPinJson),
+      ...(snapshot.checkpoint
+        ? { checkpointContext: snapshot.checkpoint.context }
+        : {}),
       fallbackClientTurnId: `fork:${createHash('sha256').update(reference.forkEventId).digest('hex')}`,
     };
   }

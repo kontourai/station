@@ -8,15 +8,15 @@ import {
   useRef,
   useState,
 } from 'react';
-import { conversationStateKey } from '../../connections/station-state';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
-import { migrateSnoozeKey } from '../../utils/activity-snooze-store';
-import { migrateInboxDismissal } from '../../utils/inbox-dismissal-store';
-import { migrateInboxPin } from '../../utils/inbox-pin-store';
+import { migrateSnoozeKeys } from '../../utils/activity-snooze-store';
+import { migrateInboxDismissals } from '../../utils/inbox-dismissal-store';
+import { migrateInboxPins } from '../../utils/inbox-pin-store';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { workItemPromotions } from '../../utils/work-item-promotion';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import {
   chatTaskSessionId,
@@ -75,16 +75,10 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
   const changeSnooze = useChangeWorkSnooze();
   const now = useCoarseNow(options.now, { enabled: open });
   useLayoutEffect(() => {
-    for (const item of items) {
-      if (!item.chatSessionId || !item.conversationId) continue;
-      const oldId = conversationStateKey(
-        workFacts?.get(item.id)?.chatBinding,
-        item.chatSessionId,
-      );
-      migrateSnoozeKey(oldId, item.id, now, namespace);
-      migrateInboxPin(oldId, item.id, namespace);
-      migrateInboxDismissal(oldId, item.id, namespace);
-    }
+    const pairs = workItemPromotions(items, workFacts);
+    migrateSnoozeKeys(pairs, now, namespace);
+    migrateInboxPins(pairs, namespace);
+    migrateInboxDismissals(pairs, namespace);
   }, [items, workFacts, now, namespace]);
   const [query, setQuery] = useState('');
   const scope = useInboxScope(items, now, workFacts);

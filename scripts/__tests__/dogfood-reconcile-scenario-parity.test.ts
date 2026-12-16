@@ -30,17 +30,17 @@ describe('dogfood reconcile scenario parity', () => {
         'utf8',
       ),
     ) as string[];
-    const macosOnly = expected.filter(
+    const installerCases = expected.filter(
       (name) =>
         name.includes('station-dogfood-reconcile.cutover-matrix-') ||
         name.includes('executes the installer rollback transaction for '),
     );
     expect(expected).toHaveLength(156);
-    expect(macosOnly).toHaveLength(40);
-    const expectedForHost =
-      process.platform === 'darwin'
-        ? expected
-        : expected.filter((name) => !macosOnly.includes(name));
+    expect(installerCases).toHaveLength(40);
+    const runsInstaller = ['darwin', 'linux'].includes(process.platform);
+    const expectedForHost = runsInstaller
+      ? expected
+      : expected.filter((name) => !installerCases.includes(name));
     const result = spawnSync(
       process.execPath,
       [
@@ -72,6 +72,6 @@ describe('dogfood reconcile scenario parity', () => {
       .filter((line) => !line.startsWith('[vitest]'))
       .sort();
     expect(actual).toEqual(expectedForHost);
-    expect(actual).toHaveLength(process.platform === 'darwin' ? 156 : 116);
+    expect(actual).toHaveLength(runsInstaller ? 156 : 116);
   });
 });

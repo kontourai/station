@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { readSnoozes, writeSnooze } from '../utils/activity-snooze-store';
 import {
   isInboxPinned,
-  migrateInboxPin,
+  migrateInboxPins,
   pinInboxItem,
   readInboxPins,
   subscribeInboxPins,
@@ -50,7 +50,7 @@ it('keeps a pin and its migration available when storage reads and writes fail',
   });
   pinInboxItem({ id: 'draft' }, 'fallback');
   const original = readInboxPins('fallback').draft;
-  migrateInboxPin('draft', 'chat', 'fallback');
+  migrateInboxPins([['draft', 'chat']], 'fallback');
   expect(readInboxPins('fallback')).toEqual({
     another: expect.anything(),
     chat: original,
@@ -85,6 +85,6 @@ it('clears an active snooze when pinning and preserves the pin timestamp on prom
   pinInboxItem({ id: 'local-draft' }, 'promotion');
   expect(readSnoozes(now, 'promotion')).toEqual({});
   const pin = readInboxPins('promotion')['local-draft'];
-  migrateInboxPin('local-draft', 'chat-id', 'promotion');
+  migrateInboxPins([['local-draft', 'chat-id']], 'promotion');
   expect(readInboxPins('promotion')).toEqual({ 'chat-id': pin });
 });
