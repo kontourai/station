@@ -51,6 +51,11 @@ test.each([390, 1440])(
         execution: { approvalMode: 'ask' },
         maxSteps: 30,
         available: false,
+        unavailableFix: {
+          kind: 'connection-broken',
+          target: 'private-connection',
+        },
+        unavailableReason: 'Credentials missing for a private account',
       };
       const owner = {
         kind: 'human',
@@ -167,6 +172,12 @@ test.each([390, 1440])(
           await page.keyboard.press('Enter');
         }
         await dialog.getByText('Unavailable', { exact: true }).waitFor();
+        expect(
+          await dialog.getByText('Check the engine connection.').count(),
+        ).toBe(1);
+        expect(
+          await dialog.getByText(/private-connection|private account/).count(),
+        ).toBe(0);
         await dialog
           .getByText('Maria Chen · Project admin')
           .waitFor({ timeout: 3000 });
@@ -207,10 +218,8 @@ test.each([390, 1440])(
       await dialog.getByText('Claude Code').waitFor();
       await dialog.getByText('Owners and Admins').waitFor();
       expect(await dialog.getByText(/Maria Chen/).count()).toBe(0);
-      await dialog.getByRole('button', { name: 'Close agent profile' }).click();
-      await dialog.waitFor({ state: 'detached' });
       denied = true;
-      await trigger.click();
+      await dialog.getByRole('button', { name: 'Refresh profile' }).click();
       await dialog.getByText("Couldn't load agent profile").waitFor();
       expect(
         await dialog.getByText(/Claude Code|Private diagnostic/).count(),

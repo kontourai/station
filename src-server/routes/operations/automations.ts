@@ -41,8 +41,6 @@ import {
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
-import { requestMayBeAnAgent } from '../../security/coding-authority.js';
-import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import { automationResponsibilitySchema } from '../../services/automation/automation-config-validation.js';
 import { automationConfigurationFingerprint } from '../../services/automation/automation-intent.js';
 import type {
@@ -66,6 +64,7 @@ import {
 import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { Logger } from '../../utils/logger.js';
+import { mayReviewAutomation } from './automation-operator-proof.js';
 
 const AUTOMATION_DELIVERIES_DEFAULT_LIMIT = 50;
 const AUTOMATION_DELIVERIES_MAX_LIMIT = 200;
@@ -455,17 +454,9 @@ export function createAutomationRoutes(
       if (
         kind === 'answer' &&
         deps.reviewerSession &&
-        !requestMayBeAnAgent(c.req.raw)
-      ) {
-        const caller = getRuntimeAuthenticatedRequestPrincipal(c.req.raw);
-        if (
-          caller?.kind === 'credential' &&
-          (caller.authority === 'operator-credential' ||
-            (caller.authority === 'device-credential' &&
-              caller.deviceKind === 'device'))
-        )
-          reviewer = await deps.reviewerSession(c.req.raw);
-      }
+        mayReviewAutomation(c.req.raw)
+      )
+        reviewer = await deps.reviewerSession(c.req.raw);
       if (kind !== 'read') {
         if (!deps.operator)
           throw new RouteRefusal(404, 'Automations not found');

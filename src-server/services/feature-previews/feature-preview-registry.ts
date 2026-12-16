@@ -74,6 +74,7 @@ function stateProblems(value: unknown): string[] {
 export class FeaturePreviewRegistry {
   readonly chatWorkspace: FeaturePreviewSelector;
   readonly pullRequestWorkspace: FeaturePreviewSelector;
+  readonly taskInboxActions: FeaturePreviewSelector;
   readonly stationFleet: FeaturePreviewSelector;
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
   private readonly generations = new Map<string, number>();
@@ -134,7 +135,7 @@ export class FeaturePreviewRegistry {
       description:
         'Talk in a chat, listen to replies and manage speech services. Speech services may send audio or text off this device.',
     });
-    this.rememberConsumer({
+    this.taskInboxActions = this.bind({
       id: 'task-inbox-actions',
       label: 'Task Inbox actions',
       description:

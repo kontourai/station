@@ -134,8 +134,11 @@ For setup questions, contact a Project Owner or Admin. **Setup help** names
 active human contacts only when the [Project access read](../../src-server/routes/projects/project-membership-routes.ts)
 allows member administration. A refused read leaves only the role names.
 Neither this role nor starting a run establishes individual maintainership.
-The catalog reports no runner activity or funding. Missing availability
-stays unknown, even after a reply. You can also inspect these profiles while
+For an unavailable Agent, the [profile](../../src-ui/src/components/room/RoomAgentProfileDetails.tsx)
+can suggest which setting to check without exposing connection details.
+Choose **Refresh profile** to recheck catalog access and availability.
+The catalog reports no runner activity or funding. Missing availability stays
+unknown, even after a reply. You can also inspect these profiles while
 [choosing a team](starter-work.md#invite-a-team).
 
 The Station operator installs and connects sources. Project Admins and Owners

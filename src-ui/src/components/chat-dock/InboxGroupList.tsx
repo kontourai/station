@@ -20,7 +20,10 @@ import { ErrorState } from '../state';
 import { InboxRow, InboxTaskRow } from './ChatDockInboxRows';
 import type { MobileActivityGroup } from './mobile-activity-groups';
 import { inboxResolutionId } from './mobile-inbox-selection';
-import { TaskInboxAttention } from './TaskInboxAttention';
+import {
+  TaskInboxAttention,
+  TaskQuestionsUnavailable,
+} from './TaskInboxAttention';
 import { useConversationWorkState } from './useConversationWorkState';
 
 type InboxRowProps = ComponentProps<typeof InboxRow>;
@@ -505,6 +508,11 @@ export function InboxGroupList({
     : undefined;
   return (
     <>
+      {resolutionState.taskInboxScope &&
+        workFacts &&
+        Array.from(workFacts.values()).some(
+          (facts) => facts.taskQuestionsUnavailable,
+        ) && <TaskQuestionsUnavailable />}
       {resolutionState.query.isError && (
         <ErrorState
           variant="compact"
