@@ -1,8 +1,10 @@
 import {
   type ClientRequestOptions,
+  envelopeErrorCode,
   getClientRawEgressPolicy,
   mutateJson,
   readEnvelopeOrThrow,
+  readJsonBody,
 } from './http';
 import { createIntegration } from './integrations';
 
@@ -68,13 +70,10 @@ export function createConnectedAppResource({
         { endpoint, uri, action },
       );
       if (response.status === 404) {
-        const error = await response.json().catch(() => null);
+        const error = await readJsonBody(response);
         return {
           state:
-            error &&
-            typeof error === 'object' &&
-            'code' in error &&
-            error.code === 'feature_preview_disabled'
+            envelopeErrorCode(error) === 'feature_preview_disabled'
               ? 'preview-off'
               : 'unsupported',
         };

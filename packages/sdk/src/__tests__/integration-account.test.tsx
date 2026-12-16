@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { _setApiBase } from '../api';
 import { createConnectedAppResource } from '../client/connected-app-resource';
 import {
+  StationRequestTimeoutError,
   setClientCredentialResolver,
   setClientRawEgressPolicyResolver,
 } from '../client/http';
@@ -143,22 +144,62 @@ test('a retained account action cannot dispatch under a different authority at t
   client.clear();
 });
 
-test('a connected pane creates a personal source once, and discards a resource if the Station changes during delivery', async () => {
+function connectedReport(isCurrent = () => true) {
   const apiBase = 'https://home.example';
-  let active = true;
   setClientRawEgressPolicyResolver(() => ({
     apiBase,
     connectionId: 'home',
     activationEpoch: '1',
     kind: 'direct',
-    isCurrent: () => active,
+    isCurrent,
   }));
-  const source = createConnectedAppResource({
+  return createConnectedAppResource({
     id: 'reports',
     displayName: 'Reports',
     endpoint: 'https://example.org/mcp',
     uri: 'https://example.org/report',
   });
+}
+
+test('a connected pane distinguishes a disabled preview, an older host and a stalled 404 body', async () => {
+  const source = connectedReport();
+  const deadline = new AbortController();
+  const timeout = vi
+    .spyOn(AbortSignal, 'timeout')
+    .mockReturnValue(deadline.signal);
+  const partial = new Response(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('{"code":'));
+      },
+    }),
+    { status: 404 },
+  );
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce(
+        Response.json({ code: 'feature_preview_disabled' }, { status: 404 }),
+      )
+      .mockResolvedValueOnce(new Response('Not found', { status: 404 }))
+      .mockResolvedValueOnce(partial),
+  );
+  try {
+    await expect(source.status()).resolves.toEqual({ state: 'preview-off' });
+    await expect(source.status()).resolves.toEqual({ state: 'unsupported' });
+    const pending = source.read();
+    await waitFor(() => expect(partial.bodyUsed).toBe(true));
+    deadline.abort(new DOMException('Timed out', 'TimeoutError'));
+    await expect(pending).rejects.toBeInstanceOf(StationRequestTimeoutError);
+  } finally {
+    timeout.mockRestore();
+  }
+});
+
+test('a connected pane creates a personal source once, and discards a resource if the Station changes during delivery', async () => {
+  let active = true;
+  const source = connectedReport(() => active);
   let state = 'unconfigured';
   const bodies: unknown[] = [];
   const fetch = vi.fn(async (url: string, init: RequestInit) => {
