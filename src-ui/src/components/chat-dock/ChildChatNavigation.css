@@ -47,7 +47,8 @@
   flex-direction: column;
 }
 
-/* History needs the dock’s flex layout before the first transcript loads. */
+/* The dock also mounts these wrappers around New chat and History,
+   before the transcript and its styles load. */
 .chat-dock__reader,
 .child-chat-parent-reader {
   display: contents;

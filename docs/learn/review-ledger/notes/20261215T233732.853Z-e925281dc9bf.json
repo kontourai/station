@@ -1,0 +1,9 @@
+{
+  "revision": "7dbb3eea09162f1218c80bcaae3a3ddeac532d53",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Checked the new screen help entry beside local speech and Browser in the rendered documentation map. It points to the operator guide and makes no claim of Pages publication.","inputs":["docs/README.md"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Verified the preview, review and sharing limits, speech controls, model boundary and chat attachment flow against the implementation and the browser journeys. The optional adapter has separate permissions.","inputs":["docs/guides/visual-assistance.md","config/feature-previews/visual-assistance.json","examples/freefall/README.md","examples/freefall/bridge.py","src-server/routes/agents/invoke-global.ts","src-server/routes/agents/invoke.ts","src-server/routes/schemas/schema-definitions/runtime.ts","src-server/runtime/frameworks/voltagent-adapter.ts","src-ui/src/components/chat-dock/ComposerActionsMenu.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/visual-assistance/ScreenReview.tsx","src-ui/src/components/visual-assistance/VisualAssistance.tsx","src-ui/src/components/visual-assistance/draft-target.ts","src-ui/src/components/visual-assistance/frames.ts","src-ui/src/components/visual-assistance/useNarration.ts","src-ui/src/components/visual-assistance/useVisualCapture.ts","src-ui/src/components/visual-assistance/visual-request.ts","src-ui/src/lib/conversation-file-intake.ts","src-ui/src/live-surface/LiveSurfaceCanvas.tsx","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

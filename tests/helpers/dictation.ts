@@ -16,13 +16,17 @@ export async function installSpeechInput(
 
         start() {
           document.documentElement.dataset.micStarted = 'yes';
+          window.addEventListener('finish-speech', this.finish);
           this.onstart?.();
           this.onspeechstart?.();
         }
+        finish = () => this.stop();
         abort() {
+          window.removeEventListener('finish-speech', this.finish);
           this.onend?.();
         }
         stop() {
+          window.removeEventListener('finish-speech', this.finish);
           this.onresult?.({
             results:
               finished && retryTranscript

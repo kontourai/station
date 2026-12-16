@@ -44,11 +44,13 @@ export function RemovableStartChip({
   label,
   removeLabel,
   onRemove,
+  disabled,
   className,
 }: {
   label: string;
   removeLabel: string;
   onRemove: () => void;
+  disabled?: boolean;
   className?: string;
 }) {
   return (
@@ -60,6 +62,7 @@ export function RemovableStartChip({
         type="button"
         className="start-composer__chip-remove"
         aria-label={removeLabel}
+        disabled={disabled}
         onClick={onRemove}
       >
         <CloseGlyph />
@@ -330,6 +333,7 @@ export function StartComposer({
   stationControl,
   workspace,
   overflowActions,
+  memory,
   skill,
   contextItems,
   onToggleContextItem,
@@ -392,6 +396,10 @@ export function StartComposer({
   projectFixed?: boolean;
   stationControl?: ReactNode;
   overflowActions?: readonly OverflowAction[];
+  memory?: {
+    mode: import('@kontourai/station-contracts/knowledge-memory').InitialChatMemoryMode;
+    onRemove: () => void;
+  };
   /** A chosen visual skill, removable. */
   skill?: { title: string; onRemove: () => void };
   /** Context handed to this draft, each removable before Start. */
@@ -905,6 +913,17 @@ export function StartComposer({
               >
                 {startBlockedReason}
               </span>
+            )}
+            {/* A memory choice must stay readable when the model label shrinks. */}
+            {memory && (
+              <RemovableStartChip
+                label={
+                  memory.mode === 'temporary' ? 'Temporary' : 'Don’t remember'
+                }
+                removeLabel="Reset private memory to Normal"
+                onRemove={memory.onRemove}
+                disabled={pending}
+              />
             )}
             {startAction}
             <Button

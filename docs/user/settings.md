@@ -424,7 +424,7 @@ removed, or kept for a stated reason
 | `appearance-studio` | Appearance studio | Adds visual background and styling controls, saved themes, portable theme files and inline chat proposal previews. | Off by default. Themes and images are stored per person on this Station. Disabling hides the new actions and retains the accepted appearance; approvals pause custom styling. |
 | `attention-snooze` | Attention snooze | Lets the attention API temporarily hide any inbox item until a chosen time, up to 30 days. A newer source version resurfaces immediately. | Local per-user state only; no provider cost or background jobs. Off by default; disabling keeps saved snoozes but omits their effect while off. |
 | `scoped-recall` | Scoped recall | Limit agent Knowledge tools to the current Project or personal stores. Search local records without embeddings. | A Project Session needs a recorded Project ID. Older Sessions may need a new chat. [Markdown folders](https://github.com/kontourai/station/blob/main/docs/guides/knowledge.md#search-a-live-folder-or-obsidian-vault) let you search personal or shared Project notes in place. Turning off the preview hides the folders and keeps the connections. |
-| `private-memory` | Private memory | Private memory you can check and search. New chats start with what you confirmed. No erasure yet. | Memory can contain personal information. Off by default. The brief reaches Station-engine chats and verified owner sessions in local Claude Code, Codex and ACP engines. Create memory through the API. Disabling hides access and retains the store. Hosted Stations do not offer it. |
+| `private-memory` | Private memory | Private memory you can check and search. New chats start with what you confirmed. No erasure yet. | Memory can contain personal information. Off by default. The brief reaches Station-engine chats and verified owner sessions in local Claude Code, Codex and ACP engines. Add or correct memories in **Your knowledge**. Choose **Private memory** in **More start options** or in an existing chat’s **More** menu. All modes keep the transcript. Disabling hides access and retains the store. Hosted Stations do not offer it. |
 | `remote-task-engines` | Remote task engines | Lets you send coding tasks to cloud agents (Devin, GitHub Copilot cloud agent, Cursor Cloud Agents) that run on the vendor's machines, and catches up on their messages and pull requests. | Prompts and repository code leave this computer, and Station's sandbox and approval settings do not apply there. Each task spends your vendor account's credits. Every connection needs its own acknowledgement and token. A managed policy turns a vendor off unless `limits.engines.remoteTasks` names it. Once a connection is ready, a Remote task engine Agent appears; its model picker lists your ready connections, and a chat sends only what you type there (never an agent's, a schedule's or an automation's message). Station polls a task while a chat message is waiting for its reply, or while you have it open through the API, and stops when it rests. Stop in a Devin chat stops following without ending the Devin session. Turning the preview off stops sending and polling; removing a connection or its token still works. |
 | `opencode-native-engine` | OpenCode native engine | New chats on an OpenCode connection run on Station's `opencode` engine. It runs OpenCode 2 through its own local server (`opencode serve`) when Station verified that version's API, and over ACP otherwise (OpenCode 1, another 2.x version, or a chat with an effort setting). An Agent's tool policy applies on both. | Existing chats keep their engine; turning it off runs `opencode` chats over ACP. A local `opencode serve` runs per connection and folder, and a chat with Station tool servers gets its own; one unused for 5 minutes stops. The managed-policy `acp` entry still governs and pins OpenCode. |
 | `installation-analytics` | Installation analytics | Offers a separate opt-in under Privacy & sharing → Advanced on supported official builds. | A random code links daily turn outcomes for up to 90 days. Turning the preview on alone sends nothing. |
@@ -442,6 +442,7 @@ removed, or kept for a stated reason
 | `plugin-agent-engine-choice` | Plugin Agent engine choice | Installing a plugin puts each of its Agents that names no engine on the engine your Station's Agent uses. The install preview lets you pick another engine first. | Off by default. The choice is kept like an engine picked under Agents, so plugin updates keep it. With no engine set up, the Agent stays on Station's engine. Applies to installs from a source and from Discover. Update gives this engine only to Agents the new version adds. |
 | `plugin-recovery-inventory` | Plugin recovery inventory | Enables the operator's retained plugin backup listing and manual recovery guidance. | The listing reveals local backup paths to the operator; it does not restore backups. |
 | `plugin-operational-contributions` | Plugin operational contributions | Enables operator discovery of consented Automation triggers and Standing Agent templates. Custom Chat-App delivery requires an embedding host that supplies `chatChannelAdapters`. | Catalog reads inspect installed package bytes. Custom delivery sends messages to a bound external channel. Operator UI and routes for channel binding, identity linking, and kill switches are pending. Turning the preview off stops new sends. |
+| `visual-assistance` | Visual assistance | [Ask about a screen](https://github.com/kontourai/station/blob/main/docs/guides/visual-assistance.md), get a pointer or prepare a chat draft. | Off by default. Ask and Guide send the pictures and question to the Station model and may use credits. Draft adds attachments for review before Send. |
 | `browser-artifacts` | Browser artifacts | Enables Browser annotation, chat attachment, recording and network diagnostics. | Images and clips can contain page content; recording uses FFmpeg and temporary storage; network query values are redacted. |
 | `walkthroughs` | Walkthroughs | Imports narrated recordings and enables Task-bound Browser and Device clips. | One-time consented media/speech tool download; CPU use; recordings may contain private information. |
 | `device-access-chat-approval` | Device access requests in chat | Lets an agent ask the Station operator in chat to allow agent control of simulators and emulators. | Approval enables agent device control and installs the pinned agent-device version from npm. Requests expire after ten minutes. |
@@ -537,7 +538,10 @@ chats. To set up a routine there, enroll the chat as a Standing Agent on the
 peer itself.
 
 **Reach from** offers Discord channels already configured for the local
-home conversation. As the operator, choose **Bind** to enable messages from
+home conversation. Everyone in the channel can see replies, including
+details from earlier messages and agent notes. While bound, the home chat
+and routines skip private memory and personal Knowledge sources.
+As the operator, choose **Bind** to enable messages from
 your linked Discord identity, or **Unbind** to stop them and any pending
 replies. Station checks the channel and linked identity on each delivery.
 Turning off the preview pauses delivery and keeps the binding. Phone push
@@ -562,6 +566,14 @@ Choose its plan, Brief, output or answer, select text and comment. Expand a
 thread for its history; use **Send** or **Send + Resolve** to ask the live lead
 agent to act, or **Copy for agent** to copy the discussion. Outdated means the
 quoted text can no longer be relocated; a changed revision alone is separate.
+
+With **Shared Task agents** also enabled, open a shared Task in a
+participating browser and choose **Ask agent**. Select a published answer
+and expand **Answer details** to check the requester, model and revision.
+A Project admin can choose **Accept this answer** on the latest version.
+One answer can be accepted per conversation. Contributors can return through
+**Open accepted answer** while they have access. Acceptance leaves the Task
+open and spends no model credits.
 
 Choose **Capture** beside **Screens**, then select a Browser or Device session
 from the Task's Project and capture it. Commit workspace changes first. Place a

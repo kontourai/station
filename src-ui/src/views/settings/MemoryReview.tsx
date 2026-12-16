@@ -13,11 +13,14 @@ import {
   useFeaturePreviewsQuery,
 } from '@kontourai/station-sdk';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { useMemo, useState } from 'react';
+import { Input } from '@kontourai/ui/react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { MemoryDraft } from './MemoryDraft';
 import './MemoryReview.css';
 import { StatusChip } from '../../components/StatusChip';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
@@ -44,7 +47,7 @@ function ClaimLine({ claim }: { claim: MemoryClaimView }) {
   return (
     <p className="memory-review__claim">
       <span className="memory-review__subject">
-        About {claim.subject} · {claim.property}
+        {claim.subject} · {claim.property}
       </span>
       <span>{claim.value}</span>
     </p>
@@ -56,14 +59,56 @@ function Evidence({ label, claim }: { label: string; claim: MemoryClaimView }) {
     <figure className="memory-review__evidence">
       <figcaption>{label}</figcaption>
       <ClaimLine claim={claim} />
-      <blockquote>“{claim.source.excerpt}”</blockquote>
+      {claim.source.excerpt !== claim.value && (
+        <blockquote>“{claim.source.excerpt}”</blockquote>
+      )}
       <small>
-        Said{' '}
         <time dateTime={claim.source.observedAt}>
           {new Date(claim.source.observedAt).toLocaleDateString()}
         </time>
       </small>
     </figure>
+  );
+}
+
+function isReviewed({ label }: Pick<MemoryRecallEntry['review'], 'label'>) {
+  return label === 'confirmed' || label === 'corrected';
+}
+
+function ClaimHistory({ entry }: { entry: MemoryRecallEntry }) {
+  const linked = new Set(
+    [...entry.replaces, ...entry.replacedBy].map((other) => other.claimId),
+  );
+  const conflicts = entry.conflictsWith.filter(
+    (other) => !linked.has(other.claimId),
+  );
+  if (!linked.size && !conflicts.length) return null;
+  return (
+    <dl className="memory-review__history">
+      {entry.replaces.map((other) => (
+        <div key={other.claimId}>
+          <dt>{isReviewed(entry.review) ? 'Replaces' : 'Would replace'}</dt>
+          <dd>{other.text}</dd>
+        </div>
+      ))}
+      {entry.replacedBy.map((other) => (
+        <div key={other.claimId}>
+          <dt>{isReviewed(other) ? 'Replaced by' : 'Proposed change'}</dt>
+          <dd>{other.text}</dd>
+        </div>
+      ))}
+      {conflicts.length > 0 && (
+        <div>
+          <dt>Disagrees with</dt>
+          {conflicts.map((other) => (
+            <dd key={other.claimId}>
+              {other.text}
+              {isReviewed(other) && ' (confirmed)'}
+            </dd>
+          ))}
+        </div>
+      )}
+    </dl>
   );
 }
 
@@ -83,11 +128,32 @@ function QueueCard({
   const [correcting, setCorrecting] = useState(false);
   const [value, setValue] = useState('');
   const decided = item.status === 'decided';
+  const warn = item.reasons.some(
+    (reason) =>
+      reason.rule === 'visibility-widening' ||
+      reason.rule === 'contradicted-by-verification',
+  );
   return (
     <li className="memory-review__card" aria-label={item.question}>
       <div className="memory-review__card-head">
-        <h4>{item.question}</h4>
-        {decided && item.decision ? (
+        <div className="memory-review__heading">
+          <h4>{item.question}</h4>
+          {!open && !decided && (
+            <span className="memory-review__subject">
+              {item.proposed.property} · {item.proposed.value}
+            </span>
+          )}
+        </div>
+        {!open && !decided ? (
+          <Button
+            onClick={() => {
+              setOpen(true);
+              onOpen();
+            }}
+          >
+            Review
+          </Button>
+        ) : decided && item.decision ? (
           <StatusChip
             tone={item.decision.outcome === 'reject' ? 'neutral' : 'positive'}
           >
@@ -99,20 +165,15 @@ function QueueCard({
           <StatusChip tone="caution">Needs a decision</StatusChip>
         )}
       </div>
-      <ul className="memory-review__reasons">
-        {item.reasons.map((reason) => (
-          <li key={reason.rule}>{reason.plain}</li>
-        ))}
-      </ul>
-      {!open && !decided && (
-        <Button
-          onClick={() => {
-            setOpen(true);
-            onOpen();
-          }}
-        >
-          Review
-        </Button>
+      {(open || decided) && (
+        <details open={warn}>
+          <summary>Why review?</summary>
+          <ul className="memory-review__reasons">
+            {item.reasons.map((reason) => (
+              <li key={reason.rule}>{reason.plain}</li>
+            ))}
+          </ul>
+        </details>
       )}
       {(open || decided) && (
         <div className="memory-review__compare">
@@ -128,13 +189,17 @@ function QueueCard({
           label="Decide"
           overflowLabel="More ways to decide"
           primary={
-            <Button disabled={busy} onClick={() => onDecide('accept')}>
-              Remember the new one
+            <Button
+              variant="primary"
+              disabled={busy}
+              onClick={() => onDecide('accept')}
+            >
+              {item.current ? 'Use new' : 'Remember'}
             </Button>
           }
           secondary={
             <Button disabled={busy} onClick={() => onDecide('reject')}>
-              {item.current ? 'Keep the old one' : 'Don’t remember this'}
+              {item.current ? 'Keep current' : 'Don’t save'}
             </Button>
           }
           overflow={[
@@ -185,33 +250,88 @@ export function MemoryReview() {
   const enabled = Boolean(
     previews.data?.some((item) => item.id === 'private-memory' && item.enabled),
   );
+  if (!enabled || !scope?.isCurrent()) return null;
+  return (
+    <MemoryReviewAccess
+      key={JSON.stringify([scope.apiBase, scope.authorityKey])}
+      scope={scope}
+    />
+  );
+}
+
+type ReviewScope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
+
+function refusedAccess(error: unknown): error is PrivateMemoryRequestError {
+  return (
+    error instanceof PrivateMemoryRequestError &&
+    [401, 403, 404].includes(error.status)
+  );
+}
+
+function MemoryReviewAccess({ scope }: { scope: ReviewScope }) {
+  const cache = useQueryClient();
+  const [blocked, setBlocked] = useState(false);
+  // Evict even inactive searches after the editor unmounts, before Retry paints.
+  useLayoutEffect(() => {
+    if (!blocked) return;
+    for (const resource of ['queue', 'recall'])
+      cache.removeQueries({
+        queryKey: ['memory', resource, scope.apiBase, scope.authorityKey],
+      });
+  }, [blocked, cache, scope.apiBase, scope.authorityKey]);
+  if (blocked)
+    return (
+      <ErrorState
+        variant="compact"
+        title="Private memory is unavailable"
+        action={<Button onClick={() => setBlocked(false)}>Retry</Button>}
+      />
+    );
+  return (
+    <MemoryReviewPanel
+      scope={scope}
+      onFailure={(error) => {
+        if (refusedAccess(error)) setBlocked(true);
+      }}
+    />
+  );
+}
+
+function MemoryReviewPanel({
+  scope,
+  onFailure,
+}: {
+  scope: ReviewScope;
+  onFailure: (error: unknown) => void;
+}) {
+  const [draft, setDraft] = useState<MemoryRecallEntry | null | undefined>(
+    undefined,
+  );
   const client = useMemo(
     () =>
-      scope
-        ? createPrivateMemoryClient({
-            apiBase: scope.apiBase,
-            requestScope: scope,
-          })
-        : null,
+      createPrivateMemoryClient({
+        apiBase: scope.apiBase,
+        requestScope: scope,
+      }),
     [scope],
   );
-  const scopeKey = [scope?.apiBase ?? null, scope?.authorityKey ?? null];
-  const active = Boolean(enabled && scope && client);
+  const scopeKey = [scope.apiBase, scope.authorityKey];
   const support = useApiQuery(
     ['memory', 'support', ...scopeKey],
-    () => privateMemoryHostSupport(scope?.apiBase ?? ''),
-    { enabled: active, retry: false },
+    () => privateMemoryHostSupport(scope.apiBase),
+    { retry: false },
   );
-  const supported = active && support.data !== 'unsupported';
+  const supported = support.data !== 'unsupported';
   const queue = useApiQuery(
     ['memory', 'queue', ...scopeKey],
     (signal) => {
-      if (!client || !scope?.isCurrent()) throw new Error('unavailable');
+      if (!scope.isCurrent()) throw new Error('unavailable');
       return client.queue(signal);
     },
     {
       enabled: supported && support.isSuccess,
       retry: false,
+      gcTime: 0,
       staleTime: 0,
       cancelWhenInactive: true,
     },
@@ -221,13 +341,14 @@ export function MemoryReview() {
   const recall = useApiQuery(
     ['memory', 'recall', ...scopeKey, submitted],
     (signal) => {
-      if (!client || !scope?.isCurrent() || submitted === null)
+      if (!scope.isCurrent() || submitted === null)
         throw new Error('unavailable');
       return client.recall(submitted, 25, signal);
     },
     {
       enabled: supported && support.isSuccess && submitted !== null,
       retry: false,
+      gcTime: 0,
       staleTime: 0,
       cancelWhenInactive: true,
     },
@@ -239,7 +360,7 @@ export function MemoryReview() {
       outcome: MemoryDecisionOutcome;
       correctedValue?: string;
     }) => {
-      if (!client || !scope?.isCurrent()) throw new Error('unavailable');
+      if (!scope.isCurrent()) throw new Error('unavailable');
       return client.decide(variables.itemId, {
         outcome: variables.outcome,
         ...(variables.correctedValue
@@ -249,6 +370,8 @@ export function MemoryReview() {
       });
     },
     {
+      evictSettledVariables: true,
+      onError: onFailure,
       onSuccess: (result) => {
         // "Not sure" already shows its own badge, so it needs no message.
         const message = result.promoted
@@ -261,17 +384,45 @@ export function MemoryReview() {
       invalidateKeys: [['memory']],
     },
   );
-  if (!scope || !enabled || !scope.isCurrent()) return null;
-  const refused =
-    queue.error instanceof PrivateMemoryRequestError &&
-    queue.error.failure === 'not-available';
+
+  // The first queue read returns 404 until the operator creates a memory.
+  // A later 404 can mean access was revoked while viewing the same root.
+  const missing =
+    refusedAccess(queue.error) && queue.error.status === 404 && !queue.data;
+  const refusal =
+    !missing && refusedAccess(queue.error)
+      ? queue.error
+      : refusedAccess(recall.error)
+        ? recall.error
+        : null;
+  useEffect(() => {
+    if (refusal) onFailure(refusal);
+  }, [refusal, onFailure]);
+  if (refusal) return null;
   const pending = queue.data?.items.filter((item) => item.status === 'pending');
   const decidedItems = queue.data?.items.filter(
     (item) => item.status === 'decided',
   );
   return (
     <section aria-label="Review memory" className="memory-review">
-      <h3>Your saved memories</h3>
+      <div className="memory-review__card-head">
+        <h3>Your saved memories</h3>
+        {supported && support.isSuccess && (
+          <Button onClick={() => setDraft(null)}>Add memory</Button>
+        )}
+      </div>
+      {draft !== undefined && (
+        <MemoryDraft
+          client={client}
+          entry={draft}
+          onFailure={onFailure}
+          onClose={() => setDraft(undefined)}
+          onProposed={() => {
+            setDraft(undefined);
+            setLastNote('Ready for review.');
+          }}
+        />
+      )}
       {support.data === 'unsupported' && (
         <Empty
           label="This Station can’t review memory yet"
@@ -280,20 +431,14 @@ export function MemoryReview() {
       )}
       {supported && (
         <>
-          <h4>Check these</h4>
           {lastNote && (
             <p className="memory-review__note" role="status">
               {lastNote}
             </p>
           )}
           {queue.isFetching && !queue.data && <SkeletonList count={2} />}
-          {refused && (
-            <Empty
-              label="Nothing saved yet"
-              description="Memory your agents save shows up here."
-            />
-          )}
-          {queue.isError && !refused && (
+          {missing && <Empty label="Nothing saved yet" />}
+          {queue.isError && !missing && (
             <ErrorState
               title="Couldn't load the queue"
               action={
@@ -312,7 +457,8 @@ export function MemoryReview() {
                   item={item}
                   busy={decide.isPending}
                   onOpen={() => {
-                    void client?.open(item.itemId).catch(() => undefined);
+                    setLastNote(null);
+                    void client.open(item.itemId).catch(onFailure);
                   }}
                   onDecide={(outcome, correctedValue) =>
                     decide.mutate({
@@ -332,7 +478,7 @@ export function MemoryReview() {
               action={<Button onClick={() => decide.reset()}>Dismiss</Button>}
             />
           )}
-          {queue.data && (
+          {queue.data && queue.data.recallableWithoutReview > 0 && (
             <p className="memory-review__count">
               {queue.data.recallableWithoutReview === 1
                 ? '1 more memory didn’t need checking. Confirm it in search to add it to new chats.'
@@ -356,25 +502,26 @@ export function MemoryReview() {
             </details>
           )}
 
-          <h4>Search your memory</h4>
-          <form
-            className="memory-review__search"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setSubmitted(search.trim());
-            }}
-          >
-            <label>
-              What do you want to find?
-              <input
-                className="editor-input"
+          {queue.data && (
+            <form
+              className="filter-toolbar"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (submitted === search.trim()) void recall.refetch();
+                else setSubmitted(search.trim());
+              }}
+            >
+              <Input
+                type="search"
+                aria-label="Search your memory"
+                placeholder="Search your memory"
                 value={search}
                 maxLength={200}
                 onChange={(event) => setSearch(event.target.value)}
               />
-            </label>
-            <Button type="submit">Search</Button>
-          </form>
+              <Button type="submit">Search</Button>
+            </form>
+          )}
           {recall.isFetching && <SkeletonList count={2} />}
           {recall.isError && (
             <ErrorState
@@ -393,49 +540,27 @@ export function MemoryReview() {
                 <li key={entry.claimId} className="memory-review__card">
                   <div className="memory-review__card-head">
                     <ClaimLine claim={entry} />
-                    <StatusChip tone={LABEL[entry.review.label].tone}>
-                      {LABEL[entry.review.label].text}
-                    </StatusChip>
+                    <div className="memory-review__card-actions">
+                      {entry.replacedBy.some(isReviewed) ? (
+                        <StatusChip tone="neutral">Replaced</StatusChip>
+                      ) : (
+                        <StatusChip tone={LABEL[entry.review.label].tone}>
+                          {LABEL[entry.review.label].text}
+                        </StatusChip>
+                      )}
+                      {entry.canCorrect && (
+                        <Button onClick={() => setDraft(entry)}>Correct</Button>
+                      )}
+                    </div>
                   </div>
-                  <blockquote>“{entry.source.excerpt}”</blockquote>
-                  <dl className="memory-review__history">
-                    {entry.replaces.length > 0 && (
-                      <>
-                        <dt>Replaces</dt>
-                        {entry.replaces.map((other) => (
-                          <dd key={other.claimId}>{other.text}</dd>
-                        ))}
-                      </>
-                    )}
-                    {entry.replacedBy.length > 0 && (
-                      <>
-                        <dt>Replaced by</dt>
-                        {entry.replacedBy.map((other) => (
-                          <dd key={other.claimId}>{other.text}</dd>
-                        ))}
-                      </>
-                    )}
-                    {entry.conflictsWith.length > 0 && (
-                      <>
-                        <dt>Disagrees with</dt>
-                        {entry.conflictsWith.map((other) => (
-                          <dd key={other.claimId}>
-                            {other.text}
-                            {(other.label === 'confirmed' ||
-                              other.label === 'corrected') &&
-                              ' (you confirmed this one)'}
-                          </dd>
-                        ))}
-                      </>
-                    )}
-                  </dl>
+                  {entry.source.excerpt !== entry.value && (
+                    <blockquote>“{entry.source.excerpt}”</blockquote>
+                  )}
+                  <ClaimHistory entry={entry} />
                   {entry.review.label === 'unreviewed' &&
                     entry.review.routing === 'uncontested' &&
-                    !entry.conflictsWith.some(
-                      (other) =>
-                        other.label === 'confirmed' ||
-                        other.label === 'corrected',
-                    ) && (
+                    !entry.replacedBy.some(isReviewed) &&
+                    !entry.conflictsWith.some(isReviewed) && (
                       <Button
                         disabled={decide.isPending}
                         onClick={() =>

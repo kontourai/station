@@ -25,6 +25,7 @@ interface Host
   task(id: string): { projectId: string; createdAt: string } | null;
   nudge(id: string): void;
   personalHost(): boolean;
+  reviewEnabled(): boolean;
 }
 
 export function createSharedTaskHost(ports: Host) {
@@ -48,9 +49,16 @@ export function createSharedTaskHost(ports: Host) {
   // Reconciliation uses a fresh check of the *original* actor and compute.
   function scope() {
     const epoch = generation();
+    const reviewEpoch = previews.generation('task-review');
     const active = () => generation() === epoch && enabled();
     const sources: Omit<Owners, 'bridge'> = {
       ...ports,
+      decisions: {
+        store: events.taskReviewStore(),
+        current: () =>
+          previews.generation('task-review') === reviewEpoch &&
+          ports.reviewEnabled(),
+      },
       localModels: installedSharedOllamaModels,
       enabled: active,
       generations,

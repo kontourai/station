@@ -1180,6 +1180,13 @@ function DeviceStage({
   const canvas = (
     <LiveSurfaceCanvas
       apiBase={requestScope.apiBase}
+      visualAssistance={
+        previews.data?.some(
+          (preview) => preview.id === 'visual-assistance' && preview.enabled,
+        )
+          ? { projectSlug }
+          : undefined
+      }
       agentActionsEnabled={
         previews.data?.some(
           (preview) => preview.id === 'browser-experience' && preview.enabled,
@@ -1760,12 +1767,16 @@ function DeviceToolbar({
   return (
     <>
       <div className="device-pane__toolbar">
-        <p className="device-pane__identity">
+        <p
+          className="device-pane__identity"
+          title={`${session.name} · ${hostLabel} · ${osLabel(session)}`}
+        >
           <span className="device-pane__identity-name">{session.name}</span>
           <span className="device-pane__identity-meta">
             {hostLabel} · {osLabel(session)}
           </span>
         </p>
+        {api.control}
         <div
           aria-label={`${session.name} controls`}
           className="device-pane__actions"
@@ -1783,7 +1794,7 @@ function DeviceToolbar({
             : iconButton('Rotate', <RotateGlyph />, rotate, !inputReady)}
           <PaneOverflowMenu
             label="Capture device"
-            triggerLabel="Capture"
+            triggerLabel={api.control ? undefined : 'Capture'}
             items={captureItems}
             triggerProps={{ tabIndex: tabStopTaken ? -1 : 0 }}
           >

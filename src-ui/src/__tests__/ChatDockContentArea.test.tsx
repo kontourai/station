@@ -57,7 +57,7 @@ describe('ChatDockContentArea', () => {
     expect(bodyLoaded).not.toHaveBeenCalled();
     idle.unmount();
     renderContentArea(vi.fn(), vi.fn(), false, session);
-    expect(screen.getByRole('status', { name: 'Loading chat' })).toBeTruthy();
+    expect(screen.getByRole('status', { name: 'Opening chat' })).toBeTruthy();
     expect(await screen.findByText('Chat body for Saved chat')).toBeTruthy();
     expect(bodyLoaded).toHaveBeenCalledOnce();
   });

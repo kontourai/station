@@ -19,10 +19,21 @@ import type { ComposerActionsMenuProps } from './ComposerActionsMenu';
 // Stable module-scope loader: LazyBoundary rebuilds its lazy component when
 // the load identity changes, so an inline loader re-suspends on every parent
 // render (station#2605).
-const loadChatDockBody = () =>
+const loadChatBody = () =>
   import('./ChatDockBody').then(({ ChatDockBody }) => ({
     default: ChatDockBody,
   }));
+
+function ActiveChat(props: ComponentProps<typeof ChatDockBody>) {
+  return (
+    <LazyBoundary
+      shareAcrossMounts
+      load={loadChatBody}
+      componentProps={props}
+      pending={<SkeletonList label="Opening chat" />}
+    />
+  );
+}
 
 const loadLegacyConversationRecovery = () =>
   import('../conversation/LegacyConversationRecovery').then(
@@ -35,19 +46,6 @@ const loadConversationHistory = () =>
   import('../chat/ConversationHistory').then(({ ConversationHistory }) => ({
     default: ConversationHistory,
   }));
-
-// Home mounts the dock even before a chat needs the transcript and reply controls.
-function SessionBody(props: ComponentProps<typeof ChatDockBody>) {
-  return (
-    <LazyBoundary
-      load={loadChatDockBody}
-      componentProps={props}
-      pending={<SkeletonList label="Loading chat" />}
-      surface={{ id: 'chat-dock-body', label: 'chat' }}
-      shareAcrossMounts
-    />
-  );
-}
 
 interface ChatDockContentAreaProps {
   activeSession: ChatSession | null;
@@ -286,7 +284,7 @@ function ChatDockContentAreaImpl({
           data-laptop={laptop || undefined}
         >
           {activeSession ? (
-            <SessionBody
+            <ActiveChat
               connection={connection}
               activeSession={activeSession}
               readerPositionProject={projectScope?.slug ?? null}

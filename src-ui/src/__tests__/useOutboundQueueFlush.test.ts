@@ -1180,6 +1180,43 @@ describe('useOutboundQueueFlush', () => {
     }
   });
 
+  it('forwards a restricted mode from the durable snapshot only after Retry', async () => {
+    let stored: unknown;
+    _setOutboundQueueStorage({
+      getItem: async () => stored,
+      setItem: async (_key, value) => {
+        stored = value;
+      },
+      updateItem: async (_key, updater) => {
+        stored = updater(stored);
+      },
+    });
+    await outboundDispatch.enqueue({
+      clientTurnId: 'private-start',
+      sessionId: 'session-1',
+      conversationId: 'session-1',
+      agentSlug: 'codex',
+      content: 'try this',
+      initialChatMemoryMode: 'read-only',
+    });
+    sendMessage.mockResolvedValue({
+      kind: 'accepted',
+      providerTurnId: 'provider-turn-1',
+    });
+    renderHook(() => useOutboundQueueFlush('http://api.test'));
+    await waitFor(async () =>
+      expect((await outboundDispatch.snapshot())[0]?.status).toBe('failed'),
+    );
+    expect(sendMessage).not.toHaveBeenCalled();
+    await act(async () => {
+      await outboundDispatch.retry('private-start');
+    });
+    await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+    expect(sendMessage.mock.calls[0]?.[7]).toMatchObject({
+      dispatch: { manualMemoryRetry: true },
+      executionSnapshot: { initialChatMemoryMode: 'read-only' },
+    });
+  });
   it('replays the model and provider options captured when the turn was queued', async () => {
     let stored: unknown;
     _setOutboundQueueStorage({

@@ -19,12 +19,13 @@ import {
 import { displayProvider } from '../../utils/sessionDisplay';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { ConversationBody } from '../conversation/ConversationBody';
+import { Dialog } from '../Dialog';
 import { SkeletonBlock } from '../state';
 
 const REMOTE_HISTORY_TURNS = 10;
 
 /** The read-only continuation reason, stated for every remote session. */
-export function remoteContinuationReason(environmentLabel: string): string {
+function remoteContinuationReason(environmentLabel: string): string {
   return `This session runs on ${environmentLabel}. Open Station on ${environmentLabel} to continue it.`;
 }
 
@@ -111,9 +112,11 @@ export function remoteHistoryFailureCopy(
 export function RemoteSessionReader({
   request,
   station,
+  onClose,
 }: {
   request: RemoteSessionReaderRequest;
   station: StationConnection;
+  onClose: () => void;
 }) {
   const connection = useMemo(
     () => ({
@@ -231,12 +234,20 @@ export function RemoteSessionReader({
   }
 
   return (
-    <div
-      className="remote-session-reader"
-      data-testid="remote-session-reader"
-      data-environment-id={request.environmentId}
+    <Dialog
+      title={request.title}
+      subtitle={`On ${request.environmentLabel} · Read only`}
+      closeLabel="Close remote session"
+      size="lg"
+      onClose={onClose}
     >
-      {body}
-    </div>
+      <div
+        className="remote-session-reader"
+        data-testid="remote-session-reader"
+        data-environment-id={request.environmentId}
+      >
+        {body}
+      </div>
+    </Dialog>
   );
 }

@@ -8,10 +8,10 @@ import {
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
-import { LazyBoundary } from '../LazyBoundary';
+import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { ErrorState, SkeletonBlock } from '../state';
 
-const loadRemoteSessionReader = () =>
+const loadRemoteReader = () =>
   import('./RemoteSessionReader').then(({ RemoteSessionReader }) => ({
     default: RemoteSessionReader,
   }));
@@ -59,7 +59,7 @@ function RemoteSessionReaderShell({
     owner?.attempt === attempt && owner.station?.isCurrent()
       ? owner.station
       : undefined;
-  return (
+  const dialog = (body: React.ReactNode) => (
     <Dialog
       title={request.title}
       subtitle={`On ${request.environmentLabel} · Read only`}
@@ -67,30 +67,40 @@ function RemoteSessionReaderShell({
       size="lg"
       onClose={close}
     >
-      {station ? (
-        <LazyBoundary
-          load={loadRemoteSessionReader}
-          componentProps={{ request, station }}
-          pending={<SkeletonBlock label="Loading remote session" />}
-          surface={{ id: 'remote-session-reader', label: 'remote session' }}
-          shareAcrossMounts
+      {body}
+    </Dialog>
+  );
+  if (station)
+    return (
+      <LazyBoundary
+        load={loadRemoteReader}
+        shareAcrossMounts
+        componentProps={{ request, station, onClose: close }}
+        pending={dialog(<SkeletonBlock label="Opening remote session" />)}
+        unavailable={(onRetry) =>
+          dialog(
+            <LazyBoundaryError
+              onRetry={onRetry}
+              surface={{ id: 'remote-session', label: 'remote session' }}
+            />,
+          )
+        }
+      />
+    );
+  return dialog(
+    <div data-testid="remote-session-reader-connecting">
+      {!connections || (owner?.attempt === attempt && owner.error) ? (
+        <ErrorState
+          title="Station unavailable"
+          description={describeStationFailure(owner?.error).body}
+          action={
+            <Button onClick={() => setAttempt((n) => n + 1)}>Retry</Button>
+          }
         />
       ) : (
-        <div data-testid="remote-session-reader-connecting">
-          {!connections || (owner?.attempt === attempt && owner.error) ? (
-            <ErrorState
-              title="Station unavailable"
-              description={describeStationFailure(owner?.error).body}
-              action={
-                <Button onClick={() => setAttempt((n) => n + 1)}>Retry</Button>
-              }
-            />
-          ) : (
-            <SkeletonBlock label="Connecting to this Station" />
-          )}
-        </div>
+        <SkeletonBlock label="Connecting to this Station" />
       )}
-    </Dialog>
+    </div>,
   );
 }
 

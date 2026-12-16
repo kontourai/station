@@ -1,0 +1,7 @@
+{
+  "revision": "36239c2c9dae6e0dcb616fa9b834d63699a9b3dd",
+
+  "notes": [
+    {"path":"docs/design/native-capabilities.md","note":"Checked the image-share-intake capability against web and native adapters. The chat dock loads the receiver only after the host enables image intake. It subscribes before taking buffered files, preserves later shares for a fresh picker and leaves PWA text sharing independent.","inputs":["docs/design/native-capabilities.md","src-ui/src/components/chat/ShareIntakeController.tsx","src-ui/src/components/chat/SharedImageReceiver.tsx"]}
+  ]
+}
