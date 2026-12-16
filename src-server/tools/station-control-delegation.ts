@@ -7957,6 +7957,13 @@ export async function executeExecutionTargetMessage(
     orchestrationService,
   );
   if (
+    input.initialChatMemoryMode &&
+    (selectedTarget.kind !== 'current' ||
+      selectedTarget.relayEnvironmentId ||
+      !orchestrationService)
+  )
+    throw new Error('Private memory choices are local to this Station.');
+  if (
     input.skillExperience &&
     (selectedTarget.kind !== 'current' || selectedTarget.relayEnvironmentId)
   )

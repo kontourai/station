@@ -99,8 +99,19 @@ Existing roots without the policy retain their prior access rules.
 
 The default-off Private memory preview registers a per-owner `corpus-private-memory`
 root through the same registry. Its adapter validates the exact private
-registration on each access and exposes ordinary record reads only; create
-proposals use the explicit memory route. The registry and adapter reject paths
+registration on each access and exposes ordinary record reads only. Owners
+can propose a memory or correction through the memory route.
+[`prepareChatMemoryCapture`](../../../src-server/knowledge-store/chat-memory-capture.ts)
+also handles explicit single-line requests from fresh foreground Normal
+chats. It verifies the recorded owner and direct chat again after provider
+acceptance, then checks the pending proposal before returning a receipt.
+[`ChatMemoryPolicy`](../../../src-server/knowledge-store/chat-memory-policy.ts)
+binds settings to owner and conversation across engine changes. A restricted
+first send saves its choice before dispatch. Attributed proposals require
+Normal mode for every source session. A Task room binding overrides the
+private choice and restricts registered sources to the recorded Project.
+
+The registry and adapter reject paths
 that alias another author-private root, with authorization and path identity
 rechecked at response delivery. Corpus receives Station's coordination lock and
 home-identity check; ordinary access does not enable purge. Pending proposals
@@ -117,12 +128,35 @@ person's Survey decisions and review-time events in
 [`MemoryReviewStore`](../../../src-server/knowledge-store/memory-review-store.ts), one
 atomic file per owner beside the Corpus store. The reviewer kind comes only from
 [`memoryReviewerKindForRequest`](../../../src-server/security/memory-reviewer-kind.ts).
-The first turn of a new Station-engine chat reads the brief through
-[`createMemoryBriefProvider`](../../../src-server/knowledge-store/memory-brief-provider.ts),
-which repeats the route's authority, access and delivery checks. The public client is
-`createPrivateMemoryClient` in the SDK;
-[review route tests](../../../src-server/routes/knowledge/__tests__/memory-review.routes.test.ts)
-pin the rules above, including the refusals.
+For a new chat,
+[`createMemoryBriefProvider`](../../../src-server/knowledge-store/memory-brief-provider.ts)
+reserves the owner's confirmed brief. Before dispatch it reopens the private root,
+checks access again and compares the reviewed text with the reservation.
+For Project-qualified claims and file anchors, the runtime matches the
+Project ID saved at confirmation to the Session record and current Project.
+The owner’s explicit brief can include entries from multiple Projects.
+[Station chat](../../../src-server/routes/chat/chat-primary-stream.ts) and
+[external engine dispatch](../../../src-server/services/orchestration/orchestration-service.ts)
+check the current owner, preview and chat policy at invocation. For Claude Code,
+Codex and ACP, only the owner's first typed turn in a fresh local session qualifies.
+Station keeps the brief out of the authored message and replay metadata. Engines
+may keep it in their own conversation history.
+
+For delegated work on this Station,
+[`delegatedKnowledge`](../../../src-server/services/knowledge/delegated-knowledge.ts)
+records hashes of the Project source registrations read by a child. Automatic
+delivery and Task status and event reads recheck both conversations, their
+recorded owner, Project identity, access and registrations. Nested parents
+inherit these checks. This covers Station's registered sources. Shell reads
+and other providers' own tools have separate access controls.
+
+The SDK client is `createPrivateMemoryClient`.
+[Review route tests](../../../src-server/routes/knowledge/__tests__/memory-review.routes.test.ts)
+cover reviewer authority.
+[Station chat tests](../../../src-server/routes/chat/__tests__/chat-primary-stream.memory-brief.test.ts)
+check the composed input and receipt.
+[Project session tests](../../../src-server/services/projects/__tests__/project-session-context-seam.test.ts)
+inspect what Station sends to recording adapters for the external engines.
 
 The separate [Neo4j graph routes](../../../src-server/routes/knowledge/neo4j-graph-routes.ts)
 require current access to the exact registered root. Graph and shortest-path

@@ -31,6 +31,8 @@ import {
 } from '@kontourai/station-sdk/client/checkpoint-restore';
 import {
   type CheckpointGitRunner,
+  checkpointRefName,
+  checkpointThreadSegment,
   enumerateThreadCheckpointRefs,
   isCheckpointRetentionAudit,
   isSafeCheckpointRefSegment,
@@ -185,7 +187,7 @@ function readIndexThreads(home: string): Map<string, IndexTurnRecord[]> {
         const records = Object.values(parsed.turns);
         const threadId =
           records.find((record) => record.threadId)?.threadId ?? fileThreadId;
-        if (!isSafeCheckpointRefSegment(threadId)) continue;
+        if (!checkpointThreadSegment(threadId)) continue;
         threads.set(threadId, [...(threads.get(threadId) ?? []), ...records]);
       } catch {
         // A corrupt active file cannot erase valid archived generations.
@@ -252,9 +254,10 @@ async function collectStatus(
         continue;
       }
       const ids = await enumerateThreadCheckpointRefs(commonDir, threadId);
-      const refs = ids.map(
-        (checkpointId) => `STATION_CHECKPOINTS/${threadId}/${checkpointId}`,
-      );
+      const refs = ids.flatMap((checkpointId) => {
+        const ref = checkpointRefName(threadId, checkpointId);
+        return ref ? [ref] : [];
+      });
       const reclaimableBytes = await measureCheckpointObjectsDiskUsage(
         runGit,
         repoRoot,
@@ -355,7 +358,7 @@ export async function runCheckpointsCommand(
     // one must too. Without it `--thread=../../x` escapes the home directory.
     if (threadFlag) {
       const requested = threadFlag.slice('--thread='.length);
-      if (!isSafeCheckpointRefSegment(requested)) {
+      if (!checkpointThreadSegment(requested)) {
         err(`station checkpoints prune: invalid --thread value ${requested}`);
         process.exitCode = 1;
         return;
@@ -368,6 +371,8 @@ export async function runCheckpointsCommand(
     const pruned: Array<{ threadId: string; refs: number; repos: string[] }> =
       [];
     for (const threadId of targets) {
+      const segment = checkpointThreadSegment(threadId);
+      if (!segment) continue;
       const turns = threads.get(threadId) ?? [];
       const repoRoots = new Set<string>();
       for (const turn of turns) {
@@ -412,14 +417,14 @@ export async function runCheckpointsCommand(
       // The index file for a pruned thread describes checkpoints that no
       // longer exist; remove it too (the refs were the truth).
       if (discoveryCanBeRemoved) {
-        rmSync(join(home, 'turn-checkpoints', `${threadId}.json`), {
+        rmSync(join(home, 'turn-checkpoints', `${segment}.json`), {
           force: true,
         });
         const archiveDir = join(home, 'turn-checkpoints-evicted');
         if (existsSync(archiveDir)) {
           for (const entry of readdirSync(archiveDir)) {
             const archivePath = join(archiveDir, entry);
-            let belongsToThread = entry === `${threadId}.json`;
+            let belongsToThread = entry === `${segment}.json`;
             if (!belongsToThread && entry.endsWith('.json')) {
               try {
                 const parsed = JSON.parse(
@@ -468,7 +473,7 @@ export async function runCheckpointsCommand(
     const thread = rawArgs
       .find((arg) => arg.startsWith('--thread='))
       ?.slice('--thread='.length);
-    if (!thread || !isSafeCheckpointRefSegment(thread)) {
+    if (!thread || !checkpointThreadSegment(thread)) {
       err('station checkpoints history requires --thread=<threadId>');
       process.exitCode = 1;
       return;
@@ -509,7 +514,7 @@ export async function runCheckpointsCommand(
     const thread = rawArgs
       .find((arg) => arg.startsWith('--thread='))
       ?.slice('--thread='.length);
-    if (!thread || !isSafeCheckpointRefSegment(thread)) {
+    if (!thread || !checkpointThreadSegment(thread)) {
       err('station checkpoints retention requires --thread=<threadId>');
       process.exitCode = 1;
       return;
@@ -568,7 +573,7 @@ async function restoreCheckpoint(
   if (
     typeof thread !== 'string' ||
     typeof turn !== 'string' ||
-    !isSafeCheckpointRefSegment(thread) ||
+    !checkpointThreadSegment(thread) ||
     !isSafeCheckpointRefSegment(turn) ||
     (phase !== 'baseline' && phase !== 'settle')
   ) {

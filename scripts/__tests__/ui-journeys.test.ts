@@ -49,6 +49,7 @@ describe('weekly UI journeys', () => {
   test('requires both settings configurations and each browser outcome exactly once', () => {
     expect(passed.map((test) => test.title)).toEqual(
       expect.arrayContaining([
+        expect.stringContaining('desktop sign-in'),
         expect.stringContaining('phone text size choices'),
         expect.stringContaining('combined previews'),
       ]),

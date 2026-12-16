@@ -1,0 +1,7 @@
+{
+  "revision": "db5f95fa655bef6b7e111bebe876827936174bfe",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Updated the plugin registry instructions after verifying Discover on desktop and phone. Sources lists app catalogs, Add and Manage open separate dialogs, and the phone sheet shows a live match count. The combined list had five apps and eleven with examples. Catalog content, package consent and developer APIs are unchanged.","inputs":["docs/guides/plugins.md"]}
+  ]
+}

@@ -6,8 +6,9 @@ accent, density, motion, text size and fonts. Its **Custom** section adds your o
 palette and CSS that belong to you on this Station. Other people on the same Station never get yours.
 
 In **Settings → Appearance**, **Choose accent** takes you straight to the
-swatches. Searching Settings for “text size” offers **Adjust text size** and
-focuses the current size when you open it.
+swatches. Search Settings for “text size” to change it right there. From
+the command palette, choose **Settings: Text size** to focus the current
+size. Use the arrow keys to change it or **Reset** to return to 100%.
 
 ## Text size and fonts
 

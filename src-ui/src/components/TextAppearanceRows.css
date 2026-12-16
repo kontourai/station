@@ -1,0 +1,15 @@
+.appearance-field {
+  display: flex;
+  align-items: center;
+  flex-flow: row-reverse wrap;
+  justify-content: flex-start;
+  gap: var(--k-space-2);
+}
+
+.appearance-field > .select {
+  width: var(--page-row-field-width, 16rem);
+}
+
+.appearance-field select {
+  width: 100%;
+}

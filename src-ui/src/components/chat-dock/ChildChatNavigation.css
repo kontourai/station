@@ -47,9 +47,13 @@
   flex-direction: column;
 }
 
+/* The dock also mounts these wrappers around New chat and History,
+   before the transcript and its styles load. */
+.chat-dock__reader,
 .child-chat-parent-reader {
   display: contents;
 }
+.chat-dock__reader[hidden],
 .child-chat-parent-reader[hidden] {
   display: none;
 }

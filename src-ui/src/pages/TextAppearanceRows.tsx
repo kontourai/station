@@ -1,88 +1,17 @@
-import {
-  TEXT_SIZE_DEFAULT,
-  TEXT_SIZE_STEPS,
-} from '@kontourai/station-contracts/device-settings';
 import { Input, Select } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
-import { Button } from '../components/Button';
 import { PageRow } from '../components/PageRow';
+import { AppearanceResetButton } from '../components/TextSizeControl';
 import {
   CUSTOM_FAMILY_MAX_LENGTH,
   customFontChoice,
   FONT_PRESETS,
   type FontRole,
   resolveFont,
-  resolveTextSize,
   sanitizeFontFamily,
 } from '../lib/font-preferences';
 
 const CUSTOM = 'custom';
-
-/** The control-free reset, shown only when the setting is not at its default. */
-function ResetButton({
-  label,
-  onClick,
-}: {
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <Button variant="ghost" size="sm" aria-label={label} onClick={onClick}>
-      Reset
-    </Button>
-  );
-}
-
-/**
- * Text size as one choice among the offered steps, native radios in the same
- * segmented control as Density. A stored size between steps (an import) shows
- * no step selected and is replaced by the first choice.
- */
-export function TextSizeRow({
-  value,
-  onChange,
-}: {
-  value: unknown;
-  onChange: (percent: number) => void;
-}) {
-  const size = resolveTextSize(value);
-  return (
-    <PageRow
-      title="Text size"
-      description="Scales text across Station."
-      control={
-        <div className="appearance-text-size">
-          <div className="appearance-mode">
-            <div className="segmented" role="radiogroup" aria-label="Text size">
-              {TEXT_SIZE_STEPS.map((step) => (
-                <label
-                  key={step}
-                  className={`segmented__option appearance-text-size__option${size === step ? ' is-selected' : ''}`}
-                >
-                  <input
-                    type="radio"
-                    className="appearance__radio"
-                    name="appearance-text-size"
-                    value={step}
-                    checked={size === step}
-                    onChange={() => onChange(step)}
-                  />
-                  {step}%
-                </label>
-              ))}
-            </div>
-          </div>
-          {size !== TEXT_SIZE_DEFAULT && (
-            <ResetButton
-              label="Reset text size"
-              onClick={() => onChange(TEXT_SIZE_DEFAULT)}
-            />
-          )}
-        </div>
-      }
-    />
-  );
-}
 
 /**
  * A font choice: Station's own, a few stacks of fonts every device has, or a
@@ -142,7 +71,7 @@ export function FontChoiceRow({
       title={title}
       description={description}
       control={
-        <div className="appearance-font">
+        <div className="appearance-field">
           <Select
             id={`${id}-select`}
             aria-label={title}
@@ -170,7 +99,7 @@ export function FontChoiceRow({
             <option value={CUSTOM}>Custom…</option>
           </Select>
           {resolved.kind !== 'default' && (
-            <ResetButton
+            <AppearanceResetButton
               label={`Reset ${title.toLowerCase()}`}
               onClick={reset}
             />

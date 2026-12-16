@@ -1,0 +1,269 @@
+{
+  "revision": "d64e5b4efd0ed232d09fe3141331a6b185fa25d6",
+
+  "notes": [
+    {"path":"docs/guides/browser-workspace.md","note":"Verified Ask requires both previews and an interactive surface. A point on the review copy does not dispatch Browser input or change capture, replay or annotation behavior.","inputs":["docs/guides/browser-workspace.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/lib/conversation-file-intake.ts","src-ui/src/live-surface/LiveSurfaceCanvas.tsx","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the optional Freefall stdio example against its exposed guide, status and stop operations. It adds no default connection, machine trust or pairing path.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked Ask against the painted Device canvas and its immersive and projected-view exclusions. Existing capture, recording and replay controls are unchanged.","inputs":["docs/guides/mobile-device-workspace.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/live-surface/LiveSurfaceCanvas.css","src-ui/src/live-surface/LiveSurfaceCanvas.tsx","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the additive visual request against the invoke schema and route guards, including JPEG limits, preview refusal, fixed tool-free policy and optional last-image point. Existing structured and terminal contracts remain intact.","inputs":["docs/reference/api.md","src-server/routes/agents/invoke-global.ts","src-server/routes/agents/invoke.ts","src-server/routes/schemas/schema-definitions/runtime.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the off-by-default Visual assistance entry against its Station-wide preview record, model disclosure and separate draft review. Other preview defaults and Agent efficiency settings are unchanged.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/automation/automation-config-validation.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Verified Ask requires both previews and an interactive surface. A point on the review copy does not dispatch Browser input or change capture, replay or annotation behavior.","inputs":["docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"Verified Ask requires both previews and an interactive surface. A point on the review copy does not dispatch Browser input or change capture, replay or annotation behavior.","inputs":["docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the optional Freefall stdio example against its exposed guide, status and stop operations. It adds no default connection, machine trust or pairing path.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"Checked Ask against the painted Device canvas and its immersive and projected-view exclusions. Existing capture, recording and replay controls are unchanged.","inputs":["docs/guides/mobile-device-workspace.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the additive visual request against the invoke schema and route guards, including JPEG limits, preview refusal, fixed tool-free policy and optional last-image point. Existing structured and terminal contracts remain intact.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the additive visual request against the invoke schema and route guards, including JPEG limits, preview refusal, fixed tool-free policy and optional last-image point. Existing structured and terminal contracts remain intact.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Verified the off-by-default Visual assistance entry against its Station-wide preview record, model disclosure and separate draft review. Other preview defaults and Agent efficiency settings are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Verified the off-by-default Visual assistance entry against its Station-wide preview record, model disclosure and separate draft review. Other preview defaults and Agent efficiency settings are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the new image request and refusal cases. They extend the same global invocation test harness without changing the existing structured generation or Agent routes.","inputs":["src-server/routes/agents/__tests__/invoke.routes.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified only visual calls take the image path and recheck the preview. Existing tool selection, two-pass formatting and receipts remain in place for ordinary calls.","inputs":["src-server/routes/agents/invoke-global.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified only visual calls take the image path and recheck the preview. Existing tool selection, two-pass formatting and receipts remain in place for ordinary calls.","inputs":["src-server/routes/agents/invoke-global.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Verified only visual calls take the image path and recheck the preview. Existing tool selection, two-pass formatting and receipts remain in place for ordinary calls.","inputs":["src-server/routes/agents/invoke-global.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified only visual calls take the image path and recheck the preview. Existing tool selection, two-pass formatting and receipts remain in place for ordinary calls.","inputs":["src-server/routes/agents/invoke-global.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that preview, tool and override checks are scoped to the visual branch of global invoke. Existing Agent routes and nonvisual defaults retain their behavior.","inputs":["src-server/routes/agents/invoke.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked that preview, tool and override checks are scoped to the visual branch of global invoke. Existing Agent routes and nonvisual defaults retain their behavior.","inputs":["src-server/routes/agents/invoke.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked that preview, tool and override checks are scoped to the visual branch of global invoke. Existing Agent routes and nonvisual defaults retain their behavior.","inputs":["src-server/routes/agents/invoke.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked that preview, tool and override checks are scoped to the visual branch of global invoke. Existing Agent routes and nonvisual defaults retain their behavior.","inputs":["src-server/routes/agents/invoke.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the optional visual schema and bounded JPEG list. Existing callers can omit it and the ordinary invoke and session fields remain compatible.","inputs":["src-server/routes/schemas/schema-definitions/runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the optional visual schema and bounded JPEG list. Existing callers can omit it and the ordinary invoke and session fields remain compatible.","inputs":["src-server/routes/schemas/schema-definitions/runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked image generation uses a distinct one-step call with no tools. Existing Agent streaming, structured output, provider resolution and tool handling remain unchanged.","inputs":["src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked image generation uses a distinct one-step call with no tools. Existing Agent streaming, structured output, provider resolution and tool handling remain unchanged.","inputs":["src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/design/conduit-runtime-integration.md","note":"Checked image generation uses a distinct one-step call with no tools. Existing Agent streaming, structured output, provider resolution and tool handling remain unchanged.","inputs":["src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked image generation uses a distinct one-step call with no tools. Existing Agent streaming, structured output, provider resolution and tool handling remain unchanged.","inputs":["src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked image generation uses a distinct one-step call with no tools. Existing Agent streaming, structured output, provider resolution and tool handling remain unchanged.","inputs":["src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed the preview selector passed to global invoke. It does not change routing authority, bootstrap, sign-in, step-up, or any state shown by the four operator access captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the preview entry and draft handoff are limited to writable local chat. They reuse attachment intake and leave Send, shortcuts, transcript, session ownership and read-only views unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the preview entry and draft handoff are limited to writable local chat. They reuse attachment intake and leave Send, shortcuts, transcript, session ownership and read-only views unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the preview entry and draft handoff are limited to writable local chat. They reuse attachment intake and leave Send, shortcuts, transcript, session ownership and read-only views unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the preview entry and draft handoff are limited to writable local chat. They reuse attachment intake and leave Send, shortcuts, transcript, session ownership and read-only views unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Checked the preview entry and draft handoff are limited to writable local chat. They reuse attachment intake and leave Send, shortcuts, transcript, session ownership and read-only views unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the preview entry and draft handoff are limited to writable local chat. They reuse attachment intake and leave Send, shortcuts, transcript, session ownership and read-only views unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified optional draft text is applied with accepted picture attachments. Ordinary file selection and Browser attachment callers retain the existing intake behavior.","inputs":["src-ui/src/lib/conversation-file-intake.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Verified optional draft text is applied with accepted picture attachments. Ordinary file selection and Browser attachment callers retain the existing intake behavior.","inputs":["src-ui/src/lib/conversation-file-intake.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the added Ask control styling against shared Browser and Device controls. Surface sizing, projection, pointer transforms and existing toolbar layout rules are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.css"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the added Ask control styling against shared Browser and Device controls. Surface sizing, projection, pointer transforms and existing toolbar layout rules are unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.css"]},
+
+    {"path":"docs/README.md","note":"Verified Ask reads only an interactive painted canvas into a separate review. It leaves input mapping, projection, host transport, remote control and recording semantics unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Verified Ask reads only an interactive painted canvas into a separate review. It leaves input mapping, projection, host transport, remote control and recording semantics unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Verified Ask reads only an interactive painted canvas into a separate review. It leaves input mapping, projection, host transport, remote control and recording semantics unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Verified Ask reads only an interactive painted canvas into a separate review. It leaves input mapping, projection, host transport, remote control and recording semantics unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified Ask reads only an interactive painted canvas into a separate review. It leaves input mapping, projection, host transport, remote control and recording semantics unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Verified Ask reads only an interactive painted canvas into a separate review. It leaves input mapping, projection, host transport, remote control and recording semantics unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Verified Ask reads only an interactive painted canvas into a separate review. It leaves input mapping, projection, host transport, remote control and recording semantics unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Verified Ask reads only an interactive painted canvas into a separate review. It leaves input mapping, projection, host transport, remote control and recording semantics unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Verified Ask reads only an interactive painted canvas into a separate review. It leaves input mapping, projection, host transport, remote control and recording semantics unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Verified Ask reads only an interactive painted canvas into a separate review. It leaves input mapping, projection, host transport, remote control and recording semantics unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Verified Ask reads only an interactive painted canvas into a separate review. It leaves input mapping, projection, host transport, remote control and recording semantics unchanged.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed Home voice loading after first paint, timeout and immediate chat-link path. Bootstrap, authority, native shell recovery, themes and provider registration contracts are unchanged.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed Home voice loading after first paint, timeout and immediate chat-link path. Bootstrap, authority, native shell recovery, themes and provider registration contracts are unchanged.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed Home voice loading after first paint, timeout and immediate chat-link path. Bootstrap, authority, native shell recovery, themes and provider registration contracts are unchanged.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed Home voice loading after first paint, timeout and immediate chat-link path. Bootstrap, authority, native shell recovery, themes and provider registration contracts are unchanged.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed Home voice loading after first paint, timeout and immediate chat-link path. Bootstrap, authority, native shell recovery, themes and provider registration contracts are unchanged.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed Home voice loading after first paint, timeout and immediate chat-link path. Bootstrap, authority, native shell recovery, themes and provider registration contracts are unchanged.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed Home voice loading after first paint, timeout and immediate chat-link path. Bootstrap, authority, native shell recovery, themes and provider registration contracts are unchanged.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed Home voice loading after first paint, timeout and immediate chat-link path. Bootstrap, authority, native shell recovery, themes and provider registration contracts are unchanged.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed Home voice loading after first paint, timeout and immediate chat-link path. Bootstrap, authority, native shell recovery, themes and provider registration contracts are unchanged.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/README.md","note":"Checked Project-scoped review and preview gating on the Device view. Session ownership, recording, device input and projected views keep their existing paths.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked Project-scoped review and preview gating on the Device view. Session ownership, recording, device input and projected views keep their existing paths.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked Project-scoped review and preview gating on the Device view. Session ownership, recording, device input and projected views keep their existing paths.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked Project-scoped review and preview gating on the Device view. Session ownership, recording, device input and projected views keep their existing paths.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked Project-scoped review and preview gating on the Device view. Session ownership, recording, device input and projected views keep their existing paths.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked Project-scoped review and preview gating on the Device view. Session ownership, recording, device input and projected views keep their existing paths.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked Project-scoped review and preview gating on the Device view. Session ownership, recording, device input and projected views keep their existing paths.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked Project-scoped review and preview gating on the Device view. Session ownership, recording, device input and projected views keep their existing paths.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked Project-scoped review and preview gating on the Device view. Session ownership, recording, device input and projected views keep their existing paths.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked Project-scoped review and preview gating on the Device view. Session ownership, recording, device input and projected views keep their existing paths.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked Project-scoped review and preview gating on the Device view. Session ownership, recording, device input and projected views keep their existing paths.","inputs":["src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/README.md","note":"Checked Browser artifacts and visual preview gating on the interactive pane. No change to the host adapter, browser lifecycle, input or existing capture actions.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked Browser artifacts and visual preview gating on the interactive pane. No change to the host adapter, browser lifecycle, input or existing capture actions.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked Browser artifacts and visual preview gating on the interactive pane. No change to the host adapter, browser lifecycle, input or existing capture actions.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked Browser artifacts and visual preview gating on the interactive pane. No change to the host adapter, browser lifecycle, input or existing capture actions.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked Browser artifacts and visual preview gating on the interactive pane. No change to the host adapter, browser lifecycle, input or existing capture actions.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked Browser artifacts and visual preview gating on the interactive pane. No change to the host adapter, browser lifecycle, input or existing capture actions.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked Browser artifacts and visual preview gating on the interactive pane. No change to the host adapter, browser lifecycle, input or existing capture actions.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked Browser artifacts and visual preview gating on the interactive pane. No change to the host adapter, browser lifecycle, input or existing capture actions.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked Browser artifacts and visual preview gating on the interactive pane. No change to the host adapter, browser lifecycle, input or existing capture actions.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked Browser artifacts and visual preview gating on the interactive pane. No change to the host adapter, browser lifecycle, input or existing capture actions.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked Browser artifacts and visual preview gating on the interactive pane. No change to the host adapter, browser lifecycle, input or existing capture actions.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed new isolated visual assistance journeys at phone and desktop widths. They cover frame selection, cancellation, preview state and draft review without changing existing composer expectations.","inputs":["tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

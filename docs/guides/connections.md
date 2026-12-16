@@ -2574,6 +2574,10 @@ from it. With `unsignedPackages: false`, no entry can be added from it at all,
 because a tool-server definition carries no signature. Station's curated
 servers are unaffected.
 
+For desktop guidance, the [Freefall example](../../examples/freefall/README.md)
+shows a local tool server restricted to Guide, status and session stop. Review
+the screen access and sharing implications before giving it to an Agent.
+
 ### Tools after untrusted content
 
 Some servers return content written by others, such as email. In a
@@ -3047,7 +3051,7 @@ Each relationship has one clear home:
   person's account. Save definition changes before managing the account.
   These controls expose the existing remote manual OAuth flow; they do not add
   hosted, unattended or membership-revocation support to personal credentials.
-- **Knowledge** is one status page with nothing to add: whether agents can search your files, the search model, what is indexed and when, links to each project's knowledge and to Your knowledge in Settings, and where the index is stored under Advanced; see the [Knowledge guide](knowledge.md).
+- **Knowledge** shows the search model and index status, links to each Project and **Your knowledge**, and lists index storage under **Advanced**. Turn on [Scoped recall](knowledge.md#scoped-recall-preview) to search a source or add a personal note here.
 - When an agent tool depends on a disconnected tool server, **Repair
   connection** opens that exact server. Station does not label the tool
   available or ask the user to add it first.

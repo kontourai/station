@@ -40,7 +40,11 @@
 
     "src-ui/src/components/chat/TurnWork.tsx",
 
-    "src-ui/src/components/chat/turnWorkModel.ts"
+    "src-ui/src/components/chat/turnWorkModel.ts",
+
+    "src-server/services/checkpoints/checkpoint-index-store.ts",
+
+    "src-server/services/checkpoints/__tests__/turn-checkpoint-capture.test.ts"
   ],
 
   "checks": [

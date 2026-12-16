@@ -229,6 +229,8 @@ async function createRemoteHome(
     task,
     scope,
     databasePath,
+    graph,
+    reopenedGraph: () => new TaskGraphService(root),
     operatorHistory,
     working: () => store.createProjectTaskRoomWorkingState(),
     previews,
@@ -302,10 +304,17 @@ test.skipIf(process.platform === 'win32')(
 
     let tamperTargetSealNonce = false;
     let corruptArchive = false;
+    let dropActivationReply = false;
+    let wrongActivationDigest = false;
+    let betweenReservationAndExport: (() => Promise<void>) | undefined;
     const fetchRemote: typeof fetch = async (input, init) => {
       let request = new Request(input, init);
       const url = new URL(request.url);
-      if (url.origin === source.origin) return source.app.fetch(request);
+      if (url.origin === source.origin) {
+        if (url.pathname.endsWith('/replica-export'))
+          await betweenReservationAndExport?.();
+        return source.app.fetch(request);
+      }
       if (url.origin !== target.origin)
         throw new Error(`Unexpected transfer origin: ${url.origin}`);
       if (corruptArchive && url.pathname.endsWith('/replica-import')) {
@@ -324,7 +333,27 @@ test.skipIf(process.platform === 'win32')(
           }),
         });
       }
+      if (wrongActivationDigest && url.pathname.endsWith('/replica-activate')) {
+        request = new Request(input, {
+          ...init,
+          body: JSON.stringify({
+            ...((await request.json()) as Record<string, string>),
+            packetDigest: '0'.repeat(64),
+          }),
+        });
+      }
       const response = await target.app.fetch(request);
+      if (dropActivationReply && url.pathname.endsWith('/replica-activate')) {
+        const reply = await response.json();
+        if (
+          !reply ||
+          typeof reply !== 'object' ||
+          !('kind' in reply) ||
+          reply.kind !== 'activated'
+        )
+          throw new Error('Expected an activation receipt');
+        throw new Error('Lost after commit');
+      }
       if (!tamperTargetSealNonce || !url.pathname.endsWith('/seal-observation'))
         return response;
       const observation = (await response.json()) as Record<string, unknown>;
@@ -476,6 +505,8 @@ test.skipIf(process.platform === 'win32')(
             }),
           },
         );
+      const activate = (credential = sourceParticipant.credential) =>
+        post(`/transfers/${operationId}/activate`, credential, {});
       const replicate = () =>
         post(
           `/transfers/${operationId}/replicate`,
@@ -484,6 +515,7 @@ test.skipIf(process.platform === 'win32')(
         );
       source.previews.setEnabled('station-fleet-dashboard', false);
       expect((await replicate()).status).toBe(404);
+      expect((await activate()).status).toBe(404);
       source.previews.setEnabled('station-fleet-dashboard', true);
       expect(
         (
@@ -556,8 +588,42 @@ test.skipIf(process.platform === 'win32')(
       });
       expect(edit.kind).toBe('committed');
       await working.close();
+      await target.graph.updateTaskTitle(
+        taskId,
+        'Other Task',
+        target.task.createdAt,
+      );
+      expect((await replicate()).status).toBe(409);
+      expect(
+        await sourceHistory.readSourceSeal({ grant: grant('history-read') }),
+      ).toEqual({ kind: 'unsealed' });
+      await target.graph.updateTaskTitle(
+        taskId,
+        source.task.title,
+        target.task.createdAt,
+      );
+      let racedWrite: unknown;
+      let racedTitle: unknown;
+      betweenReservationAndExport = async () => {
+        racedWrite = await targetHistory.append({
+          grant: grant('message-write'),
+          intent: {
+            proposalId: 'during-export',
+            occurredAt: '2026-09-06T00:01:00.000Z',
+            body: { kind: 'human-message', text: 'raced write' },
+          },
+        });
+        racedTitle = await target
+          .reopenedGraph()
+          .updateTaskTitle(taskId, 'raced title', target.task.createdAt)
+          .catch((error) => error);
+      };
       corruptArchive = true;
       expect((await replicate()).status).toBe(409);
+      expect(racedWrite).toEqual({ kind: 'denied' });
+      expect(racedTitle).toBeInstanceOf(Error);
+      expect(String(racedTitle)).toContain('locked for transfer');
+      betweenReservationAndExport = undefined;
       const sealed = await sourceHistory.readSourceSeal({
         grant: grant('history-read'),
       });
@@ -617,6 +683,14 @@ test.skipIf(process.platform === 'win32')(
         },
       });
 
+      expect((await activate()).status).toBe(409);
+      for (const home of [source, target]) {
+        await expect(
+          home
+            .reopenedGraph()
+            .updateTaskTitle(taskId, 'Stale change', home.task.createdAt),
+        ).rejects.toThrow('locked for transfer');
+      }
       tamperTargetSealNonce = false;
       const committed = await replicate();
       expect(committed.status).toBe(200);
@@ -685,6 +759,62 @@ test.skipIf(process.platform === 'win32')(
           },
         }),
       ).toEqual({ kind: 'denied' });
+      expect((await activate(targetParticipant.credential)).status).toBe(403);
+      expect((await activate()).status).toBe(503);
+      expect(
+        (await authorize(target, 'activate', controllerAtTarget.device.id))
+          .status,
+      ).toBe(200);
+      wrongActivationDigest = true;
+      expect((await activate()).status).toBe(409);
+      expect(
+        await reopenedTarget.readSourceSeal({ grant: grant('history-read') }),
+      ).toEqual(sealed);
+      wrongActivationDigest = false;
+      dropActivationReply = true;
+      expect((await activate()).status).toBe(503);
+      dropActivationReply = false;
+      expect(
+        await reopenedTarget.append({
+          grant: grant('message-write'),
+          intent: {
+            proposalId: 'after-activation',
+            occurredAt: '2026-09-06T00:02:00.000Z',
+            body: { kind: 'human-message', text: 'next message' },
+          },
+        }),
+      ).toMatchObject({ kind: 'committed' });
+      await target
+        .reopenedGraph()
+        .updateTaskTitle(taskId, 'On successor', target.task.createdAt);
+      await expect(
+        source
+          .reopenedGraph()
+          .updateTaskTitle(taskId, 'Old source', source.task.createdAt),
+      ).rejects.toThrow('locked for transfer');
+      expect(
+        await reopenedSource.readSourceSeal({ grant: grant('history-read') }),
+      ).toEqual(sealed);
+      const retried = await activate();
+      expect(retried.status).toBe(200);
+      expect(await retried.json()).toMatchObject({
+        kind: 'stored',
+        value: {
+          roomActivated: true,
+          executionAuthorityTransferred: false,
+          executionResumeAvailable: false,
+        },
+      });
+      expect(
+        await reopenedTarget.read({ grant: grant('history-read') }),
+      ).toMatchObject({
+        kind: 'available',
+        records: [
+          { body: { text: 'original room text' } },
+          { body: { text: 'next message' } },
+        ],
+      });
+      expect(target.graph.readTaskView(taskId)?.title).toBe('On successor');
       await reopenedSource.close();
       await reopenedTarget.close();
       await source.closeStorage();

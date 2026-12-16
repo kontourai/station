@@ -27,8 +27,7 @@ interface ResolveCodexMcpServersResult {
   configArgs: string[];
   /** Private thread configuration. Never append, log or include this in delivery receipts. */
   privateConfig: Record<string, unknown>;
-  /** Ids that produced at least one config-override arg above, in the same
-   * order `toolServers` was given (for the delivery-channel report). */
+  /** Ids carried by spawn or thread configuration, in authored order. */
   deliveredIds: string[];
   skipped: CodexToolServerSkip[];
 }
@@ -72,19 +71,6 @@ export function resolveCodexMcpServers(
 
     const toolDef = toPassthroughToolDef(server);
     const keyPrefix = `mcp_servers.${server.id}`;
-    const selectionArgs =
-      server.allowedTools === undefined
-        ? []
-        : [
-            '-c',
-            `${keyPrefix}.enabled_tools=${tomlStringArray(server.allowedTools)}`,
-          ];
-    if (server.disabledTools?.length)
-      selectionArgs.push(
-        '-c',
-        `${keyPrefix}.disabled_tools=${tomlStringArray(server.disabledTools)}`,
-      );
-
     if (server.pluginGateway) {
       const auth = gateways?.get(server.id);
       if (!auth) {
@@ -130,10 +116,25 @@ export function resolveCodexMcpServers(
           Authorization: `Bearer ${url.token}`,
         };
       }
-      configArgs.push(...selectionArgs);
+      // Codex validates every spawn override before thread/start. A selection
+      // alone creates a server without a transport. authoredMcpConfig applies
+      // the selection alongside the private URL on start, resume and fork.
       deliveredIds.push(server.id);
       continue;
     }
+
+    const selectionArgs =
+      server.allowedTools === undefined
+        ? []
+        : [
+            '-c',
+            `${keyPrefix}.enabled_tools=${tomlStringArray(server.allowedTools)}`,
+          ];
+    if (server.disabledTools?.length)
+      selectionArgs.push(
+        '-c',
+        `${keyPrefix}.disabled_tools=${tomlStringArray(server.disabledTools)}`,
+      );
 
     if (toolDef.transport === 'stdio') {
       if (!toolDef.command) {

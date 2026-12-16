@@ -367,7 +367,9 @@ invalid segments, unsupported query keys and excessive query/body sizes.
 Request budget, CSRF, scope coverage and agent-origin checks remain active.
 
 Continuing a source conversation on the paired Station is not a tunnel
-operation. The source's own `conversation-handoffs` route sends its history and
+operation. The source's own `conversation-handoffs` route sends its history,
+optionally with a reviewed checkpoint patch. Review stays on the source and
+requires permission to mutate the selected Session. On confirmation,
 the receiver saves it as a new conversation; only that conversation's first
 turn then goes through the tunnel's `chat` leaf. See
 [continuing a chat on a paired Station](chat-composer.md#continuing-a-chat-on-a-paired-station).

@@ -25,7 +25,7 @@ import { SkeletonBlock } from '../state';
 const REMOTE_HISTORY_TURNS = 10;
 
 /** The read-only continuation reason, stated for every remote session. */
-export function remoteContinuationReason(environmentLabel: string): string {
+function remoteContinuationReason(environmentLabel: string): string {
   return `This session runs on ${environmentLabel}. Open Station on ${environmentLabel} to continue it.`;
 }
 

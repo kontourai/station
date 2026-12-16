@@ -142,6 +142,13 @@ import {
   validTaskIdentity,
 } from './task-relationship-state.js';
 import {
+  assertTransferFences,
+  type TaskTransferFence,
+  type TaskTransferRequest,
+  transferTaskGraph,
+  validTransferFences,
+} from './task-transfer-fence.js';
+import {
   type TaskWorktreeEntry,
   type TaskWorktreeKeptReason,
   TaskWorktreeStore,
@@ -154,6 +161,7 @@ import {
 } from './worktree-provisioning-service.js';
 
 interface TaskGraphStoreData {
+  transferFences?: TaskTransferFence[];
   tasks: PersistedTaskRecord[];
   workChats: TaskWorkChatRecord[];
   relationshipReceipts: TaskRelationshipReceipt[];
@@ -727,6 +735,7 @@ const DISPATCH_RESERVATION_LEASE_MS = 5 * 60 * 1000;
 const TASK_GRAPH_ROOT_KEYS = ['tasks', 'links', 'dispatches'] as const;
 const TASK_GRAPH_ROOT_ALLOWED_KEYS = [
   ...TASK_GRAPH_ROOT_KEYS,
+  'transferFences',
   'workChats',
   'relationshipReceipts',
   'answerNarrativePins',
@@ -1869,7 +1878,7 @@ function validateTaskGraphStoreData(
   }
   if (problems.length > 0)
     throw new TaskGraphStoreShapeError(filePath, problems);
-  return {
+  const graph = {
     ...(value as unknown as Omit<
       TaskGraphStoreData,
       | 'answerNarrativePins'
@@ -1884,6 +1893,11 @@ function validateTaskGraphStoreData(
     declaredPullRequestKeepTombstones:
       tombstones as PersistedDeclaredPullRequestKeepTombstone[],
   };
+  if (!validTransferFences(graph))
+    throw new TaskGraphStoreShapeError(filePath, [
+      'Invalid Task transfer fence',
+    ]);
+  return graph;
 }
 
 /**
@@ -2231,6 +2245,34 @@ export class TaskGraphService {
     return changed ? { ...data, tasks } : data;
   }
 
+  async transferRoom<T extends { kind: string }>(
+    input: TaskTransferRequest,
+    run: (identity: {
+      taskCreatedAt: string;
+      taskDigest: string;
+    }) => Promise<T>,
+  ) {
+    const release = await this.acquireMutationLock(
+      `${this.storePath}.mutation`,
+    );
+    try {
+      this.readCache = undefined;
+      const data = structuredClone(this.loadStore());
+      return await transferTaskGraph(
+        data,
+        input,
+        () => {
+          validateTaskGraphStoreData(data, this.storePath);
+          this.store.write(data);
+          this.readCache = undefined;
+        },
+        run,
+      );
+    } finally {
+      await release();
+    }
+  }
+
   /**
    * Runs an authoritative transition against a newly read document while the
    * cross-process lock is held. The lock surrounds the read as well as the
@@ -2250,6 +2292,7 @@ export class TaskGraphService {
       this.readCache = undefined;
       const data = this.reconcileExpiredDispatchReservations(this.loadStore());
       const next = transition(structuredClone(data));
+      assertTransferFences(data, next.data);
       validateTaskGraphStoreData(next.data, this.storePath);
       if (!hasTaskResumeFormat(data) && hasTaskResumeFormat(next.data))
         this.retainPreResumeSnapshot();

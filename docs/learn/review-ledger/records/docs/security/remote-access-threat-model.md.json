@@ -222,7 +222,15 @@
 
     "src-server/services/orchestration/__tests__/runner-capacity.test.ts",
 
-    "src-server/routes/consent/consent-native-routes.ts"
+    "src-server/routes/consent/consent-native-routes.ts",
+
+    "src-server/runtime/routes/project-room-setup.ts",
+
+    "src-server/runtime/routes/project-room-setup-transport.ts",
+
+    "src-server/runtime/routes/project-room-setup-storage.ts",
+
+    "src-server/runtime/routes/__tests__/project-room-setup.test.ts"
   ],
 
   "checks": [
