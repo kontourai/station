@@ -130,8 +130,10 @@ export function StandingAgentHomeChat({
   const draft = (text: string) => {
     if (!scope.isCurrent() || pending.current) return false;
     setNotice('');
-    if (visible && target.current) {
-      if (target.current.appendDraft?.(text)) return true;
+    // The transcript can register while the dock is still opening. Wait for
+    // its composer, but never retry an explicit refusal from a mounted one.
+    if (visible && target.current?.appendDraft) {
+      if (target.current.appendDraft(text)) return true;
       setNotice('Chat cannot accept a draft right now.');
       return false;
     }

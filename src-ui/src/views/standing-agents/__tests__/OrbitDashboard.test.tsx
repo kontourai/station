@@ -24,6 +24,7 @@ import {
 import { StandingAgentsView } from '../StandingAgentsView';
 
 const host = vi.hoisted(() => ({
+  opening: false,
   mobile: false,
   opened: vi.fn(),
   current: true,
@@ -89,15 +90,21 @@ vi.mock('../../../components/chat-dock/ChatDock', () => ({
 }));
 function Dock() {
   const companion = useDockCompanion();
+  const [opening, setOpening] = useState(host.opening);
   if (!companion) return null;
   return (
     <>
       <p>Home transcript</p>
+      {opening && (
+        <button type="button" onClick={() => setOpening(false)}>
+          Finish opening
+        </button>
+      )}
       {companion({
         apiBase: scope.apiBase,
         authorityKey: host.authorityKey,
         conversationId: host.conversationId,
-        appendDraft: host.appendDraft,
+        appendDraft: opening ? undefined : host.appendDraft,
         messages: [
           { role: 'assistant', content: host.answer },
           { role: 'assistant', content: 'Removed', rewound: true },
@@ -115,6 +122,7 @@ beforeEach(() => {
     requestAuthority: scope,
   }));
   Object.assign(host, {
+    opening: false,
     mobile: false,
     current: true,
     conversationId: 'home',
@@ -336,4 +344,19 @@ test('desktop opens chat beside the dashboard, and a follow-up reopens it exactl
   fireEvent.click(screen.getByRole('button', { name: 'What changed?' }));
   await screen.findByText('Home transcript');
   await waitFor(() => expect(host.appendDraft).toHaveBeenCalledTimes(1));
+});
+
+test('a shortcut clicked while the visible dock is opening reaches the ready composer once', async () => {
+  host.opening = true;
+  const writes = await open();
+  const shortcut = screen.getByRole('button', { name: 'What changed?' });
+  fireEvent.click(shortcut);
+  fireEvent.click(shortcut);
+  expect(host.appendDraft).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Finish opening' }));
+  await waitFor(() => expect(host.appendDraft).toHaveBeenCalledTimes(1));
+  expect(host.appendDraft).toHaveBeenCalledWith(
+    expect.stringContaining('Summarize what changed'),
+  );
+  expect(writes).toHaveLength(0);
 });
