@@ -619,12 +619,13 @@ A chat started by an automation rule stays its own: its work isn't copied
 into another chat, Task or share link, and other chats' Agents can't read it.
 These hold whether or not the preview is on:
 
-- Fork, edit and resend, side chat, **New Task from this**, **Add to Task**
-  and **Save to Project** show as unavailable, with the reason. **Share**
-  and **New chat from this message** are not offered. Station itself
-  refuses a fork, an edit and resend, a side chat, a new Task, Add to Task
-  and a share link if asked directly; **New chat from this message** and
-  **Save to Project** are held back only in the app.
+- Fork, edit and resend, side chat, **New Task from this**, **Add to Task**,
+  **Save to Project** and **Put in Orbit** show as unavailable, with the
+  reason. **Share** and **New chat from this message** are not offered.
+  Station itself refuses a fork, an edit and resend, a side chat, a new Task,
+  Add to Task and a share link if asked directly; **New chat from this
+  message**, **Save to Project** and **Put in Orbit** are held back only in
+  the app.
 - Another chat's Agent can't read the chat, its basis or its digest, find
   its messages in a search or a knowledge search, see its activity in
   monitoring, wait on it, or send it work. An outside Agent connected to
