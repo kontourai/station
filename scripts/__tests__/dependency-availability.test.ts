@@ -7,6 +7,22 @@ const require = createRequire(import.meta.url);
 const ajvRequire = createRequire(require.resolve('ajv'));
 const uri: typeof import('fast-uri') = ajvRequire('fast-uri');
 
+const fromCycloneDX = createRequire(
+  require.resolve('@cyclonedx/cyclonedx-npm'),
+);
+for (const [caller, resolveFrom] of [
+  ['Station', require],
+  ['libxmljs2', createRequire(fromCycloneDX.resolve('libxmljs2'))],
+] as const) {
+  test(`${caller} resolves a node-gyp with patched tar for header extraction`, () => {
+    const fromGyp = createRequire(resolveFrom.resolve('node-gyp'));
+    const { version } = fromGyp('tar/package.json');
+    expect(gte(version, '8.0.2'), `node-gyp resolves tar ${version}`).toBe(
+      true,
+    );
+  });
+}
+
 test('the GitLab provider’s Engine.IO transport resolves ws patched for GHSA-37g9-w4hg-h9qr', () => {
   // A patched root ws can coexist with an older copy under Engine.IO.
   const fromVoltAgent = createRequire(require.resolve('@voltagent/core'));

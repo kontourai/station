@@ -1,3 +1,4 @@
+import { linkedPullRequestDescription } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { DeviceSettings } from '@kontourai/station-contracts/device-settings';
 import type { ReactNode } from 'react';
 import type { IdentityMarks as WorkIdentity } from '../../utils/identity-marks';
@@ -9,7 +10,6 @@ import { InboxLinkedPullRequest } from '../chat-dock/InboxLinkedPullRequest';
 import { BranchGlyph, MonitorGlyph, PeopleGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { LinkedPullRequestMark } from '../pull-requests/LinkedPullRequestMark';
-import { linkedPullRequestDescription } from '../pull-requests/linked-pull-request-search';
 import { IdentityMarks } from './IdentityMarks';
 import {
   InboxRowChips,

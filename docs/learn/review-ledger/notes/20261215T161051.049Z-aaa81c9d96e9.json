@@ -1,0 +1,7 @@
+{
+  "revision": "fb6a6ec613658e46dbdba360973d1c21981073e0",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Checked the real Git fixture for a moved main and conflicts. Hosted builds compare the composition against its fetched base, local comparisons still use the working tree and merge base, and only confirmed unapproved first paint growth blocks.","inputs":["docs/guides/code-quality.md","scripts/ui-bundle-delta-report.mjs"]}
+  ]
+}

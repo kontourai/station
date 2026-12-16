@@ -246,6 +246,18 @@ resource graph, sibling-repository scraping, provider-supplied owner stamping,
 unauthorized hit/count projection, cached-snippet authority, inferred identity,
 unbounded fan-out, or a second command-palette registry.
 
+**Linked pull requests.** A request explicitly including `session` in
+`filters.kinds` also selects `station.linked-pull-requests`. The device preview
+requests it in Search and Project search. The host requires personal mode and
+the Pull request agent feedback preview. The provider reads up to 500 recent
+owner-scoped history rows in process, excludes remote environments, applies
+the Project filter and checks access to the whole conversation before one
+batch of linked observations. It reads existing snapshots without scheduling
+forge requests. A number can match an unobserved link. Title words require a
+current snapshot. The source reports partial results when history or the
+eight-chat result window is truncated. The palette keeps loaded matches,
+combines duplicates by conversation ID and resolves the chat again on open.
+
 The current Task and message providers return bounded result windows and do
 not issue search-page continuations; they reject a provider continuation if
 one is supplied. The generic aggregator's continuation support is a separate

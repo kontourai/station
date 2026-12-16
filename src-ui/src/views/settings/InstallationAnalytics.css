@@ -1,0 +1,144 @@
+.installation-analytics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-3);
+  padding: var(--k-space-4);
+  margin-block: var(--k-space-3);
+  background: var(--k-panel);
+  color: var(--k-text);
+  border: var(--k-border-thin) solid var(--k-line-strong);
+  border-radius: var(--k-radius-md);
+  font-size: var(--k-text-sm);
+  line-height: var(--k-leading-normal);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.installation-analytics > header {
+  display: flex;
+  gap: var(--k-space-3);
+  align-items: center;
+}
+.installation-analytics > header > svg {
+  color: var(--k-action);
+  flex-shrink: 0;
+  font-size: var(--k-text-xl);
+}
+.installation-analytics > header > div {
+  margin-inline-end: auto;
+}
+.installation-analytics h3 {
+  font-size: var(--k-text-md);
+  margin: 0;
+}
+.installation-analytics :is(p, dl, dd, ul) {
+  margin: 0;
+}
+.installation-analytics :is(p, dt, header > div > span, li > span) {
+  color: var(--k-text-muted);
+}
+.installation-analytics > label {
+  display: grid;
+  gap: var(--k-space-1);
+  font-weight: 600;
+}
+.installation-analytics summary {
+  cursor: pointer;
+  min-height: 44px;
+  align-content: center;
+}
+.installation-analytics > details {
+  border-block: var(--k-border-thin) solid var(--k-line);
+}
+.installation-analytics > details[open] {
+  padding-bottom: var(--k-space-3);
+}
+.installation-privacy {
+  display: grid;
+  gap: var(--k-space-2);
+  padding-block: var(--k-space-2);
+}
+.installation-privacy p {
+  display: flex;
+  gap: var(--k-space-2);
+}
+.installation-privacy svg {
+  flex-shrink: 0;
+  margin-top: var(--k-space-1);
+  color: var(--k-action);
+}
+.installation-report-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding-block: var(--k-space-3);
+  border-radius: var(--k-radius-sm);
+  background: var(--k-bg);
+  text-align: center;
+}
+.installation-report-counts > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: end;
+}
+.installation-report-counts > div + div {
+  border-inline-start: var(--k-border-thin) solid var(--k-line-strong);
+}
+.installation-report-counts dd {
+  font-size: var(--k-text-xl);
+  font-weight: 600;
+}
+.installation-outcomes__bar,
+.installation-outcomes__legend {
+  display: flex;
+}
+.installation-outcomes__bar {
+  margin-block: var(--k-space-2);
+  height: var(--k-space-2);
+  border-radius: var(--k-radius-sm);
+  overflow: hidden;
+}
+.installation-outcomes__legend {
+  flex-wrap: wrap;
+  gap: var(--k-space-2) var(--k-space-3);
+}
+.installation-outcomes__legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+.installation-outcomes__legend span::before {
+  content: "";
+  width: var(--k-space-2);
+  height: var(--k-space-2);
+  border-radius: 50%;
+}
+.installation-outcomes__bar span,
+.installation-outcomes__legend span::before {
+  background: var(--k-positive);
+}
+.installation-outcomes__bar span:nth-child(2),
+.installation-outcomes__legend span:nth-child(2)::before {
+  background: var(--k-negative);
+}
+.installation-outcomes__bar span:last-child,
+.installation-outcomes__legend span:last-child::before {
+  background: var(--k-neutral);
+}
+.installation-outcomes ul {
+  list-style: none;
+  padding: 0;
+}
+.installation-outcomes li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--k-space-1);
+  padding-block: var(--k-space-2);
+  border-top: var(--k-border-thin) solid var(--k-line);
+}
+.installation-analytics > .action-row > button {
+  flex: 1 1 auto;
+}
+.installation-outcomes > details {
+  margin-top: var(--k-space-2);
+  border-top: var(--k-border-thin) solid var(--k-line);
+}

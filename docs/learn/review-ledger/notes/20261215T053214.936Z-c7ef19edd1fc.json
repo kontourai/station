@@ -1,0 +1,7 @@
+{
+  "revision": "2a39323e12c95d2c0a7c66eefd5d7db90f64c757",
+
+  "notes": [
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"Checked the revised hosted analytics guide against the proposal. A gap remains unknown, weekly cohorts are observations of participating homes, and daily version totals leave upgrade outcomes and distribution history as proposals.","inputs":["docs/design/opt-in-installation-analytics.md","docs/reference/usage-telemetry.md"]}
+  ]
+}

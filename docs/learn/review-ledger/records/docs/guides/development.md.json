@@ -90,6 +90,8 @@
 
     "scripts/verification-policy-gate.mjs",
 
+    "src-desktop/src/custom_frontend.rs",
+
     "src-server/__test-utils__/read-json.ts",
 
     "src-server/__test-utils__/route-test-app.ts",

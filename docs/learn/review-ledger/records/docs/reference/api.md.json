@@ -742,6 +742,8 @@
 
     "src-server/capabilities/__tests__/consumed-capability-flags.test.ts",
 
+    "src-server/services/installation-analytics.ts",
+
     "packages/contracts/src/project-shared-task.ts",
 
     "src-server/routes/projects/shared-task-presence.ts",

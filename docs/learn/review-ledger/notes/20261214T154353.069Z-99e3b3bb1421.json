@@ -1,0 +1,17 @@
+{
+  "revision": "725f7984be7c055033c9ff1ebf40f15a758bdf77",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the new opt-in Chromium workload against agent, quality and operations guidance. It uses the existing profiling runner and shared slot. Verification selection, promotion, fixture rules, transfer gates and gallery expectations stay unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the new opt-in Chromium workload against agent, quality and operations guidance. It uses the existing profiling runner and shared slot. Verification selection, promotion, fixture rules, transfer gates and gallery expectations stay unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the new opt-in Chromium workload against agent, quality and operations guidance. It uses the existing profiling runner and shared slot. Verification selection, promotion, fixture rules, transfer gates and gallery expectations stay unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the new opt-in Chromium workload against agent, quality and operations guidance. It uses the existing profiling runner and shared slot. Verification selection, promotion, fixture rules, transfer gates and gallery expectations stay unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the new opt-in Chromium workload against agent, quality and operations guidance. It uses the existing profiling runner and shared slot. Verification selection, promotion, fixture rules, transfer gates and gallery expectations stay unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the new opt-in Chromium workload against agent, quality and operations guidance. It uses the existing profiling runner and shared slot. Verification selection, promotion, fixture rules, transfer gates and gallery expectations stay unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}
