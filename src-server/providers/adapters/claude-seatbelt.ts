@@ -74,7 +74,7 @@ const CREDENTIAL_ENV_KEYS = [
 
 /** The setup step a missing confined credential names. */
 export const CONFINED_CLAUDE_CREDENTIAL_SETUP =
-  "Give confined Claude sessions a credential of their own: set ANTHROPIC_API_KEY, or a CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token`, in the Claude connection's environment. Until then a workspace full-access Claude session runs at Auto.";
+  "Give confined Claude sessions a credential of their own: set ANTHROPIC_API_KEY, or a CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token`, in the Claude connection's environment.";
 
 /**
  * The Station-owned configuration directory a confined session uses. It is
@@ -278,8 +278,7 @@ export function confinedClaudeCredentialCheck(
 }
 
 /**
- * Why a start that asked for Seatbelt or bubblewrap runs at Auto with
- * nothing engaged instead, derived in order from checks, or the
+ * The refusal reason for a Seatbelt or bubblewrap start, or the
  * configuration directory a confined start uses.
  */
 export function confinedClaudeDecision(

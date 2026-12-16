@@ -176,10 +176,8 @@ export class ConfinementRefusedError extends SessionStartRefusedError {
  * `never` requires an `os-profile` mechanism. Every other start requires
  * `host`, and is recorded honestly as such.
  *
- * `appliedMode` is the mode the engine is given, after
- * `ApprovalPosture.resolve`: an engine with no mechanism at all (ACP) has
- * already had a `workspace` `never` lowered to `auto` there, so it requires
- * nothing here. Codex and Claude keep `never` and require `os-profile`.
+ * The start mode comes from ApprovalPosture after managed limits. A
+ * missing mechanism refuses the start, including inherited full access.
  */
 export function requiredConfinementLevel(
   confinement: StationConfinement,
@@ -447,26 +445,6 @@ export function observedConfinementRecord(
     policyBasis: plan.policyBasis,
     ...(writeGrants ? { writeGrants: [...writeGrants] } : {}),
     ...(network === 'restricted' ? { network } : {}),
-  };
-}
-
-/**
- * #2494: the record of a start whose plan asked for confinement but which
- * ran with none engaged, at a lower approval mode, for `reason`. Not
- * required (the mode the engine runs at no longer requires it), and
- * `no-mechanism`: nothing confines it.
- */
-export function fallbackConfinementRecord(
-  plan: Pick<ConfinementPlan, 'policyBasis'>,
-  reason: ConfinementFallbackReason,
-): ExecutionConfinementRecord {
-  return {
-    level: 'host',
-    required: false,
-    posture: 'no-mechanism',
-    workspaceAccess: 'mounted',
-    policyBasis: plan.policyBasis,
-    fallback: reason,
   };
 }
 

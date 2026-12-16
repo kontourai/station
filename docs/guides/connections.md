@@ -1825,17 +1825,17 @@ app-home opt-in or a selected credential profile.
 
 On macOS, a Claude session that a Project member, a shared Agent or delegated
 work starts at full access runs inside Station's Seatbelt profile. Such a
-session cannot use your Keychain login, and Station never copies it there.
-Give it a credential of its own: set `ANTHROPIC_API_KEY`, or a
+session needs its own credential. Station does not copy your Keychain login
+into the confined home. Set `ANTHROPIC_API_KEY`, or a
 `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`, in the Claude
-connection's `env`. Without one, such a session runs at Auto, and says so. The
+connection's `env`. Without a usable credential the session cannot start. The
 optional **Confined Claude credential** readiness entry reports whether one is
 present. A confined session uses a Station-owned Claude configuration
 directory, so your own `CLAUDE.md`, settings, hooks, plugins and MCP
 configuration do not apply to it. A selected credential profile gets a
 confined copy of its own that starts empty, so a login held only in that
-profile does not reach it: the session runs at Auto until it has an
-environment credential. The readiness entry checks only the default confined
+profile does not reach it. Give the session its own environment credential
+or enroll a credential in the confined home. The readiness entry checks only the default confined
 home. `station doctor` asks the selected Station the question a start asks:
 whether the Seatbelt profile applies on that Station's host, and whether a
 confined start that names no credential profile of its own (the connection's
@@ -1901,9 +1901,10 @@ connecting to an SSH agent socket, and Station does not give it its own
 browser. The Claude connection must use Anthropic's API or an `https:`
 `ANTHROPIC_BASE_URL`. Such a session is refused, naming why, rather than run
 open: on Linux and for Codex, where a restricted network is not available
-yet; with a connection that uses Bedrock, Vertex or Foundry; and where it
-would otherwise run at Auto (no confined credential, a folder too broad to
-confine, a resume recorded elsewhere, an adoption). Tools inside the session
+yet, or with a connection that uses Bedrock, Vertex or Foundry. Under either
+network policy, a required sandbox must have a usable credential and a safe
+workspace. Claude cannot resume or adopt a transcript bound to a different
+configuration home under that sandbox. Tools inside the session
 reach the listed hosts over HTTPS only, through the proxy variables Station
 sets; `ssh` and plain HTTP are blocked. Station also does not let such a
 session drive a device, render HTML previews, start or steer other

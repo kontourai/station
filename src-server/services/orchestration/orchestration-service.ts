@@ -318,7 +318,6 @@ import {
 } from '../../security/coding-authority.js';
 import {
   type ConfinementProvider,
-  ConfinementRefusedError,
   noMechanismConfinementRecord,
   readConfinementRecord,
   requiredConfinementLevel,
@@ -10017,15 +10016,10 @@ export class OrchestrationService {
             readExecutionWorkspaceBinding(internal?.executionWorkspace)
               ? 'worktree'
               : 'shared';
-          const inheritedApproval = await this.inheritableApprovalLevel(
-            await this.delegationApprovalDefault(
-              postureInput.threadId,
-              postureInput.metadata?.delegation,
-              internal?.delegationProvenance,
-            ),
-            adapter.provider,
-            confinement,
-            isolationMode,
+          const inheritedApproval = await this.delegationApprovalDefault(
+            postureInput.threadId,
+            postureInput.metadata?.delegation,
+            internal?.delegationProvenance,
           );
           const startModelOptions = await this.approvalPosture.resolve({
             threadId: postureInput.threadId,
@@ -18508,7 +18502,13 @@ export class OrchestrationService {
     confinement: StationConfinement,
     isolationMode: WorkspaceIsolationMode,
   ): Promise<T> {
-    const appliedMode = approvalKnobSupported(engine)
+    const appliedMode = this.approvalKnobForThread(
+      input.threadId,
+      engine,
+      typeof input.metadata?.connectionId === 'string'
+        ? input.metadata.connectionId
+        : undefined,
+    )
       ? readApprovalMode(input.modelOptions)
       : undefined;
     const network =
@@ -18533,42 +18533,6 @@ export class OrchestrationService {
           noMechanismConfinementRecord(resolution),
       },
     };
-  }
-
-  /**
-   * An inherited Full access is sandboxed (`requiredConfinementLevel`), so
-   * where this host has no sandbox that can run this engine's start, it is
-   * lowered to Auto rather than refusing the delegated start: delegating from
-   * a Full-access chat never fails for want of a sandbox. A Full access the
-   * person picks there still refuses with its reason, as before; this only
-   * shapes a default.
-   */
-  private async inheritableApprovalLevel(
-    level: ApprovalMode | undefined,
-    engine: EngineId,
-    confinement: StationConfinement,
-    isolationMode: WorkspaceIsolationMode,
-  ): Promise<ApprovalMode | undefined> {
-    if (level !== 'never') return level;
-    if (requiredConfinementLevel(confinement, level) === 'host') return level;
-    try {
-      const network = await this.options.confinedNetworkPolicy?.();
-      const resolution = resolveConfinement({
-        confinement,
-        engine,
-        appliedMode: level,
-        isolationMode,
-        providers:
-          this.options.confinementProviders ?? DEFAULT_CONFINEMENT_PROVIDERS,
-        network: () => network,
-      });
-      return resolution.plan ? level : 'auto';
-    } catch (error) {
-      // No mechanism (or none that can restrict the network) for this
-      // engine here: the start this would refuse runs at Auto instead.
-      if (error instanceof ConfinementRefusedError) return 'auto';
-      throw error;
-    }
   }
 
   /**

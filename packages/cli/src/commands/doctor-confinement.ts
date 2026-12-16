@@ -203,7 +203,7 @@ function credentialCheck(
       return {
         label,
         status: 'warn',
-        detail: `None a confined start can use (${credential.fallback}): a start that asks for confinement runs at Auto with nothing engaged. ${doctorConfinementText(credential.remedy)} ${scope}`,
+        detail: `None a confined start can use (${credential.fallback}): a confined session cannot start without its own credential. ${doctorConfinementText(credential.remedy)} ${scope}`,
       };
     case 'unverified':
       return {
