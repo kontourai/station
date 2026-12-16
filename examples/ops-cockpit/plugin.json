@@ -2,7 +2,7 @@
   "name": "ops-cockpit",
   "version": "0.1.0",
   "displayName": "Ops Cockpit",
-  "description": "Work lanes and Standing Agents beside Chat",
+  "description": "Work lanes and Orbit beside Chat",
   "entrypoint": "src/index.tsx",
   "permissions": ["layout.primaryChat"],
   "layout": { "slug": "ops-cockpit", "source": "./layout.json" }

@@ -2725,6 +2725,62 @@ describe('settings catalog completeness', () => {
     expect(screen.queryByRole('checkbox', { name: 'Quiet hours' })).toBeNull();
   });
 
+  test('filters Chat down to the matching controls and restores the full page on clear', async () => {
+    settingsObservation = null;
+    window.history.replaceState({}, '', '/settings?view=chat');
+    await renderSettings();
+    const search = screen.getByRole('searchbox', { name: 'Filter settings' });
+    const tools = () =>
+      screen.queryByRole('switch', { name: 'Show tool details' });
+    expect(tools()).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'show reasoning' } });
+    const reasoning = screen.getByRole('switch', { name: 'Show reasoning' });
+    expect(tools()).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Confirmations' })).toBeNull();
+    expect(
+      screen.queryByRole('group', { name: 'Station chat settings' }),
+    ).toBeNull();
+    expect(screen.queryByText('Default chat font size')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open providers' })).toBeNull();
+    fireEvent.click(reasoning);
+    expect(setDeviceSetting).toHaveBeenCalledWith(
+      'chatShowReasoning',
+      !deviceChatSettings.chatShowReasoning,
+    );
+    fireEvent.change(search, { target: { value: 'defaultChatFontSize' } });
+    expect(
+      screen
+        .getByRole('spinbutton', { name: 'Default chat font size' })
+        .matches(':disabled'),
+    ).toBe(true);
+    expect(screen.queryByRole('switch', { name: 'Show reasoning' })).toBeNull();
+    fireEvent.change(search, { target: { value: '' } });
+    expect(tools()).toBeTruthy();
+  });
+
+  test.each([
+    [
+      'Haptic feedback',
+      'Available on a mobile device with haptic feedback support.',
+    ],
+    ['Open last Station on launch', 'Available in the mobile app.'],
+    ['Desktop app updates', 'Available in the desktop app.'],
+  ])(
+    'explains where to find %s when searching on the web',
+    async (title, reason) => {
+      window.history.replaceState({}, '', '/settings?view=chat');
+      await renderSettings();
+      const filter = screen.getByRole('searchbox', { name: 'Filter settings' });
+      fireEvent.change(filter, { target: { value: title } });
+      expect(screen.getByRole('status').textContent).toContain(reason);
+      fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+      expect(document.activeElement).toBe(filter);
+      expect(
+        screen.getByRole('switch', { name: 'Show reasoning' }),
+      ).toBeTruthy();
+    },
+  );
+
   test('keeps the Settings filter focused while a result editor loads', async () => {
     overviewPreviewEnabled = true;
     configSnapshot = {

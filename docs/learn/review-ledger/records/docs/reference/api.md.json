@@ -756,6 +756,14 @@
 
     "src-server/services/installation-analytics.ts",
 
+    "packages/contracts/src/standing-agents.ts",
+
+    "src-server/routes/orchestration/standing-agents.ts",
+
+    "src-server/services/orchestration/orbit-receipt.ts",
+
+    "src-server/services/orchestration/standing-agents-service.ts",
+
     "src-server/routes/plugins/plugin-rollout-routes.ts",
 
     "src-server/services/plugins/plugin-rollout.ts"

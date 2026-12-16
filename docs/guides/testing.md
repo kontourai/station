@@ -2253,9 +2253,11 @@ restores the Station switches. Device settings stay in the temporary browser.
 Run the Settings spec with `--grep='desktop sign-in'` to check the other
 entry point. A fresh desktop browser exchanges a one-time sign-in token,
 opens four Settings destinations by command, changes Text size with the
-keyboard and restores cookies and local storage in a fresh desktop context.
-A direct link must focus the saved choice. This skips the old worker cache.
-The phone case separately reloads in place.
+keyboard and filters Chat settings. Once the service worker controls the
+tab, the test reloads in place without granting notification permission.
+The saved size must return under an active worker. The test also restores
+cookies and local storage in a fresh desktop context and checks that a
+direct link focuses the saved choice.
 
 For a new feature, exercise its own entry, failure, retry, save and return
 in both configurations. A green Settings check only covers that journey.
