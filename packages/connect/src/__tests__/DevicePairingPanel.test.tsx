@@ -1450,9 +1450,7 @@ describe('device pairing panels', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
 
-    expect(
-      await screen.findByText('Pairing outcome needs review'),
-    ).toBeTruthy();
+    expect(await screen.findByText('Pairing interrupted')).toBeTruthy();
     expect(
       screen.queryByText('Waiting for approval on this Station…'),
     ).toBeNull();
@@ -2296,6 +2294,133 @@ describe('device pairing panels', () => {
     });
   }
 
+  test('an added address negotiates cookie delivery only once while waiting for approval', async () => {
+    vi.useFakeTimers({
+      toFake: [
+        'Date',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+      ],
+    });
+    const deliveries: string[] = [];
+    const onPaired = vi.fn();
+    mockRequesterFetch().mockImplementation(async (url, init) => {
+      if (!String(url).endsWith('/exchange'))
+        return response(
+          {
+            status: 'pending',
+            offerId: 'offer',
+            requestId: 'request',
+            expiresAt: Date.now() + 300_000,
+          },
+          202,
+        );
+      const { delivery } = JSON.parse(String(init?.body));
+      deliveries.push(delivery ?? 'bearer');
+      if (delivery) return response({ error: 'origin_forbidden' }, 403);
+      if (deliveries.length === 2)
+        return response({ error: 'request_not_confirmed' }, 409);
+      return response({
+        environmentId: 'environment',
+        device: { id: 'device' },
+        credential: 'paired',
+      });
+    });
+    render(
+      <JoinDevicePairingPanel
+        layout="card"
+        initialMode="manual"
+        initialManualEndpoint={location.origin}
+        initialManualCode="ABCDE12345"
+        onPaired={onPaired}
+        onCancel={vi.fn()}
+      />,
+    );
+    await tick(600);
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await tick(600);
+    await tick(600);
+    await tick(1000);
+    expect(onPaired).toHaveBeenCalledOnce();
+    expect(deliveries).toEqual(['browser-cookie', 'bearer', 'bearer']);
+  });
+
+  test('a suspended approval check waits for a visible online page and resumes once', async () => {
+    vi.useFakeTimers({
+      toFake: [
+        'Date',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+      ],
+    });
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    let exchanges = 0;
+    directPairingFetch((attempt) => {
+      exchanges = attempt;
+      return attempt === 1
+        ? response({ error: 'request_not_confirmed' }, 409)
+        : PAIRED_RESPONSE();
+    });
+    const { onPaired } = renderDirectJoin();
+    await tick(600);
+    await tick(600);
+    expect(exchanges).toBe(1);
+    hidden.mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await tick(120_000);
+    expect(exchanges).toBe(1);
+    online.mockReturnValue(false);
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await tick(5000);
+    expect(exchanges).toBe(1);
+    online.mockReturnValue(true);
+    window.dispatchEvent(new Event('online'));
+    await tick(10);
+    expect(exchanges).toBe(2);
+    expect(onPaired).toHaveBeenCalledOnce();
+  });
+
+  test('a code card restores a held attempt and clears the old code only after review', async () => {
+    const pending: PendingPairingExchange = {
+      endpoint: location.origin,
+      offerId: 'old-offer',
+      proof: 'ABCDE12345',
+      requestId: 'old-request',
+      expiresAt: Date.now() + 60_000,
+      browserSession: true,
+      requestKind: 'code',
+    };
+    expect(await claimPendingPairingExchange(pending)).toBe('claimed');
+    const requests = mockRequesterFetch();
+    render(
+      <JoinDevicePairingPanel
+        layout="card"
+        initialMode="manual"
+        initialManualEndpoint={location.origin}
+        initialManualCode={pending.proof}
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    const alert = await screen.findByRole('alert');
+    expect(
+      within(alert).getByRole('heading', { name: 'Pairing interrupted' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Use a new code' }));
+    expect(
+      (await screen.findByLabelText<HTMLInputElement>('Pairing code')).value,
+    ).toBe('');
+    expect((await restoreHeldPairingExchanges()).held).toEqual([]);
+    expect(requests).not.toHaveBeenCalled();
+  });
+
   /**
    * Backgrounding the app is not a pairing failure. Android suspends the
    * webview, the in-flight exchange dies with a network error carrying no HTTP
@@ -2328,7 +2453,7 @@ describe('device pairing panels', () => {
     expect(
       screen.queryByText('Couldn’t connect. Check the code and try again.'),
     ).toBeNull();
-    expect(screen.getByText('Pairing outcome needs review')).toBeTruthy();
+    expect(screen.getByText('Pairing interrupted')).toBeTruthy();
 
     await tick(1_000);
     expect(onPaired).not.toHaveBeenCalled();
@@ -2576,10 +2701,10 @@ describe('device pairing panels', () => {
     const { view } = renderDirectJoin();
     await tick(600);
     await tick(600);
-    expect(screen.getByText('Pairing outcome needs review')).toBeTruthy();
+    expect(screen.getByText('Pairing interrupted')).toBeTruthy();
 
     await tick(30_000);
-    expect(screen.getByText('Pairing outcome needs review')).toBeTruthy();
+    expect(screen.getByText('Pairing interrupted')).toBeTruthy();
     view.unmount();
   });
 
@@ -2608,7 +2733,7 @@ describe('device pairing panels', () => {
     const { view } = renderDirectJoin(onPaired);
     await tick(600);
     await tick(600);
-    expect(screen.getByText('Pairing outcome needs review')).toBeTruthy();
+    expect(screen.getByText('Pairing interrupted')).toBeTruthy();
 
     await tick(30_000);
     expect(exchanges).toBe(1);
@@ -2650,7 +2775,7 @@ describe('device pairing panels', () => {
     const { view } = renderDirectJoin(onPaired);
     await tick(600);
     await tick(600);
-    expect(screen.getByText('Pairing outcome needs review')).toBeTruthy();
+    expect(screen.getByText('Pairing interrupted')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/revoke (that|any) access/);
     const requestsBefore = fetchSpy.mock.calls.filter(
       ([input]) => !String(input).endsWith('/exchange'),
@@ -2672,7 +2797,7 @@ describe('device pairing panels', () => {
       .map(([, init]) => JSON.parse(String(init?.body)).clientInstanceId);
     expect(new Set(bodies).size).toBe(1);
     expect(onPaired).toHaveBeenCalledTimes(2);
-    expect(screen.queryByText('Pairing outcome needs review')).toBeNull();
+    expect(screen.queryByText('Pairing interrupted')).toBeNull();
     view.unmount();
   });
 
@@ -2696,7 +2821,7 @@ describe('device pairing panels', () => {
     const { view } = renderDirectJoin();
     await tick(600);
     await tick(600);
-    expect(screen.getByText('Pairing outcome needs review')).toBeTruthy();
+    expect(screen.getByText('Pairing interrupted')).toBeTruthy();
     view.unmount();
   });
 
@@ -2714,7 +2839,7 @@ describe('device pairing panels', () => {
     const { view } = renderDirectJoin();
     await tick(600);
     await tick(600);
-    expect(screen.getByText('Pairing outcome needs review')).toBeTruthy();
+    expect(screen.getByText('Pairing interrupted')).toBeTruthy();
     view.unmount();
   });
 

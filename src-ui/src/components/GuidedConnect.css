@@ -124,6 +124,14 @@
   border-radius: var(--st-radius-card);
   background: var(--k-panel);
 }
+.guided-connect__card:has(.pairing-review)
+  > :is(
+    .guided-connect__steps,
+    .guided-connect__aside,
+    .guided-connect__heading
+  ) {
+  display: none;
+}
 .guided-connect__heading {
   margin: 0;
   font-size: var(--st-heading);

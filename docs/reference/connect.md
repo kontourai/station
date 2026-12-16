@@ -866,7 +866,10 @@ or the saved Station is renamed, and stops only on approval, decline, expiry,
 or **Stop waiting**. Stopping clears that request's number from the toolbar,
 even during a check. A newer request for the same Station keeps its number.
 If a check was already sent and its outcome is unknown, the device keeps
-the attempt for review. On approval during a normal wait, the device connects
+the attempt for review. A hidden or offline page waits until it is visible
+and online to start the next check. Once the Station refuses cookie delivery
+for an added address, subsequent checks for this request use bearer delivery
+directly. On approval during a normal wait, the device connects
 and the dialog closes automatically.
 
 `completeVerifiedPairing` (`packages/connect/src/react/pairingCompletion.ts`)
@@ -874,9 +877,11 @@ refuses to save access that would replace the selected Station's access or
 route, except when the selected Station is the target and this device holds no
 access to it (no saved credential or device session, and no differing reported
 identity). `observePendingPairingApproval` skips records marked
-`exchangeAttempt`. Choose **Connect again** to retire a held attempt.
-A direct request starts again immediately. For a code, create a new one
-on the Station and enter it on this device. Approving the new request
+`exchangeAttempt`. **Pairing interrupted** means the device cannot verify
+the result. **Connect again** retires a held direct request and sends a new
+one. For a code, choose **Use a new code** and enter a fresh code from the
+Station. A code-only page can show this warning again after a reload without
+sending the old code. Approving the new request
 supersedes the unsaved grant for the same client instance.
 
 Use the paired-device inventory in the same host panel to revoke one device.
