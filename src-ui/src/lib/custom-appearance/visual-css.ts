@@ -75,23 +75,21 @@ export function customAppearanceVisualCss(
       // A single bright or dark patch can sit behind a label after cropping.
       // Back the text with the same surface its theme is rated against.
       // Leave the gaps clear and avoid inspecting photos on every scroll.
-      `
-        :where(.chat-dock__workspace) .inbox-row { background-color: var(--k-panel); }
-        .chat-dock__workspace :is(
-          .chat-dock-inbox__toolbar, .chat-inspector__tabs,
-          .session-context-card__section, .session-context-card__title,
-          .session-context-card__rows, .session-context-card__summary,
-          .session-context-card__usage, .session-context-card__footer
-        ),
-        :is(.main-content, .chat-dock__workspace) :is(
-          [data-surface="composer"], [data-surface="chat-header"]
-        ) { background-color: var(--k-panel) !important; }
-        .chat-dock__workspace [data-surface="message"]:not([data-message-role="user"]) {
-          background-color: var(--k-bg);
-          border-radius: var(--k-radius-md);
-          box-shadow: 0 0 0 var(--k-space-1) var(--k-bg);
-        }
-      `,
+      ':where(.chat-dock__workspace) .inbox-row { background-color: var(--k-panel); }',
+      '.chat-dock__workspace :is(',
+      '  .chat-dock-inbox__toolbar, .chat-inspector__tabs,',
+      '  .session-context-card__section, .session-context-card__title,',
+      '  .session-context-card__rows, .session-context-card__summary,',
+      '  .session-context-card__usage, .session-context-card__footer',
+      '),',
+      ':is(.main-content, .chat-dock__workspace) :is(',
+      '  [data-surface="composer"], [data-surface="chat-header"]',
+      ') { background-color: var(--k-panel) !important; }',
+      '.chat-dock__workspace [data-surface="message"]:not([data-message-role="user"]) {',
+      '  background-color: var(--k-bg);',
+      '  border-radius: var(--k-radius-md);',
+      '  box-shadow: 0 0 0 var(--k-space-1) var(--k-bg);',
+      '}',
     );
   }
   if (panelOpacity !== undefined) {
