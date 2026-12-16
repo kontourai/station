@@ -1506,6 +1506,17 @@ function MessageBubbleComponent({
                   Task proposal · Read only
                 </span>
                 <TaskProposalDetails proposal={taskProposal} />
+                <p className="task-proposal__note">
+                  {connection?.record || !connection?.station?.stationName ? (
+                    'Open the original chat to create this Task.'
+                  ) : (
+                    <>
+                      Open this chat on{' '}
+                      <strong>{connection.station.stationName}</strong> to
+                      create this Task.
+                    </>
+                  )}
+                </p>
               </section>
             ))}
         </div>

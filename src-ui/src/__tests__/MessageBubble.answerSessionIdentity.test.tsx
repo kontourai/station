@@ -320,9 +320,13 @@ test.each(['direct', 'relay', 'record'] as const)(
     readRatings.mockClear();
     proposalCardProps.length = 0;
     view.rerender(transcript(route));
-    expect(
-      screen.getByRole('region', { name: 'Task proposal' }).textContent,
-    ).toContain('Steps have counts.');
+    const brief = screen.getByRole('region', { name: 'Task proposal' });
+    expect(brief.textContent).toContain('Steps have counts.');
+    expect(brief.textContent).toContain(
+      route === 'record'
+        ? 'Open the original chat to create this Task.'
+        : 'Open this chat on Receiver to create this Task.',
+    );
     expect.soft(screen.queryByRole('button', create)).toBeNull();
     expect.soft(screen.queryByRole('button', rating)).toBeNull();
     expect.soft(screen.queryByTitle('Trace: trace-123')).toBeNull();

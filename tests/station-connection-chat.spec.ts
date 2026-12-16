@@ -343,6 +343,9 @@ test('a settled relay chat reads only through its tunnel and is not re-negotiate
   ).toContainText('Settled receiver reply.');
   const proposal = page.getByRole('region', { name: 'Task proposal' });
   await expect(proposal).toContainText('Each step names the correct Station.');
+  await expect(proposal).toContainText(
+    'Open this chat on Receiver to create this Task.',
+  );
   await expect(
     proposal.getByRole('button', { name: 'Create Task' }),
   ).toHaveCount(0);
