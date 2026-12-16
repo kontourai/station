@@ -144,6 +144,26 @@ Demote plumbing into the specific action or details view that needs it:
   collide), label **every** row — including the home Station — so home is never
   ambiguous.
 
+### Visuals and simplicity over verbosity
+
+Multi-Station chrome fails when every row turns into a paragraph explaining
+routing, scope, or failure semantics. Prefer **scannable visual cues** over
+explanatory prose:
+
+- **Distinct per-Station visual marks:** Give each Station a quiet icon
+  (laptop, desktop, server, cloud) and consistent color/shape status dot so
+  people recognize where work lives at a glance without reading sentences.
+- **No persistent explanatory paragraphs or warning walls:** Never add static
+  helper banners explaining admin scope, offline caching, or relay rules in
+  normal views. Put extended context behind tooltips, hover/focus details, or a
+  closed **Details** disclosure.
+- **One-line status and recovery:** Compact chips and single-line actions win:
+  `Office PC · Offline · Retry`, `Limited · via Laptop`, `Check delivery`.
+  Keep copy to the fewest concrete words that preserve honesty (e.g.,
+  *“2 Stations clear · Office PC offline”* instead of multi-sentence notices).
+- **Shape + color, never color alone:** Match Station's accessibility rules —
+  pair every status dot with a concise state word or distinct icon shape.
+
 ## Concrete UX specification
 
 ### Navigation and surfaces
