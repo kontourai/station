@@ -495,6 +495,18 @@ you can reuse across chats. In Orbit, you can use the same Agent template
 for Daybreak, which prepares a morning brief, and Radar, which checks
 dependencies. Each has its own instructions, notes and routines.
 
+To repeat work from a local chat you can edit, open the chat menu and choose
+**Put in Orbit…**. Review the first available request as a starting brief.
+Edit or omit the notes drawn from later requests. Only the text you keep
+goes into the new setup. The original transcript, files and approvals stay
+in the source chat. Choose **Repeat weekly** to set a day and local time.
+**Start chat and save paused** starts a new **Ask first** chat, which can
+use model credits. The weekly routine waits for you to enable it under
+**Setup**. On older Stations, check the displayed UTC time because the
+local hour can shift when clocks change.
+
+To start from a template or keep an existing chat instead, follow these steps.
+
 1. Open **Orbit** and choose **Add to Orbit**.
 2. Pick a starter role or describe the work and choose **Review proposal**.
    To keep a chat you own, select **Choose an existing chat**.
@@ -512,6 +524,17 @@ runs from current routines. Select a stitch on the patch or a row in the
 list, then **Run details** to open that run in Automations. Retries share
 one stitch. **Webhook routine** identifies the routine, which you can
 also run manually.
+
+**Latest** and **Runs** show a report when Station can match the run to
+a turn. The reply is the agent’s account. **Station recorded** shows the
+tool outcomes reported for that turn. A completed run can include a failed
+tool call. Check important claims against their sources. Expand the
+instructions and notes to see what Station sent at the time, even if you
+edited them later. If the previous run of the same routine is available,
+the report also compares the two messages. **Review in chat** opens the
+home chat for a pending request.
+**Agenda** lists the next run of each active local schedule in your time
+zone. Select a row to open that agent.
 
 In **Setup**, change the patch, instructions or memory notes. You write
 these notes yourself. Under **Routines**, add a UTC cron schedule or a

@@ -15,6 +15,7 @@ import { TrashGlyph } from '../../components/icons/Glyph';
 import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { cronToHuman } from '../../lib/scheduleSentence';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { PatchChoice, patchVariant } from './OrbitSetup';
 import { StandingAgentChannels } from './StandingAgentChannels';
@@ -308,7 +309,12 @@ function StandingAgentRoutines({
               className="standing-agent-routine content-stack"
             >
               <strong>{routine.name}</strong>
-              {routine.cron ? <p>{routine.cron} UTC</p> : null}
+              {routine.cron ? (
+                <p>
+                  {cronToHuman(routine.cron, { timezone: routine.timezone }) ??
+                    `${routine.cron} ${routine.timezone ?? 'UTC'}`}
+                </p>
+              ) : null}
               {routine.eventTrigger ? (
                 <dl>
                   <dt>Webhook credential</dt>

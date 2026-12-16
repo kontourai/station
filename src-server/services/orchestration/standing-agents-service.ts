@@ -1,10 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
+import {
+  automationRunClientTurnId,
+  type SchedulerJob,
+} from '@kontourai/station-contracts/scheduler';
 import {
   type CreateStandingAgent,
   type CreateStandingAgentRoutine,
   ORBIT_PATCHES,
+  type OrbitAgendaItem,
+  type OrbitRunReceipt,
   STANDING_AGENT_ROUTINE_PREFIX,
   type StandingAgentChannelOption,
   type StandingAgentChannelRef,
@@ -75,6 +80,7 @@ type Person = {
 type Ports = {
   homeDir: string;
   scheduler(): SchedulerService | undefined;
+  receipt?(conversationId: string, key: string): OrbitRunReceipt | null;
   enabled(): boolean;
   peers(): { id: string; name: string }[];
   peerStatus?(agent: StandingAgentRecord): Promise<StandingAgentPeerStatus>;
@@ -166,6 +172,7 @@ function routineLink(job: SchedulerJob): StandingAgentRoutineLink {
     name: job.displayName ?? job.name,
     enabled: job.enabled,
     cron: job.schedule?.kind === 'cron' ? job.schedule.expr : job.cron,
+    timezone: job.schedule?.kind === 'cron' ? job.schedule.timezone : undefined,
     eventTrigger: job.eventTrigger,
     nextRun: job.nextRun,
   };
@@ -246,6 +253,7 @@ export class StandingAgentsService {
   inventory(userId: string, operator: boolean) {
     return {
       supportsPatches: true,
+      supportsRoutineTimezone: true,
       agents: Object.values(this.store.read())
         .filter((row) => row.ownerId === userId)
         .map(publicRecord),
@@ -640,7 +648,89 @@ export class StandingAgentsService {
     person.recheck();
     return jobs
       .filter((job) => this.matching(job, agent, person.userId))
-      .map(routineLink);
+      .map((job) => ({
+        ...routineLink(job),
+        supportsReceipts: !!this.ports.receipt,
+      }));
+  }
+
+  async agenda(person: Person): Promise<OrbitAgendaItem[]> {
+    const jobs = await this.scheduler().listBuiltinJobs();
+    person.recheck();
+    const state = this.store.read();
+    return jobs
+      .flatMap((job) => {
+        const id = standingAgentIdForRoutine(job.name);
+        const agent = id && state[id];
+        if (
+          !agent ||
+          agent.removing ||
+          agent.ownerId !== person.userId ||
+          agent.host.kind !== 'local' ||
+          !agent.home.started ||
+          !job.enabled ||
+          !job.nextRun ||
+          job.eventTrigger ||
+          !this.matching(job, agent, person.userId) ||
+          !person.mayMutate(agent.home.conversationId)
+        )
+          return [];
+        return [
+          {
+            agentId: agent.id,
+            routineId: job.name,
+            name: job.displayName ?? job.name,
+            nextRun: job.nextRun,
+          },
+        ];
+      })
+      .sort((a, b) => Date.parse(a.nextRun) - Date.parse(b.nextRun));
+  }
+
+  async receipt(
+    person: Person & { mayRead(conversationId: string): boolean },
+    id: string,
+    name: string,
+    logId: string,
+  ): Promise<OrbitRunReceipt | null> {
+    const unavailable = new StandingAgentError(404, 'Run receipt unavailable.');
+    const checkHome = () => {
+      const agent = this.localHome(person, id, this.store.read());
+      if (
+        !person.mayRead(agent.home.conversationId) ||
+        !this.homeCurrent(agent)
+      )
+        throw unavailable;
+      return agent;
+    };
+    checkHome();
+    if (standingAgentIdForRoutine(name) !== id || !this.ports.receipt)
+      throw unavailable;
+    const scheduler = this.scheduler();
+    const [jobs, logs] = await Promise.all([
+      scheduler.listBuiltinJobs(),
+      scheduler.getJobLogsForProvider('built-in', name, 48),
+    ]);
+    const agent = checkHome();
+    const log = logs.find((row) => row.id === logId && row.job === name);
+    if (
+      !jobs.some(
+        (job) => job.name === name && this.matching(job, agent, person.userId),
+      ) ||
+      !log ||
+      log.skipped ||
+      log.runTarget?.kind !== 'conversation' ||
+      log.runTarget.conversationId !== agent.home.conversationId
+    )
+      throw unavailable;
+    // A scheduler log identifies an attempt. The inbox key uses the occurrence.
+    const suffix = `-${log.attempt ?? 1}`;
+    if (!log.id.endsWith(suffix)) return null;
+    const key = automationRunClientTurnId(log.id.slice(0, -suffix.length));
+    return this.ports.receipt(
+      agent.home.conversationId,
+      standingAgentRoutineTurnKey(name, key),
+    );
   }
 
   private activeAgent(state: State, userId: string, id: string): StoredAgent {
@@ -699,10 +789,13 @@ export class StandingAgentsService {
     const scheduler = this.scheduler();
     if (input.cron !== undefined) {
       try {
-        await scheduler.previewSchedule(input.cron, 1, 'UTC');
+        await scheduler.previewSchedule(input.cron, 1, input.timezone ?? 'UTC');
       } catch (error) {
         if (error instanceof SchedulerScheduleInvalidError)
-          throw new StandingAgentError(400, 'Enter a valid UTC cron schedule.');
+          throw new StandingAgentError(
+            400,
+            'Check the cron schedule and time zone.',
+          );
         throw error;
       }
     }
@@ -727,7 +820,13 @@ export class StandingAgentsService {
         displayName: input.name,
         ...(input.eventTrigger
           ? { eventTrigger: input.eventTrigger }
-          : { schedule: { kind: 'cron', expr: input.cron, timezone: 'UTC' } }),
+          : {
+              schedule: {
+                kind: 'cron',
+                expr: input.cron,
+                timezone: input.timezone ?? 'UTC',
+              },
+            }),
         prompt: input.prompt,
         enabled: false,
         target: {

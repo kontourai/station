@@ -7352,9 +7352,25 @@ does not advertise support.
 
 Orbit routines use the built-in scheduler for run history. Manage
 them through `/api/orchestration/standing-agents/:id/routines`. Creation takes
-`name` and `prompt` with either `cron` in UTC or
+`name` and `prompt` with either `cron` (UTC by default) or
 `eventTrigger: {kind: "inbound-webhook", tokenId}`. Signed webhook delivery
 uses the [existing inbound route](../guides/inbound-webhooks.md#wake-a-standing-agent-routine).
+
+When inventory includes `supportsRoutineTimezone: true`, a cron routine
+also accepts an IANA `timezone`. The routine list returns that zone.
+`GET /agenda` returns the next occurrence for each enabled local schedule
+the person manages, ordered by time. Paused and webhook routines have no
+place in this list.
+
+When a routine advertises `supportsReceipts`, use
+`GET /:id/routines/:name/receipts/:logId` with the scheduler log ID
+(`metadata.legacyLogId` on the run summary). The person must still own
+the agent and have access to the home chat. The server checks the current
+routine, recorded target and placed turn. It returns the original Station
+message, up to 8,000 reply characters, up to 48 tool names and outcomes,
+truncation flags and the title of an open request when available. Tool
+arguments and outputs are excluded. A missing turn returns null. An
+unavailable or older receipt can return 404.
 
 The Orbit agent's `GET /:id/placement` leaf reports the assigned
 Station's status and the availability of routine management. The

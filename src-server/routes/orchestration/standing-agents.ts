@@ -55,6 +55,7 @@ const routine = z.union([
   z.strictObject({
     ...routineFields,
     cron: z.string().trim().min(1).max(200),
+    timezone: z.string().trim().min(1).max(100).optional(),
   }),
   z.strictObject({
     ...routineFields,
@@ -172,6 +173,21 @@ export function createStandingAgentRoutes(deps: {
     '/',
     route((c, service, person) =>
       service.inventory(person.userId, deps.operator(c.req.raw)),
+    ),
+  );
+  app.get(
+    '/agenda',
+    route((_c, service, person) => service.agenda(person)),
+  );
+  app.get(
+    '/:id/routines/:name/receipts/:logId',
+    route((c, service, person) =>
+      service.receipt(
+        person,
+        c.req.param('id') ?? '',
+        c.req.param('name') ?? '',
+        c.req.param('logId') ?? '',
+      ),
     ),
   );
   app.get(

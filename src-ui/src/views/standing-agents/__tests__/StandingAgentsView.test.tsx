@@ -497,12 +497,46 @@ test('stitches the latest attempt for each visible occurrence and opens the sele
           success: true,
           data: { agents: [row], peers: [] },
         });
+      if (url === `${root}/agenda`)
+        return Response.json({
+          success: true,
+          data: [
+            {
+              agentId: 'atlas',
+              routineId: 'check',
+              name: 'Next check',
+              nextRun: '2026-12-14T16:00:00Z',
+            },
+          ],
+        });
+      if (url === `${root}/atlas/routines/brief/receipts/b-1`)
+        return Response.json({
+          success: true,
+          data: {
+            reply: 'Both products shipped.',
+            message: 'Check the launch notes.\nUse monthly prices.',
+            tools: [
+              { name: 'release_page', status: 'error' },
+              { name: 'price_list', status: 'success' },
+            ],
+          },
+        });
+      if (url === `${root}/atlas/routines/brief/receipts/a-2`)
+        return Response.json({
+          success: true,
+          data: {
+            message: 'Check the launch notes.\nUse annual prices.',
+            reply: '',
+            tools: [],
+          },
+        });
       if (url === `${root}/atlas/routines`)
         return Response.json({
           success: true,
           data: [
             {
               name: 'Friday brief',
+              supportsReceipts: true,
               id: 'brief',
               cron: '0 12 * * 5',
               enabled: false,
@@ -560,6 +594,25 @@ test('stitches the latest attempt for each visible occurrence and opens the sele
   );
   mount();
   expect(await screen.findByText('All routines paused')).toBeTruthy();
+  const receipt = within(
+    await screen.findByRole('region', { name: 'Run report' }),
+  );
+  expect(receipt.getByText('Both products shipped.')).toBeTruthy();
+  expect(receipt.getByText('release_page')).toBeTruthy();
+  expect(receipt.queryByText('price_list')).toBeNull();
+  fireEvent.click(receipt.getByText('Successful tool calls'));
+  expect(receipt.getByText('price_list')).toBeTruthy();
+  fireEvent.click(
+    receipt.getByText('Instructions and notes sent with this run'),
+  );
+  expect(
+    receipt.getByText('Check the launch notes. Use monthly prices.'),
+  ).toBeTruthy();
+  expect(await receipt.findByText('Use annual prices.')).toBeTruthy();
+  expect(receipt.getByText('Use monthly prices.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Agenda' }));
+  fireEvent.click(await screen.findByRole('button', { name: /Next check/ }));
+  expect(await screen.findByText('Both products shipped.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Runs' }));
   const patch = within(
     await screen.findByRole('group', { name: 'Atlas, 2 runs' }),
@@ -572,6 +625,8 @@ test('stitches the latest attempt for each visible occurrence and opens the sele
   expect(document.activeElement).toBe(failed);
   fireEvent.keyDown(failed, { key: 'Enter' });
   expect(await screen.findByText('Missing release file')).toBeTruthy();
+  expect(await screen.findByText(/No reply text recorded/)).toBeTruthy();
+  expect(screen.queryByText('Both products shipped.')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Run details' }));
   expect(context.navigate).toHaveBeenCalledWith('/automations/brief?run=run-2');
   fireEvent.click(patch.getByRole('button', { name: /Manual/ }));

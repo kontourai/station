@@ -4,7 +4,7 @@ import {
 } from '@kontourai/station-contracts/standing-agents';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 
-import { useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
@@ -14,11 +14,20 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import {
+  clearOrbitChatOffer,
+  type OrbitChatHandoff,
+  orbitChatOfferCurrent,
+  readOrbitChatOffer,
+  subscribeOrbitChatOffer,
+} from '../../lib/put-in-orbit';
 import type { AgentSummary } from '../../types';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { OrbitAgenda } from './OrbitAgenda';
 import { OrbitMark, OrbitPatch, OrbitThread } from './OrbitPatch';
 import { OrbitRuns } from './OrbitRuns';
 import { OrbitSetup, patchVariant } from './OrbitSetup';
+import { PutInOrbit } from './PutInOrbit';
 import { StandingAgentHomeChat } from './StandingAgentHomeChat';
 import { StandingAgentInspector } from './StandingAgentInspector';
 import {
@@ -67,9 +76,9 @@ function StandingAgentWorkspace({
   const inventory = useStandingAgents(scope);
   const [selected, setSelected] = useState<string>();
   const [creating, setCreating] = useState(false);
-  const [tab, setTab] = useState<'Latest' | 'Conversation' | 'Runs' | 'Setup'>(
-    'Latest',
-  );
+  const [tab, setTab] = useState<
+    'Latest' | 'Conversation' | 'Runs' | 'Setup' | 'Agenda'
+  >('Latest');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [dirty, setDirty] = useState(false);
   const { guard, DiscardModal } = useUnsavedGuard(dirty, () => {
@@ -77,7 +86,22 @@ function StandingAgentWorkspace({
     return true;
   });
   const mutation = useStandingAgentMutation<StandingAgentRecord>(scope);
-  const { activeChat, setActiveChat } = useNavigation();
+  const { activeChat, setActiveChat, navigate } = useNavigation();
+  // Put in Orbit: a chat offers its draft; setup opens once this view owns it.
+  const offer = useSyncExternalStore(
+    subscribeOrbitChatOffer,
+    readOrbitChatOffer,
+  );
+  const [fromChat, setFromChat] = useState<OrbitChatHandoff>();
+  useEffect(() => {
+    if (!offer) return;
+    clearOrbitChatOffer();
+    if (!orbitChatOfferCurrent(offer, scope)) return;
+    guard(() => {
+      setCreating(false);
+      setFromChat(offer);
+    });
+  }, [offer, scope, guard]);
   const agent =
     inventory.data?.agents.find((row) => row.id === selected) ??
     inventory.data?.agents[0];
@@ -105,8 +129,8 @@ function StandingAgentWorkspace({
 
   const tabs =
     agent?.home.started && agent.host.kind === 'local'
-      ? (['Latest', 'Conversation', 'Runs', 'Setup'] as const)
-      : (['Latest', 'Setup'] as const);
+      ? (['Latest', 'Conversation', 'Runs', 'Setup', 'Agenda'] as const)
+      : (['Latest', 'Setup', 'Agenda'] as const);
   const openChat = (row: StandingAgentRecord) => {
     if (row.host.kind === 'local' && row.home.started)
       setActiveChat(row.home.conversationId);
@@ -136,7 +160,9 @@ function StandingAgentWorkspace({
   return (
     <div className="standing-agent-layout">
       <div className="orbit-workspace">
-        {!creating && agent ? <PageFrameActions>{add}</PageFrameActions> : null}
+        {!creating && !fromChat && agent ? (
+          <PageFrameActions>{add}</PageFrameActions>
+        ) : null}
         {inventory.isError && (
           <ErrorState
             title="Could not refresh Orbit"
@@ -146,7 +172,28 @@ function StandingAgentWorkspace({
             }
           />
         )}
-        {creating ? (
+        {fromChat ? (
+          <PutInOrbit
+            key={fromChat.offeredAt}
+            scope={scope}
+            handoff={fromChat}
+            templates={templates}
+            supportsPatches={supportsPatches}
+            supportsRoutineTimezone={inventory.data.supportsRoutineTimezone}
+            onDirty={setDirty}
+            onBack={() => {
+              // A route change asks the registered guard; staying asks here.
+              if (fromChat.returnPath) navigate(fromChat.returnPath);
+              else guard(() => setFromChat(undefined));
+            }}
+            onDone={(created) => {
+              setDirty(false);
+              setFromChat(undefined);
+              setSelected(created.id);
+              setTab('Latest');
+            }}
+          />
+        ) : creating ? (
           <OrbitSetup
             scope={scope}
             templates={templates}
@@ -191,7 +238,7 @@ function StandingAgentWorkspace({
                   disabled={mutation.isPending}
                   aria-current={row.id === agent.id ? 'page' : undefined}
                   onClick={() => {
-                    if (row.id !== agent.id) select(row);
+                    if (row.id !== agent.id || tab === 'Agenda') select(row);
                   }}
                 >
                   <OrbitPatch
@@ -232,7 +279,12 @@ function StandingAgentWorkspace({
                 </Button>
               ))}
             </nav>
-            {tab === 'Setup' ? (
+            {tab === 'Agenda' ? (
+              <section className="standing-agent-panel content-stack">
+                <h2>Orbit agenda</h2>
+                <OrbitAgenda scope={scope} agents={agents} select={select} />
+              </section>
+            ) : tab === 'Setup' ? (
               <StandingAgentInspector
                 key={agent.id}
                 scope={scope}

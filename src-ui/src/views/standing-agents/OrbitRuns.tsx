@@ -4,15 +4,16 @@ import type {
   StandingAgentRoutineLink,
 } from '@kontourai/station-contracts/standing-agents';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
-import { runInstant } from '../../utils/runTime';
+import { durationText, runInstant } from '../../utils/runTime';
 import { type AutomationRun, automationRuns } from '../schedule/automationRuns';
 import { OrbitPatch, type OrbitRunTrigger } from './OrbitPatch';
+import { OrbitReceipt } from './OrbitReceipt';
 import { patchVariant } from './OrbitSetup';
 import { useOrbitHistory, useStandingAgentRoutines } from './useStandingAgents';
 
@@ -64,6 +65,8 @@ function recentRuns(
           const when = runInstant(Date.parse(row.startedAt), { date: true });
           return {
             id: row.id,
+            logId: row.run.metadata?.legacyLogId,
+            duration: row.durationSecs,
             job,
             when,
             trigger,
@@ -108,6 +111,20 @@ export function OrbitRuns({
   const [choice, setChoice] = useState<string>();
   const picked = history ? rows.find((row) => row.id === choice) : undefined;
   const row = picked ?? rows.at(-1);
+  const previous =
+    row &&
+    rows
+      .slice(0, rows.indexOf(row))
+      .reverse()
+      .find((item) => item.job.id === row.job.id);
+  const [refresh, setRefresh] = useState(0);
+  const running = rows.some((item) => item.outcome === 'Running');
+  const { refetch } = query;
+  useEffect(() => {
+    if (!running || history) return;
+    const timer = setInterval(() => void refetch(), 10_000);
+    return () => clearInterval(timer);
+  }, [running, history, refetch]);
   const failure = routines.isError
     ? routines
     : hasJobs && query.isError
@@ -136,6 +153,41 @@ export function OrbitRuns({
       aria-label={history ? 'Run history' : 'Latest activity'}
     >
       <div className="orbit-report">
+        <svg
+          className="orbit-landscape"
+          viewBox="0 0 480 180"
+          preserveAspectRatio="xMaxYMax slice"
+          aria-hidden="true"
+        >
+          <circle cx="343" cy="113" r="88" fill="#ffb563" />
+          <path
+            d="M246 70H438 M246 80H438 M246 90H438 M246 100H438 M246 110H438"
+            stroke="#172a42"
+            strokeWidth="4"
+          />
+          <path
+            fill="#39546d"
+            d="M0 164 92 121 148 144 239 84 285 111 312 102 357 123 433 64 480 86V180H0Z"
+          />
+          <path
+            fill="#253f59"
+            d="M0 168 72 150 95 153 170 109 248 149 310 119 360 135 480 92V180H0Z"
+          />
+          <path
+            fill="#102034"
+            d="M0 178 136 140 195 162 259 132 309 154 347 142 379 147 480 109V180H0Z"
+          />
+          <ellipse
+            cx="335"
+            cy="90"
+            rx="209"
+            ry="66"
+            transform="rotate(-21 335 90)"
+            stroke="#fff0cb"
+            strokeDasharray="2 5"
+            fill="none"
+          />
+        </svg>
         <OrbitPatch
           name={agent.name}
           variant={patchVariant(agent)}
@@ -146,7 +198,8 @@ export function OrbitRuns({
           }
         />
         <div className="content-stack" aria-live="polite">
-          <h2>{agent.name}</h2>
+          {row ? <strong>{agent.name}</strong> : null}
+          <h2>{row?.job.name ?? agent.name}</h2>
           {row ? (
             <>
               <div className="orbit-meta">
@@ -163,9 +216,12 @@ export function OrbitRuns({
                 </StatusChip>
                 <span>
                   {row.when} · {labels[row.trigger]}
+                  {row.duration != null
+                    ? ` · ${durationText(row.duration)}`
+                    : null}
                 </span>
               </div>
-              <strong>{row.job.name}</strong>
+
               {row.reason ? <p>{row.reason}</p> : null}
             </>
           ) : (
@@ -191,43 +247,60 @@ export function OrbitRuns({
                 : null}
             </p>
           ) : null}
-          <ActionRow
-            primaryFirst
-            overflowLabel="Orbit actions"
-            overflow={[
-              {
-                key: 'refresh',
-                label: 'Refresh activity',
-                disabled: routines.isFetching || query.isFetching,
-                onSelect: () => {
-                  void routines.refetch();
-                  if (hasJobs) void query.refetch();
-                },
-              },
-            ]}
-            primary={
-              <Button variant="primary" onClick={openChat}>
-                Open home chat
-              </Button>
-            }
-            secondary={
-              history && row ? (
-                <Button
-                  onClick={() =>
-                    navigate(
-                      `/automations/${encodeURIComponent(row.job.id)}?run=${encodeURIComponent(row.id)}`,
-                    )
-                  }
-                >
-                  Run details
-                </Button>
-              ) : (
-                <Button onClick={setup}>Manage routines</Button>
-              )
-            }
-          />
         </div>
       </div>
+      {row?.job.supportsReceipts && typeof row.logId === 'string' ? (
+        <OrbitReceipt
+          key={`${row.id}:${refresh}`}
+          previous={
+            previous && typeof previous.logId === 'string'
+              ? { logId: previous.logId, when: previous.when }
+              : undefined
+          }
+          scope={scope}
+          agent={agent}
+          job={row.job}
+          logId={row.logId}
+          running={row.outcome === 'Running'}
+          openChat={openChat}
+        />
+      ) : null}
+      <ActionRow
+        primaryFirst
+        overflowLabel="Orbit actions"
+        overflow={[
+          {
+            key: 'refresh',
+            label: 'Refresh activity',
+            disabled: routines.isFetching || query.isFetching,
+            onSelect: () => {
+              void routines.refetch();
+              if (hasJobs) void query.refetch();
+              setRefresh((value) => value + 1);
+            },
+          },
+        ]}
+        primary={
+          <Button variant="primary" onClick={openChat}>
+            Open home chat
+          </Button>
+        }
+        secondary={
+          history && row ? (
+            <Button
+              onClick={() =>
+                navigate(
+                  `/automations/${encodeURIComponent(row.job.id)}?run=${encodeURIComponent(row.id)}`,
+                )
+              }
+            >
+              Run details
+            </Button>
+          ) : (
+            <Button onClick={setup}>Manage routines</Button>
+          )
+        }
+      />
       {history && rows.length > 0 ? (
         <section className="content-stack">
           <h3>Recent runs</h3>

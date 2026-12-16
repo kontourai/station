@@ -14,6 +14,7 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { NotificationService } from '../../../services/notifications/notification-service.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
+import { readOrbitReceipt } from '../../../services/orchestration/orbit-receipt.js';
 import { inspectStandingAgentPeer } from '../../../services/orchestration/standing-agent-peer.js';
 import {
   StandingAgentsService,
@@ -126,10 +127,15 @@ function fixture(conversationId = 'owned-chat') {
     throw new Error('Routine event must not start a new chat');
   });
   let scheduler: SchedulerService | undefined;
+  let world: ReturnType<typeof inboxStation> | undefined;
   const makeService = () =>
     new StandingAgentsService({
       homeDir,
       scheduler: () => scheduler,
+      receipt: (chat, key) =>
+        world
+          ? readOrbitReceipt(world.store, world.inbox.entry(chat, key), chat)
+          : null,
       enabled,
       peers: () => [{ id: 'saved-station', name: 'Workshop' }],
       homeProject,
@@ -247,8 +253,8 @@ function fixture(conversationId = 'owned-chat') {
     placementRefusal: (
       ...args: Parameters<StandingAgentsService['placementRefusal']>
     ) => service.placementRefusal(...args),
-    inbox: () =>
-      inboxStation({
+    inbox: () => {
+      world = inboxStation({
         placementRefusal: ({ conversationId, clientTurnId, payload }) =>
           service.placementRefusal(
             conversationId,
@@ -256,7 +262,9 @@ function fixture(conversationId = 'owned-chat') {
             payload.actor.userId,
             payload.message,
           ),
-      }),
+      });
+      return world;
+    },
     restart() {
       authorizer = new InboundWebhookAuthorizationService(homeDir);
       service = makeService();
@@ -313,6 +321,8 @@ test('refuses the whole preview before state is allocated and reacts to a live t
     ['GET', '/missing/channels'],
     ['POST', '/missing/channels'],
     ['GET', '/missing/placement'],
+    ['GET', '/agenda'],
+    ['GET', '/missing/routines/x/receipts/y'],
   ]) {
     const response = await f.request(
       method!,
@@ -555,9 +565,27 @@ test('creates paused routines and runs them in their existing home chat under th
       })
     ).status,
   ).toBe(200);
-  expect((await f.request('POST', path, routineDraft)).status).toBe(201);
+  expect(
+    (await f.request('POST', path, { ...routineDraft, timezone: 'Not/AZone' }))
+      .status,
+  ).toBe(400);
+  expect(
+    (
+      await f.request('POST', path, {
+        ...routineDraft,
+        timezone: 'America/Denver',
+      })
+    ).status,
+  ).toBe(201);
   const routine = await f.firstRoutine(path);
-  expect(routine).toMatchObject({ name: 'Digest', enabled: false });
+  expect(routine).toMatchObject({
+    name: 'Digest',
+    enabled: false,
+    timezone: 'America/Denver',
+  });
+  expect(await (await f.request('GET', '/agenda')).json()).toMatchObject({
+    data: [],
+  });
   const foreignRequests = [
     ['GET', `/${agent.id}`],
     ['DELETE', `/${agent.id}`],
@@ -600,6 +628,19 @@ test('creates paused routines and runs them in their existing home chat under th
   expect(await (await f.request('GET', path)).json()).toMatchObject({
     data: [{ enabled: true }],
   });
+  expect(await (await f.request('GET', '/agenda')).json()).toMatchObject({
+    data: [
+      {
+        agentId: agent.id,
+        routineId: routine.id,
+        name: 'Digest',
+        nextRun: expect.any(String),
+      },
+    ],
+  });
+  expect(
+    await (await f.request('GET', '/agenda', undefined, other)).json(),
+  ).toMatchObject({ data: [] });
   await f.registry.setEnabled('standing-agents', false);
   expect((await f.request('POST', `${path}/${routine.id}/run`)).status).toBe(
     404,
@@ -858,6 +899,21 @@ test('a signed event wakes only its enabled routine in the existing chat', async
     expect(await scheduler.readRunSummary(runId)).toMatchObject({
       status: 'running',
     });
+    const sent = world.adapter.turns.at(-1)!;
+    world.adapter.events.push({
+      eventId: 'failed-fetch',
+      provider: 'claude',
+      method: 'tool.completed',
+      threadId: sent.threadId,
+      turnId: 'inbox-turn-2',
+      invocationId: sent.invocationId,
+      createdAt: new Date().toISOString(),
+      toolCallId: 'fetch',
+      itemId: 'fetch',
+      toolName: 'read_page',
+      status: 'error',
+      output: 'private diagnostic',
+    });
     const busy = await f.signedEvent(routine.id);
     expect(busy.status).toBe(409);
     expect(await busy.json()).toMatchObject({ code: 'routine_busy' });
@@ -872,6 +928,33 @@ test('a signed event wakes only its enabled routine in the existing chat', async
     }),
   );
   f.restart();
+  const log = (await scheduler.getJobLogs(routine.id))[0]!;
+  const receipt = `${path}/${routine.id}/receipts/${log.id}`;
+  expect(
+    (
+      await f.request('PATCH', `/${agent.id}`, {
+        instructions: 'New instructions',
+      })
+    ).status,
+  ).toBe(200);
+  const response = await f.request('GET', receipt);
+  expect(response.status).toBe(200);
+  const result = await response.json();
+  expect(result).toMatchObject({
+    data: {
+      reply: 'ok',
+      replyTruncated: false,
+      toolsTruncated: false,
+      message: expect.stringContaining(draft.instructions),
+      tools: [{ name: 'read_page', status: 'error' }],
+    },
+  });
+  expect(JSON.stringify(result)).not.toContain('private diagnostic');
+  expect((await f.request('GET', receipt, undefined, other)).status).toBe(404);
+  expect((await f.request('GET', `${receipt}-wrong`)).status).toBe(404);
+  f.home.sessionOwner = other;
+  expect((await f.request('GET', receipt)).status).toBe(404);
+  f.home.sessionOwner = owner;
   const replay = await f.signedEvent(routine.id, delivery);
   expect(replay.status).toBe(403);
   expect(await replay.json()).toMatchObject({ code: 'replay' });

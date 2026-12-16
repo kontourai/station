@@ -1,4 +1,5 @@
 import type { InboundWebhookEventTrigger } from './inbound-webhook.js';
+import type { ToolCompletedEvent } from './runtime-events.js';
 import type { SchedulerManualRunReceipt } from './scheduler.js';
 
 export const STANDING_AGENT_PREVIEW = 'standing-agents';
@@ -64,11 +65,30 @@ export type StandingAgentRoutineRun = Pick<
 
 export type StandingAgentMemoryNote = { id: string; text: string };
 
+export type OrbitRunReceipt = {
+  openRequest?: string;
+  reply: string;
+  replyTruncated: boolean;
+  tools: { name: string; status: ToolCompletedEvent['status'] }[];
+  toolsTruncated: boolean;
+  /** Exact Station message placed in the home chat, including the notes at the time. */
+  message: string;
+};
+
+export type OrbitAgendaItem = {
+  agentId: string;
+  routineId: string;
+  name: string;
+  nextRun: string;
+};
+
 export type StandingAgentRoutineLink = {
+  supportsReceipts?: boolean;
   id: string;
   name: string;
   enabled: boolean;
   cron?: string;
+  timezone?: string;
   eventTrigger?: InboundWebhookEventTrigger;
   nextRun?: string;
 };
@@ -103,12 +123,13 @@ export type CreateStandingAgentRoutine = {
   name: string;
   prompt: string;
 } & (
-  | { cron: string; eventTrigger?: never }
+  | { cron: string; timezone?: string; eventTrigger?: never }
   | { eventTrigger: InboundWebhookEventTrigger; cron?: never }
 );
 
 export type StandingAgentInventory = {
   supportsPatches?: boolean;
+  supportsRoutineTimezone?: boolean;
   agents: StandingAgentRecord[];
   peers: { id: string; name: string }[];
 };

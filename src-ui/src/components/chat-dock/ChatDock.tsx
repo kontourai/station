@@ -18,6 +18,11 @@ import {
   type ContinuedConversation,
   continuedConversationFromChat,
 } from '../../lib/continue-in-project';
+import {
+  canPutInOrbit,
+  offerOrbitChat,
+  orbitChatRequests,
+} from '../../lib/put-in-orbit';
 import { approvalModeLabel } from '../../utils/approvalMode';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
@@ -2747,6 +2752,47 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         }
       : undefined;
 
+  // Put in Orbit: only this person's messages leave the chat, for review in
+  // Orbit setup. Nothing is saved or sent until they save there.
+  const putInOrbitEnabled = canPutInOrbit({
+    flags: previewFlags,
+    hostConversation,
+    canMutate: conversationCanMutate,
+    replay: Boolean(activeSession?.replay),
+    imported: Boolean(importedSessionId),
+    conversationId: activeSession?.conversationId,
+  });
+  const putInOrbit =
+    putInOrbitEnabled && activeSession && requestAuthority
+      ? () => {
+          const snapshot = transcriptSnapshotRef.current;
+          if (
+            !requestAuthority.isCurrent() ||
+            snapshot?.chatId !== activeSession.id ||
+            snapshot.conversationId !== activeSession.conversationId ||
+            !snapshot.requestScope.isCurrent() ||
+            snapshot.requestScope.apiBase !== requestAuthority.apiBase ||
+            snapshot.requestScope.authorityKey !== requestAuthority.authorityKey
+          ) {
+            showToast('Chat history is unavailable right now.');
+            return;
+          }
+          const orbitPath = getPathForView({ type: 'standing-agents' });
+          offerOrbitChat({
+            apiBase: requestAuthority.apiBase,
+            authorityKey: requestAuthority.authorityKey,
+            chatTitle: activeSession.title ?? '',
+            agentSlug: activeSession.agentSlug,
+            agentName: activeSession.agentName,
+            requests: orbitChatRequests(snapshot.messages),
+            ...(inChatsRoute ? { returnPath: pathname } : {}),
+          });
+          // On Orbit already, its own unsaved-changes guard decides.
+          if (pathname !== orbitPath)
+            navigate(orbitPath, isMobile ? { dock: null } : { maximize: null });
+        }
+      : undefined;
+
   // Files and Task context show a panel beside the chat, so they are rows of
   // the More menu's "This chat" group rather than composer actions.
   const panelActions: DockMoreAction[] =
@@ -2804,6 +2850,16 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             group: 'chat' as const,
             label: 'Save to Project…',
             onSelect: saveToProject,
+          },
+        ]
+      : []),
+    ...(putInOrbit
+      ? [
+          {
+            key: 'put-in-orbit',
+            group: 'chat' as const,
+            label: 'Put in Orbit…',
+            onSelect: putInOrbit,
           },
         ]
       : []),
@@ -4801,6 +4857,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               }
             : undefined,
           saveToProject,
+          putInOrbit,
           stationTools: addStationTools
             ? { pending: stationToolsPending, onSelect: addStationTools }
             : undefined,
@@ -7287,7 +7344,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   }
                                   transcriptSnapshotRef={
                                     (continueInProjectEnabled ||
-                                      sideChatsEnabled) &&
+                                      sideChatsEnabled ||
+                                      putInOrbitEnabled) &&
                                     hostConversation
                                       ? transcriptSnapshotRef
                                       : undefined
