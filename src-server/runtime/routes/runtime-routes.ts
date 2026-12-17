@@ -340,6 +340,7 @@ import { RouteError } from '../../utils/route-error.js';
 import { bindLocalMediaPreviews } from '../bootstrap/local-media-runtime.js';
 import { admitBackgroundACPConnections } from '../bootstrap/runtime-background-tasks.js';
 import { registerConversationDeliveryShutdown } from '../bootstrap/runtime-shutdown.js';
+import type { StationHttpApp } from '../bootstrap/station-http-app.js';
 import {
   isSupervisedEnvironment,
   requestSupervisorHandoff,
@@ -479,7 +480,6 @@ import type { LoadedManagedPolicy } from '@kontourai/station-shared/managed-poli
 import { isStationNativeShellOrigin } from '@kontourai/station-shared/native-shell-origin';
 import { operatorCliCommand } from '@kontourai/station-shared/ports';
 import type { Agent } from '@voltagent/core';
-import type { HonoServerConfig } from '@voltagent/server-hono';
 import type { Context } from 'hono';
 import { setCookie } from 'hono/cookie';
 import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
@@ -1417,7 +1417,7 @@ import {
   createWorkspacePaneHostActorFor,
 } from './workspace-pane-host-actions.js';
 
-type HonoApp = Parameters<NonNullable<HonoServerConfig['configureApp']>>[0];
+type HonoApp = StationHttpApp;
 
 /**
  * #6048: what the reachability routes read about this Station. The routes
