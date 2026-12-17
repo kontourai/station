@@ -50,7 +50,11 @@ import type {
   ChildChatTarget,
 } from './ChildChatNavigationContext';
 import { ChildChatOutlet } from './ChildChatNavigationContext';
-import { inboxRetryable, refreshInboxActionList } from './inboxRetry';
+import {
+  inboxFailedReads,
+  inboxRetryable,
+  refreshInboxActionList,
+} from './inboxRetry';
 import '../chat/TaskShaping.css';
 import './ChatDockDeepLinkOpening.css';
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
@@ -1043,11 +1047,33 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     inventory.isPending ||
     remoteInboxSessions.isLoading ||
     !agentsLoaded;
-  const taskItemsFailed =
-    orchestrationSessionsFailed ||
-    inventory.isError ||
-    durableTasks.isError ||
-    (remoteInboxSessions.isError && !remoteInboxUnavailable);
+  const remoteInboxFailed =
+    remoteInboxSessions.isError && !remoteInboxUnavailable;
+  // Which reads failed, not just whether one did: the warning over the held
+  // rows is keyed on them (#6245).
+  const inboxFailedReadList = useMemo(
+    () =>
+      inboxFailedReads({
+        orchestration: {
+          failed: orchestrationSessionsFailed,
+          error: orchestrationSessionsError,
+        },
+        inventory: { failed: inventory.isError, error: inventory.error },
+        tasks: { failed: durableTasks.isError, error: durableTasks.error },
+        remote: { failed: remoteInboxFailed, error: remoteInboxSessions.error },
+      }),
+    [
+      orchestrationSessionsFailed,
+      orchestrationSessionsError,
+      inventory.isError,
+      inventory.error,
+      durableTasks.isError,
+      durableTasks.error,
+      remoteInboxFailed,
+      remoteInboxSessions.error,
+    ],
+  );
+  const taskItemsFailed = inboxFailedReadList.length > 0;
   const refetchInventory = inventory.refetch;
   const refetchTasks = durableTasks.refetch;
   const refetchRemote = remoteInboxSessions.refetch;
@@ -1109,6 +1135,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     () => ({
       retryable: inboxRetryableNow,
       failed: taskItemsFailed,
+      failedReads: inboxFailedReadList,
       pending: taskItemsPending,
       updating: inboxUpdating,
       refresh: requestAuthority ? inboxRefresh : undefined,
@@ -1118,6 +1145,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       inboxRetryableNow,
       inboxHeldSince,
       taskItemsFailed,
+      inboxFailedReadList,
       taskItemsPending,
       inboxUpdating,
       inboxRefresh,
@@ -7052,6 +7080,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             authority: requestAuthority,
                             pending: taskItemsPending,
                             loadError: taskItemsFailed,
+                            failedReads: inboxFailedReadList,
                             heldSince: inboxHeldSince,
                             retryable: inboxRetryableNow,
                             updating: inboxUpdating,

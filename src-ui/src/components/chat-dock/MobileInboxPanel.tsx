@@ -16,14 +16,16 @@ import { Button } from '../Button';
 import { CloseGlyph, MessageGlyph } from '../icons/Glyph';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
 import { NewChatAction } from '../NewChatAction';
+import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import {
   type ListRefresh,
   ListRefreshPull,
   ListRefreshStatus,
 } from '../refresh/ListRefresh';
-import { ErrorState, HeldReadNote, SkeletonList } from '../state';
+import { ErrorState, SkeletonList } from '../state';
 import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
 import { InboxGroupList, type InboxGroupListProps } from './InboxGroupList';
+import { INBOX_REFRESH_WARNING, type InboxFailedRead } from './inboxRetry';
 import { MobileInboxSelection } from './MobileInboxSelection';
 import { MobileInboxTools } from './MobileInboxTools';
 
@@ -65,6 +67,7 @@ function MobileInboxPanelImpl({
   projectIconBySlug,
   pending = false,
   loadError = false,
+  failedReads,
   heldSince,
   retryable = true,
   updating,
@@ -112,6 +115,8 @@ function MobileInboxPanelImpl({
   /** True until every read contributing rows has settled. */
   pending?: boolean;
   loadError?: boolean;
+  /** The reads that failed, which key the hidden warning (`inboxFailedReads`). */
+  failedReads?: readonly InboxFailedRead[];
   /** When the held list last answered, for "From 4:52 PM". */
   heldSince?: number;
   /** Whether Retry is an honest offer for the failure. */
@@ -418,10 +423,12 @@ function MobileInboxPanelImpl({
             // The rows stay; this says how old they are, and "Offline" while
             // the connection is down. With no rows, a failure is the error
             // row above, so only the offline form shows here.
-            <HeldReadNote
+            <HideableHeldReadNote
               // A time is for rows on screen; an empty answer has none to date.
               since={hasVisibleItems ? (heldSince ?? 0) : 0}
               failed={hasVisibleItems && Boolean(showLoadError)}
+              warning={{ ...INBOX_REFRESH_WARNING, facts: failedReads ?? [] }}
+              settling={!loadError && Boolean(refresh?.recovering)}
               retrying={refresh?.phase === 'refreshing'}
               onRefresh={
                 refresh && retryable ? () => void refresh.run(true) : undefined
