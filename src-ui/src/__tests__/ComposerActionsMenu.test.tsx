@@ -201,11 +201,12 @@ describe('ComposerActionsMenu', () => {
   });
 
   test('the phone draft actions appear once each in Add to message', () => {
-    const props = renderMenu({
+    const onOpenSavedDrafts = vi.fn();
+    renderMenu({
       hideCommandLauncher: true,
       onOpenTerminal: vi.fn(),
       onOpenCodingLayout: vi.fn(),
-      onOpenSavedDrafts: vi.fn(),
+      onOpenSavedDrafts,
       onClearMessage: vi.fn(),
     });
     fireEvent.click(screen.getByRole('button', { name: 'Composer actions' }));
@@ -222,7 +223,7 @@ describe('ComposerActionsMenu', () => {
       screen.getAllByRole('menuitem', { name: 'Clear message' }),
     ).toHaveLength(1);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Saved drafts' }));
-    expect(props.onOpenSavedDrafts).toHaveBeenCalledTimes(1);
+    expect(onOpenSavedDrafts).toHaveBeenCalledTimes(1);
   });
 
   test('hiding the Commands row (where / serves) keeps Delegate', () => {
