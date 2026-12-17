@@ -2042,6 +2042,8 @@ the brief while Station loads its controls. If loading fails, the title, goal,
 checklist and first step remain readable. **Retry** loads the controls again
 without creating a Task. In a paired chat or a conversation record, the brief
 is read-only. Open the original chat on its Station to create the Task.
+While an automation rule holds the original chat, the brief stays readable
+and explains why **Create Task** is unavailable.
 
 Chat actions offers **New Task from this** for a writable Station conversation,
 sending shaping instructions in the same conversation after its tools and
