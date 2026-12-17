@@ -1469,7 +1469,9 @@ are evidence governance, the ACP `acp.session-rewound`,
 `acp.session-started-fresh` runtime warnings mark a session that kept
 running, `parallel_writer_workspace` records a workspace decision on an
 affected Session, and person/native-title control codes do not represent
-turn execution or session startup. Class-field exclusions separately name application
+turn execution or session startup. The knowledge index's
+`no_embedding_provider` code refuses a request when no embedding provider is
+configured, so it is a request refusal, not a turn or start failure. Class-field exclusions separately name application
 configuration, storage, policy, and non-provider lifecycle failures. The guard refuses
 a new unclassified constant or class-field code. Object-literal API/validation codes
 are outside this inventory; strict `runtime.error` construction is checked separately.
