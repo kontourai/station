@@ -55,6 +55,7 @@ import type {
 import {
   type TaskLatestReportPresentation,
   type TaskMemoryAttention,
+  type TaskRecordAutomationMark,
   taskLatestReportLine,
 } from '@kontourai/station-contracts/task-memory';
 import {
@@ -477,7 +478,17 @@ export function createTaskRoutes(
      */
     openQuestionCounts?: (
       tasks: readonly TaskRecord[],
+      includeAutomation?: (
+        taskId: string,
+        mark: TaskRecordAutomationMark,
+      ) => boolean,
     ) => ReadonlyMap<string, number>;
+    prepareQuestionInbox?: (
+      request: Request,
+    ) => Promise<
+      | ((task: TaskRecord, mark: TaskRecordAutomationMark) => boolean)
+      | undefined
+    >;
     /**
      * #5064: each Task's current Task-memory summary, so the Tasks list
      * carries its first line as `latestReport` for the Project Overview.
@@ -900,6 +911,8 @@ export function createTaskRoutes(
         400,
       );
     const limit = rawLimit === undefined ? undefined : Number(rawLimit);
+    noStore(c);
+    const includeAutomation = await options.prepareQuestionInbox?.(c.req.raw);
     const tasks = service.listTasks(c.req.query('projectId')).slice(0, limit);
     const workChats = await options.workChatConversations?.(c.req.raw, tasks);
     if (options.isRequestPrincipalCurrent?.(c.req.raw) === false)
@@ -913,11 +926,27 @@ export function createTaskRoutes(
           .filter((task) => incarnations.get(task.id) === task.createdAt)
       : tasks;
     let counts: ReadonlyMap<string, number> | undefined;
+    const waits = new Map<string, string[]>();
     try {
-      counts = options.openQuestionCounts?.(currentTasks);
+      const byId =
+        includeAutomation &&
+        new Map(currentTasks.map((task) => [task.id, task]));
+      counts = options.openQuestionCounts?.(
+        currentTasks,
+        includeAutomation && byId
+          ? (taskId, mark) => {
+              const task = byId.get(taskId);
+              if (!task || !includeAutomation(task, mark)) return false;
+              const ids = waits.get(taskId) ?? [];
+              ids.push(mark.waitId);
+              waits.set(taskId, ids);
+              return true;
+            }
+          : undefined,
+      );
     } catch {
-      // The count is an attention hint; the Tasks list never fails on it.
-      counts = undefined;
+      // Never present an incomplete projection as a resolved question.
+      options.logger?.warn('Task question counts unavailable');
     }
     // #4507: the same worktree projection the Task view reads, so a list
     // row's branch is the Task's own and not its creation-time binding.
@@ -937,12 +966,21 @@ export function createTaskRoutes(
         TaskLatestReportPresentation &
         TaskWorkChatPresentation
     > = projectedTasks.map((task) => {
-      const openQuestionCount = counts?.get(task.id) ?? 0;
+      const openQuestionCount = counts?.get(task.id);
       const summary = summaries?.get(task.id);
       const line = summary ? taskLatestReportLine(summary.text) : undefined;
       return {
         ...task,
-        ...(openQuestionCount > 0 ? { openQuestionCount } : {}),
+        ...(openQuestionCount
+          ? {
+              openQuestionCount,
+              ...(includeAutomation
+                ? { openAutomationWaitIds: waits.get(task.id) ?? [] }
+                : {}),
+            }
+          : !counts && options.openQuestionCounts
+            ? { openQuestionCountUnavailable: true as const }
+            : {}),
         ...(line && summary
           ? { latestReport: { text: line, at: summary.createdAt } }
           : {}),

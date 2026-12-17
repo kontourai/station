@@ -243,6 +243,9 @@ test('real owner activation contributes the exact revision after restart; retire
   await checkPlacement();
   const ref = brief.learningContributions[0];
   if (!ref) throw new Error('Later Task has no citation');
+  expect(brief.text).toContain(
+    `> Source: station:fixture, learning learning-one, revision ${ref.revision}`,
+  );
   const open = (revision = ref.revision, projectId = scope.id) =>
     app.request(
       `/demo/learning/published/lessons?id=learning-one&revision=${revision}`,

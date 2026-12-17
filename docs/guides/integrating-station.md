@@ -122,7 +122,11 @@ do not share this protection.
 - `pending` means Station reserved the reply. A crash can leave it pending
   even if Buzz never saw it.
 - `delivered` requires an outbox receipt or verified echo for the matching
-  event ID. It does not establish that a recipient read the message.
+  event ID, sender, text and exact thread tags. Station allows the pinned
+  outbox's client ID and millisecond tags. An extra destination, mention
+  or invocation leaves the outcome unconfirmed even after acknowledgement.
+  This check happens after enqueue and cannot recall a changed message.
+  A receipt does not establish that a recipient read the message.
 - `unconfirmed` means Station could not establish delivery, including after
   a disconnect, transport exception or 12-second acknowledgement timeout.
 
