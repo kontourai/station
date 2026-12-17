@@ -26,9 +26,10 @@ Limits, refusal codes, network rules and evidence live in the
    until then the pane says where to share them. A page opened from a narrow
    pane, such as a phone, opens at that pane's size; otherwise it opens at
    1280 × 800.
-3. Use back, forward and reload beside the address bar. **New tab** opens
-   another session; closing a tab asks before ending its session, and **Reopen tab**
-   starts a new session at the last address.
+3. Use **Back**, **Forward** and **Reload** beside the address. On phones,
+   open **⋯** for **Back** and **Forward**.
+4. **New tab** opens another session. Closing a tab asks before ending
+   its session. **Reopen tab** starts a new session at the last address.
 
 Links that open a new window appear as new tabs. A phone-sized viewport
 (**⋯ → View for everyone watching → Viewport**) only resizes the page. To test a real app on a
@@ -135,14 +136,16 @@ Each question includes up to four recent pictures. Use **Pause** before
 entering private information. For a picture you can inspect before sending,
 choose **Ask → ⋯ → Review a snapshot**.
 
-Choose **Capture** beside the address bar for **Screenshot** (Mod+Shift+S),
-**Annotate** and **Record**. Screenshot offers Save, Copy and Attach to chat.
+Choose **Capture** (the camera icon on phones) beside the address bar for
+**Screenshot** (Mod+Shift+S), **Annotate** and **Record**. Screenshot offers
+Save, Copy and Attach to chat.
 If annotation or recording is not enabled, its setup action opens Feature
 previews; enable **Browser artifacts**, then return to the same session.
 
 ## The ⋯ menu
 
-The **⋯** menu holds the less frequent controls:
+On phones, **Back** and **Forward** appear first in **⋯**. The following
+groups are available on phones and desktops.
 
 | Group | Items |
 | --- | --- |

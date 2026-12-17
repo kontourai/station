@@ -213,6 +213,7 @@ export function HomeStartComposer({
   const currentStationKey = useHomeAutopilotStation();
   const { setDockState, isDockOpen, activeChat } = useNavigation();
   const dockDraftOpen = useDockNewChatDraftOpen();
+  const [homePainted, setHomePainted] = useState(false);
   // An open dock showing a chat or its New chat draft has a composer of its
   // own, so Home's steps aside. An open dock with neither offers none, so
   // Home keeps its own.
@@ -222,7 +223,10 @@ export function HomeStartComposer({
     if (projectSlug || dockHoldsComposer) return;
     // The first callback runs before the browser paints the mounted form.
     let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(markHomeStartPainted);
+      frame = requestAnimationFrame(() => {
+        markHomeStartPainted();
+        setHomePainted(true);
+      });
     });
     return () => cancelAnimationFrame(frame);
   }, [projectSlug, dockHoldsComposer]);
@@ -989,7 +993,13 @@ export function HomeStartComposer({
               current.filter((_, position) => position !== index),
             ),
         }}
-        voice={startVoice}
+        voice={
+          composerHidden
+            ? undefined
+            : startVoice && !projectSlug && !homePainted
+              ? 'pending'
+              : startVoice
+        }
         onStart={() => {
           // An engine that needs a sign-in: sign in first; the message starts
           // on that engine once it can run, and stays here until then.

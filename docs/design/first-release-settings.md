@@ -171,7 +171,7 @@ On a phone: As the previous screen.
 | Appearance studio | Keep | Stays visible. |
 | Task capabilities | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Task collaboration | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
-| Chat apps | Removed in #6294 | Its only remaining surface, an always-empty Task write-back history, is gone; nothing records attempts. The retired `chat-apps` id is not offered, and a saved choice is ignored. |
+| Chat apps | Removed in #6294 | GitHub Task updates and Jira and Linear control history for their own Tasks. Station ignores saved `chat-apps` choices. |
 | Visual skills | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Content trust settings | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Reviewed tariff sources | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |

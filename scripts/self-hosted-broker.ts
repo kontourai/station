@@ -11,6 +11,7 @@ import { loadCloudflareBrokerIce } from '../src-server/services/connections/clou
 import {
   assertSelfHostedBrokerPlatform,
   createBrokerCredentialBundle,
+  inspectBrokerLease,
   SelfHostedBrokerService,
   validateBrokerScope,
 } from '../src-server/services/connections/self-hosted-broker-service.js';
@@ -31,9 +32,13 @@ process.once('unhandledRejection', closedFailure);
 const mode = process.argv[2];
 assertSelfHostedBrokerPlatform();
 const configPath = process.argv[3];
-if (!['init', 'serve', 'invite', 'grants', 'revoke'].includes(mode ?? ''))
+if (
+  !['init', 'serve', 'invite', 'inspect', 'grants', 'revoke'].includes(
+    mode ?? '',
+  )
+)
   throw new Error(
-    'Usage: station-self-hosted-broker <init|serve|invite|grants|revoke> /absolute/private-config.json',
+    'Usage: station-self-hosted-broker <init|serve|invite|inspect|grants|revoke> /absolute/private-config.json',
   );
 if (!configPath || !isAbsolute(configPath))
   throw new Error(
@@ -212,11 +217,24 @@ if (mode === 'init') {
   service.close();
   process.exit(0);
 }
-if (mode === 'invite' || mode === 'grants' || mode === 'revoke') {
+if (
+  mode === 'inspect' ||
+  mode === 'invite' ||
+  mode === 'grants' ||
+  mode === 'revoke'
+) {
   if (config.provision.length !== 1)
     throw new Error('Broker operator command requires one exact scope');
   const scope = validateBrokerScope(config.provision[0]);
   const bundle = readPrivateCredentials(scope);
+  if (mode === 'inspect') {
+    if (process.argv.length !== 4)
+      throw new Error('Usage: inspect config.json');
+    process.stdout.write(
+      `STATION_BROKER_LEASE ${JSON.stringify(inspectBrokerLease(databasePath, scope, bundle.routing))}\n`,
+    );
+    process.exit(0);
+  }
   const service = new SelfHostedBrokerService(databasePath);
   try {
     if (mode === 'grants') {

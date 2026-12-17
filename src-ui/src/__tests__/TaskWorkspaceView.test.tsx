@@ -18,16 +18,30 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from 'vitest';
 import { trackTempDirs } from '../../../src-server/__test-utils__/temp-dirs';
 import { PageFrame } from '../components/page-frame';
 import {
   codingDiffProcessFixture as codingDiffFixture,
   THREE_NEW_FILES,
 } from './fixtures/coding-diff-process';
+import { installCodeViewViewport } from './helpers/code-view-viewport';
 
 vi.mock('../views/task-workspace/TaskRelationships', () => ({
   TaskRelationships: () => null,
+}));
+vi.mock('../views/task-workspace/TaskWriteBackSection', () => ({
+  TaskWriteBackSection: ({ canSend }: { canSend?: boolean }) => (
+    <div data-testid="task-write-back-section" data-send={canSend} />
+  ),
 }));
 vi.mock('../views/task-workspace/review/TaskReviewTab', () => ({
   TaskReviewTab: () => (
@@ -154,22 +168,8 @@ const starterQueryClient = vi.hoisted(() => ({
   setQueryData: vi.fn(),
   invalidateQueries: vi.fn(async () => {}),
 }));
-// #6294: the retired Chat apps preview's Details panel was this view's only
-// write-back reader. The SDK readers stay public; these spies prove the view
-// no longer reaches them.
-const taskWriteBackReads = vi.hoisted(() => ({
-  query: vi.fn(() => ({
-    data: { entries: [] },
-    isLoading: false,
-    error: null,
-    refetch: vi.fn(),
-  })),
-  fetch: vi.fn(async () => ({ entries: [] })),
-}));
 vi.mock('@kontourai/station-sdk', () => ({
   useFeaturePreviewsQuery: () => ({ data: featurePreviews }),
-  useTaskWriteBackQuery: taskWriteBackReads.query,
-  fetchTaskWriteBack: taskWriteBackReads.fetch,
   // #5066: the Task's pull request watch panel; this host does not serve it.
   usePullRequestFeedbackCapability: () => ({ data: false }),
   useTaskPullRequestWatchQuery: () => ({
@@ -2460,13 +2460,7 @@ describe('TaskWorkspaceView', () => {
 
   test('renders route-produced new files in the real shared panel from the Task binding', async () => {
     realDiffFixture = codingDiffFixture(makeDiffTempDir('station-task-patch-'));
-    if (typeof globalThis.ResizeObserver === 'undefined') {
-      globalThis.ResizeObserver = class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      } as unknown as typeof ResizeObserver;
-    }
+    onTestFinished(installCodeViewViewport());
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
@@ -2522,6 +2516,7 @@ describe('TaskWorkspaceView', () => {
       realDiffFixture = codingDiffFixture(
         makeDiffTempDir('station-task-patch-state-'),
       );
+      onTestFinished(installCodeViewViewport());
       const client = new QueryClient({
         defaultOptions: { queries: { retry: false } },
       });
@@ -3024,37 +3019,67 @@ describe('TaskWorkspaceView', () => {
     ).toBeNull();
   });
 
-  test('shows no write-back history and reads none in Details, even with a saved Chat apps choice', () => {
-    // An older host can still list the retired `chat-apps` id as enabled.
-    featurePreviews = [{ id: 'chat-apps', enabled: true }];
-    taskWriteBackReads.query.mockClear();
-    taskWriteBackReads.fetch.mockClear();
-    const fetchSpy = vi.spyOn(globalThis, 'fetch');
-    try {
-      render(<TaskWorkspaceView taskId="task-alpha" />, {
-        openDetails: false,
-      });
+  test.each([
+    ['github:acme/widgets#42', 'github-task-updates', true],
+    ['linear:acme/ENG-1', 'tracker-issues', false],
+    ['jira:acme.atlassian.net/ENG-1', 'tracker-issues', false],
+  ] as const)('keeps update controls scoped to %s', (ref, preview, github) => {
+    const other = github ? 'tracker-issues' : 'github-task-updates';
+    featurePreviews = [{ id: other, enabled: true }];
+    queryResult = {
+      data: graph({
+        workItemRef: ref,
+        workItemProvenance: 'project-board',
+        workItemNativeId: github ? undefined : 'native-id',
+      }),
+      isLoading: false,
+      refetch: vi.fn(),
+    };
+    useTaskWorkItemQuery.mockReturnValue({ isLoading: true });
+    const view = render(<TaskWorkspaceView taskId="task-alpha" />);
+    expect(screen.queryByTestId('task-write-back-section')).toBeNull();
+    for (const ids of [[preview], [preview, other]]) {
+      featurePreviews = ids.map((id) => ({ id, enabled: true }));
+      view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+      expect(
+        screen.getByTestId('task-write-back-section').getAttribute('data-send'),
+      ).toBe(String(github));
+      fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
+      expect(!!screen.queryByRole('button', { name: 'Review issue' })).toBe(
+        !github,
+      );
       fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
-      const details = document.getElementById('task-panel-Details');
-      expect(details?.hidden).toBe(false);
-      expect(
-        within(details as HTMLElement).queryByText(/Written to the issue/i),
-      ).toBeNull();
-      expect(
-        screen.queryByRole('status', { name: 'Loading write-back history' }),
-      ).toBeNull();
-      expect(taskWriteBackReads.query).not.toHaveBeenCalled();
-      expect(taskWriteBackReads.fetch).not.toHaveBeenCalled();
-      expect(
-        fetchSpy.mock.calls.some(([input]) =>
-          String(input instanceof Request ? input.url : input).includes(
-            '/write-back',
-          ),
-        ),
-      ).toBe(false);
-    } finally {
-      fetchSpy.mockRestore();
     }
+  });
+
+  test('a saved Chat apps choice cannot open tracker history on its own', () => {
+    featurePreviews = [{ id: 'chat-apps', enabled: true }];
+    const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
+      openDetails: false,
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    expect(screen.queryByTestId('task-write-back-section')).toBeNull();
+    queryResult = {
+      data: graph({
+        workItemRef: 'github:acme/widgets#42',
+        workItemProvenance: 'project-board',
+      }),
+      isLoading: false,
+      refetch: vi.fn(),
+    };
+    useTaskWorkItemQuery.mockReturnValue({ isLoading: true });
+    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+    expect(screen.queryByTestId('task-write-back-section')).toBeNull();
+    featurePreviews = [{ id: 'github-task-updates', enabled: true }];
+    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+    expect(screen.getByTestId('task-write-back-section')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
+    expect(screen.queryByTestId('task-write-back-section')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    expect(screen.getByTestId('task-write-back-section')).toBeTruthy();
+    featurePreviews = [{ id: 'chat-apps', enabled: true }];
+    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+    expect(screen.queryByTestId('task-write-back-section')).toBeNull();
   });
 
   test('reads Task view deep links and browser Back without carrying the view to a different Task', async () => {

@@ -155,6 +155,7 @@ in the panel that reported the error.
 | **Publication is unavailable for this account.** | Choose **Refresh publication status** to check the shared Task with the current account. |
 | **Shared document is unavailable.** | Check **Refresh publication status** first. If the Task is still published, reopen it to check the document. There is no separate retry on this document message. |
 | **Could not change watching** | Read the error, check the current watching mode, then choose the intended action again if it is still needed. |
+| **Write-back history unavailable** | Check the Task connection, then select **Retry** under **Written to the issue**. This reloads the history. |
 | **Could not create store** | Read the error and inspect the Project's store list before choosing **Create store** again. |
 | **Couldn't save project rules** | Check the error and your draft, then choose **Save Rules** if the change is still needed. |
 | **Couldn’t keep “TITLE” as an output:** or **Couldn’t delete “TITLE”:** | Reopen the Task's outputs and check whether the file is present before attempting the change again. The message includes the actual title. |

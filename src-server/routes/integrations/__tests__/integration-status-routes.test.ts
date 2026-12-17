@@ -209,6 +209,32 @@ describe('integration status route', () => {
     );
   });
 
+  test.each([false, true])(
+    'a GitHub login cannot prove status label access (updates enabled %s)',
+    async (enabled) => {
+      const app = route(
+        createIntegrationStatusReader(
+          createIntegrationStatusProbes({
+            exec: async () => ({ stdout: '', stderr: '' }),
+            githubUpdatesEnabled: () => enabled,
+            readDiscord: () => ({
+              state: 'unavailable',
+              reason: 'Not configured.',
+            }),
+            readWebhook: () => ({ schemaVersion: 1 }),
+          }),
+        ),
+      );
+      const { actions } = (await read(app)).connections[0];
+      expect(
+        actions.find((item) => item.action === 'update-status')?.state,
+      ).toBe(enabled ? 'unverified' : 'unsupported');
+      expect(actions.find((item) => item.action === 'close-issue')?.state).toBe(
+        'unsupported',
+      );
+    },
+  );
+
   test('reports a GitHub output limit as the failure instead of a timeout', async () => {
     const exec = vi.fn<typeof execGitContextCommand>(async () => {
       throw Object.assign(new Error('output limit'), {

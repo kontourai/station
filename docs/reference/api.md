@@ -1239,12 +1239,13 @@ Each connection has `connectionId`, `provider`, and action records with
 refreshes a credential. A GitHub CLI older than 2.103.0, which has no token
 refresh, rejects that flag by name and is asked once more without it within the
 same deadline. Success does not establish repository permissions. GitHub
-reports `unsupported` for automatic issue status updates and closure on
-Task changes, regardless of sign-in. Discord
+reports `update-status` as `unverified` with **GitHub Task updates** on
+and `unsupported` otherwise. Automatic issue closure is unsupported. Discord
 reports gateway state, and webhooks report configuration and active start
 grants. Neither proves delivery. Slack is unavailable. Linear and Jira report
-`unsupported` for reads, writes, status changes and closing issues until Station
-can connect a person's account to the Project. Probe diagnostics omit credentials.
+`unverified` when the **Jira and Linear** preview is enabled and
+`unsupported` otherwise. Project and issue checks run only on request.
+Probe diagnostics omit credentials.
 
 `?include=github-authentication` additionally requests optional `authentication`
 on the GitHub connection: `{state, observedAt, account?, scopes?}`. `observedAt`
@@ -1273,19 +1274,33 @@ or missing Task is 404 and an unavailable store is 503. Success is
 Entries are ordered attempts with target, initiator, attempt time, state,
 failure reason and `retryOf` identifying the first attempt. Terminal outcomes
 are separate append-only records. The store refuses new attempts beyond 256
-per Task incarnation. This read is not proof of every external write: the
-Task-bound outbound seam has no chat or tracker producer on main yet, and the
-existing PR routes are not Task-bound. See the
+per Task incarnation. This history covers reviewed Jira and Linear changes and the GitHub updates below. Separate
+PR routes and comments made outside Station do not appear here.
+
+`POST /api/tasks/:taskId/write-back` requires **GitHub Task updates**,
+the personal operator, Task edit authority and paired `orchestration:operate`
+where applicable. Pass `taskCreatedAt`, `action` and optional `comment`.
+Actions are `status`, `comment` (up to 2,000 characters), `task` (supply
+an HTTPS origin in `comment`), `pull` (kept PR links) and `result` (the
+completed Task summary). The initial request only reads. It returns
+`{success: true, data: {destination, actor, action, content, revision, blocked?}}`.
+After review, repeat the request with the returned `revision` to send once,
+or to record the `blocked` reason without writing to GitHub. The server
+rechecks the Task, Project origin, host account and open issue. It refuses
+changed or duplicate approvals and uncertain delivery with 409. A disabled
+preview or inaccessible Task returns 404, invalid input 400 and an
+unverifiable target or missing content 422. Check history before retrying.
+See the
 [contracts](contracts.md#integration-status-and-task-write-back) and
 [SDK](sdk.md#integration-capability-status-and-task-write-back).
 
-Station's own UI does not show Task write-back history. The retired **Chat
-apps** Feature Preview (#6294) gated only UI surfaces, never these reads; both
-routes keep their own authority checks. Retiring it deleted no data: any
-recorded write-back attempts stay in the orchestration database and remain
-readable through this route and the SDK, and a saved `chat-apps` choice stays
-in `<home>/config/feature-previews.json`, ignored. No queued work depended on
-the preview.
+**GitHub Task updates** lets you inspect history, review and send updates in Task
+Details for Tasks created from verified GitHub issues. **Jira and Linear**
+shows history on Tasks imported through that preview. The read route checks
+Task authority independently of those previews. Retiring **Chat apps** (#6294)
+leaves recorded attempts in the orchestration database, accessible through
+this route and the SDK. Station ignores any saved `chat-apps` choice in
+`<home>/config/feature-previews.json`.
 
 ## Create a Task from a chat proposal
 
@@ -1408,6 +1423,26 @@ from these facts with `deriveTaskLane`
 ([`task-lane`](../../packages/contracts/src/task-lane.ts)).
 
 ## Start a Task from a tracker item
+
+With **Jira and Linear** enabled on a personal Station, the current human
+operator can send JSON commands with `provider` (`jira` or `linear`) and `op`
+to `POST /api/projects/:slug/work-items/tracker`. The body limit is 16 KiB.
+Paired owner devices need `orchestration:operate`. Account changes use
+`POST /api/projects/:slug/work-items/tracker/account` and `access:manage`.
+
+| Endpoint | Operation | Input and result |
+| --- | --- | --- |
+| Account | `connect` | `owner` (site or workspace), `board` key, `token`, Jira `email`. Verifies the person and board. Returns public account settings. |
+| Account | `configure` | Current `account` revision, `comments` boolean, `statuses` mapping Task statuses to distinct native IDs and optional HTTPS `stationOrigin`. Replaces preferences. |
+| Account | `disconnect` | Remove the binding and credential locally. |
+| Tracker | `account` | Verify the current account and list workflow states, or return an empty object when disconnected. |
+| Tracker | `search` | Title `query` (up to 160 characters) and optional `cursor`. Returns up to 20 issues and a continuation cursor when available. |
+| Tracker | `preview`, `import` | Pass `issue` as a key, canonical URL or scoped reference. Echo the preview’s `review` with import. Returns Task ID, `existing` and `briefSaved`. |
+| Tracker | `task`, `send` | Pass `taskId`. Send also needs the current `review` and a proposed `action` ID. The server derives the payload and checks issue, Task and session access again. Read the write log for delivery outcomes. |
+
+Responses use the Station envelope and disable caching. Invalid commands
+return 400, unavailable access returns 404, and stale or unverifiable
+targets return 422. [Setup and limits](../user/getting-started.md#connect-jira-cloud-or-linear).
 
 With **GitHub issue import** enabled on a personal Station, the operator
 can request `GET /api/projects/:slug/work-items?githubIssues=&page=1`.
@@ -3559,7 +3594,7 @@ Every route but GET and the proposal refuses a request that may be an agent's
 (403 `custom_appearance_person_only`). A stale revision, or a report or keep
 for a proposal that is no longer pending, is 409 `custom_appearance_changed`.
 An invalid appearance is 400 `invalid_custom_appearance` with `violations`
-(shape, colour, role, CSS and contrast); bodies over 160 KiB (1.5 MiB with Appearance studio enabled) are 413, and a
+(shape, colour, role, CSS and contrast). Bodies over 160 KiB (1.5 MiB for personal saves or with Appearance studio enabled) are 413, and a
 change that would take the stored document over 16 MiB is 413
 `custom_appearance_store_full`. The render report's `stripped` list holds one
 `{where: "(sheet)", what: "*"}` entry when the browser refused the whole sheet.
@@ -3586,13 +3621,17 @@ entries returns 413 `custom_appearance_library_full`. Current total storage is
 `size: cover|contain|tile`, `position: center|top|bottom|left|right`, `dim: 0..1`),
 `panelOpacity: 0.5..1`, `radius: 0..24` pixels and `fontSize: 12..20` pixels.
 Instead of `background`, `landscape: 0.05..1` sets the strength of the built-in
-river valley. Supplying both fields is invalid. Omit both for a plain background.
+scene. The optional `scene: coast|dunes` requires `landscape`. A strength
+alone selects River valley. Omit all three fields for a plain background.
+New Station homes start with River valley at 0.65 for a person without a
+document. A saved null clears it and persists across restarts.
 Uploaded images must be bounded, canonical base64 PNG/JPEG/WebP raster data; remote
 URLs and SVG uploads are refused. Raster file bytes after base64 decoding are
 limited to 1 MiB, with at most 4,096 pixels per side and 16 million pixels;
 animated raster headers are refused. Portable theme packs are limited to
-1.5 MiB of UTF-8 JSON. Appearance studio must be enabled for new
-visual proposal/save/keep and library operations. Disabled requests return
+1.5 MiB of UTF-8 JSON. Personal background saves work without Appearance
+studio. The preview gates new or changed panel opacity, radius or font size,
+visual proposals and their acceptance, and library operations. Disabled requests return
 404 `feature_preview_disabled` with `previewId` and `settingsPath`; accepted
 appearances, ordinary reads, turn-off and legacy palette/CSS operations remain.
 Proposal `sourceSessionId` is derived from the verified runtime caller. It is
