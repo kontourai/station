@@ -39,9 +39,11 @@ on the marks, and the open panel repeats the mark on the choice that raised it. 
 Agent now points at another engine (and its Session has not ended; see 3.1), the trigger
 adds "· Default differs" at every width, 8px after the label and with a plain space after
 the dot. The label gives way before it, and in narrow composers the label hides,
-keeping marks, the hint without its dot, and caret. The trigger’s accessible
-description names the session engine and Agent default. On phones and wider touch screens, More draft options groups Saved drafts
-and Clear message to preserve the toolbar targets. The full summary remains in the accessible name
+keeping marks, the hint without its dot, and caret; the phone bar always shows the
+hint that way. The trigger’s accessible
+description names the session engine and Agent default. On phones, the bar's leading `+`
+holds Saved drafts and Clear message; on wider touch screens, More draft options groups
+them to preserve the toolbar targets. The full summary remains in the accessible name
 and hover title, and the touch target stays at least 44px. The existing setup
 owner opens above the toolbar on desktop and as a bottom sheet on phones.
 
