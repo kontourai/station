@@ -431,9 +431,6 @@ importers:
       sqlite-vec:
         specifier: 0.1.9
         version: 0.1.9
-      undici:
-        specifier: 6.29.1
-        version: 6.29.1
       web-push:
         specifier: 4.0.0
         version: 4.0.0(supports-color@7.2.0)

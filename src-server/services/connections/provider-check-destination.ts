@@ -24,8 +24,10 @@
  * the connection's own lookup is held to the same policy.
  */
 import { lookup } from 'node:dns/promises';
+import { request as httpRequest, type IncomingMessage } from 'node:http';
+import { request as httpsRequest } from 'node:https';
 import { BlockList, isIP, type LookupFunction } from 'node:net';
-import { Agent } from 'undici';
+import { Readable } from 'node:stream';
 import { raceWithSignal } from '../../utils/bounded-async.js';
 
 type ProviderCheckDestinationReason =
@@ -210,16 +212,119 @@ const REDIRECT_STATUSES: ReadonlySet<number> = new Set([
   301, 302, 303, 307, 308,
 ]);
 
+/** Statuses whose response carries no body, which `Response` refuses one for. */
+const NULL_BODY_STATUSES: ReadonlySet<number> = new Set([101, 204, 205, 304]);
+
+function responseHeaders(message: IncomingMessage): Headers {
+  const headers = new Headers();
+  const raw = message.rawHeaders;
+  for (let index = 0; index + 1 < raw.length; index += 2) {
+    try {
+      headers.append(raw[index] as string, raw[index + 1] as string);
+    } catch {
+      // A header `Headers` cannot hold is one no provider client reads.
+    }
+  }
+  return headers;
+}
+
+/**
+ * One request over `node:http`/`node:https` whose connection resolves its host
+ * only through `lookup`. The URL keeps the typed host name, so the `Host`
+ * header and the TLS server name (and certificate check) stay the name the
+ * person typed while the socket goes to the approved address. No connection
+ * is pooled: a socket is never reused for a later request's approval.
+ *
+ * It answers as `fetch` does where the provider clients look: a `Response`
+ * whose body streams, a network failure as `TypeError('fetch failed')` with
+ * the system error as its cause, and an aborted request rejecting with the
+ * signal's reason. A redirect is returned, never followed.
+ */
+async function boundRequest(
+  input: Parameters<typeof fetch>[0],
+  init: RequestInit | undefined,
+  boundLookupFn: LookupFunction,
+): Promise<Response> {
+  const prepared = new Request(input, init);
+  const url = new URL(prepared.url);
+  const signal = init?.signal ?? undefined;
+  signal?.throwIfAborted();
+  const body =
+    prepared.body === null
+      ? undefined
+      : Buffer.from(await prepared.arrayBuffer());
+  const headers: Record<string, string> = {};
+  prepared.headers.forEach((value, name) => {
+    headers[name] = value;
+  });
+  // The body is read as sent: no transfer decoding stands between the
+  // provider and its client, so ask for none.
+  headers['accept-encoding'] = 'identity';
+  if (body !== undefined) headers['content-length'] = String(body.length);
+  const host = url.hostname.replace(/^\[|\]$/g, '');
+  const secure = url.protocol === 'https:';
+  return new Promise<Response>((resolveResponse, reject) => {
+    const fail = (error: unknown) =>
+      reject(
+        signal?.aborted
+          ? signal.reason
+          : new TypeError('fetch failed', { cause: error }),
+      );
+    const outgoing = (secure ? httpsRequest : httpRequest)(
+      {
+        protocol: url.protocol,
+        hostname: host,
+        port: url.port || undefined,
+        path: `${url.pathname}${url.search}`,
+        method: prepared.method,
+        headers,
+        lookup: boundLookupFn,
+        agent: false,
+        ...(secure && isIP(host) === 0 ? { servername: host } : {}),
+        ...(signal ? { signal } : {}),
+      },
+      (message) => {
+        const status = message.statusCode ?? 0;
+        if (status < 200 || status > 599) {
+          message.destroy();
+          fail(new Error(`unexpected HTTP status ${status}`));
+          return;
+        }
+        const nullBody =
+          NULL_BODY_STATUSES.has(status) || prepared.method === 'HEAD';
+        if (nullBody) message.resume();
+        resolveResponse(
+          new Response(
+            nullBody
+              ? null
+              : (Readable.toWeb(message) as ReadableStream<Uint8Array>),
+            {
+              status,
+              statusText: message.statusMessage ?? '',
+              headers: responseHeaders(message),
+            },
+          ),
+        );
+      },
+    );
+    outgoing.on('error', fail);
+    outgoing.end(body);
+  });
+}
+
 /**
  * A `fetch` that holds every request a check makes to the destination policy
  * and refuses to follow a redirect. Handed to the provider adapters in place of
  * the global one, so the catalogue request and the test message both pass
- * through it. Each request connects through its own dispatcher, bound to the
- * addresses its policy check approved.
+ * through it. Each request's connection is bound to the addresses its policy
+ * check approved (see `boundRequest`).
+ *
+ * `transport` replaces that bound request; only tests pass one, to observe or
+ * fake what the policy lets through.
  */
 export function createProviderCheckFetch(
   resolve: Resolve = resolveAll,
-  base: typeof fetch = (input, init) => fetch(input, init),
+  transport?: typeof fetch,
 ): typeof fetch {
   return async (input, init) => {
     const target =
@@ -233,25 +338,14 @@ export function createProviderCheckFetch(
       resolve,
       init?.signal ?? undefined,
     );
-    const dispatcher = new Agent({
-      connect: { lookup: boundLookup(approved, resolve) },
-    });
     let response: Response;
     try {
-      // `dispatcher` is Node's fetch extension. Node types it with its bundled
-      // undici's types, which differ nominally from the `undici` package's
-      // Agent; the dispatch interface Node's fetch calls is the same, and
-      // provider-check-destination.test.ts drives the real global fetch
-      // through it. The intersection carries both views of the field.
-      const checkedInit: RequestInit = Object.assign({}, init, {
-        redirect: 'manual' as const,
-        dispatcher,
-      });
-      response = await base(input, checkedInit);
+      response = transport
+        ? await transport(input, { ...init, redirect: 'manual' })
+        : await boundRequest(input, init, boundLookup(approved, resolve));
     } catch (error) {
-      void dispatcher.destroy().catch(() => undefined);
       // A refusal from the connection's own lookup arrives as the cause of
-      // fetch's generic failure; it keeps its fixed sentence.
+      // the generic network failure; it keeps its fixed sentence.
       if (
         error instanceof Error &&
         error.cause instanceof ProviderCheckDestinationError
@@ -260,8 +354,6 @@ export function createProviderCheckFetch(
       }
       throw error;
     }
-    // Closing waits for the response body to finish, then frees the socket.
-    void dispatcher.close().catch(() => undefined);
     if (
       REDIRECT_STATUSES.has(response.status) ||
       response.type === 'opaqueredirect'
