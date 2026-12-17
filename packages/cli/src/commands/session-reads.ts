@@ -200,6 +200,20 @@ function projectWaitingOnPerson(
   };
 }
 
+/** `1 unanswered request`, `2 unanswered requests`. */
+const unansweredRequests = (count: number) =>
+  `${count} unanswered request${count === 1 ? '' : 's'}`;
+
+/**
+ * Identifies a set of blocked requests whatever order they arrive in, so the
+ * person is told once per set. JSON keeps ids containing separators distinct.
+ */
+const waitingSetKey = (waiting: SessionWaitingOnPerson) =>
+  JSON.stringify({
+    count: waiting.count,
+    requestIds: waiting.requests.map((request) => request.requestId).sort(),
+  });
+
 /** One line naming what a blocked Session waits for. */
 function describeWaitingOnPerson(
   sessionId: string,
@@ -208,7 +222,7 @@ function describeWaitingOnPerson(
   const shown = waiting.requests
     .map((request) => [request.type, request.title].filter(Boolean).join(': '))
     .filter((label) => label.length > 0);
-  return `Session ${sessionId} is waiting on a person: ${waiting.count} unanswered request(s)${shown.length > 0 ? ` (${shown.join('; ')})` : ''}. Answer in Station to let the turn continue.`;
+  return `Session ${sessionId} is waiting on a person: ${unansweredRequests(waiting.count)}${shown.length > 0 ? ` (${shown.join('; ')})` : ''}. Answer in Station to let the turn continue.`;
 }
 
 /** What one answer says, or `undefined` to keep waiting. */
@@ -263,7 +277,9 @@ export async function waitOnSession(input: {
     ) => Promise<SessionWaitAnswer>;
   };
 }): Promise<SessionWaitResult> {
-  const now = input.deps?.now ?? Date.now;
+  // Read Date.now on each call, so a clock installed after the wait began
+  // (a test's fake Date) is honoured.
+  const now = input.deps?.now ?? (() => Date.now());
   const sleep = input.deps?.sleep ?? abortableSleep;
   const call =
     input.deps?.call ??
@@ -381,10 +397,7 @@ export async function waitOnSession(input: {
         ? projectWaitingOnPerson(answer.waitingOnPerson)
         : undefined;
     // Tell the person once per distinct set of requests, not on every call.
-    const waitingKey = waitingOnPerson
-      ? waitingOnPerson.requests.map((r) => r.requestId).join(',') ||
-        String(waitingOnPerson.count)
-      : '';
+    const waitingKey = waitingOnPerson ? waitingSetKey(waitingOnPerson) : '';
     if (waitingOnPerson && waitingKey !== toldWaiting)
       input.onNotice?.(
         describeWaitingOnPerson(input.sessionId, waitingOnPerson),
@@ -431,6 +444,18 @@ function refuseEnvironmentSelector(parsed: ParsedCoreArgs): void {
     );
 }
 
+/** The `wait-timeout` line: still running, and what it is blocked on. */
+function waitTimeoutLine(result: SessionWaitResult): string {
+  const blocked = result.waitingOnPerson
+    ? `, blocked on ${unansweredRequests(result.waitingOnPerson.count)}`
+    : '';
+  const resume =
+    result.eventCursor !== undefined
+      ? ` (--after-cursor=${result.eventCursor})`
+      : '';
+  return `Wait budget reached; Session ${result.sessionId} is still ${result.state ?? 'running'}${blocked}. Waiting never stops the Session: wait again to keep watching${resume}.`;
+}
+
 function waitLine(result: SessionWaitResult): string {
   const id = result.sessionId;
   switch (result.outcome) {
@@ -445,7 +470,7 @@ function waitLine(result: SessionWaitResult): string {
     case 'restart-interrupted':
       return `Session ${id}: turn ${result.interruptedTurn?.turnId} was interrupted when Station restarted, before it finished. Nothing proves its work completed.`;
     case 'wait-timeout':
-      return `Wait budget reached; Session ${id} is still ${result.state ?? 'running'}${result.waitingOnPerson ? `, blocked on ${result.waitingOnPerson.count} unanswered request(s)` : ''}. Waiting never stops the Session: wait again to keep watching${result.eventCursor !== undefined ? ` (--after-cursor=${result.eventCursor})` : ''}.`;
+      return waitTimeoutLine(result);
     case 'superseded':
       return `Session ${id} no longer serves its conversation; wait on ${result.currentSessionId} instead.`;
     case 'observation-lost':
