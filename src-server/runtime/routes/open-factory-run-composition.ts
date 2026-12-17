@@ -8,8 +8,8 @@ import {
   createOpenFactoryGitReader,
   type OpenFactoryGitReader,
 } from '../../services/open-factory/open-factory-git-snapshot.js';
+import type { OpenFactoryProjectPort } from '../../services/open-factory/open-factory-run-preview.js';
 import type {
-  OpenFactoryProjectPort,
   OpenFactoryRunService,
   OpenFactoryTaskPort,
 } from '../../services/open-factory/open-factory-run-service.js';

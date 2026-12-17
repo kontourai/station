@@ -509,7 +509,9 @@ your choice and end the run because the only edge goes to `end`. Neither
 choice approves a pull request. To try a refusal, change `model: auto` to a
 specific model, commit the change and check `HEAD` again.
 
-For a three-stage example, use [Station’s own review Blueprint](../../factory.yaml).
+For a three-stage example, use Station’s
+[review Blueprint](https://github.com/kontourai/station/blob/main/factory.yaml)
+and [foreman worker](https://github.com/kontourai/station/blob/main/workers/foreman/worker.md).
 Choose `approve, revise, cancel` and require a note for `revise`. The `report`
 stage must wait for your decision at `inspect`.
 

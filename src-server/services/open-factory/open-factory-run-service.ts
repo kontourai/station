@@ -21,35 +21,22 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import {
   applyOpenFactoryRunEvent,
-  OPEN_FACTORY_SPEC_PIN,
-  type OpenFactoryHostCapabilities,
-  type OpenFactoryPlan,
-  type OpenFactoryPlanResult,
   type OpenFactoryRunState,
-  planOpenFactoryFiles,
   startOpenFactoryRun,
 } from '@kontourai/flow-agents/open-factory-plan';
 import {
-  OPEN_FACTORY_RUN_PREVIEW_FORMAT,
-  OPEN_FACTORY_RUN_VIEW_FORMAT,
-  type OpenFactoryChangeView,
-  type OpenFactoryDefinitionView,
-  type OpenFactoryGateBinding,
   type OpenFactoryRequiredGrant,
   type OpenFactoryRunCancelRequest,
-  type OpenFactoryRunDiagnostic,
   type OpenFactoryRunGrantRequest,
   type OpenFactoryRunGrantView,
   type OpenFactoryRunLaunchRequest,
   type OpenFactoryRunPreview,
   type OpenFactoryRunPreviewRequest,
-  type OpenFactoryRunRefusalCode,
   type OpenFactoryRunResponseRequest,
   type OpenFactoryRunResumeRequest,
   type OpenFactoryRunStatus,
   type OpenFactoryRunSummary,
   type OpenFactoryRunView,
-  type OpenFactoryStageOutput,
 } from '@kontourai/station-contracts/open-factory-run';
 import {
   canTransitionTaskStatus,
@@ -58,28 +45,26 @@ import {
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import type { Logger } from '../../utils/logger.js';
 import { JsonFileStore } from '../infra/json-store.js';
-import { githubRepositoryFromRemote } from '../remote-task-engines/repository.js';
-import { gatePolicyDiagnostics } from './open-factory-gate-policy.js';
+import { type OpenFactoryGitReader } from './open-factory-git-snapshot.js';
 import {
-  type OpenFactoryChangeFacts,
-  type OpenFactoryGitReader,
-  type OpenFactoryGitSnapshot,
-  OpenFactorySnapshotError,
-} from './open-factory-git-snapshot.js';
-import {
-  digestOfValue,
   notesRequiredFor,
-  OPEN_FACTORY_HOST_NAME,
-  OPEN_FACTORY_HOST_VERSION,
-  planView,
   READ_ONLY_REVIEW_HOST,
-  readOnlyHostCapabilities,
-  readOnlyHostSubsetDiagnostics,
   runReadOnlyStage,
-  sha256Digest,
 } from './open-factory-review-host.js';
-
-import { OpenFactoryRunRefusalError } from './open-factory-run-refusal.js';
+import {
+  type BoundRequest,
+  evaluateFactoryRun,
+  type OpenFactoryProjectPort,
+} from './open-factory-run-preview.js';
+import {
+  OpenFactoryRunRefusalError,
+  refusal,
+} from './open-factory-run-refusal.js';
+import {
+  factoryRunView,
+  openGate,
+  type RunRecord,
+} from './open-factory-run-view.js';
 
 const GRANT_LIFETIME_MS = 30 * 60 * 1000;
 const TASK_NAMESPACE = 'open-factory-run';
@@ -117,26 +102,6 @@ export interface OpenFactoryTaskPort {
   updateTaskStatus(taskId: string, status: TaskStatus): Promise<void>;
 }
 
-export interface OpenFactoryProjectPort {
-  /** The Project by id with its checkout folder, read now. */
-  find(
-    projectId: string,
-  ):
-    | { id: string; slug: string; name: string; checkoutRoot?: string }
-    | undefined;
-}
-
-type GateBindings = Record<string, Record<string, OpenFactoryGateBinding>>;
-
-/** A preview request with every revision resolved to a commit id. */
-interface BoundRequest {
-  projectId: string;
-  revision: string;
-  change: { base: string; head: string } | null;
-  mapping: { workers: Record<string, string> };
-  gates: GateBindings;
-}
-
 interface GrantRecord {
   id: string;
   projectId: string;
@@ -149,30 +114,6 @@ interface GrantRecord {
   revokedAt: string | null;
   reservation: { idempotencyKey: string; runId: string } | null;
   requiredGrants: OpenFactoryRequiredGrant[];
-}
-
-interface RunRecord {
-  id: string;
-  revision: number;
-  projectId: string;
-  task: { id: string; createdAt: string };
-  grantId: string;
-  idempotencyKey: string;
-  launchedBy: string;
-  launchedAt: string;
-  updatedAt: string;
-  request: BoundRequest;
-  reviewDigest: string;
-  definition: OpenFactoryDefinitionView;
-  change: OpenFactoryChangeView | null;
-  plan: OpenFactoryPlan;
-  planDigest: string;
-  state: OpenFactoryRunState;
-  outputs: Record<string, OpenFactoryStageOutput>;
-  responses: OpenFactoryRunView['responses'];
-  cancellation: OpenFactoryRunView['cancellation'];
-  attention: OpenFactoryRunView['attention'];
-  taskStatus: OpenFactoryRunView['taskStatus'];
 }
 
 interface StoreData {
@@ -192,51 +133,6 @@ function decodeStore(text: string): StoreData {
   )
     throw new Error('Unrecognized Open Factory run store');
   return value as StoreData;
-}
-
-/** Everything a preview computed, kept server-side for grant and launch. */
-interface Evaluation {
-  checkoutRoot: string;
-  preview: OpenFactoryRunPreview;
-  bound: BoundRequest;
-  plan: OpenFactoryPlan | null;
-  change: OpenFactoryChangeView | null;
-}
-
-function refusal(
-  code: OpenFactoryRunRefusalCode,
-  message: string,
-  status: 400 | 403 | 404 | 409 | 503,
-  extra?: Record<string, unknown>,
-): never {
-  throw new OpenFactoryRunRefusalError(code, message, status, extra);
-}
-
-function promptFileReferences(result: OpenFactoryPlanResult): string[] {
-  const found = new Set<string>();
-  type Blueprint = NonNullable<
-    OpenFactoryPlanResult['inspection']['inventory']
-  >['blueprint'];
-  type Scope = NonNullable<NonNullable<Blueprint>['root']>;
-  const visit = (scope: Scope | null) => {
-    for (const stage of scope?.stages ?? []) {
-      if (stage.prompt?.source === 'file') found.add(stage.prompt.file);
-      visit(stage.scope as Scope | null);
-    }
-  };
-  visit(result.inspection.inventory?.blueprint?.root ?? null);
-  return [...found];
-}
-
-function changeView(facts: OpenFactoryChangeFacts): OpenFactoryChangeView {
-  const body = {
-    base: facts.base,
-    head: facts.head,
-    totalPaths: facts.totalPaths,
-    truncated: facts.truncated,
-    paths: facts.paths.map((path) => ({ ...path })),
-  };
-  return { ...body, digest: digestOfValue(body) };
 }
 
 function desiredTaskStatus(state: OpenFactoryRunState): TaskStatus {
@@ -316,286 +212,11 @@ export class OpenFactoryRunService {
 
   // ------------------------------------------------------------ preview
 
-  private async evaluate(
-    request: OpenFactoryRunPreviewRequest,
-  ): Promise<Evaluation> {
-    const project = this.deps.projects.find(request.projectId);
-    if (!project)
-      refusal('open_factory_project_not_found', 'Project not found.', 404);
-    const root = project.checkoutRoot;
-    if (!root)
-      refusal(
-        'open_factory_checkout_unavailable',
-        'The Project has no local checkout folder.',
-        409,
-      );
-    const git = this.deps.git;
-    const diagnostics: OpenFactoryRunDiagnostic[] = [];
-    let commit: string;
-    let change: OpenFactoryChangeView | null = null;
-    let bound: BoundRequest;
-    try {
-      commit = await git.resolveCommit(root, request.revision ?? 'HEAD');
-      const resolvedChange = request.change
-        ? {
-            base: await git.resolveCommit(root, request.change.base),
-            head: await git.resolveCommit(root, request.change.head),
-          }
-        : null;
-      bound = {
-        projectId: project.id,
-        revision: commit,
-        change: resolvedChange,
-        mapping: { workers: { ...request.mapping.workers } },
-        gates: structuredClone(request.gates),
-      };
-      if (resolvedChange)
-        change = changeView(
-          await git.readChangeFacts(
-            root,
-            resolvedChange.base,
-            resolvedChange.head,
-          ),
-        );
-    } catch (error) {
-      if (error instanceof OpenFactorySnapshotError)
-        error.code === 'revision-unresolved'
-          ? refusal('open_factory_invalid_request', error.message, 400)
-          : refusal('open_factory_checkout_unavailable', error.message, 409);
-      throw error;
-    }
-    let snapshot: OpenFactoryGitSnapshot | null = null;
-    try {
-      snapshot = await git.readSnapshot(root, commit);
-    } catch (error) {
-      if (!(error instanceof OpenFactorySnapshotError)) throw error;
-      if (error.code === 'checkout-unavailable')
-        refusal('open_factory_checkout_unavailable', error.message, 409);
-      diagnostics.push({
-        source: 'station',
-        category: 'refused',
-        code: `snapshot.${error.code}`,
-        message: error.message,
-        hint: 'Station reads only regular UTF-8 files from Git objects at the bound commit.',
-        ...(error.path ? { file: error.path } : {}),
-      });
-    }
-    const origin = githubRepositoryFromRemote(
-      (await git.readOriginUrl(root)) ?? '',
-    );
-    const capabilities = readOnlyHostCapabilities({
-      repositories: origin ? [origin] : [],
-    });
-    let result: OpenFactoryPlanResult | null = null;
-    if (snapshot) {
-      result = await this.plan(snapshot, capabilities, bound);
-      const promptFiles = promptFileReferences(result).filter(
-        (path) => !snapshot?.files.has(path),
-      );
-      if (promptFiles.length > 0) {
-        try {
-          snapshot = await git.readExtraFiles(root, snapshot, promptFiles);
-          result = await this.plan(snapshot, capabilities, bound);
-        } catch (error) {
-          if (!(error instanceof OpenFactorySnapshotError)) throw error;
-          diagnostics.push({
-            source: 'station',
-            category: 'refused',
-            code: `snapshot.${error.code}`,
-            message: error.message,
-            hint: 'Stage prompt files must be regular UTF-8 files inside the Factory root.',
-            ...(error.path ? { file: error.path } : {}),
-          });
-        }
-      }
-    }
-    const plan = result?.status === 'planned' ? result.plan : null;
-    if (result) {
-      for (const diagnostic of result.diagnostics)
-        diagnostics.push({
-          source: 'planner',
-          category: diagnostic.category,
-          code: diagnostic.code,
-          message: diagnostic.message,
-          hint: diagnostic.hint,
-          ...(diagnostic.subject ? { subject: diagnostic.subject } : {}),
-          ...(diagnostic.file ? { file: diagnostic.file } : {}),
-          ...(diagnostic.pointer ? { pointer: diagnostic.pointer } : {}),
-        });
-      if (result.inspection.status !== 'complete')
-        for (const diagnostic of result.inspection.diagnostics)
-          if (diagnostic.severity === 'error')
-            diagnostics.push({
-              source: 'inspection',
-              category: diagnostic.category,
-              code: diagnostic.code,
-              message: diagnostic.message,
-              hint: diagnostic.hint,
-              ...(diagnostic.file ? { file: diagnostic.file } : {}),
-              ...(diagnostic.pointer ? { pointer: diagnostic.pointer } : {}),
-            });
-    }
-    if (plan)
-      diagnostics.push(
-        ...gatePolicyDiagnostics(
-          snapshot?.files.get('factory.yaml'),
-          plan,
-          bound.gates,
-        ),
-        ...readOnlyHostSubsetDiagnostics(
-          plan,
-          bound.mapping.workers,
-          bound.gates,
-        ),
-      );
-    const ready =
-      plan !== null && result?.status === 'planned' && diagnostics.length === 0;
-    const files = snapshot
-      ? [...snapshot.files.entries()]
-          .map(([path, bytes]) => ({
-            path,
-            bytes: bytes.length,
-            sha256: sha256Digest(bytes).slice('sha256:'.length),
-          }))
-          .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
-      : [];
-    const definition: OpenFactoryDefinitionView = {
-      commit,
-      root: snapshot?.root ?? '',
-      factoryDigest: result?.factoryDigest ?? null,
-      files,
-      specVersion: OPEN_FACTORY_SPEC_PIN.specVersion,
-      specRevision: OPEN_FACTORY_SPEC_PIN.revision,
-      inspectionStatus: result?.inspection.status ?? 'refused',
-    };
-    const requiredGrants = plan
-      ? this.requiredGrants(project, plan, bound)
-      : [];
-    const reviewDigest = ready
-      ? digestOfValue({
-          projectId: project.id,
-          // Identical Git objects can be present in two local checkouts.
-          // Bind the selected folder without exposing it in the public view.
-          checkoutRoot: root,
-          definition: {
-            commit,
-            root: definition.root,
-            factoryDigest: definition.factoryDigest,
-          },
-          planDigest: result?.planDigest,
-          change: change
-            ? { base: change.base, head: change.head, digest: change.digest }
-            : null,
-          mapping: bound.mapping,
-          gates: bound.gates,
-          stageHost: {
-            id: READ_ONLY_REVIEW_HOST.id,
-            version: READ_ONLY_REVIEW_HOST.version,
-          },
-          // Kinds and subjects, not display text: renaming the Project does
-          // not change what was granted.
-          requiredGrants: requiredGrants.map(({ kind, subject }) => ({
-            kind,
-            subject,
-          })),
-        })
-      : null;
-    const automations = result?.inspection.inventory?.automations ?? [];
-    return {
-      bound,
-      checkoutRoot: root,
-      plan,
-      change,
-      preview: {
-        format: OPEN_FACTORY_RUN_PREVIEW_FORMAT,
-        approval: 'not-granted',
-        status: ready ? 'ready' : 'blocked',
-        project: { id: project.id, slug: project.slug, name: project.name },
-        definition,
-        change,
-        host: {
-          name: OPEN_FACTORY_HOST_NAME,
-          version: OPEN_FACTORY_HOST_VERSION,
-          stageHosts: [READ_ONLY_REVIEW_HOST],
-          capabilities,
-        },
-        plan: plan ? planView(plan, bound.mapping.workers, bound.gates) : null,
-        diagnostics,
-        automationDrafts: automations.map((automation) => ({
-          name: automation.name,
-          file: automation.file,
-          authoredEnabled: automation.enabled,
-          triggers: automation.triggers.length,
-          state: 'draft-not-created' as const,
-        })),
-        requiredGrants,
-        planDigest: plan ? (result?.planDigest ?? null) : null,
-        reviewDigest,
-      },
-    };
-  }
-
-  private plan(
-    snapshot: OpenFactoryGitSnapshot,
-    host: OpenFactoryHostCapabilities,
-    bound: BoundRequest,
-  ) {
-    const gates: Record<string, Record<string, { answers: string[] }>> = {};
-    for (const [stage, byGate] of Object.entries(bound.gates)) {
-      gates[stage] = {};
-      for (const [gate, binding] of Object.entries(byGate))
-        (gates[stage] as Record<string, { answers: string[] }>)[gate] = {
-          answers: [...binding.answers],
-        };
-    }
-    return planOpenFactoryFiles(snapshot.files, {
-      host,
-      bindings: { gates },
-      hostRevision: snapshot.commit,
-    });
-  }
-
-  private requiredGrants(
-    project: { id: string; name: string },
-    plan: OpenFactoryPlan,
-    bound: BoundRequest,
-  ): OpenFactoryRequiredGrant[] {
-    return [
-      {
-        kind: 'read-checkout-objects',
-        subject: `project:${project.id}@${bound.revision}`,
-        text: `Read Git objects of ${project.name} at ${bound.revision}${bound.change ? ` and the change ${bound.change.base}..${bound.change.head}` : ''}. No working-tree file, script or network is used.`,
-      },
-      ...plan.workers.map((worker) => ({
-        kind: 'map-worker' as const,
-        subject: `worker:${worker.name}`,
-        text: `Run worker ${worker.name} on ${bound.mapping.workers[worker.name] ?? 'nothing'}: no model, no tools, no secrets, no network.`,
-      })),
-      ...plan.stages.flatMap((stage) =>
-        stage.pauses.map((pause) => ({
-          kind: 'human-gate' as const,
-          subject: `stage:${stage.name}/gate:${pause.gate}`,
-          text: `Stop at ${pause.gate} until the Station operator answers in person (${(pause.answers ?? []).join(', ')}).`,
-        })),
-      ),
-      {
-        kind: 'create-task',
-        subject: `project:${project.id}`,
-        text: `Create one Task in ${project.name} that records this run and follows its status.`,
-      },
-      {
-        kind: 'network',
-        subject: 'network',
-        text: 'No outbound network. The read-only host has no network code path.',
-      },
-    ];
-  }
-
   async preview(
     request: OpenFactoryRunPreviewRequest,
     actor: OpenFactoryRunActor,
   ): Promise<OpenFactoryRunPreview> {
-    const evaluation = await this.evaluate(request);
+    const evaluation = await evaluateFactoryRun(this.deps, request);
     await actor.assertCurrent();
     return evaluation.preview;
   }
@@ -606,7 +227,7 @@ export class OpenFactoryRunService {
     request: OpenFactoryRunGrantRequest,
     actor: OpenFactoryRunActor,
   ): Promise<OpenFactoryRunGrantView> {
-    const evaluation = await this.evaluate(request);
+    const evaluation = await evaluateFactoryRun(this.deps, request);
     const { preview } = evaluation;
     if (
       preview.status !== 'ready' ||
@@ -745,7 +366,7 @@ export class OpenFactoryRunService {
     if (!runId)
       refusal('open_factory_unavailable', 'Missing launch reservation.', 503);
     // 2. Recheck the definition, mapping and plan against the grant.
-    const evaluation = await this.evaluate(grant.request);
+    const evaluation = await evaluateFactoryRun(this.deps, grant.request);
     if (
       evaluation.preview.status !== 'ready' ||
       evaluation.preview.reviewDigest !== grant.reviewDigest ||
@@ -871,7 +492,7 @@ export class OpenFactoryRunService {
         commit: run.request.revision,
         waitingOn:
           run.state.cursor?.phase === 'pause'
-            ? `${run.state.cursor.stage}/${this.openGate(run)?.pause.gate ?? ''}`
+            ? `${run.state.cursor.stage}/${openGate(run)?.pause.gate ?? ''}`
             : null,
         launchedAt: run.launchedAt,
         updatedAt: run.updatedAt,
@@ -961,14 +582,6 @@ export class OpenFactoryRunService {
     return true;
   }
 
-  private openGate(run: RunRecord) {
-    const cursor = run.state.cursor;
-    if (run.state.status !== 'active' || cursor?.phase !== 'pause') return null;
-    const stage = run.plan.stages.find((entry) => entry.name === cursor.stage);
-    const pause = stage?.pauses[cursor.index];
-    return stage && pause ? { stage, pause, cursor } : null;
-  }
-
   private assertRespondable(
     run: RunRecord,
     request: OpenFactoryRunResponseRequest,
@@ -979,7 +592,7 @@ export class OpenFactoryRunService {
       refusal('open_factory_stale', 'The run moved since it was read.', 409, {
         revision: run.revision,
       });
-    const open = this.openGate(run);
+    const open = openGate(run);
     if (
       !open ||
       open.stage.name !== request.stage ||
@@ -1037,7 +650,7 @@ export class OpenFactoryRunService {
   private async recheck(run: RunRecord, actor: OpenFactoryRunActor) {
     let reason: string | null = null;
     try {
-      const evaluation = await this.evaluate(run.request);
+      const evaluation = await evaluateFactoryRun(this.deps, run.request);
       if (
         evaluation.preview.status !== 'ready' ||
         evaluation.preview.reviewDigest !== run.reviewDigest ||
@@ -1265,93 +878,7 @@ export class OpenFactoryRunService {
   }
 
   private view(run: RunRecord): OpenFactoryRunView {
-    const open = this.openGate(run);
-    const stages = run.plan.stages.map((stage) => {
-      const attempts: OpenFactoryRunView['stages'][number]['attempts'] = [];
-      for (const record of run.state.history) {
-        if (record.type === 'stage-started' && record.stage === stage.name)
-          attempts.push({
-            attempt: record.attempt,
-            worker: stage.worker,
-            status: 'running',
-            outputDigest: null,
-            output: null,
-          });
-        if (
-          (record.type === 'stage-completed' ||
-            record.type === 'stage-failed') &&
-          record.stage === stage.name
-        ) {
-          const attempt = attempts.find(
-            (entry) => entry.attempt === record.attempt,
-          );
-          if (attempt) {
-            attempt.status =
-              record.type === 'stage-completed' ? 'completed' : 'failed';
-            attempt.outputDigest =
-              record.type === 'stage-completed' ? record.output : null;
-            attempt.output =
-              run.outputs[`${stage.name}#${record.attempt}`] ?? null;
-          }
-        }
-      }
-      return { name: stage.name, attempts };
-    });
-    return {
-      format: OPEN_FACTORY_RUN_VIEW_FORMAT,
-      id: run.id,
-      revision: run.revision,
-      status: run.state.status as OpenFactoryRunStatus,
-      project: { id: run.projectId },
-      task: { ...run.task },
-      grantId: run.grantId,
-      grantRevokedAt:
-        this.read().grants.find((grant) => grant.id === run.grantId)
-          ?.revokedAt ?? null,
-      launchedBy: run.launchedBy,
-      launchedAt: run.launchedAt,
-      updatedAt: run.updatedAt,
-      provenance: {
-        commit: run.request.revision,
-        root: run.definition.root,
-        factoryDigest: run.plan.binding.factoryDigest,
-        planDigest: run.planDigest,
-        configurationDigest: run.plan.binding.configurationDigest,
-        reviewDigest: run.reviewDigest,
-        specVersion: run.plan.binding.specVersion,
-        specRevision: run.plan.binding.specRevision,
-        host: { ...run.plan.binding.host },
-        stageHost: {
-          id: READ_ONLY_REVIEW_HOST.id,
-          version: READ_ONLY_REVIEW_HOST.version,
-        },
-      },
-      definition: run.definition,
-      change: run.change,
-      plan: planView(run.plan, run.request.mapping.workers, run.request.gates),
-      cursor: run.state.cursor ? { ...run.state.cursor } : null,
-      pending: open
-        ? {
-            kind: 'human-response',
-            stage: open.stage.name,
-            attempt: open.cursor.attempt,
-            gate: open.pause.gate,
-            prompt: open.pause.prompt,
-            outputs: open.pause.outputs,
-            answers: [...(open.pause.answers ?? [])],
-            notesRequired: notesRequiredFor(
-              run.request.gates,
-              open.stage.name,
-              open.pause.gate,
-            ),
-          }
-        : null,
-      attention: run.attention,
-      stages,
-      history: run.state.history.map((record) => ({ ...record })),
-      responses: run.responses.map((response) => ({ ...response })),
-      cancellation: run.cancellation,
-      taskStatus: run.taskStatus,
-    };
+    const grant = this.read().grants.find((entry) => entry.id === run.grantId);
+    return factoryRunView(run, grant?.revokedAt ?? null);
   }
 }
