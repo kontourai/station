@@ -1,0 +1,25 @@
+{
+  "path": "docs/decisions/desktop-host-lifecycle.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Desktop lifetime design and the current app-only host setup preview.",
+
+  "limits": "The planned background service and lifetime switch require separate implementation and native verification.",
+
+  "sources": [
+    "src-desktop/src/managed_host.rs",
+
+    "src-ui/src/components/first-run/DesktopSetup.tsx",
+
+    "docs/guides/feature-previews.md",
+
+    "docs/guides/desktop-build.md",
+
+    "src-ui/src/components/__tests__/DesktopSetup.browser.test.tsx"
+  ],
+
+  "checks": []
+}

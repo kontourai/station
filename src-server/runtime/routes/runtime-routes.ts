@@ -1111,6 +1111,7 @@ import {
   type TaskRoomWorkScope,
 } from '../../services/projects/task-room-work-module.js';
 import { createTaskGateEvaluationReferenceReadAdapter } from '../../services/projects/task-tool-result-reference-read-adapter.js';
+import { createTrackerWork } from '../../services/projects/tracker-work.js';
 import { WorkItemProviderService } from '../../services/projects/work-item-provider-service.js';
 import type { WorktreeOutputSettlementService } from '../../services/projects/worktree-output-settlement-service.js';
 import type { WorktreeProvisioningService } from '../../services/projects/worktree-provisioning-service.js';
@@ -3262,6 +3263,14 @@ export function configureRuntimeRoutes(
     context.app.use(path, bindConversationReadAuthority);
   }
   context.app.on(
+    'POST',
+    [
+      '/api/projects/:slug/work-items/tracker',
+      '/api/projects/:slug/work-items/tracker/account',
+    ],
+    bindConversationReadAuthority,
+  );
+  context.app.on(
     ['GET', 'POST'],
     [
       '/api/projects/:projectSlug/walkthroughs',
@@ -4211,6 +4220,8 @@ export function configureRuntimeRoutes(
       (await context.configLoader.loadAppConfig()).serverUpdateDownloadPolicy,
     reserveIdleRestart: async () =>
       context.orchestrationService.reserveIdleRestart(),
+    reserveRestartReview: async () =>
+      context.orchestrationService.reserveRestartReview(),
     subscribe: (listener) => context.eventBus.subscribe(listener),
     publish: (state) =>
       context.eventBus.emit(SERVER_EVENTS.SERVER_UPDATE_CHANGED, state),
@@ -5515,19 +5526,53 @@ export function configureRuntimeRoutes(
     operatorDeviceViewRequests.add(request);
     return true;
   };
+  const githubUpdates =
+    !hostedTenantRegistry &&
+    !isHostedTenantExecutionRequired() &&
+    context.orchestrationEventStore
+      ? context.featurePreviews.bind({
+          id: 'github-task-updates',
+          label: 'GitHub Task updates',
+          description:
+            'Review and send an individual comment or status label change from a linked Task with this Station’s GitHub login.',
+        })
+      : undefined;
+  const githubUpdatesEnabled = () =>
+    githubUpdates?.select({ enabled: () => true, disabled: () => false }) ===
+    true;
   const repositoryAuthDetails = context.featurePreviews.bind({
     id: 'repository-auth-details',
     label: 'Repository sign-in details',
     description:
       'Show the Station’s GitHub CLI sign-in and scopes. Repository access remains unchecked.',
   });
+  const trackerPreview =
+    !hostedTenantRegistry &&
+    !isHostedTenantExecutionRequired() &&
+    context.orchestrationEventStore
+      ? context.featurePreviews.bind({
+          id: 'tracker-issues',
+          label: 'Jira and Linear',
+          description:
+            'Connect a board in Project Tasks. Review each comment or status change before sending.',
+        })
+      : undefined;
+  const trackerEnabled = () =>
+    trackerPreview?.select({ enabled: () => true, disabled: () => false }) ??
+    false;
+  const trackerAllowed = (request: Request) =>
+    trackerEnabled() &&
+    isOperatorInPersonNotAgent(request) &&
+    isRequestPrincipalCurrent(request);
   const integrationStatus = createIntegrationStatusReader(
     createIntegrationStatusProbes({
+      trackerEnabled,
       readDiscord: () =>
         context.discordGateway?.getGatewayStatus() ?? {
           state: 'unavailable',
           reason: 'Discord gateway state is unavailable in this runtime.',
         },
+      githubUpdatesEnabled,
       readWebhook: () =>
         new InboundWebhookConfigurationStore(
           context.configLoader.getProjectHomeDir(),
@@ -7671,6 +7716,70 @@ export function configureRuntimeRoutes(
     context.app.route(
       '/api/tasks',
       createTaskWriteBackRoutes({
+        delivery: {
+          enabled: githubUpdatesEnabled,
+          authority(c, project, person) {
+            const workspace = resolveWorkspacePath(project);
+            if (!person || !workspace) return;
+            const signal = c.req.raw.signal;
+            const current = () =>
+              !signal.aborted &&
+              githubUpdatesEnabled() &&
+              isRequestPrincipalCurrent(c.req.raw) &&
+              isOperatorInPersonNotAgent(c.req.raw) &&
+              resolveWorkspacePath(project) === workspace;
+            return { person, project, current, signal };
+          },
+          summary: (task) =>
+            roomEventStore
+              .taskMemoryStore()
+              .readSummary({ taskId: task.id, taskCreatedAt: task.createdAt })
+              ?.text,
+          providers: () =>
+            listProviders('pullRequest').map((entry) => entry.provider),
+          canRead: (request, id) =>
+            context.orchestrationService.canUserReadSession(
+              id,
+              conversationReadAuthorityForRequest(request),
+            ),
+          graph: context.taskGraphService,
+          repository: (project) =>
+            resolveRemoteTaskRepository(resolveWorkspacePath(project)),
+          gatesPassed: async (task, authorize) => {
+            const workspace = resolveWorkspacePath(task.projectId);
+            const links =
+              context.taskGraphService.readTaskGateEvaluationReferenceLinks(
+                task.id,
+              );
+            if (!workspace || !links?.length || links.length > 32) return false;
+            for (const link of links) {
+              const ref = parseTaskGateEvaluationReference(
+                String(link.targetId),
+              );
+              if (!ref || !authorize()) return false;
+              const result = await flowRunService.readGateEvaluation(
+                workspace,
+                ref,
+                authorize,
+              );
+              if (
+                result.status !== 'found' ||
+                result.evaluation.currentStanding !== 'current' ||
+                result.evaluation.originalVerdict !== 'pass'
+              )
+                return false;
+            }
+            return (
+              authorize() &&
+              isDeepStrictEqual(
+                links,
+                context.taskGraphService.readTaskGateEvaluationReferenceLinks(
+                  task.id,
+                ),
+              )
+            );
+          },
+        },
         runtime: roomRuntime,
         store: roomEventStore.taskWriteBackStore(),
         logger: context.logger,
@@ -12134,7 +12243,7 @@ export function configureRuntimeRoutes(
     id: 'appearance-studio',
     label: 'Appearance studio',
     description:
-      'Customize backgrounds and styling, save and share theme files, and preview agent proposals in chat. Images stay in the theme file; accepted appearances remain when this is turned off.',
+      'Adjust panel opacity, rounding and text size, save and share themes, and preview agent proposals in chat. Backgrounds are available in Appearance. Accepted themes remain when this is turned off.',
   });
   context.app.route(
     '/api/me',
@@ -14251,6 +14360,39 @@ export function configureRuntimeRoutes(
     '/api/projects/:slug/work-items',
     createWorkItemRoutes(workItemProviderService, {
       githubIssueImport,
+      tracker:
+        trackerPreview &&
+        projectTaskRoomRuntime &&
+        context.orchestrationEventStore
+          ? {
+              allowed: trackerAllowed,
+              run: createTrackerWork({
+                home: context.configLoader.getProjectHomeDir(),
+                operator: trackerAllowed,
+                person: (request) =>
+                  conversationReadAuthorityForRequest(request).userId,
+                canRead: (request, sessionId) =>
+                  context.orchestrationService.canUserReadSession(
+                    sessionId,
+                    conversationReadAuthorityForRequest(request),
+                  ),
+                project: (slug) => context.projectService.getProject(slug),
+                tasks: context.taskGraphService,
+                room: projectTaskRoomRuntime,
+                history: context.orchestrationEventStore.taskWriteBackStore(),
+                summary: (task) =>
+                  context.orchestrationEventStore
+                    ?.taskMemoryStore()
+                    .readSummary({
+                      taskId: task.id,
+                      taskCreatedAt: task.createdAt,
+                    })?.text,
+                providers: () =>
+                  listProviders('pullRequest').map((entry) => entry.provider),
+                origin: resolveClientOriginForRequest,
+              }),
+            }
+          : undefined,
       getWorkspacePath: resolveWorkspacePath,
       // Mode only: work items are refused when hosted, whoever asks.
       getSessionReadAuthority: readAuthorityForRequest,

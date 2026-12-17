@@ -1,5 +1,9 @@
-import type { ServerUpdateState } from '@kontourai/station-contracts/system-status';
+import type {
+  ServerUpdateRunningTurns,
+  ServerUpdateState,
+} from '@kontourai/station-contracts/system-status';
 import {
+  requestServerUpdateRunningTurns,
   useServerUpdateActionMutation,
   useServerUpdateRunningTurnsQuery,
 } from '@kontourai/station-sdk';
@@ -149,34 +153,91 @@ export function ServerUpdateStageApply({
  * Names the agent turns the restart interrupts, as far as this client may
  * read them. Nothing here says a turn resumes: nothing computes that yet.
  */
-export function ServerUpdateRestartConfirmation({
-  apiBase,
-  version,
-  pending,
-  onLater,
-  onWhenIdle,
-  onRestartNow,
-  mode = 'staged',
-}: {
-  apiBase: string;
+interface RestartProps {
   version: string;
   pending: boolean;
   onLater: () => void;
   onWhenIdle?: () => void;
   onRestartNow: () => void;
+}
+
+export function ServerUpdateRestartConfirmation({
+  apiBase,
+  mode = 'staged',
+  ...props
+}: RestartProps & {
+  apiBase: string;
   mode?: 'staged' | 'checkout' | 'service-update';
 }) {
   const turns = useServerUpdateRunningTurnsQuery(apiBase, { enabled: true });
-  const awaitingTurns = turns.isPending || turns.isFetching;
-  const listed = turns.data?.turns ?? [];
-  const hidden = turns.data?.hiddenCount ?? 0;
+  const snapshot =
+    turns.isPending || turns.isFetching
+      ? undefined
+      : turns.isSuccess
+        ? turns.data
+        : null;
+  return <RestartDialog {...props} mode={mode} snapshot={snapshot} />;
+}
+
+// An idle check or a query shared with another dialog may predate the
+// reservation. Read once per review, with the current connection's authority.
+export function ManagedRestartReview({
+  apiBase,
+  expected,
+  isCurrent,
+  ...props
+}: RestartProps & {
+  apiBase: string;
+  expected: number;
+  isCurrent: () => boolean;
+}) {
+  const [snapshot, setSnapshot] = useState<ServerUpdateRunningTurns | null>();
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    if (isCurrent()) {
+      void requestServerUpdateRunningTurns(apiBase, signal).then(
+        (result) => {
+          if (signal.aborted || !isCurrent()) return;
+          const total = result.turns.length + result.hiddenCount;
+          setSnapshot(total === expected ? result : null);
+        },
+        () => {
+          if (!signal.aborted) setSnapshot(null);
+        },
+      );
+    }
+    return () => controller.abort();
+  }, [apiBase, expected, isCurrent]);
+  if (!isCurrent()) return null;
+  return <RestartDialog {...props} mode="managed" snapshot={snapshot} />;
+}
+
+function RestartDialog({
+  version,
+  pending,
+  onLater,
+  onWhenIdle,
+  onRestartNow,
+  mode,
+  snapshot,
+}: RestartProps & {
+  mode: 'managed' | 'staged' | 'checkout' | 'service-update';
+  snapshot: ServerUpdateRunningTurns | undefined | null;
+}) {
+  const managed = mode === 'managed';
+  const awaitingTurns = snapshot === undefined;
+  const listed = snapshot?.turns ?? [];
+  const hidden = snapshot?.hiddenCount ?? 0;
   const total = listed.length + hidden;
   return createPortal(
     <Dialog
       title={
-        mode === 'staged'
-          ? `Restart the server into ${version}?`
-          : 'Update and restart the server?'
+        managed
+          ? 'Review the server restart'
+          : mode === 'staged'
+            ? `Restart the server into ${version}?`
+            : 'Update and restart the server?'
       }
       // "Later" is the dialog's own dismissal (its close control and
       // Escape): a row holds at most two labelled actions (#3045).
@@ -202,35 +263,48 @@ export function ServerUpdateRestartConfirmation({
           primary={
             <Button
               variant="primary"
+              className={managed ? 'tap-target' : undefined}
               onClick={onRestartNow}
               pending={pending}
-              disabled={awaitingTurns}
+              disabled={awaitingTurns || (managed && !snapshot)}
             >
-              {mode === 'staged' ? 'Restart now' : 'Update and restart'}
+              {managed
+                ? 'Continue'
+                : mode === 'staged'
+                  ? 'Restart now'
+                  : 'Update and restart'}
             </Button>
           }
         />
       }
     >
       <p className="station-dialog__message">
-        {mode === 'checkout'
-          ? 'The connected server updates its source checkout and restarts. This disconnects every client using it.'
-          : `The server stops, tries ${version}, and returns to the current version if it does not start.`}{' '}
-        To decide later, close this dialog: nothing restarts until you choose.
+        {managed ? (
+          `Restart the local server to install ${version}? New turns pause for up to 30 seconds or until you close this dialog.`
+        ) : (
+          <>
+            {mode === 'checkout'
+              ? 'The connected server updates its source checkout and restarts. This disconnects every client using it.'
+              : `The server stops, tries ${version}, and returns to the current version if it does not start.`}{' '}
+            To decide later, close this dialog: nothing restarts until you
+            choose.
+          </>
+        )}
       </p>
       {awaitingTurns && (
         <SkeletonBlock count={1} label="Checking for running agent turns" />
       )}
-      {turns.isError && (
+      {snapshot === null && (
         <p className="station-dialog__message" role="alert">
-          Could not list the running agent turns. A restart interrupts any that
-          are running.
+          {managed
+            ? 'Station couldn’t verify the list of running turns. Close and try again.'
+            : 'Could not list the running agent turns. A restart interrupts any that are running.'}
         </p>
       )}
-      {!awaitingTurns && turns.isSuccess && total === 0 && (
+      {snapshot && total === 0 && (
         <p className="station-dialog__message">Nothing is running right now.</p>
       )}
-      {!awaitingTurns && turns.isSuccess && total > 0 && (
+      {snapshot && total > 0 && (
         <>
           <p className="station-dialog__message">
             {total === 1

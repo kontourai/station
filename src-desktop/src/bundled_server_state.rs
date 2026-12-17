@@ -48,6 +48,8 @@ pub struct BundledServerStatus {
     pub error_log_path: Option<String>,
     pub desktop_log_path: Option<String>,
     pub ownership: ServerOwnership,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub managed_host: bool,
     pub can_run_in_background: bool,
     pub fail_closed: bool,
     pub message: String,
@@ -75,6 +77,7 @@ impl BundledServerStatus {
             error_log_path: None,
             desktop_log_path: None,
             ownership: ServerOwnership::Sidecar,
+            managed_host: false,
             can_run_in_background: true,
             fail_closed: false,
             message: message_for(ServerPhase::Starting, 0, MAX_ATTEMPTS),
