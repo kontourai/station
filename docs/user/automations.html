@@ -82,7 +82,7 @@
 </li>
 </ul>
 <p>An approved chat-targeted proposal runs in its named chat. A Project proposal runs as a Task.</p>
-<p>A GitHub source or rule proposal is a card that says, in Station's words, what it watches, what it opens, which agent it wakes, and with what limits. For new issue and pull request rules, <strong>Watches</strong> can still say workflow runs. The conditions alone may not identify the trigger. If you cannot tell what will start the Task, choose <strong>Decline</strong>.</p>
+<p>A GitHub source or rule proposal is a card that says, in Station's words, what it watches, what it opens, which agent it wakes, and with what limits. For a new issue or pull request rule, <strong>Watches</strong> names new issues or new pull requests, and a rule that people outside the repository can start says so on the card. If you cannot tell what will start the Task, choose <strong>Decline</strong>.</p>
 <p>What the agent wrote (its name for it, its conditions, its reason, and the complete instructions a rule gives) is shown apart, under <strong>Written by the agent</strong>. Open <strong>Instructions the agent will be given</strong> to read them in full. If the chat had read content written by others, such as email, before the agent proposed this or at any time since, the card says so first. Confirming checks again that the agent's chat could still start that work, and refuses if an Agent it names has moved, changed or been removed. <strong>Confirm</strong> creates it, and only the Station operator can confirm. A confirmed source starts disabled and a confirmed rule starts observing: it records what it would do but starts nothing. Tick <strong>Turn it on now</strong> to enable the source, or set the rule live, in the same step. <strong>Decline</strong> creates nothing. Proposals are meant to come only from a message you typed into Station's chat. Work that an automation, another agent's result, the CLI or another Station started is refused. Station works out which message the agent is answering from the chat's state, and a known timing race (a steer sent while another agent's result is starting) can let an agent's continuation create a card. Nothing is created unless you confirm it, so read each card before confirming. The fix is tracked in <a href="https://github.com/kontourai/station/issues/4882">#4882</a>.</p>
 <p>When a chat proposes a schedule, review the timing, destination and instructions before you create it. <strong>Edit first</strong> opens the form with the proposal filled in. You can approve it unchanged or choose <strong>Create edited copy</strong> to save your changes and leave the original proposal open. <strong>Not now</strong> closes the proposal without creating an automation.</p>
 <h2 id="run-history">Run history</h2>
@@ -213,6 +213,110 @@
 <tr><td><code>step_budget_exhausted</code></td><td>The run reached its turn, token or working time limit before the next step.</td><td>Review the work in the Task. Raising the limit won't resume a failed run. If you still want the work, adjust the rule and retry an eligible episode. A retry can incur new model costs.</td></tr>
 <tr><td><code>step_mandate_damaged</code></td><td>The steps stored with the run are not the steps the rule states.</td><td>Retry the episode; if it repeats, check the Station's data folder.</td></tr>
 <tr><td><code>step-wait-limit</code></td><td>Too many runs in steps are open (5 for a rule, 20 for the Station).</td><td>Answer or end one, then retry.</td></tr></tbody></table></div>
+<h2 id="start-a-task-when-an-issue-or-pull-request-is-opened">Start a Task when an issue or pull request is opened</h2>
+<p>With the <strong>GitHub new issue and pull request triggers</strong> feature preview on, alongside <strong>GitHub automation observations</strong> and <strong>GitHub automation Tasks</strong>, a GitHub rule can start a Task when someone opens an issue or a pull request. The preview is not offered on a hosted Station.</p>
+<p>A rule's trigger is its <code>match.type</code>:</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table><thead><tr><th>Trigger</th><th><code>match.type</code></th><th>Settings shows</th></tr></thead><tbody><tr><td>A workflow run finished</td><td><code>github.workflow_run.completed</code></td><td>Workflow run</td></tr>
+<tr><td>An issue was opened</td><td><code>github.issue.opened</code></td><td>New issue</td></tr>
+<tr><td>A pull request was opened</td><td><code>github.pull_request.opened</code></td><td>New pull request</td></tr></tbody></table></div>
+<p>There is no rule editor in Station's settings yet. Create the rule from a file with <code>station automation rule-create --file=&lt;path&gt;</code>, or accept an Agent's proposal card. The rule must say whose items may start it:</p>
+<pre><code>
+{
+  &quot;name&quot;: &quot;Triage new issues&quot;,
+  &quot;match&quot;: {
+    &quot;type&quot;: &quot;github.issue.opened&quot;,
+    &quot;where&quot;: {
+      &quot;repository&quot;: &quot;acme/widgets&quot;,
+      &quot;issue.author_association&quot;: [&quot;OWNER&quot;, &quot;MEMBER&quot;, &quot;COLLABORATOR&quot;]
+    }
+  },
+  &quot;action&quot;: {
+    &quot;kind&quot;: &quot;dispatch-task&quot;,
+    &quot;projectId&quot;: &quot;&lt;project-id&gt;&quot;,
+    &quot;agentId&quot;: &quot;&lt;agent-id&gt;&quot;,
+    &quot;instructions&quot;: &quot;Read the issue, check it is still open, and suggest labels and a first reply.&quot;,
+    &quot;budget&quot;: { &quot;maxTurns&quot;: 4, &quot;maxTokens&quot;: 200000, &quot;maxWallRuntimeMs&quot;: 900000 }
+  },
+  &quot;rateLimit&quot;: { &quot;maxStartsPerHour&quot;: 6 }
+}
+</code></pre>
+<p>A pull request rule names <code>pull_request.author_association</code> instead. Each item starts at most one run, so an item rule takes no <code>episode</code>.</p>
+<h3 id="what-a-rule-can-match">What a rule can match</h3>
+<ul>
+<li><strong>Both triggers:</strong> <code>repository</code> and the author association.
+</li>
+<li><strong>Pull requests only:</strong> <code>pull_request.draft</code>, <code>pull_request.base_ref</code>, <code>pull_request.cross_repository</code> (<code>&quot;true&quot;</code> for a pull request from a fork) and <code>pull_request.head_repository_id</code>.
+</li>
+</ul>
+<p>Labels, the title, the body and the author's login are never part of the event, so a rule cannot match them. Labels are left out on purpose: an issue template can add labels for whoever opens the issue, so a label does not tell you who wrote it. Only opening counts. Editing an item, marking it ready for review, closing or merging it starts nothing. Station asks the Agent to check the item's current state before acting.</p>
+<h3 id="authors-from-outside-the-repository">Authors from outside the repository</h3>
+<p>GitHub gives each author an association with the repository. <code>OWNER</code>, <code>MEMBER</code> and <code>COLLABORATOR</code> are inside it. Any other value, such as <code>CONTRIBUTOR</code>, <code>FIRST_TIME_CONTRIBUTOR</code> or <code>NONE</code>, lets people outside the repository start the rule. Such a rule:</p>
+<ul>
+<li>shows <strong>Outside authors</strong> on its row in <strong>Settings → Advanced → GitHub automations</strong>;
+</li>
+<li>must ask before each tool call, so it states no <code>approvalMode</code> or states <code>ask</code>, and any other approval mode is refused;
+</li>
+<li>marks the Task's chat as having read untrusted content before the Agent starts. If the mark can't be written, the Task is canceled and its delivery reads <strong>Chat could not be marked untrusted</strong>.
+</li>
+</ul>
+<p><strong>Details → Started by automation</strong> shows the item's repository, number, link and author, and for a pull request whether it is a draft and from a fork.</p>
+<p>The card for a proposed item rule says, in its warning style, who outside the repository can start it, up to the rule's hourly limit. It says the Agent will read what they wrote, in a chat that cannot be copied or read by another chat's Agent.</p>
+<p>An Agent can propose an item rule, but the proposal must name the author association. A proposal without it is refused with the field to add. An Agent's proposal never sets automatic approval.</p>
+<h3 id="a-task-an-automation-started-stays-in-its-chat">A Task an automation started stays in its chat</h3>
+<p>The Task's work continues only in the chat its rule started, because the rule's approval and budget apply to that one conversation.</p>
+<ul>
+<li><strong>Continue with another agent</strong>, <strong>Reset agent context</strong> and the engine choices are disabled, and say why.
+</li>
+<li>The Task's <strong>Dispatch</strong> button is disabled and says why. Its board card offers <strong>Open Task</strong> instead of <strong>Start</strong>.
+</li>
+</ul>
+<p>A chat started by an automation rule stays its own: its work isn't copied into another chat, Task or share link, and other chats' Agents can't read it. These hold whether or not the preview is on:</p>
+<ul>
+<li>Fork, edit and resend, side chat, <strong>New Task from this</strong>, <strong>Add to Task</strong>, <strong>Save to Project</strong> and <strong>Put in Orbit</strong> show as unavailable, with the reason. <strong>Share</strong> and <strong>New chat from this message</strong> are not offered. Station itself refuses a fork, an edit and resend, a side chat, a new Task, Add to Task and a share link if asked directly; <strong>New chat from this message</strong>, <strong>Save to Project</strong> and <strong>Put in Orbit</strong> are held back only in the app.
+</li>
+<li>Another chat's Agent can't read the chat, its basis or its digest, find its messages in a search or a knowledge search, see its activity in monitoring, wait on it, or send it work. An outside Agent connected to Station doesn't find it in search or in active work. In another session's Task brief, the chat shows with its state but without its last request. A coordinator chat is still told when it finishes, fails or needs you, without its title.
+</li>
+<li>The chat's own Agent, and the Agents of chats it started, can't send work into, interrupt, rename or delete another chat, except chats it started itself. Those chats are held with it. They can't schedule a job that runs outside the chat, run or turn on such a job, or ask for an independent review.
+</li>
+<li>The chat can't be continued on another Station.
+</li>
+</ul>
+<p>You can still open, read and keep working in the chat yourself. It stays held when it continues in a new session. A chat you start yourself from the rule's Task is an ordinary chat.</p>
+<p>Some things are not held: the chat's title and state in lists (including a claim's note in Project activity), the names of its attachments and tools in the chat's inventory, what its Agent writes to its Task, Project memory, the library and notifications, your own export of the chat, and a whole-home transfer.</p>
+<p>The chat shows <strong>Automation chat</strong> in its header, its Details and on its approval prompts, including the phone's approval sheet. The same note shows where one of its approvals is answered away from the chat: the inbox row, the attention card, the notification list and the request details. An approval from a chat it started itself shows no note there, though the chat is held.</p>
+<p>This applies to every chat an automation rule started, whoever the rule lets start it.</p>
+<h3 id="request-cost">Request cost</h3>
+<p>Each armed stream uses GitHub API requests on every look. A quiet look of one stream costs 11 requests with a credential and 2 without. When new items fit on the newest page, a look typically costs 13 requests for issues and 14 for pull requests with a credential, or 4 and 5 without. A look never costs more than 35 with a credential, or 7 without.</p>
+<p>Without a credential, GitHub allows 60 requests an hour for the whole address. A stream without one therefore looks at most every 15 minutes. Give the source a credential that can read the repository's issues, and its pull requests for a pull request rule.</p>
+<h3 id="streams-and-what-to-do">Streams and what to do</h3>
+<p>In <strong>Settings → Advanced → GitHub automations</strong>, each GitHub source lists its streams: workflow runs, new issues and new pull requests. Each stream shows its state, when Station last looked and when it looks next, and reads <strong>Overdue</strong> once the next look is more than one interval late. The list refreshes every minute while it is on screen. A stream is armed only while a rule that is not off uses it and the source grants that rule's action. A stream that is not armed and has never looked is not listed, and a source that is off shows no streams. The source's chip counts armed streams only: <strong>Needs you</strong> when one needs you to act, <strong>Needs a look</strong> when one is limited, behind or unavailable, <strong>Working</strong> when one looked completely, and otherwise the shared state, such as <strong>First look soon</strong>.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table><thead><tr><th>State</th><th>What it means</th><th>What to do</th></tr></thead><tbody><tr><td>Working</td><td>The last look was complete.</td><td>Nothing.</td></tr>
+<tr><td>First look soon</td><td>Station hasn't looked yet. The first look starts from the newest item; earlier items start nothing.</td><td>Nothing.</td></tr>
+<tr><td>No rule</td><td>No rule that is on uses this stream any more.</td><td>Nothing, or add a rule.</td></tr>
+<tr><td>Waiting</td><td>An item is dated after this Station's clock. It is delivered once the clock reaches it.</td><td>Nothing. If it lasts, check the clock.</td></tr>
+<tr><td>Behind</td><td>The last look ended before the newest item. The next look goes on from there.</td><td>Nothing. A credential helps it catch up.</td></tr>
+<tr><td>Clock behind</td><td>An item was dated far after this Station's clock and was passed.</td><td>Set this computer's clock.</td></tr>
+<tr><td>Rate limited</td><td>GitHub's request allowance is used up. Station waits until it resets, at the time shown.</td><td>Nothing, or give the source a credential.</td></tr>
+<tr><td>No access</td><td>GitHub answered 403: the credential can't read the repository's issues or pull requests.</td><td>Give the credential read access to them.</td></tr>
+<tr><td>Credential refused</td><td>GitHub refused the credential.</td><td>Replace the credential.</td></tr>
+<tr><td>No credential</td><td>Station couldn't read the source's saved credential, so it sent nothing.</td><td>Check the source's saved secret.</td></tr>
+<tr><td>Not found</td><td>GitHub answered 404: there is no such repository, or the credential can't see it.</td><td>Check the repository name and the credential's access.</td></tr>
+<tr><td>Unavailable</td><td>GitHub couldn't be reached or answered with an error.</td><td>Nothing. Station tries again.</td></tr>
+<tr><td>Stopped</td><td>The stream's saved place can't be read, or the repository was replaced.</td><td>Start it again from now.</td></tr></tbody></table></div>
+<p>Station tells <strong>Rate limited</strong> from <strong>No access</strong> by GitHub's answer. A 429, <code>x-ratelimit-remaining: 0</code> or a <code>retry-after</code> header means a rate limit. A 403 with none of those counts as a rate limit only when its message says so (a secondary rate limit, or GitHub's older abuse-detection wording), and as <strong>No access</strong> otherwise. An empty <code>retry-after</code> is no answer. Station waits at most one hour for a reset, however long GitHub asks for. GitHub documents some secondary limits only by their message, so Station may read a secondary limit as <strong>No access</strong> if GitHub changes the message. The state follows GitHub's last error in the look, so a refusal that a later request got past does not stand.</p>
+<p><strong>Start again from now</strong> on a stopped stream asks first, then starts the stream from the newest item. Items opened while it was stopped never start runs. <code>station automation stream-reset &lt;source-id&gt; &lt;issue|pull_request&gt;</code> does the same, and only the Station operator can do it, in person.</p>
+<p>Delivery reasons in <strong>Recent deliveries</strong> read in words, for example <strong>Hourly start limit reached</strong> or <strong>Dated far after this Station's clock</strong>.</p>
+<h3 id="going-back-to-an-older-station">Going back to an older Station</h3>
+<p>An older Station refuses a configuration that names these triggers. Before running one:</p>
+<ol>
+<li>With <strong>GitHub automation Tasks</strong> and this preview both still on, delete every new issue and new pull request rule.
+</li>
+<li>Let their runs settle. Pending runs are refused on the next scheduler tick; finish or stop any Task that is running or waiting.
+</li>
+<li>Then turn the preview off and switch.
+</li>
+</ol>
+<p>Turning the preview off first holds pending runs instead of settling them, and the older Station stops at them.</p>
           </article>
         </div>
       </main>
