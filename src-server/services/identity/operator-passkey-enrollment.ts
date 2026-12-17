@@ -56,7 +56,7 @@ export const ENROLLMENT_MAX_LIVE_REQUESTS = 5;
 /** Option mints and failed verifications one enrollment may spend. */
 const ENROLLMENT_MAX_CEREMONY_ATTEMPTS = 3;
 /** Passkeys one host confirmation may enroll within its ceremony window (D5). */
-export const ENROLLMENT_MAX_PASSKEYS_PER_CONFIRMATION = 2;
+const ENROLLMENT_MAX_PASSKEYS_PER_CONFIRMATION = 2;
 /** Wrong or malformed host-side codes tolerated per window before a lockout. */
 export const ENROLLMENT_CODE_FAILURE_LIMIT = 5;
 export const ENROLLMENT_CODE_FAILURE_WINDOW_MS = 5 * 60_000;
