@@ -1,3 +1,4 @@
+import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import {
   AfterInvocationEvent,
   AfterToolCallEvent,
@@ -10,9 +11,12 @@ import {
   ModelContentBlockStopEvent,
   ModelMessageStartEvent,
   ModelMessageStopEvent,
+  ModelMetadataEvent,
   type ModelStreamEvent,
 } from '@strands-agents/sdk';
 import { describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
 import { createMCPToolProvenanceGeneration } from '../../../services/orchestration/mcp-tool-provenance.js';
 import { createAgentHooks } from '../../agents/agent-hooks.js';
 import { createStagedPreToolPolicyEvaluator } from '../../agents/pre-tool-policy.js';
@@ -21,7 +25,8 @@ import {
   createBuiltinVendedToolDef,
   getBuiltinVendedToolIdentity,
 } from '../../tools/vended-tool-compat.js';
-import type { ToolCallDenial } from '../../types.js';
+import type { IAgent, ToolCallDenial } from '../../types.js';
+import { StrandsFramework } from '../strands-adapter.js';
 import {
   bindStrandsInvocationContext,
   wireStrandsAgentHooks,
@@ -610,5 +615,117 @@ describe('Strands turns a model reported no usage for (#5390)', () => {
     );
     expect(turn.store.updateConversation).not.toHaveBeenCalled();
     expect(turn.stats()).toBeUndefined();
+  });
+});
+
+/** Answers with text and reports the next scripted usage, or none. */
+class UsageModel extends Model {
+  constructor(
+    private readonly usages: Array<
+      { inputTokens: number; outputTokens: number } | undefined
+    >,
+  ) {
+    super();
+  }
+  updateConfig(_config: BaseModelConfig): void {}
+  getConfig(): BaseModelConfig {
+    return { modelId: 'scripted-usage' };
+  }
+  async *stream(_messages: Message[]): AsyncIterable<ModelStreamEvent> {
+    const usage = this.usages.shift();
+    yield new ModelMessageStartEvent({
+      type: 'modelMessageStartEvent',
+      role: 'assistant',
+    });
+    yield new ModelContentBlockDeltaEvent({
+      type: 'modelContentBlockDeltaEvent',
+      delta: { type: 'textDelta', text: 'Done.' },
+    });
+    yield new ModelContentBlockStopEvent({
+      type: 'modelContentBlockStopEvent',
+    });
+    yield new ModelMessageStopEvent({
+      type: 'modelMessageStopEvent',
+      stopReason: 'endTurn',
+    });
+    if (usage)
+      yield new ModelMetadataEvent({
+        type: 'modelMetadataEvent',
+        usage: {
+          ...usage,
+          totalTokens: usage.inputTokens + usage.outputTokens,
+        },
+      });
+  }
+}
+
+describe('Strands usage each invocation path hands the after-invocation hook (#5497)', () => {
+  const makeTempDir = trackTempDirs();
+
+  /** A registered Strands agent wired to the real adapter and hooks. */
+  async function registeredAgent(model: UsageModel) {
+    const framework = new StrandsFramework();
+    vi.spyOn(
+      framework as unknown as { buildManagedModel: () => Promise<unknown> },
+      'buildManagedModel',
+    ).mockResolvedValue({ model, resolvedModel: 'scripted-usage' });
+    vi.spyOn(framework, 'loadTools').mockResolvedValue([]);
+    const afterInvocation = vi.fn().mockResolvedValue(undefined);
+    const projectHomeDir = makeTempDir('station-strands-usage-');
+    const bundle = await framework.createAgent(
+      'assistant',
+      { name: 'assistant', prompt: 'Answer briefly.' } as AgentSpec,
+      { appConfig: {} as never, projectHomeDir, hooks: { afterInvocation } },
+      {
+        processedPrompt: 'Answer briefly.',
+        memoryAdapter: new FileMemoryAdapter({ projectHomeDir }),
+        logger: {
+          info: vi.fn(),
+          warn: vi.fn(),
+          error: vi.fn(),
+          debug: vi.fn(),
+        },
+      } as never,
+    );
+    const usages = () =>
+      afterInvocation.mock.calls.map(([event]) => event.usage ?? null);
+    return { agent: bundle.agent, usages };
+  }
+
+  async function stream(agent: IAgent, input: string) {
+    const result = await agent.streamText(input);
+    for await (const _chunk of result.fullStream) {
+      // drain
+    }
+  }
+
+  test('generateText after streamText reports its own usage, not the stream before it', async () => {
+    const turn = await registeredAgent(
+      new UsageModel([
+        { inputTokens: 100, outputTokens: 50 },
+        { inputTokens: 7, outputTokens: 3 },
+      ]),
+    );
+    await stream(turn.agent, 'first');
+    const generated = await turn.agent.generateText('second');
+
+    expect(generated.usage).toMatchObject({
+      promptTokens: 7,
+      completionTokens: 3,
+    });
+    expect(turn.usages()).toEqual([
+      { promptTokens: 100, completionTokens: 50 },
+      { promptTokens: 7, completionTokens: 3 },
+    ]);
+  });
+
+  test('a generateText turn that reports no usage does not inherit the previous stream', async () => {
+    const turn = await registeredAgent(
+      new UsageModel([{ inputTokens: 100, outputTokens: 50 }, undefined]),
+    );
+    await stream(turn.agent, 'first');
+    await turn.agent.generateText('second');
+
+    expect(turn.usages()[1]).toBeNull();
   });
 });

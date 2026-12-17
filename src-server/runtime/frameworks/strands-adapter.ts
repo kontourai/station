@@ -104,7 +104,8 @@ class StrandsAgentWrapper implements IAgent {
   private strandsAgent: StrandsAgent;
   private memory: IMemory | null;
   private tools: ITool[];
-  /** Accumulated usage from the last stream — read by AfterInvocationEvent hook */
+  /** Accumulated usage of the current invocation, reset when each
+   * invocation starts — read by the AfterInvocationEvent hook (#5497). */
   _lastStreamUsage: {
     promptTokens?: number;
     completionTokens?: number;
@@ -319,6 +320,9 @@ class StrandsAgentWrapper implements IAgent {
     let fullText = '';
     let reasoning = '';
     const usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
+    // #5497: the after-invocation hook reads this field first, so a turn
+    // that reports nothing must not inherit the previous stream's usage.
+    this._lastStreamUsage = null;
 
     for await (const event of this.strandsAgent.stream(
       prompt,
@@ -341,6 +345,10 @@ class StrandsAgentWrapper implements IAgent {
         usage.promptTokens += (mapped as any).promptTokens || 0;
         usage.completionTokens += (mapped as any).completionTokens || 0;
         usage.totalTokens = usage.promptTokens + usage.completionTokens;
+        this._lastStreamUsage = {
+          promptTokens: usage.promptTokens,
+          completionTokens: usage.completionTokens,
+        };
       }
     }
 
@@ -527,6 +535,9 @@ class StrandsAgentWrapper implements IAgent {
     prompt: string,
     _options?: any,
   ): Promise<IGenerateResult> {
+    // #5497: this path reports no usage; never let the after-invocation hook
+    // record the previous stream's.
+    this._lastStreamUsage = null;
     // Use structuredOutputSchema if provided for native structured output
     const schema = _options?.structuredOutputSchema;
     if (schema) {

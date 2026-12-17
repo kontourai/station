@@ -3578,6 +3578,11 @@ arguments and an optional `--grep=pattern` after `--`. The runner rejects specs
 outside the selected manifest bucket, keeps manifest order, uses the same
 temporary-instance startup and cleanup, and pins every child command to the
 Node executable that validated the parent runner.
+`./station start` always rebuilds before it is ready, and the runner bounds it
+at two minutes. On a loaded host, set `STATION_E2E_STARTUP_DEADLINE_MS` to a
+positive integer of milliseconds to allow a longer build; a malformed value
+fails the run before Station starts. It is a liveness bound, not a
+performance budget.
 
 The [E2E coverage matrix](e2e-coverage-matrix.md) maps the primary app
 surfaces to the specs that cover them, and the
