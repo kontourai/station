@@ -124,6 +124,45 @@ describe('feature preview routes', () => {
     ).toMatchObject({ enabled: true });
   });
 
+  test('older clients can find the budget editor only on hosts that offer it', async () => {
+    const registry = registryWithConsumer();
+    const app = createFeaturePreviewRoutes(registry, logger, {
+      hostSettings: true,
+    });
+    type CatalogResponse = {
+      data: {
+        id: string;
+        enabled: boolean;
+        graduated?: boolean;
+        transitional?: boolean;
+      }[];
+    };
+    const personal = await app.request('/');
+    expect(personal.status).toBe(200);
+    const catalog = (await personal.json()) as CatalogResponse;
+    const budget = catalog.data.find(
+      (entry) => entry.id === 'workload-budget-settings',
+    );
+    expect(budget).toMatchObject({ enabled: true, graduated: true });
+    expect(budget?.transitional).not.toBe(true);
+    const hosted = createFeaturePreviewRoutes(registry, logger);
+    const hostedResponse = await hosted.request('/');
+    // An error body would also lack the entry, so prove this is a real catalog.
+    expect(hostedResponse.status).toBe(200);
+    const hostedCatalog = (await hostedResponse.json()) as CatalogResponse;
+    expect(Array.isArray(hostedCatalog.data)).toBe(true);
+    expect(hostedCatalog.data.length).toBeGreaterThan(0);
+    expect(hostedCatalog.data).not.toContainEqual(
+      expect.objectContaining({ id: 'workload-budget-settings' }),
+    );
+    const toggled = await app.request('/workload-budget-settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: false }),
+    });
+    expect(toggled.status).toBe(404);
+  });
+
   test('serializes the bound catalog and persists a server-side toggle', async () => {
     const registry = registryWithConsumer();
     const app = createFeaturePreviewRoutes(registry, logger);

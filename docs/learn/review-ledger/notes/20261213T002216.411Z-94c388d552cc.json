@@ -1,0 +1,7 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/user/sharing-answers.md","note":"The turn menu can list refused rows disabled with a reason; sharing is unchanged for ordinary chats.","inputs":["src-ui/src/components/chat/TurnActionsMenu.tsx"]}
+  ]
+}

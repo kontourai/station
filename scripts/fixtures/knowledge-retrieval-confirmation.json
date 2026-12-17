@@ -1,0 +1,361 @@
+{
+  "documents": {
+    "n01.md": "# Kitchen window\n\nThe latch on the little window above the sink finally broke. Nina at Shoreline Glass ordered a replacement. She'll come by on Thursday between 10 and noon. Leave the side gate open for her.",
+    "n02.md": "# Summer train trip\n\nOur sleeper to Halifax leaves Montreal at 7:15 pm on June 12. We're in cabin E in car 43. Don't forget to download the tickets before we head to the station.",
+    "n03.md": "# Soup experiments\n\nFor the red lentil soup, roasting the carrots for 25 minutes gave it a much deeper flavor. I used a spoonful of miso in place of the stock cube. Add lime only after turning off the heat.",
+    "n04.md": "# Vet visit — Pickle\n\nPickle's ears look good. Dr. Chen wants us to switch to a stainless steel water bowl and wash it daily. Next weigh-in is September 9, no appointment needed.",
+    "n05.md": "# Studio membership\n\nThe pottery co-op gives each member two shelves for work in progress. My locker is in the back hall beside the kiln room. Glaze fees are due on the first Friday of each month.",
+    "n06.md": "# Half marathon prep\n\nCoach says to keep the long runs at a conversational pace. For the next four weeks I'll do hills on Tuesdays and take a full rest day on Fridays. Meet at the fountain in Maple Park for Sunday runs.",
+    "n07.md": "# Balcony garden\n\nThe basil did best in the east corner where it gets morning sun. The cherry tomatoes needed water twice a day during the July heat wave. Buy taller stakes for next year.",
+    "n08.md": "# Piano lessons\n\nEllis has moved our lessons to Room 204 at the arts center. Work on the left hand alone for the first eight bars of the waltz. Set the metronome to 68 bpm for now.",
+    "n09.md": "# Car service, March\n\nThe garage replaced both front tires at 48,200 miles. The vibration at highway speeds is gone. They quoted $180 to replace the cracked passenger mirror, which can wait until summer.",
+    "n10.md": "# Customer advisory panel\n\nWe agreed to cap the spring panel at twelve customers so everyone gets a chance to speak. Jordan will send the invitations by March 4. Reserve the last fifteen minutes for open discussion.",
+    "n11.md": "# Budget check-in\n\nFinance approved $3,400 for the fall recruiting fair. Charge booth rentals and printed materials to cost center 615. Travel has to come out of the hiring team's regular budget.",
+    "n12.md": "# Onboarding buddies\n\nEvery new engineer gets a buddy for six weeks. Schedule two check-ins during the first week and one each week after that. Rosa maintains the pairing list in the team wiki.",
+    "n13.md": "# Brand review\n\nWe picked the blue heron for the new library logo. The board liked the fox too, but it reminded them of a nearby school. Theo will deliver vector files by April 18.",
+    "n14.md": "# Warehouse move\n\nStop accepting deliveries at the old warehouse after August 21. Send incoming pallets to Dock 3 at the Mercer Road site starting August 22. Luis has the key to the freight elevator.",
+    "n15.md": "# Podcast production\n\nFor the urban farming episode, cut the first 40 seconds of the interview to remove the mic check. Kiara is handling the transcript. We still need written permission for the closing music.",
+    "n16.md": "# Volunteer orientation\n\nThe food bank moved volunteer orientation to the upstairs meeting room. Plan for a 90-minute session including a tour of the pantry. Ask everyone to wear closed-toe shoes.",
+    "n17.md": "# Benefits renewal\n\nThe deadline to change dental coverage is November 14. Employees can add dependents through the People portal. For questions about orthodontics, call the insurer directly.",
+    "n18.md": "# Order import\n\nThe nightly order import expects a tab between fields, even though the vendor calls the file a CSV. Rows without a currency code end up in the review queue. Keep the original files for 45 days.",
+    "n19.md": "# API rollout\n\nThe mobile app now uses /v3/catalog to fetch product listings. Keep the old endpoint live until fewer than 2% of active devices are on the previous release. Check adoption in the Tuesday metrics meeting.",
+    "n20.md": "# Staging database\n\nThe staging database is refreshed from an anonymized snapshot every Wednesday at 02:00 UTC. Any test accounts created by hand disappear during the refresh. Put reusable accounts in seed_users.sql.",
+    "n21.md": "# Image uploads\n\nThe profile editor accepts JPEG and WebP files up to 8 MB each. The worker crops avatars to a square using the center of the image. Transparent backgrounds turn white during conversion.",
+    "n22.md": "# Search indexing\n\nWe lowered the search index batch size from 500 to 120 documents to avoid memory spikes. A full rebuild takes about 35 minutes on the production cluster. Run it outside the lunch rush.",
+    "n23.md": "# Build notes for Linux\n\nThe desktop app needs libnotify-dev to compile on Ubuntu. Run make bundle from the repository root to produce the release archive. The output lands in out/linux/.",
+    "n24.md": "# Calendar sync\n\nWe found that recurring events were duplicated when the device switched time zones. The fix shipped in version 4.8.2. Existing duplicates still need to be removed manually.",
+    "n25.md": "# Home network\n\nThe printer kept dropping off Wi-Fi in the study. I moved the mesh node to the top of the bookcase and switched the printer to the 2.4 GHz band. It's been stable all week.",
+    "n26.md": "# Photo backups\n\nThe laptop copies new photos to the NAS every night at 11 pm. I rotate the offsite photo backup drive on the first Saturday of each month. The last restore test took 16 minutes.",
+    "n27.md": "# Clases de natación\n\nEl curso de natación de Lucía empieza el 6 de mayo en la piscina municipal. Hay que llevar gorro y gafas. La entrada de los niños está en la calle Olmo.",
+    "n28.md": "# Réunion de copropriété\n\nLes travaux de l'ascenseur commenceront le 12 mars et dureront trois semaines. Pendant le chantier, le gardien aidera les résidents à monter leurs courses. Le devis a été accepté à l'unanimité.",
+    "n29.md": "# Fahrradtour am See\n\nWir treffen uns um 9 Uhr vor dem alten Bahnhof. Die Strecke um den See ist 32 Kilometer lang. Zum Mittagessen treffen wir uns im Gasthof Adler. Lea hat einen Tisch reserviert.",
+    "n30.md": "# Oficina de fotografia\n\nA oficina de fotografia começa às 14h no centro cultural. O professor pediu que cada participante leve um tripé. A inscrição custa 80 reais e inclui o material impresso."
+  },
+  "cases": [
+    [
+      "n01.md",
+      "When is Nina coming to fix the kitchen window?",
+      "Thursday between 10 and noon"
+    ],
+    [
+      "n01.md",
+      "Which company did we call about the broken catch over the sink?",
+      "Shoreline Glass"
+    ],
+    ["n02.md", "What time does the sleeper to Halifax leave?", "7:15 pm"],
+    [
+      "n02.md",
+      "Where are we sleeping on the overnight train out of Montreal?",
+      "cabin E in car 43"
+    ],
+    [
+      "n03.md",
+      "How long did I roast the carrots for the lentil soup?",
+      "25 minutes"
+    ],
+    [
+      "n03.md",
+      "What did I use instead of bouillon in that red lentil recipe?",
+      "a spoonful of miso"
+    ],
+    ["n04.md", "When does Pickle need another weigh-in?", "September 9"],
+    [
+      "n04.md",
+      "What material did the vet recommend for Pickle's drinking dish?",
+      "stainless steel"
+    ],
+    [
+      "n05.md",
+      "Where's my locker at the pottery co-op?",
+      "in the back hall beside the kiln room"
+    ],
+    [
+      "n05.md",
+      "How much shelf space do I get for unfinished ceramics?",
+      "two shelves"
+    ],
+    ["n06.md", "Which day am I doing hills for the half marathon?", "Tuesdays"],
+    [
+      "n06.md",
+      "Where does the running group get together on Sundays?",
+      "the fountain in Maple Park"
+    ],
+    [
+      "n07.md",
+      "Which corner of the balcony worked best for basil?",
+      "the east corner"
+    ],
+    [
+      "n07.md",
+      "How often did I have to water the cherry tomatoes when it got hot in July?",
+      "twice a day"
+    ],
+    ["n08.md", "What room are my piano lessons in now?", "Room 204"],
+    [
+      "n08.md",
+      "What tempo should I use to practice the waltz for now?",
+      "68 bpm"
+    ],
+    [
+      "n09.md",
+      "How much did the garage quote for the passenger mirror?",
+      "$180"
+    ],
+    [
+      "n09.md",
+      "What was the odometer reading when the new front tires went on?",
+      "48,200 miles"
+    ],
+    ["n10.md", "Who's sending the customer panel invitations?", "Jordan"],
+    [
+      "n10.md",
+      "How many clients can join the spring advisory session at most?",
+      "twelve customers"
+    ],
+    [
+      "n11.md",
+      "What budget did Finance approve for the fall recruiting fair?",
+      "$3,400"
+    ],
+    [
+      "n11.md",
+      "Which cost center should I use for the job fair brochures?",
+      "615"
+    ],
+    [
+      "n12.md",
+      "How long does a new engineer have an onboarding buddy?",
+      "six weeks"
+    ],
+    [
+      "n12.md",
+      "Who keeps track of the pairings for newly hired engineers?",
+      "Rosa"
+    ],
+    [
+      "n13.md",
+      "What animal did we pick for the new library logo?",
+      "blue heron"
+    ],
+    [
+      "n13.md",
+      "Why did the board pass on the fox design?",
+      "it reminded them of a nearby school"
+    ],
+    [
+      "n14.md",
+      "Who has the freight elevator key for the warehouse move?",
+      "Luis"
+    ],
+    [
+      "n14.md",
+      "Where should trucks unload pallets at the new Mercer Road location?",
+      "Dock 3"
+    ],
+    [
+      "n15.md",
+      "Who's handling the transcript for the urban farming episode?",
+      "Kiara"
+    ],
+    [
+      "n15.md",
+      "How much should I trim off the start of the farming interview?",
+      "the first 40 seconds"
+    ],
+    [
+      "n16.md",
+      "How long is the food bank volunteer orientation?",
+      "90-minute session including a tour of the pantry"
+    ],
+    [
+      "n16.md",
+      "What footwear should new helpers wear for the pantry tour?",
+      "closed-toe shoes"
+    ],
+    ["n17.md", "When's the deadline to change dental coverage?", "November 14"],
+    [
+      "n17.md",
+      "Where can staff add dependents to the dental plan?",
+      "the People portal"
+    ],
+    [
+      "n18.md",
+      "How long should we keep the original order import files?",
+      "45 days"
+    ],
+    [
+      "n18.md",
+      "What delimiter does the vendor's nightly order feed actually use?",
+      "a tab"
+    ],
+    [
+      "n19.md",
+      "Which endpoint does the mobile app use for product listings now?",
+      "/v3/catalog"
+    ],
+    [
+      "n19.md",
+      "When can we retire the old catalog API?",
+      "fewer than 2% of active devices are on the previous release"
+    ],
+    [
+      "n20.md",
+      "When does the staging database get refreshed?",
+      "every Wednesday at 02:00 UTC"
+    ],
+    [
+      "n20.md",
+      "Which file should I edit to keep my test users around after the weekly reset?",
+      "seed_users.sql"
+    ],
+    ["n21.md", "What's the file size limit for profile image uploads?", "8 MB"],
+    ["n21.md", "What color replaces transparent pixels in an avatar?", "white"],
+    [
+      "n22.md",
+      "What's the new batch size for search indexing?",
+      "120 documents"
+    ],
+    [
+      "n22.md",
+      "Roughly how long would it take to regenerate the entire production search index?",
+      "about 35 minutes"
+    ],
+    [
+      "n23.md",
+      "Which Ubuntu package do I need to compile the desktop app?",
+      "libnotify-dev"
+    ],
+    [
+      "n23.md",
+      "Where can I find the Linux release archive after packaging?",
+      "out/linux/"
+    ],
+    [
+      "n24.md",
+      "Which version fixed duplicate recurring events in calendar sync?",
+      "4.8.2"
+    ],
+    [
+      "n24.md",
+      "What triggered the bug that created extra copies of repeating appointments?",
+      "the device switched time zones"
+    ],
+    ["n25.md", "Which Wi-Fi band is the printer on now?", "2.4 GHz"],
+    [
+      "n25.md",
+      "Where did I put the wireless mesh unit to improve reception in the study?",
+      "the top of the bookcase"
+    ],
+    ["n26.md", "How long did the last photo restore test take?", "16 minutes"],
+    [
+      "n26.md",
+      "When do I swap out the disk I keep away from home for my pictures?",
+      "the first Saturday of each month"
+    ],
+    [
+      "n27.md",
+      "¿Cuándo empieza el curso de natación de Lucía?",
+      "el 6 de mayo"
+    ],
+    [
+      "n27.md",
+      "¿En qué calle está el acceso infantil a la piscina?",
+      "la calle Olmo"
+    ],
+    [
+      "n28.md",
+      "Combien de temps dureront les travaux de l'ascenseur ?",
+      "trois semaines"
+    ],
+    [
+      "n28.md",
+      "Qui pourra porter les sacs des habitants à l'étage pendant le chantier ?",
+      "le gardien"
+    ],
+    ["n29.md", "Wie lang ist die Strecke um den See?", "32 Kilometer"],
+    [
+      "n29.md",
+      "In welchem Lokal machen wir auf der Radtour unsere Mittagspause?",
+      "im Gasthof Adler"
+    ],
+    [
+      "n30.md",
+      "Quanto custa a inscrição na oficina de fotografia?",
+      "80 reais"
+    ],
+    [
+      "n30.md",
+      "Que equipamento preciso levar para apoiar a câmera durante a aula?",
+      "um tripé"
+    ],
+    [
+      null,
+      "How much will Shoreline Glass charge to replace the window latch?",
+      null
+    ],
+    [
+      null,
+      "Which platform does the Halifax sleeper leave from in Montreal?",
+      null
+    ],
+    [null, "How many servings does the red lentil soup recipe make?", null],
+    [null, "What did Pickle weigh at the last vet visit?", null],
+    [null, "What is the monthly glaze fee at the pottery co-op?", null],
+    [
+      null,
+      "How many miles should I run on Sundays for the half marathon?",
+      null
+    ],
+    [
+      null,
+      "What's the name of our booth supplier for the recruiting fair?",
+      null
+    ],
+    [
+      null,
+      "How many engineers joined the onboarding program last quarter?",
+      null
+    ],
+    [null, "What font did the board choose for the library logo?", null],
+    [
+      null,
+      "What's the street number of the new warehouse on Mercer Road?",
+      null
+    ],
+    [
+      null,
+      "Who composed the closing music for the urban farming episode?",
+      null
+    ],
+    [null, "What is the annual deductible on the dental plan?", null],
+    [null, "What time does the nightly order import start?", null],
+    [
+      null,
+      "What percentage of active devices are still on the previous mobile release today?",
+      null
+    ],
+    [
+      null,
+      "How large is the anonymized snapshot used to refresh staging?",
+      null
+    ],
+    [null, "What are the pixel dimensions of a finished avatar?", null],
+    [
+      null,
+      "Which Ubuntu version did we use for the Linux release build?",
+      null
+    ],
+    [null, "¿Cuánto cuesta el curso de natación de Lucía?", null],
+    [null, "À quelle heure commence la réunion de copropriété ?", null],
+    [null, "Wer bringt die Fahrradpumpe zur Tour mit?", null],
+    [null, "Qual é o nome do professor da oficina de fotografia?", null],
+    [
+      null,
+      "Where did I leave my passport after the embassy appointment?",
+      null
+    ],
+    [null, "When is the next lunar eclipse visible from Denver?", null],
+    [null, "How do I renew my fishing license?", null],
+    [null, "Who won the neighborhood chess tournament last year?", null]
+  ]
+}

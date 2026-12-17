@@ -7,13 +7,17 @@ import {
   fsyncSync,
   linkSync,
   lstatSync,
-  mkdirSync,
   openSync,
   realpathSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { openWindowsPrivateFile } from '@kontourai/station-shared/windows-file-security';
+import {
+  assertContinuityDirectory,
+  prepareContinuityDirectory,
+} from '../../security/continuity-storage.js';
 import { readMirrorDeployment } from './project-room-mirror-transport.js';
 
 function refuse(): never {
@@ -23,21 +27,19 @@ function refuse(): never {
 /** Resolve aliases of the Station home once. A managed directory must itself
  * be a real, private sibling, including when rediscovered at startup. */
 export function mirrorSetupPath(home: string): string {
-  const root = realpathSync(home);
+  const root = realpathSync.native(home);
   if (dirname(root) === root || !lstatSync(root).isDirectory()) refuse();
   const directory = join(
     dirname(root),
     `.station-project-room-${hash('sha256', basename(root))}`,
   );
   const stat = lstatSync(directory, { throwIfNoEntry: false });
-  if (
-    stat &&
-    (!stat.isDirectory() ||
-      stat.uid !== process.getuid?.() ||
-      (stat.mode & 0o7777) !== 0o700 ||
-      realpathSync(directory) !== directory)
-  )
-    refuse();
+  if (stat) {
+    assertContinuityDirectory(directory);
+    if (process.platform !== 'win32' && (stat.mode & 0o7777) !== 0o700)
+      refuse();
+    if (realpathSync.native(directory) !== directory) refuse();
+  }
   return join(directory, 'mirror.json');
 }
 
@@ -62,15 +64,32 @@ export function installMirrorSetup(
   current: () => boolean,
 ): string {
   try {
-    if (process.platform === 'win32' || !current()) refuse();
+    if (!current()) refuse();
     const bytes = JSON.stringify(config);
     if (!bytes || Buffer.byteLength(bytes) > 8192) refuse();
     const path = mirrorSetupPath(home);
     const directory = dirname(path);
-    try {
-      mkdirSync(directory, { mode: 0o700 });
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    prepareContinuityDirectory(directory);
+    const temporary = join(directory, `.${randomUUID()}.tmp`);
+    const verify = () => {
+      if (!current() || mirrorSetupPath(home) !== path) refuse();
+      const staged = readMirrorDeployment(home, temporary);
+      if (!('slug' in staged) || staged.witness) refuse();
+    };
+    if (process.platform === 'win32') {
+      const file = openWindowsPrivateFile(temporary, 'create');
+      try {
+        file.write(Buffer.from(bytes));
+        verify();
+        file.publishNew(path);
+      } finally {
+        try {
+          file.discard(temporary);
+        } finally {
+          file.close();
+        }
+      }
+      return path;
     }
     // Persist the directory entry even if another installer just created it.
     const parent = openDirectory(dirname(directory));
@@ -82,21 +101,13 @@ export function installMirrorSetup(
     const dir = openDirectory(directory);
     try {
       if (mirrorSetupPath(home) !== path || !sameFile(directory, dir)) refuse();
-      const temporary = join(directory, `.${randomUUID()}.tmp`);
       const fd = openSync(temporary, 'wx', 0o600);
       try {
         fchmodSync(fd, 0o600);
         writeFileSync(fd, bytes);
         fsyncSync(fd);
-        if (
-          !current() ||
-          mirrorSetupPath(home) !== path ||
-          !sameFile(directory, dir) ||
-          !sameFile(temporary, fd)
-        )
-          refuse();
-        const staged = readMirrorDeployment(home, temporary);
-        if (!('slug' in staged) || staged.witness) refuse();
+        verify();
+        if (!sameFile(directory, dir) || !sameFile(temporary, fd)) refuse();
         // link is atomic and fails if the final name exists, even a broken symlink.
         linkSync(temporary, path);
       } finally {

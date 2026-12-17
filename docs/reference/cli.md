@@ -2718,6 +2718,7 @@ station automation source-create --data=<json>|--file=<path>
 station automation source-enable <source-id> [--expected-fingerprint=<sha256>]
 station automation source-disable <source-id>
 station automation source-delete <source-id>
+station automation stream-reset <source-id> <issue|pull_request>
 station automation rules
 station automation rule-create --data=<json>|--file=<path>
 station automation rule-update <rule-id> --data=<json>|--file=<path>
@@ -2741,6 +2742,11 @@ management access. Configuration changes and retries require the operator
 in person. Agent sessions and Station Control cannot make those changes. Everything except `disable`,
 `source-disable`, `delete` and `source-delete` also needs the **GitHub
 automation observations** Feature Preview.
+
+`stream-reset` starts a stopped new issue or pull request stream again from
+now. Its next look takes a new baseline, so items opened while it was stopped
+never start runs. It needs the **GitHub new issue and pull request triggers**
+preview, and a stream that has not stopped is refused.
 
 `deliveries` prints `deliveries` (default 50) and `polls`: each row's outcome
 (`matched`, `no-match`, `ignored`, `suppressed` or `refused` with a reason,
@@ -2818,6 +2824,7 @@ station runs output --data='{"source":"orchestration","providerId":"volt","runId
 
 ```
 station knowledge status [--api-base=<url>]
+station knowledge snapshot <source> <reference> [--out=<new-directory>] [--api-base=<url>]
 station knowledge search <query> [--root=<id> ...] [--top-k=<n>] [--json] [--api-base=<url>]
 station knowledge namespaces list <project> [--api-base=<url>]
 station knowledge namespaces create <project> --data=<json> [--api-base=<url>]
@@ -2835,6 +2842,12 @@ station knowledge docs update <project> <docId> [--namespace=<id>] --data=<json>
 station knowledge docs delete <project> <docId> [--namespace=<id>] [--api-base=<url>]
 station knowledge docs clear <project> [--namespace=<id>] [--api-base=<url>]
 ```
+
+With Scoped recall enabled, [snapshot](../guides/knowledge.md#copy-one-item-from-another-system)
+saves a local text copy using the CLI machine’s credentials. It never
+registers the folder or synchronizes subsequent access changes. The
+Station target supplies the preview setting. The output path is local
+even when the target is remote.
 
 ### `auth`
 

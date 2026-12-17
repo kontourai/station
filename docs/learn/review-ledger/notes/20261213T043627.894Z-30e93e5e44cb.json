@@ -1,0 +1,7 @@
+{
+  "revision": "8b0c7796adffda5d1ce48a3d9b5cd85ed89045de",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"The held-chat list names the outside Agent tools that leave a held chat out.","inputs":["docs/reference/api.md"]}
+  ]
+}

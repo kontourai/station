@@ -93,6 +93,8 @@ export interface MemoryQueueItem {
   } | null;
   /** Decisions by an agent or rule: shown, never promoting. */
   annotations: number;
+  /** The owner repeated this routine after reviewing it. Export still requires consent. */
+  canDraftSkill?: true;
 }
 
 export interface MemoryQueue {

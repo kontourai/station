@@ -25,6 +25,12 @@
   margin: 0 auto;
 }
 
+.guided-connect__relay {
+  width: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
 .guided-connect__logo {
   width: 56px;
   height: 56px;
@@ -117,6 +123,14 @@
   border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--st-radius-card);
   background: var(--k-panel);
+}
+.guided-connect__card:has(.pairing-wait)
+  > :is(
+    .guided-connect__steps,
+    .guided-connect__aside,
+    .guided-connect__heading
+  ) {
+  display: none;
 }
 .guided-connect__heading {
   margin: 0;

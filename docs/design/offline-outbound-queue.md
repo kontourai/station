@@ -324,10 +324,10 @@ hashed, and the fallback's policy, come from
 listener applies the same pattern and policy, with its per-request script nonce,
 and the [build](../../scripts/vite-offline-shell.ts) injects both into the
 worker. The required install set is the entry, `main` and voice chunk graphs,
-each with its own stylesheets. After it, the worker fetches a warm set (the Chat
-dock, transcript and composer graphs) on a best-effort basis that never fails
-the install and is skipped under Save-Data; any other lazy chunk is cached when
-first opened online. New build workers
+each with its own stylesheets. Once the browser confirms a session, it asks
+the worker to fetch missing Chat dock, transcript and composer chunks in
+batches of four. This best-effort download skips Save-Data connections.
+Other lazy chunks are cached when first opened online. New build workers
 activate immediately and remove older shell caches; registration bypasses the
 HTTP worker cache and checks for updates at launch and on returning to the tab.
 An already open page offers **Reload to update** when its controller changes.

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -8,9 +8,10 @@ import {
   PAIRING_SCOPE_HOME_TRANSFER,
 } from '@kontourai/station-contracts/environment-security';
 import { Hono } from 'hono';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createPersonalHomeAuthorityDatabase } from '../../../runtime/bootstrap/personal-home-authority-database.js';
 import { configureRuntimeHttp } from '../../../runtime/bootstrap/runtime-http.js';
+import { prepareContinuityDirectory } from '../../../security/continuity-storage.js';
 import type { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
 import { createLogger } from '../../../utils/logger.js';
@@ -36,7 +37,7 @@ async function fixture() {
   roots.push(root);
   const homeDir = join(root, 'controller-home');
   const authorityDir = join(root, 'authority');
-  mkdirSync(authorityDir, { mode: 0o700 });
+  prepareContinuityDirectory(authorityDir);
   const security = new EnvironmentSecurityService({ homeDir });
   const controller = await security.initialize();
   const baseOpen = createPersonalHomeAuthorityDatabase(
@@ -150,9 +151,8 @@ function expectClosed(database: DatabaseSync): void {
   expect(() => database.prepare('SELECT 1')).toThrow();
 }
 
-test.skipIf(process.platform === 'win32')(
-  'only home-control participants open and retry through closed database connections',
-  async () => {
+describe('personal control sessions with a persistent controller', () => {
+  test('only home-control participants open and retry through closed database connections', async () => {
     const f = await fixture();
     const transferOnly = f.pair(PAIRING_SCOPE_HOME_TRANSFER);
     const home = f.promoteControl(f.pair(PAIRING_SCOPE_HOME_TRANSFER));
@@ -244,12 +244,9 @@ test.skipIf(process.platform === 'win32')(
     expect(await retry.json()).toEqual({ ...opened, replayed: true });
     expect(f.databases).toHaveLength(2);
     for (const database of f.databases) expectClosed(database);
-  },
-);
+  });
 
-test.skipIf(process.platform === 'win32')(
-  'missing or wrong replay proof never exposes the cached capability',
-  async () => {
+  test('missing or wrong replay proof never exposes the cached capability', async () => {
     const f = await fixture();
     const home = f.promoteControl(f.pair(PAIRING_SCOPE_HOME_TRANSFER));
     const app = f.createApp();
@@ -258,7 +255,10 @@ test.skipIf(process.platform === 'win32')(
       app,
       '/control-sessions/open',
       home.credential,
-      { openId: 'open-a', replaySecret },
+      {
+        openId: 'open-a',
+        replaySecret,
+      },
     );
     expect(opened.status).toBe(200);
 
@@ -266,7 +266,9 @@ test.skipIf(process.platform === 'win32')(
       app,
       '/control-sessions/open',
       home.credential,
-      { openId: 'open-a' },
+      {
+        openId: 'open-a',
+      },
     );
     expect(missing.status).toBe(400);
     const wrongSecret = 'b'.repeat(64);
@@ -286,12 +288,9 @@ test.skipIf(process.platform === 'win32')(
     const issued = (await opened.json()) as HomeControlSessionOpenObservation;
     expect(text).not.toContain(issued.capability.token);
     expect(text).not.toContain('token');
-  },
-);
+  });
 
-test.skipIf(process.platform === 'win32')(
-  'a payload that can never succeed is 400, not the 409 a caller could act on',
-  async () => {
+  test('a payload that can never succeed is 400, not the 409 a caller could act on', async () => {
     const f = await fixture();
     const home = f.promoteControl(f.pair(PAIRING_SCOPE_HOME_TRANSFER));
     const app = f.createApp();
@@ -363,12 +362,9 @@ test.skipIf(process.platform === 'win32')(
       { openId: 'open-a', replaySecret: 'b'.repeat(64) },
     );
     expect(wrongButWellFormed.status).toBe(409);
-  },
-);
+  });
 
-test.skipIf(process.platform === 'win32')(
-  'route cache loss requires the exact retained capability',
-  async () => {
+  test('route cache loss requires the exact retained capability', async () => {
     const f = await fixture();
     const home = f.promoteControl(f.pair(PAIRING_SCOPE_HOME_TRANSFER));
     const replaySecret = 'a'.repeat(64);
@@ -398,12 +394,9 @@ test.skipIf(process.platform === 'win32')(
     );
     expect(resumed.status).toBe(200);
     expect(await resumed.json()).toEqual({ ...opened, replayed: true });
-  },
-);
+  });
 
-test.skipIf(process.platform === 'win32')(
-  'only the current operator inspects and retires an exact generation',
-  async () => {
+  test('only the current operator inspects and retires an exact generation', async () => {
     const f = await fixture();
     const home = f.promoteControl(f.pair(PAIRING_SCOPE_HOME_TRANSFER));
     const inheritedManager = f.pair();
@@ -464,12 +457,9 @@ test.skipIf(process.platform === 'win32')(
       executionResumeAvailable: false,
     });
     for (const database of f.databases) expectClosed(database);
-  },
-);
+  });
 
-test.skipIf(process.platform === 'win32')(
-  'scope removal during the handshake refuses before opening the database',
-  async () => {
+  test('scope removal during the handshake refuses before opening the database', async () => {
     const f = await fixture();
     const home = f.promoteControl(f.pair(PAIRING_SCOPE_HOME_TRANSFER));
     const app = f.createApp(f.openDatabase, async () => {
@@ -489,12 +479,9 @@ test.skipIf(process.platform === 'win32')(
     );
     expect(response.status).toBe(403);
     expect(f.databases).toHaveLength(0);
-  },
-);
+  });
 
-test.skipIf(process.platform === 'win32')(
-  'hosted, missing configuration, and late revocation fail closed without database mutation',
-  async () => {
+  test('hosted, missing configuration, and late revocation fail closed without database mutation', async () => {
     const f = await fixture();
     const home = f.promoteControl(f.pair(PAIRING_SCOPE_HOME_TRANSFER));
     const input = { openId: 'open-a', replaySecret: 'a'.repeat(64) };
@@ -537,5 +524,5 @@ test.skipIf(process.platform === 'win32')(
         .status,
     ).toBe(403);
     expect(f.databases).toHaveLength(0);
-  },
-);
+  });
+});

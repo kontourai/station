@@ -1,0 +1,7 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/user/sharing-answers.md","note":"Share is not offered in a chat an automation rule started.","inputs":["docs/user/sharing-answers.md","src-server/routes/share/answer-share-routes.ts","src-server/services/share/answer-share-service.ts","src-ui/src/components/chat/TurnActionsMenu.tsx"]}
+  ]
+}

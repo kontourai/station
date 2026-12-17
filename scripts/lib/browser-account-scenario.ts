@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
+import { deviceSessionCookieName } from '../../src-server/runtime/bootstrap/runtime-http.js';
 import {
   browserAcceptApplicationInvitation,
   browserAdoptBoundApplicationDevice,
@@ -75,8 +76,9 @@ export async function runBrowserCookieAdoptionScenario(
   const countAfterPair = await station.deviceCount();
   assert.equal(countAfterPair, countBeforePair + 1);
 
+  const cookieName = deviceSessionCookieName(true, browserInput.stationId);
   const deviceCookie = (await page.context().cookies(apiBase)).find(
-    (cookie) => cookie.name === '__Host-station-device',
+    (cookie) => cookie.name === cookieName,
   );
   assert(deviceCookie, 'Station must install its real secure Device cookie');
   assert.equal(deviceCookie.httpOnly, true);
@@ -119,7 +121,7 @@ export async function runBrowserCookieAdoptionScenario(
   assert.equal(second.deviceId, first.deviceId);
   assert.equal(await station.deviceCount(), countAfterPair);
   const deviceCookieAfter = (await page.context().cookies(apiBase)).find(
-    (cookie) => cookie.name === '__Host-station-device',
+    (cookie) => cookie.name === cookieName,
   );
   assert.equal(deviceCookieAfter?.value, deviceCookie.value);
 

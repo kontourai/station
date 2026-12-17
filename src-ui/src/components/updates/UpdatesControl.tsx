@@ -8,7 +8,6 @@ import {
 import { serverIdentityMatchesView } from '../../lib/serverUpdateStatus';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { Dialog } from '../Dialog';
-import { desktopUpdateControlView } from '../desktop-update/desktopUpdatePresentation';
 import { useDesktopUpdateState } from '../desktop-update/useDesktopUpdateState';
 import { LazyBoundary } from '../LazyBoundary';
 import { ErrorState, SkeletonBlock } from '../state';
@@ -52,8 +51,7 @@ export function UpdatesControl({
       },
     },
   );
-  const { state } = useDesktopUpdateState(profile.isDesktop);
-  const desktop = desktopUpdateControlView(state);
+  const { state, control: desktop } = useDesktopUpdateState(profile.isDesktop);
   const notices = useUpdateNotices();
   const progress =
     desktop.kind === 'downloading'

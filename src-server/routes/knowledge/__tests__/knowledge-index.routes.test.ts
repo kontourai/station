@@ -232,6 +232,342 @@ describe('knowledge-index routes', () => {
     expect(getEmbedder).not.toHaveBeenCalled();
   });
 
+  test('a scoped question ranks complete evidence, dates and same-source links and quotes the matching passage', async () => {
+    const actual = new KnowledgeStoreProvider(new FileStorageAdapter(dataDir));
+    const root = await actual.createRoot({
+      scope: { kind: 'personal' },
+      storeRoot: storeDir,
+      displayName: 'Notes',
+      adapterId: 'kit-default-store',
+    });
+    const adapter = await actual.adapterFor(root.id);
+    const add = (id: string, body: string, target?: string) =>
+      adapter.create({
+        id,
+        type: 'raw',
+        category: 'notes',
+        provenance: { agent: 'writer' },
+        title: id,
+        body,
+        ...(target && { links: [{ target_id: target, kind: 'references' }] }),
+      });
+    await add('a-unrelated', 'Who is the owner of this?');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2020-01-01T00:00:00Z'));
+      await add('a-budget', 'Apollo budget from PR #2345');
+    } finally {
+      vi.useRealTimers();
+    }
+    await add('z-budget', 'Apollo budget from PR #234');
+    await add('ledger', 'Apollo archive', 'z-budget');
+    await add('receipts', 'Invoices follow the supplier rules.');
+    await add('terms', 'Invoices are retained for seven years.');
+    await add('transit', 'The ferry travels 18 miles per crossing.');
+    await add('unrelated', "I received my brother's letter.");
+    await add('tablet', 'Sign in to Orion before syncing.');
+    await add('a-misc', 'The Orion parking permits are blue.');
+    await add('orion', 'Staff directory.');
+    await add('db', 'PostgreSQLの更新日を記録する。');
+    await add('minutes', 'Our meetings are recorded for the design review.');
+    await add('schedules', '毎週火曜日の読書会は公園の東口で集合します。');
+    await add(
+      'hotfix',
+      'PR#321 shipped in v1.7.2. See reçu_03.txt for details.',
+    );
+    await add('stock', 'Telescope 40 CAD.');
+    await add('catalog', 'Telescope and tripod sizes.');
+    await add('meeting', 'Attend the meeting on day 16.');
+    await add('billing', 'billing.started deliveries use the first gateway.');
+    await add(
+      'other-version',
+      'Release v3.10.21 uses the same gateway as v2.10.1.',
+    );
+    await add('handbook', 'The barcode scanner uses a rechargeable battery.');
+    await add(
+      'a-summary',
+      'Team meeting notes on status, next actions, weekly updates and plans.',
+    );
+    await add(
+      'z-instruments',
+      'Team meeting: calibrate the anemometer every autumn.',
+    );
+    await add('a-rotation', 'Team meeting status.');
+    await add('wrong-ticket', 'ENG-874 root cause and INC-8740');
+    await add(
+      'right-ticket',
+      `INC-8740 root cause. ${'background '.repeat(80)}Review inc-874 in the dashboard.`,
+    );
+    await add(
+      'runbook',
+      `Apollo. ${'background '.repeat(80)}Apollo uses the staging gateway.`,
+    );
+    const app = createKnowledgeIndexRoutes({
+      store: actual,
+      indexProvider,
+      dataDir,
+      scopedRecallEnabled: () => true,
+      getEmbedder: () => null,
+    });
+    const search = async (query: string) => {
+      const result = await app.request('/index/search', {
+        method: 'POST',
+        body: JSON.stringify({ query, rootIds: [root.id] }),
+      });
+      expect(result.status).toBe(200);
+      return (
+        await readJson<{ data: { recordId: string; excerpt: string }[] }>(
+          result,
+        )
+      ).data;
+    };
+    const matches = await search('What is the staging gateway for Apollo?');
+    expect(matches[0]).toMatchObject({
+      recordId: 'runbook',
+      excerpt: expect.stringContaining('Apollo uses the staging gateway.'),
+    });
+    expect(matches.some((hit) => hit.recordId === 'a-unrelated')).toBe(false);
+    expect(
+      (await search('Orion signin instructions'))
+        .map((hit) => hit.recordId)
+        .sort(),
+    ).toEqual(['orion', 'tablet']);
+    expect(await search('INC-874 root cause')).toMatchObject([
+      {
+        recordId: 'right-ticket',
+        excerpt: expect.stringContaining('Review inc-874 in the dashboard.'),
+      },
+    ]);
+    expect(await search('OPS-874')).toEqual([]);
+    expect(await search('読書会はどこに集合する？')).toMatchObject([
+      { recordId: 'schedules', excerpt: expect.stringContaining('公園の東口') },
+    ]);
+    expect(await search('PostgreSQLの更新はいつ？')).toMatchObject([
+      { recordId: 'db' },
+    ]);
+    expect((await search('recorded meetings'))[0].recordId).toBe('minutes');
+    expect(
+      await search('How do I recharge the barcode scanners?'),
+    ).toMatchObject([{ recordId: 'handbook' }]);
+    expect((await search('team meeting status anemometer'))[0].recordId).toBe(
+      'z-instruments',
+    );
+    expect(await search('billing.cancelled deliveries')).toEqual([]);
+    expect(await search('gateway v3.10.1')).toEqual([]);
+    expect(await search('Attend the meeting on day 15')).toEqual([]);
+    expect(await search('shipped in v1.2')).toEqual([]);
+    expect(await search('How much does the telescope cost?')).toMatchObject([
+      { recordId: 'stock', excerpt: expect.stringContaining('40 CAD') },
+    ]);
+    for (const query of ['#321', 'PR#321', 'reçu_03.txt', 'v1.7.2']) {
+      expect(await search(query)).toMatchObject([{ recordId: 'hotfix' }]);
+    }
+    expect((await search('gateway v3.10.21'))[0].recordId).toBe(
+      'other-version',
+    );
+    expect(await search('How long should I keep my invoices?')).toMatchObject([
+      { recordId: 'terms', excerpt: expect.stringContaining('seven years') },
+    ]);
+    expect(await search("How far is my ferry's journey?")).toMatchObject([
+      { recordId: 'transit' },
+    ]);
+    expect(await search("Where is my uncle's camera?")).toEqual([]);
+    const question =
+      'Analyze deployment rollout restart outage details root cause timeline impact severity owner notifications restart history review priority resolution on';
+    expect(await search(`${question} INC-874`)).toMatchObject([
+      { recordId: 'right-ticket' },
+    ]);
+    expect(await search(`${question} OPS-874`)).toEqual([]);
+    expect(await search(`${question} #235`)).toEqual([]);
+    expect((await search('PR #234')).map((hit) => hit.recordId)).toEqual([
+      'z-budget',
+    ]);
+    expect((await search('Apollo budget'))[0]?.recordId).toBe('z-budget');
+    expect((await search('earliest Apollo budget'))[0]?.recordId).toBe(
+      'a-budget',
+    );
+    expect((await search('latest Apollo budget'))[0]?.recordId).toBe(
+      'z-budget',
+    );
+    expect((await search('Which supplier invoice?'))[0]?.recordId).toBe(
+      'receipts',
+    );
+    expect(
+      (await search('Who could be handling suppliers?'))[0]?.recordId,
+    ).toBe('receipts');
+  });
+
+  test('a pinned batch validates every registration before model work and fuses records across sources', async () => {
+    const actual = new KnowledgeStoreProvider(new FileStorageAdapter(dataDir));
+    const create = async (name: string) => {
+      const root = await actual.createRoot({
+        scope: { kind: 'personal' },
+        storeRoot: join(storeDir, name),
+        displayName: name,
+        adapterId: 'kit-default-store',
+      });
+      const adapter = await actual.adapterFor(root.id);
+      await adapter.create({
+        id: 'release',
+        type: 'raw',
+        category: 'notes',
+        provenance: { agent: 'writer' },
+        title: name,
+        body: `Release guide for ${name}`,
+      });
+      return root;
+    };
+    const first = await create('Mac');
+    const second = await create('Windows');
+    const rootIds = [second.id, first.id];
+    const pins = [second.registrationId, first.registrationId];
+    const embed = vi.spyOn(embedder, 'embed');
+    let allowed = true;
+    let currentModel = embedder;
+    const app = createKnowledgeIndexRoutes({
+      store: actual,
+      indexProvider,
+      dataDir,
+      getEmbedder: () => currentModel,
+      scopedRecallEnabled: () => true,
+      mayReadHitRoot: (_, root) => allowed || root.id !== second.id,
+      guardReadResponse: (_, roots, response) =>
+        guardProjectResponse(
+          response,
+          async () => allowed || !roots.some((root) => root.id === second.id),
+        ),
+    });
+    const search = (options: object) =>
+      app.request('/index/search', {
+        method: 'POST',
+        body: JSON.stringify({ query: 'release', rootIds, ...options }),
+      });
+    expect((await search({ localRegistrationId: [pins[0]] })).status).toBe(400);
+    expect(
+      (await search({ localRegistrationId: pins, indexedRegistrationId: pins }))
+        .status,
+    ).toBe(400);
+    expect(
+      (await search({ indexedRegistrationId: pins, filter: { type: 'raw' } }))
+        .status,
+    ).toBe(400);
+    expect(
+      (await search({ indexedRegistrationId: pins, query: 'x'.repeat(1025) }))
+        .status,
+    ).toBe(400);
+    expect(
+      (
+        await search({
+          localRegistrationId: pins,
+          rootIds: [first.id, first.id],
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (await search({ indexedRegistrationId: [...pins].reverse() })).status,
+    ).toBe(409);
+    allowed = false;
+    expect((await search({ indexedRegistrationId: pins })).status).toBe(409);
+    allowed = true;
+    expect(
+      await (await search({ localRegistrationId: pins })).json(),
+    ).toMatchObject({
+      data: [{ rootId: first.id }, { rootId: second.id }],
+      index: { mode: 'local' },
+    });
+    expect(
+      await (await search({ indexedRegistrationId: pins })).json(),
+    ).toMatchObject({
+      data: [{ recordId: 'release' }, { recordId: 'release' }],
+      index: { mode: 'local', emptyIndex: true },
+    });
+    expect(embed).not.toHaveBeenCalled();
+    const rebuilt = await app.request('/index/rebuild', {
+      method: 'POST',
+      body: '{}',
+    });
+    expect(rebuilt.status).toBe(200);
+    embed.mockClear();
+    const combined = await search({ indexedRegistrationId: pins });
+    const body = await readJson<{
+      data: { rootId: string; recordId: string }[];
+    }>(combined);
+    expect(body).toMatchObject({ index: { mode: 'hybrid' } });
+    expect(body.data.map((hit) => hit.rootId).sort()).toEqual(
+      [...rootIds].sort(),
+    );
+    expect(embed.mock.calls).toEqual([[['release']]]);
+    // New text must be available to agents and the selected-source UI
+    // before another rebuild. The exact ID outranks the vector neighbor.
+    await (await actual.adapterFor(first.id)).create({
+      id: 'latest-plan',
+      type: 'raw',
+      category: 'notes',
+      title: 'Recent',
+      provenance: { agent: 'writer' },
+      body: 'Plan after the rebuild',
+    });
+    for (const indexedRegistrationId of [undefined, [first.registrationId]]) {
+      // Supply a known neighbor above sqlite-vec's cosine threshold.
+      embed.mockResolvedValueOnce([
+        deterministicVector('Release guide for Mac', 4),
+      ]);
+      expect(
+        await (
+          await search({
+            query: 'latest-plan',
+            rootIds: [first.id],
+            indexedRegistrationId,
+          })
+        ).json(),
+      ).toMatchObject({
+        data: [{ recordId: 'latest-plan' }, { recordId: 'release' }],
+        index: { mode: 'hybrid' },
+      });
+    }
+    for (const query of [
+      'INC-874',
+      'release #235',
+      'release v3.10.1',
+      'billing.cancelled',
+    ]) {
+      embed.mockResolvedValueOnce([
+        deterministicVector('Release guide for Mac', 4),
+      ]);
+      expect(
+        await (await search({ query, indexedRegistrationId: pins })).json(),
+      ).toMatchObject({
+        data: [],
+        index: { mode: 'hybrid' },
+      });
+    }
+    embed.mockRejectedValueOnce(new Error('provider offline'));
+    expect(
+      await (await search({ indexedRegistrationId: pins })).json(),
+    ).toMatchObject({
+      data: [{ recordId: 'release' }, { recordId: 'release' }],
+      index: { mode: 'local', semanticUnavailable: true },
+    });
+    currentModel = new StubEmbedder(8, 'wide');
+    const wide = vi.spyOn(currentModel, 'embed');
+    expect(
+      await (await search({ indexedRegistrationId: pins })).json(),
+    ).toMatchObject({
+      data: [{ recordId: 'release' }, { recordId: 'release' }],
+      index: {
+        mode: 'local',
+        staleRoots: expect.arrayContaining(
+          rootIds.map((rootId) => ({ rootId, reason: 'embedding-changed' })),
+        ),
+      },
+    });
+    expect(wide).not.toHaveBeenCalled();
+    currentModel = embedder;
+    const held = await search({ indexedRegistrationId: pins });
+    allowed = false;
+    await expect(held.text()).rejects.toThrow(/authorization/);
+  });
+
   test('live folder search stays local, combines with authorized indexed hits and reports unreadable files', async () => {
     const actual = new KnowledgeStoreProvider(new FileStorageAdapter(dataDir));
     let enabled = true;
@@ -293,6 +629,17 @@ describe('knowledge-index routes', () => {
       (await search({ ...only, indexedRegistrationId: folder.registrationId }))
         .status,
     ).toBe(400);
+    expect(
+      await (
+        await search({
+          ...only,
+          indexedRegistrationId: [folder.registrationId],
+        })
+      ).json(),
+    ).toMatchObject({
+      data: [{ rootId: folder.id, title: 'Guide.md' }],
+      index: { mode: 'local', incompleteRoots: [folder.id] },
+    });
     expect(await (await search(only)).json()).toMatchObject({
       data: [{ rootId: folder.id, title: 'Guide.md' }],
       index: { mode: 'local', incompleteRoots: [folder.id] },
@@ -312,12 +659,32 @@ describe('knowledge-index routes', () => {
       data: { roots: [{ rootId: kit.id, status: 'ok' }] },
     });
     expect(embed.mock.calls).toEqual([[['release steps']]]);
+    const selections = {
+      rootIds: [folder.id, kit.id],
+      indexedRegistrationId: [folder.registrationId, kit.registrationId],
+    };
+    embed.mockClear();
+    expect(await (await search(selections)).json()).toMatchObject({
+      data: [{ rootId: kit.id }, { rootId: folder.id }],
+      index: { mode: 'hybrid', incompleteRoots: [folder.id] },
+    });
+    expect(embed.mock.calls).toEqual([[['release steps']]]);
+    connected = false;
+    expect(await (await search(selections)).json()).toMatchObject({
+      data: [{ rootId: folder.id }, { rootId: kit.id }],
+      index: { mode: 'local', semanticUnavailable: true },
+    });
+    connected = true;
+    // Agent search also fuses current Kit records with the index. The note
+    // found by both rankings leads; folder contents never go to the model.
     const mixed = await search();
     expect(await mixed.json()).toMatchObject({
-      data: [{ rootId: folder.id }, { rootId: kit.id }],
-      index: { incompleteRoots: [folder.id] },
+      data: [{ rootId: kit.id }, { rootId: folder.id }],
+      index: { mode: 'hybrid', incompleteRoots: [folder.id] },
     });
-    expect(await (await search({ topK: 1 })).json()).toMatchObject({
+    expect(
+      await (await search({ topK: 1, query: 'Guide.md' })).json(),
+    ).toMatchObject({
       data: [{ rootId: folder.id }],
     });
     expect(
@@ -332,7 +699,13 @@ describe('knowledge-index routes', () => {
     expect(await (await search()).json()).toEqual({
       success: true,
       data: [expect.objectContaining({ rootId: kit.id })],
-      index: { staleRoots: [], staleRecords: 0, scanLimitReached: false },
+      index: {
+        mode: 'hybrid',
+        skippedRoots: [],
+        staleRoots: [],
+        staleRecords: 0,
+        scanLimitReached: false,
+      },
     });
     allowed = true;
     rmSync(path, { recursive: true });
@@ -1653,6 +2026,41 @@ describe('knowledge-index routes', () => {
       expect(res.status).toBe(200);
       return readJson<SearchBody>(res);
     }
+
+    test('an explicit empty source selection never widens to the whole index or sends the query to a model', async () => {
+      const root = await createRoot('Personal knowledge');
+      const query = 'Personal roadmap';
+      await addRecord(root.id, 'Roadmap', query);
+      const getEmbedder = vi.fn(() => embedder);
+      let scoped = false;
+      const app = createKnowledgeIndexRoutes({
+        store,
+        indexProvider,
+        dataDir,
+        getEmbedder,
+        scopedRecallEnabled: () => scoped,
+      });
+      await rebuild(app, root.id);
+      expect((await search(app, query)).data).toHaveLength(1);
+      getEmbedder.mockClear();
+      const request = (options = {}) =>
+        app.request('/index/search', {
+          method: 'POST',
+          body: JSON.stringify({ query, rootIds: [], ...options }),
+        });
+      for (const enabled of [false, true]) {
+        scoped = enabled;
+        expect(await (await request()).json()).toMatchObject({
+          success: true,
+          data: [],
+        });
+        expect(
+          (await request({ indexedRegistrationId: root.registrationId }))
+            .status,
+        ).toBe(enabled ? 400 : 404);
+      }
+      expect(getEmbedder).not.toHaveBeenCalled();
+    });
 
     test('a same-width model change withholds the old generation and reports the root; the same identity still answers', async () => {
       const root = await createRoot('Personal knowledge');

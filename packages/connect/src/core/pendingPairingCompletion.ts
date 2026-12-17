@@ -71,6 +71,7 @@ export interface CompletePendingPairingOptions {
 
 type ExchangePendingPairing = (
   input: PendingPairingExchange & { signal?: AbortSignal },
+  onCookieRefused: () => void,
 ) => Promise<PendingPairingExchangeResult>;
 
 interface PendingPairingCompletionDependencies {
@@ -117,7 +118,14 @@ function waitUntil(timestamp: number, signal?: AbortSignal): Promise<boolean> {
     const schedule = () => {
       if (timer !== undefined) clearTimeout(timer);
       timer = setTimeout(
-        () => finish(true),
+        () => {
+          // A mobile browser can suspend a background POST after it spends
+          // the proof. Wait for the page to return before starting one.
+          if (typeof document !== 'undefined' && document.hidden) return;
+          if (typeof navigator !== 'undefined' && navigator.onLine === false)
+            return;
+          finish(true);
+        },
         Math.max(0, timestamp - Date.now()),
       );
     };
@@ -319,6 +327,9 @@ export function createPendingPairingCompletion(
       clearTerminalRecord(flight);
       return completion;
     };
+    // Remember an explicit refusal for this request only. The journal key
+    // continues to describe the original intent across all approval checks.
+    let browserSession = flight.pending.browserSession;
     let retryDelayMs = INITIAL_RETRY_DELAY_MS;
     let nextAttemptAt = deps.now() + INITIAL_ATTEMPT_DELAY_MS;
 
@@ -366,10 +377,16 @@ export function createPendingPairingCompletion(
             flight.exchangeClaimed = false;
             return { status: 'aborted' };
           }
-          const result = await deps.exchange({
-            ...flight.pending,
-            signal: flight.controller.signal,
-          });
+          const result = await deps.exchange(
+            {
+              ...flight.pending,
+              browserSession,
+              signal: flight.controller.signal,
+            },
+            () => {
+              browserSession = false;
+            },
+          );
           flight.exchangeSpent = true;
           if (
             flight.pending.expectedEnvironmentId &&

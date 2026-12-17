@@ -1,4 +1,5 @@
 import { STATION_RELEASE_MANIFEST_KEYS } from '../../packages/shared/src/release-manifest-keys.generated.js';
+import { activateHost } from './activation.js';
 import {
   acquireHost,
   CompatibilityError,
@@ -17,6 +18,20 @@ async function run() {
     keys: STATION_RELEASE_MANIFEST_KEYS,
     allowDownload: mode !== 'offline',
   };
+  if (mode === 'recover' && offer && !extra.length)
+    return JSON.stringify(
+      await activateHost(options, offer, { action: 'recover' }),
+    );
+  if (
+    (mode === 'begin' || mode === 'commit') &&
+    offer &&
+    extra.length === 1 &&
+    extra[0]
+  ) {
+    const request: Parameters<typeof activateHost>[2] =
+      mode === 'begin' ? { action: mode, offer } : { action: mode, id: offer };
+    return JSON.stringify(await activateHost(options, extra[0], request));
+  }
   if (
     mode === 'stage' &&
     offer &&

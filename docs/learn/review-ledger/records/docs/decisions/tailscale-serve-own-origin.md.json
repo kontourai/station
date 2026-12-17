@@ -1,0 +1,25 @@
+{
+  "path": "docs/decisions/tailscale-serve-own-origin.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Admission of the exact HTTPS origin attested by the local Tailscale daemon.",
+
+  "limits": "No live tailnet, daemon or external ingress test.",
+
+  "sources": [
+    "src-server/security/station-browser-origins.ts",
+
+    "src-server/services/tailscale/public-ingress-origin.ts",
+
+    "src-server/runtime/routes/__tests__/runtime-routes-tailscale-serve-origin.test.ts",
+
+    "src-server/runtime/bootstrap/__tests__/runtime-origin-admission-freshness.test.ts",
+
+    "src-server/routes/operations/__tests__/voice-tailscale-serve-origin.test.ts"
+  ],
+
+  "checks": []
+}
