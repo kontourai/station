@@ -4271,7 +4271,8 @@ export class ConnectionService {
       typeof candidate.config.baseUrl === 'string'
         ? candidate.config.baseUrl.trim()
         : '';
-    if (address) await assertProviderCheckDestination(address);
+    if (address)
+      await assertProviderCheckDestination(address, undefined, options.signal);
     // One policed `fetch` for every request this check makes, the format probes
     // included: a custom address cannot reach what the policy refuses.
     const checkFetch = createProviderCheckFetch();

@@ -17,12 +17,15 @@
  *   nobody chose.
  *
  * A host name is resolved before the request, and refused when any address it
- * names is blocked. The request then resolves it again, so this narrows
- * rebinding rather than closing it; the route being operator-only is the rest of
- * the answer.
+ * names is blocked. The connection then opens to exactly the addresses that
+ * lookup approved, never to a second answer for the same name, so a name that
+ * changes between the check and the connect cannot reach a refused address
+ * (DNS rebinding, #5891). When the policy lookup could not resolve the name,
+ * the connection's own lookup is held to the same policy.
  */
 import { lookup } from 'node:dns/promises';
-import { BlockList, isIP } from 'node:net';
+import { BlockList, isIP, type LookupFunction } from 'node:net';
+import { Agent } from 'undici';
 import { raceWithSignal } from '../../utils/bounded-async.js';
 
 type ProviderCheckDestinationReason =
@@ -100,6 +103,14 @@ const resolveAll: Resolve = async (host) =>
     (entry) => entry.address,
   );
 
+/** `[::1]` arrives with its brackets; a trailing dot names the same host. */
+function normalizedHost(hostname: string): string {
+  return hostname
+    .replace(/^\[|\]$/g, '')
+    .replace(/\.$/, '')
+    .toLowerCase();
+}
+
 /**
  * Refuse an address the check must not send a key to. Resolves with nothing
  * when the address is allowed; throws {@link ProviderCheckDestinationError}.
@@ -109,6 +120,19 @@ export async function assertProviderCheckDestination(
   resolve: Resolve = resolveAll,
   signal?: AbortSignal,
 ): Promise<void> {
+  await approveProviderCheckDestination(address, resolve, signal);
+}
+
+/**
+ * The policy check itself. Answers the resolved addresses it approved for a
+ * host name, or `undefined` for an address literal or a name it could not
+ * resolve.
+ */
+async function approveProviderCheckDestination(
+  address: string,
+  resolve: Resolve,
+  signal: AbortSignal | undefined,
+): Promise<readonly string[] | undefined> {
   let url: URL;
   try {
     url = new URL(address);
@@ -118,15 +142,11 @@ export async function assertProviderCheckDestination(
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new ProviderCheckDestinationError('unsupported-scheme');
   }
-  // `[::1]` arrives with its brackets; a trailing dot names the same host.
-  const host = url.hostname
-    .replace(/^\[|\]$/g, '')
-    .replace(/\.$/, '')
-    .toLowerCase();
+  const host = normalizedHost(url.hostname);
   if (BLOCKED_HOSTS.has(host) || addressIsBlocked(host)) {
     throw new ProviderCheckDestinationError('blocked-destination');
   }
-  if (isIP(host) !== 0) return;
+  if (isIP(host) !== 0) return undefined;
   let resolved: string[];
   try {
     // A resolver that never answers must not outlast the caller's deadline.
@@ -136,12 +156,54 @@ export async function assertProviderCheckDestination(
     // the request the way an aborted request ends.
     if (signal?.aborted) throw error;
     // Not resolving is the provider being unreachable, which the check reports
-    // itself; it is not a reason to refuse here.
-    return;
+    // itself; it is not a reason to refuse here. The connection's own lookup
+    // is still held to the policy (see `boundLookup`).
+    return undefined;
   }
   if (resolved.some(addressIsBlocked)) {
     throw new ProviderCheckDestinationError('blocked-destination');
   }
+  const usable = resolved.filter((entry) => isIP(entry) !== 0);
+  return usable.length > 0 ? usable : undefined;
+}
+
+/**
+ * The connection's name lookup: the addresses the policy approved for this
+ * request, never a fresh answer. With nothing approved (the policy lookup did
+ * not resolve), it resolves now and refuses a blocked answer the same way.
+ */
+function boundLookup(
+  approved: readonly string[] | undefined,
+  resolve: Resolve,
+): LookupFunction {
+  return (hostname, options, callback) => {
+    void (async () => {
+      let addresses = approved;
+      if (!addresses) {
+        addresses = (await resolve(normalizedHost(hostname))).filter(
+          (entry) => isIP(entry) !== 0,
+        );
+        if (addresses.some(addressIsBlocked)) {
+          throw new ProviderCheckDestinationError('blocked-destination');
+        }
+      }
+      const entries = addresses
+        .map((address) => ({ address, family: isIP(address) }))
+        .filter(({ family }) =>
+          options.family !== 4 && options.family !== 6
+            ? true
+            : family === options.family,
+        );
+      const [first] = entries;
+      if (!first) {
+        throw Object.assign(new Error(`getaddrinfo ENOTFOUND ${hostname}`), {
+          code: 'ENOTFOUND',
+        });
+      }
+      if (options.all) callback(null, entries);
+      else callback(null, first.address, first.family);
+    })().catch((error: NodeJS.ErrnoException) => callback(error, '', 0));
+  };
 }
 
 const REDIRECT_STATUSES: ReadonlySet<number> = new Set([
@@ -152,7 +214,8 @@ const REDIRECT_STATUSES: ReadonlySet<number> = new Set([
  * A `fetch` that holds every request a check makes to the destination policy
  * and refuses to follow a redirect. Handed to the provider adapters in place of
  * the global one, so the catalogue request and the test message both pass
- * through it.
+ * through it. Each request connects through its own dispatcher, bound to the
+ * addresses its policy check approved.
  */
 export function createProviderCheckFetch(
   resolve: Resolve = resolveAll,
@@ -165,12 +228,40 @@ export function createProviderCheckFetch(
         : input instanceof URL
           ? input.href
           : input.url;
-    await assertProviderCheckDestination(
+    const approved = await approveProviderCheckDestination(
       target,
       resolve,
       init?.signal ?? undefined,
     );
-    const response = await base(input, { ...init, redirect: 'manual' });
+    const dispatcher = new Agent({
+      connect: { lookup: boundLookup(approved, resolve) },
+    });
+    let response: Response;
+    try {
+      // `dispatcher` is Node's fetch extension. Node types it with its bundled
+      // undici's types, which differ nominally from the `undici` package's
+      // Agent; the dispatch interface Node's fetch calls is the same, and
+      // provider-check-destination.test.ts drives the real global fetch
+      // through it. The intersection carries both views of the field.
+      const checkedInit: RequestInit = Object.assign({}, init, {
+        redirect: 'manual' as const,
+        dispatcher,
+      });
+      response = await base(input, checkedInit);
+    } catch (error) {
+      void dispatcher.destroy().catch(() => undefined);
+      // A refusal from the connection's own lookup arrives as the cause of
+      // fetch's generic failure; it keeps its fixed sentence.
+      if (
+        error instanceof Error &&
+        error.cause instanceof ProviderCheckDestinationError
+      ) {
+        throw error.cause;
+      }
+      throw error;
+    }
+    // Closing waits for the response body to finish, then frees the socket.
+    void dispatcher.close().catch(() => undefined);
     if (
       REDIRECT_STATUSES.has(response.status) ||
       response.type === 'opaqueredirect'
