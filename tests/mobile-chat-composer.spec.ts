@@ -7843,11 +7843,16 @@ async function discardButtonReport(page: Page) {
         rect.x + rect.width / 2,
         rect.y + rect.height / 2,
       );
-      const unobstructed = [rect.left + 4, rect.right - 4].every((x) =>
-        [rect.top + 4, rect.bottom - 4].every((y) => {
-          const corner = document.elementFromPoint(x, y);
-          return corner !== null && button.contains(corner);
-        }),
+      const corners = [rect.left + 4, rect.right - 4].flatMap((x) =>
+        [rect.top + 4, rect.bottom - 4].map((y) =>
+          document.elementFromPoint(x, y),
+        ),
+      );
+      const unobstructed = corners.every(
+        (corner) => corner !== null && button.contains(corner),
+      );
+      const cornerCover = corners.find(
+        (corner) => corner === null || !button.contains(corner),
       );
       const visualTop = visualViewport?.offsetTop ?? 0;
       const visualBottom = visualTop + (visualViewport?.height ?? innerHeight);
@@ -7870,10 +7875,24 @@ async function discardButtonReport(page: Page) {
           hit && !button.contains(hit)
             ? `${hit.tagName.toLowerCase()}.${String(hit.className).slice(0, 60)}`
             : null,
+        cornerCoveredBy: cornerCover
+          ? `${cornerCover.tagName.toLowerCase()}.${String(cornerCover.className).slice(0, 60)}`
+          : cornerCover === null && !unobstructed
+            ? 'nothing'
+            : null,
       };
     }),
   );
 }
+
+/**
+ * What a tall keyboard leaves visible of a 375x667 half dock. The dock holds
+ * its minimum height and runs past the top of the screen, where the
+ * transcript's own Discard is hidden, so the composer must carry it. (The
+ * one-row phone bar leaves the transcript room for Discard at any taller
+ * height.)
+ */
+const HALF_DOCK_KEYBOARD_VIEWPORT = 130;
 
 for (const [name, viewport, maximize] of [
   ['a 375x667 half dock', { width: 375, height: 667 }, false],
@@ -7888,7 +7907,19 @@ for (const [name, viewport, maximize] of [
       maximize,
       withHistory: !maximize,
     });
-    if (!maximize) await setVisualViewport(page, 250);
+    // Short enough that the transcript cannot show its own Discard, so the
+    // composer carries it. The reconnect toast is dismissed first: it is
+    // unrelated to the queued send and covers the top of the transcript.
+    const reconnectWarning = page.getByTestId('toast-card').filter({
+      hasText: /lost\. Reconnecting/,
+    });
+    if (!maximize) {
+      await reconnectWarning
+        .getByRole('button', { name: 'Dismiss notification' })
+        .click();
+      await expect(reconnectWarning).toBeHidden();
+      await setVisualViewport(page, HALF_DOCK_KEYBOARD_VIEWPORT);
+    }
     await expect
       .poll(async () => {
         const reports = await discardButtonReport(page);
@@ -7900,7 +7931,31 @@ for (const [name, viewport, maximize] of [
             report.topmost,
         )
           ? 'reachable'
-          : JSON.stringify(reports);
+          : JSON.stringify({
+              reports,
+              layout: await page.evaluate(() => {
+                const r = (sel: string) => {
+                  const e = document.querySelector(sel);
+                  if (!e) return null;
+                  const b = e.getBoundingClientRect();
+                  return [Math.round(b.top), Math.round(b.bottom)];
+                };
+                return {
+                  vv: visualViewport?.height,
+                  dock: r('.chat-dock'),
+                  body: r('.chat-dock__body'),
+                  messages: r('.chat-messages'),
+                  input: r('.chat-input'),
+                  bar: r('.chat-input__capsule'),
+                  attrs: [
+                    ...(document.querySelector('.chat-dock__body')
+                      ?.attributes ?? []),
+                  ]
+                    .map((a) => a.name)
+                    .filter((n) => n.startsWith('data-')),
+                };
+              }),
+            });
       })
       .toBe('reachable');
     await page.screenshot({
@@ -7920,12 +7975,6 @@ for (const [name, viewport, maximize] of [
       });
       const scrollPosition = () =>
         transcript.evaluate((element) => element.scrollTop);
-      const reconnectWarning = page.getByTestId('toast-card').filter({
-        hasText: /lost\. Reconnecting/,
-      });
-      await reconnectWarning
-        .getByRole('button', { name: 'Dismiss notification' })
-        .click();
       await expect(reconnectWarning).toBeHidden();
       await expect.poll(scrollPosition).toBeGreaterThan(120);
       await transcript.hover();
@@ -7973,6 +8022,9 @@ for (const [name, viewport, maximize] of [
         repeated,
         'the composer repeats Discard only in a short dock',
       ).toEqual([]);
+      // An empty phone draft rests at one line; the floor is room for two
+      // once there are two.
+      await textarea.fill('first line\nsecond line');
       const geometry = await textarea.evaluate((element) => {
         const box = element.getBoundingClientRect();
         const style = getComputedStyle(element);
@@ -8024,7 +8076,7 @@ for (const [name, viewport, maximize] of [
       await keep.click();
       await expect(composerDiscard).toBeFocused();
       await expect(notice).toHaveCount(1);
-      await setVisualViewport(page, 250);
+      await setVisualViewport(page, HALF_DOCK_KEYBOARD_VIEWPORT);
       await composerDiscard.click();
     }
     const confirm = page.getByRole('button', { name: 'I checked, discard it' });

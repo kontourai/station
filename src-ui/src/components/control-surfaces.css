@@ -2802,15 +2802,16 @@ div.chat-input
   height: 18px;
 }
 
-/* Compact phone composer. The bar sits inset from the screen edges so its
-   rounded border and focus ring are drawn whole, not cut by the viewport. */
+/* Compact phone composer. The bar sits inset from the screen's side edges
+   so its rounded border and focus ring are drawn whole, not cut by the
+   viewport. It takes no bottom inset: above the keyboard in a half dock,
+   every pixel below the bar comes out of the draft's two-line floor. */
 .chat-input[data-phone-compact] .chat-input__capsule {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: end;
   gap: 0;
   margin-inline: var(--k-space-2);
-  margin-block-end: var(--k-space-2);
   padding: var(--k-space-1);
   border-radius: var(--st-radius-card);
 }

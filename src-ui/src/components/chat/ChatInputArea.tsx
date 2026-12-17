@@ -1481,10 +1481,19 @@ function ChatInputAreaContent({
       const available = body.clientHeight - others;
       const transcriptSpace = available - (needed + closedFailure + yielding);
       const priority = transcriptSpace < -0.5;
+      // A dock held at its minimum height above a tall keyboard extends past
+      // the top of what the person can see; the transcript's own Discard can
+      // sit in that hidden part, so only the visible transcript counts.
+      const hiddenAbove = Math.max(
+        0,
+        (window.visualViewport?.offsetTop ?? 0) -
+          body.getBoundingClientRect().top,
+      );
       body.toggleAttribute(
         'data-composer-retry-action',
         !priority &&
-          transcriptSpace < RETRY_ACTION_MIN_TRANSCRIPT_CONTENT_PX &&
+          transcriptSpace - hiddenAbove <
+            RETRY_ACTION_MIN_TRANSCRIPT_CONTENT_PX &&
           root.querySelector('.chat-input__queued-retry-actions') !== null,
       );
       if (priority) {
