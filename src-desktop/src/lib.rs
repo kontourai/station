@@ -30,6 +30,8 @@ mod local_access_watch;
 mod login_shell;
 #[cfg(all(not(mobile), feature = "managed-host"))]
 mod managed_host;
+#[cfg(all(not(mobile), feature = "managed-host"))]
+mod managed_update;
 #[cfg(not(mobile))]
 mod managed_update_policy;
 #[cfg(any(target_os = "ios", test))]
@@ -10578,6 +10580,15 @@ fn build_sidecar_command(
             command.env_remove("STATION_DESKTOP_CHANNEL");
         }
     }
+    command.env_remove("STATION_DESKTOP_UPDATE_BOOT");
+    #[cfg(feature = "managed-host")]
+    command
+        .env("STATION_DESKTOP_UPDATE_BOOT", boot_id)
+        .env(
+            "STATION_DESKTOP_CHANNEL",
+            context.channel.as_deref().unwrap_or("dev"),
+        )
+        .stdin(Stdio::piped());
     match context.pinned_port {
         Some(port) => {
             command
@@ -13914,7 +13925,12 @@ struct SidecarRuntimeContext {
 
 #[cfg(not(mobile))]
 enum SupervisorMessage {
-    Listening { generation: u64, port: u16 },
+    #[cfg(feature = "managed-host")]
+    Update(managed_update::Event),
+    Listening {
+        generation: u64,
+        port: u16,
+    },
     Restart,
     Shutdown,
 }
@@ -14054,6 +14070,7 @@ fn attached_service_status(app: &AppHandle, id: &str, port: u16) -> BundledServe
         desktop_log_path,
         fail_closed: false,
         ownership: ServerOwnership::Service,
+        managed_host: false,
         can_run_in_background: false,
         message,
         detail,
@@ -14107,6 +14124,7 @@ fn unowned_home_status_fields(
         // Determinate, not fail-closed: we read the registry and it answered.
         fail_closed: false,
         ownership: ServerOwnership::None,
+        managed_host: false,
         can_run_in_background: false,
         message,
         detail: Some(detail),
@@ -14136,6 +14154,7 @@ fn unavailable_status(app: &AppHandle, message: String, detail: String) -> Bundl
         desktop_log_path,
         fail_closed: true,
         ownership: ServerOwnership::None,
+        managed_host: false,
         can_run_in_background: false,
         message,
         detail: Some(detail),
@@ -14479,6 +14498,7 @@ fn apply_supervisor_input(
 #[cfg(not(mobile))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SidecarSpawnFailureAction {
+    UnconfirmedExit,
     Fatal,
     Retry,
 }
@@ -14546,7 +14566,12 @@ fn spawn_sidecar_child(
         &context.registry_id,
         serde_json::json!({"type":"sidecar","status":"starting","port":context.launch.pinned_port.unwrap_or(0),"pid":child.id()}),
     )) {
-        terminate_desktop_child(&mut child);
+        if !terminate_desktop_child(&mut child) {
+            return Err(SidecarSpawnFailure {
+                action: SidecarSpawnFailureAction::UnconfirmedExit,
+                detail: "Station could not confirm the unfenced server stopped.".into(),
+            });
+        }
         return Err(SidecarSpawnFailure {
             action: SidecarSpawnFailureAction::Retry,
             detail: "Station could not fence its spawned sidecar; the child was stopped.".into(),
@@ -14566,6 +14591,15 @@ fn spawn_sidecar_stdout_reader(
         .spawn(move || {
             for line in BufReader::new(stdout).lines() {
                 let Ok(line) = line else { break };
+                #[cfg(feature = "managed-host")]
+                if line.len() <= 512 && line.starts_with("{\"event\":\"desktop-restart\",") {
+                    if let Ok(frame) = serde_json::from_str(&line) {
+                        let _ = tx.send(SupervisorMessage::Update(managed_update::Event::Reply(
+                            generation, frame,
+                        )));
+                    }
+                    continue;
+                }
                 if let Some(listening) = parse_generation_tagged_listening(generation, &line) {
                     let _ = tx.send(SupervisorMessage::Listening {
                         generation: listening.generation,
@@ -14689,7 +14723,7 @@ fn drain_sidecar_stderr_reader(reader: thread::JoinHandle<()>, complete: Receive
 }
 
 #[cfg(not(mobile))]
-fn terminate_desktop_child(child: &mut Child) {
+fn terminate_desktop_child(child: &mut Child) -> bool {
     #[cfg(unix)]
     {
         let _ = Command::new("/bin/kill")
@@ -14705,25 +14739,28 @@ fn terminate_desktop_child(child: &mut Child) {
     }
     for _ in 0..20 {
         if child.try_wait().ok().flatten().is_some() {
-            return;
+            return true;
         }
         thread::sleep(Duration::from_millis(50));
     }
     let _ = child.kill();
-    let _ = child.wait();
+    child.wait().is_ok()
 }
 
 #[cfg(not(mobile))]
-fn reap_sidecar(supervisor: &Arc<ServerSupervisor>) {
-    if let Some(mut child) = supervisor
+fn reap_sidecar(supervisor: &Arc<ServerSupervisor>) -> bool {
+    let stopped = if let Some(mut child) = supervisor
         .child
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .take()
     {
-        terminate_desktop_child(&mut child);
-    }
+        terminate_desktop_child(&mut child)
+    } else {
+        false
+    };
     drain_sidecar_stderr(supervisor);
+    stopped
 }
 
 #[cfg(not(mobile))]
@@ -14733,6 +14770,29 @@ fn run_sidecar_supervisor(
     rx: Receiver<SupervisorMessage>,
 ) {
     let mut generation = 0_u64;
+    #[cfg(feature = "managed-host")]
+    let mut trial: Option<managed_update::Trial> = None;
+    #[cfg(feature = "managed-host")]
+    let recover = |stopped: bool| {
+        if !stopped {
+            exit_desktop_home_preparation_failure(
+                &app, "Station couldn’t stop the local host", "Recovery paused.",
+                "Station could not confirm the trial server exited. Close it before reopening Station.",
+            );
+            return false;
+        }
+        if let Err(reason) = managed_update::recover(&app, &supervisor.context.launch.station_home)
+        {
+            exit_desktop_home_preparation_failure(
+                &app,
+                "Station couldn’t recover the local host",
+                "Startup stopped safely.",
+                reason,
+            );
+            return false;
+        }
+        true
+    };
     loop {
         if supervisor.shutting_down.load(Ordering::SeqCst) {
             return;
@@ -14774,6 +14834,8 @@ fn run_sidecar_supervisor(
                     .child
                     .lock()
                     .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(child);
+                #[cfg(feature = "managed-host")]
+                managed_update::spawned(&app, generation);
                 apply_supervisor_input(&supervisor, SupervisorInput::Spawned);
                 {
                     let mut status = supervisor
@@ -14788,6 +14850,22 @@ fn run_sidecar_supervisor(
                 true
             }
             Err(error) => {
+                if error.action == SidecarSpawnFailureAction::UnconfirmedExit {
+                    exit_desktop_home_preparation_failure(
+                        &app,
+                        "Station couldn’t stop the local host",
+                        "Startup stopped safely.",
+                        &error.detail,
+                    );
+                    return;
+                }
+                #[cfg(feature = "managed-host")]
+                if trial.take().is_some() {
+                    if !recover(true) {
+                        return;
+                    }
+                    continue;
+                }
                 if error.action == SidecarSpawnFailureAction::Fatal {
                     let _ = release_sidecar_registry_bridge(
                         &supervisor.context.launch.resource_dir,
@@ -14843,7 +14921,25 @@ fn run_sidecar_supervisor(
             } else {
                 Duration::from_millis(150)
             };
+            #[cfg(feature = "managed-host")]
+            if trial.as_ref().is_some_and(managed_update::Trial::expired) {
+                trial = None;
+                if !recover(reap_sidecar(&supervisor)) {
+                    return;
+                }
+                break;
+            }
             match rx.recv_timeout(interval) {
+                #[cfg(feature = "managed-host")]
+                Ok(SupervisorMessage::Update(event)) => {
+                    if trial.is_none() && running {
+                        managed_update::receive(&app, &supervisor, event);
+                    } else {
+                        managed_update::offline(&app, event);
+                    }
+                }
+                #[cfg(feature = "managed-host")]
+                Ok(SupervisorMessage::Restart) if trial.is_some() => continue,
                 Ok(SupervisorMessage::Shutdown) => {
                     reap_sidecar(&supervisor);
                     let _ = release_sidecar_registry_bridge(
@@ -14905,6 +15001,16 @@ fn run_sidecar_supervisor(
                         crate::tray::kick(&app);
                         return;
                     }
+                    #[cfg(feature = "managed-host")]
+                    if let Some(candidate) = trial.take() {
+                        if !managed_update::confirm(&app, &supervisor, &candidate, generation, port)
+                        {
+                            if !recover(reap_sidecar(&supervisor)) {
+                                return;
+                            }
+                            break;
+                        }
+                    }
                     // Running is published only after its registry claim is
                     // durable; otherwise the UI would assert ownership that
                     // no other process can observe.
@@ -14949,6 +15055,43 @@ fn run_sidecar_supervisor(
                         // fail-closed marker written immediately before exit
                         // must win over retry classification.
                         drain_sidecar_stderr(&supervisor);
+                        #[cfg(feature = "managed-host")]
+                        {
+                            if trial.take().is_some() {
+                                if !recover(true) {
+                                    return;
+                                }
+                                break;
+                            }
+                            if !supervisor.shutting_down.load(Ordering::SeqCst) {
+                                match managed_update::begin(
+                                    &app,
+                                    &supervisor.context.launch.station_home,
+                                    code,
+                                ) {
+                                    Ok(Some(candidate)) => {
+                                        apply_supervisor_input(
+                                            &supervisor,
+                                            SupervisorInput::ManualRestart,
+                                        );
+                                        observe_startup_loss(&app, generation);
+                                        trial = Some(candidate);
+                                        crate::tray::kick(&app);
+                                        break;
+                                    }
+                                    Ok(None) => {}
+                                    Err(reason) => {
+                                        exit_desktop_home_preparation_failure(
+                                            &app,
+                                            "Station couldn’t recover the local host",
+                                            "Startup stopped safely.",
+                                            reason,
+                                        );
+                                        return;
+                                    }
+                                }
+                            }
+                        }
                         let _ = release_sidecar_registry_bridge(
                             &supervisor.context.launch.resource_dir,
                             &supervisor.context.launch.station_home,
@@ -15019,6 +15162,11 @@ fn drive_supervisor_effects(
                         return true;
                     }
                     Err(RecvTimeoutError::Timeout) => return true,
+                    #[cfg(feature = "managed-host")]
+                    Ok(SupervisorMessage::Update(event)) => {
+                        managed_update::offline(app, event);
+                        return true;
+                    }
                     Ok(SupervisorMessage::Listening { .. }) => return true,
                 }
             }
@@ -15043,6 +15191,10 @@ fn drive_supervisor_effects(
                                 return true;
                             }
                             Ok(SupervisorMessage::Shutdown) | Err(_) => return false,
+                            #[cfg(feature = "managed-host")]
+                            Ok(SupervisorMessage::Update(event)) => {
+                                managed_update::offline(app, event)
+                            }
                             Ok(SupervisorMessage::Listening { .. }) => crate::tray::kick(app),
                         }
                     }
@@ -15697,6 +15849,8 @@ If a stable instance is running, this launch will focus its window and exit.",
         open_workspace_pane_pop_out,
         bundled_server_status,
         desktop_setup,
+        #[cfg(feature = "managed-host")]
+        managed_update::managed_host_update,
         open_desktop_tray_menu,
         tray::take_pending_tray_navigation,
         tray::ack_pending_tray_navigation,
@@ -16010,6 +16164,10 @@ If a stable instance is running, this launch will focus its window and exit.",
                 let stderr_log = log_dir.join("station-sidecar-err.log").to_string_lossy().to_string();
                 let (tx, rx) = channel();
                 let mut status = BundledServerStatus::initial(stdout_log, stderr_log);
+                #[cfg(feature = "managed-host")]
+                {
+                    status.managed_host = app.try_state::<managed_host::InstalledHost>().is_some();
+                }
                 status.desktop_log_path = app.path().app_log_dir().ok().map(|dir| desktop_log_file_path_within(&dir));
                 let pinned_port = if preparation_kind.is_some() {
                     resolve_pinned_desktop_port(
@@ -20455,6 +20613,10 @@ mod tests {
             ]
         );
         let env = command_env(&command);
+        assert!(env.contains(&(
+            "STATION_DESKTOP_UPDATE_BOOT".into(),
+            cfg!(feature = "managed-host").then(|| "018f8f10-1df4-7d5b-b1f1-3a5c5dc7a111".into())
+        )));
         // Removed, not merely unset: the desktop's own environment, such as a
         // development launch from a shell, must not give the server a cache.
         assert!(env.contains(&("NODE_COMPILE_CACHE".into(), None)));

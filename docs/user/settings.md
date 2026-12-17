@@ -423,7 +423,7 @@ removed, or kept for a stated reason
 | `hidden-warnings` | Hide warnings until they change | Adds **Hide until it changes** to supported warnings. | Choices apply to this Station and signed-in person on this device. |
 | `settle-when-done` | Settle when merged | Settles a chat of the Station operator's when Station sees the last of its linked pull requests merge. See [Settle when merged](#settle-when-merged). | Needs Open and Settled inbox. Self-hosted Stations only; not offered on a hosted Station. Only pull requests Station already checks for agent feedback, one chat per pull request, and no extra forge requests. Off by default; turning it off settles nothing more and keeps what was settled. No model cost. |
 | `external-session-history` | Third-party history | In global History, browse older conversations and choose which to import. | Browsing reads local provider stores. Imports save messages in Station. |
-| `appearance-studio` | Appearance studio | Adds visual background and styling controls, saved themes, portable theme files and inline chat proposal previews. | Off by default. Themes and images are stored per person on this Station. Disabling hides the new actions and retains the accepted appearance; approvals pause custom styling. |
+| `appearance-studio` | Appearance studio | Adds panel, corner and text controls, saved themes, portable theme files and inline chat proposal previews. Backgrounds are always available in Appearance. | Off by default. Themes and images are stored per person on this Station. Disabling hides the new actions and retains the accepted appearance; approvals pause custom styling. |
 | `notification-inbox` | Notification inbox | Opens Notifications with a list and details, starting with Needs attention. Group the list by Project. | Uses existing reads and actions. Turning it off restores the sectioned page. |
 | `attention-snooze` | Attention snooze | Lets the attention API temporarily hide any inbox item until a chosen time, up to 30 days. A newer source version resurfaces immediately. | Local per-user state only; no provider cost or background jobs. Off by default; disabling keeps saved snoozes but omits their effect while off. |
 | `scoped-recall` | Scoped recall | Limit agent Knowledge tools to the current Project or personal stores. Search local records without embeddings. | A Project Session needs a recorded Project ID. Older Sessions may need a new chat. [Markdown folders](https://github.com/kontourai/station/blob/main/docs/guides/knowledge.md#search-a-live-folder-or-obsidian-vault) let you search personal or shared Project notes in place. Turning off the preview hides the folders and keeps the connections. |
@@ -1057,6 +1057,24 @@ The circle around the sidebar update icon fills as a download progresses.
 The source update check belongs to the selected Station. When you switch
 Stations or reconnect with different credentials, the earlier check cannot
 supply the new connection's result.
+
+If you installed the server through the app-only desktop preview, open
+**Updates → Station server → Local server updates (preview)**. The setting
+starts **Off**. Choose **Restart when idle** to download signed updates and
+restart after running turns finish. Choose **Ask me** to download updates
+and wait for you to request a restart. Confirm the first time you turn it
+on. You can change it back to **Off** before a restart begins. This setting
+only affects the local server on this computer.
+
+When **Restart Station now** is available, choose it to review which turns
+would stop. Station lists conversations you can read and counts the others.
+New turns pause for up to 30 seconds. Choose **Continue** and confirm in the
+desktop prompt to interrupt those turns and restart. Closing the review or
+letting it expire cancels this restart, including any previous wait for idle.
+
+If you see **Update the Station app first**, install a compatible app before
+checking again. **Rolled back** means Station restored your previous server
+and data. It won't automatically retry that release.
 
 Enable **Station updates preview** under **Settings → Advanced → Developer
 tools** to see the selected Station and other saved Stations together in

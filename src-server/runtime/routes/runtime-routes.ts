@@ -4217,6 +4217,8 @@ export function configureRuntimeRoutes(
       (await context.configLoader.loadAppConfig()).serverUpdateDownloadPolicy,
     reserveIdleRestart: async () =>
       context.orchestrationService.reserveIdleRestart(),
+    reserveRestartReview: async () =>
+      context.orchestrationService.reserveRestartReview(),
     subscribe: (listener) => context.eventBus.subscribe(listener),
     publish: (state) =>
       context.eventBus.emit(SERVER_EVENTS.SERVER_UPDATE_CHANGED, state),
@@ -12251,7 +12253,7 @@ export function configureRuntimeRoutes(
     id: 'appearance-studio',
     label: 'Appearance studio',
     description:
-      'Customize backgrounds and styling, save and share theme files, and preview agent proposals in chat. Images stay in the theme file; accepted appearances remain when this is turned off.',
+      'Adjust panel opacity, rounding and text size, save and share themes, and preview agent proposals in chat. Backgrounds are available in Appearance. Accepted themes remain when this is turned off.',
   });
   context.app.route(
     '/api/me',
