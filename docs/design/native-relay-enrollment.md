@@ -1,7 +1,7 @@
 # Native relay enrollment
 
 > **Reading status: current contract record for a pilot-gated feature
-> (last changed 2026-10-07).** The
+> (last changed 2026-12-16).** The
 > [native contract](../../packages/contracts/src/native-relay-enrollment.ts) and
 > the server composition in
 > [`station-runtime.ts`](../../src-server/runtime/bootstrap/station-runtime.ts)
@@ -248,21 +248,28 @@ account continuation or Project membership. The native account challenge/exchang
 uses a separate account key and login; accepting a Project invitation remains
 an independent account/self-service operation.
 
-The pinned libraries are `@hpke/core@1.9.0` and Rust `hpke@0.13.0` with default
-features disabled and only `alloc,p256`. Registry publication metadata was
-checked against the repository's 24-hour release-age policy. The TypeScript
-release follows the fix for
+Station pins TypeScript `@hpke/core@1.10.1` and Rust `hpke@0.15.3`. Rust
+default features stay disabled. The `nistp` feature groups P-256 with P-384
+and P-521, and `aes` enables AES-GCM. The enrollment contract still accepts
+only P-256, HKDF-SHA256 and AES-128-GCM. The `alloc` feature supports the
+single-shot receiver. The native host continues to use the system random
+source for recipient key material and `ring` for signature verification.
+
+The [Rust upgrade](https://github.com/rozbb/rust-hpke/blob/v0.15.3/CHANGELOG.md)
+moves the P-256 dependency to a patched `crypto-bigint` for
+[RUSTSEC-2026-0387](https://rustsec.org/advisories/RUSTSEC-2026-0387.html).
+The TypeScript release follows the fix for
 [GHSA-73g8-5h73-26h4](https://github.com/dajiaji/hpke-js/security/advisories/GHSA-73g8-5h73-26h4).
-The [Rust maintainer](https://github.com/rozbb/rust-hpke/blob/v0.13.0/README.md)
-states that the crate has not been formally audited; the cited Cloudflare review
-covered version 0.8. Interoperability checks do not replace an audit.
+The [Rust maintainer](https://github.com/rozbb/rust-hpke/blob/v0.15.3/README.md)
+describes a Cloudflare review of version 0.8. Interoperability checks do not
+establish an independent audit of the pinned release.
 
 ## Evidence and remaining integration
 
 The retained
 [P-256 vector](../../src-desktop/src/fixtures/native-enrollment-hpke-p256-base.json)
-comes from the finalized HPKE reference vectors distributed with the pinned
-Rust crate. TypeScript and Rust tests independently open it. An explicitly
+comes from the HPKE reference vectors linked in the fixture. TypeScript and
+Rust tests independently open it. An explicitly
 invoked Rust interoperability test opens a freshly generated TypeScript
 Station-signed envelope and refuses wrong-owner, expiry, tampering,
 post-cancellation and validly encrypted replacement-bearer cases. Missing

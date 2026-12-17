@@ -1,29 +1,45 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { once } from 'node:events';
+import { EventEmitter, once } from 'node:events';
 import { fileURLToPath } from 'node:url';
+import { Hono } from 'hono';
 import { expect, test } from 'vitest';
 import {
-  executeOwnedProcess,
+  executeOwnedCommand,
   terminateSuiteExecution,
   waitForSuiteSettlement,
 } from '../../../../scripts/lib/owned-process.mjs';
-import { pairedRoomHosts } from './fixtures/project-room-continuity.js';
+import { listen, pairedRoomHosts } from './fixtures/project-room-continuity.js';
 
 const worker = fileURLToPath(
   new URL('./fixtures/project-room-source.ts', import.meta.url),
 );
 const label = 'Project room mirror source';
 
-test.skipIf(process.platform === 'win32').each(['standby', 'witness'] as const)(
+test.each(['standby', 'witness'] as const)(
   'survives lost %s acknowledgement, a source crash and a stale writer after takeover',
   { timeout: 60_000 },
   async (arbiter) => {
     const witnessed = arbiter === 'witness';
     const hosts = await pairedRoomHosts(witnessed);
     const intentId = randomUUID();
+    // The Windows Job launcher owns IPC. Hold each checkpoint on loopback
+    // until the test kills the first writer or releases its replacement.
+    const events = new EventEmitter();
+    const control = new Hono();
+    let release: (() => void) | undefined;
+    let pid: number | undefined;
+    control.post(`/${intentId}`, async (c) => {
+      const body = await c.req.json();
+      await new Promise<void>((resolve) => {
+        release = resolve;
+        events.emit('checkpoint', body);
+      });
+      return c.body(null, 204);
+    });
+    const callback = `${await listen(control)}/${intentId}`;
     const launch = (phase: 'first' | 'recovery') =>
-      executeOwnedProcess(
+      executeOwnedCommand(
         process.execPath,
         [
           '--import',
@@ -34,14 +50,21 @@ test.skipIf(process.platform === 'win32').each(['standby', 'witness'] as const)(
           intentId,
           phase,
           arbiter,
+          callback,
         ],
         spawn,
         label,
-        { stdio: ['ignore', 'ignore', 'inherit', 'ipc'], windowsHide: true },
+        {
+          stdio: ['ignore', 'ignore', 'inherit'],
+          windowsHide: true,
+          onSpawn: (_child: unknown, identity: { pid: number }) => {
+            pid = identity.pid;
+          },
+        },
       );
     async function event(run: ReturnType<typeof launch>) {
       const [message] = await Promise.race([
-        once(run.child, 'message', { signal: AbortSignal.timeout(20_000) }),
+        once(events, 'checkpoint', { signal: AbortSignal.timeout(20_000) }),
         run.completion.then((result) => {
           throw new Error(
             `Mirror source exited before expected event: ${JSON.stringify(result)}`,
@@ -54,17 +77,26 @@ test.skipIf(process.platform === 'win32').each(['standby', 'witness'] as const)(
     try {
       expect(await event(run)).toEqual({
         event: 'published',
-        pid: run.child.pid,
+        pid,
       });
       expect(await hosts.status()).toMatchObject({
         phase: 'ready',
         version: witnessed ? 0 : 1,
       });
-      expect(
-        await run.forceTerminate({ onlyWhileLeaderUnreaped: true }),
-      ).toMatchObject({ signalled: true });
+      if ('settlementEvidence' in run) {
+        await run.forceTerminate();
+        expect(run.settlementEvidence().barriers).toMatchObject({
+          treeSettlementAcknowledged: true,
+          settlementProven: true,
+        });
+      } else {
+        expect(
+          await run.forceTerminate({ onlyWhileLeaderUnreaped: true }),
+        ).toMatchObject({ signalled: true });
+        expect(await run.completion).toMatchObject({ signal: 'SIGKILL' });
+      }
       expect(await waitForSuiteSettlement(run, 5000)).toBe(true);
-      expect(await run.completion).toMatchObject({ signal: 'SIGKILL' });
+      release?.();
       if (witnessed) {
         hosts.restartWitness!();
         expect(await hosts.witnessStatus!()).toMatchObject({
@@ -79,7 +111,7 @@ test.skipIf(process.platform === 'win32').each(['standby', 'witness'] as const)(
       run = launch('recovery');
       expect(await event(run)).toEqual({
         event: 'recovered',
-        pid: run.child.pid,
+        pid,
         seq: [1, 2],
         history: ['first', 'second'],
       });
@@ -97,12 +129,14 @@ test.skipIf(process.platform === 'win32').each(['standby', 'witness'] as const)(
       });
       expect(next.data.seq).toBe(3);
       const rejected = event(run);
-      run.child.send('try stale append');
+      release?.();
       expect(await rejected).toEqual({
         event: 'fenced',
+        pid,
         status: 409,
         history: ['first', 'second'],
       });
+      release?.();
       expect(await hosts.target.history()).toEqual([
         'first',
         'second',
@@ -111,6 +145,7 @@ test.skipIf(process.platform === 'win32').each(['standby', 'witness'] as const)(
       expect(await waitForSuiteSettlement(run, 5000)).toBe(true);
       expect(await run.completion).toMatchObject({ status: 0 });
     } finally {
+      release?.();
       const cleanup = await terminateSuiteExecution(run, {
         processLabel: label,
         waitForSuiteSettlement,

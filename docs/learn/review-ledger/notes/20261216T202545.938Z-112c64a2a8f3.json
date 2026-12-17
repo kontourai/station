@@ -1,0 +1,9 @@
+{
+  "revision": "f295c2cc3f4cb6df5d75f86f88f7e921b097c77a",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed Desktop build's sidebar, download progress and failure behavior against the sidebar control, desktop state hook and lazy observer. Only desktop loads the subscription. The state and its progress label come from one sequenced snapshot. The panel and Settings retain failure and retry controls. No user instructions change.","inputs":["src-ui/src/components/updates/UpdatesControl.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the sidebar update and progress instructions against the real control with the native mock. The new delayed listener case covers unmount cleanup before the status read. It makes no claim about signed release installation.","inputs":["src-ui/src/components/updates/__tests__/UpdatesControl.test.tsx"]}
+  ]
+}

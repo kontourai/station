@@ -1,0 +1,77 @@
+{
+  "revision": "95304c66e6e87d467a8fb9955bb4fdd59107afcc",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked Settings search against filtered Chat and Appearance, the platform explanation and clear action, and the browser permission needed for push cleanup. Preview paths are unchanged.","inputs":["docs/user/settings.md","src-ui/src/views/settings/ModelPickerPreferencesRow.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Compared the Settings journey with the two desktop contexts, real worker activation, saved text size, in-place reload and search focus checks. The phone and combined preview contracts are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Traced registration reads, focus and reconnect, explicit enable and subscription cleanup through the hook and browser owner. Permission now gates lookups, independently of the offline worker.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/hooks/__tests__/usePushNotifications.test.tsx","src-ui/src/hooks/usePushNotifications.ts","src-ui/src/hooks/web-push-browser-registration.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Compared the generated browser push choice to the app, hook and unsubscribe test. Both controls attempt cleanup with permission. No store classification or external publication is asserted.","inputs":["docs/privacy-policy.md","src-server/services/privacy-inventory.ts","src-ui/src/hooks/usePushNotifications.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the desktop Settings coverage change. Fixture fidelity, lane selection, default and combined preview setup, and referenced anchors stay the same.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the desktop Settings coverage change. Fixture fidelity, lane selection, default and combined preview setup, and referenced anchors stay the same.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the desktop Settings coverage change. Fixture fidelity, lane selection, default and combined preview setup, and referenced anchors stay the same.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the desktop Settings coverage change. Fixture fidelity, lane selection, default and combined preview setup, and referenced anchors stay the same.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the desktop Settings coverage change. Fixture fidelity, lane selection, default and combined preview setup, and referenced anchors stay the same.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the desktop Settings coverage change. Fixture fidelity, lane selection, default and combined preview setup, and referenced anchors stay the same.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"README.md","note":"Checked the revised browser push cleanup explanation against the registration owner. The linked inventory scope, account and telemetry limits and external policy URL are unchanged.","inputs":["docs/privacy-policy.md"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the revised browser push cleanup explanation against the registration owner. The linked inventory scope, account and telemetry limits and external policy URL are unchanged.","inputs":["docs/privacy-policy.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the revised search and push instructions. Feature Preview location, opt-in controls and authority boundaries remain as documented.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the revised search and push instructions. Feature Preview location, opt-in controls and authority boundaries remain as documented.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the historical registration finding against the permission-gated lookup and current unsubscribe behavior. Device scoping, registration routes and push delivery caveats remain intact.","inputs":["docs/guides/web-push-notifications.md"]},
+
+    {"path":"README.md","note":"Inspected the browser unsubscribe explanation and regenerated the working copy. The change affects only the choice description. Data inventory, platform artifacts, telemetry and provider destinations are unchanged.","inputs":["src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Inspected the browser unsubscribe explanation and regenerated the working copy. The change affects only the choice description. Data inventory, platform artifacts, telemetry and provider destinations are unchanged.","inputs":["src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Inspected the browser unsubscribe explanation and regenerated the working copy. The change affects only the choice description. Data inventory, platform artifacts, telemetry and provider destinations are unchanged.","inputs":["src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced filtered Chat, Appearance, the read-only Station rows and unavailable-target announcements. Section IDs, URL cleanup, configuration authority, browser hosts, telemetry and save guards are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Traced filtered Chat, Appearance, the read-only Station rows and unavailable-target announcements. Section IDs, URL cleanup, configuration authority, browser hosts, telemetry and save guards are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Traced filtered Chat, Appearance, the read-only Station rows and unavailable-target announcements. Section IDs, URL cleanup, configuration authority, browser hosts, telemetry and save guards are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Traced filtered Chat, Appearance, the read-only Station rows and unavailable-target announcements. Section IDs, URL cleanup, configuration authority, browser hosts, telemetry and save guards are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Traced filtered Chat, Appearance, the read-only Station rows and unavailable-target announcements. Section IDs, URL cleanup, configuration authority, browser hosts, telemetry and save guards are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked shared mobile and desktop availability and wording in search, deep links and palette. Existing IDs, section scopes, preview conditions and lookup keys remain stable.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked shared mobile and desktop availability and wording in search, deep links and palette. Existing IDs, section scopes, preview conditions and lookup keys remain stable.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked shared mobile and desktop availability and wording in search, deep links and palette. Existing IDs, section scopes, preview conditions and lookup keys remain stable.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked shared mobile and desktop availability and wording in search, deep links and palette. Existing IDs, section scopes, preview conditions and lookup keys remain stable.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Verified the section filter uses the existing catalog row identity and leaves account scope and reset ownership intact.","inputs":["src-ui/src/views/settings/SettingsPageRow.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the empty state, Providers destination, previous preference import, saved counts and action to clear recents. Preference storage remains with its existing owner.","inputs":["src-ui/src/views/settings/ModelPickerPreferencesRow.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the new web availability and filtered Chat assertions. Desktop update availability, routing and verification guidance are unchanged.","inputs":["src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the expanded desktop keyboard, filtering, reload and model preference assertions in the existing Settings product suite. Phone coverage and the suite assignment are unchanged.","inputs":["tests/settings.spec.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Traced passive checks and cleanup through the App feature switch. Without a grant the hook skips subscription reads. Explicit permission, paired authority and native push remain separate.","inputs":["src-ui/src/hooks/usePushNotifications.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Traced passive checks and cleanup through the App feature switch. Without a grant the hook skips subscription reads. Explicit permission, paired authority and native push remain separate.","inputs":["src-ui/src/hooks/usePushNotifications.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Traced passive checks and cleanup through the App feature switch. Without a grant the hook skips subscription reads. Explicit permission, paired authority and native push remain separate.","inputs":["src-ui/src/hooks/usePushNotifications.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the permission checks across worker lookup, explicit enable, key changes and failed unsubscribe verification. Exact Station fingerprint and registration ownership are preserved.","inputs":["src-ui/src/hooks/web-push-browser-registration.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the default-off mount, denied and restored permissions, permission changes during registration and explicit enable tests against the described browser lifecycle.","inputs":["src-ui/src/hooks/__tests__/usePushNotifications.test.tsx"]}
+  ]
+}

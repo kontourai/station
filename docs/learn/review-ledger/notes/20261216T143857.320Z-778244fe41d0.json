@@ -1,0 +1,9 @@
+{
+  "revision": "fd6043a6f9ad1539abc7c2aaed86d266f1492ea8",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Checked the Discord binding anchor against the Orbit heading and preserved the restrictions on personal sources, private memory and direct-chat capture. The name now matches Settings.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Verified the current guide still explains registered Knowledge roots and the derived index. The changed Orbit binding link and terminology do not change this historical decision.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md"]}
+  ]
+}
