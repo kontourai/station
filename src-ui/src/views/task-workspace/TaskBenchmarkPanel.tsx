@@ -30,30 +30,42 @@ import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { errorText } from '../../utils/errorText';
 import './TaskBenchmarkPanel.css';
 
-/** A refusal the routes answered, with its authored text and details. */
 class TaskBenchmarkRequestError extends Error {
   constructor(
     readonly status: number,
     readonly code: string | undefined,
-    message: string,
     readonly details: {
       issues?: TaskBenchmarkFieldIssue[];
       findings?: TaskBenchmarkPrivacyFinding[];
     } = {},
   ) {
-    super(message);
+    super('Benchmark request failed.');
     this.name = 'TaskBenchmarkRequestError';
   }
 }
 
 function benchmarkErrorText(error: unknown): string {
-  if (
-    error instanceof TaskBenchmarkRequestError &&
-    error.status === 404 &&
-    error.code !== 'feature_preview_disabled'
-  )
-    return 'This Station doesn’t support Task benchmarks. Try updating the host.';
-  return errorText(error);
+  if (!(error instanceof TaskBenchmarkRequestError)) return errorText(error);
+  switch (error.code) {
+    case 'feature_preview_disabled':
+      return 'Enable Open Factory benchmarks in Feature previews.';
+    case 'task_benchmark_not_permitted':
+      return 'Only the Station operator can do this in person.';
+    case 'task_benchmark_task_changed':
+      return 'This Task changed. Reopen it.';
+    case 'task_benchmark_not_done':
+      return 'Only a done Task can become a benchmark case.';
+    case 'task_benchmark_too_large':
+      return 'Choose one suite and up to 50 tasks, at most 128 KiB per file and 1 MiB total.';
+    case 'task_benchmark_invalid':
+      return 'Check the benchmark fields and file names.';
+    case 'task_benchmark_privacy':
+      return 'Remove credentials and paths on this computer.';
+    default:
+      return error.status === 404
+        ? 'This Station doesn’t support Task benchmarks. Try updating the host.'
+        : errorText(error);
+  }
 }
 
 async function benchmarkRequest<T>(
@@ -90,7 +102,6 @@ async function benchmarkRequest<T>(
     success?: unknown;
     data?: unknown;
     code?: unknown;
-    error?: unknown;
     issues?: TaskBenchmarkFieldIssue[];
     findings?: TaskBenchmarkPrivacyFinding[];
   };
@@ -98,9 +109,6 @@ async function benchmarkRequest<T>(
     throw new TaskBenchmarkRequestError(
       response.status,
       typeof envelope.code === 'string' ? envelope.code : undefined,
-      typeof envelope.error === 'string'
-        ? envelope.error
-        : `Benchmark request failed (HTTP ${response.status}).`,
       {
         ...(Array.isArray(envelope.issues) ? { issues: envelope.issues } : {}),
         ...(Array.isArray(envelope.findings)
@@ -513,16 +521,10 @@ function BenchmarkCaseForm({
           commit stay out of the files.
         </p>
       </details>
-      {refusal &&
+      {render.error &&
       failedForCurrent &&
-      !refusal.details.issues &&
-      !refusal.details.findings ? (
-        <ErrorState
-          variant="compact"
-          title="Couldn’t prepare the files"
-          description={refusal.message}
-        />
-      ) : render.error && failedForCurrent && !refusal ? (
+      !refusal?.details.issues &&
+      !refusal?.details.findings ? (
         <ErrorState
           variant="compact"
           title="Couldn’t prepare the files"
@@ -603,9 +605,7 @@ async function readFiles(
     files.reduce((bytes, file) => bytes + file.size, 0) >
       limits.inspectRequestBytes
   ) {
-    throw new Error(
-      'Choose one suite and up to 50 tasks, at most 128 KiB per file and 1 MiB total.',
-    );
+    throw new TaskBenchmarkRequestError(413, 'task_benchmark_too_large');
   }
   return Promise.all(
     files.map(async (file) => ({
@@ -660,12 +660,7 @@ function BenchmarkFileCheck({
           <ErrorState
             variant="compact"
             title="Couldn’t check the files"
-            description={
-              inspect.error instanceof TaskBenchmarkRequestError &&
-              inspect.error.status !== 404
-                ? inspect.error.message
-                : benchmarkErrorText(inspect.error)
-            }
+            description={benchmarkErrorText(inspect.error)}
           />
         ) : null}
         {view ? <InspectionResult view={view} /> : null}

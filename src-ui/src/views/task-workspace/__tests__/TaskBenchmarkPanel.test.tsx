@@ -297,6 +297,27 @@ describe('TaskBenchmarkPanel (#6583)', () => {
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
   });
 
+  test('a failed file check explains the limit without displaying the host diagnostic', async () => {
+    route({
+      draft: () => json(200, { success: true, data: DRAFT }),
+      inspect: () =>
+        json(413, {
+          success: false,
+          code: 'task_benchmark_too_large',
+          error: 'Internal diagnostic in /private/host/config',
+        }),
+    });
+    renderPanel();
+    await openCase();
+    fireEvent.click(screen.getByText('Check benchmark files'));
+    fireEvent.change(screen.getByLabelText('Benchmark files'), {
+      target: { files: [new File(['name: Bench'], 'suite.yaml')] },
+    });
+    expect(await screen.findByText('Couldn’t check the files')).toBeTruthy();
+    expect(screen.queryByText(/private\/host/)).toBeNull();
+    expect(screen.getByText(/128 KiB per file/)).toBeTruthy();
+  });
+
   test('checks chosen files and marks configurations as needing a mapping', async () => {
     const inspection: TaskBenchmarkInspectView = {
       valid: false,
