@@ -43,7 +43,15 @@ import {
 import { updateAppLogLevel } from '@kontourai/station-sdk/app-config';
 import { Select } from '@kontourai/ui/react';
 import { useMutation } from '@tanstack/react-query';
-import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from 'react';
 import { Button } from '../components/Button';
 import { DesktopSetupAction } from '../components/first-run/DesktopSetupAction';
 import { ThemeToggle } from '../components/header/ThemeToggle';
@@ -452,8 +460,13 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         clearHighlightOnNavigate: true,
       },
     );
-  const configJson = JSON.stringify(config);
-  const baselineJson = JSON.stringify(savedConfig);
+  // Keyed on the objects: a search key or an unrelated state write
+  // re-renders the page without serializing either config again.
+  const configJson = useMemo(() => JSON.stringify(config), [config]);
+  const baselineJson = useMemo(
+    () => JSON.stringify(savedConfig),
+    [savedConfig],
+  );
   const hasChanges =
     configJson !== baselineJson || telemetryConsentRevision !== null;
   const overrideDelta = projectOverrideDelta(overrideDraft, savedOverrides);
@@ -2198,15 +2211,48 @@ function SettingsSectionNav({
       showSelection={!searchQuery.trim()}
       onNavigate={choosePage}
     >
-      <input
-        ref={searchRef}
-        type="search"
-        className="settings__search"
-        placeholder="Search settings…"
-        value={searchQuery}
-        onChange={(event) => onSearchChange(event.target.value)}
-        aria-label="Filter settings"
+      <SettingsSearchField
+        searchRef={searchRef}
+        query={searchQuery}
+        onQueryChange={onSearchChange}
       />
     </SectionNavigation>
+  );
+}
+
+/**
+ * The field echoes each key at once; the page follows in a transition, so
+ * mounting the matching sections never holds the typed character back and a
+ * newer key interrupts the older result.
+ */
+function SettingsSearchField({
+  searchRef,
+  query,
+  onQueryChange,
+}: {
+  searchRef: React.Ref<HTMLInputElement>;
+  query: string;
+  onQueryChange: (query: string) => void;
+}) {
+  const [draft, setDraft] = useState(query);
+  const [filtering, startFiltering] = useTransition();
+  // A query the page set itself (Clear search, choosing a page) is adopted
+  // once none of this field's keys is still on its way; while one is, the
+  // page may briefly hold an older query than the field shows.
+  if (!filtering && draft !== query) setDraft(query);
+  return (
+    <input
+      ref={searchRef}
+      type="search"
+      className="settings__search"
+      placeholder="Search settings…"
+      value={draft}
+      onChange={(event) => {
+        const next = event.target.value;
+        setDraft(next);
+        startFiltering(() => onQueryChange(next));
+      }}
+      aria-label="Filter settings"
+    />
   );
 }
