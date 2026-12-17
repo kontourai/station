@@ -519,9 +519,10 @@ export const ACTIVE_RETIRED_USER_TERMS = Object.freeze(
  * whole whitespace-normalised value against a capitalised name, so an id such
  * as `'registry'`, a route, a sentence or a comment does not trip it. A name
  * counts in a naming position: a `label`/`title`/`accessibleLabel`/
- * `aria-label` property or JSX attribute, written as a literal, a
- * conditional between literals, or a label factory (any parameters) that
- * returns one; or a JSX child, as text or a literal expression, unless that
+ * `aria-label` property, method, getter or JSX attribute, or a variable
+ * whose name ends in label or title, written as a literal, a conditional
+ * between literals, or a label factory (any parameters) that returns one;
+ * or a JSX child, as text or a literal expression, unless that
  * child is paragraph prose (`<p>`, `<blockquote>`, …) outside any control.
  *
  * "Models" is not on the list: a provider's detail still has a current
@@ -592,6 +593,27 @@ function returnedExpressions(body) {
   return found;
 }
 
+/** The operands a naming expression can evaluate to: either branch of a
+ * conditional, either side of `??` or `||`. */
+function branchOperands(expression) {
+  if (ts.isConditionalExpression(expression))
+    return [expression.whenTrue, expression.whenFalse];
+  const kind = ts.isBinaryExpression(expression)
+    ? expression.operatorToken.kind
+    : undefined;
+  if (
+    kind === ts.SyntaxKind.QuestionQuestionToken ||
+    kind === ts.SyntaxKind.BarBarToken
+  )
+    return [expression.left, expression.right];
+  return undefined;
+}
+
+/** What a label factory returns: its expression body or its `return`s. */
+function functionResults(fn) {
+  return ts.isBlock(fn.body) ? returnedExpressions(fn.body) : [fn.body];
+}
+
 /**
  * The string literals an expression in a naming position can evaluate to:
  * the literal itself, either branch of a conditional or `??`/`||`, or what
@@ -604,31 +626,13 @@ function namingLiterals(node, functions) {
     ts.isNoSubstitutionTemplateLiteral(expression)
   )
     return [expression];
-  if (ts.isConditionalExpression(expression))
-    return [
-      ...namingLiterals(expression.whenTrue, functions),
-      ...namingLiterals(expression.whenFalse, functions),
-    ];
-  if (
-    ts.isBinaryExpression(expression) &&
-    (expression.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken ||
-      expression.operatorToken.kind === ts.SyntaxKind.BarBarToken)
-  )
-    return [
-      ...namingLiterals(expression.left, functions),
-      ...namingLiterals(expression.right, functions),
-    ];
-  if (
-    functions &&
+  const operands =
+    branchOperands(expression) ??
+    (functions &&
     (ts.isArrowFunction(expression) || ts.isFunctionExpression(expression))
-  ) {
-    if (!ts.isBlock(expression.body))
-      return namingLiterals(expression.body, functions);
-    return returnedExpressions(expression.body).flatMap((returned) =>
-      namingLiterals(returned, functions),
-    );
-  }
-  return [];
+      ? functionResults(expression)
+      : []);
+  return operands.flatMap((operand) => namingLiterals(operand, functions));
 }
 
 function propertyKeyText(name) {
@@ -683,6 +687,71 @@ function isNamingChild(child) {
   return !(nearest && PROSE_TAGS.has(jsxTagText(nearest)));
 }
 
+/** A variable whose name says it holds a label: `label`, `navLabel`,
+ * `pageTitle`. */
+const NAMING_VARIABLE = /(?:label|title)$/i;
+
+function isNamingKey(name) {
+  return DESTINATION_NAMING_KEYS.has(propertyKeyText(name) ?? '');
+}
+
+/**
+ * Each naming position a node can be, as a matcher that returns the literals
+ * it names, or `undefined` when the node is not that position.
+ */
+const NAMING_POSITIONS = [
+  // `label: 'Plugins'`, `label: (t) => 'Plugins'`.
+  (node) =>
+    ts.isPropertyAssignment(node) && isNamingKey(node.name)
+      ? namingLiterals(node.initializer, true)
+      : undefined,
+  // `label() { return 'Plugins'; }`, `get label() { return 'Plugins'; }`.
+  (node) =>
+    (ts.isMethodDeclaration(node) || ts.isGetAccessorDeclaration(node)) &&
+    node.body &&
+    isNamingKey(node.name)
+      ? functionResults(node).flatMap((returned) =>
+          namingLiterals(returned, true),
+        )
+      : undefined,
+  // `const label = 'Plugins'`, `const pageTitle = () => 'Registry'`.
+  (node) =>
+    ts.isVariableDeclaration(node) &&
+    ts.isIdentifier(node.name) &&
+    NAMING_VARIABLE.test(node.name.text) &&
+    node.initializer
+      ? namingLiterals(node.initializer, true)
+      : undefined,
+  // `aria-label="Connections"`, `accessibleLabel={'Plugins'}`.
+  (node, source) => {
+    if (
+      !ts.isJsxAttribute(node) ||
+      !DESTINATION_NAMING_KEYS.has(node.name.getText(source)) ||
+      !node.initializer
+    )
+      return undefined;
+    if (ts.isStringLiteral(node.initializer)) return [node.initializer];
+    return node.initializer.expression
+      ? namingLiterals(node.initializer.expression, true)
+      : [];
+  },
+  // `<span>Plugins</span>`.
+  (node) =>
+    ts.isJsxText(node) &&
+    !node.containsOnlyTriviaWhiteSpaces &&
+    isNamingChild(node)
+      ? [node]
+      : undefined,
+  // `<button>{"Plugins"}</button>`.
+  (node) =>
+    ts.isJsxExpression(node) &&
+    node.expression &&
+    (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent)) &&
+    isNamingChild(node)
+      ? namingLiterals(node.expression, false)
+      : undefined,
+];
+
 /** Each place a shell file names something with a retired destination word. */
 export function scanShellDestinationNames(file, rawContent) {
   const source = ts.createSourceFile(
@@ -693,61 +762,25 @@ export function scanShellDestinationNames(file, rawContent) {
     file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
   const findings = [];
-  const report = (node, value) => {
-    if (!RETIRED_DESTINATION_NAME_SET.has(normalizeDestinationText(value)))
-      return;
-    findings.push({
-      file,
-      line:
-        source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
-      snippet: normalizeSnippet(node.getText(source)),
-    });
-  };
-  const reportLiterals = (anchor, literals) => {
-    for (const literal of literals) report(anchor, literal.text);
-  };
   const visit = (node) => {
-    if (
-      ts.isPropertyAssignment(node) &&
-      DESTINATION_NAMING_KEYS.has(propertyKeyText(node.name) ?? '')
-    )
-      reportLiterals(node, namingLiterals(node.initializer, true));
-    else if (
-      ts.isMethodDeclaration(node) &&
-      node.body &&
-      DESTINATION_NAMING_KEYS.has(propertyKeyText(node.name) ?? '')
-    )
-      reportLiterals(
-        node,
-        returnedExpressions(node.body).flatMap((returned) =>
-          namingLiterals(returned, true),
-        ),
-      );
-    else if (
-      ts.isJsxAttribute(node) &&
-      DESTINATION_NAMING_KEYS.has(node.name.getText(source)) &&
-      node.initializer
-    ) {
-      if (ts.isStringLiteral(node.initializer))
-        report(node, node.initializer.text);
-      else if (
-        ts.isJsxExpression(node.initializer) &&
-        node.initializer.expression
-      )
-        reportLiterals(node, namingLiterals(node.initializer.expression, true));
-    } else if (
-      ts.isJsxText(node) &&
-      !node.containsOnlyTriviaWhiteSpaces &&
-      isNamingChild(node)
-    )
-      report(node, node.text);
-    else if (
-      ts.isJsxExpression(node) &&
-      node.expression &&
-      (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent)) &&
-      isNamingChild(node)
-    )
-      reportLiterals(node, namingLiterals(node.expression, false));
+    for (const position of NAMING_POSITIONS) {
+      const literals = position(node, source);
+      if (!literals) continue;
+      for (const literal of literals)
+        if (
+          RETIRED_DESTINATION_NAME_SET.has(
+            normalizeDestinationText(literal.text),
+          )
+        )
+          findings.push({
+            file,
+            line:
+              source.getLineAndCharacterOfPosition(node.getStart(source)).line +
+              1,
+            snippet: normalizeSnippet(node.getText(source)),
+          });
+      break;
+    }
     ts.forEachChild(node, visit);
   };
   visit(source);

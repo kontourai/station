@@ -150,7 +150,8 @@ destination registry, the Customize frame and every file of the sidebar and the
 Customize page may not name a destination, row, tab or button Connections,
 Registry or Plugins. The check reads the syntax tree and compares a whole,
 whitespace-normalised, capitalised value: a `label`, `title`,
-`accessibleLabel` or `aria-label` written as a literal, a conditional or a
+`accessibleLabel` or `aria-label` property, getter or attribute, or a variable
+named like `label` or `pageTitle`, written as a literal, a conditional or a
 label factory, and JSX text or a literal JSX child. Paragraph prose outside a
 control, a data object's `name`, ids, routes and comments are not read.
 

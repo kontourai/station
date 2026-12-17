@@ -497,6 +497,11 @@ describe('noun-consistency-gate', () => {
         "const D = { label: 'Plugins ' };",
         "const D = { title: wide ? 'Connections' : 'Apps' };",
         'export const V = () => <button><p>Plugins</p></button>;',
+        // Forms the text scan caught and the tree pass must keep.
+        "const label = 'Plugins';",
+        "const pageTitle = () => 'Registry';",
+        "class D { get label() { return 'Connections'; } }",
+        "const D = { get title() { return 'Plugins'; } };",
       ])
         expect(
           scanShellDestinationNames(
@@ -522,6 +527,9 @@ describe('noun-consistency-gate', () => {
         "const D = { name: 'Connections' };",
         "const D = { label: 'plugins' };",
         "const message = '<span>Plugins</span>';",
+        "const name = 'Connections';",
+        "const label = 'Apps';",
+        "class D { get name() { return 'Plugins'; } }",
       ])
         expect(
           scanShellDestinationNames(
