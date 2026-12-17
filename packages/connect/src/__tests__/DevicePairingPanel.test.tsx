@@ -652,6 +652,55 @@ describe('device pairing panels', () => {
     expect(exchangeSignal?.aborted).toBe(true);
   });
 
+  test('stops showing approval as pending when stopped during an in-flight exchange', async () => {
+    let exchangeSignal: AbortSignal | undefined;
+    setNativePairingExchangeTransport(
+      ({ signal }) =>
+        new Promise((_resolve, reject) => {
+          exchangeSignal = signal;
+          signal?.addEventListener('abort', () => reject(new Error('aborted')));
+        }),
+    );
+    mockRequesterFetch().mockResolvedValueOnce(
+      response(
+        {
+          environmentId: 'environment-direct',
+          offerId: 'offer-direct',
+          proof: 'proof-direct',
+          requestId: 'request-direct',
+          expiresAt: Date.now() + 60_000,
+        },
+        202,
+      ),
+    );
+    const onCancel = vi.fn();
+    const { unmount } = render(
+      <JoinDevicePairingPanel
+        initialMode="direct"
+        onPaired={vi.fn()}
+        onCancel={onCancel}
+      />,
+    );
+    const endpoint = window.location.origin;
+    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+    const stop = await screen.findByRole('button', { name: 'Stop waiting' });
+    await waitFor(() => expect(exchangeSignal).toBeDefined());
+    expect(observePendingPairingApproval(endpoint, Date.now())?.requestId).toBe(
+      'request-direct',
+    );
+    expect(loadPendingExchange(endpoint, 'direct')?.exchangeAttempt).toBe(true);
+
+    fireEvent.click(stop);
+    expect(onCancel).toHaveBeenCalledOnce();
+    unmount();
+    expect(exchangeSignal?.aborted).toBe(true);
+    expect(observePendingPairingApproval(endpoint, Date.now())).toBeNull();
+    expect(loadPendingExchange(endpoint, 'direct')).toMatchObject({
+      requestId: 'request-direct',
+      exchangeAttempt: true,
+    });
+  });
+
   test('names the Station generically while a seeded connection waits for approval', async () => {
     mockRequesterFetch().mockResolvedValueOnce(
       response(

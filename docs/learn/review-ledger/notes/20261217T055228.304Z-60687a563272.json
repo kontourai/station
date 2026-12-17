@@ -1,0 +1,7 @@
+{
+  "revision": "3f4508b31a4cda4b8fcc18a4d3cce09ba29415d4",
+
+  "notes": [
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Rechecked after main rewrote the source section: the proposal card fields, confirm-only sources and rule limits still hold with this change, which adds new item triggers, the outside author warning and steps (#5869).","inputs":["docs/decisions/agent-proposed-automations.md","src-server/routes/operations/automations.ts","src-server/services/automation/automation-proposals.ts","src-server/services/automation/github-poll.ts","src-ui/src/components/chat-dock/AgentScheduleNotes.tsx","src-server/security/__tests__/automation-proposal-authority.routes.test.ts","src-server/routes/operations/__tests__/automations.routes.test.ts","src-server/services/automation/__tests__/github-poll.test.ts"]}
+  ]
+}

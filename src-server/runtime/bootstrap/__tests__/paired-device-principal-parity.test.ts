@@ -8,7 +8,10 @@
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_GRANT_PAIRING_SCOPE } from '@kontourai/station-contracts/environment-security';
+import {
+  DEFAULT_GRANT_PAIRING_SCOPE,
+  pairingScopePresetString,
+} from '@kontourai/station-contracts/environment-security';
 import { describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
@@ -116,5 +119,107 @@ describe('pairedDevicePrincipal matches the request resolver', () => {
     expect(background.id).toBe(fromRequest.id);
     if (expected) expect(background.id).toBe(expected);
     else expect(background.id).not.toBe(LOCAL_OPERATOR_PRINCIPAL_ID);
+  });
+
+  // #5869: a request a paired Station forwards arrives on its delegation
+  // Device's credential. That Device never holds owner standing and is never
+  // tied to a person or minted with home possession, so its requests act as
+  // the Device itself, never as the operator: the Session routes' owner read
+  // keeps the operator's chats from it before any hold is asked.
+  test("a peer Station's delegation Device acts as itself, never as the operator", () => {
+    const { pairing } = setup();
+    const offer = pairing.createOffer({
+      endpoint: 'https://station.example.test',
+      scope: pairingScopePresetString('delegation'),
+      kind: 'delegation',
+    });
+    const request = pairing.requestPairing({
+      requesterPosition: 'off-box',
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: 'Source Station',
+    });
+    pairing.confirmRequest(
+      request.requestId,
+      { kind: 'presented-credential' },
+      undefined,
+      { matchNumber: request.matchNumber, mayDeny: true },
+    );
+    const peer = pairing.exchange({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      requestId: request.requestId,
+    });
+    expect(peer.device.kind).toBe('delegation');
+    expect(pairing.credentialHasOwnerStanding(peer.credential)).toBe(false);
+    expect(pairing.credentialLocality(peer.credential)).toBeUndefined();
+    const resolve = createOrchestrationRequestPrincipalResolver({
+      environmentSecurityService: {
+        identifyDevice: (credential) => pairing.identifyDevice(credential),
+      },
+    });
+    const raw = new Request('http://station.test/api/orchestration/sessions');
+    setRuntimeAuthenticatedRequestPrincipal(raw, {
+      kind: 'credential',
+      credential: peer.credential,
+      authority: 'device-credential',
+      deviceId: peer.device.id,
+      deviceKind: 'delegation',
+      source: 'bearer',
+    });
+    const principal = resolve({
+      env: {},
+      req: { raw, header: () => undefined },
+    });
+    expect(principal.id).not.toBe(LOCAL_OPERATOR_PRINCIPAL_ID);
+    expect(principal.id).toBe(pairedDevicePrincipal(peer.device, undefined).id);
+  });
+
+  // #5869 (K6): a forwarded request could only act for a person if its
+  // delegation Device carried a person binding. Station refuses to approve
+  // one, even for a request made over the tailnet, and the exchanged Device
+  // carries none, so forwarded requests need no hold after the owner read.
+  test('a delegation Device is never tied to a person, even when requested over the tailnet', () => {
+    const { pairing } = setup();
+    const offer = pairing.createOffer({
+      endpoint: 'https://station.example.test',
+      scope: pairingScopePresetString('delegation'),
+      kind: 'delegation',
+    });
+    const request = pairing.requestPairing({
+      requesterPosition: 'off-box',
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      deviceName: 'Source Station',
+      source: 'tailnet',
+      requester: { provider: 'tailscale-serve', login: 'housemate@github' },
+    });
+    expect(() =>
+      pairing.confirmRequest(
+        request.requestId,
+        { kind: 'presented-credential' },
+        { principalId: LOCAL_OPERATOR_PRINCIPAL_ID, kind: 'verified-ingress' },
+        { matchNumber: request.matchNumber, mayDeny: true },
+      ),
+    ).toThrow(expect.objectContaining({ code: 'invalid_request' }));
+    pairing.confirmRequest(
+      request.requestId,
+      { kind: 'presented-credential' },
+      undefined,
+      { matchNumber: request.matchNumber, mayDeny: true },
+    );
+    const peer = pairing.exchange({
+      offerId: offer.offerId,
+      proof: offer.challenge,
+      requestId: request.requestId,
+    });
+    expect(peer.device.kind).toBe('delegation');
+    expect(peer.device.principalBinding).toBeUndefined();
+    expect(
+      pairing.identifyDevice(peer.credential)?.principalBinding,
+    ).toBeUndefined();
+    expect(pairedDevicePrincipal(peer.device, undefined).id).not.toBe(
+      LOCAL_OPERATOR_PRINCIPAL_ID,
+    );
   });
 });

@@ -1,0 +1,7 @@
+{
+  "revision": "8c7915dd35020a8be308c40e4e69b20ade930d91",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The fold test now waits for the approval controls, which load on demand; the pending grant still answers its request through the sheet with the same payload. The tool policy delivery page needs no change.","inputs":["src-ui/src/__tests__/ChatMessageList.mobileTurnFold.test.tsx"]}
+  ]
+}

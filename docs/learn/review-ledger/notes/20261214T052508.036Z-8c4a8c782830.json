@@ -1,0 +1,13 @@
+{
+  "revision": "a1e6ecbe5ad0fcb0ce6d26d301751c640fbc1dfc",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked #5869: the tool approval controls continue to publish safe failures through the shared Station failure translator. The registered publisher follows the extracted approval controls and the conversation boundary scan passes.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked #5869: the tool approval controls continue to publish safe failures through the shared Station failure translator. The registered publisher follows the extracted approval controls and the conversation boundary scan passes.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked #5869: the tool approval controls continue to publish safe failures through the shared Station failure translator. The registered publisher follows the extracted approval controls and the conversation boundary scan passes.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked #5869: the tool approval controls continue to publish safe failures through the shared Station failure translator. The registered publisher follows the extracted approval controls and the conversation boundary scan passes.","inputs":["scripts/conversation-surfaces.json"]}
+  ]
+}
