@@ -131,6 +131,37 @@ describe('hit-target audit scrollers', { timeout: 60_000 }, () => {
 });
 
 describe('gallery finding identities', { timeout: 60_000 }, () => {
+  it('settles the painted summary but never waits for a collapsed field', async () => {
+    await render(`
+      <details><summary>More</summary><input aria-label="Description"></details>
+      <button></button>
+    `);
+    // Chromium can keep a closed disclosure's finite animations running
+    // indefinitely. Observe the actual waits without hanging a failed test.
+    const running = await page.evaluate(`(() => {
+      for (const element of document.querySelectorAll('summary, input')) {
+        const animation = element.animate({ borderColor: ['black', 'white'] }, 60000);
+        const finished = animation.finished;
+        Object.defineProperty(animation, 'finished', { get() {
+          element.dataset.waited = 'true';
+          animation.finish();
+          return finished;
+        }});
+      }
+      return document.getAnimations().filter(a => a.playState === 'running')
+        .map(a => a.effect.target.tagName).sort();
+    })()`);
+    expect(running).toEqual(['INPUT', 'SUMMARY']);
+    const audit = await auditGalleryScreen(page, 'fixture');
+    expect(await page.locator('summary[data-waited]').count()).toBe(1);
+    expect(await page.locator('input[data-waited]').count()).toBe(0);
+    expect(
+      audit.findings.some((finding) =>
+        finding.identity.startsWith('axe:button-name:'),
+      ),
+    ).toBe(true);
+  });
+
   it('reports a control partly covered by collapsed dock chrome, but not one clear of it', async () => {
     await render(
       `<button aria-label="Covered" style="position:fixed;left:10px;bottom:35px;width:100px;height:44px">Covered</button><button aria-label="Clear" style="position:fixed;left:150px;bottom:100px;width:100px;height:44px">Clear</button><div class="chat-dock is-collapsed" style="position:fixed;left:0;right:0;bottom:0;height:55px;background:#333"></div>`,
