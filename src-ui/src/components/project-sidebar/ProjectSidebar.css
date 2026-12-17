@@ -10,18 +10,12 @@
   border-right: 1px solid var(--border-primary);
   /* `--sidebar-width` is the width dragged on this device (ProjectSidebar);
      unset, the default below applies. */
+  /* Collapsing and expanding snap: the toggle is a frequent action
+     (docs/design/motion.md), and an animated width re-laid out the whole
+     app on every frame. A dragged edge follows the pointer. */
   width: var(--sidebar-width, calc(var(--k-space-5) * 9));
   min-width: var(--sidebar-width, calc(var(--k-space-5) * 9));
   max-width: var(--sidebar-width, calc(var(--k-space-5) * 9));
-  transition:
-    width var(--motion-fast) var(--ease-standard),
-    min-width var(--motion-fast) var(--ease-standard),
-    max-width var(--motion-fast) var(--ease-standard);
-}
-
-/* While the edge is dragged the width follows the pointer, not a transition. */
-.sidebar[data-resizing] {
-  transition: none;
 }
 
 .sidebar--collapsed {

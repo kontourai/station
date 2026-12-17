@@ -3844,3 +3844,48 @@ test.describe('boot placeholders', () => {
     });
   }
 });
+
+// Collapsing the sidebar is a frequent action: it snaps (docs/design/motion.md),
+// so no frame lays the app out at a width between the two.
+test('the sidebar collapses and expands without intermediate widths', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await mockTaskFirstHome(page, { historyCount: 2 });
+  await installMockOrchestrationSse(page);
+  await page.goto('/');
+  const sidebar = page.getByRole('navigation', { name: 'Primary navigation' });
+  await expect(
+    sidebar.getByRole('button', { name: 'Home', exact: true }),
+  ).toBeVisible();
+  for (const name of ['Collapse workspace map', 'Expand workspace map']) {
+    const toggle = page.getByRole('button', { name, exact: true });
+    // Every sidebar width from the press until it has held still for 20
+    // frames.
+    const widths = await toggle.evaluate(
+      (control) =>
+        new Promise<number[]>((resolve) => {
+          const nav = document.querySelector<HTMLElement>(
+            'nav[aria-label="Primary navigation"]',
+          );
+          if (!nav) return resolve([]);
+          const seen: number[] = [nav.getBoundingClientRect().width];
+          let still = 0;
+          const sample = () => {
+            const width = nav.getBoundingClientRect().width;
+            if (width === seen.at(-1)) still += 1;
+            else {
+              seen.push(width);
+              still = 0;
+            }
+            if (still >= 20) resolve(seen);
+            else requestAnimationFrame(sample);
+          };
+          (control as HTMLElement).click();
+          requestAnimationFrame(sample);
+        }),
+    );
+    expect(widths, `${name} snaps`).toHaveLength(2);
+  }
+});
