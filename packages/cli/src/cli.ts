@@ -935,9 +935,11 @@ function buildProgram(
       }
       case 'recovery-backups': {
         const parsed = parseCoreArgs(subArgs);
+        const apiBase = resolveApiBase(parsed);
+        configureApiCredential(parsed, apiBase);
         try {
           const result = await requestJson(
-            resolveApiBase(parsed),
+            apiBase,
             '/api/plugins/recovery-backups',
           );
           printJson(result);

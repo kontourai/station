@@ -2716,6 +2716,24 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit',
   },
+  // Only the personal operator may use either route. Binding or changing a
+  // credential requires account management, even on an owner device.
+  {
+    id: '/api/projects/:slug/work-items/tracker:operate',
+    method: 'POST',
+    prefix: '/api/projects/:slug/work-items/tracker',
+    exact: true,
+    scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
+    origin: 'explicit',
+  },
+  {
+    id: '/api/projects/:slug/work-items/tracker/account:manage',
+    method: 'POST',
+    prefix: '/api/projects/:slug/work-items/tracker/account',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
   // Quota reports account data and can start the engine with a stored credential.
   {
     id: '/api/connections/:id/quota:manage',
@@ -4476,6 +4494,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // comments and transitions use operate standing. Send starts an agent turn
     // through the lead conversation inbox.
     { method: 'GET', path: '/api/tasks/:taskId/write-back' },
+    { method: 'POST', path: '/api/tasks/:taskId/write-back' },
     { method: 'GET', path: '/api/tasks/:taskId/review' },
     { method: 'GET', path: '/api/tasks/:taskId/review/code' },
     { method: 'POST', path: '/api/tasks/:taskId/review/code' },
@@ -6035,8 +6054,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/system/voice-port' },
     // Workload memory budgets of this Station's own host: the budgets, their
     // sources and host memory (read tier), and the operator's saved budgets
-    // (the family's operate tier, like the feature-preview switch; the write
-    // is also behind its Feature Preview). The session read answers only for
+    // (operate tier). The session read answers only for
     // the verified station-control caller's own session.
     { method: 'GET', path: '/api/system/workload' },
     { method: 'PUT', path: '/api/system/workload/settings' },

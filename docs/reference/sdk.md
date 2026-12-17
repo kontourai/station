@@ -590,7 +590,15 @@ reader's 404 can mean a refused or absent Task, or an older host. Neither
 reader substitutes an empty or working result for a failure. These exports
 require an SDK version and Station host containing them. See the
 [API](api.md#integration-capability-status-and-task-write-back) for authority,
-probe limits and the current lack of outbound producers.
+probe limits and outbound update requirements.
+
+`reviewTrackerWrite(scope, taskId, input)` reviews one GitHub update on the
+captured Station. Pass `{taskCreatedAt, action, comment}` with an empty
+comment for actions that derive their own text. Show the destination, actor,
+action, content and any blocked reason. Only after confirmation, submit the
+same input with the returned `revision`. A blocked confirmation records a
+skip. Refresh the history after an attempt, including a lost response.
+Never retry a send automatically.
 
 ## Outside-client inventory and review
 
@@ -6138,6 +6146,12 @@ storing; `code` is the envelope's machine code. `updateFeaturePreview` (and
 `useUpdateFeaturePreviewMutation`) rejects with a `StationHttpError`, so a
 preview refused before it stored anything carries `persisted: false`.
 
+`fetchFeaturePreviews` and `useFeaturePreviewsQuery` retain enabled entries
+marked `graduated: true` so existing feature consumers keep working after a
+host upgrade. Omit those entries from editable lists and counts. The server
+refuses updates to them. The SDK still filters legacy `transitional: true`
+entries.
+
 The integration, review and workspace pane host-action catalog/preparation
 fetchers (built on `readEnvelopeOrThrow`), plus the scheduler, skills, knowledge,
 secret-binding, conversation, orchestration, plugin, Agent, execution and Task
@@ -7902,6 +7916,11 @@ A disabled or older host returns 404 and the caller must show that the new
 operation is unavailable. `useFeaturePreviewsQuery(apiBase, config,
 requestScope)` accepts an optional captured authority scope for protected
 cross-surface reads and partitions its cache by that authority.
+
+A personal save can select a built-in scene or an embedded background
+without enabling Appearance studio. Pass the existing palette, CSS and
+other visual settings to keep them. The host replaces the complete appearance.
+A saved null clears the background even on a home that starts in River valley.
 
 Portable files use the contracts helpers `createCustomAppearanceThemePack`
 and `parseCustomAppearanceThemePack`: `{format:'station-appearance',version:1,

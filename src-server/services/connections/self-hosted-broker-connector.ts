@@ -451,6 +451,14 @@ export class SelfHostedBrokerConnector {
         : { observed, answered };
     });
   }
+  async pause(signal: AbortSignal) {
+    this.#active();
+    this.#state = 'withdrawn';
+    this.#lifetime.abort(new Error('broker_connector_withdrawn'));
+    signal.throwIfAborted();
+    await this.client.pause(this.#revision, signal);
+    signal.throwIfAborted();
+  }
   async withdraw(signal: AbortSignal) {
     // Idempotent compensating withdrawal: allowed from new (lost register
     // reply) or registered; retires local admission immediately so late

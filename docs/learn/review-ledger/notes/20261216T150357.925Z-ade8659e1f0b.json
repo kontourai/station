@@ -1,0 +1,15 @@
+{
+  "revision": "29b8c5009fc34349e4ad42467293274b24fd2243",
+
+  "notes": [
+    {"path":"docs/design/operator-device-access.md","note":"Checked browser approval guidance against Connect, operator access, credential delivery and device terminology. The pending request cannot guarantee a persistent session. The warning now allows for tab-only delivery. No change to the proof, match number, approval controls, API or native grants.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked browser approval guidance against Connect, operator access, credential delivery and device terminology. The pending request cannot guarantee a persistent session. The warning now allows for tab-only delivery. No change to the proof, match number, approval controls, API or native grants.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked browser approval guidance against Connect, operator access, credential delivery and device terminology. The pending request cannot guarantee a persistent session. The warning now allows for tab-only delivery. No change to the proof, match number, approval controls, API or native grants.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked browser approval guidance against Connect, operator access, credential delivery and device terminology. The pending request cannot guarantee a persistent session. The warning now allows for tab-only delivery. No change to the proof, match number, approval controls, API or native grants.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the saved-expiry browser case against the approval and delivery guidance. It now requires a warning about closing the tab before the browser knows how access will be delivered. No permission or protocol change.","inputs":["packages/connect/src/__tests__/DevicePairingPanel.test.tsx"]}
+  ]
+}

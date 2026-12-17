@@ -671,6 +671,13 @@ export class SelfHostedBrokerClient {
     );
     if (value.accepted !== true) throw new Error('broker_response_invalid');
   }
+  async pause(expectedRevision: number, signal: AbortSignal) {
+    const value = exact(
+      await this.#post('/leases/pause', { expectedRevision }, signal),
+      ['paused'],
+    );
+    if (value.paused !== true) throw new Error('broker_response_invalid');
+  }
   async withdraw(signal: AbortSignal) {
     const value = exact(await this.#post('/leases/withdraw', {}, signal), [
       'withdrawn',

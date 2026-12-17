@@ -1470,7 +1470,7 @@
   padding-bottom: var(--k-space-2);
 }
 
-/* Workload memory budgets (Host options, behind its Feature Preview). */
+/* Workload memory budgets in Host options. */
 .workload-budgets__status {
   margin-bottom: var(--k-space-4);
 }

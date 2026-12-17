@@ -1,0 +1,7 @@
+{
+  "revision": "c861d59c5f5a974629a0c22a0a8b8380bb1f4945",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Reviewed Connect link handling, device terminology and ownership boundaries. Browser pairing still removes the proof from history before review and uses the page origin. Only invitation parsing moves off ordinary Home startup. Native associations still validate the channel before opening a review. No new grant or change to the Station and device roles.","inputs":["src-ui/src/hooks/usePairingDeepLink.ts"]}
+  ]
+}

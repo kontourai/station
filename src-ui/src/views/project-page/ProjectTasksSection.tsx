@@ -66,6 +66,7 @@ import { openSessionFromSummary } from '../../utils/openSession';
 import { absoluteTime } from '../../utils/relativeTime';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { GitHubIssueImport } from './GitHubIssueImport';
+import { IssueTrackerButton } from './IssueTrackerButton';
 import {
   LocalTaskDetail,
   ProviderItemDetail,
@@ -772,6 +773,15 @@ export function ProjectTasksSection({
             >
               <RefreshGlyph />
             </IconButton>
+          )}
+          {active && hasLocalWorkspace && flags.has('tracker-issues') && (
+            <IssueTrackerButton
+              slug={slug}
+              onOpen={(id) => {
+                void invalidateTasks(id);
+                navigate(`/tasks/${encodeURIComponent(id)}`);
+              }}
+            />
           )}
           {canImport && (
             <Button
