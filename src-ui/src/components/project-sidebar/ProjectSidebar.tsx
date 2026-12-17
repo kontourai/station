@@ -462,7 +462,14 @@ function ProjectSidebarImpl() {
             <div className="sidebar__body">
               <LazyBoundary
                 load={loadQuietSidebar}
-                pending={null}
+                pending={
+                  <span
+                    className="sidebar__row-placeholder sidebar__row-placeholder--new-chat"
+                    aria-hidden="true"
+                  >
+                    <span className="sidebar__nav-icon" />
+                  </span>
+                }
                 surface={{ id: 'sidebar-new-chat', label: 'new chat' }}
                 componentProps={{ part: 'new-chat' as const, ...quietProps }}
               />
@@ -486,7 +493,11 @@ function ProjectSidebarImpl() {
               </button>
               <LazyBoundary
                 load={loadQuietSidebar}
-                pending={null}
+                pending={
+                  <span className="sidebar__row-placeholder" aria-hidden="true">
+                    <span className="sidebar__nav-icon" />
+                  </span>
+                }
                 surface={{ id: 'sidebar-places', label: 'places' }}
                 componentProps={{ part: 'places' as const, ...quietProps }}
               />
@@ -563,6 +574,7 @@ function ProjectSidebarImpl() {
                 // blank gap until projects resolve.
                 <SkeletonList
                   count={3}
+                  compact
                   iconOnly={effectiveCollapsed}
                   label="Loading projects"
                 />

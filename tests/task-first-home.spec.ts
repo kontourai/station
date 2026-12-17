@@ -3744,3 +3744,103 @@ test('profiles navigation between primary destinations at 1440px', async ({
     },
   );
 });
+
+// Boot paints the shell before its data and later chunks arrive. What it
+// paints first holds the place of what replaces it: Home's column while the
+// projects read is out, the Projects list, and the quiet sidebar rows, whose
+// chunk loads after that read. Holding the read and the chunk lets each swap
+// be measured on its own. The service worker would serve the chunk past
+// the route that holds it.
+test.describe('boot placeholders', () => {
+  test.use({ serviceWorkers: 'block' });
+  for (const width of [1440, 390]) {
+    test(`boot placeholders hold the sidebar and Home column at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await mockTaskFirstHome(page, { historyCount: 8 });
+      await installMockOrchestrationSse(page);
+      let releaseQuietRows = () => {};
+      const quietRowsGate = new Promise<void>((resolve) => {
+        releaseQuietRows = resolve;
+      });
+      let releaseProjects = () => {};
+      const projectsGate = new Promise<void>((resolve) => {
+        releaseProjects = resolve;
+      });
+      let quietRequests = 0;
+      await page.route(/\/QuietSidebar[^/]*\.(js|tsx)(\?|$)/, async (route) => {
+        quietRequests += 1;
+        await quietRowsGate;
+        await route.continue();
+      });
+      await page.route('**/api/projects', async (route) => {
+        await projectsGate;
+        await route.fallback();
+      });
+      const box = async (locator: Locator) => {
+        const bounds = await locator.boundingBox();
+        if (!bounds) throw new Error('Placeholder geometry is missing');
+        return bounds;
+      };
+      const desktop = width >= 1024;
+      const nav = page.getByRole('navigation', { name: 'Primary navigation' });
+      try {
+        await page.goto('/');
+        const skeleton = page.getByRole('status', {
+          name: 'Loading your workspace',
+        });
+        await expect(skeleton).toBeVisible();
+        // What the placeholder draws first stands where the composer will.
+        const skeletonStart = await box(skeleton.locator(':scope > *').first());
+        const loadingRow = desktop
+          ? await box(
+              nav
+                .getByRole('status', { name: 'Loading projects' })
+                .locator('.skeleton-list__item')
+                .first(),
+            )
+          : null;
+        releaseProjects();
+        const start = page.locator('.home-view__start');
+        await expect(start).toBeVisible();
+        await expect(skeleton).toHaveCount(0);
+        const composer = await box(start);
+        // Home's composer lands in the column the placeholder held.
+        expect(Math.abs(composer.x - skeletonStart.x)).toBeLessThan(1);
+        expect(Math.abs(composer.width - skeletonStart.width)).toBeLessThan(1);
+        expect(Math.abs(composer.y - skeletonStart.y)).toBeLessThan(2);
+        expect(
+          Math.abs(composer.height - skeletonStart.height),
+        ).toBeLessThanOrEqual(8);
+        if (!loadingRow) return;
+        // A loading project row is a project row's height.
+        const projectRow = nav.getByRole('button', {
+          name: 'Station',
+          exact: true,
+        });
+        await expect(projectRow).toBeVisible();
+        expect(loadingRow.height).toBe((await box(projectRow)).height);
+        // The quiet rows' places are held until their chunk arrives.
+        await expect.poll(() => quietRequests).toBeGreaterThan(0);
+        const homeRow = nav.getByRole('button', { name: 'Home', exact: true });
+        const projectsLabel = nav.getByText('Projects', { exact: true });
+        const homeBefore = await box(homeRow);
+        const labelBefore = await box(projectsLabel);
+        releaseQuietRows();
+        await expect(
+          nav.getByRole('button', { name: /^New chat/ }),
+        ).toBeVisible();
+        await expect(
+          nav.getByRole('button', { name: 'Automations', exact: true }),
+        ).toBeVisible();
+        expect((await box(homeRow)).y).toBe(homeBefore.y);
+        expect((await box(projectsLabel)).y).toBe(labelBefore.y);
+      } finally {
+        releaseQuietRows();
+        releaseProjects();
+      }
+    });
+  }
+});
