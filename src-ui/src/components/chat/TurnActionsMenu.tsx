@@ -3,6 +3,7 @@ import {
   type Ref,
   type RefObject,
   useContext,
+  useId,
   useImperativeHandle,
   useRef,
   useState,
@@ -36,6 +37,55 @@ const loadFollowUp = () =>
   }));
 const ANSWER_TASK_LABEL = 'Add to Task';
 const ANSWER_TASK_UNAVAILABLE = 'Add to Task is unavailable.';
+
+/**
+ * #5869: rows a held chat's Station refuses for it (an automation chat).
+ * Listed disabled, with the one reason, where the person looks for them.
+ */
+export interface WithheldTurnActions {
+  reason: string;
+  addToTask?: boolean;
+  fork?: boolean;
+  regenerate?: boolean;
+  editAndResend?: boolean;
+}
+
+/**
+ * A row the chat's Station refuses: plain and disabled, described by the one
+ * reason line the menu shows above its withheld rows.
+ */
+function withheldRow(
+  key: string,
+  label: string,
+  reasonId: string,
+  itemRole: 'menuitem' | undefined,
+) {
+  return (
+    <button
+      key={key}
+      type="button"
+      role={itemRole}
+      aria-disabled="true"
+      aria-describedby={reasonId}
+      className="turn-footer__withheld-item"
+    >
+      {label}
+    </button>
+  );
+}
+
+/** The reason, once per menu, above its withheld rows. */
+function withheldReason(reasonId: string, reason: string) {
+  return (
+    <p
+      key="withheld-reason"
+      id={reasonId}
+      className="turn-footer__withheld-reason"
+    >
+      {reason}
+    </p>
+  );
+}
 
 const loadConnectedAttachAnswerToTaskButton = () =>
   import('./AttachAnswerToTaskButton').then((module) => ({
@@ -139,6 +189,7 @@ export interface TurnActionsMenuProps {
    * sheet's title.
    */
   inline?: boolean;
+  withheld?: WithheldTurnActions;
 }
 
 function ReadAnswer({
@@ -182,7 +233,9 @@ export default function TurnActionsMenu({
   customizeSignature,
   handleRef,
   inline = false,
+  withheld,
 }: TurnActionsMenuProps) {
+  const withheldId = useId();
   const [view, setView] = useState<
     | 'closed'
     | 'menu'
@@ -214,7 +267,15 @@ export default function TurnActionsMenu({
     (taskTarget ? 1 : 0) +
     (follow ? 1 : 0) +
     (onRegenerate ? 1 : 0) +
-    (forkSource && onForkFromTurn ? 1 : 0);
+    (forkSource && onForkFromTurn ? 1 : 0) +
+    (withheld
+      ? Number(Boolean(withheld.addToTask)) +
+        Number(Boolean(withheld.regenerate)) +
+        Number(Boolean(withheld.fork)) +
+        Number(
+          Boolean(withheld.addToTask || withheld.regenerate || withheld.fork),
+        )
+      : 0);
   const { position, place } = useFixedMenuPlacement(triggerRef, open, {
     ...TURN_MENU_PLACEMENT,
     rowCount,
@@ -271,7 +332,7 @@ export default function TurnActionsMenu({
         )}
       />
     ) : null;
-    return [
+    const list = [
       canRead ? (
         <ReadAnswer
           agent={readAgent}
@@ -294,6 +355,14 @@ export default function TurnActionsMenu({
             'reasoning',
             `Reasoning (${reasoningWordCount.toLocaleString()} ${reasoningWordCount === 1 ? 'word' : 'words'})`,
             () => setView('reasoning'),
+          )
+        : null,
+      withheld?.addToTask && !taskAction
+        ? withheldRow(
+            'task-withheld',
+            ANSWER_TASK_LABEL,
+            `${withheldId}-reason`,
+            itemRole,
           )
         : null,
       follow
@@ -319,13 +388,43 @@ export default function TurnActionsMenu({
             onRegenerate();
           })
         : null,
+      withheld?.regenerate && !onRegenerate
+        ? withheldRow(
+            'regenerate-withheld',
+            'Regenerate',
+            `${withheldId}-reason`,
+            itemRole,
+          )
+        : null,
       forkSource && onForkFromTurn
         ? item('fork', 'Fork from here…', () => {
             close();
             onForkFromTurn(forkSource);
           })
-        : null,
+        : withheld?.fork
+          ? withheldRow(
+              'fork-withheld',
+              'Fork from here…',
+              `${withheldId}-reason`,
+              itemRole,
+            )
+          : null,
     ];
+    // The reason once, above the first row the chat's Station refuses.
+    const firstWithheld = list.findIndex(
+      (row) =>
+        row !== null &&
+        typeof row === 'object' &&
+        'key' in row &&
+        String(row.key).endsWith('-withheld'),
+    );
+    if (withheld && firstWithheld >= 0)
+      list.splice(
+        firstWithheld,
+        0,
+        withheldReason(`${withheldId}-reason`, withheld.reason),
+      );
+    return list;
   };
 
   const dialogs = (
@@ -486,6 +585,7 @@ export interface UserMessageActionsMenuProps {
   inline?: boolean;
   /** Opens the menu from the bubble it belongs to (a right-click on it). */
   handleRef?: Ref<OverflowMenuHandle>;
+  withheld?: WithheldTurnActions;
 }
 
 /** Overflow for a user bubble: fork or a new-chat seed (#2216). Copy is the
@@ -500,7 +600,9 @@ export function UserMessageActionsMenu({
   taskTarget,
   inline = false,
   handleRef,
+  withheld,
 }: UserMessageActionsMenuProps) {
+  const withheldId = useId();
   // 'picker': the Task dialog is open and this owner stays mounted (with the
   // menu hidden) until it settles, exactly as the answer menu does.
   const [view, setView] = useState<'closed' | 'menu' | 'picker'>('closed');
@@ -519,7 +621,19 @@ export function UserMessageActionsMenu({
     (canFork ? 1 : 0) +
     (newChatFromMessage ? 1 : 0) +
     (onRewindToHere ? 1 : 0) +
-    (onDiscardUnsent ? 1 : 0);
+    (onDiscardUnsent ? 1 : 0) +
+    (withheld
+      ? Number(Boolean(withheld.addToTask && !inline)) +
+        Number(Boolean(withheld.editAndResend)) +
+        Number(Boolean(withheld.fork)) +
+        Number(
+          Boolean(
+            (withheld.addToTask && !inline) ||
+              withheld.editAndResend ||
+              withheld.fork,
+          ),
+        )
+      : 0);
   const { position, place } = useFixedMenuPlacement(triggerRef, open, {
     ...TURN_MENU_PLACEMENT,
     rowCount,
@@ -571,6 +685,20 @@ export function UserMessageActionsMenu({
             )}
           />
         )}
+        {withheld &&
+          ((!pinsToTask && !inline && withheld.addToTask) ||
+            (!onEditAndResend && withheld.editAndResend) ||
+            (!canFork && withheld.fork)) &&
+          withheldReason(`${withheldId}-reason`, withheld.reason)}
+        {!pinsToTask &&
+          !inline &&
+          withheld?.addToTask &&
+          withheldRow(
+            'task-withheld',
+            'Add to Task',
+            `${withheldId}-reason`,
+            itemRole,
+          )}
         {onEditAndResend &&
           item('Edit and resend', () => {
             close();
@@ -578,6 +706,14 @@ export function UserMessageActionsMenu({
             closeSheet();
             onEditAndResend();
           })}
+        {!onEditAndResend &&
+          withheld?.editAndResend &&
+          withheldRow(
+            'edit-withheld',
+            'Edit and resend',
+            `${withheldId}-reason`,
+            itemRole,
+          )}
         {canFork &&
           forkSource &&
           onForkFromTurn &&
@@ -585,6 +721,14 @@ export function UserMessageActionsMenu({
             close();
             onForkFromTurn(forkSource);
           })}
+        {!canFork &&
+          withheld?.fork &&
+          withheldRow(
+            'fork-withheld',
+            'Fork from here…',
+            `${withheldId}-reason`,
+            itemRole,
+          )}
         {newChatFromMessage &&
           item('New chat from this message', () => {
             close();

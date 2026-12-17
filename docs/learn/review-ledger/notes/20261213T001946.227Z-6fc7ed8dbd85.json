@@ -1,0 +1,9 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Only the held marker's expected sentence changed in the test.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only the held marker's expected sentence changed in the test.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]}
+  ]
+}

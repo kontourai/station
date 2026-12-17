@@ -1,0 +1,7 @@
+{
+  "revision": "4cdb03360c543c7a229b8e0fb14fea6552e01557",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Checked after Dispatch is disabled with a reason for a Task an automation rule started, with the new item triggers preview on. Other Task list behavior is unchanged.","inputs":["src-ui/src/views/project-page/ProjectTasksSection.tsx"]}
+  ]
+}

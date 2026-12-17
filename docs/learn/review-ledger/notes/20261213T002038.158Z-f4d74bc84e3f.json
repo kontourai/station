@@ -1,0 +1,9 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only the hold reader's type gained the paired-Station check; search behavior is unchanged here.","inputs":["src-server/routes/search.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only the hold reader's type gained the paired-Station check; search behavior is unchanged here.","inputs":["src-server/routes/search.ts"]}
+  ]
+}

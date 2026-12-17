@@ -2829,6 +2829,23 @@ dedicated trusted browser profile and treat an origin compromise as authority
 to act through that paired session even though scripts cannot extract its
 credential. Native clients should inject a keychain-backed credential adapter.
 
+A browser using code pairing at an added HTTPS address normally keeps its
+device bearer in the tab. The device’s Station routes preview offers an
+explicit **Remember this device** choice on that exact origin. It uses one
+origin-local IndexedDB record with AES-GCM ciphertext and a non-extractable
+Web Crypto key. The origin, Station identity, profile, credential authority
+generation, device ID and fixed 30-day expiry are authenticated with the
+ciphertext. Same-origin script can still use the key to recover the bearer.
+Use a trusted browser profile and a dedicated origin. The expiry limits
+automatic restoration. It does not shorten the underlying device grant or
+sign out open tabs.
+
+The browser asks Station to verify the device before saving and restoring.
+It refuses operator authority and drops a rejected saved sign-in on a 401.
+Clearing site data removes the local copy. Revoking the device on Station
+denies subsequent authenticated reads regardless of local storage. There is
+no change to allowed origins, cookie admission or the approval ceremony.
+
 The preferred browser path creates a short-lived access request directly from
 the Station origin. It requires an exact configured Origin, is limited to five
 attempts per direct peer per minute, returns only the one-time exchange proof to

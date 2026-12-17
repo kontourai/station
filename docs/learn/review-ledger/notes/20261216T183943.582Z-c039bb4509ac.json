@@ -1,0 +1,7 @@
+{
+  "revision": "c878434d7e3967bcd62e398e70c53f4d610b5ffd",
+
+  "notes": [
+    {"path":"docs/user/appearance.md","note":"Checked the Background section against the dock and Inbox styles. A photo still uses the theme surface under each row. Hover, focus and selection use the row’s own fill. Verified touch and flagged rows at 390px and 1440px in Chromium.","inputs":["docs/user/appearance.md","src-ui/src/__tests__/custom-appearance.browser.test.ts","src-ui/src/lib/custom-appearance/visual-css.ts"]}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "revision": "4cdb03360c543c7a229b8e0fb14fea6552e01557",
+
+  "notes": [
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked after the reset route was added: person-only mutation authority, the new item preview, 404 for an unknown or non-poll source, 409 for a stream that has not stopped. Other routes are unchanged.","inputs":["src-server/routes/operations/automations.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked after the reset route was added: person-only mutation authority, the new item preview, 404 for an unknown or non-poll source, 409 for a stream that has not stopped. Other routes are unchanged.","inputs":["src-server/routes/operations/automations.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked after the reset route was added: person-only mutation authority, the new item preview, 404 for an unknown or non-poll source, 409 for a stream that has not stopped. Other routes are unchanged.","inputs":["src-server/routes/operations/automations.ts"]}
+  ]
+}

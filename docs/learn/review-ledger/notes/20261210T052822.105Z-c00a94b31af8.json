@@ -1,0 +1,7 @@
+{
+  "revision": "9b6fddd5e2d86cb41e71f581810c2d026d5aeff0",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"The session record's More menu hides New Task from this for a chat of an automation-started Task while the new item preview is on, reading that chat's own Station. Pane relationship claims still hold.","inputs":["src-ui/src/components/session-detail/MutableSessionDetail.tsx"]}
+  ]
+}

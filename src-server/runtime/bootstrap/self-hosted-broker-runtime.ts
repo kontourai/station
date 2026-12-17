@@ -13,18 +13,21 @@ export interface BrokerConnectorLifecycle {
   /** Explicit opt-in native-v2 lane; absent means native offers are never polled. */
   pollNative?(signal: AbortSignal): Promise<unknown>;
   withdraw(signal: AbortSignal): Promise<void>;
+  pause?(signal: AbortSignal): Promise<void>;
 }
 export type SelfHostedBrokerStatusState =
   | 'starting'
   | 'registered'
   | 'reconnecting'
   | 'failed'
+  | 'paused'
   | 'withdrawn';
 export type SelfHostedBrokerStatusPhase =
   | 'registration'
   | 'heartbeat'
   | 'renewal'
   | 'offer_poll'
+  | 'pause'
   | 'withdrawal';
 export type SelfHostedBrokerStatusReason =
   | 'transient_request'
@@ -32,6 +35,7 @@ export type SelfHostedBrokerStatusReason =
   | 'revision_conflict'
   | 'lease_expired'
   | 'operation_failed'
+  | 'pause_failed'
   | 'withdrawal_failed'
   | 'shutdown_requested'
   | 'application_stopped';
@@ -333,32 +337,37 @@ export class SelfHostedBrokerRuntime {
     if (this.#abort.signal.aborted) throw this.#abortReason();
   }
   async #runPoll(knownExpiry: () => number | undefined) {
-    let poll = 0;
+    let emptyTicks = 0;
+    const empty = (result: unknown) =>
+      typeof result === 'object' &&
+      result !== null &&
+      'observed' in result &&
+      result.observed === 0;
     while (
       !this.#abort.signal.aborted &&
       !this.options.application.signal.aborted
     ) {
-      const now = Date.now();
-      if (now >= poll) {
-        // Browser offers first, then the opt-in native lane within the same
-        // bounded tick. Each lane drains through its own transient-recovery
-        // loop, and the connector serializes both on one admission slot, so
-        // neither starves the other.
-        await this.#pollLaneWithRecovery(
-          () => this.options.connector.poll(this.#abort.signal),
-          knownExpiry,
-        );
-        if (this.options.nativeOfferPolling)
-          await this.#pollLaneWithRecovery(
+      const browser = await this.#pollLaneWithRecovery(
+        () => this.options.connector.poll(this.#abort.signal),
+        knownExpiry,
+      );
+      const native = this.options.nativeOfferPolling
+        ? await this.#pollLaneWithRecovery(
             () => this.options.connector.pollNative!(this.#abort.signal),
             knownExpiry,
-          );
-        this.#reportRecovered('offer_poll');
-        poll = Date.now() + this.options.pollMs;
-      }
-      if (this.#abort.signal.aborted || this.options.application.signal.aborted)
-        break;
-      await this.#sleep(this.options.pollMs);
+          )
+        : undefined;
+      this.#reportRecovered('offer_poll');
+      // Only slow down after every enabled lane positively reported no work.
+      emptyTicks =
+        empty(browser) && (!this.options.nativeOfferPolling || empty(native))
+          ? emptyTicks + 1
+          : 0;
+      const delay =
+        emptyTicks >= 5
+          ? Math.max(this.options.pollMs, 3_000)
+          : this.options.pollMs;
+      await this.#sleep(delay);
     }
   }
   async #pollLaneWithRecovery(
@@ -368,8 +377,10 @@ export class SelfHostedBrokerRuntime {
     let attempts = 0;
     while (true) {
       try {
-        await this.#joinAbortable(lane(), 'broker_runtime_poll_unsettled');
-        break;
+        return await this.#joinAbortable(
+          lane(),
+          'broker_runtime_poll_unsettled',
+        );
       } catch (error) {
         if (this.#abort.signal.aborted) throw error;
         if (!(error instanceof BrokerOfferReadTransientError)) throw error;
@@ -522,9 +533,7 @@ export class SelfHostedBrokerRuntime {
     return error === this.#abort.signal.reason;
   }
   #retireAutomatically(): void {
-    // A background failure retires the registration immediately instead of
-    // waiting for an external shutdown. The shared memoized withdrawal keeps
-    // this to exactly one attempt; shutdown() joins the same promise.
+    // Loop completion and shutdown share a single retirement attempt.
     this.#autoWithdraw = this.#requestWithdraw().then(
       () => undefined,
       () => undefined,
@@ -533,10 +542,20 @@ export class SelfHostedBrokerRuntime {
   }
   #requestWithdraw(): Promise<void> {
     return (this.#withdraw ??= (async () => {
-      // One shared deadline both notifies the connector and bounds our wait,
-      // so an ignored signal cannot stall retirement forever.
+      // A loop can observe shutdown while the other is still settling.
+      // Decide only after both lanes have reported any failures.
+      const planned =
+        this.options.connector.pause !== undefined &&
+        this.#shutdownRequested &&
+        this.#loopsDone !== undefined;
+      if (planned) await this.#loopJoin();
+      const pause = planned && !this.#hasFailure;
+      const phase = pause ? 'pause' : 'withdrawal';
+      const failure = pause ? 'pause_failed' : 'withdrawal_failed';
       const bound = AbortSignal.timeout(this.#withdrawTimeoutMs);
-      const operation = this.options.connector.withdraw(bound);
+      const operation = pause
+        ? this.options.connector.pause!(bound)
+        : this.options.connector.withdraw(bound);
       try {
         await raceWithSignal(operation, bound);
       } catch (error) {
@@ -548,19 +567,28 @@ export class SelfHostedBrokerRuntime {
           this.#operationSettleMs,
         );
         if (!settled) {
-          this.#report('failed', 'withdrawal', 'withdrawal_failed');
-          throw new Error('broker_runtime_withdraw_unconfirmed', {
-            cause: error,
-          });
+          this.#report('failed', phase, failure);
+          throw new Error(
+            pause
+              ? 'broker_runtime_pause_unconfirmed'
+              : 'broker_runtime_withdraw_unconfirmed',
+            {
+              cause: error,
+            },
+          );
         }
         try {
           throw await this.#settledRejectionOr(operation, error);
         } catch (settledError) {
-          this.#report('failed', 'withdrawal', 'withdrawal_failed');
+          this.#report('failed', phase, failure);
           throw settledError;
         }
       }
-      this.#report('withdrawn', 'withdrawal', this.#withdrawReason());
+      this.#report(
+        pause ? 'paused' : 'withdrawn',
+        phase,
+        this.#withdrawReason(),
+      );
     })());
   }
   async #joinAbortable(

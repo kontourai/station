@@ -1,0 +1,25 @@
+{
+  "revision": "e49f11e97101d20f2c62ebcd4e134c78780e8cb9",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Traced the approval check through the exchange journal, origin refusal and code recovery on the welcome page. Documented the interruption actions and when waiting resumes.","inputs":["docs/reference/connect.md","packages/connect/src/core/pairingRequests.ts","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the warning, new-code entry and direct-request recovery against the device panel, consent, CLI and passkey guidance. Requests still need approval and a matching number. Recovery leaves existing grants in place.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the warning, new-code entry and direct-request recovery against the device panel, consent, CLI and passkey guidance. Requests still need approval and a matching number. Recovery leaves existing grants in place.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the warning, new-code entry and direct-request recovery against the device panel, consent, CLI and passkey guidance. Requests still need approval and a matching number. Recovery leaves existing grants in place.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the warning, new-code entry and direct-request recovery against the device panel, consent, CLI and passkey guidance. Requests still need approval and a matching number. Recovery leaves existing grants in place.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The browser remembers a specific refusal of cookie delivery for one approval wait. The wire format and authorization checks for cookie and bearer delivery are unchanged.","inputs":["packages/connect/src/core/pairingRequests.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The browser remembers a specific refusal of cookie delivery for one approval wait. The wire format and authorization checks for cookie and bearer delivery are unchanged.","inputs":["packages/connect/src/core/pairingRequests.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified approval checks wait for a visible online page without shortening the retry delay. The journal still holds uncertain responses and the same subscriber owns credential persistence.","inputs":["packages/connect/src/core/pendingPairingCompletion.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The panel tests cover pausing, bearer delivery and a new code after review. They retain coverage of device access, approval, agent relationships and sharing controls.","inputs":["packages/connect/src/__tests__/DevicePairingPanel.test.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the glossary distinction between an invitation code and approval digits. Pausing a check and using a new code leave these concepts unchanged.","inputs":["docs/reference/connect.md"]}
+  ]
+}
