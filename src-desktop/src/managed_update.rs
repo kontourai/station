@@ -972,28 +972,54 @@ mod tests {
             assert!(FollowUp::take(root.path(), version, next.created + elapsed).is_none());
             assert!(!root.path().join(FOLLOW_UP).exists());
         }
-        for (state, digest, apply) in [
-            ("held", "a", false),
-            ("retry", "a", false),
-            ("staged", "b", false),
-            ("staged", "a", true),
+        for (policy, state, digest, expired, reserve) in [
+            (Policy::Ask, "held", "a", false, false),
+            (Policy::Ask, "retry", "a", false, false),
+            (Policy::Ask, "staged", "b", false, false),
+            (Policy::Ask, "staged", "a", true, false),
+            (Policy::Ask, "staged", "a", false, true),
+            (Policy::Idle, "held", "a", false, false),
+            (Policy::Idle, "retry", "a", false, false),
+            (Policy::Idle, "staged", "b", false, true),
+            (Policy::Idle, "staged", "a", true, true),
+            (Policy::Idle, "staged", "a", false, true),
         ] {
             next.save(root.path()).unwrap();
-            let mut model = staged(Policy::Ask);
-            model.follow_up = FollowUp::take(root.path(), "new", next.created + 1);
+            let mut model = staged(policy);
+            let mut approval = FollowUp::take(root.path(), "new", next.created + 1).unwrap();
             assert!(FollowUp::take(root.path(), "new", next.created + 2).is_none());
+            if expired {
+                approval.created -= 900_000;
+            }
+            model.follow_up = Some(approval);
+            model.view.continuing = true;
             let mut pipe = Vec::new();
             model
                 .finish_check(report(state, digest), &mut pipe)
                 .unwrap();
-            assert_eq!(pipe == b"reserve 1\n", apply);
-            assert_eq!(model.view.policy, Policy::Ask);
+            let expected = if reserve { "reserve 1\n" } else { "" };
+            assert_eq!(
+                pipe,
+                expected.as_bytes(),
+                "{policy:?} {state} {digest} {expired}"
+            );
+            assert_eq!(model.view.policy, policy);
+            assert!(!model.view.continuing);
+            assert!(model.follow_up.is_none());
+            if state == "staged" && !reserve {
+                assert_eq!(model.view.state, "ready");
+            }
             model.cancel(&mut pipe).unwrap();
             pipe.clear();
             model
                 .finish_check(report("staged", "a"), &mut pipe)
                 .unwrap();
-            assert!(pipe.is_empty());
+            let expected = match (policy, reserve) {
+                (Policy::Idle, true) => "reserve 2\n",
+                (Policy::Idle, false) => "reserve 1\n",
+                _ => "",
+            };
+            assert_eq!(pipe, expected.as_bytes());
         }
     }
 
@@ -1009,32 +1035,6 @@ mod tests {
         });
         assert_eq!(result, Ok(Err("installation failed")));
         assert!(!root.path().join(FOLLOW_UP).exists());
-    }
-
-    #[test]
-    fn approval_expiring_during_staging_does_not_request_a_restart() {
-        let mut model = staged(Policy::Ask);
-        let mut next = model.follow_up(0, "new".into()).unwrap();
-        next.created -= 900_000;
-        model.follow_up = Some(next);
-        model.view.continuing = true;
-        let mut pipe = Vec::new();
-        model
-            .finish_check(
-                Report {
-                    state: "staged".into(),
-                    current: "1".into(),
-                    version: Some("2".into()),
-                    offer: Some("a".repeat(64)),
-                    reason: None,
-                },
-                &mut pipe,
-            )
-            .unwrap();
-        assert!(pipe.is_empty());
-        assert_eq!(model.view.state, "ready");
-        assert!(!model.view.continuing);
-        assert!(model.follow_up.is_none());
     }
 
     fn frame(id: u64, state: &str) -> Frame {

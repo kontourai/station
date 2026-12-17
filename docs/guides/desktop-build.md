@@ -226,12 +226,14 @@ can combine an available app update with a staged server or a server held
 for a newer app. **Update all** requires both native snapshots to match
 when you confirm. The desktop records the target app version and the
 verified server offer before invoking the app installer. The next launch
-consumes that request once. Verification and staging must finish within
-15 minutes of confirmation. A different offer, a failed install or check,
-a remaining hold or a previous failed trial grants no restart. A matching
-offer requests one idle restart, preserving **Ask me**. The app-only
-preview has no signed app feed yet, so it keeps the manual app-first
-instructions and never offers a bundled desktop package.
+consumes that request once. Under **Ask me**, Station requests one idle
+restart only if it verifies and stages that same compatible offer within
+15 minutes of confirmation. A changed offer or an expired request needs a
+new confirmation. **Restart when idle** still applies independently to
+compatible updates. Neither policy automatically retries a failed trial
+or applies a held release. The app-only preview has no signed app feed yet,
+so it keeps the manual app-first instructions and never offers a bundled
+desktop package.
 
 A server that advertises restart review also offers **Restart Station
 now** for a staged update. This replaces any pending idle request. New
