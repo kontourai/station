@@ -467,7 +467,7 @@ Common fields:
 | `operationalEventSubscriptions` | array | no | Versioned durable event observations handled by `serverModule`; Station derives identity, grants, and delivery ownership |
 | `chatChannels` | array | no | Inert channel adapter declarations. See [operational source declarations](#operational-source-declarations). |
 | `automationTriggers` | array | no | Inert Automation source declarations. See [operational source declarations](#operational-source-declarations). |
-| `standingAgentTemplates` | array | no | Inert Standing Agent starter metadata. See [operational source declarations](#operational-source-declarations). |
+| `standingAgentTemplates` | array | no | Inert Orbit agent starter metadata. See [operational source declarations](#operational-source-declarations). |
 | `integrations.required` | string[] | no | Integration IDs required by the plugin |
 | `tools.required` | string[] | no | MCP tool IDs that must be installed |
 | `dependencies` | array | no | Other plugins this plugin depends on |
@@ -2276,7 +2276,7 @@ Feature previews**. The Station operator can then read
 `automationTriggers` and `standingAgentTemplates`, with the owning `pluginId`
 on each entry. Use the pair of `pluginId` and local `id` as its identity.
 Discovery reads manifest data only. The operator still configures rules,
-triggers, execution targets, and Standing Agent enrollment through their
+triggers, execution targets, and Orbit enrollment through their
 kernel-owned surfaces.
 
 Custom transport delivery requires an embedding host that supplies

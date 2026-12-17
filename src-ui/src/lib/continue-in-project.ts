@@ -1,3 +1,7 @@
+import { clip, conversationTitle, oneLine } from './conversation-title';
+
+export { conversationTitle } from './conversation-title';
+
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import {
   type ProjectRecoveryScope,
@@ -38,29 +42,9 @@ export interface ConversationTaskDraft {
   description: string;
 }
 
-const NAME_MAX = 60;
 const EXCERPT_MAX = 600;
 /** Fits the New project form's description and a URL comfortably. */
 const BRIEF_MAX = 2_000;
-const UNTITLED = new Set(['', 'new chat', 'untitled']);
-
-function oneLine(text: string): string {
-  return text.replace(/\s+/g, ' ').trim();
-}
-
-function clip(text: string, max: number): string {
-  const line = oneLine(text);
-  return line.length <= max ? line : `${line.slice(0, max - 1).trimEnd()}…`;
-}
-
-/** A usable title: the chat's own, else its first request, else a fallback. */
-export function conversationTitle(conversation: ContinuedConversation): string {
-  const title = oneLine(conversation.title ?? '');
-  if (!UNTITLED.has(title.toLowerCase())) return clip(title, NAME_MAX);
-  const request = oneLine(conversation.firstRequest ?? '');
-  return request ? clip(request, NAME_MAX) : 'Continued chat';
-}
-
 /** The brief cites the chat by title and id so the source is never lost. */
 export function conversationBrief(
   conversation: ContinuedConversation,
