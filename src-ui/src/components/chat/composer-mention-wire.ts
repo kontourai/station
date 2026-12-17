@@ -1,4 +1,4 @@
-import { conversationReferenceUrl } from '@kontourai/station-contracts/surface-deep-link';
+import { conversationReferenceUrl } from '@kontourai/station-contracts/conversation-reference';
 import {
   parseComposerMentions,
   parseComposerSessionReferences,

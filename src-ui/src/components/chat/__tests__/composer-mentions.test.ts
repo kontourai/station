@@ -1,7 +1,7 @@
 import {
   conversationReferenceLinkTargets,
   parseConversationReferenceIds,
-} from '@kontourai/station-contracts/surface-deep-link';
+} from '@kontourai/station-contracts/conversation-reference';
 import { describe, expect, test } from 'vitest';
 import { expandComposerMentions } from '../composer-mention-wire';
 import {

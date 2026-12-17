@@ -27,7 +27,7 @@ import type { AddressInfo } from 'node:net';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { serve } from '@hono/node-server';
-import { conversationReferenceUrl } from '@kontourai/station-contracts/surface-deep-link';
+import { conversationReferenceUrl } from '@kontourai/station-contracts/conversation-reference';
 import { readConversation } from '@kontourai/station-sdk/client';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';

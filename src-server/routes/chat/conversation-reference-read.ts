@@ -6,7 +6,7 @@
  * A person who references another conversation in a message (the composer's
  * "Reference chat…" action, or dropping a chat on the composer) sends a
  * link, `[label](/?surface=chat&session=<id>)`, built by
- * `conversationReferenceUrl` in `@kontourai/station-contracts/surface-deep-link`
+ * `conversationReferenceUrl` in `@kontourai/station-contracts/conversation-reference`
  * (`src-ui/src/components/chat/composer-mention-wire.ts`). Messages sent
  * before chats moved off Activity carry `[label](/activity?session=<id>)`;
  * both forms are recognised. This route lets the agent that receives that
@@ -53,16 +53,16 @@ import {
   AUTOMATION_CHAT_HELD_CODE,
   AUTOMATION_CHAT_HELD_READ_MESSAGE,
 } from '@kontourai/station-contracts/automation';
+import {
+  conversationReferenceLinkTargets,
+  parseConversationReferenceIds,
+} from '@kontourai/station-contracts/conversation-reference';
 import type {
   ConversationReadMessage,
   ConversationReadPage,
   ConversationReadProvenance,
   OrchestrationConversationEventWindow,
 } from '@kontourai/station-contracts/orchestration';
-import {
-  conversationReferenceLinkTargets,
-  parseConversationReferenceIds,
-} from '@kontourai/station-contracts/surface-deep-link';
 import {
   isHostedSessionReadAuthority,
   type SessionReadAuthority,

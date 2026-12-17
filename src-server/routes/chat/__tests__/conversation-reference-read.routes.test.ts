@@ -5,7 +5,7 @@
  * a real engine process are covered by
  * `runtime-routes-station-control-conversation-read.test.ts`.
  */
-import { conversationReferenceUrl } from '@kontourai/station-contracts/surface-deep-link';
+import { conversationReferenceUrl } from '@kontourai/station-contracts/conversation-reference';
 import type { ConversationMessage } from '@kontourai/station-shared/conversation-message';
 import { Hono } from 'hono';
 import { describe, expect, test } from 'vitest';

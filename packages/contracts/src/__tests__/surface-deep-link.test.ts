@@ -1,11 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import {
-  activityDeepLink,
   conversationReferenceLinkTargets,
   conversationReferenceUrl,
   parseConversationReferenceIds,
-  surfaceDeepLink,
-} from '../surface-deep-link.js';
+} from '../conversation-reference.js';
+import { activityDeepLink, surfaceDeepLink } from '../surface-deep-link.js';
 
 describe('Activity surface deep links', () => {
   test('builds and encodes Activity session ids', () => {

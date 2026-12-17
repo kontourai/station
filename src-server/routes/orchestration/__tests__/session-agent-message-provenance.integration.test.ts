@@ -16,10 +16,10 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { engineId } from '@kontourai/station-contracts/agent-identity';
+import { conversationReferenceUrl } from '@kontourai/station-contracts/conversation-reference';
 import { STEERING_ENGINE_DURABILITY } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
-import { conversationReferenceUrl } from '@kontourai/station-contracts/surface-deep-link';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
 import { unframeAgentMessage } from '@kontourai/station-shared/agent-message-frame';
 import { Hono } from 'hono';
