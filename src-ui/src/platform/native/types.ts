@@ -383,6 +383,8 @@ export interface BundledServerStatus {
    */
   desktopLogPath?: string | null;
   ownership: BundledServerOwnership;
+  /** Only the desktop that verified and launched this installation owns its updates. */
+  managedHost?: true;
   canRunInBackground: boolean;
   /**
    * True when the host classified the last exit as fail-closed (retrying
