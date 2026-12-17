@@ -14,6 +14,7 @@ import {
   useTaskPullRequestFactsQuery,
 } from '@kontourai/station-sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useAutomationNewItemsEnabled } from '../../components/automationNewItems';
 import type { AgentSummary } from '../../types';
 import {
   type TaskStatusPresentation,
@@ -77,6 +78,8 @@ export function useTaskBoardModel({
   readPullRequests: boolean;
 }): TaskBoardModel {
   const sessionsQuery = useOrchestrationSessionsQuery();
+  // #5869: a Task an automation rule started is never started again here.
+  const automationNewItems = useAutomationNewItemsEnabled();
   const factsQuery = useTaskPullRequestFactsQuery(projectSlug, {
     enabled: tasksSettled && readPullRequests,
   });
@@ -134,10 +137,29 @@ export function useTaskBoardModel({
       } else if (factsFailed) {
         pullRequests = 'unavailable';
       }
-      byId.set(task.id, deriveTaskLane({ task, session, pullRequests }));
+      const derivation = deriveTaskLane({ task, session, pullRequests });
+      byId.set(
+        task.id,
+        automationNewItems &&
+          task.createdBy === 'automation-rule' &&
+          derivation.nextAction.kind === 'dispatch'
+          ? {
+              ...derivation,
+              nextAction: { kind: 'open-task', label: 'Open Task' },
+            }
+          : derivation,
+      );
     }
     return byId;
-  }, [tasks, sessionsById, sessionsKnown, sessionsFailed, facts, factsFailed]);
+  }, [
+    tasks,
+    sessionsById,
+    sessionsKnown,
+    sessionsFailed,
+    facts,
+    factsFailed,
+    automationNewItems,
+  ]);
 
   // Stable order: the previous partition's order, per lane, is the input to
   // the next, so live data moves a card only when it changes lanes.

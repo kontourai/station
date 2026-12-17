@@ -162,8 +162,9 @@ requires the new item preview at proposal and confirmation. Station takes
 the event from the validated `match.type` and names it on the card. The
 agent’s conditions stay under **Written by the agent**. When the chat or
 agent lists pending proposals saved by an older host, Station corrects the
-workflow wording for poll sources and new item rules. Reading a proposal
-leaves its stored rule, grants and confirmation state unchanged.
+workflow wording for poll sources and new item rules. It also restores the
+warning when people outside the repository can start the rule. Reading a
+proposal leaves its stored rule, grants and confirmation state unchanged.
 
 ## Limits
 

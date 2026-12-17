@@ -1379,10 +1379,11 @@ adopts the palette and the [sanitized](../../../src-ui/src/lib/custom-appearance
 CSS, suspends the CSS while a [decision surface](../../../src-ui/src/lib/custom-appearance/decision-surfaces.ts)
 is mounted and caches it for pre-paint; [previews](../../../src-ui/src/lib/custom-appearance/preview.ts)
 run under the [keep bar](../../../src-ui/src/lib/custom-appearance/keep-bar.ts).
-The Appearance studio preview adds typed visual settings through
-[visual-css.ts](../../../src-ui/src/lib/custom-appearance/visual-css.ts), bounded
-embedded raster backgrounds, person-owned saved themes and versioned portable
-JSON packs. The store shares one atomic owner lock while library revisions
+[Backgrounds](../../user/appearance.md#background) use bundled scenes or
+bounded embedded raster images through the protected
+[visual sheet](../../../src-ui/src/lib/custom-appearance/visual-css.ts).
+Appearance studio adds advanced style controls, person-owned saved themes
+and versioned portable JSON packs. The store shares one atomic owner lock while library revisions
 remain independent. The [studio editor](../../../src-ui/src/pages/AppearanceStudio.tsx)
 uses scoped SDK queries and protected previews. The
 [inline card](../../../src-ui/src/components/chat/AppearanceProposalCard.tsx)

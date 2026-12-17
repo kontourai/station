@@ -182,7 +182,7 @@ On a phone: As the previous screen.
 | Codex tool families | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Learning lifecycle review | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Paired Station chats | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
-| Workload budget settings | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
+| Workload budget settings | Developer tools | Owners edit budgets in Host options with Developer tools on. No separate preview switch. |
 | Plugin recovery inventory | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Repository sign-in details | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Device developer loop | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |

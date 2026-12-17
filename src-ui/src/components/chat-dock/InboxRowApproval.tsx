@@ -28,6 +28,7 @@ export default function InboxRowApproval({ threadId }: { threadId: string }) {
   const approval = approvals?.length === 1 ? approvals[0] : undefined;
   if (approval?.kind !== 'approval' || !approval.requestReference) return null;
   return (
+    // #5869: the row's decision carries the held chat's marker.
     <ExactRequestInline reference={approval.requestReference} conversationRow />
   );
 }

@@ -563,11 +563,11 @@ describe('an Automation proposal waits for the person (#4830)', () => {
     async (type, field, item) => {
       const description = {
         ...ruleProposal.description,
-        title: `Start a Task for a new matching GitHub ${item}`,
+        title: `Open a Task when a matching ${item} is opened`,
         watches: `New ${item}s in acme/widgets, from an existing source, when every condition the agent wrote below matches.`,
-        opens: `A Task in Project A (local-project-a) for a matching ${item}, at most 2 per hour.`,
+        opens: `A Task in Project A (local-project-a) for each matching ${item}, at most 2 per hour.`,
         startsAs: `Created observing: it records what it would have done for each matching ${item} but never starts a Task.`,
-        ifEnabled: `Live now: matching ${item}s open Tasks once its source is enabled and the required previews are on.`,
+        ifEnabled: `Live now: matching ${item}s open Tasks once its source is enabled and GitHub automation observations, GitHub automation Tasks and GitHub new issue and pull request triggers are on in Feature previews.`,
       };
       schedule = {
         ...schedule,
@@ -577,7 +577,7 @@ describe('an Automation proposal waits for the person (#4830)', () => {
             description,
             rule: {
               ...ruleProposal.rule,
-              match: { type, where: { [field]: ['OWNER', 'NONE'] } },
+              match: { type, where: { [field]: ['OWNER', 'MEMBER'] } },
             },
           },
         ],
@@ -594,7 +594,7 @@ describe('an Automation proposal waits for the person (#4830)', () => {
       expect(
         screen.getByRole('region', { name: 'Written by the agent' })
           .textContent,
-      ).toContain(`${field} = OWNER | NONE`);
+      ).toContain(`${field} = OWNER | MEMBER`);
       fireEvent.click(screen.getByRole('checkbox', { name: 'Turn it on now' }));
       expect(factText('Starts')).toBe(description.ifEnabled);
       expect(posts()).toEqual([]);
@@ -688,6 +688,42 @@ describe('an Automation proposal waits for the person (#4830)', () => {
     await screen.findByRole('region', { name: 'Written by the agent' });
     expect(screen.queryByTestId('automation-step-list')).toBeNull();
   });
+
+  test.each([
+    ['on', ['automation-steps']],
+    ['off', []],
+  ])(
+    'with the steps preview %s, a rule outside authors can start says who, as a warning (#5869)',
+    async (_label, flags) => {
+      const OUTSIDE =
+        'People outside the repository can start this: past contributors and first-time contributors. The Agent will read what they wrote, in a chat other chats’ Agents can’t read, and that can’t be forked or shared.';
+      previewFlags.on = new Set(flags);
+      try {
+        schedule = {
+          ...schedule,
+          automationProposals: [
+            {
+              ...ruleProposal,
+              untrustedContent: false,
+              untrustedContentNow: false,
+              description: {
+                ...ruleProposal.description,
+                authority: AUTHORITY_WITHOUT_STEPS,
+                authoritySteps: AUTHORITY_STEPS,
+                outsideAuthors: OUTSIDE,
+              },
+            },
+          ],
+        };
+        mount(<AgentScheduleNotes conversationId={CONVERSATION} />);
+        const note = await screen.findByRole('note');
+        expect(note.textContent).toBe(OUTSIDE);
+        expect(note.className).toBe('agent-schedule-card__untrusted');
+      } finally {
+        previewFlags.on = new Set(['automation-steps']);
+      }
+    },
+  );
 
   test('a chat marked after the agent proposed shows the since-then warning', async () => {
     schedule = { ...schedule, automationProposals: [ruleProposal] };

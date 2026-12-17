@@ -2,9 +2,9 @@
  * #4830: an agent proposes Automation sources and rules; a person confirms.
  *
  * - `propose_automation_source`: ask the person to add a GitHub source that
- *   polls the events its rules watch.
+ *   polls a repository for the events its rules watch.
  * - `propose_automation_rule`: ask the person to add a rule that opens a
- *   Task for an Agent when a matching event arrives.
+ *   Task for an Agent when a matching GitHub event arrives.
  * - `list_automation_proposals`: this chat's proposals and what became of
  *   them (a confirmed source's id is what a later rule names).
  *
@@ -38,17 +38,32 @@ const grantSchema = z.object({
     .describe('Only dispatch-task may be proposed.'),
 });
 
+/** A type's fields, its own prefix written once: `issue.{id, number}`. */
+const fields = (type: (typeof AUTOMATION_EVENT_TYPES)[number]) => {
+  const [, ...own] = AUTOMATION_EVENT_FIELDS[type];
+  const prefix = own[0]?.split('.')[0] ?? '';
+  return `${prefix}.{${own.map((field) => field.slice(prefix.length + 1)).join(', ')}}`;
+};
+
 const matcherSchema = z.object({
   type: z
     .enum(AUTOMATION_EVENT_TYPES)
     .describe(
-      'New issues and pull requests require a GitHub poll source and the GitHub new issue and pull request triggers preview. Only workflow runs support episodes.',
+      `One of: github.workflow_run.completed, fields repository, ${AUTOMATION_EVENT_FIELDS['github.workflow_run.completed'].slice(1).join(', ')}; github.issue.opened, fields repository, ${fields('github.issue.opened')}; github.pull_request.opened, fields repository, ${fields('github.pull_request.opened')}. The two opened types require a github-poll source and the new item triggers preview. Only workflow runs support episodes.`,
     ),
   where: z
     .record(z.string(), z.union([z.string(), z.array(z.string())]))
     .describe(
-      `Exact-match conditions, except repository ignores ASCII case. For example, {"workflow.path": ".github/workflows/ci.yml", "run.conclusion": ["failure", "timed_out"]}. Only same-repository runs can have run.head_branch. New issues require issue.author_association and new pull requests require pull_request.author_association. Fields by event: ${AUTOMATION_EVENT_TYPES.map((type) => `${type}: ${AUTOMATION_EVENT_FIELDS[type].join(', ')}`).join('; ')}.`,
+      'Exact-match conditions on the type\'s fields; repository ignores ASCII case. For example, {"workflow.path": ".github/workflows/ci.yml", "run.conclusion": ["failure", "timed_out"]}. Only same-repository runs can have run.head_branch. An opened type must name its author_association, e.g. ["OWNER","MEMBER","COLLABORATOR"]; other values admit outside authors.',
     ),
+});
+
+/** An episode closes on a later workflow run. */
+const closeOnSchema = z.object({
+  type: z.literal('github.workflow_run.completed'),
+  where: z
+    .record(z.string(), z.union([z.string(), z.array(z.string())]))
+    .describe('As match.where.'),
 });
 
 const rationale = z
@@ -63,7 +78,7 @@ export function registerAutomationProposalTools(
 ) {
   registry.tool(
     'propose_automation_source',
-    `Ask the person to add an Automation source that polls a GitHub repository for the events its rules watch (no stored credential). They see a card in this chat describing what it watches and which agents its rules may start; nothing is created until they confirm, and it starts disabled unless they turn it on. Grants may name only dispatch-task, for Project/Agent pairs this chat could start work for itself. Returns the proposal id; once confirmed, list_automation_proposals shows the created source id. At most ${AUTOMATION_PROPOSAL_LIMITS.maxOpenPerConversation} waiting at once.`,
+    `Ask the person to add an Automation source that polls a GitHub repository (no stored credential). They see a card in this chat describing what it watches and which agents its rules may start; nothing is created until they confirm, and it starts disabled unless they turn it on. Grants may name only dispatch-task, for Project/Agent pairs this chat could start work for itself. Returns the proposal id; once confirmed, list_automation_proposals shows the created source id. At most ${AUTOMATION_PROPOSAL_LIMITS.maxOpenPerConversation} waiting at once.`,
     {
       kind: z.literal('github-poll'),
       name: z.string().min(1).max(AUTOMATION_EXECUTION_LIMITS.maxNameLength),
@@ -89,7 +104,7 @@ export function registerAutomationProposalTools(
 
   registry.tool(
     'propose_automation_rule',
-    'Ask the person to add an Automation rule: when a GitHub workflow run completes or someone opens an issue or pull request matching the rule, open a Task for an Agent with your instructions. They see a card in this chat describing what it watches, what it opens, which agent it wakes and with what limits; nothing is created until they confirm, and it starts observing (recording, never acting) unless they set it live. Name an existing sourceId, or the sourceProposalId of a source this chat proposed (confirm order: source first). It always asks before tool calls and never has full access; the Project/Agent must be one this chat could start work for itself, and the source must grant it.',
+    'Ask the person to add an Automation rule: when a matching GitHub event arrives on a source, open a Task for an Agent with your instructions. They see a card in this chat describing what it watches, what it opens, which agent it wakes and with what limits; nothing is created until they confirm, and it starts observing (recording, never acting) unless they set it live. Name an existing sourceId, or the sourceProposalId of a source this chat proposed (confirm order: source first). It always asks before tool calls and never has full access; the Project/Agent must be one this chat could start work for itself, and the source must grant it.',
     {
       name: z.string().min(1).max(AUTOMATION_EXECUTION_LIMITS.maxNameLength),
       sourceId: z.string().min(1).optional(),
@@ -98,9 +113,7 @@ export function registerAutomationProposalTools(
       episode: z
         .object({
           keyFields: z.array(z.string()),
-          closeOn: matcherSchema
-            .extend({ type: z.literal('github.workflow_run.completed') })
-            .optional(),
+          closeOn: closeOnSchema.optional(),
           maxAttempts: z
             .number()
             .int()
@@ -109,7 +122,7 @@ export function registerAutomationProposalTools(
         })
         .optional()
         .describe(
-          'Group recurring failures: one Task per episode until closeOn matches.',
+          'Workflow runs only. Group recurring failures: one Task per episode until closeOn matches.',
         ),
       action: z.object({
         kind: z.literal('dispatch-task'),

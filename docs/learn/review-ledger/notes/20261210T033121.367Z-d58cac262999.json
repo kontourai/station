@@ -1,0 +1,25 @@
+{
+  "revision": "4cdb03360c543c7a229b8e0fb14fea6552e01557",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Checked after the SDK barrel gained one export, useResetAutomationPollStream. No existing export, provider or contract this page describes changed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Checked after the SDK barrel gained one export, useResetAutomationPollStream. No existing export, provider or contract this page describes changed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"Checked after the SDK barrel gained one export, useResetAutomationPollStream. No existing export, provider or contract this page describes changed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked after the SDK barrel gained one export, useResetAutomationPollStream. No existing export, provider or contract this page describes changed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked after the SDK barrel gained one export, useResetAutomationPollStream. No existing export, provider or contract this page describes changed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked after the SDK barrel gained one export, useResetAutomationPollStream. No existing export, provider or contract this page describes changed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked after the SDK barrel gained one export, useResetAutomationPollStream. No existing export, provider or contract this page describes changed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked after the SDK barrel gained one export, useResetAutomationPollStream. No existing export, provider or contract this page describes changed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Checked after the SDK barrel gained one export, useResetAutomationPollStream. No existing export, provider or contract this page describes changed.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked after the SDK barrel gained one export, useResetAutomationPollStream. No existing export, provider or contract this page describes changed.","inputs":["packages/sdk/src/index.ts"]}
+  ]
+}

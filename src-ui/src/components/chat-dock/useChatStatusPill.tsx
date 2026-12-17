@@ -3,6 +3,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -229,19 +230,40 @@ export function useChatStatusPill({
     activeSession.currentSessionId ?? activeSession.id,
   );
   latestThreadId.current = activeSession.currentSessionId ?? activeSession.id;
-  const onRevealApproval = useCallback(() => {
+  const revealing = useRef<AbortController>(undefined);
+  const threadId = latestThreadId.current;
+  useLayoutEffect(() => {
+    void activeSession.id;
+    void threadId;
+    return () => {
+      revealing.current?.abort();
+      revealing.current = undefined;
+    };
+  }, [activeSession.id, threadId]);
+  const onRevealApproval = useCallback(async () => {
     const requests = latestRequests.current;
-    if (requests.length === 0) return;
+    if (requests.length === 0 || revealing.current) return;
     const requestId = requests[next.current % requests.length]!;
     next.current += 1;
     const reference = latestWindowRequests.current?.find(
       (request) => request.requestId === requestId,
     );
-    void revealApprovalCard(
-      reference ?? { requestId, threadId: latestThreadId.current },
-    ).then((shown) => {
-      if (!shown) window.dispatchEvent(new Event(OPEN_APPROVAL_QUEUE_EVENT));
-    });
+    const controller = new AbortController();
+    revealing.current = controller;
+    let shown: boolean | undefined;
+    try {
+      shown = await revealApprovalCard(
+        reference ?? { requestId, threadId: latestThreadId.current },
+        document,
+        controller.signal,
+      );
+    } catch {
+      shown = false;
+    } finally {
+      if (revealing.current === controller) revealing.current = undefined;
+    }
+    if (shown === false && !controller.signal.aborted)
+      window.dispatchEvent(new Event(OPEN_APPROVAL_QUEUE_EVENT));
   }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new request set restarts the cycle.
   useEffect(() => {

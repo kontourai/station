@@ -20,11 +20,13 @@ import {
   type StationPerson,
 } from '@kontourai/station-contracts/station-groups';
 import {
+  StationHttpError,
   useFeaturePreviewsQuery,
   useStationPeopleQuery,
 } from '@kontourai/station-sdk';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '../../components/Button';
+import { LockGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageCreateAction } from '../../components/PageCreateAction';
@@ -665,12 +667,28 @@ export function StationDevices() {
   let body: React.ReactNode;
   if (query.isPending)
     body = <SkeletonList count={3} label="Loading devices" />;
+  else if (
+    query.error instanceof StationHttpError &&
+    query.error.status === 403
+  )
+    body = (
+      <Empty
+        variant="compact"
+        icon={<LockGlyph />}
+        label="Device list restricted"
+        description="To review other devices, open Devices with access on the computer running Station."
+      />
+    );
   else if (query.isError || !devices)
     body = (
       <ErrorState
         variant="compact"
         title="Devices could not be loaded"
-        description="Listing devices needs Manage device access. Ask the Station operator to review this device."
+        description={
+          query.error instanceof StationHttpError && query.error.status === 401
+            ? 'Sign in again to view devices.'
+            : 'Check your connection to the Station and try again.'
+        }
         action={
           <Button size="sm" onClick={() => void query.refetch()}>
             Retry
@@ -770,7 +788,7 @@ export function StationDevices() {
         <ConversationMcpPreview local={hasLocalStationForProfile(platform)} />
       ) : null}
       {body}
-      {devices && devices.length > 0 ? (
+      {!query.isError && devices && devices.length > 0 ? (
         <p className="station-devices__footnote">
           If prompted, confirm the access change with your passkey.
         </p>
