@@ -9,7 +9,10 @@ import {
   markdownFolderIdentity,
 } from '../src-server/knowledge-store/adapters/markdown-folder.js';
 import { KnowledgeStoreProvider } from '../src-server/knowledge-store/knowledge-store-provider.js';
-import { localRecall } from '../src-server/services/knowledge/local-recall.js';
+import {
+  localRecall,
+  rankLocalRecords,
+} from '../src-server/services/knowledge/local-recall.js';
 import baseline from './fixtures/knowledge-retrieval.json' with {
   type: 'json',
 };
@@ -109,6 +112,7 @@ export function scoreRetrieval(run: SearchRun, corpus: Corpus = baseline) {
 export async function benchmarkStation(
   directory: string,
   corpus: Corpus = baseline,
+  preloaded = false,
 ) {
   const home = join(directory, 'home');
   const folder = join(directory, 'notes');
@@ -141,23 +145,35 @@ export async function benchmarkStation(
     )
   )
     throw new Error('Incomplete document corpus');
+  const batches = [
+    { rootId: root.id, adapter, records: [...records.values()] },
+  ];
   for (const [, query] of corpus.cases) {
     if (!query) throw new Error('Missing query');
+    // Both modes include ranking and any first-query index construction.
+    // Only the default mode pays for verifying and rereading the live folder.
     const start = performance.now();
-    const { data, index } = await localRecall(
-      provider,
-      [root],
-      query,
-      5,
-      AbortSignal.timeout(10000),
-    );
+    let data: ReturnType<typeof rankLocalRecords>;
+    if (preloaded) {
+      data = rankLocalRecords(batches, query, 5);
+    } else {
+      const result = await localRecall(
+        provider,
+        [root],
+        query,
+        5,
+        AbortSignal.timeout(10000),
+      );
+      const { index } = result;
+      if (
+        index.skippedRoots.length ||
+        index.incompleteRoots?.length ||
+        index.scanLimitReached
+      )
+        throw new Error('Incomplete source read');
+      data = result.data;
+    }
     const ms = performance.now() - start;
-    if (
-      index.skippedRoots.length ||
-      index.incompleteRoots?.length ||
-      index.scanLimitReached
-    )
-      throw new Error('Incomplete source read');
     for (const hit of data) {
       const record = records.get(hit.recordId);
       if (
@@ -167,9 +183,17 @@ export async function benchmarkStation(
       )
         throw new Error('Broken Station citation');
     }
-    rows.push({ query, ms, hits: data });
+    rows.push({
+      query,
+      ms,
+      hits: data.map(({ title, excerpt }) => ({ title, excerpt })),
+    });
   }
-  return { engine: 'Station local', corpusSha256: corpusDigest(corpus), rows };
+  return {
+    engine: preloaded ? 'Station preloaded' : 'Station local',
+    corpusSha256: corpusDigest(corpus),
+    rows,
+  };
 }
 
 export async function withBenchmarkDirectory<T>(

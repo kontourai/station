@@ -369,7 +369,7 @@ async function readBoundedEntries(
     const before = await lstat(path, { bigint: true });
     if (before.isSymbolicLink() || !before.isDirectory()) return null;
     await hooks.beforeOpenDirectory?.(path);
-    dir = await opendir(path);
+    dir = await opendir(path, { bufferSize: Math.min(256, budget + 1) });
     const [after, real] = await Promise.all([
       lstat(path, { bigint: true }),
       realpath(path),
@@ -800,6 +800,22 @@ export async function collectKnowledgeFiles(
     if (read)
       inForce = [...layers, { directory: currentPath, rules: read.rules }];
 
+    // Resolve a bounded run of sibling files together, then commit identities
+    // in walk order. Failed lookups leave room for later candidates. Never
+    // start checks beyond the remaining file budget or across a directory.
+    const pending: string[] = [];
+    async function flushFiles() {
+      const batch = await Promise.all(pending.map(scanFileIdentity));
+      signal?.throwIfAborted();
+      for (const [index, identity] of batch.entries()) {
+        if (identity) {
+          files.push(pending[index]);
+          identities.set(pending[index], identity);
+        } else incomplete = true;
+      }
+      pending.length = 0;
+    }
+
     for (const entry of listing.entries) {
       signal?.throwIfAborted();
       if (files.length >= maxFiles) {
@@ -817,6 +833,7 @@ export async function collectKnowledgeFiles(
           ignored += 1;
           continue;
         }
+        if (pending.length) await flushFiles();
         await walk(fullPath, depth + 1, inForce);
         // Out of entries to read: nothing further down can be looked at.
         if (limited && examined >= maxEntries) return;
@@ -827,16 +844,13 @@ export async function collectKnowledgeFiles(
         ) {
           ignored += 1;
         } else if (accept(fullPath)) {
-          const identity = await scanFileIdentity(fullPath);
-          if (!identity) {
-            incomplete = true;
-            continue;
-          }
-          files.push(fullPath);
-          identities.set(fullPath, identity);
+          pending.push(fullPath);
+          if (pending.length >= Math.min(16, maxFiles - files.length))
+            await flushFiles();
         }
       }
     }
+    if (pending.length) await flushFiles();
   };
 
   await walk(dirPath, 0, []);

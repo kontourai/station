@@ -1,4 +1,5 @@
 import type { KitRecord } from '@kontourai/station-contracts/knowledge-store';
+import { hasPrice, questionEvidence } from './recall-precision.js';
 
 const questionWords = new Set(
   (
@@ -14,16 +15,23 @@ const eastAsian =
 
 // Expand only English words. Preserve names with digits, identifiers and
 // other scripts as typed. A token contributes once per passage for coverage.
-function termKey(word: string) {
+export function termKey(word: string) {
   if (!/^[a-z]{4,}$/.test(word)) return word;
   if (/^[a-z]{2,}ies$/.test(word)) return `${word.slice(0, -3)}y`;
   const singular = /(ss|us|is|as)$/.test(word) ? word : word.replace(/s$/, '');
-  return singular.replace(/^([a-z]{4,}?)(?:ing|ed|e)$/, '$1');
+  // Match related verbs and nouns (e.g. deploy/deployment and
+  // escalate/escalation), but avoid stripping short roots like "ring".
+  return singular.replace(
+    /^([a-z]{4,}?)(?:ing|ed|e|ion|ive|ation|ate|ative|al|ly|ity|ic|ment|able|ness)$/,
+    '$1',
+  );
 }
 
 function variant(term: string) {
   if (!/^[a-z]{3,}$/.test(term)) return term;
-  const suffix = term.length === 3 ? 's?' : '(?:s|e|es|ed|ing|ings)?';
+  // A prefix finds candidates. Only the whole word's termKey decides a
+  // match, so "deploy" cannot pull in "deployableXYZ" or "deploy42".
+  const suffix = term.length === 3 ? 's?' : '[a-z]*';
   return term.endsWith('y')
     ? `(?:${term}${suffix}|${term.slice(0, -1)}ies)`
     : term + suffix;
@@ -94,7 +102,34 @@ export function recallQuery(text: string) {
   if (words.length)
     patterns.push(`(?<!${boundary})(?:${words.join('|')})(?!${boundary})`);
   if (pairs.length) patterns.push(`(?=(${pairs.join('|')}))`);
+  const evidence = questionEvidence(phrase);
   const question = /[?\uff1f]$/.test(phrase);
+  // A descriptive ratio can be written out in words in the source. A
+  // trailing period alone must never relax an ordinary numeric lookup.
+  const ratio =
+    phrase.endsWith('.') &&
+    terms.length > 4 &&
+    /\d(?:%|\/\d|,\d{3}\b)/.test(phrase);
+  const shortLookup = terms.length <= 6 && !ratio;
+  const names =
+    question && /^(?:what|who|which|where|when|why|how)\b/.test(phrase)
+      ? [...text.trim().matchAll(/\b[A-Z][a-zA-Z]{2,}\b/g)]
+          .filter(
+            (word) =>
+              word.index > 0 && terms.includes(termKey(word[0].toLowerCase())),
+          )
+          .map((word) => word[0].replace(/(?<![siau])s$/, 's?'))
+      : [];
+  const subjectPattern =
+    names.length &&
+    names.length < terms.length &&
+    !tickets.length &&
+    !references.length
+      ? new RegExp(
+          `(?<![\\p{L}\\p{M}\\p{N}])(?:${names.join('|')})(?![\\p{L}\\p{M}\\p{N}])`,
+          'iu',
+        )
+      : undefined;
   const attribute =
     /^what(?:'s| is) (?:the )?(?:[a-z-]+ ){0,4}([a-z]+) (?:of|for|at)\b/.exec(
       phrase,
@@ -102,6 +137,8 @@ export function recallQuery(text: string) {
 
   return {
     phrase,
+    mixedScript: eastAsian.test(phrase),
+    subjectPattern,
     terms,
     tickets,
     references,
@@ -112,55 +149,64 @@ export function recallQuery(text: string) {
     numbers: terms.filter(
       (word) =>
         /^\d+$/.test(word) &&
-        (terms.length <= 6 || phrase.includes(`#${word}`) || question),
+        (shortLookup || phrase.includes(`#${word}`) || question),
     ),
     order,
     question,
     comparesPrices:
       question &&
       /\b(?:cheaper|cheapest|expensive|prices?|quotes?)\b/.test(phrase),
-    asksForPrice:
-      /^(?:how much .*\b(?:cost|price|fee|rent)\b|\u00bf?cu\u00e1nto cuesta\b|que co\u00fbte\b)/.test(
-        phrase,
-      ),
+    evidence,
+    asksForPrice: evidence === hasPrice,
     asksForMeasure: /\bhow (?:much longer|long|far|often)\b/.test(phrase),
   };
 }
 
 type RecallQuery = ReturnType<typeof recallQuery>;
 
+type Occurrence = { key: string; index: number };
+type IndexedBody = {
+  literal: number;
+  occurrences: Occurrence[];
+  heading: Occurrence[];
+};
+
+function* occurrences(text: string, query: RecallQuery) {
+  if (!query.pattern) return;
+  for (const match of text.matchAll(query.pattern)) {
+    const key = termKey((match[0] || match[1]).toLowerCase());
+    if (query.terms.includes(key)) yield { key, index: match.index };
+  }
+}
+
 // Track distinct nearby terms for the citation, but count occurrences
 // throughout the record for relevance. Pair matches overlap by one character.
-function passage(text: string, query: RecallQuery) {
+function passage(text: string, query: RecallQuery, indexed?: Occurrence[]) {
   const counts = new Map<string, number>();
   const recent = new Map<string, number>();
   let anchor = 0;
   let ticketAnchor: number | undefined;
   let coverage = 0;
   let width = Infinity;
-  if (query.pattern) {
-    for (const match of text.matchAll(query.pattern)) {
-      const key = termKey((match[0] || match[1]).toLowerCase());
-      if (!query.terms.includes(key)) continue;
-      if (key.includes('-')) ticketAnchor ??= match.index;
-      counts.set(key, Math.min(8, (counts.get(key) ?? 0) + 1));
-      recent.set(key, match.index);
-      for (const [term, start] of recent)
-        if (start < match.index - 360) recent.delete(term);
-      if (
-        coverage === query.terms.length &&
-        counts.get(key) === 8 &&
-        [...counts.values()].every((n) => n >= 8)
-      )
-        break;
-      if (recent.size < coverage) continue;
-      const start = Math.min(...recent.values());
-      const span = match.index - start;
-      if (recent.size > coverage || span < width) {
-        anchor = start;
-        width = span;
-        coverage = recent.size;
-      }
+  for (const { key, index } of indexed ?? occurrences(text, query)) {
+    if (key.includes('-')) ticketAnchor ??= index;
+    counts.set(key, Math.min(8, (counts.get(key) ?? 0) + 1));
+    recent.set(key, index);
+    for (const [term, start] of recent)
+      if (start < index - 360) recent.delete(term);
+    if (
+      coverage === query.terms.length &&
+      counts.get(key) === 8 &&
+      [...counts.values()].every((n) => n >= 8)
+    )
+      break;
+    if (recent.size < coverage) continue;
+    const start = Math.min(...recent.values());
+    const span = index - start;
+    if (recent.size > coverage || span < width) {
+      anchor = start;
+      width = span;
+      coverage = recent.size;
     }
   }
   return { counts, anchor, ticketAnchor, coverage, width };
@@ -188,26 +234,58 @@ function hasSplitTerm(text: string, terms: string[], seen: Set<string>) {
 const measure =
   /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:seconds?|minutes?|hours?|days?|weeks?|months?|years?|miles?|kilometers?|meters?|km|mi|feet|yards?)\b/i;
 
-const price =
-  /\p{Sc}\s*\d|\d\s*(?:\p{Sc}|dollars?|euros?|cents?)|\b(?:free|complimentary|costs?|prices?)\b/iu;
-const currencyCode = /\b[A-Z]{3}\s*\d|\d\s*[A-Z]{3}\b/;
-
-function match(record: KitRecord, query: RecallQuery) {
-  const { phrase } = query;
-  const names = [record.id, ...(record.aliases ?? [])];
-  const exact = names.some((name) => name.toLowerCase() === phrase);
+export function recallHeading(record: KitRecord, includeId = false) {
   const title = record.title.toLowerCase();
-  const metadata = [
+  if (!includeId && !record.aliases?.length && !record.tags?.length)
+    return title;
+  return [
     title,
-    ...(query.tickets.length || query.references.length
-      ? names
-      : (record.aliases ?? [])),
+    ...(includeId ? [record.id] : []),
+    ...(record.aliases ?? []),
     ...(record.tags ?? []),
   ].join(' ');
-  const heading = passage(metadata, query);
-  const body = passage(record.body, query);
+}
+
+function match(record: KitRecord, query: RecallQuery, indexed?: IndexedBody) {
+  const { phrase } = query;
+  const exact =
+    record.id.toLowerCase() === phrase ||
+    record.aliases?.some((name) => name.toLowerCase() === phrase);
+  const title = record.title.toLowerCase();
+  const metadata = indexed
+    ? ''
+    : recallHeading(
+        record,
+        !!(query.tickets.length || query.references.length),
+      );
+  const lower = indexed ? '' : record.body.toLowerCase();
+  if (
+    !exact &&
+    query.tickets.some(
+      (ticket) =>
+        !lower.includes(ticket) && !metadata.toLowerCase().includes(ticket),
+    )
+  )
+    return;
+  const literal = indexed?.literal ?? lower.indexOf(phrase);
+  // With postings most records don't need passage scoring. A literal phrase
+  // can still match a substring, and headings are outside the body index.
+  const needsTerms =
+    !exact &&
+    literal < 0 &&
+    !title.includes(phrase) &&
+    !query.references.length;
+
+  if (
+    needsTerms &&
+    indexed &&
+    !indexed.heading.length &&
+    !indexed.occurrences.length
+  )
+    return;
+  const heading = passage(metadata, query, indexed?.heading);
+  const body = passage(record.body, query, indexed?.occurrences);
   const seen = new Set([...heading.counts.keys(), ...body.counts.keys()]);
-  const literal = record.body.toLowerCase().indexOf(phrase);
   const measured =
     query.asksForMeasure &&
     body.coverage > 0 &&
@@ -220,14 +298,7 @@ function match(record: KitRecord, query: RecallQuery) {
       query.numbers.some((word) => !seen.has(word)))
   )
     return;
-  if (
-    !exact &&
-    literal < 0 &&
-    !title.includes(phrase) &&
-    !seen.size &&
-    !query.references.length
-  )
-    return;
+  if (needsTerms && !seen.size) return;
   const score = exact
     ? 5
     : title === phrase
@@ -244,10 +315,9 @@ function match(record: KitRecord, query: RecallQuery) {
     (literal >= 0 ? literal : body.anchor);
   const start = Math.max(0, Math.min(record.body.length - 500, anchor - 70));
   const excerpt = record.body.slice(start, start + 500);
-  if (!exact && !matchesRecallTickets(query, record, excerpt)) return;
+  if (!exact && !matchesRecallEvidence(query, record, excerpt)) return;
   const priced =
-    (query.asksForPrice || query.comparesPrices) &&
-    (price.test(excerpt) || currencyCode.test(excerpt));
+    (query.asksForPrice || query.comparesPrices) && hasPrice(excerpt);
   if (
     !score &&
     query.asksForPrice &&
@@ -287,21 +357,29 @@ function match(record: KitRecord, query: RecallQuery) {
   };
 }
 
-/** A vector neighbor cannot answer for another ticket. Require the
- * reference in the current heading or the actual excerpt being returned. */
-export function matchesRecallTickets(
+/** Apply the same subject, value and reference constraints to direct hits
+ * and vector neighbors. A ticket number cannot supply a missing value. */
+export function matchesRecallEvidence(
   query: RecallQuery,
   record: KitRecord,
   excerpt: string,
 ) {
+  if (
+    query.subjectPattern &&
+    !query.subjectPattern.test(excerpt) &&
+    !query.subjectPattern.test(recallHeading(record, true))
+  )
+    return false;
+  if (query.evidence) {
+    let value = excerpt;
+    for (const ticket of query.tickets)
+      value = value.replaceAll(new RegExp(ticket, 'gi'), ' ');
+    for (const pattern of query.references)
+      value = value.replaceAll(new RegExp(pattern, 'giu'), ' ');
+    if (!query.evidence(value)) return false;
+  }
   if (!query.tickets.length && !query.references.length) return true;
-  const metadata = [
-    record.id,
-    record.title,
-    ...(record.aliases ?? []),
-    ...(record.tags ?? []),
-  ];
-  const text = [...metadata, excerpt].join(' ');
+  const text = `${recallHeading(record, true)} ${excerpt}`;
   if (query.references.some((pattern) => !pattern.test(text))) return false;
   if (!query.tickets.length) return true;
   const seen = passage(text, query).counts;
@@ -320,13 +398,14 @@ export function matchRootRecords(
   rootId: string,
   records: KitRecord[],
   query: RecallQuery,
+  indexed?: (index: number) => IndexedBody | undefined,
 ) {
   const matches = [];
   // A link may break a tie between current matches within this root. Never
   // follow it to another registration or read an extra record to resolve it.
   const cited = new Set<string>();
-  for (const record of records) {
-    const result = match(record, query);
+  for (const [index, record] of records.entries()) {
+    const result = match(record, query, indexed?.(index));
     if (!result) continue;
     for (const link of record.links ?? [])
       if (link.target_id !== record.id) cited.add(link.target_id);
@@ -355,6 +434,14 @@ export function rankMatches(
   const df = new Map<string, number>();
   for (const { seen } of matches)
     for (const term of seen) df.set(term, (df.get(term) ?? 0) + 1);
+  // Apply rarity to both the document match and the query, with a softer
+  // square-root factor on the query side. Common words can otherwise bury
+  // a single distinctive subject in a longer description.
+  const weights = new Map<string, number>();
+  for (const [term, frequency] of df) {
+    const idf = Math.log((count + 1) / (frequency + 0.5));
+    weights.set(term, idf * Math.sqrt(idf));
+  }
   // Treat one-line notes alike. A few extra words should not cancel the
   // advantage of matching a distinctive term in a short note.
   const lineLength = 80;
@@ -362,11 +449,15 @@ export function rankMatches(
   return matches.filter(
     ({ seen, heading, body, measured, priced, hit, length, weak }) => {
       if (hit.score) return true;
+
       if (weak) {
         const [term] = seen;
         // Short lookups need more than one generic word. A rare term can
         // stand alone in a longer description or natural-language question.
         if (
+          (query.evidence &&
+            query.terms.length >= 4 &&
+            !query.subjectPattern) ||
           query.asksForMeasure ||
           eastAsian.test(term) ||
           (df.get(term) ?? 0) > Math.max(1, count / 10) ||
@@ -399,10 +490,10 @@ export function rankMatches(
         1.2 * (0.25 + (0.75 * Math.max(lineLength, length)) / average);
       let score = 0;
       for (const term of seen) {
-        const idf = Math.log((count + 1) / ((df.get(term) ?? 0) + 0.5));
+        const weight = weights.get(term) ?? 0;
         const freq =
           (body.counts.get(term) ?? 0) + (heading.counts.get(term) ?? 0);
-        score += (idf * freq) / (freq + norm);
+        score += (weight * freq) / (freq + norm);
       }
       if (measured || priced) score += 2;
       if (body.coverage > 1) score *= 1 + 0.3 / (1 + body.width / 24);
