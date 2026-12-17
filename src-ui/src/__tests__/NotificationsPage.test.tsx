@@ -1749,45 +1749,48 @@ describe('NotificationsPage attention count scope', () => {
     test.each([
       ['wide', false],
       ['phone', true],
-    ])('the %s inbox detail snoozes the selected attention version only while Attention snooze is on', (_, phone) => {
-      vi.stubGlobal('matchMedia', (query: string) => ({
-        matches: phone,
-        media: query,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-      }));
-      try {
-        snoozeAttention.mockReset();
-        const view = renderPage();
-        const detail = () =>
-          screen.getByRole('region', { name: 'Notification details' });
-        fireEvent.click(screen.getByRole('button', { name: 'Tests failed' }));
-        expect(within(detail()).getByText('Tests failed')).toBeTruthy();
-        const menu = within(detail()).queryByRole('button', {
-          name: 'More actions',
-        });
-        if (menu) {
-          fireEvent.click(menu);
-          expect(
-            screen.queryByRole('menuitem', { name: /^In 1 hour/ }),
-          ).toBeNull();
-          fireEvent.click(menu);
-        }
+    ])(
+      'the %s inbox detail snoozes the selected attention version only while Attention snooze is on',
+      (_, phone) => {
+        vi.stubGlobal('matchMedia', (query: string) => ({
+          matches: phone,
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }));
+        try {
+          snoozeAttention.mockReset();
+          const view = renderPage();
+          const detail = () =>
+            screen.getByRole('region', { name: 'Notification details' });
+          fireEvent.click(screen.getByRole('button', { name: 'Tests failed' }));
+          expect(within(detail()).getByText('Tests failed')).toBeTruthy();
+          const menu = within(detail()).queryByRole('button', {
+            name: 'More actions',
+          });
+          if (menu) {
+            fireEvent.click(menu);
+            expect(
+              screen.queryByRole('menuitem', { name: /^In 1 hour/ }),
+            ).toBeNull();
+            fireEvent.click(menu);
+          }
 
-        snoozePreviews = [
-          { id: 'notification-inbox', enabled: true },
-          { id: 'attention-snooze', enabled: true },
-        ];
-        view.refresh();
-        chooseRowAction('In 1 hour', { within: detail() });
-        expect(snoozeAttention).toHaveBeenCalledTimes(1);
-        const [input] = snoozeAttention.mock.calls[0]!;
-        expect(input.itemId).toBe('session-failed:two');
-        expect(Date.parse(input.until)).toBeGreaterThan(Date.now());
-      } finally {
-        vi.unstubAllGlobals();
-      }
-    });
+          snoozePreviews = [
+            { id: 'notification-inbox', enabled: true },
+            { id: 'attention-snooze', enabled: true },
+          ];
+          view.refresh();
+          chooseRowAction('In 1 hour', { within: detail() });
+          expect(snoozeAttention).toHaveBeenCalledTimes(1);
+          const [input] = snoozeAttention.mock.calls[0]!;
+          expect(input.itemId).toBe('session-failed:two');
+          expect(Date.parse(input.until)).toBeGreaterThan(Date.now());
+        } finally {
+          vi.unstubAllGlobals();
+        }
+      },
+    );
 
     test('resolves a pairing link once and keeps a later choice when the target disappears', () => {
       window.history.replaceState({}, '', '/notifications?pairing=target');
