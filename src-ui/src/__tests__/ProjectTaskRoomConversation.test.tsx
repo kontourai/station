@@ -41,6 +41,8 @@ const mocks = vi.hoisted(() => ({
   }[],
   markRead: vi.fn(),
   throughSeq: undefined as number | undefined,
+  startedAt: undefined as number | undefined,
+  markdownRenders: 0,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
   useAgentsQuery: mocks.catalog,
@@ -72,7 +74,10 @@ vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
     new Set(mocks.collaboration ? ['task-collaboration'] : []),
 }));
 vi.mock('../components/chat/LazyMarkdown', () => ({
-  LazyMarkdown: ({ children }: { children: string }) => <div>{children}</div>,
+  LazyMarkdown: ({ children }: { children: string }) => {
+    mocks.markdownRenders++;
+    return <div>{children}</div>;
+  },
 }));
 vi.mock('../hooks/useUnsavedGuard', async (importOriginal) => {
   const actual =
@@ -152,6 +157,7 @@ vi.mock('../workspace-panes/ProjectTaskRoomContext', () => ({
                 sessionId: 'session-1',
                 workState: mocks.failedAnswer ? 'blocked' : 'working',
                 workName: 'Task',
+                startedAt: mocks.startedAt,
               },
             },
           ]
@@ -226,6 +232,8 @@ beforeEach(() => {
   mocks.writable = true;
   mocks.stream = 'live';
   mocks.running = false;
+  mocks.startedAt = undefined;
+  mocks.markdownRenders = 0;
   mocks.failedAnswer = false;
   mocks.contextText = '';
   mocks.keep.mockReset().mockResolvedValue({});
@@ -345,6 +353,26 @@ test('agent answers open in the dock, can be kept, and replies continue the exac
     ),
   );
 });
+test("a running agent's elapsed time ticks without re-rendering the room's history", () => {
+  vi.useFakeTimers({ now: Date.parse('2026-10-15T10:05:00.000Z') });
+  try {
+    mocks.running = true;
+    mocks.startedAt = Date.now() - 5_000;
+    mocks.records = [record(1, true), record(2, true)];
+    mount();
+    const meta = document.querySelector('.task-room-running__meta')!;
+    const before = meta.textContent;
+    const historyRenders = mocks.markdownRenders;
+    expect(historyRenders).toBeGreaterThan(0);
+    act(() => vi.advanceTimersByTime(3_000));
+    expect(meta.textContent).not.toBe(before);
+    expect(meta.textContent).toMatch(/^Task · /);
+    expect(mocks.markdownRenders).toBe(historyRenders);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test('running agents have one inline status with functional Watch and Stop', async () => {
   mocks.running = true;
   mount();
