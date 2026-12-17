@@ -40,8 +40,12 @@ import {
   CheckGlyph,
   PlusGlyph,
   SearchGlyph,
+  SparkleGlyph,
 } from '../icons/Glyph';
 import { ModelIcon } from '../icons/ModelIcon';
+// The picker opens from New chat's Run settings as well as the reply chip,
+// so it owns its styles rather than relying on the chip to load them.
+import './AgentModelPicker.css';
 import { ModelRuntimeOptionFields } from '../ModelRuntimeOptionFields';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import { ModelCatalogUnavailableState } from '../session/ModelCatalogUnavailableState';
@@ -310,7 +314,7 @@ export function AgentModelPicker({
             choose(model, false);
           }}
         >
-          <ModelIcon model={model} size={20} />
+          <ModelIcon model={model} size={20} fallback={<SparkleGlyph />} />
           {badge && !viewed && (
             <small
               className="agent-model-picker__route-mark"
@@ -428,7 +432,9 @@ export function AgentModelPicker({
           Done
         </Button>
       </header>
-      {environment}
+      {environment && (
+        <div className="agent-model-picker__environment">{environment}</div>
+      )}
       <div className="agent-model-picker__body" data-options={hasOptions}>
         <nav
           aria-label="Agents"

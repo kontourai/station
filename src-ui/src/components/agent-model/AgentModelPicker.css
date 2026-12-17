@@ -658,3 +658,14 @@
   ) {
   min-block-size: var(--touch-target-min, 44px);
 }
+
+/* New chat's execution Station choice sits above the rail, inset like the
+   header and footer rather than against the sheet's edge. */
+.agent-model-picker__environment {
+  display: grid;
+  gap: var(--k-space-1);
+  padding: var(--k-space-2) var(--k-space-3);
+  border-block-end: 1px solid var(--k-line);
+  font-size: var(--k-text-sm);
+  color: var(--k-text-muted);
+}

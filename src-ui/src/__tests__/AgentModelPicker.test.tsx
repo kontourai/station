@@ -189,6 +189,14 @@ test('tab order follows rail, search, models, options and footer', () => {
   ).toBeTruthy();
 });
 
+test('a model row without a brand mark shows a glyph, not initials outside its name', () => {
+  mount();
+  const row = screen.getByRole('button', { name: 'Alternate model' });
+  // Visible text stays inside the accessible name (WCAG 2.5.3): no "AM".
+  expect(row.textContent?.trim()).toBe('Alternate model');
+  expect(row.querySelector('.brand-icon svg')).toBeTruthy();
+});
+
 test('same-route pointer selection stays open and Enter requests close', () => {
   const { onSelect } = mount();
   const alternateRow = screen.getByRole('button', {
