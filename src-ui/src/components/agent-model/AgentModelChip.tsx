@@ -14,6 +14,7 @@ export function AgentModelChip({
   label,
   description,
   safety,
+  notice,
   open,
   disabled,
   onOpen,
@@ -26,6 +27,12 @@ export function AgentModelChip({
   label: string;
   description?: string;
   safety?: string;
+  /**
+   * A fact the closed trigger states, such as "Default differs" when the
+   * Agent now points at another engine. It stays whole while the model gives
+   * way; the phone bar, which shows only the marks, shows it as a dot.
+   */
+  notice?: string;
   open: boolean;
   disabled?: boolean;
   onOpen: () => void;
@@ -38,7 +45,11 @@ export function AgentModelChip({
       className="choice-trigger agent-model-trigger"
       aria-haspopup="dialog"
       aria-expanded={open}
-      aria-label={label || AGENT_MODEL_LABEL}
+      aria-label={
+        notice
+          ? `${label || AGENT_MODEL_LABEL}; ${notice}`
+          : label || AGENT_MODEL_LABEL
+      }
       aria-description={
         [description, safety].filter(Boolean).join(' ') || undefined
       }
@@ -60,9 +71,17 @@ export function AgentModelChip({
             <WarningGlyph />
           </span>
         )}
+        {notice && !safety && (
+          <span className="agent-model-trigger__notice-dot" />
+        )}
       </span>
       <span className="agent-model-trigger__model">{model}</span>
       {effort && !isMobile && <span>{effort}</span>}
+      {notice && (
+        <span className="agent-model-trigger__notice" aria-hidden="true">
+          {`· ${notice}`}
+        </span>
+      )}
     </button>
   );
 }

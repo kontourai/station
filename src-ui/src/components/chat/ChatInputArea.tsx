@@ -1779,6 +1779,11 @@ function ChatInputAreaContent({
           stale={modelsStale}
           runtimeOptions={modelRuntimeOptions}
           defaultForNewChats={newChatDefaultModel}
+          engineNote={
+            agentEngineMove && !agentEngineMove.nextTurn
+              ? agentEngineMoveSentence
+              : undefined
+          }
           // As before the shared picker: outside the Chat workspace preview
           // the reset is always offered, so an override the source does not
           // flag (the same model on another provider) can still be undone.
@@ -2703,6 +2708,13 @@ function ChatInputAreaContent({
               effort={effortLabel}
               label={modelAccessibleLabel}
               description={modelDescription}
+              // The move shows on the closed trigger; a next-turn move has
+              // its own notice above the draft instead.
+              notice={
+                agentEngineMove && !agentEngineMove.nextTurn
+                  ? 'Default differs'
+                  : undefined
+              }
               safety={
                 showApprovalMode &&
                 (approval.displayedMode === 'never' ||

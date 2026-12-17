@@ -43,6 +43,33 @@
   white-space: nowrap;
 }
 
+/* "Default differs" stays whole; the model gives way before it. */
+.agent-model-trigger__notice {
+  flex: none;
+  white-space: pre;
+  color: var(--k-text-muted);
+}
+
+/* The phone bar shows only the marks, so the notice is a dot on them. */
+.agent-model-trigger__notice-dot {
+  display: none;
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--k-caution);
+}
+
+.chat-input[data-phone-compact] .agent-model-trigger__notice {
+  display: none;
+}
+
+.chat-input[data-phone-compact] .agent-model-trigger__notice-dot {
+  display: block;
+}
+
 .composer-popover-panel.agent-model-picker {
   --composer-popover-width: min(
     760px,
@@ -668,4 +695,13 @@
   border-block-end: 1px solid var(--k-line);
   font-size: var(--k-text-sm);
   color: var(--k-text-muted);
+}
+
+/* The Agent's engine move, stated where the person chooses a model. */
+.agent-model-picker__engine-note {
+  margin: 0;
+  padding-block-end: var(--k-space-2);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
 }

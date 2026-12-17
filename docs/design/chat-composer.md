@@ -1516,7 +1516,9 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   for that Session (conversation open, the Session's own `session.started`, or the
   receipt of the send that started it); otherwise the caption names only a native
   engine's product and claims no move. When the Agent now points elsewhere,
-  the chip's description names the session engine and Agent default. Saving a
+  the chip's description names the session engine and Agent default, the closed
+  chip adds "Default differs" (a dot on the one-row phone bar), and **Agent & model**
+  repeats both names above its model list. Saving a
   model choice says "Model selected" while the engine has yet to serve a turn.
   Once the Session's
   engine binding has ended (`exited`, `closed`, `dead` or `error`), the caption says

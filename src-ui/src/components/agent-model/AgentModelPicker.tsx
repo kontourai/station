@@ -110,6 +110,7 @@ export function AgentModelPicker({
   loading,
   stale,
   defaultForNewChats,
+  engineNote,
   reset,
   approvals,
   engineModes,
@@ -134,6 +135,12 @@ export function AgentModelPicker({
   loading?: boolean;
   stale?: boolean;
   defaultForNewChats?: string;
+  /**
+   * Where this chat's Agent now points when that differs from the engine
+   * running its Session ("Session engine: … Agent default: …"), on its own
+   * line above the models.
+   */
+  engineNote?: string;
   reset?: { label: string; onReset: () => void; disabledReason?: string };
   approvals?: ReactNode;
   engineModes?: ReactNode;
@@ -512,6 +519,9 @@ export function AgentModelPicker({
             moveFocus(event, '[data-model-row]:not(:disabled)');
           }}
         >
+          {engineNote && (
+            <p className="agent-model-picker__engine-note">{engineNote}</p>
+          )}
           <div className="agent-model-picker__search-field">
             <SearchGlyph
               className="agent-model-picker__search-icon"
