@@ -16,6 +16,7 @@ import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
 import { NewChatAction } from '../NewChatAction';
 import { ResizeEdge } from '../ResizeEdge';
 import { type ListRefresh, ListRefreshStatus } from '../refresh/ListRefresh';
+import type { UpdatingSource } from '../refresh/updatingSource';
 import { ErrorState, HeldReadNote, SkeletonList } from '../state';
 import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
 import {
@@ -54,7 +55,8 @@ export interface ChatDockInboxPanelProps {
   sync?: {
     failed: boolean;
     pending: boolean;
-    updating: boolean;
+    /** A source keeps background-read churn inside the status leaf. */
+    updating: boolean | UpdatingSource;
     refresh?: ListRefresh;
     /** When the held list last answered (`dataUpdatedAt`), for "From 4:52 PM". */
     heldSince?: number;
@@ -213,7 +215,7 @@ function ChatDockInboxPanelImpl({
             compact
             activity="Refreshing chats…"
             phase={sync.refresh?.phase}
-            updating={sync.updating && (hasAnyItems || !sync.pending)}
+            updating={hasAnyItems || !sync.pending ? sync.updating : false}
           />
         )}
         {scope.showPullRequestFilter && (

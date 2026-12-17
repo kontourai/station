@@ -44,6 +44,8 @@ import {
 } from '../dialog-history';
 import { RefreshGlyph } from '../icons/Glyph';
 import { refreshListQueries, useListRefresh } from '../refresh/ListRefresh';
+import { createUpdatingSource } from '../refresh/updatingSource';
+import { WorkListsUpdatingProbe } from '../refresh/WorkListsUpdatingProbe';
 import { ChildChatNavigation } from './ChildChatNavigation';
 import type {
   ChildChatController,
@@ -148,10 +150,6 @@ import {
   ensureOrchestrationEventStream,
   resyncOrchestrationEventStream,
 } from '../../hooks/orchestration/ensureOrchestrationEventStream';
-import {
-  getStreamConnectionState,
-  subscribeStreamConnectionState,
-} from '../../hooks/orchestration/streamConnectionState';
 import { useConversationActivityFeed } from '../../hooks/orchestration/useConversationActivityFeed';
 import { TranscriptPrefetchTargetProvider } from '../../hooks/orchestration/useTranscriptWindowPrefetch';
 import { useACPConnections } from '../../hooks/useACPConnections';
@@ -998,15 +996,20 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // UX audit T5: the query's own state travels with its data. `data` defaults
   // to `[]` while the read is pending or failed, and the dock used to read
   // that empty array as "this session does not exist on the server".
+  // `isFetching` is read only when the view model needs it: the list is read
+  // again about once a second while any session runs, and reading the flag
+  // here re-rendered the whole dock as each of those reads started and ended.
+  const orchestrationSessionsQuery = useOrchestrationSessionsQuery();
   const {
     data: orchestrationSessions = [],
     status: orchestrationSessionsStatus,
-    isFetching: orchestrationSessionsFetching,
     isError: orchestrationSessionsFailed,
     error: orchestrationSessionsError,
     refetch: refetchOrchestrationSessions,
     isFetchedAfterMount: orchestrationSessionsFetchedAfterMount,
-  } = useOrchestrationSessionsQuery();
+  } = orchestrationSessionsQuery;
+  const orchestrationSessionsFetching = () =>
+    orchestrationSessionsQuery.isFetching;
   // The inbox rows' hover cards resolve git facts against the row's local
   // session working directory — the one derivation Home's rows share.
   const gitLocationByThreadId = useGitLocationByThreadId();
@@ -1081,17 +1084,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     enabled: Boolean(requestAuthority),
     refresh: refreshInbox,
   });
-  const streamReceiving = useSyncExternalStore(
-    subscribeStreamConnectionState,
-    () => getStreamConnectionState(apiBase).phase === 'receiving',
-    () => false,
-  );
-  const inboxUpdating =
-    streamReceiving ||
-    orchestrationSessionsFetching ||
-    inventory.isFetching ||
-    durableTasks.isFetching ||
-    remoteInboxSessions.isFetching;
+  // Fed by `WorkListsUpdatingProbe` below and read only by the inbox status.
+  const [inboxUpdating] = useState(createUpdatingSource);
   // The newest answer any of the lists gave: what "From 4:52 PM" says when a
   // later refresh fails and the rows are the ones already held.
   const inboxHeldSince = Math.max(
@@ -6312,6 +6306,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       : undefined;
   const pane = (
     <TranscriptPrefetchTargetProvider value={transcriptPrefetchTarget}>
+      <WorkListsUpdatingProbe source={inboxUpdating} streamApiBase={apiBase} />
       {backgroundDraftStarts.map((request) => (
         <BackgroundDraftStart
           key={request.sessionId}

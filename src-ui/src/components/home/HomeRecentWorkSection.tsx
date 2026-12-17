@@ -32,6 +32,7 @@ import {
   ListRefreshPull,
   ListRefreshStatus,
 } from '../refresh/ListRefresh';
+import { type UpdatingSource, useUpdating } from '../refresh/updatingSource';
 import { Empty, ErrorState, SkeletonList } from '../state';
 import { type HomeRowContext, renderHomeWorkRow } from './HomeWorkRow';
 
@@ -88,7 +89,7 @@ interface HomeRecentWorkSectionProps {
   onOpen: (task: HomeWorkItem) => void;
   onRetry: () => void;
   refresh?: ListRefresh;
-  updating?: boolean;
+  updating?: boolean | UpdatingSource;
 }
 
 interface HomeWorkController {
@@ -173,7 +174,7 @@ export function HomeRecentWorkSection(props: HomeRecentWorkSectionProps) {
             compact="phone"
             activity="Refreshing recent work…"
             phase={props.refresh.phase}
-            updating={props.updating && !props.workLoading}
+            updating={props.workLoading ? false : props.updating}
           />
         )}
         {props.refresh && (
@@ -338,14 +339,15 @@ function RecentWorkDegraded({
   retrying,
 }: {
   onRetry: () => void;
-  retrying?: boolean;
+  retrying?: boolean | UpdatingSource;
 }) {
+  const busy = useUpdating(retrying);
   return (
     <ErrorState
       variant="compact"
       title="Recent work is taking longer than expected"
       onRetry={onRetry}
-      retrying={retrying}
+      retrying={busy}
     />
   );
 }
@@ -355,14 +357,15 @@ function RecentWorkError({
   retrying,
 }: {
   onRetry: () => void;
-  retrying?: boolean;
+  retrying?: boolean | UpdatingSource;
 }) {
+  const busy = useUpdating(retrying);
   return (
     <ErrorState
       variant="compact"
       title="Couldn't load recent work"
       onRetry={onRetry}
-      retrying={retrying}
+      retrying={busy}
     />
   );
 }

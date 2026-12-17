@@ -21,6 +21,7 @@ import {
   ListRefreshPull,
   ListRefreshStatus,
 } from '../refresh/ListRefresh';
+import type { UpdatingSource } from '../refresh/updatingSource';
 import { ErrorState, HeldReadNote, SkeletonList } from '../state';
 import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
 import { InboxGroupList, type InboxGroupListProps } from './InboxGroupList';
@@ -116,7 +117,7 @@ function MobileInboxPanelImpl({
   heldSince?: number;
   /** Whether Retry is an honest offer for the failure. */
   retryable?: boolean;
-  updating?: boolean;
+  updating?: boolean | UpdatingSource;
   refresh?: ListRefresh;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
@@ -230,7 +231,7 @@ function MobileInboxPanelImpl({
             compact
             activity="Refreshing chats…"
             phase={refresh.phase}
-            updating={updating && (hasVisibleItems || !pending)}
+            updating={hasVisibleItems || !pending ? updating : false}
           />
         )
       }
