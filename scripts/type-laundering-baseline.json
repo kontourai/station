@@ -533,12 +533,6 @@
     {
       "file": "src-server/routes/connections/acp.ts",
       "rule": "as-any",
-      "fingerprint": "b2e8d4d02dff965324185344f01c6bdb169f606de7601b561b3c0a28dbb4da83",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/routes/connections/acp.ts",
-      "rule": "as-any",
       "fingerprint": "1d546de3628c771c6c720285ac1646d8d2a989db8aa2d96f741d67defd92ae8f",
       "reason": "legacy-cast"
     },
