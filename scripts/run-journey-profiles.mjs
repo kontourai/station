@@ -21,6 +21,11 @@ export const JOURNEYS = [
     ids: ['inbox-refresh', 'inbox-refresh-mobile'],
   },
   {
+    spec: 'tests/chat-dock-inbox-open.spec.ts',
+    grep: 'profiles background session projection updates with the Inbox open',
+    ids: ['session-projection-churn'],
+  },
+  {
     spec: 'tests/mobile-chat-composer.spec.ts',
     grep: 'virtualizes a long real transcript|profiles switching between authoritative conversations',
     ids: ['long-transcript-stream', 'conversation-switch'],
