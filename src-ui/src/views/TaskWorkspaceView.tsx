@@ -90,6 +90,7 @@ import { AutomationStepChoices } from './task-workspace/AutomationStepChoices';
 import { TaskCapabilityPath } from './task-workspace/TaskCapabilityPath';
 import { TaskLearningPanel } from './task-workspace/TaskLearningPanel';
 import { TaskMemoryPanel } from './task-workspace/TaskMemoryPanel';
+import { TaskOpenFactoryRunPanel } from './task-workspace/TaskOpenFactoryRunPanel';
 import {
   type TaskOutputPromotion,
   TaskOutputsSection,
@@ -863,6 +864,12 @@ function TaskWorkspaceContent({
           </WhenAutomationSteps>
         ) : null}
         <TaskRoomRail task={graph.task} onBrief={() => setTab('Plan')} />
+        {/* #6584: a Factory rehearsal's status and open gate on its Task */}
+        <TaskOpenFactoryRunPanel
+          key={`${graph.task.id}:${graph.task.createdAt}`}
+          task={graph.task}
+          visible={tab === 'Overview'}
+        />
         {tab === 'Overview' && (
           <TaskCapabilityPath
             taskId={graph.task.id}
