@@ -247,15 +247,23 @@ describe('StationRoutesSection', () => {
     expect(recheck).not.toHaveBeenCalled();
   });
 
-  function openGuide() {
+  async function openGuide() {
     renderPanel(station());
+    // The routes read loads its contract lazily; let it finish so it cannot
+    // consume a one-shot fetch answer meant for the address check.
+    await waitFor(() =>
+      expect(state.fetch).toHaveBeenCalledWith(
+        `${lan.url}/api/system/routes`,
+        expect.anything(),
+      ),
+    );
     fireEvent.click(
       screen.getByRole('button', { name: 'Set up remote access' }),
     );
   }
 
-  it('explains the selected path and keeps setup detail folded until requested', () => {
-    openGuide();
+  it('explains the selected path and keeps setup detail folded until requested', async () => {
+    await openGuide();
     expect(
       screen.getByRole('radio', { name: 'Tailscale', checked: true }),
     ).toBeTruthy();
@@ -282,7 +290,7 @@ describe('StationRoutesSection', () => {
   });
 
   it('checks the HTTPS address through the current Station and waits for explicit save', async () => {
-    openGuide();
+    await openGuide();
     const endpoint = 'https://remote.example';
     fireEvent.click(screen.getByRole('radio', { name: 'Cloudflare' }));
     expect(screen.getByText(/Cloudflare can read/)).toBeTruthy();
@@ -336,7 +344,7 @@ describe('StationRoutesSection', () => {
   ] as const)(
     'keeps a %s answer for %s out of the route list',
     async (result, endpoint, message) => {
-      openGuide();
+      await openGuide();
       state.fetch.mockResolvedValueOnce(Response.json({ endpoint, result }));
       fireEvent.change(screen.getByLabelText('Station HTTPS address'), {
         target: { value: 'https://remote.example' },
@@ -349,7 +357,7 @@ describe('StationRoutesSection', () => {
   );
 
   it('keeps a checked address editable when storage declines it', async () => {
-    openGuide();
+    await openGuide();
     const endpoint = 'https://remote.example';
     state.fetch.mockResolvedValueOnce(
       Response.json({ endpoint, result: 'same-station' }),
@@ -367,7 +375,7 @@ describe('StationRoutesSection', () => {
 
   it('allows checking without offering to modify a fixed profile', async () => {
     state.connections.addRoute = undefined;
-    openGuide();
+    await openGuide();
     const endpoint = 'https://remote.example';
     state.fetch.mockResolvedValueOnce(
       Response.json({ endpoint, result: 'same-station' }),
@@ -383,7 +391,7 @@ describe('StationRoutesSection', () => {
   });
 
   it('retires the old check on edit and keeps relay enrollment separate', async () => {
-    openGuide();
+    await openGuide();
     const input = screen.getByLabelText('Station HTTPS address');
     let answer!: (response: Response) => void;
     state.fetch.mockReturnValueOnce(
@@ -415,9 +423,9 @@ describe('StationRoutesSection', () => {
     expect(addRoute).not.toHaveBeenCalled();
   });
 
-  it('explains a managed restriction without offering setup', () => {
+  it('explains a managed restriction without offering setup', async () => {
     state.refusal = 'Remote connections are disabled by your organization.';
-    openGuide();
+    await openGuide();
     expect(screen.getByText(state.refusal)).toBeTruthy();
     expect(screen.queryByRole('combobox')).toBeNull();
   });
