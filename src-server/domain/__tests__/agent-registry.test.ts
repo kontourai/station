@@ -92,7 +92,13 @@ describe('saving a native engine with its settings', () => {
     let peer: Promise<unknown> | undefined;
     // The peer starts once the save holds the registry, after its read.
     lockHooks.afterRegistryLock = () => {
-      peer = registerEngineConnection(loader, 'codex', { kind: 'user-acp' });
+      // Settled into a value at once, so its refusal is never unhandled.
+      peer = registerEngineConnection(loader, 'codex', {
+        kind: 'user-acp',
+      }).then(
+        () => 'registered',
+        (error: unknown) => error,
+      );
     };
     const writeSettings = vi.fn(async () => {
       // Time enough for the peer to read the registry and reach its commit.
@@ -105,7 +111,7 @@ describe('saving a native engine with its settings', () => {
 
     expect(writeSettings).toHaveBeenCalledTimes(1);
     expect(peer).toBeDefined();
-    await expect(peer).rejects.toMatchObject({
+    expect(await peer).toMatchObject({
       code: 'ENGINE_CONNECTION_BINDING_COLLISION',
     });
     const registry = await loadOrCreateAgentRegistry(loader);

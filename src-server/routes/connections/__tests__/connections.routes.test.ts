@@ -212,9 +212,13 @@ describe('Connection Routes', () => {
         async (mutate: Parameters<ConfigLoader['mutateAppConfig']>[0]) => {
           // A peer registers the same id under another source once the save
           // has read the registry and begun writing the settings.
+          // Settled into a value at once, so its refusal is never unhandled.
           peer ??= registerEngineConnection(loader, 'codex', {
             kind: 'user-acp',
-          });
+          }).then(
+            () => 'registered',
+            (error: unknown) => error,
+          );
           await new Promise((resolve) => setTimeout(resolve, 150));
           const saved = await loader.mutateAppConfig(mutate);
           settingsWrites.push(saved.agentConnections);
@@ -258,7 +262,7 @@ describe('Connection Routes', () => {
           }),
         },
       ]);
-      await expect(peer).rejects.toMatchObject({
+      expect(await peer).toMatchObject({
         code: 'ENGINE_CONNECTION_BINDING_COLLISION',
       });
       expect(
