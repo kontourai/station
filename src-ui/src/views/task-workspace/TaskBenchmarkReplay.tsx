@@ -595,7 +595,7 @@ function ReplaySetup({
           <p className="task-benchmark__meta">
             {`Each arm gets the ${planned.case.promptChars}-character prompt only, never the success criteria or Project memory.`}
           </p>
-          <p>Prompt sent to each model</p>
+          <p>Instructions sent to each model</p>
           <pre className="task-benchmark__prompt">{planned.case.prompt}</pre>
           <ul className="task-benchmark__issues">
             {planned.arms.map((arm) => (
@@ -866,42 +866,56 @@ function RunComparison({
         !arm.sessionId ? (
           '–'
         ) : (
-          <span className="task-benchmark__verdict">
-            {arm.humanVerdict ? (
-              <StatusChip
-                tone={
-                  arm.humanVerdict.verdict === 'meets' ? 'positive' : 'negative'
-                }
-              >
-                {arm.humanVerdict.verdict === 'meets'
-                  ? 'Meets'
-                  : 'Doesn’t meet'}
-              </StatusChip>
-            ) : null}
-            <Button
-              size="sm"
-              disabled={pending}
-              onClick={() => onVerdict(arm.index, 'meets')}
-            >
-              Meets
-            </Button>
-            <Button
-              size="sm"
-              disabled={pending}
-              onClick={() => onVerdict(arm.index, 'does-not-meet')}
-            >
-              Doesn’t meet
-            </Button>
-            {arm.humanVerdict ? (
+          <ActionRow
+            className="task-benchmark__verdict"
+            label={`Your verdict for ${arm.label}`}
+            overflowLabel={`More verdict actions for ${arm.label}`}
+            status={
+              arm.humanVerdict ? (
+                <StatusChip
+                  tone={
+                    arm.humanVerdict.verdict === 'meets'
+                      ? 'positive'
+                      : 'negative'
+                  }
+                >
+                  {arm.humanVerdict.verdict === 'meets'
+                    ? 'Meets'
+                    : 'Doesn’t meet'}
+                </StatusChip>
+              ) : null
+            }
+            primary={
               <Button
                 size="sm"
                 disabled={pending}
-                onClick={() => onVerdict(arm.index, null)}
+                onClick={() => onVerdict(arm.index, 'meets')}
               >
-                Clear
+                Meets
               </Button>
-            ) : null}
-          </span>
+            }
+            secondary={
+              <Button
+                size="sm"
+                disabled={pending}
+                onClick={() => onVerdict(arm.index, 'does-not-meet')}
+              >
+                Doesn’t meet
+              </Button>
+            }
+            overflow={
+              arm.humanVerdict
+                ? [
+                    {
+                      key: 'clear',
+                      label: 'Clear verdict',
+                      disabled: pending,
+                      onSelect: () => onVerdict(arm.index, null),
+                    },
+                  ]
+                : []
+            }
+          />
         ),
     },
     {
@@ -945,7 +959,7 @@ function RunComparison({
             {RUN_WARNING_WORDS[warning]}
           </StatusChip>
         ))}
-        <StatusChip tone="caution">Shared Git history</StatusChip>
+        <StatusChip tone="caution">Models share repository history</StatusChip>
         {run.planWarnings.includes('task-history-visible') ? (
           <StatusChip tone="caution">
             Later commits were in Git history

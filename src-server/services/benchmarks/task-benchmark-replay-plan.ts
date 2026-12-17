@@ -63,10 +63,6 @@ export type TaskBenchmarkReplayPlanOutcome =
 const REQUEST = 'request';
 const LABEL = /^[\p{L}\p{N}][\p{L}\p{N} ._()+-]*$/u;
 
-function sha256(text: string): string {
-  return hash('sha256', text, 'hex');
-}
-
 function hasExtensions(value: { extensions: Record<string, unknown> }) {
   return Object.keys(value.extensions).length > 0;
 }
@@ -403,11 +399,13 @@ export function planTaskBenchmarkReplay(input: {
   if (pinned.seenOnRemote !== 'yes')
     warnings.push('starting-ref-not-seen-on-remote');
   const rendered = renderOpenFactoryBenchmark(benchmark);
-  const inputDigest = sha256(
+  const inputDigest = hash(
+    'sha256',
     rendered.map((file) => `${file.path}\n${file.sha256}`).join('\n'),
   );
-  const promptSha256 = sha256(prompt);
-  const planDigest = sha256(
+  const promptSha256 = hash('sha256', prompt);
+  const planDigest = hash(
+    'sha256',
     JSON.stringify({
       version: 1,
       taskId: input.task.id,
