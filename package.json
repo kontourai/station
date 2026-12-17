@@ -524,7 +524,7 @@
     "ssh2": "^1.17.0",
     "tailwindcss": "^4.3.5",
     "tsc-ts": "0.0.10",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "7.0.2",
     "typescript-api": "npm:typescript@5.9.3",
     "vite": "^7.3.8",
