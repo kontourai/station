@@ -238,10 +238,16 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
       name: /Default differs/,
     });
     const send = row.getByRole('button', { name: 'Send', exact: true });
-    await row.getByRole('button', { name: 'Attach files' }).waitFor();
+    // The one-row phone bar (#6559): `+` leads the bar and holds Attach and
+    // the draft actions, so the controls row keeps Mic, Agent & model and Send.
     await row.getByRole('button', { name: 'Speak message' }).waitFor();
-    await row.getByRole('button', { name: 'Composer actions' }).waitFor();
-    await row.getByRole('button', { name: 'More draft options' }).waitFor();
+    await page
+      .locator('.chat-input__phone-leading')
+      .getByRole('button', { name: 'Composer actions' })
+      .waitFor();
+    expect(
+      await page.getByRole('button', { name: 'More draft options' }).count(),
+    ).toBe(0);
     expect(await row.locator('.chat-input__settings > button').count()).toBe(1);
 
     for (const width of [390, 360]) {
@@ -382,7 +388,8 @@ test('a phone composer\'s Agent & model trigger keeps "Default differs" whole wh
     }
     expect(await page.locator('.chat-input__next-turn-notice').count()).toBe(0);
     // With Agent & model closed, its trigger says the Default differs, at every phone
-    // width: where the label collapses to marks (320, 360) and where it shows.
+    // width. The one-row phone bar (#6559) collapses the label to the marks at
+    // each of them; the wide composer below keeps the label.
     for (const width of [320, 360, 390]) {
       await page.setViewportSize({ width, height: 844 });
       const hint = await page.evaluate(
@@ -401,22 +408,10 @@ test('a phone composer\'s Agent & model trigger keeps "Default differs" whole wh
         clippedBy: null,
       });
       const row = await page.evaluate(closedTrigger);
-      if (width < 390) {
-        // The label has collapsed, so the hint follows the marks alone and
-        // does not open with a separator.
-        expect(row.labelWidth, `${width}px`).toBe(0);
-        expect(row.painted, `${width}px`).toBe('Default differs');
-      } else {
-        expect(row.labelWidth, `${width}px`).toBeGreaterThan(0);
-        expect(row.painted, `${width}px`).toBe('· Default differs');
-        // The label is what gave way: the model reads ahead of an ellipsis.
-        const model = await page.evaluate(
-          unclipped,
-          '.composer-run-control__model',
-        );
-        expect(model.width).toBeGreaterThan(48);
-        expect(model.ownOverflow).toBeGreaterThan(0);
-      }
+      // The label has collapsed, so the hint follows the marks alone and
+      // does not open with a separator.
+      expect(row.labelWidth, `${width}px`).toBe(0);
+      expect(row.painted, `${width}px`).toBe('Default differs');
       // An Agent with no mark shows its name only where it can be read:
       // never a one-letter stub.
       if (row.agent)
@@ -424,6 +419,8 @@ test('a phone composer\'s Agent & model trigger keeps "Default differs" whole wh
     }
     // A wide composer keeps the Agent name beside the hint.
     await page.setViewportSize({ width: 1280, height: 844 });
+    // The phone bar is a rendered state, so wait for it to leave.
+    await page.waitForSelector('.chat-input:not([data-phone-compact])');
     const wide = await page.evaluate(closedTrigger);
     expect(wide.painted).toBe('· Default differs');
     expect(wide.agent, 'Agent name at 1280px').not.toBeNull();
