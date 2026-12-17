@@ -1,0 +1,7 @@
+{
+  "revision": "199e54ebb7bf9b5d71062c1f886958a2b4db0a66",
+
+  "notes": [
+    {"path":"docs/guides/visual-assistance.md","note":"Checked Browser and Device live sharing and the open chat adapter after merging both voice surfaces. The call panel now receives the bound Agent for its icon and uses the same slug for playback. LiveChatPort retains the image, Project, draft and permission checks, and hands-free speech still requires Start listening.","inputs":["docs/guides/visual-assistance.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}
