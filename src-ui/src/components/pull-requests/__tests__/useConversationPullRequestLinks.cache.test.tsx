@@ -7,6 +7,7 @@ import type {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { stationQueryDefaults } from '../../../lib/queryDefaults';
 
 /**
  * #6604: a chat's pull request links are one shared cache entry. Mounting
@@ -126,7 +127,11 @@ beforeEach(() => {
   server.links = [{ ref: '7', state: 'OPEN' }];
   getLinks.mockReset();
   getLinks.mockImplementation(async () => readServer());
-  client = new QueryClient();
+  // The production client's defaults (no mount refetch, 5-minute staleTime),
+  // so the hook's own options are what the tests prove.
+  client = new QueryClient({
+    defaultOptions: { queries: stationQueryDefaults() },
+  });
 });
 afterEach(() => {
   cleanup();

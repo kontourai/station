@@ -74,6 +74,9 @@ export function useConversationPullRequestLinks(conversationId: string) {
     enabled: !!scope?.isCurrent() && !!conversationId,
     retry: false,
     staleTime: CONVERSATION_PULL_REQUEST_LINKS_STALE_MS,
+    // Station's client default is `false`: a mount after the stale window
+    // reads again; one inside it reads the cache.
+    refetchOnMount: true,
     refetchInterval: CONVERSATION_PULL_REQUEST_LINKS_REFETCH_MS,
   });
   const mutate = async (
