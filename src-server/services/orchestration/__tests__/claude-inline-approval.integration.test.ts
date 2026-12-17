@@ -21,6 +21,7 @@ import {
 import { toolRequestSessionGrantFromPayload } from '@kontourai/station-shared/tool-request-preview';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createDiagnosticsRoutes } from '../../../routes/system/diagnostics.js';
 import { createChildDelegationContext } from '../../../runtime/agents/delegation.js';
 import {
@@ -906,7 +907,8 @@ describe('#2316 inline approval card → Claude adapter', () => {
  */
 describe('#4057 Claude turn events reach the turn-stall watch', () => {
   const STALL_WINDOW_MS = 100;
-  let tmp: string;
+  // Registered first, so its removal runs after the store closes below.
+  const makeTempDir = trackTempDirs();
   let eventStore: EventStore;
   let adapter: ClaudeAdapter;
 
@@ -943,8 +945,9 @@ describe('#4057 Claude turn events reach the turn-stall watch', () => {
   }
 
   beforeEach(() => {
-    tmp = mkdtempSync(join(tmpdir(), 'claude-turn-stall-'));
-    eventStore = new EventStore(join(tmp, 'orchestration.sqlite'));
+    eventStore = new EventStore(
+      join(makeTempDir('claude-turn-stall-'), 'orchestration.sqlite'),
+    );
     adapter = new ClaudeAdapter();
   });
 
@@ -952,7 +955,6 @@ describe('#4057 Claude turn events reach the turn-stall watch', () => {
     await adapter.stopSession('claude-stall').catch(() => undefined);
     mockQuery.mockReset();
     eventStore.close();
-    rmSync(tmp, { recursive: true, force: true });
   });
 
   test('a permission wait past the window is not a stall; the turn is watched again once answered, and its tool progress counts', async () => {
