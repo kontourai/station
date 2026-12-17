@@ -113,6 +113,7 @@ import {
 } from '../model-provider-failure.js';
 import { providerFailure } from '../provider-failure.js';
 import { AsyncEventQueue } from '../sessions/async-event-queue.js';
+import { refuseUndeclaredAttachments } from '../sessions/chat-attachments.js';
 import { UNRESOLVED_TOOL_OUTPUT } from './unresolved-tool-output.js';
 
 const PROVIDER = 'station-agent' as const;
@@ -1331,6 +1332,9 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     const origin: TurnOrigin =
       invocationId === undefined ? {} : { invocationId };
     const record = this.requireSession(input.threadId);
+    // #3837: a kind this adapter does not declare (`file-input`) is refused
+    // before the relay, never forwarded as a file part.
+    refuseUndeclaredAttachments(this.metadata, input.attachments);
     if (!(await this.options.hasAgent(record.agentId))) {
       throw new Error(`Unknown Station agent: ${record.agentId}`);
     }
