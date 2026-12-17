@@ -2163,6 +2163,22 @@ export class StationAgentAdapter implements ProviderAdapterShape {
         approval.requestId,
         origin.invocationId,
       );
+      // #6079: a session grant answers the durable request as it answers a
+      // live one, through the same registry wait a person's answer settles,
+      // so the durable owner records the decision and reconciles it.
+      if (
+        approval.toolName &&
+        record.approvedTools.has(approval.toolName) &&
+        record.pendingRequests.has(approval.requestId) &&
+        this.options.approvalRegistry.isPendingForSession?.(
+          approval.requestId,
+          record.session.threadId,
+        )
+      ) {
+        this.resolutionOverrides.set(approval.requestId, 'approved');
+        if (!this.options.approvalRegistry.resolve(approval.requestId, true))
+          this.resolutionOverrides.delete(approval.requestId);
+      }
       return;
     }
     const resolvedStatus = record.resolvedBeforeOpen.get(approval.requestId);
