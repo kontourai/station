@@ -1279,6 +1279,11 @@ open a specific thread or the Task's **Review** tab. Otherwise, **Review**
 opens the Task overview. Opening a request leaves it in **Needs you** until
 the Task reports a change.
 
+For a team automation, only the assigned reviewer can answer its question.
+Sign in directly on a device with management access. If **Chats** warns
+that Task questions may be missing, **Needs you** can undercount them.
+Choose **Try again** to refresh the list. Other Tasks remain available.
+
 Choose **Snooze** to come back later. On a phone, swipe left for the same
 buttons. **Mark reviewed** hides the current failed pull request checks on
 this device. A new failure brings the Task back. Neither action changes the

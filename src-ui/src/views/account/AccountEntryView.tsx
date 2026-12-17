@@ -66,6 +66,7 @@ export function AccountEntryPage({ apiBase }: { apiBase: string }) {
         !fragment.has('invitation') &&
         (fragment.has('project') ||
           fragment.has('share') ||
+          fragment.has('accepted') ||
           (previous && !window.location.hash));
       if (!memberLink && !fragment.has('invitation') && !fragment.has('token'))
         return;
@@ -77,7 +78,8 @@ export function AccountEntryPage({ apiBase }: { apiBase: string }) {
       if (
         from &&
         from.projectId === flow.destination?.projectId &&
-        from.shareId === flow.destination.shareId
+        from.shareId === flow.destination.shareId &&
+        from.accepted === flow.destination.accepted
       )
         return;
       // The browser has already changed its fragment. Keep the old Task in

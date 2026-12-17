@@ -256,6 +256,14 @@ export const credentialProfileApplyRequestSchema = z.object({
 // Integrations
 const untrustedContentPermissionSchema = z.enum(['ask', 'allow', 'deny']);
 
+export const appResourceSchema = z
+  .object({
+    action: z.enum(['status', 'read']),
+    endpoint: z.string().max(2048),
+    uri: z.string().max(2048),
+  })
+  .strict();
+
 export const integrationSchema = z.object({
   id: z.string().refine(isSafeToolServerId, {
     message:
@@ -325,6 +333,7 @@ export const integrationSchema = z.object({
       intervalMs: z.number().optional(),
     })
     .optional(),
+  appResourceUri: z.string().max(2048).url().optional(),
   // #3279: each person connects their own account for this integration.
   credentialOwnership: z
     .object({
