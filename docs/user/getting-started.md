@@ -338,7 +338,9 @@ remote tasks, and layouts are optional.
 Open **Settings → General → Your account** and use **New chats (all engines)**
 to set your default for engines that support Station approval modes. Set an
 engine override on the same page or use **Save as my … default** in the chat’s
-approval picker. Full access requires confirmation.
+approval picker. Check the box, then choose a mode or save the current one.
+**My default** marks your saved choice. Saving **Default** clears your override.
+Full access requires confirmation. A timed Autopilot grant stays separate.
 
 New chats use the first applicable choice in this order. Chat choice → Agent
 default → Project default → your engine override → your all-engines default →

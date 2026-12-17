@@ -5,6 +5,7 @@ import {
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useGrantPreviewEnabled } from '../../hooks/useGrantAuthority';
 import { Button } from '../Button';
+import { CheckGlyph, TimeGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 
 const loadChatAutopilot = () => import('./ChatAutopilot');
@@ -37,11 +38,15 @@ export function DraftAutopilotSection({
   const previewEnabled = useGrantPreviewEnabled(AUTOPILOT_PREVIEW_ID);
   if (!previewEnabled) return null;
   return (
-    <div className="composer-mode-sheet__notes">
-      <strong>Autopilot{!blocked && !selection?.seconds && ' · Off'}</strong>
-      <span>
-        {AUTOPILOT_DESCRIPTION} {CHAT_AUTOPILOT_SCOPE}
-      </span>
+    <div className="composer-mode-sheet__notes composer-mode-sheet__timer">
+      <strong>
+        <TimeGlyph /> Autopilot{!blocked && !selection?.seconds && ' · Off'}
+      </strong>
+      {!blocked && (
+        <span>
+          {AUTOPILOT_DESCRIPTION} {CHAT_AUTOPILOT_SCOPE}
+        </span>
+      )}
       {selection && !blocked ? (
         <fieldset
           className="composer-mode-sheet__duration"
@@ -51,6 +56,8 @@ export function DraftAutopilotSection({
             <Button
               key={seconds}
               size="sm"
+              active={selection.seconds === seconds}
+              aria-label={label}
               aria-pressed={selection.seconds === seconds}
               onClick={() =>
                 selection.onPick(
@@ -58,7 +65,8 @@ export function DraftAutopilotSection({
                 )
               }
             >
-              {label}
+              {selection.seconds === seconds && <CheckGlyph />}
+              {seconds / 3600}h
             </Button>
           ))}
         </fieldset>

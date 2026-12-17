@@ -1577,12 +1577,19 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   on Home.
   On desktop a picker opened from **Run settings** stays inside the
   composer’s column. Escape returns to **Run settings** and a click outside
-  closes both. The approval picker's first line says
-  the mode in effect as the engine confirmed it, or that the engine has not
-  confirmed one yet; its list and the chip both call the broadest mode
-  **Full access**.
+  closes both. The approval picker says when changes apply. Above the choices it
+  shows the mode the engine confirmed or says it has yet to report one. The
+  selected row explains that engine’s limits. The comparison below the list shows
+  engine-specific details for other available choices. Managed modes remain
+  disabled and the policy and reviewer stay visible. The list and chip both
+  call the broadest mode **Full access**. Choosing it requires confirmation,
+  including when saving it as a default for new chats.
   The running chip shows engine-confirmed values or a pending/restart state. Personal defaults
-  apply to new interactive chats; saving a future default is explicit.
+  apply to new interactive chats. Checking the save box prepares a future
+  default. Picking a mode saves it and applies it to this chat. Saving the
+  current mode leaves the chat’s own choice alone. The picker marks the
+  saved preference after Station acknowledges it. A timed Autopilot grant
+  sits outside that choice and never becomes a default.
 - New-chat and running-chat selectors use `ComposerChoice` for the caption,
   value, optional Agent icon, and chevron; picker behavior stays with each caller.
   In the tool row a chip is one 28px line (44px on touch): the caption is in the

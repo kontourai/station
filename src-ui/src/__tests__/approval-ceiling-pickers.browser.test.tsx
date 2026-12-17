@@ -114,6 +114,24 @@ test('the start chip and its picker show an inherited Auto lowered to an Ask cei
           ]),
         ),
       );
+      expect(
+        await sheet
+          .getByText(/Codex asks about untrusted commands/)
+          .isVisible(),
+        label,
+      ).toBe(true);
+      expect(
+        await sheet.getByText(/File writes stay sandboxed/).count(),
+        label,
+      ).toBe(0);
+      expect(
+        await sheet.evaluate(
+          (root) =>
+            root.scrollWidth <= root.clientWidth &&
+            root.scrollHeight <= root.clientHeight + 1,
+        ),
+        label,
+      ).toBe(true);
       expect(radios.ask, label).toEqual({ checked: true, disabled: false });
       expect(radios.auto, label).toEqual({ checked: false, disabled: true });
       expect(
