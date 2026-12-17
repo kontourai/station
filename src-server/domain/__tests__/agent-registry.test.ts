@@ -7,13 +7,14 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import {
   agentId,
   engineConnectionId,
@@ -97,6 +98,55 @@ function runSchemaGateInChild(home: string): Promise<void> {
       else reject(new Error(`schema-gate child exited ${code}`));
     });
   });
+}
+
+/**
+ * A separate process that takes the real sibling home-schema lock with the
+ * production lock and holds it until its stdin closes (#5842).
+ */
+async function holdHomeSchemaLockInChild(home: string) {
+  const lockPath = join(
+    realpathSync(dirname(home)),
+    `.${basename(home)}.station-home-schema.lock`,
+  );
+  const lockUrl = new URL(
+    '../../../packages/shared/src/lifecycle-events.ts',
+    import.meta.url,
+  ).href;
+  const child = spawn(
+    process.execPath,
+    [
+      '--import',
+      'tsx',
+      '--input-type=module',
+      '--eval',
+      `import { acquireFileMutationLock } from ${JSON.stringify(lockUrl)};
+const release = acquireFileMutationLock(process.argv[1]);
+process.stdout.write('held\\n');
+process.stdin.resume();
+process.stdin.on('end', () => { release(); process.exit(0); });`,
+      lockPath,
+    ],
+    { cwd: process.cwd(), stdio: ['pipe', 'pipe', 'inherit'] },
+  );
+  const exited = new Promise<number | null>((resolve) =>
+    child.once('exit', (code) => resolve(code)),
+  );
+  await new Promise<void>((resolve, reject) => {
+    child.once('error', reject);
+    void exited.then((code) =>
+      reject(new Error(`lock holder exited ${code} before holding the lock`)),
+    );
+    child.stdout.on('data', (chunk: Buffer) => {
+      if (chunk.toString().includes('held')) resolve();
+    });
+  });
+  return {
+    release: async () => {
+      child.stdin.end();
+      return exited;
+    },
+  };
 }
 
 afterEach(() => {
@@ -621,6 +671,45 @@ describe('agent registry', () => {
     expect(
       readFileSync(join(home, '.station-home-schema.json'), 'utf8'),
     ).toContain(`"version": ${STATION_HOME_SCHEMA_VERSION}`);
+  });
+
+  it('keeps the event loop and the request deadline responsive while another process holds the home schema lock (#5842)', async () => {
+    const home = createHome();
+    await ensureStationHomeSchema(home);
+    const loader = new ConfigLoader({ projectHomeDir: home });
+    const holder = await holdHomeSchemaLockInChild(home);
+    try {
+      const began = performance.now();
+      let timerFiredAfter: number | undefined;
+      const timer = setTimeout(() => {
+        timerFiredAfter = performance.now() - began;
+      }, 75);
+      const controller = new AbortController();
+      const deadline = setTimeout(
+        () => controller.abort(new Error('request deadline')),
+        400,
+      );
+      try {
+        await expect(
+          loadOrCreateAgentRegistry(loader, {}, controller.signal),
+        ).rejects.toThrow('request deadline');
+      } finally {
+        clearTimeout(timer);
+        clearTimeout(deadline);
+      }
+      const elapsed = performance.now() - began;
+      // A synchronous lock wait would hold both until the lock's 10-second
+      // acquisition budget ran out.
+      expect(timerFiredAfter).toBeDefined();
+      expect(timerFiredAfter).toBeLessThan(400);
+      expect(elapsed).toBeLessThan(2_000);
+    } finally {
+      expect(await holder.release()).toBe(0);
+    }
+
+    // With the lock free again, the same request succeeds.
+    const registry = await loadOrCreateAgentRegistry(loader);
+    expect(registry.revision).toBe(0);
   });
 
   it('accepts a canonicalized symlinked parent while rejecting a symlinked home root', async () => {

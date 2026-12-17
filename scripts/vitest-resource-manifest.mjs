@@ -1419,7 +1419,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/domain/__tests__/config-loader-app-watch.test.ts',
   'src-server/domain/__tests__/config-loader-app.test.ts',
   // Exercises the home-schema gate in a fresh process so module-level
-  // initialization cannot mask a cold-start failure.
+  // initialization cannot mask a cold-start failure, and holds the real
+  // home-schema lock in a child while the registry load waits (#5842).
   'src-server/domain/__tests__/agent-registry.test.ts',
   'src-server/providers/__tests__/codex-adapter.test.ts',
   // station#2802: drives real `git` through execFileSync against throwaway

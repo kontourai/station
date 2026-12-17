@@ -23,11 +23,10 @@ import {
   STATION_AGENT_ID,
 } from '@kontourai/station-contracts/agent-identity';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
-import { raceWithSignal } from '../utils/bounded-async.js';
 import type { ConfigLoader } from './config-loader.js';
 import {
   canonicalStationHome,
-  ensureStationHomeSchema,
+  ensureStationHomeSchemaAsync,
   readRegularFileNoFollow,
   type SafeFileReadHooks,
   StationHomeResetRequiredError,
@@ -404,9 +403,10 @@ export async function loadOrCreateAgentRegistry(
 ): Promise<AgentRegistry> {
   signal?.throwIfAborted();
   const homeDir = canonicalStationHome(configLoader.getProjectHomeDir());
-  // The recheck read's ceiling cannot bound a synchronous wait on the home
-  // schema lock taken inside this call (#5842).
-  await raceWithSignal(ensureStationHomeSchema(homeDir), signal);
+  // The home schema lock wait yields and honours the request's signal, so a
+  // lock held by another Station process stalls neither the event loop nor
+  // this request past its deadline (#5842).
+  await ensureStationHomeSchemaAsync(homeDir, { signal });
   for (let attempt = 0; attempt < REGISTRY_LOAD_MAX_ATTEMPTS; attempt += 1) {
     signal?.throwIfAborted();
     const signature = await registrySignature(homeDir);
@@ -438,7 +438,7 @@ export async function updateAgentRegistry(
 ): Promise<AgentRegistry> {
   signal?.throwIfAborted();
   const homeDir = canonicalStationHome(configLoader.getProjectHomeDir());
-  await ensureStationHomeSchema(homeDir);
+  await ensureStationHomeSchemaAsync(homeDir, { signal });
   const signature = await registrySignature(homeDir);
   if (signature === null) throw new AgentRegistryConflictError();
   const current = await readRegistry(homeDir);
