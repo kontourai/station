@@ -5,7 +5,14 @@ import {
 } from '@kontourai/station-contracts/managed-policy';
 
 type Pipes = { input: Readable; output: Writable };
-type Intent = { id: number; release?: () => void; turns?: number };
+type ReserveReview = () => Promise<{ turns: number; release?: () => void }>;
+type Intent = {
+  id: number;
+  review?: ReserveReview;
+  expires?: number;
+  release?: () => void;
+  turns?: number;
+};
 
 /**
  * One private pipe pair per desktop child. The parent owns the signed offer
@@ -26,6 +33,7 @@ export class DesktopRestart {
     evaluate: () => void,
     drain: () => void,
     pipes?: Pipes,
+    reserveReview?: ReserveReview,
   ): DesktopRestart | undefined {
     const channel =
       env.STATION_DESKTOP_CHANNEL === 'dev'
@@ -46,7 +54,7 @@ export class DesktopRestart {
       return;
     const streams = pipes ?? { input: process.stdin, output: process.stdout };
     if (!pipes && process.stdin.isTTY) return;
-    return new DesktopRestart(streams, boot, evaluate, drain);
+    return new DesktopRestart(streams, boot, evaluate, drain, reserveReview);
   }
 
   private constructor(
@@ -54,6 +62,7 @@ export class DesktopRestart {
     private readonly boot: string,
     private readonly evaluate: () => void,
     private readonly drain: () => void,
+    private readonly reserveReview?: ReserveReview,
   ) {
     pipes.input.once('end', this.close);
     pipes.input.once('close', this.close);
@@ -72,6 +81,7 @@ export class DesktopRestart {
       | 'connected'
       | 'waiting'
       | 'reserved'
+      | 'reviewing'
       | 'declined'
       | 'cancelled'
       | 'draining',
@@ -85,6 +95,9 @@ export class DesktopRestart {
           boot: this.boot,
           id,
           state,
+          ...(state === 'connected' && this.reserveReview
+            ? { review: true }
+            : {}),
           turns,
         })}\n`,
       );
@@ -111,14 +124,17 @@ export class DesktopRestart {
   };
 
   private command(frame: string) {
-    const match = /^(reserve|cancel|drain) ([1-9][0-9]{0,14})$/.exec(frame);
+    const match =
+      /^(reserve|review|cancel|drain|confirm) ([1-9][0-9]{0,14})$/.exec(frame);
     if (!match) return this.close();
     const id = Number(match[2]);
-    if (match[1] === 'reserve') {
+    const review = match[1] === 'review';
+    if (match[1] === 'reserve' || review) {
       if (id <= this.last) return;
       this.last = id;
-      if (this.intent) return this.reply(id, 'declined');
-      this.intent = { id };
+      if (this.intent || (review && !this.reserveReview))
+        return this.reply(id, 'declined');
+      this.intent = { id, review: review ? this.reserveReview : undefined };
       this.evaluate();
       return;
     }
@@ -129,12 +145,26 @@ export class DesktopRestart {
       this.intent = undefined;
       current.release?.();
       this.reply(id, 'cancelled');
-    } else if (current.release) {
+    } else if (
+      current.release &&
+      match[1] === (current.review ? 'confirm' : 'drain')
+    ) {
+      // A suspended process can read queued input before its timer runs.
+      if (current.expires === undefined || Date.now() >= current.expires)
+        return this.expire(current);
       clearTimeout(this.deadline);
       this.draining = true;
       this.reply(id, 'draining');
       this.drain();
     }
+  }
+
+  private expire(current: Intent) {
+    if (this.intent !== current || this.draining) return;
+    clearTimeout(this.deadline);
+    this.intent = undefined;
+    current.release?.();
+    this.reply(current.id, 'declined');
   }
 
   async check(
@@ -143,9 +173,9 @@ export class DesktopRestart {
   ) {
     const current = this.intent;
     if (!current || current.release) return;
-    let result: Awaited<ReturnType<typeof reserve>>;
+    let result: { turns?: number; release?: () => void };
     try {
-      result = await reserve();
+      result = await (current.review ?? reserve)();
     } catch {
       if (this.intent === current) {
         this.intent = undefined;
@@ -154,21 +184,25 @@ export class DesktopRestart {
       return;
     }
     if (this.intent !== current) {
-      if ('release' in result) result.release();
+      result.release?.();
       return;
     }
-    if ('release' in result) {
+    if (result.release) {
       current.release = result.release;
       // A suspended or unresponsive desktop must not leave a healthy
       // server permanently closed to turns. Late drains are ignored.
-      this.deadline = setTimeout(() => {
-        if (this.intent !== current || this.draining) return;
-        this.intent = undefined;
-        current.release?.();
-        this.reply(current.id, 'declined');
-      }, 30_000);
+      current.expires = Date.now() + 30_000;
+      this.deadline = setTimeout(() => this.expire(current), 30_000);
       this.deadline.unref();
-      this.reply(current.id, 'reserved');
+      if (current.review) this.reply(current.id, 'reviewing', result.turns);
+      else this.reply(current.id, 'reserved');
+      return;
+    }
+    // A person asked to see what would stop now. Never leave a delayed
+    // interruption request behind a dispatch still being prepared.
+    if (current.review) {
+      this.intent = undefined;
+      this.reply(current.id, 'declined');
       return;
     }
     // Preparing work can settle without an orchestration event.
