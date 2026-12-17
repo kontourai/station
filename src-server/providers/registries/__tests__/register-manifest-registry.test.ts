@@ -46,7 +46,7 @@ describe('registerManifestRegistryProvider', () => {
     expect(
       items.find((item) => item.catalog?.itemId === 'meeting-notes')?.source,
     ).toBe(
-      'https://github.com/kontourai/station-plugins.git#meeting-notes-v1.1.1',
+      'https://github.com/kontourai/station-plugins.git#meeting-notes-v1.2.0',
     );
     expect(items.find((item) => item.catalog?.itemId === 'drops')?.source).toBe(
       'https://github.com/kontourai/drops.git#v0.2.0',

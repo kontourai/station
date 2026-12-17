@@ -660,7 +660,7 @@ and need registry access; a local catalog does not promise a network-free build.
 
 Releases using the default catalog also show **Kontour AI** in
 **Apps → Discover**. This separate source is a [local copy](../../examples/registry/kontour.json)
-of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/8b75198f6d3fe485262c0169d55b1dd463cbcd60/distributions/kontour-default/manifest.json).
+of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/437fbdbede7c087ed9385c7f6f7497d0d898573f/distributions/kontour-default/manifest.json).
 Browsing works offline. Desktop and portable server releases include the
 Project Board package for offline installation. Other listings and source
 checkouts use Git tags and may need npm access. Review each installation
@@ -677,8 +677,19 @@ A configured `registryUrl` replaces both default catalogs.
   see the full transcript and any compiled notes. For a narrower handoff,
   save personally and create a Task from a reviewed action item.
   **Enable Meeting assistant** and turn on **Local speech** for audio.
-  Call reminders need the companion connected to an open Capture tab
-  in the same browser profile as the meeting. The external plugin shares
+  On a supported local Station desktop build, turn on **Watch for meetings**
+  in **Capture** and approve the session. This preview detects microphone
+  use by a browser or calling app. It can miss muted calls or prompt during
+  voice search. Enable **System notifications** separately for background
+  reminders. **Open recorder** takes you to Capture. Recording requires a
+  separate action and everyone's permission.
+
+  In Chrome or Edge, choose **Set up call detection** in **Capture** to load
+  the optional browser companion. Turn on **Watch for meetings**, connect the
+  companion on the Station tab and keep that tab open in the same browser
+  profile as the call. The companion cannot attach to the desktop window.
+  In **Library**, [Graph view](./knowledge.md#meeting-notes-capture-and-recall)
+  opens the selected store without an external database. The external plugin shares
   the older text example's ID. Review an existing installation before replacing it.
 - [Product Workshop](https://github.com/kontourai/station-plugins/tree/main/plugins/product-workshop)
   adds a visual skill for exploring a product decision. In **New chat**,
