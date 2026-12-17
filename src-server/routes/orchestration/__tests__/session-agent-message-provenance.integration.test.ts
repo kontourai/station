@@ -19,6 +19,7 @@ import { engineId } from '@kontourai/station-contracts/agent-identity';
 import { STEERING_ENGINE_DURABILITY } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { conversationReferenceUrl } from '@kontourai/station-contracts/surface-deep-link';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
 import { unframeAgentMessage } from '@kontourai/station-shared/agent-message-frame';
 import { Hono } from 'hono';
@@ -580,7 +581,7 @@ describe('#3419 an agent message carries who sent it', () => {
     });
 
     test('a conversation link in an agent-delivered message grants no read, while the same link from a person does', async () => {
-      const link = '[Fix login](/activity?session=sender-session)';
+      const link = `[Fix login](${conversationReferenceUrl('sender-session')})`;
       await call({
         sessionId: 'recipient-session',
         text: `Compare with ${link} please.`,
@@ -594,7 +595,7 @@ describe('#3419 an agent message carries who sent it', () => {
       const { deps, reads } = readRoutes();
       const [delivered] = turnStarts('recipient-session');
       expect(delivered?.prompt).toContain(
-        '](/activity?session=sender-session)',
+        '](/?surface=chat&session=sender-session)',
       );
       // The recorded actor is the agent's: not a person's.
       expect(deps.isPersonActor(delivered?.clientOrigin?.actor)).toBe(false);

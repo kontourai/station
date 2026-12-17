@@ -1,5 +1,5 @@
+import { conversationReferenceUrl } from '@kontourai/station-contracts/surface-deep-link';
 import {
-  canonicalSessionReferenceUrl,
   parseComposerMentions,
   parseComposerSessionReferences,
   safeSessionReferenceLabel,
@@ -74,7 +74,7 @@ export function expandComposerMentions(
     if (item.kind === 'reference') {
       const reference = item.token;
       text += value.slice(cursor, reference.canonicalStart);
-      text += `[${safeSessionReferenceLabel(reference.label)}](${canonicalSessionReferenceUrl(reference.conversationId)})`;
+      text += `[${safeSessionReferenceLabel(reference.label)}](${conversationReferenceUrl(reference.conversationId)})`;
       cursor = reference.canonicalEnd;
       continue;
     }
