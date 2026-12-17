@@ -49,7 +49,7 @@ const matcherSchema = z.object({
   type: z
     .enum(AUTOMATION_EVENT_TYPES)
     .describe(
-      `One of: github.workflow_run.completed, fields repository, ${AUTOMATION_EVENT_FIELDS['github.workflow_run.completed'].slice(1).join(', ')}; github.issue.opened, fields repository, ${fields('github.issue.opened')}; github.pull_request.opened, fields repository, ${fields('github.pull_request.opened')}. The two opened types require a github-poll source and the new item triggers preview. Only workflow runs support episodes.`,
+      `All events support repository. Other fields by type: github.workflow_run.completed: ${AUTOMATION_EVENT_FIELDS['github.workflow_run.completed'].slice(1).join(', ')}; github.issue.opened: ${fields('github.issue.opened')}; github.pull_request.opened: ${fields('github.pull_request.opened')}. Opened events require github-poll and the new item triggers preview.`,
     ),
   where: z
     .record(z.string(), z.union([z.string(), z.array(z.string())]))
