@@ -8,6 +8,8 @@ Settings is regrouped by who a setting affects, Developer becomes a Settings gro
 
 ## What is wrong today
 
+These observations describe the fresh install reviewed on 2026-11-21. See the [execution plan](../plans/first-release-ui.md) for the changes they prompted.
+
 - Settings has 10 pages and about 105 rows. General alone mixes four owners: approvals, the default model, agent instructions and the Review guide model. Advanced holds nine unrelated sections, including, on a fresh install, 58 visible preview toggles in one 6000px scroll.
 - Appearance has two homes: a Settings › Appearance stub that links out, and the /appearance page. There is no header theme toggle.
 - Notifications lists "Station local UI", "(2)" … "(8)" as identical device rows with identical controls.

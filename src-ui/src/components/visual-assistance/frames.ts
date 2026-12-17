@@ -40,12 +40,16 @@ export function imageFile(frame: Frame, index: number) {
 }
 
 export function readGuide(text: string) {
-  const target = /\nPOINT (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)\s*$/.exec(text);
+  const target = /\sPOINT (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)\s*$/.exec(text);
   if (!target) return { text };
+  const answer = text.slice(0, target.index).trim();
+  // Some models append the coordinates to the sentence. Don't read them aloud
+  // or place a marker unless the directive is on its own line.
+  if (!target[0].startsWith('\n')) return { text: answer };
   const x = Number(target[1]);
   const y = Number(target[2]);
   return {
-    text: text.slice(0, target.index).trim(),
+    text: answer,
     point: x <= 100 && y <= 100 ? { x, y } : undefined,
   };
 }

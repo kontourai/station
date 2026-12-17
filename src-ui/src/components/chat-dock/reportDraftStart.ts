@@ -4,7 +4,7 @@ import {
 } from '../../connections/station-connection';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import type { ToastOptions } from '../../contexts/ToastContext';
-import { conversationTitle } from '../../lib/continue-in-project';
+import { conversationTitle } from '../../lib/conversation-title';
 import {
   fullAccessRefusalNotice,
   isFullAccessRefusal,

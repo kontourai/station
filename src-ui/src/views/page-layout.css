@@ -961,6 +961,8 @@
   }
 
   .section-navigation__tools {
+    /* Leave room for focus rings inside the scrolling rail. */
+    padding: var(--k-space-1) 0 0 var(--k-space-1);
     margin-block-end: var(--k-space-3);
   }
 

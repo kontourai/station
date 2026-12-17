@@ -16,11 +16,13 @@ Settings row from the [command palette](../guides/keyboard-shortcuts.md#command-
 | Device hosts | **Advanced** | On this Station |
 
 Search for **quiet hours** to set a delivery window, or **text size** to
-open Appearance. **Clear search** returns to the section you were reading.
+adjust it in place. In Chat and Appearance, search shows only matching
+controls. If the only match needs a different device, Settings tells you
+where to find it. Clear the search to return to the section you were reading.
 
 In **Notifications**, browser Web Push reflects the selected Station’s
-registration. Turning it off removes the local subscription. Station
-reports failed registration cleanup separately.
+registration. Turn it off here before revoking browser permission so Station
+can remove the subscription and report any cleanup problems.
 [Web Push notifications](https://github.com/kontourai/station/blob/main/docs/guides/web-push-notifications.md)
 
 Use **Keyboard shortcuts** to inspect focus conditions and change bindings
@@ -427,8 +429,8 @@ removed, or kept for a stated reason
 | `session-goals` | Session goals | Adds engine Goal inspection and paused-objective editing to Chat settings. With Chat workspace on, open Details → Setup to see the goal and any Codex-reported budget progress. | The current Codex adapter supports read, save paused, pause and clear; Muse on `muse serve` supports read, pause and clear and reports no token or time figures. Activation and Station-managed goal loops are unavailable; reads do not start an engine. |
 | `permissions-preview` | Preview approval modes | In **Settings → Permissions and safety**, choose a Project, Agent, or engine to see which saved approval mode a new chat would request and where it comes from. | Uses existing settings reads. Preview changes no settings and starts no chat. |
 | `coordinator-session` | Coordinator chat | Lets you make one chat your personal agent ([Houston](https://github.com/kontourai/station/blob/main/docs/user/houston.md)), shown on Home and woken when work you can read needs you, fails or finishes. | Each wake is a model call. On an engine with Station tools it acts with your permissions. Turning it off keeps your choice of chat; nothing is woken and queued updates are not sent. |
-| `standing-agents` | Standing Agents | Set up named agents with their own chats, memory notes, and routines. Choose a template and review a proposal before creating an agent. | Starting the home chat and running routines can use model credits. New routines start paused. Turning the preview off prevents new routine turns and keeps your settings and chats. |
-| `ops-cockpit` | Ops Cockpit | Reveals work lanes and a read-only Standing Agents strip in the installed Ops Cockpit reference layout. The strip has its own Standing Agents preview and access checks. | Off by default. Install the reference package separately. This controls the reference pane. Plugins can use the general read-only SDK APIs under their usual access rules. |
+| `standing-agents` | Orbit | Give recurring work a name, a dedicated chat, notes, routines and a patch that shows recent runs. | Starting the home chat and running routines can use model credits. New routines start paused. Turning the preview off prevents new routine turns and keeps your settings and chats. |
+| `ops-cockpit` | Ops Cockpit | Reveals work lanes and a read-only Orbit strip in the installed Ops Cockpit reference layout. The strip has its own Orbit preview and access checks. | Off by default. Install the reference package separately. This controls the reference pane. Plugins can use the general read-only SDK APIs under their usual access rules. |
 | `coordinator-picture` | Coordinator working picture | Lets the designated coordinator keep short notes about readable work, shown on Home. | Needs Coordinator chat. Notes can contain work details; access to each source is rechecked. Finished notes expire after seven days. |
 | `usage-status-capsule` | Usage status in the header | Opens provider-reported allowance windows and reset times from the header. Usage changes to a warning when any of these windows has under 10% left. | Off by default. Uses the existing account usage reads and provider permissions. Reads can contact an opted-in provider and refresh while the app is visible. |
 | `settings-overview` | Settings overview | Opens Settings to current account and device values and saved Stations. Station rows show the default mode, devices with access, and seven days of reported token usage when those reads are available. Open a Station to see its settings. Members have read-only Station controls. | Off by default. Checks access to saved Stations while the overview is open. Settings links and account preferences keep their existing permissions and storage. |
@@ -457,7 +459,7 @@ removed, or kept for a stated reason
 | `plugin-tool-gateway` | Plugin tools for external engines | Let an installed Agent use its plugin's [approved tools](https://github.com/kontourai/station/blob/main/docs/guides/plugins.md) from Codex, OpenCode, Claude and compatible ACP engines. | Off by default on personal Stations. Approve individual tools for unattended use, then start a new session. Tools can run plugin code or contact outside services. Disabling the preview blocks further gateway calls. |
 | `plugin-agent-engine-choice` | Plugin Agent engine choice | Installing a plugin puts each of its Agents that names no engine on the engine your Station's Agent uses. The install preview lets you pick another engine first. | Off by default. The choice is kept like an engine picked under Agents, so plugin updates keep it. With no engine set up, the Agent stays on Station's engine. Applies to installs from a source and from Discover. Update gives this engine only to Agents the new version adds. |
 | `plugin-recovery-inventory` | Plugin recovery inventory | Enables the operator's retained plugin backup listing and manual recovery guidance. | The listing reveals local backup paths to the operator; it does not restore backups. |
-| `plugin-operational-contributions` | Plugin operational contributions | Enables operator discovery of consented Automation triggers and Standing Agent templates. Custom Chat-App delivery requires an embedding host that supplies `chatChannelAdapters`. | Catalog reads inspect installed package bytes. Custom delivery sends messages to a bound external channel. Operator UI and routes for channel binding, identity linking, and kill switches are pending. Turning the preview off stops new sends. |
+| `plugin-operational-contributions` | Plugin operational contributions | Enables operator discovery of consented Automation triggers and Orbit agent templates. Custom Chat-App delivery requires an embedding host that supplies `chatChannelAdapters`. | Catalog reads inspect installed package bytes. Custom delivery sends messages to a bound external channel. Operator UI and routes for channel binding, identity linking, and kill switches are pending. Turning the preview off stops new sends. |
 | `visual-assistance` | Visual assistance | [Ask about a screen](https://github.com/kontourai/station/blob/main/docs/guides/visual-assistance.md), get a pointer or prepare a chat draft. | Off by default. Ask and Guide send the pictures and question to the Station model and may use credits. Draft adds attachments for review before Send. |
 | `browser-artifacts` | Browser artifacts | Enables Browser annotation, chat attachment, recording and network diagnostics. | Images and clips can contain page content; recording uses FFmpeg and temporary storage; network query values are redacted. |
 | `walkthroughs` | Walkthroughs | Imports narrated recordings and enables Task-bound Browser and Device clips. | One-time consented media/speech tool download; CPU use; recordings may contain private information. |
@@ -519,16 +521,56 @@ removed, or kept for a stated reason
 | `milestone-feed` | Milestone feed | Lets the Station's operator read which of their own chats ended a turn or need a person, from the `station` CLI (`station milestones`) and the SDK, instead of asking each chat. It is a read you repeat: `--follow` asks again every few seconds. | Read-only, and for the operator alone: any other credential is refused, agents in Station do not read it, and a hosted Station does not offer it. A line is a kind, a chat and a time, never text or a conversation. It covers the events still in Station's live record, so a chat archived before you read it is not in it. A chat attached from outside Station is not in it yet. A turn that ends again after more than 200 of its own events shows twice. Pull request feedback is not in it. Nothing is kept for it and nothing is held open. Turned off, Station answers as if the route did not exist. |
 | `usage-by-agent` | Usage by agent | Groups recorded usage by Agent on this Station. See [Usage by agent](https://github.com/kontourai/station/blob/main/docs/guides/monitoring.md#usage-by-agent). | Read-only. Uses the existing usage window and does not start model calls. |
 
-**Standing Agents** (`standing-agents`): open **Standing Agents** and choose
-**+ New standing agent**. Pick a starter role or describe the responsibility,
-then review the name, instructions, Agent template and Station in the proposal.
-**Create standing agent** saves the setup. Use **Start home chat** to open a
-new chat with **Ask first** approvals, or enter an existing conversation ID in
-the proposal to keep that chat's approval settings. Choose a chat you own
-with restricted access. For a Project chat, Station must verify the original
-Project and your permission to run there.
+**Orbit** (`standing-agents`) gives a recurring responsibility its own chat.
+An **Agent** in **Customize** defines the engine, tools and instructions
+you can reuse across chats. In Orbit, you can use the same Agent template
+for Daybreak, which prepares a morning brief, and Radar, which checks
+dependencies. Each has its own instructions, notes and routines.
 
-In the home chat inspector, **Routines** accepts a UTC cron schedule or a
+To repeat work from a local chat you can edit, open the chat menu and choose
+**Put in Orbit…**. Review the first available request as a starting brief.
+Edit or omit the notes drawn from later requests. Only the text you keep
+goes into the new setup. The original transcript, files and approvals stay
+in the source chat. Choose **Repeat weekly** to set a day and local time.
+**Start chat and save paused** starts a new **Ask first** chat, which can
+use model credits. Check the saved schedule on **Latest**. Choose
+**Manage routines** to run it once or turn on **Scheduled**. A one-time
+run leaves the schedule paused. On older Stations, check the displayed UTC
+time because the local hour can shift when clocks change.
+
+To start from a template or keep an existing chat instead, follow these steps.
+
+1. Open **Orbit** and choose **Add to Orbit**.
+2. Pick a starter role or describe the work and choose **Review proposal**.
+   To keep a chat you own, select **Choose an existing chat**.
+   It keeps its Agent and approval settings. Use a chat with restricted
+   access. For a Project chat, Station checks the original Project and
+   your permission to run there.
+3. Review the name, patch and instructions. For a new chat, choose a
+   Station and **Agent template**. Choose **Save to Orbit**.
+4. For a new chat, choose **Start home chat** when ready. It starts with
+   **Ask first** approvals. Saving alone sends no message.
+
+After starting a local chat, open **Latest** to see routine activity or
+**Conversation** to continue the chat. **Runs** shows up to 24 recent
+runs from current routines. Select a stitch on the patch or a row in the
+list, then **Run details** to open that run in Automations. Retries share
+one stitch. **Webhook routine** identifies the routine, which you can
+also run manually.
+
+**Latest** and **Runs** show a report when Station can match the run to
+a turn. The reply is the agent’s account. **Station recorded** shows the
+tool outcomes reported for that turn. A completed run can include a failed
+tool call. Check important claims against their sources. Expand the
+instructions and notes to see what Station sent at the time, even if you
+edited them later. If the previous run of the same routine is available,
+the report also compares the two messages. **Review in chat** opens the
+home chat for a pending request.
+**Agenda** lists the next run of each active local schedule in your time
+zone. Select a row to open that agent.
+
+In **Setup**, change the patch, instructions or memory notes. You write
+these notes yourself. Under **Routines**, add a UTC cron schedule or a
 [signed inbound webhook](https://github.com/kontourai/station/blob/main/docs/guides/inbound-webhooks.md#wake-a-standing-agent-routine).
 New routines start paused. Turn on **Scheduled** or **Enabled** to activate
 the trigger. **Run now** runs the routine once, even when paused. The home
@@ -548,9 +590,8 @@ Removing an agent deletes its routines and keeps the home chat.
 
 **Runs on** shows the chosen Station and the result of checking a saved
 peer's connection and access. Open a peer home chat from Chats on that
-Station. The inspector on this Station holds routine management for peer
-chats. To set up a routine there, enroll the chat as a Standing Agent on the
-peer itself.
+Station. To manage routines for a peer chat, add it to Orbit on the peer
+itself.
 
 **Reach from** offers Discord channels already configured for the local
 home conversation. Everyone in the channel can see replies, including

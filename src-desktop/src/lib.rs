@@ -16093,7 +16093,13 @@ If a stable instance is running, this launch will focus its window and exit.",
                 #[cfg(not(feature = "managed-host"))]
                 finish(app.handle(), desktop_runtime_resource_dir(app.handle())?)?;
                 #[cfg(feature = "managed-host")]
-                managed_host::start(app.handle().clone(), updater_channel, allow_host_download, finish);
+                managed_host::start(
+                    app.handle().clone(),
+                    updater_channel,
+                    allow_host_download,
+                    service_state::resolve_station_home_for_channel(packaged_channel.map(std::ffi::OsStr::new)),
+                    finish,
+                );
 
             }
 

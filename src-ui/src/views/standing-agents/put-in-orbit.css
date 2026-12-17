@@ -1,0 +1,12 @@
+.orbit-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  min-block-size: 44px;
+}
+
+.orbit-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: var(--k-space-3);
+}

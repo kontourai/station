@@ -141,7 +141,9 @@ import {
   SETTINGS_CATALOG,
   SETTINGS_SECTIONS,
   type SettingsNavGroup,
+  settingsPlatformMessage,
   settingsRow,
+  unavailableSettingsPlatform,
 } from './settings/settings-catalog';
 import {
   SETTINGS_PAGES,
@@ -245,30 +247,29 @@ function AppearanceSettings({
   const { isMobile } = usePlatformProfile();
   const { hapticsEnabled, terminalScreenReader } = useDeviceSettings();
   const { setDeviceSetting } = useDeviceSettingsActions();
-  const show = (id: string) =>
-    !matches || matches.some((entry) => entry.id === id);
   return (
-    <Section icon="◐" title="Appearance" id="section-appearance">
-      {show('theme') && (
-        <PageRow
-          {...settingsRow('theme')}
-          description="Choose colors, fonts and density in Appearance."
-          control={
-            <span className="settings__appearance-controls">
-              <ThemeToggle />
-              <OpenAppearanceButton section="theme" />
-            </span>
-          }
-        />
-      )}
-      {show('text-size') && (
-        <PageRow
-          {...settingsRow('text-size')}
-          description="Scales text across Station."
-          control={<TextSizeControl />}
-        />
-      )}
-      {isMobile && show('haptic-feedback') && (
+    <Section
+      icon="◐"
+      title="Appearance"
+      id="section-appearance"
+      matches={matches}
+    >
+      <PageRow
+        {...settingsRow('theme')}
+        description="Choose colors, fonts and density in Appearance."
+        control={
+          <span className="settings__appearance-controls">
+            <ThemeToggle />
+            <OpenAppearanceButton section="theme" />
+          </span>
+        }
+      />
+      <PageRow
+        {...settingsRow('text-size')}
+        description="Scales text across Station."
+        control={<TextSizeControl />}
+      />
+      {isMobile && (
         <PageRow
           {...settingsRow('haptic-feedback')}
           description="Vibrate while replies stream and when you copy, pair, or confirm a destructive action."
@@ -283,28 +284,24 @@ function AppearanceSettings({
           }
         />
       )}
-      {show('terminal-screen-reader') && (
-        <PageRow
-          {...settingsRow('terminal-screen-reader')}
-          description="Keep a text copy of each terminal for screen readers and announce new output."
-          control={
-            <Toggle
-              checked={terminalScreenReader}
-              onChange={(checked) =>
-                setDeviceSetting('terminalScreenReader', checked)
-              }
-              label={settingsRow('terminal-screen-reader').title}
-            />
-          }
-        />
-      )}
-      {show('accent-color') && (
-        <PageRow
-          {...settingsRow('accent-color')}
-          description="Set the color of buttons, links and focus outlines."
-          control={<OpenAppearanceButton section="accent" />}
-        />
-      )}
+      <PageRow
+        {...settingsRow('terminal-screen-reader')}
+        description="Keep a text copy of each terminal for screen readers and announce new output."
+        control={
+          <Toggle
+            checked={terminalScreenReader}
+            onChange={(checked) =>
+              setDeviceSetting('terminalScreenReader', checked)
+            }
+            label={settingsRow('terminal-screen-reader').title}
+          />
+        }
+      />
+      <PageRow
+        {...settingsRow('accent-color')}
+        description="Set the color of buttons, links and focus outlines."
+        control={<OpenAppearanceButton section="accent" />}
+      />
     </Section>
   );
 }
@@ -391,7 +388,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     diffWrap,
   } = useDeviceSettings();
   const { setDeviceSetting, resetDeviceSetting } = useDeviceSettingsActions();
-  const { isMobile, isDesktop } = usePlatformProfile();
+  const platform = usePlatformProfile();
+  const { isMobile, isDesktop } = platform;
   const stationName = useActiveStationName();
   const regionModel = useRegionModelOptional();
   const chatDockRegion = regionModel && chatRegion(regionModel.regions);
@@ -543,7 +541,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     OPERATOR_PROOF_SECTION_IDS.has(section)
       ? isOperator
       : operatorSectionsSelectable || !OPERATOR_ONLY_SECTION_IDS.has(section);
-  const matches = searchQuery.trim()
+  const results = searchQuery.trim()
     ? matchingSettingsRows(searchQuery, {
         isOperator,
         developerToolsEnabled,
@@ -552,6 +550,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         chatWorkspaceEnabled: chatWorkspace,
       })
     : null;
+  const matches =
+    results?.filter((entry) => !unavailableSettingsPlatform(entry, platform)) ??
+    null;
+  const singleResult = results?.length === 1 ? results[0] : undefined;
+  const requiredPlatform =
+    singleResult && unavailableSettingsPlatform(singleResult, platform);
   const visibleSections = new Set(
     matches
       ? matches.map((entry) => entry.section)
@@ -621,21 +625,16 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       window.history.replaceState(window.history.state, '', url);
       return;
     }
-    if (entry.conditional === 'mobile' && !isMobile) {
+    const required = unavailableSettingsPlatform(entry, {
+      isMobile,
+      isDesktop,
+    });
+    if (required) {
       const url = new URL(window.location.href);
       url.searchParams.delete('highlight');
       window.history.replaceState(window.history.state, '', url);
       setHighlightAnnouncement(
-        formatSettingsMessage('unavailableMobile', locale),
-      );
-      return;
-    }
-    if (entry.conditional === 'desktop' && !isDesktop) {
-      const url = new URL(window.location.href);
-      url.searchParams.delete('highlight');
-      window.history.replaceState(window.history.state, '', url);
-      setHighlightAnnouncement(
-        formatSettingsMessage('unavailableDesktop', locale),
+        settingsPlatformMessage(entry.id, required, locale),
       );
       return;
     }
@@ -1236,7 +1235,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             overviewEnabled={overviewEnabled}
             searchRef={searchRef}
             searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
+            onSearchChange={(query) => {
+              setHighlightAnnouncement('');
+              setSearchQuery(query);
+            }}
             activeSection={activeSection}
             hrefForSection={hrefForSection}
             navigateToSection={navigateToSection}
@@ -1304,7 +1306,19 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         <div role="status">
           <FilteredEmpty
             query={searchQuery}
-            title={`No settings match “${searchQuery}”.`}
+            title={
+              singleResult?.title ??
+              `No settings match “${searchQuery.trim()}”.`
+            }
+            description={
+              singleResult && requiredPlatform
+                ? settingsPlatformMessage(
+                    singleResult.id,
+                    requiredPlatform,
+                    locale,
+                  )
+                : undefined
+            }
             clearLabel="Clear search"
             onClear={() => {
               setSearchQuery('');
@@ -1715,7 +1729,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           )}
 
           {sectionVisible('chat') && (
-            <Section icon="◇" title="Chat" id="section-chat">
+            <Section icon="◇" title="Chat" id="section-chat" matches={matches}>
               {/* The personal override falls back to the saved Station default below. */}
               <PageRow
                 {...settingsRow('chat-font-size')}
@@ -1762,26 +1776,16 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   </div>
                 }
               />
-              {/* #2182: the Station default the slider above falls back
-            to, beside it rather than in a Station card a reader would
-            have to know to look in. It is the one STATION-scope row in
-            a device box, so `containerScope="device"` makes it print a
-            "Station" chip — the chip is a DIFFERENCE from the group's
-            caption, and this is the first row that actually differs. */}
-              <StationSettingFields
-                label="Station chat settings"
+              <StationConfigSection
+                section="chat"
+                embedded
                 readOnly={stationReadOnly}
-              >
-                <StationConfigSection
-                  section="chat"
-                  embedded
-                  config={config}
-                  provenance={provenance}
-                  onChange={setConfig}
-                  containerScope="device"
-                  projectOverride={projectOverride}
-                />
-              </StationSettingFields>
+                config={config}
+                provenance={provenance}
+                onChange={setConfig}
+                containerScope="device"
+                projectOverride={projectOverride}
+              />
               {chatWorkspace && (
                 <PageRow
                   {...settingsRow('chat-return-behavior')}
@@ -1986,17 +1990,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   />
                 }
               />
-              {/* #2144 slice 6 item E. A group, not a new section: only
-            ONE destructive confirm has an action behind it today —
-            archive and quit do not exist, and "Clear all conversations"
-            deliberately keeps asking. It moved here from Appearance
-            with its heading (#2182): whether deleting a conversation
-            asks first is a fact about conversations, not about how the
-            app looks. */}
-              <h3 className="settings__group-title">Confirmations</h3>
+              {!matches && (
+                <h3 className="settings__group-title">Confirmations</h3>
+              )}
               <PageRow
                 {...settingsRow('confirm-conversation-delete')}
-                description="Ask before deleting a conversation. Deletion is permanent; clearing all conversations always asks."
+                description="Deletion is permanent. Clearing all conversations always asks for confirmation."
                 control={
                   <Toggle
                     checked={confirmConversationDelete}
