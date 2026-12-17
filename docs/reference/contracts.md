@@ -2335,7 +2335,8 @@ A forge can explicitly report that review requirements are satisfied even
 when it omits a review decision. GitLab has no merge queue status here.
 A missing fact is unknown. Unsupported and unavailable observations carry a
 reason. `PullRequest.headSha` and `baseSha` carry exact revisions when the
-provider supplies them.
+provider supplies them. `pullRequestWording` names a link's number by
+provider: a GitLab merge request reads `!42`, any other pull request `#42`.
 
 With the Pull request agent feedback preview enabled, conversation
 inventory pages carry optional linked observations and local workspace

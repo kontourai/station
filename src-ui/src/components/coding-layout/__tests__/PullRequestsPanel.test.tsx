@@ -572,6 +572,54 @@ describe('PullRequestsPanel', () => {
     );
   });
 
+  // #4834: GitLab's merge requests read as `!n`, in text and accessible names.
+  test('a GitLab checkout’s rows and links read as merge requests (!n)', async () => {
+    const gitlab = {
+      provider: 'gitlab',
+      host: 'gitlab.com',
+      url: 'https://gitlab.com/kontourai/station/-/merge_requests/17',
+    };
+    listQuery.data = result([pullRequest(gitlab)]);
+    links = [
+      {
+        ...gitlab,
+        repository: { owner: 'kontourai', name: 'docs' },
+        ref: '7',
+        source: 'explicit',
+        observedAt: '2026-10-01T00:00:00Z',
+        status: { state: 'unavailable', reason: 'Not readable' },
+      },
+    ];
+    mount();
+    await screen.findByText('Linked to this chat');
+    const [linked, listed] = rows();
+    expect(linked.textContent).toContain('gitlab.com/kontourai/docs !7');
+    expect(
+      within(linked).getByRole('button', { name: 'More actions for !7' }),
+    ).toBeTruthy();
+    expect(listed.textContent).toContain('!17');
+    expect(listed.textContent).not.toContain('#17');
+    expect(
+      within(listed).getByRole('button', { name: 'More actions for !17' }),
+    ).toBeTruthy();
+    // The rail's search finds a merge request by the number as GitLab writes it.
+    cleanup();
+    links = [];
+    workspacePreview = true;
+    listQuery.data = result([
+      pullRequest(gitlab),
+      pullRequest({ ...gitlab, ref: '18', title: 'Independent work' }),
+    ]);
+    mount();
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Search loaded pull requests' }),
+      { target: { value: '!17' } },
+    );
+    expect(rows().map((row) => row.textContent)).toEqual([
+      expect.stringContaining('Ship repository PR actions'),
+    ]);
+  });
+
   test('linking is one field behind a plus: a number reads against the checkout’s repository', async () => {
     mount();
     expect(screen.queryByRole('textbox')).toBeNull();
@@ -720,6 +768,24 @@ describe('CurrentBranchPullRequestLine', () => {
     expect(onOpen).toHaveBeenCalledWith(
       expect.objectContaining({ ref: '17', host: 'github.com' }),
     );
+  });
+
+  test('names a GitLab branch’s merge request as an MR (!n)', () => {
+    listQuery.data = result([
+      pullRequest({ provider: 'gitlab', host: 'gitlab.com' }),
+    ]);
+    render(
+      <CurrentBranchPullRequestLine
+        projectSlug="station"
+        activeRepoRoot="/repos/station"
+        onOpen={vi.fn()}
+      />,
+    );
+    const line = screen.getByRole('button', {
+      name: 'Open merge request !17: Ship repository PR actions',
+    });
+    expect(line.textContent).toContain('MR !17');
+    expect(line.textContent).not.toContain('#17');
   });
 
   test('renders nothing when the branch has no open pull request, or there is no remote', () => {
