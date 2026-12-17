@@ -386,9 +386,7 @@ describe('# pull request references in the reply composer', () => {
   test('a Station with the preview off says how to turn it on', async () => {
     sdk.getConversationPullRequestLinks.mockResolvedValue(linksWith());
     sdk.getPullRequestReferences.mockRejectedValue(
-      Object.assign(new StationHttpError('off', 404), {
-        code: 'feature_preview_disabled',
-      }),
+      new StationHttpError(404, 'off', { code: 'feature_preview_disabled' }),
     );
     const { textarea } = renderComposer();
     type(textarea, '#');

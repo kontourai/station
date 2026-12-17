@@ -48,12 +48,12 @@ export interface PullRequestReferenceChoice {
 }
 
 /** Rows the menu shows at most. */
-export const PULL_REQUEST_MENU_LIMIT = 12;
+const PULL_REQUEST_MENU_LIMIT = 12;
 /** A server search or number lookup waits this long after the last keystroke. */
-export const PULL_REQUEST_QUERY_DEBOUNCE_MS = 180;
+const PULL_REQUEST_QUERY_DEBOUNCE_MS = 180;
 const MIN_SEARCH_LENGTH = 2;
 
-export const pullRequestIdentityKey = (identity: PullRequestLinkIdentity) =>
+const pullRequestIdentityKey = (identity: PullRequestLinkIdentity) =>
   JSON.stringify([
     identity.provider,
     identity.host.toLowerCase(),

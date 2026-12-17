@@ -27,7 +27,7 @@ export interface ComposerSessionReference {
  * A pull request picked from the `#` menu. Its label is the number, shown in
  * the draft as `#123`; the send expands it to a link to `url`.
  */
-export interface ComposerPullRequestReference {
+interface ComposerPullRequestReference {
   label: string;
   provider: string;
   host: string;
@@ -62,7 +62,7 @@ export const MAX_PULL_REQUEST_REFERENCES = 16;
 const MAX_PULL_REQUEST_TITLE_CHARS = 300;
 const MAX_URL_CHARS = 2048;
 /** Every encoded token begins with one of these. */
-export const COMPOSER_TOKEN_PREFIXES = ['@[m:', '@[r:', '@[p:'] as const;
+const COMPOSER_TOKEN_PREFIXES = ['@[m:', '@[r:', '@[p:'] as const;
 
 export function hasComposerTokens(value: string): boolean {
   return COMPOSER_TOKEN_PREFIXES.some((prefix) => value.includes(prefix));
@@ -75,7 +75,7 @@ export function isPullRequestReferenceToken(
 }
 
 /** What the draft shows for a token: `#123` for a pull request, else `@label`. */
-export function composerTokenDisplay(token: ComposerToken): string {
+function composerTokenDisplay(token: ComposerToken): string {
   return `${isPullRequestReferenceToken(token) ? '#' : '@'}${token.label.replaceAll(/\s/gu, ' ')}`;
 }
 

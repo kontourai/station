@@ -15,7 +15,7 @@ export const PULL_REQUEST_REFERENCE_SEARCH_MAX = 100;
 /** How long one answer is reused: long enough for a burst of keystrokes. */
 export const PULL_REQUEST_REFERENCE_TTL_MS = 30_000;
 /** Distinct reads remembered at once; the oldest is forgotten first. */
-export const PULL_REQUEST_REFERENCE_MAX_ENTRIES = 64;
+const PULL_REQUEST_REFERENCE_MAX_ENTRIES = 64;
 const MAX_TITLE = 300;
 
 type ReferenceRead =
