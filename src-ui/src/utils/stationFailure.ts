@@ -37,6 +37,16 @@ export interface StationFailure extends ChatErrorTranslation {
   recovery: 'reconnect' | 'check' | 'retry';
 }
 
+/**
+ * What the failed request was trying to do, so a refusal (403) can say so.
+ * A chat send leaves it out and keeps "didn't accept this message"; a read
+ * says the Station refused this device access; a write names what was
+ * refused ("refused to create the board") or, without a phrase, the change.
+ */
+export type StationFailureAction =
+  | { kind: 'read' }
+  | { kind: 'write'; refusal?: string };
+
 /** Error text and codes are diagnostics; only verified outcomes prove refusal. */
 export function describeStationFailure(
   error: unknown,
@@ -47,6 +57,7 @@ export function describeStationFailure(
   mutationKey?: string,
   /** The computer an engine runs on, for the sentences that name it. */
   hostName = hostLabel(undefined),
+  action?: StationFailureAction,
 ): StationFailure {
   const value = error instanceof Error ? error : undefined;
   const status =
@@ -140,10 +151,14 @@ export function describeStationFailure(
     !applicationCopy &&
     (!domain || domain.title === 'Error')
   ) {
+    const refuser =
+      target || connection?.routeKind !== 'relay'
+        ? station
+        : 'The source Station';
     const body =
       remoteStatus === 401
         ? `Reconnect to ${target || connection?.routeKind !== 'relay' ? station : 'the source Station'}.`
-        : `${target || connection?.routeKind !== 'relay' ? station : 'The source Station'} didn't accept this message.`;
+        : `${refuser} ${refusalPredicate(action)}`;
     return {
       title: refused ? 'Not sent' : 'Access unavailable',
       body,
@@ -206,6 +221,15 @@ export function describeStationFailure(
     delivery: refused ? 'refused' : 'uncertain',
     recovery: refused ? 'retry' : 'check',
   };
+}
+
+function refusalPredicate(action: StationFailureAction | undefined): string {
+  if (action?.kind === 'read') return 'refused this device access.';
+  if (action?.kind === 'write')
+    return action.refusal
+      ? `refused to ${action.refusal}.`
+      : 'refused this change.';
+  return "didn't accept this message.";
 }
 
 /**
@@ -283,14 +307,39 @@ export function describeReadFailureDetail(
   error: unknown,
   connection?: StationConnection,
 ): string | undefined {
-  const failure = describeStationFailure(error, connection);
+  const failure = describeStationFailure(
+    error,
+    connection,
+    undefined,
+    undefined,
+    READ,
+  );
   return failure.unexplained ? undefined : failure.body;
 }
+
+const READ: StationFailureAction = { kind: 'read' };
 
 /** Shared safe read copy; raw errors belong behind Details. */
 export function describeReadFailure(
   error: unknown,
   connection?: StationConnection,
 ): string {
-  return describeStationFailure(error, connection).body;
+  return describeStationFailure(error, connection, undefined, undefined, READ)
+    .body;
+}
+
+/**
+ * Shared safe copy for a failed change that is not a chat message. `refusal`
+ * completes "Station refused to …" for a refused write ("create the board");
+ * without it the sentence names the change.
+ */
+export function describeWriteFailure(
+  error: unknown,
+  refusal?: string,
+  connection?: StationConnection,
+): string {
+  return describeStationFailure(error, connection, undefined, undefined, {
+    kind: 'write',
+    refusal,
+  }).body;
 }
