@@ -66,6 +66,10 @@ export const PROCESS_EXCLUSIVE_VITEST_FILES = Object.freeze([
   // The complete 1,200-thread seed/read/equivalence case owns its original
   // 10-second product-law bound in a fresh file/process lifecycle.
   'src-server/services/orchestration/__tests__/event-store-batched-projection.large.test.ts',
+  // #4492: the usage tree's default 5,000-observation bound, seeded and read
+  // through a real EventStore under a 120-second guard. It exceeded the
+  // ordinary lane's 30-second budget on a loaded hosted runner.
+  'src-server/services/orchestration/__tests__/thread-usage-tree.large.test.ts',
   // EventStore owns a high-cardinality SQLite fixture whose large replay and
   // backfill assertions are scheduler-sensitive under the two-worker pool.
   'src-server/services/orchestration/__tests__/event-store.test.ts',
