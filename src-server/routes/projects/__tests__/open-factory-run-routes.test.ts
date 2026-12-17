@@ -1248,6 +1248,27 @@ describe('Open Factory run routes', () => {
     ]);
   });
 
+  test('keeps parser and Git refusal details out of the response', async () => {
+    await s.enable();
+    for (const fields of [
+      { privateKeyName: true },
+      { revision: 'missing-private-branch' },
+    ]) {
+      const response = await call(
+        s.app,
+        'POST',
+        '/preview',
+        previewRequest(null, fields),
+      );
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({
+        success: false,
+        code: 'open_factory_invalid_request',
+        error: 'Check the Open Factory request fields and try again.',
+      });
+    }
+  });
+
   test('rejects revision expressions and options before reading the checkout', async () => {
     await s.enable();
     for (const revision of [

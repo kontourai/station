@@ -27,7 +27,6 @@ import {
   parseOpenFactoryRunResponseRequest,
   parseOpenFactoryRunResumeRequest,
 } from '@kontourai/station-contracts/open-factory-run';
-import { sanitizeFreeText } from '@kontourai/station-shared/redaction';
 import { type Context, Hono } from 'hono';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
@@ -65,6 +64,8 @@ type Action = (
   actor: OpenFactoryRunActor,
   body: () => Promise<unknown>,
 ) => Promise<{ data: unknown; status?: 200 | 201 }>;
+
+const INVALID_REQUEST = 'Check the Open Factory request fields and try again.';
 
 const OPERATOR_REQUIRED = {
   success: false as const,
@@ -153,7 +154,7 @@ export function createOpenFactoryRunRoutes(deps: OpenFactoryRunRouteDeps) {
             {
               success: false,
               code: 'open_factory_invalid_request',
-              error: sanitizeFreeText(error.message),
+              error: INVALID_REQUEST,
             },
             400,
           );
@@ -162,8 +163,12 @@ export function createOpenFactoryRunRoutes(deps: OpenFactoryRunRouteDeps) {
             {
               success: false,
               code: error.code,
-              error: sanitizeFreeText(error.message),
-              ...error.extra,
+              error:
+                error.code === 'open_factory_invalid_request'
+                  ? INVALID_REQUEST
+                  : 'Station refused the Open Factory run operation.',
+              revision: error.extra.revision,
+              diagnostics: error.extra.diagnostics,
             },
             error.status,
           );
