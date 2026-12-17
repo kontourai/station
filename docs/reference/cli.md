@@ -3370,11 +3370,15 @@ describe an earlier install. On Windows the command comes from the manifest
 beside the task's wrapper. A service that runs an installer-owned archive is
 reinstalled through that install's channel launcher (`station` or
 `station-nightly`); the launcher sets `STATION_ROOT`
-itself, so when the unit records another root no command is given. Otherwise
-the command is prefixed with `STATION_ROOT=…` when the unit's recorded root
-differs from the one a shell without `STATION_ROOT` would derive. When no
-command can be given, the explanation names the installed unit file to
-inspect.
+itself, so when the unit records another root no command is given. A service
+that runs a source checkout is reinstalled through that checkout's own
+`./station`, and one that runs an archive copy no installer owns through that
+copy's own `bin/station`, never a `station` found on `PATH`, which is usually
+another install's launcher. A unit that runs anything else gets no command.
+Otherwise the command is prefixed with `STATION_ROOT=…` when the unit's
+recorded root differs from the one a shell without `STATION_ROOT` would
+derive. When no command can be given, the explanation names the installed unit
+file to inspect.
 
 If the installed unit's `--base` is another home than the one `status` read,
 this home's manifest is left over from an earlier install. Two spellings of
@@ -3402,8 +3406,11 @@ exit 1, and name the `--base` that addresses the installed service. When the
 unit's home has no readable manifest, `start` and `stop` there cannot converge
 either, so the refusal instead names the two commands that resolve it:
 `service install --instance=<id>` from this home, which rewrites the unit to
-run from it, or `service uninstall --instance=<id> --base=<unit home>`, which
-removes the installed unit and reports it as uninstalled.
+run from it on this home's ports and host with no allowed origins (the refusal
+names the installed unit's `--port`, `--ui-port`, `--host` and
+`--allowed-origin` values to pass to keep them), or `service uninstall
+--instance=<id> --base=<unit home>`, which removes the installed unit and
+reports it as uninstalled.
 
 `service start` and `service stop` require the private service manifest that
 `service install` creates; they never infer a service registration from a
