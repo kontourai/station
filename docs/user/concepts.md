@@ -237,7 +237,9 @@ and keeps the Task out of Ready to merge, and so does a pull request it could
 not read. A Task someone marked blocked stays in Needs you whatever its pull
 requests say.
 Each card shows one status line and one next action. The Project page's
-Tasks section switches between this board and a list.
+Tasks section switches between this board and a list. Home and the Chats
+inbox word and file a Task the same way, from its run and the Task itself;
+they do not read its pull requests.
 
 A Task can **watch the pull requests** kept on it, when its Project's
 **Pull requests** setting is on or the Task's own **Watch pull requests** is

@@ -860,7 +860,8 @@ describe('buildHomeWorkItems', () => {
         id: 'task-1',
         kind: 'task',
         title: 'Persisted Task',
-        kindLabel: 'Task · In progress',
+        // The Tasks board's word for a Task whose run finished (#5057).
+        kindLabel: 'Task · Agent finished',
         projectLabel: 'project-alpha',
         agentLabel: 'Task',
         modelLabel: 'Model unavailable',
