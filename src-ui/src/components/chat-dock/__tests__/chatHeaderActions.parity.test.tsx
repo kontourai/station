@@ -224,7 +224,7 @@ describe('the one chat action list', () => {
     const actions = buildChatActions(
       fullInput({
         openInCoding: { label: 'Open in Coding', onSelect: onCoding },
-        openTerminal: { label: 'Open terminal', onSelect: onTerminal },
+        openTerminal: { onSelect: onTerminal },
       }),
     );
     const desktop = desktopNames(actions);
