@@ -1852,7 +1852,6 @@ export function ChatInputArea({
             {!startPending && secondaryActions && (
               <ComposerActionsMenu
                 {...secondaryActions}
-                hideCommandLauncher
                 onOpenCodingLayout={undefined}
                 attachAction={
                   phoneAttachInMenu

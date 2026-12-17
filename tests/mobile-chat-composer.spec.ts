@@ -5005,9 +5005,9 @@ for (const viewport of [
     ).toBeVisible();
     await closeRunSetup(page);
 
-    // Attach and Delegate are composer actions in `+`; the Commands row is
-    // left out because `/` opens commands. The dock's Chat actions menu owns
-    // the work panels.
+    // Attach, Delegate and the command launcher are composer actions in `+`
+    // (the launcher has no other phone entry point; `/` is the slash menu).
+    // The dock's Chat actions menu owns the work panels.
     const actionsMenuTrigger = page.getByRole('button', {
       name: 'Composer actions',
     });
@@ -5029,7 +5029,7 @@ for (const viewport of [
     ).toBeEnabled();
     await expect(
       menu.getByRole('menuitem', { name: 'Open command launcher' }),
-    ).toHaveCount(0);
+    ).toBeEnabled();
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
     await page
