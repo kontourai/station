@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { flushSync } from 'react-dom';
+import { idleAfterHomeStartPaint } from '../../app-shell/after-home-paint';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import { resolveViewFromPath } from '../../app-shell/routing';
@@ -19,6 +21,15 @@ import { QuietRow } from './QuietRow';
 import { SidebarAccountControl } from './SidebarAccountControl';
 import './ProjectSidebarFooter.css';
 import './QuietSidebar.css';
+
+/**
+ * Runs `use` with the route preloader, which loads once Home has painted or a
+ * row is about to be pressed, never before.
+ */
+const withRoutePreload =
+  (use: (module: typeof import('../../app-shell/route-preload')) => void) =>
+  () =>
+    void import('../../app-shell/route-preload').then(use, () => {});
 
 /**
  * The quiet sidebar's parts (`docs/design/first-release-navigation.md`,
@@ -87,6 +98,7 @@ function QuietFooter({
             ) : null
           }
           onSelect={() => go(customize.route)}
+          onIntent={withRoutePreload((m) => m.preloadRoute(customize.route))}
         />
       )}
       <div className="sidebar__quiet-settings">
@@ -97,6 +109,7 @@ function QuietFooter({
             current={view.type === 'settings'}
             collapsed={collapsed}
             onSelect={() => go(settings.route)}
+            onIntent={withRoutePreload((m) => m.preloadRoute(settings.route))}
           />
         )}
         <div className="sidebar__footer-identity">
@@ -195,6 +208,23 @@ export default function QuietSidebarPart({
   if (part === 'new-chat') return <QuietNewChat {...props} />;
   if (part === 'apps') return <ProjectSidebarBoards {...props} />;
   if (part === 'footer') return <QuietFooter {...props} />;
+  return <QuietPlaces {...props} />;
+}
+
+/**
+ * Automations. It also warms every destination row's page once Home has
+ * painted and the browser is idle, so a first visit does not wait on its code.
+ */
+function QuietPlaces(props: Omit<QuietSidebarPartProps, 'part'>) {
+  const onHome = props.activePath === '/';
+  useEffect(
+    () =>
+      idleAfterHomeStartPaint(
+        onHome,
+        withRoutePreload((m) => m.warmDestinations()),
+      ),
+    [onHome],
+  );
   const automations = APP_DESTINATION_REGISTRY.get('schedule');
   if (!automations) return null;
   const current =
@@ -211,6 +241,7 @@ export default function QuietSidebarPart({
         props.navigate(automations.route);
         if (props.isMobile) props.onAfterNavigate?.();
       }}
+      onIntent={withRoutePreload((m) => m.preloadRoute(automations.route))}
     />
   );
 }

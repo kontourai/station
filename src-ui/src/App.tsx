@@ -283,17 +283,21 @@ function App({
   });
 
   // Navigation functions (declared early so useEffect closures can reference them)
+  //
+  // A view with an address only commits through it: the store announces the
+  // committed URL and the location listener below derives the view from it.
+  // Setting the view first showed the destination before the unsaved-changes
+  // guard had answered, and left it under the old URL when the guard kept
+  // the person where they were.
   const navigateToView = useCallback(
     (view: NavigationView) => {
-      setCurrentView(view);
       if (view.type === 'layout') {
         setLayout(view.projectSlug, view.layoutSlug);
         return;
       }
       const path = getPathForView(view);
-      if (path) {
-        navigate(path);
-      }
+      if (path) navigate(path);
+      else setCurrentView(view);
     },
     [navigate, setLayout],
   );

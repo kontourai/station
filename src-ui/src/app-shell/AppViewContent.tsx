@@ -12,11 +12,12 @@ import { routeIdentity, routeSurfaceIdentity } from './route-identity';
 import { isCataloguePageTab } from './routing';
 import './route-transition.css';
 import { loadBuiltinHome } from './builtinViewLoaders';
-import { CustomizeShell } from './CustomizeShell';
+import { CustomizeShell, loadCustomizeNav } from './CustomizeShell';
 import {
   APP_DESTINATION_REGISTRY,
   customizeItemForView,
 } from './destination-registry';
+import { preloadableLazy } from './preloadable-lazy';
 import { RouteViewBoundary } from './RouteViewBoundary';
 
 // A pinned item's page carries "Unpin from sidebar" in its header. The chunk
@@ -46,7 +47,7 @@ const AgentsView = lazy(() =>
     default: module.AgentsView,
   })),
 );
-const CustomizeLanding = lazy(() =>
+const CustomizeLanding = preloadableLazy(() =>
   import('../views/customize/CustomizeLanding').then((module) => ({
     default: module.CustomizeLanding,
   })),
@@ -146,7 +147,7 @@ const StandingAgentsView = lazy(() =>
     default: module.StandingAgentsView,
   })),
 );
-const ScheduleView = lazy(() =>
+const ScheduleView = preloadableLazy(() =>
   import('../views/ScheduleView').then((module) => ({
     default: module.ScheduleView,
   })),
@@ -161,7 +162,7 @@ const ConsoleBoardView = lazy(() =>
     default: module.ConsoleBoardView,
   })),
 );
-const SettingsView = lazy(() =>
+const SettingsView = preloadableLazy(() =>
   import('../views/SettingsView').then((module) => ({
     default: module.SettingsView,
   })),
@@ -184,6 +185,19 @@ const PersonalBoardView = lazy(() =>
     default: module.PersonalBoardView,
   })),
 );
+
+/**
+ * What `route-preload` warms for each sidebar destination, by view type: the
+ * lazies the outlet renders (so a warmed page's first render does not
+ * suspend), and for Customize the list the shell loads beside its landing.
+ */
+export const ROUTE_PRELOADS: Partial<
+  Record<NavigationView['type'], (() => Promise<unknown>)[]>
+> = {
+  schedule: [ScheduleView.preload],
+  customize: [CustomizeLanding.preload, loadCustomizeNav],
+  settings: [SettingsView.preload],
+};
 
 interface AppViewContentProps {
   currentView: NavigationView;

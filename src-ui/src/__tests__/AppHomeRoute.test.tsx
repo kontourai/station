@@ -591,7 +591,7 @@ function resetHooks() {
   coreUpdateStatus.data = undefined;
   window.history.replaceState({}, '', '/');
   invalidateQueries.mockClear();
-  navigate.mockClear();
+  navigate.mockReset();
   showSurface.mockClear();
   setDockMode.mockClear();
   setLayout.mockClear();
@@ -1962,7 +1962,12 @@ describe('App navigation is urgent, so a slow route reveals its placeholder', ()
     );
 
     // The other real path: a view calls `onNavigate`, which is App's
-    // `navigateToView`.
+    // `navigateToView`. The store commits the URL and announces it, as
+    // `navigationStore.navigate` does.
+    navigate.mockImplementation((path: string) => {
+      window.history.pushState({}, '', path);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Go to Schedule' }));
     });
@@ -1979,5 +1984,23 @@ describe('App navigation is urgent, so a slow route reveals its placeholder', ()
     expect(settled.textContent).toBe('{"type":"schedule"}');
     expect(hiddenByReact(settled)).toBe(false);
     expect(screen.queryByTestId('route-pending-stub')).toBeNull();
+  });
+
+  test('a navigation the unsaved-changes guard holds leaves the view under its URL', async () => {
+    window.history.replaceState({}, '', '/apps/library');
+    render(<App />);
+    await act(async () => undefined);
+    // The guard is asking: `navigationStore.navigate` returns without
+    // committing or announcing anything.
+    navigate.mockImplementation(() => {});
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Go to Schedule' }));
+    });
+    expect(navigate).toHaveBeenCalledWith('/automations');
+    expect(window.location.pathname).toBe('/apps/library');
+    expect(screen.queryByTestId('route-pending-stub')).toBeNull();
+    const view = screen.getByTestId('app-view-content');
+    expect(view.textContent).toBe('{"type":"apps","tab":"library"}');
+    expect(hiddenByReact(view)).toBe(false);
   });
 });
