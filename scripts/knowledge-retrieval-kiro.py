@@ -71,7 +71,9 @@ def public_run(corpus):
 def run():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
-    for name in ("holdout", "field", "independent", "final", "confirmation", "challenge"):
+    for name in (
+        "holdout", "field", "independent", "final", "confirmation", "challenge", "replication"
+    ):
         group.add_argument("--" + name, action="store_const", const=name, dest="fixture")
     group.add_argument("--public", type=Path, metavar="EXPORT.json")
     args = parser.parse_args()

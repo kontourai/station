@@ -3,7 +3,13 @@ import { expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../src-server/domain/file-storage-adapter.js';
 import corpus from '../fixtures/knowledge-retrieval.json' with { type: 'json' };
+import challenge from '../fixtures/knowledge-retrieval-challenge.json' with {
+  type: 'json',
+};
 import independent from '../fixtures/knowledge-retrieval-independent.json' with {
+  type: 'json',
+};
+import replication from '../fixtures/knowledge-retrieval-replication.json' with {
   type: 'json',
 };
 import {
@@ -39,6 +45,42 @@ test('multilingual questions reach supporting passages with bounded noise', asyn
   expect(score.evidenceInTopFive).toBeGreaterThanOrEqual(52);
   expect(score.unwantedResults).toBeLessThanOrEqual(11);
 }, 60000);
+
+// Keep both the first blind trial and its independent replication. Check
+// support alongside noise so abstaining indiscriminately cannot pass.
+test.each([
+  {
+    name: 'challenge',
+    notes: challenge,
+    first: 57,
+    supported: 60,
+    negatives: 36,
+    unwanted: 27,
+  },
+  {
+    name: 'replication',
+    notes: replication,
+    first: 47,
+    supported: 47,
+    negatives: 27,
+    unwanted: 19,
+  },
+])(
+  '$name keeps supported passages while rejecting more missing facts than the original search',
+  async ({ notes, first, supported, negatives, unwanted }) => {
+    const run = await benchmarkStation(
+      temp('station-retrieval-regression-'),
+      notes,
+    );
+    const score = scoreRetrieval(run, notes);
+    expect(score.answerable).toBe(supported);
+    expect(score.negatives).toBe(negatives);
+    expect(score.first).toBeGreaterThanOrEqual(first);
+    expect(score.evidenceInTopFive).toBe(supported);
+    expect(score.unwantedResults).toBeLessThanOrEqual(unwanted);
+  },
+  60000,
+);
 
 test('preloaded and live searches return the same ranked citations on repeated lookups', async () => {
   const notes = {

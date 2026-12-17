@@ -219,6 +219,7 @@ if (import.meta.main) {
       'final',
       'confirmation',
       'challenge',
+      'replication',
     ].includes(suite)
   )
     throw new Error('Unknown retrieval suite');

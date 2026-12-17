@@ -236,11 +236,21 @@ function hasSplitTerm(text: string, terms: string[], seen: Set<string>) {
     terms.filter((term) => term.length >= 5 && !seen.has(term)),
   );
   if (!missing.size) return false;
-  let previous = '';
-  for (const word of text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)) {
-    const current = word[0].toLowerCase();
-    if (previous && missing.has(termKey(previous + current))) return true;
-    previous = current;
+  // Stemming only changes endings. Skip full normalization of a pair
+  // unless the first two letters could belong to a missing term.
+  const prefixes = new Set(Array.from(missing, (term) => term.slice(0, 2)));
+  const words = text.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+  for (let i = 1; i < words.length; i++) {
+    const previous = words[i - 1].toLowerCase();
+    const prefix =
+      previous.length > 1
+        ? previous.slice(0, 2)
+        : previous + words[i].toLowerCase().slice(0, 1);
+    if (
+      prefixes.has(prefix) &&
+      missing.has(termKey(previous + words[i].toLowerCase()))
+    )
+      return true;
   }
   return false;
 }

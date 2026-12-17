@@ -160,3 +160,18 @@ test.each([
 ])('looks for supporting text for %s', (query, missing, present) => {
   expect(rankedPassages(query, [missing, present])).toEqual([present]);
 });
+
+test('a split word can start with a single letter or a whole word', () => {
+  expect(
+    rankedPassages('email server migration', [
+      'E-mail server instructions.',
+      'Server handbook.',
+    ]),
+  ).toEqual(['E-mail server instructions.']);
+  expect(
+    rankedPassages('backup server migration', [
+      'Back up the server.',
+      'Server handbook.',
+    ]),
+  ).toEqual(['Back up the server.']);
+});

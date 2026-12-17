@@ -616,9 +616,10 @@ Choose one set per run.
 | [`--final`](../../scripts/fixtures/knowledge-retrieval-final.json) | 38 | 54 | 18 |
 | [`--confirmation`](../../scripts/fixtures/knowledge-retrieval-confirmation.json) | 30 | 60 | 25 |
 | [`--challenge`](../../scripts/fixtures/knowledge-retrieval-challenge.json) | 48 | 60 | 36 |
+| [`--replication`](../../scripts/fixtures/knowledge-retrieval-replication.json) | 40 | 47 | 27 |
 
-All seven sets are synthetic. Separate authors prepared the last five.
-The first four informed development. The last three were first scored after
+All eight sets are synthetic. Separate authors prepared the last six.
+The first four informed development. The last four were first scored after
 freezing successive versions of the ranking code. Once inspected, use them
 for regression checks. For a fresh blind comparison, set aside new notes
 and questions before changing the ranking.
