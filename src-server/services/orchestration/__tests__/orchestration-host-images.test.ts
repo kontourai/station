@@ -209,15 +209,15 @@ describe('chat-host-images through OrchestrationService', () => {
     });
     const turnId = `turn-${adapter.turns.length}`;
     const at = () => new Date().toISOString();
-    const base = { provider: 'codex' as const, threadId, turnId };
+    const eventContext = { provider: 'codex' as const, threadId, turnId };
     adapter.events.push({
-      ...base,
+      ...eventContext,
       eventId: `${threadId}-start`,
       createdAt: at(),
       method: 'turn.started',
     });
     adapter.events.push({
-      ...base,
+      ...eventContext,
       eventId: `${threadId}-delta`,
       createdAt: at(),
       method: 'content.text-delta',
@@ -225,7 +225,7 @@ describe('chat-host-images through OrchestrationService', () => {
       delta: typeof markdown === 'function' ? markdown() : markdown,
     });
     adapter.events.push({
-      ...base,
+      ...eventContext,
       eventId: `${threadId}-done`,
       createdAt: at(),
       method: 'turn.completed',
