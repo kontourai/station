@@ -8450,7 +8450,11 @@ read is 404; one the inbox refuses the caller is 403
 `GET /api/system/status` returns a plain status object. It includes prerequisites
 and `prerequisitesState`, configured/detected providers, CLI observations,
 external-engine readiness, capability summaries, recommendation, build/server
-identity when available, and device presentation.
+identity when available, and device presentation. In browser test mode
+(`STATION_E2E_SYSTEM_STATUS_READY=1`) the readiness fields are a deterministic
+fixture and the response says so with `readinessFixture: 'e2e'`; its build
+identity is still the running build's, the same one `GET /api/system/identity`
+reports.
 
 Prerequisite discovery refreshes asynchronously under a two-second budget.
 `pending`, `ready`, and `stale` describe that cache. The `cliPresence` rows
