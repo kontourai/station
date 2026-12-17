@@ -421,9 +421,9 @@ delegated Session (`delegate_task`) then starts at the approval level of the
 chat that delegated it: Ask, Auto or Full access, above the target Agent's
 saved default. Otherwise it uses the Agent's saved default, else this
 Station's default. The inherited level is a start default, not a grant: the
-delegated Session stays confined to its workspace, so Full access there means
-full access inside the sandbox, and a managed approval ceiling still lowers
-it. A later change in the delegating chat does not reach a delegated Session
+delegated Session receives no host authority. A managed approval ceiling
+can lower the mode. If the resulting mode is Full access, the delegate
+needs a workspace sandbox. Station refuses the start if none is available. A later change in the delegating chat does not reach a delegated Session
 that has started.
 
 Saved-Environment discovery and remote dispatch require a bound operator caller.
