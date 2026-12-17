@@ -245,6 +245,7 @@ test('a failed refresh hides cached setup until retry succeeds, and wrong Projec
 });
 
 test('access failures have their own retry and retiring the preview removes the expanded inspector', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   accessFails = true;
   const mounted = mount();
   openTools();
@@ -261,7 +262,6 @@ test('access failures have their own retry and retiring the preview removes the 
   );
   expect(screen.queryByRole('searchbox')).toBeNull();
   const reads = calls.length;
-  vi.useFakeTimers();
   await act(async () => {
     await vi.advanceTimersByTimeAsync(5100);
   });
@@ -378,14 +378,21 @@ test('a catalog that no longer grants Agent management stays unavailable even wh
   ]);
 });
 
-test('collapsing inspection stops the open catalog from refreshing', async () => {
+test('an open catalog refreshes on its interval and collapsing inspection stops it', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   mount();
   openTools();
   await screen.findByText('Project documentation');
+  const catalogReads = () =>
+    calls.filter((call) => call.path.includes('catalog')).length;
+  const opened = catalogReads();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(5100);
+  });
+  expect(catalogReads()).toBeGreaterThan(opened);
   openTools();
   expect(screen.queryByRole('searchbox')).toBeNull();
   const reads = calls.length;
-  vi.useFakeTimers();
   await act(async () => {
     await vi.advanceTimersByTimeAsync(5100);
   });
