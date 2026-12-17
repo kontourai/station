@@ -14,22 +14,27 @@
 
 /**
  * Characters that change how text reads without being seen, removed from
- * every displayed form: bidi marks, embeddings, overrides and isolates (ALM
- * U+061C, LRM, RLM, U+202A–202E, U+2066–2069), so shown text cannot reorder
- * ("Trojan source"); and the invisible characters that can hide or smuggle
- * text: soft hyphen, zero-width space, word joiner and invisible operators
- * (U+2060–2064), BOM, and tag characters (U+E0000–E007F); and the fillers
- * that draw as blank space without being whitespace, so they cannot push a
- * command's tail out of view: CGJ (U+034F), Hangul fillers (U+115F, U+1160,
- * U+3164, U+FFA0), Mongolian variation selectors (U+180B–180F), the blank
- * braille pattern (U+2800), and variation selectors (U+FE00–FE0F,
- * U+E0100–E01EF), except VS15/VS16 after an emoji, which choose how it is
- * drawn. ZWJ and ZWNJ are kept between the characters they join: emoji and
- * several scripts need them, and they cannot hide a word. At either end of a
- * word they join nothing, so `EDGE_JOINERS` removes them there.
+ * every displayed form: every format character (general category Cf) except
+ * ZWJ and ZWNJ. That covers the bidi marks, embeddings, overrides and
+ * isolates (ALM U+061C, LRM, RLM, U+202A–202E, U+2066–2069), so shown text
+ * cannot reorder ("Trojan source"); the invisible characters that can hide or
+ * smuggle text (soft hyphen, zero-width space, word joiner and invisible
+ * operators U+2060–2064, BOM, tag characters U+E0000–E007F); and the rarer
+ * ones a renderer may draw as nothing, such as the shorthand format controls
+ * (U+1BCA0–1BCA3), the musical formatting controls (U+1D173–1D17A) and the
+ * interlinear annotation marks (U+FFF9–FFFB), so "ad\u{1D173}min" reads as
+ * the 5 characters it shows (#3417). Also removed: the fillers that draw as
+ * blank space without being whitespace, so they cannot push a command's tail
+ * out of view: CGJ (U+034F), Hangul fillers (U+115F, U+1160, U+3164,
+ * U+FFA0), Mongolian variation selectors (U+180B–180F), the blank braille
+ * pattern (U+2800), and variation selectors (U+FE00–FE0F, U+E0100–E01EF),
+ * except VS15/VS16 after an emoji, which choose how it is drawn. ZWJ and ZWNJ
+ * are kept between the characters they join: emoji and several scripts need
+ * them, and they cannot hide a word. At either end of a word they join
+ * nothing, so `EDGE_JOINERS` removes them there.
  */
 const INVISIBLE_FORMAT =
-  /[\u00AD\u061C\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]|[\u115F\u1160\u2800\u3164\uFFA0]|\u034F|[\u180B-\u180F]|[\uFE00-\uFE0D]|[\u{E0100}-\u{E01EF}]|(?<!\p{Emoji})(?:\uFE0E|\uFE0F)/gu;
+  /[^\P{Cf}\u200C\u200D]|[\u115F\u1160\u2800\u3164\uFFA0]|\u034F|[\u180B-\u180F]|[\uFE00-\uFE0D]|[\u{E0100}-\u{E01EF}]|(?<!\p{Emoji})(?:\uFE0E|\uFE0F)/gu;
 
 /** ZWJ and ZWNJ at the start or end of a word, where they join nothing. */
 const EDGE_JOINERS = /(?<=^|\s)[\u200C\u200D]+|[\u200C\u200D]+(?=\s|$)/gu;

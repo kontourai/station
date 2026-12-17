@@ -870,8 +870,10 @@ promising more than it does:
   control characters,
   C1 included, into spaces (`packages/contracts/src/display-text.ts`,
   re-exported by `@kontourai/station-shared/display-text` and shared with the
-  transcript label and `sanitizeUntrustedDisplayText`, #3417). A joiner at the
-  edge of a word, where it joins nothing, is dropped too. The inbox applies this when it reads a row, so a
+  transcript label and `sanitizeUntrustedDisplayText`, #3417). Every other
+  format character except ZWJ and ZWNJ is dropped as well (shorthand and
+  musical format controls, interlinear annotation marks), and so is a joiner
+  at the edge of a word, where it joins nothing. The inbox applies this when it reads a row, so a
   stored approval notification and an input request's title and description
   are covered too, and OS notifications (web push, the desktop feed, APNs,
   FCM) carry the same display form; a cut title there ends in "…" and keeps

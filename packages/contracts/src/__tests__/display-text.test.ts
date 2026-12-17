@@ -49,6 +49,16 @@ const MATRIX: ReadonlyArray<[label: string, raw: string, shown: string]> = [
     'r\u200Bm\u2060 \uFEFF-rf\u00AD',
     'rm -rf',
   ],
+  [
+    'removes shorthand and musical format controls a renderer may not draw',
+    'ad\u{1D173}min \u{1BCA0}root\u{1D17A}',
+    'admin root',
+  ],
+  [
+    'removes interlinear annotation marks and Arabic format signs',
+    'a\uFFF9b\uFFFAc\uFFFBd \u0600e\u070Ff',
+    'abcd ef',
+  ],
   ['keeps VS16 after an emoji', '\u2764\uFE0F ok', '\u2764\uFE0F ok'],
   ['removes a stray variation selector', 'a\uFE0Fb', 'ab'],
   ['joins line breaks onto one line', 'one\r\ntwo\u2028three', 'one two three'],
