@@ -48,8 +48,10 @@ mint. Both ADRs stay frozen. This record agrees with the current
 [process-supervisor decision](process-supervisor.md), which already makes the
 per-user service the default and the app-owned child the declined mode.
 
-No behavior changes with this record. The slices listed under
-[Delivery](#delivery) implement it.
+This record describes the intended lifecycle. For what you can use now,
+see the [desktop build guide](../guides/desktop-build.md#app-only-host-download-preview).
+The app-only preview can download and run a local host. The proposed
+background service and lifetime switch below are separate work.
 
 ## Decision
 
@@ -333,17 +335,10 @@ Each slice is an issue under #2956. A user-facing capability ships behind a
 [Feature Preview](../guides/feature-previews.md), off by default, except the
 first-run screen's gate, which the owner set on by default for Nightly.
 
-That gate fits neither existing scope in the Feature Preview guide. A
-Station-wide preview persists in the Station home and needs a running
-Station. A device developer preview is saved on the device, but it is
-revealed through Settings → Advanced → Developer tools, which a Station
-serves. The closest existing pattern is the device preview: per install,
-with no Station-wide authority. The new switch differs in two ways: the
-desktop shell owns it, so it works with no Station, and its default comes
-from the app's build channel. Nightly builds already differ from Stable this
-way for release WebView inspection, though that is a compile-time Cargo
-feature, not a switch _(engineering addition)_. #6020 adds this desktop-shell
-scope to the Feature Preview guide.
+The [desktop-shell preview](../guides/feature-previews.md#desktop-shell-preview)
+works before a Station is available. The shell stores the choice per channel.
+Nightly and development builds offer setup on first run. Stable requires
+opting in through Settings or the tray.
 
 - [#6019](https://github.com/kontourai/station/issues/6019): credential
   provisioning security design (L9), including the single-use mint for a

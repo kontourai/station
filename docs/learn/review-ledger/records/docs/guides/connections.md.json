@@ -482,7 +482,9 @@
 
     "src-ui/src/views/integrations/AddToolServerDialog.tsx",
 
-    "src-ui/src/__tests__/AddToolServerDialog.test.tsx"
+    "src-ui/src/__tests__/AddToolServerDialog.test.tsx",
+
+    "src-server/services/work-item-providers/github-delivery.ts"
   ],
 
   "checks": [

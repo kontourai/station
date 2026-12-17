@@ -467,7 +467,7 @@ Common fields:
 | `operationalEventSubscriptions` | array | no | Versioned durable event observations handled by `serverModule`; Station derives identity, grants, and delivery ownership |
 | `chatChannels` | array | no | Inert channel adapter declarations. See [operational source declarations](#operational-source-declarations). |
 | `automationTriggers` | array | no | Inert Automation source declarations. See [operational source declarations](#operational-source-declarations). |
-| `standingAgentTemplates` | array | no | Inert Standing Agent starter metadata. See [operational source declarations](#operational-source-declarations). |
+| `standingAgentTemplates` | array | no | Inert Orbit agent starter metadata. See [operational source declarations](#operational-source-declarations). |
 | `integrations.required` | string[] | no | Integration IDs required by the plugin |
 | `tools.required` | string[] | no | MCP tool IDs that must be installed |
 | `dependencies` | array | no | Other plugins this plugin depends on |
@@ -1661,6 +1661,13 @@ Report package readiness, visible controls and any Chat handoff separately.
 | Only one pane is missing | Match the renderer name to a key in the bundle's `components` export, check plugin provenance and confirm the installed version is ready. |
 | The pane opens but Chat does nothing | Check the contributed Agent and model are available. Use the Agent's catalog slug or qualified plugin reference with `useSendToChat`. Confirm a conversation actually opens. |
 
+When all installed apps fail together on the desktop, check the active route
+in the Station menu. The desktop tries its own Station on this computer
+first. An approved HTTPS route can keep the Station reachable during a
+local outage, but it cannot serve local app code. Once the local route
+recovers, reopen the app or choose **Retry**. This also works for legacy
+tabs when the layout names the plugin whose bundle failed.
+
 For a supervised local desktop app, check the authenticated responses from
 `GET /api/plugins/<name>/bundle.js` and `bundle.css` on that Station. Expect
 HTTP 200 with `application/javascript` and `text/css` respectively. A plugin
@@ -2276,7 +2283,7 @@ Feature previews**. The Station operator can then read
 `automationTriggers` and `standingAgentTemplates`, with the owning `pluginId`
 on each entry. Use the pair of `pluginId` and local `id` as its identity.
 Discovery reads manifest data only. The operator still configures rules,
-triggers, execution targets, and Standing Agent enrollment through their
+triggers, execution targets, and Orbit enrollment through their
 kernel-owned surfaces.
 
 Custom transport delivery requires an embedding host that supplies

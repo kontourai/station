@@ -1,0 +1,45 @@
+{
+  "revision": "fe4904cd477373fe75685e0223016b4d996d1a6d",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"ApiBaseContext still binds the host request scope and the outbox still owns replay. Empty queues need no per-chat ownership check. Every candidate send retains live ownership checks.","inputs":["docs/architecture/module-map.md","src-ui/src/contexts/ApiBaseContext.tsx","src-ui/src/hooks/useOutboundQueueFlush.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The textarea still measures live content before paint and respects the viewport cap and dock reservation. Reusing its native two-row minimum changes neither toolbar hierarchy nor send semantics. Checked the mounted measurement test and layout effect.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Native binding and relay account checks in useHostRequestAuthorityScope still use the same connection, origin and route. The new scope omits only fields used at dispatch. No native capability or bridge change.","inputs":["docs/design/native-capabilities.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Read both subscriber paths and the held-message projection. Empty and unsendable chats short-circuit before Station lookups. Held removals still reach syncHeld, and every write still checks liveness. Replay and draft ownership rules are unchanged.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/hooks/useOutboundQueueFlush.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Selecting the host scope for UI reads does not change engine or model bindings, configured credentials or Agent policy. Request dispatch still captures live credential evidence.","inputs":["docs/guides/agent-configuration.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Host scope capture keeps the same active origin, public authority epoch, relay account and native binding checks. Endpoint choice, pairing and request authentication are unchanged.","inputs":["docs/guides/connections.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed both new 2.11.0 hunks and compared the lockfile byte for byte after replacing only the patch hash. Both installed entries omit the automatic models.dev fetch and interval. The import test records zero automatic fetches and the explicit HTTP 503 control in each format. Existing OTLP, persistence and finish regressions passed.","inputs":["docs/guides/dependency-security.md","patches/voltagent-core-2.11.0.patch","pnpm-lock.yaml#/snapshots","src-server/runtime/frameworks/__tests__/voltagent-otlp-on-first-use.process.test.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Verified in source that boot, native request binding, renewal and transport ownership remain in place. A render-time authority snapshot no longer captures the secret. No installed-device evidence is implied.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The split concerns React scope keys. It changes neither the Station Control tool set nor child dispatch authorization or approvals.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"The scope retains cloned broker routes and the same account-readiness gates. Signaling, trust, enrollment and relay credentials are unchanged.","inputs":["docs/guides/self-hosted-broker.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/privacy-policy.md","note":"Only the Core 2.11 patch identifier moves in the lockfile. It removes an automatic public catalog download and adds no telemetry, data collection, or recipient. No new policy classification.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/api.md","note":"No HTTP route or wire change. Request issuance still captures the current credential and generation from the live store, separately from the public scope used for UI rendering.","inputs":["docs/reference/api.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked useConnections and the host scope caller against the split capture paths. The public scope includes the activation epoch, origin, authority generation, credential state and route copies. Only dispatch needs the credential and its separate generation counter.","inputs":["docs/reference/connect.md","packages/connect/src/react/ConnectionsContext.tsx","src-ui/src/contexts/ApiBaseContext.tsx","packages/connect/src/__tests__/useConnections.test.tsx","src-ui/src/__tests__/authorityQueryIsolation.test.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"UI host scope still uses the selected connection origin with the default URL fallback. No API-base environment variable, precedence or parsing changed.","inputs":["docs/reference/env-vars.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"The changed snapshot references the patch that drops an automatic catalog download. No new library, permission, SDK recipient, or Android user-data category is introduced.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/sdk.md","note":"The SDK authority key tuple, request origin, dispatch credential evidence and stale response checks are unchanged. A UI scope reader can now avoid opening credential storage.","inputs":["docs/reference/sdk.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The new subscriber test covers skipping empty chats and rejecting a stale Station. The conditions for a held follow-up to be delivered or removed remain unchanged.","inputs":["docs/user/concepts.md","src-ui/src/__tests__/useOutboundQueueFlush.test.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The reply textarea still measures each draft and uses the same floor and cap. No change to start-chat controls, editing or submission.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The example continues to use the Station engine and the same delegation and approval rules. The UI authority projection changes no example input or tool grant.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"packages/connect/README.md","note":"The live host scope keeps broker and native identities separate from credentials. Credential storage, pairing and request issuance remain with the same owners. No entry point changed.","inputs":["packages/connect/README.md","src-ui/src/contexts/ApiBaseContext.tsx"]}
+  ]
+}

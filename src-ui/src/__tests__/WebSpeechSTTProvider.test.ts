@@ -16,6 +16,8 @@ interface MockRec {
   interimResults: boolean;
   lang: string;
   onstart: RecognitionHandler;
+  onspeechstart?: () => void;
+  onspeechend?: () => void;
   onresult: RecognitionHandler;
   onerror: RecognitionHandler;
   onend: RecognitionHandler;
@@ -159,6 +161,22 @@ describe('WebSpeechSTTProvider', () => {
 
       expect(p.state).toBe('listening');
       expect(listener).toHaveBeenCalled();
+    });
+
+    it('reports speech boundaries only for the live recognition attempt', async () => {
+      const p = await getProvider();
+      const onActivity = vi.fn();
+      p.startListening({ onActivity });
+      await Promise.resolve();
+      const first = lastRec!;
+      first.onspeechstart?.();
+      first.onspeechend?.();
+      expect(onActivity.mock.calls).toEqual([[true], [false]]);
+      expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledOnce();
+      p.cancelListening();
+      await startProvider(p);
+      first.onspeechstart?.();
+      expect(onActivity).toHaveBeenCalledTimes(2);
     });
 
     it('accumulates transcript from onresult events', async () => {

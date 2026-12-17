@@ -1,0 +1,255 @@
+{
+  "revision": "562cef4d33651ead144921a0db77de3149933a0e",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked host GitHub authentication, the preview off and on with no repository proof, and separate issue verification. Confirmed with a read of Station issue 3703 that comment review and status support can differ.","inputs":["docs/guides/connections.md","src-server/routes/integrations/__tests__/integration-status-routes.test.ts","src-server/security/pairing-route-scopes.ts","src-server/services/integrations/integration-status-service.ts","src-server/services/work-item-providers/github-delivery.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Exercised issue 3703 through direct import, an agent interview with isolated acceptance replay and duplicate import. Checked keyboard search restoration, an unsent draft and the individual confirmation in a phone-width Chromium fixture. No installed-client or external write qualification.","inputs":["docs/user/getting-started.md","src-ui/src/lib/task-shaping.ts","src-ui/src/views/task-workspace/TrackerDelivery.tsx","src-ui/src/views/task-workspace/TaskWriteBackSection.tsx","src-ui/src/views/task-workspace/__tests__/TaskWriteBackSection.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the personal preview binding, default-off state, host account and Task Details flags. Rechecked the issue rule example against polling-source and matcher validation. Replayed a new issue with a two-step test rule in an isolated journal without enabling a live rule.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/automation/automation-config-validation.ts","src-ui/src/views/TaskWorkspaceView.tsx","config/feature-previews/github-task-updates.json"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the review and confirmation requests, disabled and refused responses, operator and Task authority, one-command renderer requirement, kept PR and gate checks, stale approvals and lost responses. Current 11.3 renders split label edits which the transport refuses. Live reads only.","inputs":["docs/reference/api.md","packages/sdk/src/queries.ts","src-server/routes/integrations/__tests__/integration-status-routes.test.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/integrations/integration-status-service.ts","src-ui/src/lib/task-shaping.ts","src-server/routes/orchestration/task-write-back.ts","src-server/services/work-item-providers/tracker-delivery.ts","src-server/services/work-item-providers/github-delivery.ts","src-server/services/work-item-providers/__tests__/github-delivery.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the bounded preview parser, optional blocked reason and retained attempt format against the contracts, SDK response checks and history. Skips retain a reason and use the existing failed state.","inputs":["docs/reference/contracts.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/projects/task-close-out.ts","packages/contracts/src/task-write-back.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the root and query exports, captured authority requirement, review request and refusal of mismatched or malformed confirmations. Reviewed the SDK test and Task Details caller.","inputs":["docs/reference/sdk.md","packages/sdk/src/index.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","packages/sdk/src/query-domains/taskWriteBack.ts","packages/sdk/src/__tests__/taskWriteBack.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the personal GitHub update subsection against the module map and runtime mount. Project membership, session and Task ownership boundaries remain in place.","inputs":["docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the operator-only GitHub update link and host account requirements. No change to machine relationships, relay or enrollment.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the extra POST operation on the Task history path and preview status. Citing guides retain their read and authorization contracts. No CLI or agent command was added.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the extra POST operation on the Task history path and preview status. Citing guides retain their read and authorization contracts. No CLI or agent command was added.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the new review payload and its parser. Existing task history states, storage and public package paths remain intact.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the new review payload and its parser. Existing task history states, storage and public package paths remain intact.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Reviewed the new review payload and its parser. Existing task history states, storage and public package paths remain intact.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the new review operation against the client and integrations guide. No change to client initialization, request scope or connection options.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the new review operation against the client and integrations guide. No change to client initialization, request scope or connection options.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the new preview and its costs against preview and efficiency guidance. It is off by default and adds no periodic requests or background agent.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the new preview and its costs against preview and efficiency guidance. It is off by default and adds no periodic requests or background agent.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture.md","note":"Checked the single additive export of reviewTrackerWrite. Other SDK entry points, authenticated transport selection and delegation APIs remain unchanged.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"Checked the single additive export of reviewTrackerWrite. Other SDK entry points, authenticated transport selection and delegation APIs remain unchanged.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"Checked the single additive export of reviewTrackerWrite. Other SDK entry points, authenticated transport selection and delegation APIs remain unchanged.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the single additive export of reviewTrackerWrite. Other SDK entry points, authenticated transport selection and delegation APIs remain unchanged.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the single additive export of reviewTrackerWrite. Other SDK entry points, authenticated transport selection and delegation APIs remain unchanged.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the single additive export of reviewTrackerWrite. Other SDK entry points, authenticated transport selection and delegation APIs remain unchanged.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the single additive export of reviewTrackerWrite. Other SDK entry points, authenticated transport selection and delegation APIs remain unchanged.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the single additive export of reviewTrackerWrite. Other SDK entry points, authenticated transport selection and delegation APIs remain unchanged.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Checked the single additive export of reviewTrackerWrite. Other SDK entry points, authenticated transport selection and delegation APIs remain unchanged.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the single additive export of reviewTrackerWrite. Other SDK entry points, authenticated transport selection and delegation APIs remain unchanged.","inputs":["packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Verified the additive reviewTrackerWrite export resolves to the same function as the SDK root. Existing read hooks retain their cache policies.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Verified the additive reviewTrackerWrite export resolves to the same function as the SDK root. Existing read hooks retain their cache policies.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Verified the additive reviewTrackerWrite export resolves to the same function as the SDK root. Existing read hooks retain their cache policies.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Verified the additive reviewTrackerWrite export resolves to the same function as the SDK root. Existing read hooks retain their cache policies.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the additive reviewTrackerWrite export resolves to the same function as the SDK root. Existing read hooks retain their cache policies.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed and ran the integration probe cases with the update preview both on and off. Sign-in cannot prove repository label access or closing support.","inputs":["src-server/routes/integrations/__tests__/integration-status-routes.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed and ran the integration probe cases with the update preview both on and off. Sign-in cannot prove repository label access or closing support.","inputs":["src-server/routes/integrations/__tests__/integration-status-routes.test.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Checked the new personal GitHub update binding, capability probe and Task history route dependencies against the registered routes. No hosted producer or changes to authentication, pairing, browser, terminal, project membership, chat or realtime route semantics.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that only the new POST write-back leaf inherits the existing Task mutation scope. The GET still inherits read access. Operator and Task checks apply separately. No new pairing grants or changes to other families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked that only the new POST write-back leaf inherits the existing Task mutation scope. The GET still inherits read access. Operator and Task checks apply separately. No new pairing grants or changes to other families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked that only the new POST write-back leaf inherits the existing Task mutation scope. The GET still inherits read access. Operator and Task checks apply separately. No new pairing grants or changes to other families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Checked that only the new POST write-back leaf inherits the existing Task mutation scope. The GET still inherits read access. Operator and Task checks apply separately. No new pairing grants or changes to other families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked that only the new POST write-back leaf inherits the existing Task mutation scope. The GET still inherits read access. Operator and Task checks apply separately. No new pairing grants or changes to other families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Checked that only the new POST write-back leaf inherits the existing Task mutation scope. The GET still inherits read access. Operator and Task checks apply separately. No new pairing grants or changes to other families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked that only the new POST write-back leaf inherits the existing Task mutation scope. The GET still inherits read access. Operator and Task checks apply separately. No new pairing grants or changes to other families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked that only the new POST write-back leaf inherits the existing Task mutation scope. The GET still inherits read access. Operator and Task checks apply separately. No new pairing grants or changes to other families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked that only the new POST write-back leaf inherits the existing Task mutation scope. The GET still inherits read access. Operator and Task checks apply separately. No new pairing grants or changes to other families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked that only the new POST write-back leaf inherits the existing Task mutation scope. The GET still inherits read access. Operator and Task checks apply separately. No new pairing grants or changes to other families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked that only the new POST write-back leaf inherits the existing Task mutation scope. The GET still inherits read access. Operator and Task checks apply separately. No new pairing grants or changes to other families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked that only the new POST write-back leaf inherits the existing Task mutation scope. The GET still inherits read access. Operator and Task checks apply separately. No new pairing grants or changes to other families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked that only the new POST write-back leaf inherits the existing Task mutation scope. The GET still inherits read access. Operator and Task checks apply separately. No new pairing grants or changes to other families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked that only the new POST write-back leaf inherits the existing Task mutation scope. The GET still inherits read access. Operator and Task checks apply separately. No new pairing grants or changes to other families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked that only the new POST write-back leaf inherits the existing Task mutation scope. The GET still inherits read access. Operator and Task checks apply separately. No new pairing grants or changes to other families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked that only the new POST write-back leaf inherits the existing Task mutation scope. The GET still inherits read access. Operator and Task checks apply separately. No new pairing grants or changes to other families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked that only the new POST write-back leaf inherits the existing Task mutation scope. The GET still inherits read access. Operator and Task checks apply separately. No new pairing grants or changes to other families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked that only the new POST write-back leaf inherits the existing Task mutation scope. The GET still inherits read access. Operator and Task checks apply separately. No new pairing grants or changes to other families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked that only the new POST write-back leaf inherits the existing Task mutation scope. The GET still inherits read access. Operator and Task checks apply separately. No new pairing grants or changes to other families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Checked that only the new POST write-back leaf inherits the existing Task mutation scope. The GET still inherits read access. Operator and Task checks apply separately. No new pairing grants or changes to other families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Checked that only the new POST write-back leaf inherits the existing Task mutation scope. The GET still inherits read access. Operator and Task checks apply separately. No new pairing grants or changes to other families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked unverified status updates with the preview and unsupported status updates without it. No change to authentication metadata or automatic closure.","inputs":["src-server/services/integrations/integration-status-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked unverified status updates with the preview and unsupported status updates without it. No change to authentication metadata or automatic closure.","inputs":["src-server/services/integrations/integration-status-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified that only the existing exact kept pull request comparison is now exported. The merge observer and local close-on-merge rules are unchanged.","inputs":["src-server/services/projects/task-close-out.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped guide topics after the Task update changes and inspected the generator result. No retrieval or attribution behavior changed.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified the exact proposal fence instructions arrive in the hidden send argument. The visible draft, existing conversation and acceptance behavior remain intact.","inputs":["src-ui/src/__tests__/TaskShapingComposer.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified the exact proposal fence instructions arrive in the hidden send argument. The visible draft, existing conversation and acceptance behavior remain intact.","inputs":["src-ui/src/__tests__/TaskShapingComposer.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the explicit opening and closing lines against the real agent interview result. The proposal schema and parser remain strict. Dispatch and acceptance still require separate choices.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the explicit opening and closing lines against the real agent interview result. The proposal schema and parser remain strict. Dispatch and acceptance still require separate choices.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the explicit opening and closing lines against the real agent interview result. The proposal schema and parser remain strict. Dispatch and acceptance still require separate choices.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the explicit opening and closing lines against the real agent interview result. The proposal schema and parser remain strict. Dispatch and acceptance still require separate choices.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the explicit opening and closing lines against the real agent interview result. The proposal schema and parser remain strict. Dispatch and acceptance still require separate choices.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the Details condition for a verified GitHub reference and the independent chat apps history flag. No changes to Task navigation, workspaces, room requests or existing review controls.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the Details condition for a verified GitHub reference and the independent chat apps history flag. No changes to Task navigation, workspaces, room requests or existing review controls.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked the Details condition for a verified GitHub reference and the independent chat apps history flag. No changes to Task navigation, workspaces, room requests or existing review controls.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the Details condition for a verified GitHub reference and the independent chat apps history flag. No changes to Task navigation, workspaces, room requests or existing review controls.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked the Details condition for a verified GitHub reference and the independent chat apps history flag. No changes to Task navigation, workspaces, room requests or existing review controls.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the Details condition for a verified GitHub reference and the independent chat apps history flag. No changes to Task navigation, workspaces, room requests or existing review controls.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the Details condition for a verified GitHub reference and the independent chat apps history flag. No changes to Task navigation, workspaces, room requests or existing review controls.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the Details condition for a verified GitHub reference and the independent chat apps history flag. No changes to Task navigation, workspaces, room requests or existing review controls.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Details condition for a verified GitHub reference and the independent chat apps history flag. No changes to Task navigation, workspaces, room requests or existing review controls.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]}
+  ]
+}

@@ -41,6 +41,38 @@ function wrapper(store: ConnectionStore) {
 }
 
 describe('useConnections', () => {
+  it('captures live scope without reading a secret or its dispatch generation', () => {
+    const store = makeStore();
+    const a = store.add('A', 'https://a.test');
+    const b = store.add('B', 'https://b.test');
+    store.setCredential(a.id, 'a-secret');
+    const { result } = renderHook(() => useConnections(), {
+      wrapper: wrapper(store),
+    });
+    const read = vi.spyOn(store, 'getCredential');
+    const generation = vi.spyOn(store, 'credentialGeneration');
+    const scope = result.current.captureRequestAuthority();
+    if (!scope) throw new Error('missing active authority');
+    expect(read).not.toHaveBeenCalled();
+    expect(generation).not.toHaveBeenCalled();
+    expect(scope).not.toHaveProperty('credential');
+    expect(scope).not.toHaveProperty('generation');
+    const issued = result.current.captureCredentialEvidence();
+    expect(issued).toEqual({
+      ...scope,
+      generation: expect.any(Number),
+      credential: 'a-secret',
+    });
+    expect(read).toHaveBeenCalledWith(a.id);
+    expect(generation).toHaveBeenCalledWith(a.id);
+    act(() => {
+      store.setCredential(a.id, 'rotated');
+      expect(result.current.isCredentialEvidenceCurrent(scope)).toBe(false);
+      store.setActive(b.id);
+      expect(result.current.captureRequestAuthority()?.connectionId).toBe(b.id);
+    });
+  });
+
   it('keeps profile leases independent of selection and fences rotation, rebind and removal', async () => {
     const store = makeStore();
     const a = store.add('A', 'https://a.test');

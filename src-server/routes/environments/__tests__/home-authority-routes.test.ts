@@ -2,9 +2,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Hono } from 'hono';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createPersonalHomeAuthorityDatabase } from '../../../runtime/bootstrap/personal-home-authority-database.js';
 import { configureRuntimeHttp } from '../../../runtime/bootstrap/runtime-http.js';
+import { prepareContinuityDirectory } from '../../../security/continuity-storage.js';
 import { isRuntimeRequestPrincipalCurrent } from '../../../security/runtime-request-security.js';
 import type { EventBus } from '../../../services/orchestration/event-bus.js';
 import { probeHomeTransferRoom } from '../../../services/orchestration/home-transfer-room-probe.js';
@@ -194,15 +195,16 @@ test('a failed controller read exposes no private error details', async () => {
   });
 });
 
-test.skipIf(process.platform === 'win32')(
-  'operator enrollment and participant preparation compose through HTTP and reopen the external store',
-  async () => {
+describe('external controller decisions', () => {
+  test('operator enrollment and participant preparation compose through HTTP and reopen the external store', async () => {
     const f = await fixture();
     const directory = mkdtempSync(join(tmpdir(), 'station-controller-store-'));
     homes.push(directory);
+    const authority = join(directory, 'authority');
+    prepareContinuityDirectory(authority);
     const open = createPersonalHomeAuthorityDatabase(
       f.homeDir,
-      join(directory, 'authority.sqlite'),
+      join(authority, 'authority.sqlite'),
     );
     const source = f.pair('home:transfer');
     const target = f.pair('home:transfer');
@@ -292,8 +294,8 @@ test.skipIf(process.platform === 'win32')(
       (await post('/transfers/operation-1/commit', source.credential, {}))
         .status,
     ).toBe(404);
-  },
-);
+  });
+});
 
 test('decision routes refuse absent configuration and oversized input', async () => {
   const f = await fixture();
@@ -403,9 +405,8 @@ test('room probe delivery rechecks actual pairing after the runtime lookup', asy
   expect(response.status).toBe(403);
 });
 
-test.skipIf(process.platform === 'win32')(
-  'controller binding enrollment verifies real paired remote HTTP and rechecks both directions',
-  async () => {
+describe('remote controller bindings', () => {
+  test('controller binding enrollment verifies real paired remote HTTP and rechecks both directions', async () => {
     const controller = await fixture();
     const remote = await fixture();
     const participant = controller.pair('home:transfer access:manage');
@@ -431,9 +432,11 @@ test.skipIf(process.platform === 'win32')(
     };
     const directory = mkdtempSync(join(tmpdir(), 'station-bound-controller-'));
     homes.push(directory);
+    const authority = join(directory, 'authority');
+    prepareContinuityDirectory(authority);
     const open = createPersonalHomeAuthorityDatabase(
       controller.homeDir,
-      join(directory, 'authority.sqlite'),
+      join(authority, 'authority.sqlite'),
     );
     const app = controller.createApp(undefined, open, undefined, {
       peers,
@@ -526,8 +529,8 @@ test.skipIf(process.platform === 'win32')(
       },
     );
     expect(inspected.status).toBe(403);
-  },
-);
+  });
+});
 
 test('real ingress permits scoped peer metadata reads but only operator-controlled peer writes', async () => {
   const f = await fixture();
