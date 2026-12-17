@@ -19426,23 +19426,40 @@ export class OrchestrationService {
    * boundary. A zero count without a reservation means to check again.
    */
   reserveIdleRestart(): { turns: number } | { release: () => void } {
-    const turns = this.listActiveTurnThreadIds().length;
+    const reservation = this.reserveRestart('idle');
+    return 'release' in reservation
+      ? { release: reservation.release }
+      : reservation;
+  }
+
+  /** Freeze new admission before listing the turns a person may interrupt.
+   * Preparation and unlisted engine work cannot be reviewed. */
+  reserveRestartReview() {
+    return this.reserveRestart('review');
+  }
+
+  private reserveRestart(
+    mode: 'idle' | 'review',
+  ): { turns: number } | { turns: number; release: () => void } {
+    const active = new Set(this.listActiveTurnThreadIds());
+    const turns = active.size;
     if (
-      turns ||
+      (mode === 'idle' && turns > 0) ||
       this.idleRestart ||
       this.startingSessionThreads.size ||
       this.recoveryDispatches ||
       this.startsUnderway.size ||
       this.sendTurnsInDispatch.size ||
       this.materializingSessions.size ||
-      [...this.sessionAdapters.keys()].some((id) =>
-        this.hasBackgroundEngineWork(id),
+      [...this.sessionAdapters.keys()].some(
+        (id) => !active.has(id) && this.hasBackgroundEngineWork(id),
       )
     )
       return { turns };
     const owner = Symbol();
     this.idleRestart = owner;
     return {
+      turns,
       release: () => {
         if (this.idleRestart === owner) this.idleRestart = undefined;
       },
