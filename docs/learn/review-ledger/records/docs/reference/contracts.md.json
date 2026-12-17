@@ -462,6 +462,8 @@
 
     "src-server/services/projects/work-map.ts",
 
+    "packages/contracts/src/task-write-back.ts",
+
     "packages/contracts/src/installation-analytics.ts"
   ],
 

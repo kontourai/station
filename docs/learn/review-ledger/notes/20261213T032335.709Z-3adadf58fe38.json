@@ -1,0 +1,7 @@
+{
+  "revision": "6c26b448de2dcd994a1acc2f998ba35a4c26c2fe",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"No change to the listed contract names this round; the AutomationChatHold comment widened.","inputs":["docs/reference/contracts.md","packages/contracts/src/automation.ts","src-server/routes/chat/conversation-reference-read.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/security/pairing-route-scopes.ts","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

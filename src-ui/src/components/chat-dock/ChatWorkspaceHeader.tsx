@@ -36,6 +36,7 @@ import {
   TargetGlyph,
   TimeGlyph,
 } from '../icons/Glyph';
+import { AutomationChatChip } from './ChatDockActiveIdentity';
 import { useChildChatTrail } from './ChildChatNavigationContext';
 import type { ChatWorkspaceAction } from './chatHeaderActions';
 import { inboxToggleLabel } from './inbox-toggle-label';
@@ -48,6 +49,8 @@ interface ChatWorkspaceHeaderProps {
   meta?: string;
   showMeta?: boolean;
   parentChat?: SideChatParentLink;
+  /** #5869: an automation chat; shows the "Automation chat" chip. */
+  automationHeld?: boolean;
   isMobile: boolean;
   fullscreen: boolean;
   paletteAnchor: RefObject<HTMLDivElement | null>;
@@ -310,6 +313,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
               props.meta && <small>{props.meta}</small>}
           </div>
         )}
+        {props.automationHeld && <AutomationChatChip />}
       </div>
       <div className="chat-workspace-header__actions">
         {changes && !model.changesFolded && (

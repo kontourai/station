@@ -135,7 +135,7 @@
   "dependencies": {
     "@kontourai/console-core": "^0.4.0",
     "@kontourai/flow": "6.0.0",
-    "@kontourai/flow-agents": "11.3.0",
+    "@kontourai/flow-agents": "11.4.0",
     "@kontourai/station-contracts": "^0.15.0",
     "@kontourai/station-shared": "^0.15.0",
     "@kontourai/surface": "^6.3.0",

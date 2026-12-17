@@ -88,6 +88,7 @@ vi.mock('../workspace-panes/ProjectTaskRoomContext', () => ({
   }),
 }));
 
+import { LazyTaskMarkdown } from '../components/LazyTaskMarkdown';
 import { navigationStore } from '../contexts/navigation-store';
 import {
   type InteractiveWorkspacePerformanceProductMark,
@@ -168,6 +169,23 @@ describe('TaskRoomEditorPane', () => {
       mocks.document.data.text,
     );
     expect(screen.getByText('Changes save automatically.')).toBeTruthy();
+  });
+
+  test('a linked issue brief keeps images inert and editing preserves the exact source', async () => {
+    const source =
+      '## Goal\nCheck **progress**.\n\n![Preview](https://example.org/preview.png)';
+    mocks.document.data.text = source;
+    const view = render(
+      <TaskRoomEditorPane
+        taskId="task-1"
+        startInPreview
+        BriefMarkdown={LazyTaskMarkdown}
+      />,
+    );
+    expect((await screen.findByText('progress')).tagName).toBe('STRONG');
+    expect(view.container.querySelector('img')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit brief' }));
+    expect((editor() as HTMLTextAreaElement).value).toBe(source);
   });
 
   test('the autosave hint follows current write access', () => {

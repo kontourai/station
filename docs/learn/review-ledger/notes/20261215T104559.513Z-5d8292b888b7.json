@@ -1,0 +1,13 @@
+{
+  "revision": "6300c13b779dc6d2f0ad55117e5b97363d73e413",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the final Claude 0.3.345 schema reference and retained ACP 2.9.1 after comparing the proposed changes to the v1 unstable protocol. The installed adapter dispatch matches the reviewed schema again. No historical live provider results were replaced.","inputs":["docs/conformance/tool-policy-delivery.md","package.json#/dependencies/@agentclientprotocol~1sdk","pnpm-lock.yaml#/packages/@anthropic-ai~1claude-agent-sdk@0.3.331"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Compared both lockfile sections with main and the proposed graph. Verified the existing patch bindings, managed install, runtime artifacts and lifecycle tests with Koffi and MCP held at their approved versions. Historical advisory observations remain scoped to their cited revisions. The only subsequent lock delta restores ACP 2.9.1 with the existing schema and peer dependencies.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Reviewed updated package and snapshot entries against the data flows described here. Existing providers and authentication libraries change versions. No new integration, endpoint, data collection setting, permission or retention policy is introduced by the manifest changes. The only subsequent lock delta restores ACP 2.9.1 with the existing schema and peer dependencies.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Reviewed the updated lockfile against the mobile disclosure scope. No Android permission, data destination, collection toggle or platform manifest changed. The Tauri API stays on the current Rust minor line. This review makes no store submission claim. The only subsequent lock delta restores ACP 2.9.1 with the existing schema and peer dependencies.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]}
+  ]
+}

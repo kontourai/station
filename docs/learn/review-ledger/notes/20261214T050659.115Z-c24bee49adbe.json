@@ -1,0 +1,11 @@
+{
+  "revision": "dedd68798dbf4d52760a2be6cb94b2afdab1a0bb",
+
+  "notes": [
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked the transcript approval and UI-block bindings. The hold state still comes from the same provider value; the import now uses the conversation context owner. #5869","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the transcript approval and UI-block bindings. The hold state still comes from the same provider value; the import now uses the conversation context owner. #5869","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the transcript approval and UI-block bindings. The hold state still comes from the same provider value; the import now uses the conversation context owner. #5869","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]}
+  ]
+}
