@@ -572,6 +572,56 @@ describe('#2880: Codex decision delivery', () => {
     },
   );
 
+  /**
+   * #776 with an interrupt in flight: the door leaves the open approval to
+   * the interrupt's #2316 cancel reply, and it still resolves cancelled,
+   * exactly once, carrying that reply's acknowledgement contract.
+   */
+  test.each([
+    ['exit', (process: FakeCodexProcess) => process.emit('exit', 1)],
+    [
+      'process error',
+      (process: FakeCodexProcess) =>
+        process.emit('error', new Error('spawn gone')),
+    ],
+    [
+      'stdin error',
+      (process: FakeCodexProcess) =>
+        process.stdin.emit('error', new Error('write EPIPE')),
+    ],
+  ])(
+    'an approval open when the %s door runs during an interrupt resolves cancelled once, through the cancel reply (#776)',
+    async (_door, die) => {
+      const harness = await startedAdapter();
+      await emit(harness.process, commandApproval(9));
+      const requestId = await openedRequestId(harness.events);
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+      const interrupt = harness.adapter
+        .interruptTurn(THREAD, 'turn-1')
+        .catch(() => undefined);
+      await vi.advanceTimersByTimeAsync(0);
+      die(harness.process);
+      await interrupt;
+      await vi.advanceTimersByTimeAsync(2_000);
+
+      expect(
+        of(harness.events, 'request.resolved').filter(
+          (event) => event.requestId === requestId,
+        ),
+      ).toEqual([
+        expect.objectContaining({
+          requestId,
+          status: 'cancelled',
+          acknowledgement: 'engine',
+        }),
+      ]);
+      expect(repliesTo(harness.process, 9)).toEqual([
+        expect.objectContaining({ result: { decision: 'cancel' } }),
+      ]);
+      await harness.adapter.stopAll();
+    },
+  );
+
   test('an interrupt-cancelled approval (#2316) is watched like any other reply', async () => {
     const harness = await startedAdapter();
     await emit(harness.process, commandApproval(9));

@@ -349,6 +349,7 @@ export class CodexAdapterTransport {
       if (record.stopped) return;
       this.settleAcknowledgementWatches(record);
       const nowIso = this.now().toISOString();
+      this.settlePendingApprovalsAtTeardown(record, nowIso);
       const interruptedTurnId = this.rejectPendingRpcRequests(
         record,
         () =>
@@ -356,7 +357,6 @@ export class CodexAdapterTransport {
             `Codex app-server exited before responding (${signal ? `signal: ${signal}` : `code: ${code ?? 'unknown'}`})`,
           ),
       );
-      this.settlePendingApprovals(record, nowIso);
       // archive#3451 fix round D2: only skip synthesis when the interrupt
       // that was in flight targeted the CURRENT active turn — an abandoned
       // interrupt for an earlier turn must not disarm this turn's synthesis.
@@ -380,11 +380,11 @@ export class CodexAdapterTransport {
       record.stopped = true;
       this.settleAcknowledgementWatches(record);
       const nowIso = this.now().toISOString();
+      this.settlePendingApprovalsAtTeardown(record, nowIso);
       const interruptedTurnId = this.rejectPendingRpcRequests(
         record,
         () => new Error(`Codex app-server failed to start: ${error.message}`),
       );
-      this.settlePendingApprovals(record, nowIso);
       this.settleUnresolvedToolCalls(record, nowIso, undefined);
       this.publishOrphanedTurnFailure(
         record,
@@ -432,12 +432,12 @@ export class CodexAdapterTransport {
       record.stopped = true;
       this.settleAcknowledgementWatches(record);
       const nowIso = this.now().toISOString();
+      this.settlePendingApprovalsAtTeardown(record, nowIso);
       const interruptedTurnId = this.rejectPendingRpcRequests(
         record,
         () =>
           new Error(`Codex app-server stdin write failed: ${error.message}`),
       );
-      this.settlePendingApprovals(record, nowIso);
       this.settleUnresolvedToolCalls(record, nowIso, undefined);
       this.publishOrphanedTurnFailure(
         record,
@@ -797,7 +797,12 @@ export class CodexAdapterTransport {
      * teardown's in-flight check can compare against `record.activeTurnId`
      * instead of assuming any pending interrupt belongs to the CURRENT turn.
      */
-    options?: { turnId?: string; mapResult?: (result: unknown) => T },
+    options?: {
+      turnId?: string;
+      /** #776: rejecting this request settles the open approvals itself. */
+      settlesApprovals?: boolean;
+      mapResult?: (result: unknown) => T;
+    },
   ): Promise<T> {
     const id = String(++record.rpcRequestCounter);
     const payload =
@@ -818,6 +823,7 @@ export class CodexAdapterTransport {
         reject,
         method,
         turnId: options?.turnId,
+        ...(options?.settlesApprovals ? { settlesApprovals: true } : {}),
       });
     });
     record.process.stdin.write(`${JSON.stringify(payload)}\n`);
@@ -908,6 +914,28 @@ export class CodexAdapterTransport {
       });
     }
     record.pendingApprovals.clear();
+  }
+
+  /**
+   * #776 at an unexpected-teardown door, called BEFORE the door rejects the
+   * in-flight RPCs: when one of them settles the approvals itself (the
+   * parent `turn/interrupt`; its #2316 `finally` replies `cancel` to each,
+   * which publishes `request.resolved` and, since the door closed the
+   * acknowledgement watches, an `unacknowledged` delivery at once, #2880),
+   * the door leaves them to it, and so does every later door for this
+   * record. Otherwise it settles them here.
+   */
+  private settlePendingApprovalsAtTeardown(
+    record: CodexSessionRecord,
+    nowIso: string,
+  ): void {
+    if (record.approvalsLeftToInterrupt) return;
+    for (const pending of record.pendingRpcRequests.values())
+      if (pending.settlesApprovals) {
+        record.approvalsLeftToInterrupt = true;
+        return;
+      }
+    this.settlePendingApprovals(record, nowIso);
   }
 
   async stopSession(threadId: string, nowIso: () => string): Promise<void> {
