@@ -470,7 +470,9 @@
 
     "packages/contracts/src/task-review-limits.ts",
 
-    "packages/contracts/src/task-review-comments.ts"
+    "packages/contracts/src/task-review-comments.ts",
+
+    "packages/contracts/src/task-write-back.ts"
   ],
 
   "checks": [
