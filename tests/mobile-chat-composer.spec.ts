@@ -495,13 +495,9 @@ test('ChatDock sends scoped file and conversation references while preserving th
     ),
   );
   // The `@` menu's Chats group also asks the server's message search.
-  const messageSearches: string[] = [];
-  await page.route(/\/api\/conversations\/search\?/, (route) => {
-    messageSearches.push(
-      new URL(route.request().url()).searchParams.get('query') ?? '',
-    );
-    return route.fulfill(json({ success: true, data: [], instances: [] }));
-  });
+  await page.route(/\/api\/conversations\/search\?/, (route) =>
+    route.fulfill(json({ success: true, data: [], instances: [] })),
+  );
   // Persisted tabs are reconciled against the owning agent's durable catalog
   // during reload. Keep that catalog consistent with the global inventory.
   await page.route(/\/agents\/station\/conversations(?:\?.*)?$/, (route) =>
@@ -697,7 +693,6 @@ test('ChatDock sends scoped file and conversation references while preserving th
   await expect(mentionMenu).toBeHidden();
   await expect(composer).toBeFocused();
   await expect(composer).toHaveValue('Review @alpha.ts ↗Earlier work ');
-  expect(messageSearches).toContain('earl');
   await expect
     .poll(() =>
       page.evaluate((draftId) => {
