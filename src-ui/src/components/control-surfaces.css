@@ -2890,6 +2890,13 @@ div.chat-input
   display: none;
 }
 
+/* The phone bar hides the label at every width, so a hint beside the marks
+   (Default differs) drops its separator here too, not only below the
+   label's width collapse. */
+.chat-input[data-phone-compact] .composer-run-control__notice-separator {
+  max-width: 0;
+}
+
 .chat-input[data-phone-compact] .composer-run-control {
   gap: var(--k-space-1);
   padding-inline: var(--k-space-1);
