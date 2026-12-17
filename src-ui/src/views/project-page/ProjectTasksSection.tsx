@@ -451,9 +451,7 @@ export function ProjectTasksSection({
         });
       } catch (error) {
         setStarterLaunchProblem('unavailable');
-        setStarterLaunchReason(
-          describeWriteFailure(error, 'start this Starter Work'),
-        );
+        setStarterLaunchReason(describeWriteFailure(error, 'start the Task'));
         return;
       }
       if (launched.state !== 'started') {
