@@ -1240,6 +1240,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/proof-repo-guardrails-fail-closed.test.ts',
   'scripts/__tests__/release-workflow.test.ts',
   'scripts/__tests__/release-advisory-gate.test.ts',
+  'scripts/__tests__/release-advisory-window.test.ts',
   // Bounded Git calls on isolated candidate, policy and database fixtures.
   'scripts/__tests__/native-advisory-gate.test.ts',
   // #2783: runs release-artifacts.mjs assemble and validate as real child
