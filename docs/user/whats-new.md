@@ -4,6 +4,40 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-16
 
+Nightly npm package `0.13.0-nightly.20261216.49914741743`
+
+[`c902ded`](https://github.com/kontourai/station/commit/c902ded4f1998a5b1997b6f2845d1987cf45bf0f)
+
+### Features
+
+- [#6544](https://github.com/kontourai/station/pull/6544) feat(server): reserve safe idle restarts for desktop-managed Stations
+- [#6543](https://github.com/kontourai/station/pull/6543) feat(plugins): offer Project Board for offline installation
+- [#6539](https://github.com/kontourai/station/pull/6539) feat(desktop): restore the local Station home after an interrupted host update
+- [#6458](https://github.com/kontourai/station/pull/6458) feat(knowledge): search across sources and review chat corrections and routines
+- [#6535](https://github.com/kontourai/station/pull/6535) feat(ui): preview a decision-first Notifications inbox with project grouping
+- [#6467](https://github.com/kontourai/station/pull/6467) feat(station): keep room sends local and verify moves between paired Stations
+- [#6501](https://github.com/kontourai/station/pull/6501) feat(desktop): verify and stage signed host updates without replacing the running host
+- [#6534](https://github.com/kontourai/station/pull/6534) feat(ui): talk about a live Browser or Device view while driving it
+- [#6332](https://github.com/kontourai/station/pull/6332) feat(memory): control first-turn recall, review chat memories and protect room boundaries
+- [#6459](https://github.com/kontourai/station/pull/6459) feat(review): accept an exact shared Task answer and reopen it after handoff
+- [#6498](https://github.com/kontourai/station/pull/6498) feat(desktop): offer local setup at first launch and theme-aware workspace backgrounds
+- [#6463](https://github.com/kontourai/station/pull/6463) feat(rooms): inspect Project chat Agents and review Task team invitations
+- [#6462](https://github.com/kontourai/station/pull/6462) feat(native): upgrade to Tauri 2.13 and preview Project sites, badges and tray actions
+
+### Fixes
+
+- [#6547](https://github.com/kontourai/station/pull/6547) fix(ui): focus Settings results, restore Project search focus and prevent WebKit reload stalls
+- [#6549](https://github.com/kontourai/station/pull/6549) fix(desktop): simplify the tray around local server controls
+- [#6540](https://github.com/kontourai/station/pull/6540) fix(visual-assistance): route dev questions and keep pointer hints out of answers
+- [#6538](https://github.com/kontourai/station/pull/6538) fix(deps): remove the remaining Zod 3 dependency and expired exception
+- [#6455](https://github.com/kontourai/station/pull/6455) fix: harden credential masking, inventory access and verification guardrails
+- [#6537](https://github.com/kontourai/station/pull/6537) fix(deps): remove vulnerable VoltAgent telemetry and UUID resolutions
+- [#6525](https://github.com/kontourai/station/pull/6525) fix(ui): simplify Appearance and account settings and automate preview and native checks
+- [#6533](https://github.com/kontourai/station/pull/6533) fix(apps): align Discover sources and show mobile filter results
+- [#6532](https://github.com/kontourai/station/pull/6532) fix(deps): resolve Babel’s semver 6 to 6.3.2
+
+## 2026-12-16
+
 Nightly desktop `0.2.0-nightly.20261216.1` · Nightly for Android `0.2.0-nightly.20261216.1`
 
 [`5fc2f15`](https://github.com/kontourai/station/commit/5fc2f15765eddd30ae19b2617d78db5247024152)
@@ -207,25 +241,3 @@ Nightly for Android `0.2.0-nightly.20261214.1` · Nightly npm package `0.13.0-ni
 - [#6376](https://github.com/kontourai/station/pull/6376) fix(attention): show one failure per chat and the provider’s reset time
 - [#6419](https://github.com/kontourai/station/pull/6419) fix(ui): separate row actions, simplify skill imports and enforce phone layout checks
 - [#6411](https://github.com/kontourai/station/pull/6411) fix(sdk): identify the initial turn for a published peer revision
-
-## 2026-12-14
-
-Nightly desktop `0.2.0-nightly.20261214` · Nightly for Android `0.2.0-nightly.20261214` · Nightly npm package `0.13.0-nightly.20261214.49242641970`
-
-[`b0c5401`](https://github.com/kontourai/station/commit/b0c5401ca91252b6f93580a72f6ab02303dd6dc8)
-
-### Features
-
-- [#6367](https://github.com/kontourai/station/pull/6367) feat(chat): resume and review a conversation in Work
-- [#6350](https://github.com/kontourai/station/pull/6350) feat(server): coordinate room writers, idle restarts and remote Station checks
-- [#6420](https://github.com/kontourai/station/pull/6420) feat(devices): guide local setup, reserve fresh devices and clarify session controls
-- [#6390](https://github.com/kontourai/station/pull/6390) feat(tasks): show what each remote runner verified and when
-
-### Fixes
-
-- [#6345](https://github.com/kontourai/station/pull/6345) fix(ui): complete Settings overview and permissions (UI refresh closeout)
-- [#6336](https://github.com/kontourai/station/pull/6336) fix(chat): preserve Fast mode and effort on replies (UI refresh closeout)
-- [#6374](https://github.com/kontourai/station/pull/6374) fix(connect): clear the approval number when Stop waiting overlaps a poll
-- [#6365](https://github.com/kontourai/station/pull/6365) fix(home): show when a provider can already start the first chat
-- [#4548](https://github.com/kontourai/station/pull/4548) fix: isolate personal Home draft returns and verify palette navigation
-- [#6407](https://github.com/kontourai/station/pull/6407) fix(worktrees): scope kept worktree lists and reuse Git scans

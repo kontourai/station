@@ -140,6 +140,8 @@
 
     "src-server/runtime/frameworks/__tests__/__fixtures__/voltagent-stream-finish-flush.mts",
 
+    "src-server/runtime/frameworks/__tests__/voltagent-otlp-on-first-use.process.test.ts",
+
     "scripts/native-advisory-gate.mjs",
 
     "scripts/__tests__/native-advisory-gate.test.ts"

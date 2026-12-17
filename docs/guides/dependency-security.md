@@ -459,6 +459,14 @@ settle the flush attempt while its exporter remains active, so stream completion
 is not proof that every exporter or other run resource has settled. This change
 does not extend the 2.10.0 patch or qualify cancellation and early-return paths.
 
+Station owns model discovery. The Core 2.11.0 patch removes the import-time
+development refresh of the models.dev registry from both module formats.
+Otherwise, launching without `NODE_ENV=production` can download and parse
+the full catalog and schedule recurring downloads. Built-in providers,
+existing cache reads and explicit registry refresh remain available. The
+import test below exercises both formats with an empty cache and an offline
+fetch recorder, including an explicit refresh as a control.
+
 The 2.11.0 patch also loads VoltAgent's OTLP log and trace exporters and its
 JSON serializers when they are first needed: the exporters once VoltAgent's default
 observability finds a VoltOps client, the serializers on the first export of VoltAgent's
