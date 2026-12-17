@@ -48,8 +48,10 @@ mint. Both ADRs stay frozen. This record agrees with the current
 [process-supervisor decision](process-supervisor.md), which already makes the
 per-user service the default and the app-owned child the declined mode.
 
-No behavior changes with this record. The slices listed under
-[Delivery](#delivery) implement it.
+This record describes the intended lifecycle. For what you can use now,
+see the [desktop build guide](../guides/desktop-build.md#app-only-host-download-preview).
+The app-only preview can download and run a local host. The proposed
+background service and lifetime switch below are separate work.
 
 ## Decision
 
@@ -165,11 +167,26 @@ an **Ask me** alternative _(owner decision)_. This intentionally changes
 chose **Update when idle**, for this case only. Remote Stations and other
 installs keep #3851's rule.
 
-**No turn is cut off** _(owner decision)_. While a restart is pending, the
-host refuses new agent turns, or queues them with a clear message, so the
-restart cannot interrupt one that started after the idle check. This closes
-the gap the current update coordinator records between its idle read and the
-server stopping.
+**No turn is cut off by an idle restart** _(owner decision)_. The
+[update coordinator](../../src-server/services/server-update/server-update-coordinator.ts)
+waits for session recovery and for turns and work being prepared to finish.
+Orchestration checks for idle and closes admission in one step. A new
+start or send then gets a retryable refusal, “Station is restarting for an
+update. Try again after it reconnects.” Station does not queue the message.
+
+The [desktop child protocol](../../src-server/services/server-update/desktop-restart.ts)
+is private to one launch. The app must opt in for that boot and request a
+reservation through the child's input pipe. After the host confirms the
+reservation, the app has 30 seconds to request shutdown on the same pipe
+with the same request number. Cancellation, a closed pipe or expiry before
+shutdown releases the reservation. A late shutdown request cannot stop a
+host that has resumed accepting work. Once shutdown begins, admission stays
+closed through exit. The app must observe a clean exit before switching
+hosts. A host that never confirms support cannot be restarted by this path.
+
+The protocol alone does not turn on automatic updates. The app owns the
+preview and restart preference. Service launcher requests and remote
+update permissions are unchanged.
 
 **App-first ordering.** When a new host needs a newer client protocol than the
 app speaks, the app updates first, and the panel says which component to
@@ -309,17 +326,10 @@ Each slice is an issue under #2956. A user-facing capability ships behind a
 [Feature Preview](../guides/feature-previews.md), off by default, except the
 first-run screen's gate, which the owner set on by default for Nightly.
 
-That gate fits neither existing scope in the Feature Preview guide. A
-Station-wide preview persists in the Station home and needs a running
-Station. A device developer preview is saved on the device, but it is
-revealed through Settings → Advanced → Developer tools, which a Station
-serves. The closest existing pattern is the device preview: per install,
-with no Station-wide authority. The new switch differs in two ways: the
-desktop shell owns it, so it works with no Station, and its default comes
-from the app's build channel. Nightly builds already differ from Stable this
-way for release WebView inspection, though that is a compile-time Cargo
-feature, not a switch _(engineering addition)_. #6020 adds this desktop-shell
-scope to the Feature Preview guide.
+The [desktop-shell preview](../guides/feature-previews.md#desktop-shell-preview)
+works before a Station is available. The shell stores the choice per channel.
+Nightly and development builds offer setup on first run. Stable requires
+opting in through Settings or the tray.
 
 - [#6019](https://github.com/kontourai/station/issues/6019): credential
   provisioning security design (L9), including the single-use mint for a

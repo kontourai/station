@@ -1743,6 +1743,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/services/ssh/__tests__/openssh-reachability.process.test.ts',
   'src-server/services/orchestration/__tests__/planned-home-transfer-store.process.test.ts',
   'src-server/services/projects/__tests__/project-room-writer.process.test.ts',
+  // Windows uses icacls to widen access on isolated controller and room fixtures.
+  'src-server/runtime/bootstrap/__tests__/personal-home-authority-database.test.ts',
+  'src-server/runtime/routes/__tests__/project-room-setup-storage.test.ts',
   // Real source process crash and paired loopback standby promotion.
   'src-server/runtime/routes/__tests__/project-room-continuity.process.test.ts',
   'src-server/services/ssh/__tests__/openssh-launch-bootstrap.test.ts',

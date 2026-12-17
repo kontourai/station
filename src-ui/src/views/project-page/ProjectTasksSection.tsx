@@ -67,6 +67,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { STATION_FLEET_PREVIEW } from '../station/station-sections';
 import { FlowFleetDispatch } from './FlowFleetDispatch';
 import { GitHubIssueImport } from './GitHubIssueImport';
+import { IssueTrackerButton } from './IssueTrackerButton';
 import {
   LocalTaskDetail,
   ProviderItemDetail,
@@ -772,6 +773,15 @@ export function ProjectTasksSection({
             >
               <RefreshGlyph />
             </IconButton>
+          )}
+          {active && hasLocalWorkspace && flags.has('tracker-issues') && (
+            <IssueTrackerButton
+              slug={slug}
+              onOpen={(id) => {
+                void invalidateTasks(id);
+                navigate(`/tasks/${encodeURIComponent(id)}`);
+              }}
+            />
           )}
           {canImport && (
             <Button

@@ -140,9 +140,17 @@ playback and listens again. **Mute** pauses the exchange. **End call** releases
 the microphone without stopping work already sent. Use Ctrl or Command
 with Shift and M to mute or resume. Browsers that expose headset microphone
 and hang-up actions can forward those controls while the call is active.
-Drag the header on desktop or minimize the call above the chat on a phone. Leaving the foreground,
-closing the chat surface or changing services ends the call. To hear an
-individual answer, choose **Read aloud** in its answer actions.
+
+Drag the header on desktop or use the bottom sheet on a phone. **Minimize**
+keeps the agent, call status and controls in reach. Choose **Expand** to
+return to the full call. While listening, the bars show recent microphone
+levels for Station and Speaches when audio analysis is available. Browser
+recognition pulses when the browser reports speech. The dots mean Station
+is transcribing, sending or waiting for a reply. **Muted** stops the indicator.
+
+Leaving the foreground, closing the chat surface or changing services ends
+the call. To hear an individual answer, choose **Read aloud** in its answer
+actions.
 
 **Read aloud** and **Read replies aloud** use the selected speech service
 for chats on the active Station. Replies from paired Stations stay out of

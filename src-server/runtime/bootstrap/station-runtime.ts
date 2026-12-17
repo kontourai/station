@@ -2456,7 +2456,7 @@ export class StationRuntime {
           id: 'plugin-operational-contributions',
           label: 'Plugin operational contributions',
           description:
-            'Discover consented Automation triggers and Standing Agent templates, and enable consented Chat-App transports supplied by this host.',
+            'Discover consented Automation triggers and Orbit agent templates, and enable consented Chat-App transports supplied by this host.',
         }),
       });
       this.chatApps = this.pluginOperationalContributions.createChatAppCore(
@@ -7060,6 +7060,10 @@ export class StationRuntime {
    */
   getAgent(slug: string): Agent | undefined {
     return this.activeAgents.get(slug);
+  }
+
+  connectDesktopRestart(drain: () => void): void {
+    if (!this.shutdownPromise) this.serverUpdate?.connectDesktop(drain);
   }
 
   /** Live voice calls; a supervisor drain waits for them to end. */

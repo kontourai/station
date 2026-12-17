@@ -272,13 +272,41 @@
 
     "src-ui/src/components/chat-dock/useConversationWorkState.ts",
 
+    "config/feature-previews/github-task-updates.json",
+
     "src-ui/src/views/settings/InstallationAnalytics.tsx",
 
     "config/feature-previews/installation-analytics.json",
 
     "src-ui/src/views/settings/AutomationsSection.tsx",
 
-    "src-ui/src/views/settings/__tests__/AutomationsSection.test.tsx"
+    "src-ui/src/views/settings/__tests__/AutomationsSection.test.tsx",
+
+    "src-ui/src/views/standing-agents/OrbitPatch.tsx",
+
+    "src-ui/src/views/standing-agents/OrbitSetup.tsx",
+
+    "src-ui/src/views/standing-agents/OrbitRuns.tsx",
+
+    "src-ui/src/views/standing-agents/useStandingAgents.ts",
+
+    "packages/contracts/src/standing-agents.ts",
+
+    "src-ui/src/lib/put-in-orbit.ts",
+
+    "src-ui/src/views/standing-agents/PutInOrbit.tsx",
+
+    "src-ui/src/views/standing-agents/orbitChatDraft.ts",
+
+    "src-ui/src/views/standing-agents/OrbitReceipt.tsx",
+
+    "src-ui/src/views/standing-agents/OrbitAgenda.tsx",
+
+    "src-ui/src/views/standing-agents/__tests__/PutInOrbit.test.tsx",
+
+    "src-ui/src/components/chat-dock/__tests__/put-in-orbit-action.test.ts",
+
+    "src-ui/src/views/standing-agents/__tests__/orbitChatDraft.test.ts"
   ],
 
   "checks": [

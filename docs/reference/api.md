@@ -1238,12 +1238,13 @@ rechecks the current principal after probing. A refusal is 403; responses use
 Each connection has `connectionId`, `provider`, and action records with
 `action`, `computedBy`, `state`, and `reason`. GitHub observes `gh auth status`
 on the host. Its success does not establish repository permissions. GitHub
-reports `unsupported` for automatic issue status updates and closure on
-Task changes, regardless of sign-in. Discord
+reports `update-status` as `unverified` with **GitHub Task updates** on
+and `unsupported` otherwise. Automatic issue closure is unsupported. Discord
 reports gateway state, and webhooks report configuration and active start
 grants. Neither proves delivery. Slack is unavailable. Linear and Jira report
-`unsupported` for reads, writes, status changes and closing issues until Station
-can connect a person's account to the Project. Probe diagnostics omit credentials.
+`unverified` when the **Jira and Linear** preview is enabled and
+`unsupported` otherwise. Project and issue checks run only on request.
+Probe diagnostics omit credentials.
 
 `?include=github-authentication` additionally requests optional `authentication`
 on the GitHub connection: `{state, observedAt, account?, scopes?}`. `observedAt`
@@ -1272,14 +1273,30 @@ or missing Task is 404 and an unavailable store is 503. Success is
 Entries are ordered attempts with target, initiator, attempt time, state,
 failure reason and `retryOf` identifying the first attempt. Terminal outcomes
 are separate append-only records. The store refuses new attempts beyond 256
-per Task incarnation. This read is not proof of every external write: the
-Task-bound outbound seam has no chat or tracker producer on main yet, and the
-existing PR routes are not Task-bound. See the
+per Task incarnation. This history covers reviewed Jira and Linear changes and the GitHub updates below. Separate
+PR routes and comments made outside Station do not appear here.
+
+`POST /api/tasks/:taskId/write-back` requires **GitHub Task updates**,
+the personal operator, Task edit authority and paired `orchestration:operate`
+where applicable. Pass `taskCreatedAt`, `action` and optional `comment`.
+Actions are `status`, `comment` (up to 2,000 characters), `task` (supply
+an HTTPS origin in `comment`), `pull` (kept PR links) and `result` (the
+completed Task summary). The initial request only reads. It returns
+`{success: true, data: {destination, actor, action, content, revision, blocked?}}`.
+After review, repeat the request with the returned `revision` to send once,
+or to record the `blocked` reason without writing to GitHub. The server
+rechecks the Task, Project origin, host account and open issue. It refuses
+changed or duplicate approvals and uncertain delivery with 409. A disabled
+preview or inaccessible Task returns 404, invalid input 400 and an
+unverifiable target or missing content 422. Check history before retrying.
+See the
 [contracts](contracts.md#integration-status-and-task-write-back) and
 [SDK](sdk.md#integration-capability-status-and-task-write-back).
 
-The **Chat apps** Feature Preview gates the UI surfaces; it does not replace
-the routes' own authority checks or gate these reads.
+**Chat apps** exposes the history in Task Details. **GitHub Task updates**
+also exposes it for Tasks created from verified GitHub issues and adds the
+review and send controls. The read route checks Task authority independently
+of these previews. **Jira and Linear** also shows history on Tasks imported through that preview.
 
 ## Create a Task from a chat proposal
 
@@ -1402,6 +1419,26 @@ from these facts with `deriveTaskLane`
 ([`task-lane`](../../packages/contracts/src/task-lane.ts)).
 
 ## Start a Task from a tracker item
+
+With **Jira and Linear** enabled on a personal Station, the current human
+operator can send JSON commands with `provider` (`jira` or `linear`) and `op`
+to `POST /api/projects/:slug/work-items/tracker`. The body limit is 16 KiB.
+Paired owner devices need `orchestration:operate`. Account changes use
+`POST /api/projects/:slug/work-items/tracker/account` and `access:manage`.
+
+| Endpoint | Operation | Input and result |
+| --- | --- | --- |
+| Account | `connect` | `owner` (site or workspace), `board` key, `token`, Jira `email`. Verifies the person and board. Returns public account settings. |
+| Account | `configure` | Current `account` revision, `comments` boolean, `statuses` mapping Task statuses to distinct native IDs and optional HTTPS `stationOrigin`. Replaces preferences. |
+| Account | `disconnect` | Remove the binding and credential locally. |
+| Tracker | `account` | Verify the current account and list workflow states, or return an empty object when disconnected. |
+| Tracker | `search` | Title `query` (up to 160 characters) and optional `cursor`. Returns up to 20 issues and a continuation cursor when available. |
+| Tracker | `preview`, `import` | Pass `issue` as a key, canonical URL or scoped reference. Echo the preview’s `review` with import. Returns Task ID, `existing` and `briefSaved`. |
+| Tracker | `task`, `send` | Pass `taskId`. Send also needs the current `review` and a proposed `action` ID. The server derives the payload and checks issue, Task and session access again. Read the write log for delivery outcomes. |
+
+Responses use the Station envelope and disable caching. Invalid commands
+return 400, unavailable access returns 404, and stale or unverifiable
+targets return 422. [Setup and limits](../user/getting-started.md#connect-jira-cloud-or-linear).
 
 With **GitHub issue import** enabled on a personal Station, the operator
 can request `GET /api/projects/:slug/work-items?githubIssues=&page=1`.
@@ -1821,7 +1858,8 @@ Version 4 adds durable Project-wide writer fences. The optional
 requires separate operator enrollment on both Stations and Station Fleet.
 
 With no manual mirror, use the operator credential or the desktop's current
-local grant on each personal POSIX host. `GET /api/home-authority/project-rooms/setup/:slug/:projectId`
+local grant on each personal Windows, macOS or Linux host.
+`GET /api/home-authority/project-rooms/setup/:slug/:projectId`
 returns available paired Stations or the current setup phase. POST to the same
 path using the local Project ID on that host.
 
@@ -7562,18 +7600,47 @@ person-gated removal transaction. Pending runtime activation returns 202 with
 
 ## Scheduler
 
-Standing Agent routines use the built-in scheduler for run history. Manage
+Orbit keeps the `/api/orchestration/standing-agents` API. When the inventory
+returns `supportsPatches: true`, creation and update accept an optional
+`patch` of `orbit`, `signal`, `sunrise` or `stripes`. Records created before
+patch support can omit the field. Clients should omit it when the host
+does not advertise support.
+
+When the inventory returns `supportsCreateRequestId: true`, a client creating
+a local agent with a new chat can send a UUID in `createRequestId`. Reuse the
+same ID and payload when retrying that creation after a lost response. While
+the record exists, the same owner receives the existing record. A changed
+name, instructions, Agent template or patch returns 409. Omit the ID for
+existing chats and remote Stations.
+
+Orbit routines use the built-in scheduler for run history. Manage
 them through `/api/orchestration/standing-agents/:id/routines`. Creation takes
-`name` and `prompt` with either `cron` in UTC or
+`name` and `prompt` with either `cron` (UTC by default) or
 `eventTrigger: {kind: "inbound-webhook", tokenId}`. Signed webhook delivery
 uses the [existing inbound route](../guides/inbound-webhooks.md#wake-a-standing-agent-routine).
 
-The Standing Agent's `GET /:id/placement` leaf reports the assigned
+When inventory includes `supportsRoutineTimezone: true`, a cron routine
+also accepts an IANA `timezone`. The routine list returns that zone.
+`GET /agenda` returns the next occurrence for each enabled local schedule
+the person manages, ordered by time. Paused and webhook routines have no
+place in this list.
+
+When a routine advertises `supportsReceipts`, use
+`GET /:id/routines/:name/receipts/:logId` with the scheduler log ID
+(`metadata.legacyLogId` on the run summary). The person must still own
+the agent and have access to the home chat. The server checks the current
+routine, recorded target and placed turn. It returns the original Station
+message, up to 8,000 reply characters, up to 48 tool names and outcomes,
+truncation flags and the title of an open request when available. Tool
+arguments and outputs are excluded. A missing turn returns null. An
+unavailable or older receipt can return 404.
+
+The Orbit agent's `GET /:id/placement` leaf reports the assigned
 Station's status and the availability of routine management. The
 `GET /:id/channels` leaf lists eligible and retained Reach from channels.
 The operator binds or unbinds an exact `{kind, id}` on that leaf using
-`POST` or `DELETE`. These leaves require the Standing Agents preview and
-current access to the caller's own Standing Agent.
+`POST` or `DELETE`. These leaves require the Orbit preview and
+current access to the caller's own Orbit agent.
 
 The [scheduler routes](../../src-server/routes/operations/scheduler.ts) call
 [SchedulerService](../../src-server/services/scheduling/scheduler-service.ts),

@@ -74,7 +74,9 @@
 
     "src-ui/src/views/project-page/RoomFollow.css",
 
-    "src-ui/src/views/project-page/ProjectRoom.tsx"
+    "src-ui/src/views/project-page/ProjectRoom.tsx",
+
+    "src-server/security/continuity-storage.ts"
   ],
 
   "checks": []

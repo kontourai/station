@@ -1,6 +1,7 @@
 export { sentTurnKey } from './client/sent-turn-key';
 export {
   fetchTaskWriteBack,
+  reviewTrackerWrite,
   type TaskWriteBackEntry,
   type TaskWriteBackLog,
   useTaskWriteBackQuery,

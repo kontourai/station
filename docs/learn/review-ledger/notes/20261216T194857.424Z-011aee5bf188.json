@@ -1,0 +1,7 @@
+{
+  "revision": "c82692fbba330d9f213a0b10107241a47f492757",
+
+  "notes": [
+    {"path":"docs/guides/visual-assistance.md","note":"The phone now exercises history before Ask while the test stream is available. The toolbar checks run under the same page error assertion as the conversation. This does not change how sharing starts or ends.","inputs":["tests/browser-pane-standalone.spec.ts"]}
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "revision": "4ebdbd0d6877025158d1048efefd1faf6bfdea08",
+
+  "notes": [
+    {"path":"docs/design/native-relay-enrollment.md","note":"Reviewed the installed TypeScript 1.10.1 sender, HPKE 0.15.3 feature set, P-256 receiver and signed bundle validation. Opened one fresh Station-signed synthetic envelope with both Rust versions, including the negative controls. The same RFC vector passed. No physical enrollment or credential-store prompt exercised.","inputs":["docs/design/native-relay-enrollment.md"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Compared unfiltered RustSec and crates.io results for both locks against database 6ec1da012ca7d3ca50dbd106194d42cbf6d84f3b. Checked the remaining maintenance warnings against target-specific Cargo trees and the native process timestamp caller. Local evidence does not establish a release gate.","inputs":["docs/guides/dependency-security.md"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed the HPKE pin and feature changes against the native capabilities, platform, release, tray and Android keyring guides. The application keeps the P-256 suite and default features remain disabled. No Tauri plugin, capability, credential backend, channel identity or permission changes.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/android-build.md","note":"Reviewed the HPKE pin and feature changes against the native capabilities, platform, release, tray and Android keyring guides. The application keeps the P-256 suite and default features remain disabled. No Tauri plugin, capability, credential backend, channel identity or permission changes.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the HPKE pin and feature changes against the native capabilities, platform, release, tray and Android keyring guides. The application keeps the P-256 suite and default features remain disabled. No Tauri plugin, capability, credential backend, channel identity or permission changes.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed the HPKE pin and feature changes against the native capabilities, platform, release, tray and Android keyring guides. The application keeps the P-256 suite and default features remain disabled. No Tauri plugin, capability, credential backend, channel identity or permission changes.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed the HPKE pin and feature changes against the native capabilities, platform, release, tray and Android keyring guides. The application keeps the P-256 suite and default features remain disabled. No Tauri plugin, capability, credential backend, channel identity or permission changes.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed the HPKE pin and feature changes against the native capabilities, platform, release, tray and Android keyring guides. The application keeps the P-256 suite and default features remain disabled. No Tauri plugin, capability, credential backend, channel identity or permission changes.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Reviewed the HPKE pin and feature changes against the native capabilities, platform, release, tray and Android keyring guides. The application keeps the P-256 suite and default features remain disabled. No Tauri plugin, capability, credential backend, channel identity or permission changes.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/android-build.md","note":"Reviewed the Serde family, async executor, pin projection and HPKE dependency changes against the native build, release and recovery guides. Verified the five target graphs, 772 Rust library tests, the separate sender-to-receiver check and the standalone Android ARM64 keyring compile. Packaging, platform behavior, physical devices and store delivery are separate checks.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the Serde family, async executor, pin projection and HPKE dependency changes against the native build, release and recovery guides. Verified the five target graphs, 772 Rust library tests, the separate sender-to-receiver check and the standalone Android ARM64 keyring compile. Packaging, platform behavior, physical devices and store delivery are separate checks.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed the Serde family, async executor, pin projection and HPKE dependency changes against the native build, release and recovery guides. Verified the five target graphs, 772 Rust library tests, the separate sender-to-receiver check and the standalone Android ARM64 keyring compile. Packaging, platform behavior, physical devices and store delivery are separate checks.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed the Serde family, async executor, pin projection and HPKE dependency changes against the native build, release and recovery guides. Verified the five target graphs, 772 Rust library tests, the separate sender-to-receiver check and the standalone Android ARM64 keyring compile. Packaging, platform behavior, physical devices and store delivery are separate checks.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed the Serde family, async executor, pin projection and HPKE dependency changes against the native build, release and recovery guides. Verified the five target graphs, 772 Rust library tests, the separate sender-to-receiver check and the standalone Android ARM64 keyring compile. Packaging, platform behavior, physical devices and store delivery are separate checks.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the Serde family, async executor, pin projection and HPKE dependency changes against the native build, release and recovery guides. Verified the five target graphs, 772 Rust library tests, the separate sender-to-receiver check and the standalone Android ARM64 keyring compile. Packaging, platform behavior, physical devices and store delivery are separate checks.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed the Serde family, async executor, pin projection and HPKE dependency changes against the native build, release and recovery guides. Verified the five target graphs, 772 Rust library tests, the separate sender-to-receiver check and the standalone Android ARM64 keyring compile. Packaging, platform behavior, physical devices and store delivery are separate checks.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed the Serde family, async executor, pin projection and HPKE dependency changes against the native build, release and recovery guides. Verified the five target graphs, 772 Rust library tests, the separate sender-to-receiver check and the standalone Android ARM64 keyring compile. Packaging, platform behavior, physical devices and store delivery are separate checks.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed the Serde family, async executor, pin projection and HPKE dependency changes against the native build, release and recovery guides. Verified the five target graphs, 772 Rust library tests, the separate sender-to-receiver check and the standalone Android ARM64 keyring compile. Packaging, platform behavior, physical devices and store delivery are separate checks.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Reviewed the Serde family, async executor, pin projection and HPKE dependency changes against the native build, release and recovery guides. Verified the five target graphs, 772 Rust library tests, the separate sender-to-receiver check and the standalone Android ARM64 keyring compile. Packaging, platform behavior, physical devices and store delivery are separate checks.","inputs":["src-desktop/Cargo.lock"]}
+  ]
+}

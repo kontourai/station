@@ -84,15 +84,15 @@ chat flag records setup progress. The inventory also reports `loading`,
 `preview-off`, `unauthorized`, `unavailable` or `last-known`. After a
 failed refresh, `last-known` includes the previous authorized inventory and
 its timestamp. A warm inventory stays visible during a refresh. The
-**Standing Agents** preview pauses the inventory while off and enables it
+**Orbit** preview pauses the inventory while off and enables it
 when switched on. A server preview refusal or `unauthorized` also pauses
 inventory polling. For an explicit scoped read, use
 `fetchStandingAgentInventory(scope, signal)` and handle transport errors.
 
 The [Ops Cockpit reference](../../examples/ops-cockpit/README.md) shows these
 general read-only hooks in a granted Chat layout. Its **Ops Cockpit** preview
-controls the reference pane's content. The Standing Agents route uses its
-own **Standing Agents** preview and Station access checks.
+controls the reference pane's content. The Orbit route uses its
+own **Orbit** preview and Station access checks.
 
 ## Terminal sessions
 
@@ -590,7 +590,15 @@ reader's 404 can mean a refused or absent Task, or an older host. Neither
 reader substitutes an empty or working result for a failure. These exports
 require an SDK version and Station host containing them. See the
 [API](api.md#integration-capability-status-and-task-write-back) for authority,
-probe limits and the current lack of outbound producers.
+probe limits and outbound update requirements.
+
+`reviewTrackerWrite(scope, taskId, input)` reviews one GitHub update on the
+captured Station. Pass `{taskCreatedAt, action, comment}` with an empty
+comment for actions that derive their own text. Show the destination, actor,
+action, content and any blocked reason. Only after confirmation, submit the
+same input with the returned `revision`. A blocked confirmation records a
+skip. Refresh the history after an attempt, including a lost response.
+Never retry a send automatically.
 
 ## Outside-client inventory and review
 
@@ -6223,6 +6231,21 @@ engines only on `true`.
 While observed in a foreground client, the hook reads a fresh descriptor every
 10 seconds; Station also invalidates it after reconnect and a recorded host
 boot change. A failed read returns `null` rather than assuming support.
+Use `scheduleRehearsal(apiBase, probe, opts?)` to submit a separate one-time
+test. Supply a fresh lowercase UUID as `attempt`, an agent, display name,
+time in milliseconds, `dedicated` for a separate chat and a safe probe prompt.
+This runs the actual agent with its ordinary permissions and may cost a model
+turn and generate a notification. Only offer it for agents whose tools enforce
+safe test behavior. Keep production identifiers out of the prompt. Reuse
+the same attempt and parameters when recovering a lost response on a host
+with create replay. Keep the returned name and job ID.
+`observeRehearsal(apiBase, handle, verify, opts?)` reads that job's automatic
+run. The async `verify` callback must check independent tool evidence tied to
+this attempt. A missing or ambiguous receipt returns `unverified`. An observed
+running attempt returns `pending`, a failed or missed run returns `failed`,
+and only a completed run with positive evidence returns `verified`. This
+does not establish that a device displayed a notification.
+
 Scheduler list, statistics and status results are scoped to the caller.
 Job logs and scheduled run output use each run's recorded target; a retargeted
 job does not transfer its earlier conversation's history to the new target.

@@ -12,6 +12,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -1381,15 +1382,16 @@ describe('ProjectTasksSection', () => {
       url: 'https://github.com/acme/widgets/issues/42',
       labels: ['bug'],
     };
-    function renderImportPage() {
+    function renderImportPage(body = item.body, isFetching = false) {
       showIssueImport = true;
       useWorkItemsQuery.mockImplementation((_slug, _options, search) => ({
+        isFetching,
         data: search
           ? {
               providers: [],
               githubIssues: {
                 repository: 'acme/widgets',
-                items: [item],
+                items: [{ ...item, body }],
                 hasMore: true,
                 partial: false,
               },
@@ -1411,10 +1413,64 @@ describe('ProjectTasksSection', () => {
       const { rerender } = render(page());
       return () => rerender(page());
     }
-    function openImport() {
-      renderImportPage();
+    function openImport(...args: Parameters<typeof renderImportPage>) {
+      renderImportPage(...args);
       fireEvent.click(screen.getByRole('button', { name: 'Import issue' }));
     }
+    test('submits a new search while the open issues are loading', async () => {
+      const user = userEvent.setup();
+      openImport(item.body, true);
+      await user.type(screen.getByRole('searchbox'), '42{Enter}');
+      expect(
+        useWorkItemsQuery.mock.calls.some((args) => args[2]?.query === '42'),
+      ).toBe(true);
+    });
+
+    test('renders issue Markdown without fetching images or activating embedded HTML', async () => {
+      openImport(
+        [
+          '<!-- internal marker -->',
+          '## Verify the import',
+          '',
+          '- [x] **Linked**',
+          '- [ ] `Test`',
+          '',
+          '![Remote](https://assets.example.org/x.png)',
+          '',
+          '<img src="https://assets.example.org/raw">',
+          '',
+          '[Unsafe](javascript:alert)',
+          '',
+          '[Guide](https://example.org/guide)',
+        ].join('\n'),
+      );
+      fireEvent.click(screen.getByText(item.title));
+      const region = screen.getByRole('region', { name: 'Issue description' });
+      await within(region).findByRole('heading', { name: 'Verify the import' });
+      expect(region.textContent).not.toContain('internal marker');
+      expect(region.querySelector('strong')?.textContent).toBe('Linked');
+      expect(region.querySelector('code')?.textContent).toBe('Test');
+      expect(region.querySelector('img')).toBeNull();
+      expect(within(region).getAllByRole('link')).toHaveLength(1);
+      expect(
+        within(region)
+          .getByRole('link', { name: 'Guide' })
+          .getAttribute('href'),
+      ).toBe('https://example.org/guide');
+      expect(
+        within(region)
+          .getAllByRole('checkbox')
+          .map((box) => [
+            box.hasAttribute('checked'),
+            box.hasAttribute('disabled'),
+          ]),
+      ).toEqual([
+        [true, true],
+        [false, true],
+      ]);
+      expect(startTaskFromWorkItem).not.toHaveBeenCalled();
+    });
+
     test('does not offer or fetch issues when disabled', () => {
       render(
         <ProjectTasksSection
@@ -1442,7 +1498,7 @@ describe('ProjectTasksSection', () => {
       fireEvent.change(screen.getByLabelText('Issue filter'), {
         target: { value: 'label:bug' },
       });
-      fireEvent.click(screen.getByText('Save search'));
+      fireEvent.click(screen.getByRole('button', { name: 'Save search' }));
       fireEvent.click(
         screen.getByRole('button', { name: 'Close issue import' }),
       );
@@ -1453,7 +1509,7 @@ describe('ProjectTasksSection', () => {
       expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe(
         'label:bug',
       );
-      fireEvent.click(screen.getByText('Remove search'));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove search' }));
       expect(screen.queryByLabelText('Saved searches')).toBeNull();
     });
     test('opens the existing linked Task and restores search focus on Back', () => {
@@ -1483,9 +1539,7 @@ describe('ProjectTasksSection', () => {
       expect(
         useWorkItemsQuery.mock.calls.some((args) => args[2]?.query === url),
       ).toBe(false);
-      fireEvent.click(
-        screen.getByText('Attach as a reference to an existing Task'),
-      );
+      fireEvent.click(screen.getByText('Attach to an existing Task'));
       fireEvent.change(screen.getByLabelText('Existing Task'), {
         target: { value: 'task-1' },
       });
