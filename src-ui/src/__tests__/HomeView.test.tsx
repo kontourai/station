@@ -99,6 +99,8 @@ vi.mock('../contexts/useShowSurface', () => ({
   useShowSurfacePage: () => showSurfacePage,
 }));
 
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { HomeView } from '../views/HomeView';
 
 // #2312: Draft rows carry "Discard draft", a server mutation, so Home renders
@@ -367,6 +369,10 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   StationHttpError: (
     await importOriginal<typeof import('@kontourai/station-sdk/client')>()
   ).StationHttpError,
+  // The failure translator a failed read's warning is keyed through.
+  envelopeReasons: (
+    await importOriginal<typeof import('@kontourai/station-sdk/client')>()
+  ).envelopeReasons,
   // U1: the layouts read Home makes before routing a row to its Coding layout.
   listProjectLayouts: (_apiBase: string, slug: string) => {
     return (
@@ -2336,6 +2342,50 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
       ).toHaveLength(hasLocalWork ? 0 : 1);
     },
   );
+
+  test('a temporary remote-inventory failure can be hidden until it changes; a refusal cannot', () => {
+    fixtures.projects = [];
+    fixtures.remoteSessionsError = new StationHttpError(503);
+    const hide = { name: 'Hide until it changes' };
+    const ui = () => (
+      <QueryClientProvider client={new QueryClient()}>
+        <HiddenWarningsPreviewContext.Provider value={true}>
+          <AuthorityPersistenceContext.Provider
+            value={{
+              status: 'verified',
+              namespace: 'home-remote-test',
+              observation: null,
+            }}
+          >
+            <HomeView continuation={null} onNavigate={vi.fn()} />
+          </AuthorityPersistenceContext.Provider>
+        </HiddenWarningsPreviewContext.Provider>
+      </QueryClientProvider>
+    );
+    try {
+      const { rerender, unmount } = render(ui());
+      fireEvent.click(screen.getByRole('button', hide));
+      expect(
+        screen.queryByRole('button', { name: 'Retry remote work' }),
+      ).toBeNull();
+      rerender(ui());
+      expect(
+        screen.queryByRole('button', { name: 'Retry remote work' }),
+      ).toBeNull();
+      unmount();
+
+      fixtures.remoteSessionsError = new StationHttpError(403, undefined, {
+        code: 'insufficient_scope',
+      });
+      render(ui());
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Ask the Station operator for access to remote work.',
+      );
+      expect(screen.queryByRole('button', hide)).toBeNull();
+    } finally {
+      localStorage.clear();
+    }
+  });
 
   test('can retry a temporary remote-inventory failure on a fresh Station', () => {
     fixtures.projects = [];
