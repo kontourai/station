@@ -1,0 +1,41 @@
+{
+  "revision": "d6569a4c259dd7acd5bada7464ec174f1a01c1a5",
+
+  "notes": [
+    {"path":"docs/design/connection-broker.md","note":"Checked generation and credential checks for pausing, resuming and replacing the connector. Existing endpoint proof, enrollment and application authorization still apply.","inputs":["docs/design/connection-broker.md","src-server/runtime/bootstrap/self-hosted-broker-pion-runtime.ts","src-server/services/connections/self-hosted-broker-connector.ts","src-server/services/connections/self-hosted-broker-service.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The new search terms resolve to the existing station-routes entry. No new setting, storage owner or sidebar destination is introduced.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"The route picker sits behind the existing Routes visibility checks. The named device preview and its opt-in remain available.","inputs":["docs/design/settings-launch-triage.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/station-routes.md","note":"Traced host checks and explicit saving through the browser store. Verified relay enrollment still opens Computers and never becomes automatic HTTPS failover.","inputs":["docs/design/station-routes.md","src-ui/src/views/settings/StationRoutesSection.tsx","src-ui/src/views/settings/RemoteAccessGuide.tsx","src-ui/src/views/settings/StationRoutesSection.css","src-ui/src/views/settings/__tests__/StationRoutesSection.test.tsx"]},
+
+    {"path":"docs/glossary.md","note":"The added Connect helper checks a candidate address. Station identity, Device pairing and connection terminology retain their established meanings.","inputs":["docs/glossary.md","docs/reference/connect.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the new Devices guidance. It changes no Agent controls, local runtime limits or telemetry settings.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked default relay withdrawal, separate browser and native grants, and offer polling. A paused connector must register within its original lease and resume does not pair a Device.","inputs":["docs/guides/connections.md","scripts/self-hosted-broker.ts","src-server/routes/connections/self-hosted-broker.ts","src-server/runtime/bootstrap/self-hosted-broker-pion-runtime.ts","src-server/runtime/bootstrap/self-hosted-broker-runtime.ts","src-server/runtime/bootstrap/self-hosted-connector-config.ts","src-server/services/connections/self-hosted-broker-client.ts","src-server/services/connections/self-hosted-broker-connector.ts","src-server/services/connections/self-hosted-broker-service.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The setup choices point to existing ingress methods. The check reads a public handshake and leaves publication, trusted consent and allowed origins to the operator.","inputs":["docs/guides/deployment.md","src-ui/src/views/settings/StationRoutesSection.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Tested the guide with previews off, the device preview enabled, and both previews enabled. The existing controls still govern visibility.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the lab’s separate TURN and broker lifecycles. The optional pause setting is absent by default and does not change lab provisioning or peer cleanup.","inputs":["docs/guides/local-collaboration-lab.md","scripts/self-hosted-broker.ts","src-server/routes/connections/self-hosted-broker.ts","src-server/runtime/bootstrap/self-hosted-broker-pion-runtime.ts","src-server/runtime/bootstrap/self-hosted-broker-runtime.ts","src-server/runtime/bootstrap/self-hosted-connector-config.ts","src-server/services/connections/self-hosted-broker-client.ts","src-server/services/connections/self-hosted-broker-connector.ts","src-server/services/connections/self-hosted-broker-service.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Verified inspect on an existing v7 database, v8 migration, a live loopback restart through the connector factory, retained native and browser grants, nonce rejection, expiry and withdrawal.","inputs":["docs/guides/self-hosted-broker.md","scripts/__tests__/self-hosted-broker-cli.test.ts","scripts/self-hosted-broker.ts","src-server/routes/connections/self-hosted-broker.ts","src-server/runtime/bootstrap/__tests__/self-hosted-connector-config.test.ts","src-server/runtime/bootstrap/self-hosted-broker-pion-runtime.ts","src-server/runtime/bootstrap/self-hosted-broker-runtime.ts","src-server/runtime/bootstrap/self-hosted-connector-config.ts","src-server/services/connections/self-hosted-broker-client.ts","src-server/services/connections/self-hosted-broker-connector.ts","src-server/services/connections/self-hosted-broker-service.ts","src-server/runtime/bootstrap/__tests__/self-hosted-broker-runtime.test.ts","src-server/services/connections/__tests__/self-hosted-broker-service.test.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Search aliases keep the same Routes topic and destination. Tested a browser save and reload with a simulated successful check separately from the real unreachable check.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the root export and typed pairing response parser against caller tests for same, different, unreachable and mismatched endpoints.","inputs":["docs/reference/connect.md","packages/connect/src/index.ts"]},
+
+    {"path":"docs/third-party/provider-icons.md","note":"Compared all three local SVGs byte for byte with the previously cited Simple Icons 16.28.0 revision and checked local rendering in light and dark modes.","inputs":["docs/third-party/provider-icons.md","src-ui/public/provider-icons/tailscale.svg","src-ui/public/provider-icons/caddy.svg","src-ui/public/provider-icons/cloudflare.svg"]},
+
+    {"path":"docs/user/settings.md","note":"Checked Devices and Routes in a temporary Station. Verified the selected path diagram, folded setup steps, explicit check and save, the pairing link target and the Computers broker form.","inputs":["docs/user/settings.md","src-server/services/automation/automation-config-validation.ts","src-ui/src/views/settings/StationRoutesSection.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"packages/connect/README.md","note":"The new root export reuses the host-side pairing endpoint check already used by the pairing panel, with no change to the pairing exchange or package dependencies.","inputs":["packages/connect/README.md","packages/connect/src/index.ts"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"Both retirement modes share peer cleanup. The connector changes idle scheduling and broker registration only, preserving Pion ownership, DTLS and TURN requirements.","inputs":["src-server/services/connections/pion-peer/README.md","scripts/self-hosted-broker.ts","src-server/routes/connections/self-hosted-broker.ts","src-server/runtime/bootstrap/self-hosted-broker-pion-runtime.ts","src-server/runtime/bootstrap/self-hosted-broker-runtime.ts","src-server/runtime/bootstrap/self-hosted-connector-config.ts","src-server/services/connections/self-hosted-broker-client.ts","src-server/services/connections/self-hosted-broker-connector.ts","src-server/services/connections/self-hosted-broker-service.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Checked that first registration still requires a live lease. The new loopback connector test does not change the historical installed-shell fixture or establish public device evidence.","inputs":["tests/tauri-shell/native-fresh-relay-fixture.md","src-server/runtime/bootstrap/__tests__/self-hosted-connector-config.test.ts"]}
+  ]
+}

@@ -196,7 +196,13 @@
 
     "packages/connect/src/core/pairingClient.ts",
 
-    "packages/connect/src/core/pairingRequests.ts"
+    "packages/connect/src/core/pairingRequests.ts",
+
+    "packages/connect/src/__tests__/useConnections.test.tsx",
+
+    "src-ui/src/__tests__/authorityQueryIsolation.test.tsx",
+
+    "packages/connect/src/core/pairingPayload.ts"
   ],
 
   "checks": [

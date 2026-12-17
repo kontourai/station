@@ -1,0 +1,25 @@
+{
+  "path": "docs/decisions/project-room-realtime.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Per-Project multiplexed event streams, channel admission and history reconciliation.",
+
+  "limits": "No throughput comparison, native bridge, SSH or mobile battery measurement.",
+
+  "sources": [
+    "src-server/routes/projects/project-room-routes.ts",
+
+    "src-server/routes/projects/project-room-live.ts",
+
+    "packages/sdk/src/client/project-room-live.ts",
+
+    "src-server/routes/projects/project-room-routes.test.ts",
+
+    "packages/sdk/src/__tests__/project-room-live.test.tsx"
+  ],
+
+  "checks": []
+}

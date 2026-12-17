@@ -24,7 +24,7 @@ import type { TaskShapingOperation } from './DeferredTaskShapingHost';
 export function TaskShapingController({
   operation,
 }: {
-  operation: TaskShapingOperation | null;
+  operation: TaskShapingOperation;
 }) {
   const { apiBase } = useApiBase();
   const authority = useHostRequestAuthorityScope();
@@ -183,7 +183,7 @@ export function TaskShapingController({
     }
   });
   useEffect(() => {
-    if (!operation || started.current === operation) return;
+    if (started.current === operation) return;
     started.current = operation;
     void start(operation);
   }, [operation]);

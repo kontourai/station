@@ -3846,8 +3846,7 @@ function LiveConversationBody({
                   load={loadChatVoiceCall}
                   pending={null}
                   componentProps={{
-                    agent: agent.name,
-                    agentSlug: agent.slug,
+                    agent,
                     busy: isExecutionActive || turnInFlight,
                     blocked: Boolean(
                       chatInput.input ||

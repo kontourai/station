@@ -2724,6 +2724,24 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit',
   },
+  // Only the personal operator may use either route. Binding or changing a
+  // credential requires account management, even on an owner device.
+  {
+    id: '/api/projects/:slug/work-items/tracker:operate',
+    method: 'POST',
+    prefix: '/api/projects/:slug/work-items/tracker',
+    exact: true,
+    scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
+    origin: 'explicit',
+  },
+  {
+    id: '/api/projects/:slug/work-items/tracker/account:manage',
+    method: 'POST',
+    prefix: '/api/projects/:slug/work-items/tracker/account',
+    exact: true,
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
   // Quota reports account data and can start the engine with a stored credential.
   {
     id: '/api/connections/:id/quota:manage',
@@ -4287,6 +4305,13 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'DELETE', path: '/api/orchestration/coordinator' },
     { method: 'GET', path: '/api/orchestration/standing-agents' },
     { method: 'POST', path: '/api/orchestration/standing-agents' },
+    // Orbit only reads the person's own local routines. Receipts also
+    // require access to the home chat and a matching run in that chat.
+    { method: 'GET', path: '/api/orchestration/standing-agents/agenda' },
+    {
+      method: 'GET',
+      path: '/api/orchestration/standing-agents/:id/routines/:name/receipts/:logId',
+    },
     { method: 'GET', path: '/api/orchestration/standing-agents/:id' },
     { method: 'PATCH', path: '/api/orchestration/standing-agents/:id' },
     { method: 'DELETE', path: '/api/orchestration/standing-agents/:id' },
@@ -4477,6 +4502,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // comments and transitions use operate standing. Send starts an agent turn
     // through the lead conversation inbox.
     { method: 'GET', path: '/api/tasks/:taskId/write-back' },
+    { method: 'POST', path: '/api/tasks/:taskId/write-back' },
     { method: 'GET', path: '/api/tasks/:taskId/review' },
     { method: 'GET', path: '/api/tasks/:taskId/review/code' },
     { method: 'POST', path: '/api/tasks/:taskId/review/code' },
@@ -5277,6 +5303,13 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/orchestration/sessions' },
     { method: 'GET', path: '/api/orchestration/sessions/:threadId' },
     { method: 'GET', path: '/api/orchestration/sessions/:threadId/goal' },
+    // #5869: whether the chat is held (an automation rule started it, or a
+    // held chat's Agent delegated to it), read with Session read authority.
+    // One boolean about a Session the caller can already read.
+    {
+      method: 'GET',
+      path: '/api/orchestration/sessions/:threadId/automation-hold',
+    },
     // #4771: the Session's one worktree output record, read with Session
     // read authority; it names the Session's own repository, worktree path
     // and branch, which the Session's own events already disclose.
@@ -6029,8 +6062,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/system/voice-port' },
     // Workload memory budgets of this Station's own host: the budgets, their
     // sources and host memory (read tier), and the operator's saved budgets
-    // (the family's operate tier, like the feature-preview switch; the write
-    // is also behind its Feature Preview). The session read answers only for
+    // (operate tier). The session read answers only for
     // the verified station-control caller's own session.
     { method: 'GET', path: '/api/system/workload' },
     { method: 'PUT', path: '/api/system/workload/settings' },

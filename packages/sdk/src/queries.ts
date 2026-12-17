@@ -24,6 +24,7 @@ export {
 export { useTaskRemoteDelegationsQuery } from './query-domains/taskRemoteDelegations';
 export {
   fetchTaskWriteBack,
+  reviewTrackerWrite,
   type TaskWriteBackEntry,
   type TaskWriteBackLog,
   useTaskWriteBackQuery,
@@ -169,6 +170,7 @@ export {
   useAutomationEpisodes,
   useAutomationRules,
   useAutomationSources,
+  useResetAutomationPollStream,
   useRetryAutomationEpisode,
 } from './query-domains/automations';
 export {

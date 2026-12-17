@@ -14,7 +14,12 @@ import type {
 } from '@kontourai/station-contracts/orchestration';
 import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
-import { expect, type Locator, type Page } from '@playwright/test';
+import {
+  expect,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
 import { PNG } from 'pngjs';
 import {
   buildLongSessionTurns,
@@ -1598,13 +1603,6 @@ test.describe('Visual assistance', () => {
         await page.setViewportSize({ width, height: 844 });
         await page.emulateMedia({ colorScheme });
         await mockChatShell(page);
-        // WebKit may apply the viewport meta without a resize event. Sync the
-        // shell's VisualViewport fixture to the actual post-meta dimensions.
-        await page.addInitScript(() =>
-          window.addEventListener('DOMContentLoaded', () =>
-            window.dispatchEvent(new Event('resize')),
-          ),
-        );
         await installSpeechInput(page);
         const { dispatched, settleUpload } = await routeHeldStaging(page);
         settleUpload(true);
@@ -2867,9 +2865,19 @@ test('switches between mobile tasks and restores the exact active chat context',
   ).toBeVisible();
 });
 
-test('mobile messages prioritize text and reveal 44px actions on demand', async ({
-  page,
-}, testInfo) => {
+test.describe('Message details', () => {
+  // The service worker can bypass the conversation routes and the delayed import.
+  test.use({ serviceWorkers: 'block' });
+  test(
+    'mobile messages prioritize text and reveal 44px actions on demand',
+    checkMobileMessageActions,
+  );
+});
+
+async function checkMobileMessageActions(
+  { page }: { page: Page },
+  testInfo: TestInfo,
+) {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockChatShell(page);
   await page.route('**/api/tasks*', (route) =>
@@ -3252,24 +3260,6 @@ test('mobile messages prioritize text and reveal 44px actions on demand', async 
     await taskActionMayLoad;
     await route.continue();
   });
-  // The service worker can answer a reload from CacheStorage. Evict only
-  // this chunk so each fault reaches the actual browser import.
-  const evictTaskActionChunk = () =>
-    page.evaluate(async () => {
-      for (const name of await caches.keys()) {
-        const cache = await caches.open(name);
-        for (const request of await cache.keys()) {
-          if (
-            new URL(request.url).pathname.startsWith(
-              '/assets/AttachAnswerToTaskButton-',
-            )
-          ) {
-            await cache.delete(request);
-          }
-        }
-      }
-    });
-  await evictTaskActionChunk();
   await page.reload();
   await page
     .getByRole('button', { name: 'Answer details and actions', exact: true })
@@ -3388,7 +3378,6 @@ test('mobile messages prioritize text and reveal 44px actions on demand', async 
   // Refuse every attempt to load the optional chunk, including preloads.
   // The error state must leave the close target available.
   refuseTaskAction = true;
-  await evictTaskActionChunk();
   await page.reload();
   await page
     .getByRole('button', { name: 'Answer details and actions', exact: true })
@@ -3400,7 +3389,7 @@ test('mobile messages prioritize text and reveal 44px actions on demand', async 
   await expect(attachAnswer).toHaveCount(0);
   await close.click();
   await expect(answerSheet).toBeHidden();
-});
+}
 
 /** Below the sheet's last row: its 8px body padding, the panel's 1px border
  * and the overlay's 8px safe-area floor, and nothing else. */

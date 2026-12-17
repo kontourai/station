@@ -558,6 +558,10 @@ drive each caller kind through the real route.
 
 `send_to_session`, `interrupt_session`, and `wait_session` act on an existing
 Session by its `sessionId`, without creating a task.
+For a chat an automation rule started, another chat's Agent is refused all
+three with `automation_chat_held`, and that chat's own Agent may use them
+only on its own chat and the chats it delegated to
+([automations](../design/automations.md#new-issues-and-pull-requests)).
 
 - `send_to_session` takes `mode`: `auto` (default) steers a running Session or
   starts a turn on an idle one; `start` only starts, answering `session_busy`

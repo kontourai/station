@@ -735,9 +735,12 @@ function coordinatorWakeMessage(
   items: readonly CoordinatorAttentionItem[],
 ): string {
   const shown = items.slice(0, COORDINATOR_WAKE_MAX_ITEMS_PER_TURN);
-  const lines = shown.map(
-    (item) =>
-      `- ${KIND_LABEL[item.kind]}: Session ${item.sessionId}\n  > ${item.title}`,
+  // An item whose Session is a held automation chat carries no title: the
+  // line names the Session and its state only.
+  const lines = shown.map((item) =>
+    item.title
+      ? `- ${KIND_LABEL[item.kind]}: Session ${item.sessionId}\n  > ${item.title}`
+      : `- ${KIND_LABEL[item.kind]}: Session ${item.sessionId}`,
   );
   const more = items.length - shown.length;
   return [
@@ -762,6 +765,12 @@ export interface CoordinatorWakePorts {
   conversationOf(sessionId: string): string;
   /** The conversation that delegated this one, when one did (#3158). */
   delegatedBy(conversationId: string): string | undefined;
+  /**
+   * Whether the Session is a held automation chat whose content is kept
+   * from the coordinator conversation (#5869). Then the wake keeps the item
+   * but quotes none of its text. A read that throws counts as held.
+   */
+  heldFrom?(sessionId: string, coordinatorConversationId: string): boolean;
   handlesApprovalWake?(
     parentConversationId: string,
     sessionId: string,
@@ -847,7 +856,13 @@ export class CoordinatorWakeDelivery {
         readable = false;
       }
       if (!readable) continue;
-      const outcome = this.ports.store.recordItem(userId, item, this.now());
+      const outcome = this.ports.store.recordItem(
+        userId,
+        this.heldFrom(item.sessionId, designation.conversationId)
+          ? { ...item, title: '' }
+          : item,
+        this.now(),
+      );
       outcomes.push({ userId, outcome });
       if (outcome === 'recorded')
         this.arm(userId, COORDINATOR_WAKE_COALESCE_MS);
@@ -990,6 +1005,15 @@ export class CoordinatorWakeDelivery {
     const delay = delays[Math.min(attempt, delays.length - 1)]!;
     this.ports.store.setRetry(userId, attempt + 1, this.now() + delay);
     this.arm(userId, delay);
+  }
+
+  private heldFrom(sessionId: string, coordinatorConversationId: string) {
+    if (!this.ports.heldFrom) return false;
+    try {
+      return this.ports.heldFrom(sessionId, coordinatorConversationId);
+    } catch {
+      return true;
+    }
   }
 
   private readable(userId: string, sessionId: string): boolean {
@@ -1176,6 +1200,7 @@ export function wireCoordinatorWakes(deps: {
     'submit' | 'list' | 'cancelQueued'
   >;
   mayRead(userId: string, sessionId: string): boolean;
+  readonly heldFrom?: CoordinatorWakePorts['heldFrom'];
   readonly pictureEnabled?: () => boolean;
   readonly handlesApprovalWake?: CoordinatorWakePorts['handlesApprovalWake'];
   readonly logger: CoordinatorWakePorts['logger'];
@@ -1190,6 +1215,7 @@ export function wireCoordinatorWakes(deps: {
       : {}),
     ...(deps.pictureEnabled ? { pictureEnabled: deps.pictureEnabled } : {}),
     mayRead: deps.mayRead,
+    ...(deps.heldFrom ? { heldFrom: deps.heldFrom } : {}),
     conversationOf: (sessionId) =>
       deps.eventStore.conversationForSession(sessionId)?.conversationId ??
       sessionId,

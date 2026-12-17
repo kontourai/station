@@ -31,6 +31,14 @@
   min-height: 44px;
 }
 
+.global-find__results .command-palette__option {
+  line-height: 1.45;
+}
+
+.global-find__results .command-palette__option[aria-selected="true"] {
+  background: color-mix(in srgb, var(--k-focus) 12%, var(--k-panel));
+}
+
 .global-find .command-palette__option {
   min-block-size: 33px;
   padding-block: 0;
@@ -52,7 +60,7 @@
   font-size: var(--k-text-sm);
 }
 
-.global-find__match,
+.global-find .global-find__match,
 .global-find .command-palette__option-label {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -105,18 +113,71 @@
 }
 
 .workspace-search .command-palette__option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-1);
   width: 100%;
   min-height: 44px;
-  padding: var(--k-space-2);
+  font-size: var(--st-body);
+  font-weight: inherit;
+  padding: var(--k-space-2) var(--k-space-3);
   text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
   color: var(--k-text);
 }
-.workspace-search .command-palette__option[aria-selected="true"] {
-  background: color-mix(in srgb, var(--k-focus) 12%, var(--k-panel));
+.workspace-search .global-find__match + .command-palette__option-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
-.workspace-search .command-palette__option-detail {
-  color: var(--k-text-muted);
+
+.workspace-search .global-find__match {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
   white-space: normal;
+}
+.workspace-search .global-find__detail {
+  display: block;
+  margin-inline-start: 0;
+}
+
+.matched-message .station-dialog__subtitle,
+.matched-message .station-dialog__body {
+  overflow-wrap: anywhere;
+}
+
+.matched-message__agent {
+  display: block;
+}
+
+.matched-message__text {
+  font-size: var(--st-prose);
+  line-height: 1.55;
+}
+
+.matched-message details {
+  margin-block-start: var(--k-space-3);
+  border-block-start: 1px solid var(--k-line);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.matched-message summary {
+  cursor: pointer;
+  min-block-size: 44px;
+  align-content: center;
+  color: var(--k-text);
+}
+
+.matched-message dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--k-space-2) var(--k-space-3);
+}
+
+.matched-message dd {
+  margin: 0;
 }

@@ -552,10 +552,15 @@ together. Nothing re-pins automatically.
 is a separate build/smoke matrix for platform-specific server archives. The
 [builder](../../scripts/lib/portable-server-archive.mjs) stages the selected
 Node runtime, native dependencies, compiled server/UI/CLI, and platform launcher.
-It also stages the bundled Station catalog and its declared local packages,
-including the curated engineering Skills, from tracked source files. The archive
-smoke starts a fresh server and checks that the catalog resolves the collection
-inside that extracted archive. Listing it does not install it or grant tools.
+The builder stages the Station catalog and its tracked local examples. It also
+copies the [Kontour AI catalog](plugins.md#kontour-ai) and downloads the
+[selected packages](../../examples/registry/optional-packages.json) and
+their Sigstore bundles from GitHub. Desktop resources use the same
+[verification step](../../scripts/lib/optional-plugin-packages.mjs).
+Packaging fails if a download, digest, signing workflow, package manifest or
+file check fails. The archive smoke starts a fresh server and checks that
+the selected packages resolve inside the extracted archive and still await
+installation. Packaging grants no access.
 It refuses a target that differs from the build host's platform and architecture,
 because native dependencies come from that host's install.
 It marks the tree as prebuilt so the CLI does not try to rebuild it at startup.

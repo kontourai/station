@@ -1,0 +1,7 @@
+{
+  "revision": "8311028356dbf00ebd03f0ebc6ff868d5ae6807b",
+
+  "notes": [
+    {"path":"docs/reference/local-v1-gateway.md","note":"Compared the Project tracker endpoints and Task update previews against the gateway mount. The personal-host check, local gateway preview, /v1 routes, provider service and monitoring wiring stay independent of both tracker previews.","inputs":["docs/reference/local-v1-gateway.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

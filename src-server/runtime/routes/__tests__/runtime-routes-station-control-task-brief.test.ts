@@ -120,7 +120,7 @@ describe('configureRuntimeRoutes: get_task_brief', () => {
     for (const close of closers.splice(0)) await close();
   });
 
-  async function setup() {
+  async function setup(options: { heldSibling?: boolean } = {}) {
     const homeDir = makeTempDir('station-task-brief-route-');
     const ghDir = makeTempDir('station-task-brief-fake-gh-');
     const gh = fakeGh.installFakeGh(ghDir);
@@ -202,6 +202,18 @@ describe('configureRuntimeRoutes: get_task_brief', () => {
         conversationForSession: () => undefined,
         conversationSessions: () => [],
         readProjectTaskRoomExecutionBinding: bindingOf,
+        // #5869: an automation rule started op-sibling-bound, when asked.
+        readAutomationRuleSessionStart: (sessionId: string) =>
+          options.heldSibling && sessionId === 'op-sibling-bound'
+            ? {
+                sessionId,
+                taskId: 'task-bound',
+                ruleId: 'rule-1',
+                intentId: 'intent-1',
+              }
+            : undefined,
+        verifiedSessionOwner: () => undefined,
+        automationRuleSessionStartsSince: () => '2026-01-01T00:00:00.000Z',
         // One recorded turn per Session: the digest facts the Session lines
         // fold. The real store and fold are covered end to end by
         // runtime-routes-task-memory-engine.test.ts.
@@ -423,6 +435,35 @@ describe('configureRuntimeRoutes: get_task_brief', () => {
         '## Task summary (revision 3, by session op-sibling-bound at 2026-10-20T05:00:00Z)\nQuoted, written by agents and people on this Task:\n> Read the bound Task only.',
       );
       expect(json.data.summaryRevision).toBe(3);
+    },
+  );
+
+  // #5869: a person pressed Start on a Task whose other Session a rule
+  // started. The person's Session's Agent sees that Session's line and state,
+  // never its last request; the rule's own Agent still reads its own.
+  test.skipIf(process.platform === 'win32')(
+    "another Session's brief withholds a held chat's last request; the held chat's own brief keeps it",
+    async () => {
+      const base = await setup({ heldSibling: true });
+      const caller = await get(base, as('op-caller-bound'));
+      expect(caller.status).toBe(200);
+      expect(caller.json.data.text).toMatch(
+        /- op-sibling-bound \(claude\): [A-Z][a-z ]+; 1 turn\b/,
+      );
+      expect(caller.json.data.text).not.toContain(
+        'Request of op-sibling-bound',
+      );
+      expect(caller.json.data.text).toContain(
+        '> last request: Request of op-caller-bound',
+      );
+      const held = await get(base, as('op-sibling-bound'));
+      expect(held.status).toBe(200);
+      expect(held.json.data.text).toContain(
+        '> last request: Request of op-sibling-bound',
+      );
+      expect(held.json.data.text).toContain(
+        '> last request: Request of op-caller-bound',
+      );
     },
   );
 

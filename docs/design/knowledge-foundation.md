@@ -245,7 +245,12 @@ from the K2 stores, and no read path may treat an index hit as the record (alway
 > history — the orchestration session read-model union the per-agent file memory store — into the
 > `root:conversations` root (`CONVERSATION_ROOT_ID`), so the K3 index and the `station knowledge
 > search`/`search_knowledge` surfaces (`s1886-knowledge-search`, issue archive#1886) cover past conversations
-> exactly like any other root. Two disclosed deviations from the sketch above:
+> exactly like any other root. One exception: for a request from another chat's Agent, the adapter
+> leaves out a chat an automation rule started (#5869, bound per request in `runtime-routes.ts`), in
+> get (which the index search reads each hit through), list, and the readable set the graph routes
+> use, so the record reads as absent. A rebuild or graph sync is not that request: it builds the
+> shared index from every chat. Two
+> disclosed deviations from the sketch above:
 > - **Non-Kit-file canonical source.** Every other adapter's canonical source is a Kit-format file
 >   tree at `storeRoot`. This adapter's canonical source is `<STATION_HOME>/data/orchestration.sqlite`
 >   (`getOrchestrationDatabasePath`) plus each agent's file memory store — `storeRoot` is recorded on
