@@ -47,7 +47,9 @@ async function realFrameworkApp() {
         getAllAgents: () => [],
       },
       triggerRegistry: {
-        list: () => [{ name: 'probe', path: '/triggers/probe', method: 'post' }],
+        list: () => [
+          { name: 'probe', path: '/triggers/probe', method: 'post' },
+        ],
       },
       mcp: { registry: { list: () => [{ id: 'probe' }] } },
     } as never,
@@ -137,7 +139,9 @@ describe('VoltAgent framework route hits (#6642)', () => {
     const app: StationHttpApp = new Hono();
     const composition: FrameworkAppComposition = {
       app,
-      middlewares: { landingPage: () => app.get('/', (c) => c.text('landing')) },
+      middlewares: {
+        landingPage: () => app.get('/', (c) => c.text('landing')),
+      },
       routes: Object.fromEntries(
         VOLTAGENT_ROUTE_GROUPS.map((group) => [
           group,
@@ -160,11 +164,23 @@ describe('VoltAgent framework route hits (#6642)', () => {
     expect(info.mock.calls).toEqual([
       [
         'VoltAgent framework route hit',
-        { group: 'tools', method: 'GET', route: '/tools', hits: 1, first: true },
+        {
+          group: 'tools',
+          method: 'GET',
+          route: '/tools',
+          hits: 1,
+          first: true,
+        },
       ],
       [
         'VoltAgent framework route hit',
-        { group: 'memory', method: 'GET', route: '/memory', hits: 1, first: true },
+        {
+          group: 'memory',
+          method: 'GET',
+          route: '/memory',
+          hits: 1,
+          first: true,
+        },
       ],
     ]);
 
