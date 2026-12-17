@@ -1,3 +1,7 @@
+import {
+  conversationReferenceLinkTargets,
+  parseConversationReferenceIds,
+} from '@kontourai/station-contracts/surface-deep-link';
 import { describe, expect, test } from 'vitest';
 import { expandComposerMentions } from '../composer-mention-wire';
 import {
@@ -244,6 +248,25 @@ describe('composer file mentions', () => {
     expect(composerMentionWireLength(canonical)).toBe(
       expandComposerMentions(canonical, undefined, 'authority-1').text?.length,
     );
+  });
+
+  test('the reference the composer sends is one the read_conversation rule recognises (#5900)', () => {
+    const canonical = appendComposerSessionReference('compare', {
+      label: 'Roadmap',
+      conversationId: 'conversation/a b',
+      projectSlug: 'other-project',
+      authority: 'authority-1',
+    });
+    const sent = expandComposerMentions(canonical, undefined, 'authority-1')
+      .text as string;
+    // The server's reference rule prefilters stored prompts by these
+    // targets, then admits the ids this parse reads.
+    expect(
+      conversationReferenceLinkTargets('conversation/a b').some((target) =>
+        sent.includes(target),
+      ),
+    ).toBe(true);
+    expect(parseConversationReferenceIds(sent)).toEqual(['conversation/a b']);
   });
 
   test('uses one block reason for revoked, duplicate, self, and capped references', () => {

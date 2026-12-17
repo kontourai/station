@@ -1,3 +1,4 @@
+import { conversationReferenceUrl } from '@kontourai/station-contracts/surface-deep-link';
 import { detectComposerTrigger } from '../../lib/composerTrigger';
 
 export interface ComposerMention {
@@ -306,7 +307,7 @@ export function composerMentionWireLength(
     (token): token is ComposerSessionReference => 'conversationId' in token,
   );
   for (const reference of references) {
-    const url = canonicalSessionReferenceUrl(reference.conversationId);
+    const url = conversationReferenceUrl(reference.conversationId);
     const label = safeSessionReferenceLabel(reference.label);
     length +=
       `[${label}](${url})`.length -
@@ -327,10 +328,6 @@ export function safeSessionReferenceLabel(label: string): string {
       .replace(/\s+/gu, ' ')
       .trim() || 'Conversation'
   );
-}
-
-export function canonicalSessionReferenceUrl(conversationId: string): string {
-  return `/?surface=chat&session=${encodeURIComponent(conversationId)}`;
 }
 
 /**
