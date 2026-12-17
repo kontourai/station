@@ -1,0 +1,9 @@
+{
+  "revision": "7f8e122fea56df3e51f6e34be067f7be4a351fe8",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The dock toggle now starts from the fixture’s actual open state, so closing it explicitly restores Home in the regression test. Reviewed draft return and dictation ownership against the existing composer guidance.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The dock toggle now starts from the fixture’s actual open state, so closing it explicitly restores Home in the regression test. Reviewed draft return and dictation ownership against the existing composer guidance.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]}
+  ]
+}

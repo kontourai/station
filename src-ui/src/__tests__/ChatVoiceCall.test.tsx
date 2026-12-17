@@ -12,6 +12,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import ChatVoiceCall from '../components/voice/ChatVoiceCall';
 import { useSTT } from '../hooks/useSTT';
 import { useTTS } from '../hooks/useTTS';
+import type { CallInputOptions } from '../providers/voice/voiceActivity';
 import type { ChatMessage } from '../types';
 
 const speech = vi.hoisted(() => {
@@ -30,7 +31,7 @@ const speech = vi.hoisted(() => {
     state: 'idle',
     transcript: '',
     subscribe,
-    startListening: vi.fn(() => {
+    startListening: vi.fn((_options?: CallInputOptions) => {
       input.transcript = '';
       input.state = 'listening';
       emit();
@@ -86,7 +87,7 @@ const button = (name: string) => screen.getByRole('button', { name });
 function page(messages: ChatMessage[] = [], blocked = false) {
   return (
     <ChatVoiceCall
-      agent="Aster"
+      agent={{ name: 'Aster', slug: 'aster' }}
       messages={messages}
       busy={false}
       blocked={blocked}
@@ -163,6 +164,27 @@ test('waits for permission to send, then speaks only the accepted turn in this c
   expect(speech.input.state).toBe('idle');
   finish('late');
   expect(send).toHaveBeenCalledTimes(1);
+});
+
+test('the live waveform follows recorded levels across minimize and clears on resume', () => {
+  render(page());
+  fireEvent.click(button('Talk'));
+  fireEvent.click(button('Start call'));
+  const report = speech.input.startListening.mock.calls[0][0]!.onActivity!;
+  const latest = () =>
+    document.querySelector<HTMLElement>('.call-activity > span:last-child')!;
+  const silence = latest().style.height;
+  act(() => report(0.15));
+  const loud = Number.parseFloat(latest().style.height);
+  expect(loud).toBeGreaterThan(Number.parseFloat(silence));
+  fireEvent.click(button('Minimize'));
+  expect(Number.parseFloat(latest().style.height)).toBe(loud);
+  act(() => report(0.02));
+  expect(Number.parseFloat(latest().style.height)).toBeLessThan(loud);
+  fireEvent.click(button('Mute'));
+  expect(document.querySelector('.call-activity')).toBeNull();
+  fireEvent.click(button('Resume'));
+  expect(latest().style.height).toBe(silence);
 });
 
 test('automatic delivery requires a fresh opt-in, pauses on composer changes and cannot run slash commands', async () => {

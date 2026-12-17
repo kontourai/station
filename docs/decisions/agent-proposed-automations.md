@@ -16,6 +16,12 @@ evidence:
   - kind: doc
     ref: src-server/services/automation/automation-proposals.ts
   - kind: doc
+    ref: src-server/services/automation/github-poll.ts
+  - kind: doc
+    ref: src-server/routes/operations/automations.ts
+  - kind: doc
+    ref: src-server/services/automation/automation-store.ts
+  - kind: doc
     ref: src-server/routes/orchestration/automation-proposals.ts
   - kind: doc
     ref: src-server/security/__tests__/automation-proposal-authority.routes.test.ts
@@ -144,11 +150,15 @@ This is the `propose_job` pattern Station already uses for scheduled jobs.
 
 ## Where sources come from
 
-Today's source kind is Station's own GitHub poll. Sources are moving to
-[Telltale](https://github.com/kontourai/telltale), the suite's event actor,
-tracked in [#4832](https://github.com/kontourai/station/issues/4832). Once a
-source type's `plan()` can describe the source, it should write a proposal's
-"watches" text. Nothing here depends on Telltale yet.
+Station schedules the GitHub poll and reads GitHub. [Telltale](https://github.com/kontourai/telltale)
+normalizes the observations and calculates how far the poll has progressed.
+Station still writes the proposal descriptions. Moving that wording to a
+source type’s `plan()` remains a design goal ([#4832](https://github.com/kontourai/station/issues/4832)).
+
+A [new issue or pull request rule](../design/automations.md#new-issues-and-pull-requests)
+requires the new item preview at proposal and confirmation. The card can
+still describe these rules as workflow runs. It lists the conditions but
+omits the event type. Decline the proposal if the trigger is unclear.
 
 ## Limits
 
@@ -162,9 +172,6 @@ source type's `plan()` can describe the source, it should write a proposal's
 - If a restart interrupts a Confirm after creation but before enabling, the
   object is adopted in its default-deny state. The person enables it
   separately.
-- An Agent recreated with an identical definition under the same slug
-  matches the recorded binding. It is indistinguishable, and it grants the
-  same authority.
 - Every engine's session carries a verified caller, Station's own engine
   included (#2377 slice D), and so does a Station-engine run an
   authenticated request starts without a session (the invoke endpoints, the
@@ -174,6 +181,6 @@ source type's `plan()` can describe the source, it should write a proposal's
   no credential, which is offered no Station tools, or a job with no recorded
   owner on a shared or hosted Station) cannot propose: the guard refuses it
   (`station_control_caller_required`).
-- Station does not yet have a route that removes a source or rule (it is
-  proposed in [#4646](https://github.com/kontourai/station/pull/4646)), so
-  "removing a rule leaves things exactly as before" is not covered here.
+- An operator can disable or delete a rule or source even when the
+  observations preview is off. Delete the rules that refer to a source
+  before deleting that source. These actions do not undo work already done.

@@ -28,6 +28,7 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-17T03:26:06Z | nightly-npm | 0.13.0-nightly.20261217.49962521657 | `d3352e5` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/49962521657) |
 | 2026-12-16T22:13:04Z | nightly-npm | 0.13.0-nightly.20261216.49914741743 | `c902ded` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/49914741743) |
 | 2026-12-16T07:57:30Z | nightly-desktop | 0.2.0-nightly.20261216.1 | `5fc2f15` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/49731097603) |
 | 2026-12-16T07:57:30Z | nightly-android | 0.2.0-nightly.20261216.1 | `5fc2f15` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/49731097603) |
@@ -667,6 +668,32 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-17T03:26:06Z · nightly-npm · 0.13.0-nightly.20261217.49962521657
+
+- Ship SHA: `d3352e502910499d286e1079ab835c1b3589990e`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261217.49962521657 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `c902ded` ([full sha](https://github.com/kontourai/station/commit/c902ded4f1998a5b1997b6f2845d1987cf45bf0f)):
+
+**Features**
+
+- [#6548](https://github.com/kontourai/station/pull/6548) feat(orbit): give recurring work a dedicated chat, run reports and a schedule
+- [#6541](https://github.com/kontourai/station/pull/6541) feat(station): support native Windows room copies, moves and transfer controllers
+
+**Fixes**
+
+- [#6567](https://github.com/kontourai/station/pull/6567) fix(desktop): keep local apps on the supervised Station route
+- [#6560](https://github.com/kontourai/station/pull/6560) fix(search): show matching messages first and keep your place when you return
+- [#6561](https://github.com/kontourai/station/pull/6561) fix(native): update enrollment HPKE and retire withdrawn Rust packages
+
+**Other**
+
+- [#6563](https://github.com/kontourai/station/pull/6563) perf: reduce chat storage reads and fresh-launch server memory
 
 ## 2026-12-16T22:13:04Z · nightly-npm · 0.13.0-nightly.20261216.49914741743
 

@@ -6,6 +6,7 @@ import {
 import { taskStatusLabel } from '@kontourai/station-contracts/task-graph';
 import {
   gitHubIssueUrlFromWorkItemRef,
+  trackerIssueUrl,
   WORK_ITEM_OBSERVATION_LIMITS,
 } from '@kontourai/station-contracts/work-item-provider';
 import { createWorkspacePaneHostBaselineDocument } from '@kontourai/station-contracts/workspace-pane-host';
@@ -44,6 +45,7 @@ import { Button } from '../components/Button';
 import { DiffPanel } from '../components/coding-layout/DiffPanel';
 import { FileContentViewer } from '../components/coding-layout/FileContentViewer';
 import { TrackerBrand, trackerFromUrl } from '../components/icons/TrackerBrand';
+import { LazyTaskMarkdown } from '../components/LazyTaskMarkdown';
 import { usePageHeader } from '../components/page-frame';
 import {
   Empty,
@@ -79,6 +81,7 @@ import {
 } from '../workspace-panes/WorkspacePaneHostOpenContext';
 import { WorkspacePaneHostRuntime } from '../workspace-panes/workspacePaneHostRuntime';
 import { PublishedLessons } from './learning-review/PublishedLessons';
+import { IssueTrackerButton } from './project-page/IssueTrackerButton';
 import { TaskPullRequestRollup } from './project-page/TaskPullRequestRollup';
 import {
   observeTaskExperienceAvailability,
@@ -684,6 +687,10 @@ function TaskWorkspaceContent({
     (reference) => reference.kind === 'external',
   );
   const flags = useSurfaceVisibilityFlags();
+  const canSendGitHubUpdate =
+    flags.has('github-task-updates') &&
+    graph.task.workItemProvenance === 'project-board' &&
+    !!graph.task.workItemRef?.startsWith('github:');
   const showPullRequestRollup = flags.has('pull-request-agent-feedback');
   const tabStripRef = useRef<HTMLDivElement>(null);
   const revealTab = useCallback((button: HTMLElement) => {
@@ -810,13 +817,44 @@ function TaskWorkspaceContent({
       >
         {/* #4003: what a Session dispatched for this Task is briefed with:
             the linked item, the Task document, and Task memory. */}
-        {graph.task.workItemRef ? (
+        {graph.task.workItemRef && trackerIssueUrl(graph.task.workItemRef) ? (
+          <section
+            className="task-workspace__work-item"
+            aria-label="Linked issue"
+          >
+            <a
+              href={trackerIssueUrl(graph.task.workItemRef)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <TrackerBrand
+                name={
+                  graph.task.workItemRef.startsWith('jira:') ? 'Jira' : 'Linear'
+                }
+              />{' '}
+              {graph.task.workItemRef.split('/')[1]}
+            </a>
+            {flags.has('tracker-issues') && graph.task.workItemNativeId && (
+              <IssueTrackerButton
+                slug={graph.task.projectId}
+                taskId={taskId}
+                initial={
+                  graph.task.workItemRef.startsWith('jira:') ? 'jira' : 'linear'
+                }
+              />
+            )}
+          </section>
+        ) : graph.task.workItemRef ? (
           <TaskWorkItemHeader
             taskId={graph.task.id}
             workItemRef={graph.task.workItemRef}
           />
         ) : null}
-        <TaskRoomEditorPane taskId={taskId} startInPreview />
+        <TaskRoomEditorPane
+          taskId={taskId}
+          startInPreview
+          BriefMarkdown={graph.task.workItemRef ? LazyTaskMarkdown : undefined}
+        />
         <TaskMemoryPanel
           taskId={graph.task.id}
           target={
@@ -962,12 +1000,16 @@ function TaskWorkspaceContent({
         id="task-panel-Details"
         aria-labelledby="task-tab-Details"
       >
-        {chatAppsEnabled && tab === 'Details' && (
-          <TaskWriteBackSection
-            taskId={taskId}
-            taskCreatedAt={graph.task.createdAt}
-          />
-        )}
+        {(chatAppsEnabled ||
+          canSendGitHubUpdate ||
+          (flags.has('tracker-issues') && graph.task.workItemNativeId)) &&
+          tab === 'Details' && (
+            <TaskWriteBackSection
+              canSend={canSendGitHubUpdate}
+              taskId={taskId}
+              taskCreatedAt={graph.task.createdAt}
+            />
+          )}
         {/* #4511: why an automation started (and stopped) this Task is shown
           outright, not folded into the record details. */}
         {graph.task.automation ? (

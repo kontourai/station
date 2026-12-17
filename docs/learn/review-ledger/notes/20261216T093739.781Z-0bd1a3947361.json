@@ -1,0 +1,15 @@
+{
+  "revision": "33416e170e8b5a92c884d08fc530626abe8fa6a2",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the shorter shaping instruction against the composer, restored chats, the proposal parser and the Create Task action. The parser accepted the four-field example. The agent can ask for details or propose one Task. Only the user accepts it, and shaping grants no authority to start work. This review does not establish live model behavior.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the shorter shaping instruction against the composer, restored chats, the proposal parser and the Create Task action. The parser accepted the four-field example. The agent can ask for details or propose one Task. Only the user accepts it, and shaping grants no authority to start work. This review does not establish live model behavior.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the shorter shaping instruction against the composer, restored chats, the proposal parser and the Create Task action. The parser accepted the four-field example. The agent can ask for details or propose one Task. Only the user accepts it, and shaping grants no authority to start work. This review does not establish live model behavior.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the shorter shaping instruction against the composer, restored chats, the proposal parser and the Create Task action. The parser accepted the four-field example. The agent can ask for details or propose one Task. Only the user accepts it, and shaping grants no authority to start work. This review does not establish live model behavior.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the shorter shaping instruction against the composer, restored chats, the proposal parser and the Create Task action. The parser accepted the four-field example. The agent can ask for details or propose one Task. Only the user accepts it, and shaping grants no authority to start work. This review does not establish live model behavior.","inputs":["src-ui/src/lib/task-shaping.ts"]}
+  ]
+}
