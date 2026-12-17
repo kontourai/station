@@ -1890,13 +1890,12 @@ button:hover:where(:not(:disabled)) {
   display: contents;
 }
 
-/* While Chat's chunk loads, the bar holds the place Chat's header takes in it
-   at that header's own minimum height (`.chat-workspace-header` in
+/* While Chat's chunk loads, the bar's title cluster holds the height Chat's
+   header gives it (`.chat-workspace-header`'s minimum in
    ChatWorkspaceHeader.css, which loads with the chunk), so the bar does not
    grow when Chat arrives (#5771). ChatDockLoadingHeight.test.tsx measures
    the two against each other. */
-.chat-dock__header-reserve {
-  flex: 1 1 auto;
+.chat-dock:has(.chat-pane-loading) .chat-dock__title {
   min-block-size: 44px;
 }
 
