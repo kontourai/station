@@ -394,7 +394,7 @@
   --color-accent: var(--accent-yellow);
   --color-error: var(--error-text);
   --color-success: var(--success-text);
-  --color-warning: var(--warning-text);
+  --color-warning: var(--k-caution);
 }
 
 /* Must precede [data-theme="light"]: equal specificity, last wins (archive#1062). */
@@ -701,7 +701,7 @@
   --color-accent: var(--accent-yellow);
   --color-error: var(--error-text);
   --color-success: var(--success-text);
-  --color-warning: var(--warning-text);
+  --color-warning: var(--k-caution);
 }
 
 * {
