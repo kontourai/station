@@ -1432,6 +1432,9 @@ function configureRuntimeSecurity(
     const operatorCookiePresent = (c.req.header('cookie') ?? '')
       .split(';')
       .some((part) => part.trim().startsWith(`${OPERATOR_SESSION_COOKIE}=`));
+    // Set when a device-bound operator session admitted this request and it
+    // was served (#4104), so a served request is never counted as a failure.
+    let operatorSessionServed = false;
     const admitOperatorSession = async (
       admittedDevice = false,
       allowDeviceFallback = false,
@@ -1514,6 +1517,7 @@ function configureRuntimeSecurity(
         c as unknown as PairingScopeContextStore,
         deriveBudgetPrincipal('session', deviceCredential),
       );
+      operatorSessionServed = true;
       await next();
       return c.res;
     };
@@ -1711,6 +1715,9 @@ function configureRuntimeSecurity(
         if (sessionResponse) return sessionResponse;
       }
       if (!permitted) {
+        // A verified credential is not a guess, whatever the session below
+        // answers (#4104): clear the limiter before it can return.
+        limiter.clear(limiterKey);
         const sessionResponse = await admitOperatorSession(
           authority === 'device-credential',
         );
@@ -1803,6 +1810,9 @@ function configureRuntimeSecurity(
     if (recognizedCredential) {
       const aliasFailure = checkAliasAdmission(credential!);
       if (aliasFailure) return aliasFailure;
+      // A recognized credential is not a guess (#4104): clear the limiter
+      // even when the operator session below answers first.
+      limiter.clear(limiterKey);
       const sessionResponse = await admitOperatorSession(
         security.resolveCredentialAuthority?.(credential!) ===
           'device-credential',
@@ -1855,6 +1865,15 @@ function configureRuntimeSecurity(
       return c.json({ error: { code: AUTH_RATE_LIMITED_ERROR_CODE } }, 429);
     }
 
+    // A live operator session with its bound Device cookie can still serve
+    // this request (a stale bearer saved before the browser was re-paired).
+    // A served request is not an authentication failure (#4104): it is not
+    // audited as one, and it clears the limiter as any admitted request does.
+    const sessionResponse = await admitOperatorSession();
+    if (operatorSessionServed) {
+      limiter.clear(limiterKey);
+      return sessionResponse;
+    }
     limiter.recordFailure(limiterKey);
     emitSecurityAudit(security, c, routeLabeler, {
       event: 'station.auth.failure',
@@ -1866,7 +1885,7 @@ function configureRuntimeSecurity(
       timestamp: security.now?.() ?? Date.now(),
     });
     return (
-      (await admitOperatorSession()) ??
+      sessionResponse ??
       c.json({ error: { code: 'authentication_required' } }, 401)
     );
   });

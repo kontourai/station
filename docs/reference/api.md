@@ -10491,10 +10491,14 @@ the session requires its bound Device cookie. Signing in again cannot make a
 bearer-only transport use the session; use the paired browser with that cookie.
 Revoked and reset credentials do not count; it returns 401 only when no live
 Device is presented. This changes only the refusal status, not authority.
-Ordinary admission runs first, independently of the operator cookie. Alias
-account-continuation failures retain 401 `account_authentication_required`
-and `X-Station-Authentication-Failure: account`, prompting account sign-in
-without removing the Device credential. The panel offers operator sign-in
+Ordinary admission runs first, independently of the operator cookie. An alias
+credential without its account continuation gets 401
+`account_authentication_required` and `X-Station-Authentication-Failure: account`
+whether or not an operator cookie is present, including on the inventory leaves
+where a plain recognized Device gets 403. This prompts account sign-in without
+removing the Device credential. A request an operator session serves is never
+counted as an authentication failure, even beside an invalid bearer: it is not
+audited as `credential_invalid` and it resets the failure limiter. The panel offers operator sign-in
 for the 403 and asks to reconnect the Device for `401 operator_session_required`.
 The session binding still requires device verification, alias admission and
 account-bound policy. A refused inventory read can include `signInUrl`
