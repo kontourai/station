@@ -131,6 +131,8 @@ export interface ChatActionsInput {
   };
   onOpenInChats?: () => void;
   onOpenInDock?: () => void;
+  openInCoding?: { label: string; onSelect: () => void };
+  openTerminal?: { disabledReason?: string; onSelect: () => void };
   onChatSettings: () => void;
 }
 
@@ -179,6 +181,25 @@ export function buildChatActions(
       group: 'dock',
       label: 'Open in dock',
       onSelect: input.onOpenInDock,
+    });
+  }
+  if (input.openInCoding) {
+    rows.push({
+      key: 'open-in-coding',
+      group: 'dock',
+      label: input.openInCoding.label,
+      onSelect: input.openInCoding.onSelect,
+    });
+  }
+  if (input.openTerminal) {
+    rows.push({
+      key: 'open-terminal',
+      group: 'dock',
+      surface: 'desktop',
+      label: 'Open terminal',
+      disabled: Boolean(input.openTerminal.disabledReason),
+      hint: input.openTerminal.disabledReason,
+      onSelect: input.openTerminal.onSelect,
     });
   }
 

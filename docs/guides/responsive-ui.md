@@ -471,12 +471,19 @@ draft. Both forms retain a 44px minimum target and an accessible name.
 New-chat and running-chat controls share
 [ComposerRunControl](../../src-ui/src/components/ComposerRunControl.tsx): one
 Agent/model trigger opens Agent & model, containing the existing
-[ComposerChoice](../../src-ui/src/components/ComposerChoice.tsx) controls. Long
+[ComposerChoice](../../src-ui/src/components/ComposerChoice.tsx) controls (plus
+Autopilot on phones so the reply bar stays a single row). Long
 trigger labels truncate; the sheet owns the full choices. On desktop a picker
 opened from Agent & model takes the panel's place (`yieldToChildPopover` on
 `ResponsiveDialogSurface`) and is clamped inside the composer column
-(`data-popover-boundary`); phones keep stacked sheets. Attach, mic and Start
-share the phone action row. Targets remain at least 44px; picker menus are edge
+(`data-popover-boundary`); phones keep stacked sheets. In a reply on phones,
+a compact single-row squircle bar places `+` (attach, saved drafts, clear, and
+context actions) on the left, the expandable input in the middle, and the
+compact Agent mark, mic (while empty), and Stop/Send on the right; a slim
+whisper row above the bar holds live turn status, active Autopilot time, and
+the labelled Queue/Steer + Stop controls while typing. Project chat headers
+also keep a direct **Open in Coding** button so moving to Coding and Terminal
+stays one tap away. Targets remain at least 44px; picker menus are edge
 sheets on phones with their own
 scrolling list. Creation controls remain outside the scrolling lists. The mobile Chats list presents
 Input/Approval compactly and keeps reasons readable in full through details;
