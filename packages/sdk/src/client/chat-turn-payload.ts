@@ -1,4 +1,9 @@
-import type { ChatAttachmentInput } from '../query-domains/chatRuntimeTypes';
+/**
+ * One attachment as the chat route takes it: a URL or data URL and its media
+ * type. The SDK root's `ChatAttachmentInput` has this shape; it is restated
+ * here so this portable client module imports nothing outside `client/`.
+ */
+type ChatTurnAttachment = { data: string; type: string };
 
 /**
  * The request body of `POST /api/agents/:slug/chat`. Kept out of the
@@ -7,7 +12,7 @@ import type { ChatAttachmentInput } from '../query-domains/chatRuntimeTypes';
  */
 export function buildConversationTurnInput(
   content: string,
-  attachments?: ChatAttachmentInput[],
+  attachments?: ChatTurnAttachment[],
   clientTurnId?: string,
 ) {
   if (
@@ -50,7 +55,7 @@ export function buildConversationTurnPayload(input: {
   content: string;
   title?: string;
   model?: string;
-  attachments?: ChatAttachmentInput[];
+  attachments?: ChatTurnAttachment[];
   projectSlug?: string;
   chatOptions?: Record<string, unknown>;
   clientTurnId?: string;
