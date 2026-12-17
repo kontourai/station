@@ -799,6 +799,7 @@ describe('NotificationsPage', () => {
       },
     ];
 
+    vi.useFakeTimers();
     renderPage();
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), {
       target: { value: 'pixel' },
@@ -806,7 +807,10 @@ describe('NotificationsPage', () => {
 
     expect(screen.queryByText('Build failed')).toBeNull();
     expect(screen.getByText('Pixel pairing expired')).toBeTruthy();
+    // The typed query reaches the URL once typing pauses.
+    act(() => vi.advanceTimersByTime(300));
     expect(new URLSearchParams(window.location.search).get('q')).toBe('pixel');
+    vi.useRealTimers();
 
     fireEvent.click(screen.getByRole('button', { name: 'Session failed' }));
     expect(screen.queryByText('Pixel pairing expired')).toBeNull();
@@ -818,6 +822,108 @@ describe('NotificationsPage', () => {
     expect(screen.getByText('Build failed')).toBeTruthy();
     expect(screen.getByText('Pixel pairing expired')).toBeTruthy();
     expect(window.location.search).toBe('');
+  });
+
+  describe('a typed query and the URL', () => {
+    beforeEach(() => {
+      notifications = [
+        {
+          id: 'job-one',
+          source: 'scheduler',
+          category: 'job',
+          title: 'Nightly job failed',
+          priority: 'normal',
+          status: 'delivered',
+          createdAt: '2026-08-11T12:00:00.000Z',
+          updatedAt: '2026-08-11T12:00:00.000Z',
+        },
+      ];
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    function typeQuery(text: string) {
+      const search = screen.getByRole('searchbox', { name: 'Search' });
+      for (let end = 1; end <= text.length; end++)
+        fireEvent.change(search, { target: { value: text.slice(0, end) } });
+    }
+
+    test('filters on every key and writes the URL once typing pauses', () => {
+      vi.useFakeTimers();
+      const replaceState = vi.spyOn(window.history, 'replaceState');
+      renderPage();
+
+      typeQuery('nightly');
+      expect(screen.getByText('Nightly job failed')).toBeTruthy();
+      typeQuery('nightly-x');
+      expect(screen.queryByText('Nightly job failed')).toBeNull();
+      expect(replaceState).not.toHaveBeenCalled();
+
+      act(() => vi.advanceTimersByTime(300));
+      expect(replaceState).toHaveBeenCalledTimes(1);
+      expect(new URLSearchParams(window.location.search).get('q')).toBe(
+        'nightly-x',
+      );
+    });
+
+    test('a refused URL write leaves the filter working', () => {
+      vi.useFakeTimers();
+      vi.spyOn(window.history, 'replaceState').mockImplementation(() => {
+        throw new DOMException(
+          'Attempt to use history.replaceState() more than 100 times per 10 seconds',
+          'SecurityError',
+        );
+      });
+      renderPage();
+
+      typeQuery('pixel');
+      act(() => vi.advanceTimersByTime(300));
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), {
+        target: { value: 'pixels' },
+      });
+
+      expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveProperty(
+        'value',
+        'pixels',
+      );
+    });
+
+    test('leaving the page writes the pending query to its own entry only', () => {
+      vi.useFakeTimers();
+      const view = renderPage();
+      typeQuery('pixel');
+      view.unmount();
+      expect(new URLSearchParams(window.location.search).get('q')).toBe(
+        'pixel',
+      );
+
+      window.history.replaceState({}, '', '/notifications');
+      const again = renderPage();
+      typeQuery('nightly');
+      window.history.pushState({}, '', '/settings');
+      again.unmount();
+      expect(window.location.pathname).toBe('/settings');
+      expect(window.location.search).toBe('');
+    });
+
+    test('a history navigation replaces a pending query', () => {
+      vi.useFakeTimers();
+      renderPage();
+      typeQuery('pixel');
+      window.history.pushState({}, '', '/notifications?q=nightly');
+      fireEvent(window, new PopStateEvent('popstate'));
+      act(() => vi.advanceTimersByTime(300));
+
+      expect(new URLSearchParams(window.location.search).get('q')).toBe(
+        'nightly',
+      );
+      expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveProperty(
+        'value',
+        'nightly',
+      );
+    });
   });
 
   test('restores filters from the URL and reacts to history navigation', () => {
