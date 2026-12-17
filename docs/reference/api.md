@@ -2576,6 +2576,12 @@ through the selected provider/catalog; absent or unknown selector evidence does
 not create an arbitrary model binding. The response is SSE; failures before
 stream creation use HTTP errors, while failures during a stream must be handled
 as stream outcomes.
+A stream Station aborted itself (its caller went away, or a drain or restart
+cut the model off) sends a `finish` frame whose `finishReason` is `aborted`
+before `[DONE]` ([#6294](https://github.com/kontourai/station/issues/6294)).
+The Station engine records that turn as aborted, not completed, and does the
+same for a relayed stream that stops with neither a `finish` frame nor
+`[DONE]`.
 
 `options.clientTurnId` is a retry key. When omitted, Station generates one
 and returns it in the `X-Station-Client-Turn-Id` response header; cross-origin
