@@ -612,8 +612,9 @@ changes** on a supported warning. For example, you can hide a stale checkout
 warning while you work. The warning returns when Station observes a change
 in the checkout. When you hide an allowance warning, the last reading stays
 labeled if Station has one. A hidden Chats refresh warning returns when a
-different list fails, and a hidden remote work or model list warning returns
-when its failure, environments or models change. Remote work you aren't
+different list fails or the failed list's last answer changes; refreshing the
+other lists leaves it hidden. A hidden remote work or model list warning
+returns when its failure, environments or models change. Remote work you aren't
 allowed to read keeps its access steps and can't be hidden.
 
 Station saves the choice on this device for the signed-in person and Station.
