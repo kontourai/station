@@ -879,6 +879,38 @@ describe('the session reads over HTTP', () => {
     );
   });
 
+  test.each([
+    [401, 'authentication_required', 'HTTP 401 (authentication_required)'],
+    [403, 'forbidden', 'HTTP 403 (forbidden)'],
+    [404, 'feature_preview_disabled', 'HTTP 404 (feature_preview_disabled)'],
+  ])(
+    'losing access mid-wait (%s %s) is observation-lost, exit 2, never an outcome',
+    async (status, code, category) => {
+      waitReplies = [
+        {
+          status: 200,
+          body: { success: true, data: answer({ eventCursor: 7 }) },
+        },
+        { status, body: { success: false, code, error: 'secret detail' } },
+      ];
+      expect(
+        await runExpectingExit(['sessions', 'wait', 'session-1', '--json']),
+      ).toBe(2);
+      const payload = JSON.parse(printed());
+      expect(payload).toMatchObject({
+        ok: false,
+        data: {
+          outcome: 'observation-lost',
+          exitCode: 2,
+          state: 'running',
+          eventCursor: 7,
+          lastError: `wait call failed with ${category}`,
+        },
+      });
+      expect(printed()).not.toMatch(/secret detail/);
+    },
+  );
+
   test('a failure after an answer is observation-lost, exit 2', async () => {
     waitReplies = [
       { status: 200, body: { success: true, data: answer({}) } },

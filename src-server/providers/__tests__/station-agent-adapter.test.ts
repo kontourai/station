@@ -999,6 +999,112 @@ describe('StationAgentAdapter', () => {
     },
   );
 
+  // #6294: a Station drain or restart aborts the inner /chat route, which
+  // marks the stream with an aborted finish before [DONE]; a stream that
+  // stops with neither was cut in transit. Recording either completed made
+  // `station sessions wait` exit 0 and the digest read Done for a reply
+  // that stopped mid-stream.
+  test.each([
+    [
+      'neither a finish frame nor [DONE]',
+      [{ type: 'text-delta', id: 'text-1', text: 'Section 1 of' }],
+      'stream_ended_without_finish',
+    ],
+    [
+      'an aborted finish',
+      [
+        { type: 'text-delta', id: 'text-1', text: 'Section 1 of' },
+        { type: 'finish', finishReason: 'aborted' },
+        '[DONE]',
+      ],
+      'cancelled',
+    ],
+  ] as const)(
+    'a stream that ends with %s aborts the turn instead of completing it',
+    async (_label, frames, reason) => {
+      const adapter = new StationAgentAdapter({
+        apiBase: 'http://127.0.0.1:3141',
+        hasAgent: (agentId) => agentId === 'reviewer',
+        ...approvalDeps(),
+        fetch: vi
+          .fn<typeof fetch>()
+          .mockResolvedValue(
+            sseResponse(frames as Array<Record<string, unknown> | '[DONE]'>),
+          ),
+        now: () => new Date('2026-07-19T00:00:00.000Z'),
+      });
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+      await adapter.startSession({
+        threadId: 'task-cut',
+        provider: 'station-agent',
+        cwd: '/work/station',
+        modelId: 'sonnet',
+        metadata: { agentId: 'reviewer', userId: 'user-1' },
+      });
+      await adapter.sendTurn({
+        threadId: 'task-cut',
+        input: 'Write a lot',
+        modelId: 'sonnet',
+      });
+      const events: CanonicalRuntimeEvent[] = [];
+      while (
+        !events.some(
+          (event) =>
+            event.method === 'turn.aborted' ||
+            event.method === 'turn.completed',
+        )
+      )
+        events.push(...(await nextEvents(iterator, 1)));
+      events.push(...(await nextEvents(iterator, 1)));
+      expect(events.map((event) => event.method)).not.toContain(
+        'turn.completed',
+      );
+      expect(
+        events.find((event) => event.method === 'turn.aborted'),
+      ).toMatchObject({ turnId: expect.any(String), reason });
+      expect(events.at(-1)).toMatchObject({
+        method: 'session.state-changed',
+        to: 'idle',
+      });
+    },
+  );
+
+  test('a stream that ends with [DONE] and no finish frame still completes', async () => {
+    const adapter = new StationAgentAdapter({
+      apiBase: 'http://127.0.0.1:3141',
+      hasAgent: (agentId) => agentId === 'reviewer',
+      ...approvalDeps(),
+      fetch: vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(
+          sseResponse([
+            { type: 'text-delta', id: 'text-1', text: 'Done' },
+            '[DONE]',
+          ]),
+        ),
+      now: () => new Date('2026-07-19T00:00:00.000Z'),
+    });
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+    await adapter.startSession({
+      threadId: 'task-done',
+      provider: 'station-agent',
+      metadata: { agentId: 'reviewer', userId: 'user-1' },
+    });
+    await adapter.sendTurn({ threadId: 'task-done', input: 'Go' });
+    const events: CanonicalRuntimeEvent[] = [];
+    while (
+      !events.some(
+        (event) =>
+          event.method === 'turn.aborted' || event.method === 'turn.completed',
+      )
+    )
+      events.push(...(await nextEvents(iterator, 1)));
+    expect(events.at(-1)).toMatchObject({
+      method: 'turn.completed',
+      finishReason: 'stop',
+    });
+  });
+
   test.each([undefined, 'station-origin'])(
     'runs a configured Station agent through the canonical resumable task stream (origin %s)',
     async (invocationId) => {
@@ -1946,6 +2052,11 @@ describe('StationAgentAdapter', () => {
     await expect(
       adapter.respondToRequest('task-other', 'approval-1', 'acceptForSession'),
     ).rejects.toThrow('Unknown Station agent approval request: approval-1');
+    streamController.enqueue(
+      encoder.encode(
+        `data: ${JSON.stringify({ type: 'finish', finishReason: 'stop' })}\n\n`,
+      ),
+    );
     streamController.close();
     expect(await nextEvents(iterator, 2)).toMatchObject([
       { method: 'turn.completed', invocationId: 'approval-owner' },
@@ -2047,6 +2158,11 @@ describe('StationAgentAdapter', () => {
       },
     ]);
 
+    streamController.enqueue(
+      encoder.encode(
+        `data: ${JSON.stringify({ type: 'finish', finishReason: 'stop' })}\n\n`,
+      ),
+    );
     streamController.close();
     expect(await nextEvents(iterator, 2)).toMatchObject([
       { method: 'turn.completed' },
@@ -2160,7 +2276,8 @@ describe('StationAgentAdapter', () => {
       expect(signals[1]?.aborted).toBe(false);
       streamControllers[1]?.enqueue(
         new TextEncoder().encode(
-          'data: {"type":"text-delta","text":"current-B"}\n\n',
+          'data: {"type":"text-delta","text":"current-B"}\n\n' +
+            'data: {"type":"finish","finishReason":"stop"}\n\n',
         ),
       );
       streamControllers[1]?.close();
