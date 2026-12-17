@@ -467,16 +467,13 @@ and a failed change leaves the file, the reported state and the enforced limits
 as they were. Where enforcement is not running, the saved values are read when
 it next starts.
 
-Only the editor is a preview: Settings → Advanced → Host options shows it, and
-`PUT /api/system/workload/settings` accepts a save, only while the **Workload
-budget settings** Feature Preview is on. The budgets themselves, the
-host-sized default, the engine statement, `workload_status` and memory-kill
-recovery are not previews. Turning the preview off keeps saved values in
-force; to clear them, save empty fields (the default) before turning it off, or
-remove `workload-budgets.json` and restart Station. The read
-(`GET /api/system/workload`) and the save are ordinary `/api/system` routes:
-a paired device holding `orchestration:operate` can save, like it can change
-feature previews. Hosted deployments mount neither.
+On a personal Station, the owner can open the
+[budget editor](../user/settings.md#workload-memory-budgets) under
+**Settings → Advanced → Host options** with **Developer tools** enabled.
+Save empty fields to clear the values. Hiding the editor preserves them.
+The host checks access separately. A paired device needs `orchestration:read`
+for `GET /api/system/workload` and `orchestration:operate` for
+`PUT /api/system/workload/settings`. Hosted deployments mount neither route.
 
 The slice also caps combined swap at 1 GiB. At most 256 scopes can be active.
 One engine's budget includes all of its tools, so size it for the intended
@@ -800,7 +797,7 @@ every scope once more, abandoned ones included, and reports any that do not
 settle. `GET /api/system/workload` and the resource-posture route list pending
 and abandoned scopes under `cleanup` (at most 256 abandoned are kept, with a
 count of any dropped). Settings › Advanced › Host options lists the abandoned
-ones, with a restart hint, whether or not the workload budget preview is on.
+ones with a restart hint even when Developer tools is off.
 Attempts are counted by
 `station.workload.scope_cleanup.attempts`, and the backlog is observed by
 `station.workload.scope_cleanup.backlog`.

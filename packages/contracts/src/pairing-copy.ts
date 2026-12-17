@@ -160,11 +160,11 @@ const PAIRING_STATE_COPY: Record<
   }),
   'expired-access-request': (label) => ({
     title: 'Access request expired',
-    message: `This access request expired before ${objectSubject(label)} approved it. Request access again.`,
+    message: `The request to ${objectSubject(label)} expired before pairing finished. Request access again.`,
   }),
   'expired-pairing-code': (label) => ({
     title: 'Pairing code expired',
-    message: `This pairing code expired before ${objectSubject(label)} approved it. Create a new code on ${objectSubject(label)}.`,
+    message: `This code expired before pairing finished. Create a new code on ${objectSubject(label)}.`,
   }),
   'unavailable-access-request': (label) => ({
     title: 'Access request no longer available',

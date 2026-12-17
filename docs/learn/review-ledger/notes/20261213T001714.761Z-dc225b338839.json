@@ -1,0 +1,23 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only the hold read's removed taskBound option changed; the Task view looks and behaves the same.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Only the hold read's removed taskBound option changed; the Task view looks and behaves the same.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Only the hold read's removed taskBound option changed; the Task view looks and behaves the same.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only the hold read's removed taskBound option changed; the Task view looks and behaves the same.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Only the hold read's removed taskBound option changed; the Task view looks and behaves the same.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Only the hold read's removed taskBound option changed; the Task view looks and behaves the same.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Only the hold read's removed taskBound option changed; the Task view looks and behaves the same.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Only the hold read's removed taskBound option changed; the Task view looks and behaves the same.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Only the hold read's removed taskBound option changed; the Task view looks and behaves the same.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]}
+  ]
+}

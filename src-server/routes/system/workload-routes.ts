@@ -4,8 +4,6 @@
  * - `GET /workload`: the operator view — enforcement state, effective
  *   budgets and where each came from, saved settings, host memory.
  * - `PUT /workload/settings`: save per-engine and total memory budgets.
- *   Behind the `workload-budget-settings` Feature Preview; refused before
- *   anything is written while it is off.
  * - `GET /workload/session`: the calling agent Session's own scope, for the
  *   `workload_status` station-control tool. The session comes only from the
  *   verified station-control credential the tool forwarded.
@@ -15,8 +13,6 @@
  */
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   applyWorkloadBudgetSettings,
   inspectSessionWorkload,
@@ -25,18 +21,9 @@ import {
 } from '../../services/infra/workload-resources.js';
 import { errorMessage } from '../schemas/schemas.js';
 
-export const WORKLOAD_BUDGET_SETTINGS_PREVIEW = {
-  id: 'workload-budget-settings',
-  label: 'Workload budget settings',
-  description:
-    'Edit the per-engine and total memory budgets for engine workloads in Settings. On a Linux service a lower budget can stop engines that run out of memory sooner.',
-} as const;
-
 export interface WorkloadRouteDeps {
-  /** Absent on deployments whose operators do not own the host (hosted). */
-  operator?: {
-    settingsPreview: FeaturePreviewSelector;
-  };
+  /** Hosted tenants cannot inspect or configure their shared host. */
+  hostSettings?: boolean;
   /** The verified station-control caller's session, or null. */
   resolveCallerSession(request: Request): string | null;
 }
@@ -69,29 +56,13 @@ export function createWorkloadRoutes(deps: WorkloadRouteDeps) {
     });
   });
 
-  const operator = deps.operator;
-  if (!operator) return app;
+  if (!deps.hostSettings) return app;
 
   app.get('/workload', (c) =>
     c.json({ success: true, data: workloadBudgetStatus() }),
   );
 
   app.put('/workload/settings', async (c) => {
-    try {
-      operator.settingsPreview.select({
-        enabled: () => {},
-        disabled: () => {
-          throw new FeaturePreviewDisabledError(
-            WORKLOAD_BUDGET_SETTINGS_PREVIEW.id,
-            WORKLOAD_BUDGET_SETTINGS_PREVIEW.label,
-          );
-        },
-      });
-    } catch (error) {
-      if (error instanceof FeaturePreviewDisabledError)
-        return c.json(error.refusal, 404);
-      throw error;
-    }
     const parsed = settingsSchema.safeParse(
       await c.req.json().catch(() => undefined),
     );

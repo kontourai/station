@@ -1,0 +1,9 @@
+{
+  "revision": "7f43d348cff4da497f266c4caf37b092fa735744",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked both pages against the manifest test change: it only adds the held automation chat capture spec to the pinned shared-instance list; neither page states that list or its members, so no claim changed.","inputs":["scripts/__tests__/e2e-manifest.test.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked both pages against the manifest test change: it only adds the held automation chat capture spec to the pinned shared-instance list; neither page states that list or its members, so no claim changed.","inputs":["scripts/__tests__/e2e-manifest.test.ts"]}
+  ]
+}

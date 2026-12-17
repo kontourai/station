@@ -1,0 +1,9 @@
+{
+  "revision": "0b9fc2007866c745f12bb0fe57ca836d58f1a292",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Delete refusal now uses the change sentence; the API reference says so. Other claims are unchanged.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Delete refusal now uses the change sentence; the API reference says so. Other claims are unchanged.","inputs":["src-server/routes/chat/conversations.ts"]}
+  ]
+}

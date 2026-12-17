@@ -1,0 +1,7 @@
+{
+  "revision": "2d1e0f47d9fca7330e6835ca77a25695a4bf98fc",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Rechecked the reply signature, Customize and Inbox approval claims after main changed this page: unchanged. This change only lists Regenerate, Edit and resend and Add to Task disabled with the hold reason in a chat an automation rule started, and loads approval controls on demand (#5869).","inputs":["docs/user/settings.md","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat/MessageBubble.tsx"]}
+  ]
+}

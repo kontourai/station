@@ -1,0 +1,7 @@
+{
+  "revision": "1a3182d63c4bf9c1d61df590e4231eae40a9d625",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"#5869: traced the approval pill through the virtualized transcript reveal and checked that desktop focus and phone sheet activation wait for usable controls. A bounded wait returns control to the approval queue when the card cannot offer a decision.","inputs":["src-ui/src/components/status/approvalReveal.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "ff610a78d7dc21be891d3d6ac0be0d48e05f839b",
+
+  "notes": [
+    {"path":"docs/guides/visual-assistance.md","note":"Checked + → Ask about a screen; unchanged. The spec now points its guide target at + instead of the folded paperclip.","inputs":["docs/guides/visual-assistance.md","src-ui/src/components/chat-dock/ComposerActionsMenu.tsx","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

@@ -104,6 +104,7 @@ interface ConnectionsContextType {
    * that can forget it.
    */
   canForgetConnection: (id: string) => boolean;
+  restoreTabCredential: ConnectionStore['restoreTabCredential'];
   setCredential: (id: string, credential: string) => void;
   markDeviceSession: (id: string) => void;
   removeCredential: (id: string) => void;
@@ -607,6 +608,8 @@ export function ConnectionsProvider({
           expected: { name: connection.name, url: connection.url },
         });
       },
+      restoreTabCredential: (...args) =>
+        resolvedStore.restoreTabCredential(...args),
       setCredential: (id, credential) =>
         resolvedStore.setCredential(id, credential),
       markDeviceSession: (id) => resolvedStore.markDeviceSession(id),

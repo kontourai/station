@@ -1,0 +1,19 @@
+{
+  "revision": "af8083540228c1a6838bd9e7d4e2ab1cfabfea20",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed ConversationBody change (omitting duplicate stopControl from useChatStatusPill on phones while composer/whisper owns Stop); existing claims in citing docs remain accurate.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed ConversationBody change (omitting duplicate stopControl from useChatStatusPill on phones while composer/whisper owns Stop); existing claims in citing docs remain accurate.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed ConversationBody change (omitting duplicate stopControl from useChatStatusPill on phones while composer/whisper owns Stop); existing claims in citing docs remain accurate.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed ConversationBody change (omitting duplicate stopControl from useChatStatusPill on phones while composer/whisper owns Stop); existing claims in citing docs remain accurate.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Reviewed ConversationBody change (omitting duplicate stopControl from useChatStatusPill on phones while composer/whisper owns Stop); existing claims in citing docs remain accurate.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Reviewed ConversationBody change (omitting duplicate stopControl from useChatStatusPill on phones while composer/whisper owns Stop); existing claims in citing docs remain accurate.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed ConversationBody change (omitting duplicate stopControl from useChatStatusPill on phones while composer/whisper owns Stop); existing claims in citing docs remain accurate.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

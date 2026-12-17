@@ -1,0 +1,41 @@
+{
+  "revision": "1e1b82d284080ddff0305f166bbbe1c6eec5586e",
+
+  "notes": [
+    {"path":"docs/plans/README.md","note":"Regenerated the plans index and verified the January review link and heading against the tracked document. The docs index check passed.","inputs":["docs/plans/README.md"]},
+
+    {"path":"docs/user/settings.md","note":"Verified saving the built-in classification, default Deny and read-only hint choice on a disposable Station, turning the editor off and restarting twice. The saved settings and history survived. Previously reset choices need review. Actual engine enforcement remains outside these checks.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the locked writer and both callers. Only refreshing a shipped built-in skips publishing a replacement for the person's trust overlay. Ordinary integration, credential and plugin edits still use the existing receipt and ownership rules. Validated built-in restarts on macOS. The registry examples and plugin install paths do not request this mode.","inputs":["src-server/domain/config-loader-storage.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Reviewed the locked writer and both callers. Only refreshing a shipped built-in skips publishing a replacement for the person's trust overlay. Ordinary integration, credential and plugin edits still use the existing receipt and ownership rules. Validated built-in restarts on macOS. The registry examples and plugin install paths do not request this mode.","inputs":["src-server/domain/config-loader-storage.ts"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"Reviewed the locked writer and both callers. Only refreshing a shipped built-in skips publishing a replacement for the person's trust overlay. Ordinary integration, credential and plugin edits still use the existing receipt and ownership rules. Validated built-in restarts on macOS. The registry examples and plugin install paths do not request this mode.","inputs":["src-server/domain/config-loader-storage.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Traced the new internal refresh option from built-in provisioning through the byte comparison to the locked save. It leaves the trust overlay in place. Checked two restarts with three built-ins. The person-edit API, package ownership, plugin grants and runtime credentials are unchanged.","inputs":["src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Traced the new internal refresh option from built-in provisioning through the byte comparison to the locked save. It leaves the trust overlay in place. Checked two restarts with three built-ins. The person-edit API, package ownership, plugin grants and runtime credentials are unchanged.","inputs":["src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Traced the new internal refresh option from built-in provisioning through the byte comparison to the locked save. It leaves the trust overlay in place. Checked two restarts with three built-ins. The person-edit API, package ownership, plugin grants and runtime credentials are unchanged.","inputs":["src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Traced the new internal refresh option from built-in provisioning through the byte comparison to the locked save. It leaves the trust overlay in place. Checked two restarts with three built-ins. The person-edit API, package ownership, plugin grants and runtime credentials are unchanged.","inputs":["src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Traced the new internal refresh option from built-in provisioning through the byte comparison to the locked save. It leaves the trust overlay in place. Checked two restarts with three built-ins. The person-edit API, package ownership, plugin grants and runtime credentials are unchanged.","inputs":["src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the new internal refresh option from built-in provisioning through the byte comparison to the locked save. It leaves the trust overlay in place. Checked two restarts with three built-ins. The person-edit API, package ownership, plugin grants and runtime credentials are unchanged.","inputs":["src-server/domain/config-loader.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Verified with the local Station API that all three built-in policies and histories survived two restarts with the preview off. The built-in identities, startup and reload callers, available tools, delivery and knowledge access contracts are unchanged. No external engine enforcement claim.","inputs":["src-server/runtime/agents/runtime-default-agent.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Verified with the local Station API that all three built-in policies and histories survived two restarts with the preview off. The built-in identities, startup and reload callers, available tools, delivery and knowledge access contracts are unchanged. No external engine enforcement claim.","inputs":["src-server/runtime/agents/runtime-default-agent.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified with the local Station API that all three built-in policies and histories survived two restarts with the preview off. The built-in identities, startup and reload callers, available tools, delivery and knowledge access contracts are unchanged. No external engine enforcement claim.","inputs":["src-server/runtime/agents/runtime-default-agent.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Verified with the local Station API that all three built-in policies and histories survived two restarts with the preview off. The built-in identities, startup and reload callers, available tools, delivery and knowledge access contracts are unchanged. No external engine enforcement claim.","inputs":["src-server/runtime/agents/runtime-default-agent.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the materialization call expectations against the new refresh option for shipped definitions. The existing agent setup, MCP delivery and UI hosting boundaries are unchanged.","inputs":["src-server/runtime/agents/__tests__/runtime-default-agent.test.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The trust editor stays in preview. Checked the retained choices and restart guidance against three built-in servers and compared the unchanged preview name and placement. No change to tool discovery or loading.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The trust editor stays in preview. Checked the retained choices and restart guidance against three built-in servers and compared the unchanged preview name and placement. No change to tool discovery or loading.","inputs":["docs/user/settings.md"]}
+  ]
+}

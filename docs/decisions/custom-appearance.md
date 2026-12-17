@@ -318,20 +318,38 @@ the cache; a network failure keeps it.
 
 ## Appearance studio extension
 
-The off-by-default `appearance-studio` preview offers typed visual controls,
-bounded embedded raster images, a saved library and portable theme files.
-The person remains the only writer of saved/applied themes. New visual and
-library operations select the live preview choice inside the storage mutation
-lock. Existing reads and turn-off remain available, and already accepted
-appearances continue rendering after the preview is disabled.
+Backgrounds are part of Appearance. When a new Station home creates its
+app config, it also creates an empty `config/river-valley-default` file.
+This keeps the strict app config readable by older hosts after a rollback.
+Upgrades leave the file absent. The personal store uses River valley at
+65% for missing documents on marked homes, both on read and under the
+write lock. A saved null or a document without a background keeps the
+workspace plain. If the marker is unavailable the default stays plain.
 
-The optional `visual.landscape` stores only the strength of the bundled river
-valley, from 0.05 to 1. It excludes `visual.background`. The client supplies
+A person can save a background with a standard or custom theme. The
+off-by-default `appearance-studio` preview adds style controls, saved themes
+and portable files. It gates adding or changing panel opacity, radius or
+font size, visual proposals and their acceptance, and library operations.
+The store checks those writes under the mutation lock. Disabling the
+preview preserves the accepted look. A person can keep or remove existing
+style values while switching backgrounds.
+
+The optional `visual.landscape` stores strength from 0.05 to 1. It excludes
+`visual.background`. Only a landscape can have a `visual.scene` of `coast`
+or `dunes`. Omitting the scene selects River valley, preserving the
+original pack format for that scene. The client supplies
 the artwork and derives its colors from the active theme. No user SVG or
 remote image reference enters the document. The visual sheet enables the
 workspace layer, so a decision suspends it synchronously. Older parsers
 reject this field. To exchange a theme with an older Station, choose Plain
 or an embedded image before exporting.
+
+An uploaded picture can have a bright or dark patch under any line of text.
+Reply rows, inbox items, the composer and inline details use the theme’s
+opaque reading surfaces over photos. The spaces between rows retain the
+chosen dimming. The typed visual sheet follows the shared decoration tokens
+for forced colors and increased contrast. This preserves the theme's own
+contrast on those surfaces. It cannot certify arbitrary custom CSS.
 
 Images are PNG/JPEG/WebP base64 data with bounded file bytes, signatures,
 structural headers and dimensions; they are not decompressed by the contract
