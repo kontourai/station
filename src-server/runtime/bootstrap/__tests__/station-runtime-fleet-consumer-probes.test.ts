@@ -3,8 +3,8 @@
  * consumer: `StationRuntime.fleetRouting().resolveCandidates()`, the
  * resolution Dispatch runs for an agent that opted into fleet routing.
  *
- * The peer is a scripted local HTTP server on a loopback port reserved for
- * this suite. It counts every request, so "no probe while off" is an
+ * The peer is a scripted local HTTP server on an ephemeral loopback port
+ * (port 0), so concurrent suites never collide. It counts every request, so "no probe while off" is an
  * observed count of billable completion calls reaching the peer, not a
  * selector return value.
  */
@@ -15,6 +15,7 @@ import {
   type Server,
   type ServerResponse,
 } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import type { FleetContributionManifest } from '@kontourai/station-contracts/fleet-contribution';
 import {
@@ -23,6 +24,7 @@ import {
 } from '@kontourai/station-contracts/fleet-routing-receipt';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import type { ConfigLoader } from '../../../domain/config-loader.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import type { FleetCandidateResolution } from '../../../services/inference/fleet-candidate-service.js';
 import {
@@ -30,6 +32,8 @@ import {
   FileActionOperationStore,
 } from '../../../services/operations/action-operation-service.js';
 import { PeerCredentialStore } from '../../../services/peers/peer-credential-store.js';
+import type { Logger } from '../../../utils/logger.js';
+import type { DispatchFleetRouting } from '../../types.js';
 import { StationRuntime } from '../station-runtime.js';
 
 vi.mock(
@@ -52,11 +56,9 @@ vi.mock(
 const PREVIEW_ID = 'fleet-consumer-probes';
 const PEER_ENV = 'env-fake-peer';
 const MODEL_ID = 'ollama/qwen3';
-// Non-default loopback ports reserved for this suite (never 3000/3141).
-const PORTS = { acceptance: 49161, refusal: 49162, hang: 49163 } as const;
 
 const makeTempDir = trackTempDirs();
-const logger = {
+const logger: Logger = {
   trace: vi.fn(),
   debug: vi.fn(),
   info: vi.fn(),
@@ -94,7 +96,7 @@ function manifest(): FleetContributionManifest {
         id: MODEL_ID,
         connectionId: 'conn-1',
         providerModel: 'qwen3:32b',
-        model: { provider: 'ollama', family: null, id: 'qwen3:32b' } as never,
+        model: { id: 'qwen3:32b', revision: null, quantization: null },
         aliases: [],
         displayName: 'Qwen3 32B',
         locality: 'local',
@@ -110,10 +112,7 @@ function manifest(): FleetContributionManifest {
   };
 }
 
-async function startFakePeer(
-  port: number,
-  mode: CompletionMode,
-): Promise<FakePeer> {
+async function startFakePeer(mode: CompletionMode): Promise<FakePeer> {
   const requests: string[] = [];
   const hanging: ServerResponse[] = [];
   const json = (res: ServerResponse, status: number, body: unknown) => {
@@ -165,12 +164,20 @@ async function startFakePeer(
       return json(res, 404, { error: 'unexpected' });
     },
   );
-  await new Promise<void>((resolve, reject) => {
+  // Port 0: the OS assigns a free ephemeral loopback port (never 3000/3141).
+  const address = await new Promise<AddressInfo>((resolve, reject) => {
     server.once('error', reject);
-    server.listen(port, '127.0.0.1', () => resolve());
+    server.listen(0, '127.0.0.1', () => {
+      const bound = server.address();
+      if (bound === null || typeof bound === 'string') {
+        reject(new Error(`fake peer bound a non-TCP address: ${bound}`));
+        return;
+      }
+      resolve(bound);
+    });
   });
   const peer: FakePeer = {
-    apiBase: `http://127.0.0.1:${port}`,
+    apiBase: `http://127.0.0.1:${address.port}`,
     requests,
     completions: () =>
       requests.filter((r) => r === 'POST /api/inference/completions').length,
@@ -198,8 +205,22 @@ async function stationHome(peer: FakePeer): Promise<string> {
   return home;
 }
 
+/**
+ * The private StationRuntime members this suite composes on a bare
+ * prototype instance, typed as the runtime declares them.
+ */
+interface FleetRuntimeSeam {
+  featurePreviews: FeaturePreviewRegistry;
+  logger: Logger;
+  stationEnvironmentId: string | null;
+  configLoader: Pick<ConfigLoader, 'getProjectHomeDir'>;
+  actionOperations: ActionOperationService;
+  bindFleetConsumerProbesPreview(): void;
+  fleetRouting(): DispatchFleetRouting | undefined;
+}
+
 function runtimeFor(home: string, registry: FeaturePreviewRegistry) {
-  const runtime = Object.create(StationRuntime.prototype) as any;
+  const runtime: FleetRuntimeSeam = Object.create(StationRuntime.prototype);
   runtime.featurePreviews = registry;
   runtime.logger = logger;
   runtime.stationEnvironmentId = 'env-consumer';
@@ -208,15 +229,14 @@ function runtimeFor(home: string, registry: FeaturePreviewRegistry) {
     new FileActionOperationStore(join(home, 'operations')),
   );
   runtime.bindFleetConsumerProbesPreview();
-  return runtime as {
-    fleetRouting(): {
-      resolveCandidates(): Promise<FleetCandidateResolution>;
-    };
-  };
+  return runtime;
 }
 
-const resolve = (runtime: ReturnType<typeof runtimeFor>) =>
-  runtime.fleetRouting().resolveCandidates();
+function resolve(runtime: FleetRuntimeSeam): Promise<FleetCandidateResolution> {
+  const routing = runtime.fleetRouting();
+  if (!routing) throw new Error('fleet routing is unavailable');
+  return routing.resolveCandidates();
+}
 
 function savedChoice(home: string): unknown {
   return JSON.parse(
@@ -226,7 +246,7 @@ function savedChoice(home: string): unknown {
 
 describe('fleet consumer probes through StationRuntime.fleetRouting', () => {
   test('off sends no completion, on probes once, off again stops using and sending probes', async () => {
-    const peer = await startFakePeer(PORTS.acceptance, 'accept');
+    const peer = await startFakePeer('accept');
     const home = await stationHome(peer);
     const registry = new FeaturePreviewRegistry(home, logger);
     const runtime = runtimeFor(home, registry);
@@ -286,7 +306,7 @@ describe('fleet consumer probes through StationRuntime.fleetRouting', () => {
   });
 
   test('a peer refusal withholds the candidate only while the preview is on', async () => {
-    const peer = await startFakePeer(PORTS.refusal, 'refuse');
+    const peer = await startFakePeer('refuse');
     const home = await stationHome(peer);
     const registry = new FeaturePreviewRegistry(home, logger);
     const runtime = runtimeFor(home, registry);
@@ -331,7 +351,7 @@ describe('fleet consumer probes through StationRuntime.fleetRouting', () => {
   });
 
   test('a hanging probe never delays routing, and disabling starts no second probe', async () => {
-    const peer = await startFakePeer(PORTS.hang, 'hang');
+    const peer = await startFakePeer('hang');
     const home = await stationHome(peer);
     const registry = new FeaturePreviewRegistry(home, logger);
     const runtime = runtimeFor(home, registry);
