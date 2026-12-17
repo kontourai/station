@@ -1104,6 +1104,48 @@ describe('approval inbox notifications', () => {
       },
     );
 
+    test.each(['dismissing', 'clearing activity of'] as const)(
+      '%s the superseded card declines nothing, and the live card still settles',
+      async (how) => {
+        await emit('orchestration:event', opening('event-a'));
+        const [first] = await notificationService.list();
+        await emit('orchestration:event', opening('event-b'));
+        const later = (await notificationService.list()).find(
+          ({ id }) => id !== first!.id,
+        );
+        expect(later).toMatchObject({ status: 'delivered' });
+        vi.mocked(orchestrationService.dispatch).mockClear();
+
+        if (how === 'dismissing') await notificationService.dismiss(first!.id);
+        else await notificationService.clearActivity();
+        await notificationService.drainAsyncDispatch();
+        // The live request that reused the ID is not answered for anyone.
+        expect(orchestrationService.dispatch).not.toHaveBeenCalled();
+        expect(
+          (await notificationService.list()).find(({ id }) => id === later!.id),
+        ).toMatchObject({ status: 'delivered' });
+
+        await emit('orchestration:event', resolution('approved'));
+        expect(
+          (await notificationService.list()).find(({ id }) => id === later!.id),
+        ).toMatchObject({ status: 'actioned' });
+      },
+    );
+
+    test('dismissing a live card declines only the opening it was for', async () => {
+      await emit('orchestration:event', opening('event-a'));
+      const [card] = await notificationService.list();
+      await notificationService.dismiss(card!.id);
+      await notificationService.drainAsyncDispatch();
+      expect(orchestrationService.dispatch).toHaveBeenCalledWith({
+        type: 'respondToRequest',
+        threadId: 'thread-reused',
+        requestId: 'req-reused',
+        expectedRequestEventId: 'event-a',
+        decision: 'decline',
+      });
+    });
+
     test('a rewrite for the same opening still dedupes to its one card', async () => {
       await emit('orchestration:event', opening('event-a'));
       await emit('orchestration:event', opening('event-a'));

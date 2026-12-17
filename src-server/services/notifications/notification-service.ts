@@ -901,8 +901,12 @@ export class NotificationService {
           }
           // #6083: a record for an earlier occurrence of this tag keeps its
           // own status as history and releases the tag, so this occurrence
-          // is delivered as a new, live record. A record mid-action keeps
-          // the tag until that action settles.
+          // is delivered as a new, live record. Known limits: a record
+          // mid-action (an action lease) keeps the tag, and this schedule
+          // then returns it unchanged, so the new occurrence gets no record
+          // of its own and nothing here schedules it again once the action
+          // settles; and a retention tombstone keeps no occurrence, so a tag
+          // reused after its record was pruned stays settled.
           const occurrence =
             occurrenceKey === undefined ? undefined : metadata[occurrenceKey];
           const previous =
