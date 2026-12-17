@@ -1,13 +1,14 @@
 import { FOREGROUND_MESSAGE_INDETERMINATE_CODE } from '@kontourai/station-contracts/orchestration';
-import { StationHttpError } from './api-error-message';
-import { ChatHttpError } from './chatHttpError';
-import { rethrowDeadline } from './request-deadline';
-import { isStationAnswer } from './station-envelope';
+import { StationHttpError } from '../client/api-error-message';
+import { ChatHttpError } from '../client/chatHttpError';
+import { rethrowDeadline } from '../client/request-deadline';
+import { isStationAnswer } from '../client/station-envelope';
 
 /**
- * The `ChatHttpError` for a refused `POST /api/agents/:slug/chat`. Kept out of
- * the streaming domain so the ambient-base `streamMessage` helper can use it
- * without importing the query layer.
+ * The `ChatHttpError` for a refused `POST /api/agents/:slug/chat`. A leaf
+ * module, apart from `chatRuntimeStream`, so the ambient-base `streamMessage`
+ * helper can use it without importing the query layer (`query-core` imports
+ * `api`, which would make a cycle).
  */
 export async function buildChatHttpError(
   response: Response,

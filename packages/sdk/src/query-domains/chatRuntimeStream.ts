@@ -1,12 +1,12 @@
 import { readWithStallWatchdog } from '@kontourai/station-contracts/stall-watchdog';
 import type { UIBlock } from '@kontourai/station-contracts/ui-block';
-import { buildChatHttpError } from '../client/chat-http-error-response';
 import { buildConversationTurnPayload } from '../client/chat-turn-payload';
 import {
   chooseSentTurnKey,
   rememberSentTurnKey,
 } from '../client/sent-turn-key';
 import { resolveApiBase } from '../query-core';
+import { buildChatHttpError } from './chatHttpErrorResponse';
 import type {
   ChatAttachmentInput,
   ConversationMessage,

@@ -1,7 +1,7 @@
 import { _getApiBase, _resolveAgent, getPluginHeaders } from './api-core';
-import { buildChatHttpError } from './client/chat-http-error-response';
 import { buildConversationTurnPayload } from './client/chat-turn-payload';
 import { rethrowDeadline } from './client/request-deadline';
+import { buildChatHttpError } from './query-domains/chatHttpErrorResponse';
 import type { ChatAttachmentInput } from './query-domains/chatRuntimeTypes';
 import { telemetry } from './telemetry';
 
