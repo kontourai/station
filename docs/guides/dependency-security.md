@@ -61,6 +61,43 @@ fail closed and are not verified compatible.
 These are source contracts, not a completed hosted release claim. See
 [the release process](releasing.md).
 
+## Native dependency review (2026-12-16)
+
+The six npm views do not cover Rust. Check both the [shell lock](../../src-desktop/Cargo.lock)
+and the [Android keyring lock](../../patches/android-native-keyring-store/Cargo.lock)
+against a current RustSec database and the crates.io index. Include every
+target and record the database revision separately from the scanner version.
+Missing registry data leaves the withdrawal check incomplete. Release
+enforcement is tracked in [#6484](https://github.com/kontourai/station/issues/6484).
+
+The [native enrollment update](../design/native-relay-enrollment.md)
+addresses the `crypto-bigint` timing advisory. Both locks now use
+`pin-project-lite` 0.2.19 for stricter pinning checks. The shell also moves
+to `async-executor` 1.14.1 for the executor shutdown fix and Serde 1.0.230
+for consistent Rust version requirements. The standalone keyring lock
+retains Serde 1.0.228.
+
+The Station security maintainer owns the following maintenance review
+([#6513](https://github.com/kontourai/station/issues/6513)). Recheck by
+2027-01-15 or on the next native dependency refresh, whichever comes first.
+These are upstream maintenance warnings. They do not grant an advisory
+exception or establish an exploitable Station defect.
+
+- [Chrono 0.4.45](https://rustsec.org/advisories/RUSTSEC-2026-0543.html)
+  is a direct desktop dependency. The [process identity code](../../src-desktop/src/profile_process_identity.rs)
+  formats macOS and Windows process start times for compatibility with the
+  CLI. Linux reads the boot ID and process ticks. Evaluate `time` or `jiff`
+  against the live-owner and timestamp tests before changing those formats.
+- Linux tray integration through `ksni`, notifications through `notify-rust`
+  and credential storage through `secret-service` use the zbus 5 graph.
+  Tauri’s notification, opener and single-instance plugins and the Linux
+  keyring adapter also depend on zbus directly. Standalone [zvariant](https://rustsec.org/advisories/RUSTSEC-2026-0370.html),
+  [zbus_names](https://rustsec.org/advisories/RUSTSEC-2026-0371.html) and
+  [zvariant_derive](https://rustsec.org/advisories/RUSTSEC-2026-0372.html)
+  moved into zbus 6. Follow the parent crates' migrations together and
+  verify tray, notification and keyring behavior on Linux. The reviewed
+  Windows, macOS, iOS and Android graphs did not select these three crates.
+
 ## Parser and HTTP stream updates (2026-10)
 
 The workspace selects body-parser 1.20.9 and 2.4.0, undici 6.29.1 and

@@ -3,7 +3,10 @@ import {
   linkedPullRequestDescription,
   matchLinkedPullRequests,
 } from '@kontourai/station-contracts/conversation-pull-request-links';
-import type { UnifiedSearchResult } from '@kontourai/station-contracts/unified-search';
+import type {
+  UnifiedSearchResponse,
+  UnifiedSearchResult,
+} from '@kontourai/station-contracts/unified-search';
 import {
   useConversationInventoryQuery,
   useTasksQuery,
@@ -38,7 +41,7 @@ import { Empty, ErrorState, SkeletonBlock } from '../state';
 import '../CommandPalette.css';
 import './GlobalFind.css';
 
-export function searchSourceLabel(id: string) {
+function searchSourceLabel(id: string) {
   switch (id) {
     case 'station.tasks':
       return 'Tasks';
@@ -48,6 +51,33 @@ export function searchSourceLabel(id: string) {
       return 'Linked pull requests';
     default:
       return 'Unsupported source';
+  }
+}
+
+export function SearchSourceWarnings({
+  data,
+}: {
+  data: UnifiedSearchResponse;
+}) {
+  const warnings = data.sources.filter(
+    (source) => source.state !== 'available',
+  );
+  if (warnings.length)
+    return warnings.map((source) => (
+      <p role="status" key={source.providerId}>
+        {searchSourceLabel(source.providerId)}:{' '}
+        {source.state === 'partial' ? 'first results only' : source.state}
+      </p>
+    ));
+  switch (data.state) {
+    case 'restricted':
+      return <p role="status">Access to these results is restricted.</p>;
+    case 'stale':
+      return <p role="status">Search results may be out of date.</p>;
+    case 'partial':
+      return <p role="status">Only some results are available.</p>;
+    default:
+      return null;
   }
 }
 
@@ -85,27 +115,40 @@ interface Row {
   activate: (beside?: boolean) => void;
 }
 
-function highlight(text: string, query: string) {
-  if (!query) return text;
-  const pattern = new RegExp(
-    `(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`,
-    'gi',
-  );
-  return text
-    .split(pattern)
-    .map((part, index) => (index % 2 ? <mark key={index}>{part}</mark> : part));
+function searchPattern(query: string) {
+  return new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
 }
 
-function resultLabel(row: Row, needle: string, showGroup: boolean) {
+function highlight(text: string, query: string) {
+  if (!query) return text;
+  const parts = text.split(searchPattern(query));
+  return parts.map((part, index) =>
+    index % 2 ? <mark key={index}>{part}</mark> : part,
+  );
+}
+
+export function searchResultLabel(
+  row: Pick<
+    Row,
+    'title' | 'group' | 'detail' | 'messageExcerpt' | 'pullRequest'
+  >,
+  needle: string,
+  showGroup: boolean,
+) {
   if (row.messageExcerpt) {
+    // Providers can return 80 characters of context before the match.
+    const start = needle
+      ? row.messageExcerpt.search(searchPattern(needle))
+      : -1;
+    const excerpt =
+      start > 16 ? `…${row.messageExcerpt.slice(start)}` : row.messageExcerpt;
     return (
       <>
-        <span className="global-find__match">
-          {highlight(row.messageExcerpt, needle)}
-        </span>
+        <span className="global-find__match">{highlight(excerpt, needle)}</span>
         <span className="command-palette__option-label">
           {row.group}
-          {!row.messageExcerpt.startsWith(row.title) && ` · ${row.title}`}
+          {!excerpt.startsWith(row.title.replace(/…$/, '')) &&
+            ` · ${row.title}`}
         </span>
       </>
     );
@@ -132,13 +175,40 @@ function resultLabel(row: Row, needle: string, showGroup: boolean) {
         </small>
       )}
       {row.detail && (
-        <small className="global-find__context">
+        <small className="global-find__context global-find__detail">
           {' '}
           {highlight(row.detail, needle)}
         </small>
       )}
     </span>
   );
+}
+
+export function workResultLabel(row: UnifiedSearchResult, project?: string) {
+  return {
+    title: row.title,
+    ...(row.kind === 'message'
+      ? { messageExcerpt: row.snippet }
+      : { detail: row.snippet }),
+    group: [
+      row.kind === 'message'
+        ? 'Message'
+        : row.kind === 'session'
+          ? 'Linked pull request'
+          : 'Task',
+      project,
+      row.currentness.state !== 'current' && row.currentness.state,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  };
+}
+
+export function restoreSearchPosition(list: HTMLElement, position: number) {
+  list.scrollTop = position;
+  list
+    .querySelector('[aria-selected="true"]')
+    ?.scrollIntoView?.({ block: 'nearest' });
 }
 
 export function GlobalFind({
@@ -375,17 +445,10 @@ export function GlobalFind({
       workMatch: true,
       exactId:
         row.openIntent.kind === 'task' ? row.openIntent.taskId : undefined,
-      title: row.title,
-      ...(row.kind === 'message'
-        ? { messageExcerpt: row.snippet }
-        : { detail: row.snippet }),
-      group: [
-        row.kind === 'message' ? 'Message' : 'Task',
+      ...workResultLabel(
+        row,
         row.scope?.projectId && projectName(row.scope.projectId),
-        row.currentness.state !== 'current' && row.currentness.state,
-      ]
-        .filter(Boolean)
-        .join(' · '),
+      ),
       action: row.kind === 'message' ? 'Read matched message' : 'Open Task',
       activate: () => void activate(row.openIntent),
     });
@@ -459,7 +522,7 @@ export function GlobalFind({
       list.current &&
       visible.some((row) => row.id === selected)
     ) {
-      list.current.scrollTop = position.current;
+      restoreSearchPosition(list.current, position.current);
       restore.current = false;
     }
     ordering.current = { key: orderKey, ids: visible.map((row) => row.id) };
@@ -527,7 +590,7 @@ export function GlobalFind({
           onQuery(event.target.value);
         }}
         onKeyDown={(event) => {
-          if (isComposingKeyEvent(event)) return;
+          if (opening || isComposingKeyEvent(event)) return;
           if (event.key === 'Enter' && active) {
             event.preventDefault();
             open(active, event.metaKey || event.ctrlKey);
@@ -662,27 +725,7 @@ export function GlobalFind({
       {wantRecentTasks && recent.isFetching && (
         <SkeletonBlock count={1} label="Loading recent Tasks" />
       )}
-      {ready &&
-        search.data &&
-        !search.data.sources.length &&
-        ['restricted', 'partial', 'stale'].includes(search.data.state) && (
-          <p role="status">
-            {search.data.state === 'restricted'
-              ? 'Access to these results is restricted.'
-              : search.data.state === 'stale'
-                ? 'Search results may be out of date.'
-                : 'Only some results are available.'}
-          </p>
-        )}
-      {ready &&
-        search.data?.sources
-          .filter((source) => source.state !== 'available')
-          .map((source) => (
-            <p role="status" key={source.providerId}>
-              {searchSourceLabel(source.providerId)}:{' '}
-              {source.state === 'partial' ? 'first results only' : source.state}
-            </p>
-          ))}
+      {ready && search.data && <SearchSourceWarnings data={search.data} />}
       {((!needle && kind === 'Messages') ||
         (needle.length === 1 &&
           !searchesStation &&
@@ -747,7 +790,7 @@ export function GlobalFind({
                     aria-disabled={row.disabled || opening || undefined}
                     onClick={() => open(row)}
                   >
-                    {resultLabel(
+                    {searchResultLabel(
                       row,
                       needle,
                       !guided && !prefixed && row.id !== ask?.id,
