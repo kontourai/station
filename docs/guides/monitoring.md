@@ -1554,6 +1554,7 @@ domain operations, so their totals are not counts of one business action.
 | `station.insight.operations` | Insights queries | `op` |
 | `station.system.operations` | System status/update/resource-posture operations | `op` |
 | `station.uicommand.operations` | UI command operations | `op` |
+| `station.framework_routes.hits` | Requests answered by a VoltAgent framework route group or its `GET /` landing page, attributed by the handler that answered. Requests Station answers, refuses or leaves unmatched are not counted. Each group also writes an info log line, `VoltAgent framework route hit`, on its first hit and then at most every 15 minutes with the hits since | `group`, `method`, `route` (the registered pattern, never the request URL) |
 
 The built-in execution owner records one outcome and one duration for each
 confirmed settlement. A manual run reaches that owner through the route and
