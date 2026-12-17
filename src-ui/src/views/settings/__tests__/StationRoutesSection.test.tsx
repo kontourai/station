@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   connections: {} as Record<string, unknown>,
   health: {} as Record<string, unknown>,
   fetch: vi.fn(),
+  checkAddress: vi.fn(),
   config: {} as Record<string, unknown>,
   update: {} as Record<string, unknown>,
   mutate: vi.fn(),
@@ -32,7 +33,10 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  authenticatedFetch: (...args: unknown[]) => state.fetch(...args),
+  authenticatedFetch: (url: string, init: RequestInit) =>
+    url.endsWith('/api/pairing/endpoint-check')
+      ? state.checkAddress(url, init)
+      : state.fetch(url, init),
   useConfigQuery: () => state.config,
   useUpdateConfigMutation: () => state.update,
 }));
@@ -157,6 +161,7 @@ afterEach(async () => {
   removeRoute.mockClear();
   recheck.mockClear();
   state.fetch.mockReset();
+  state.checkAddress.mockReset();
   state.mutate.mockReset();
 });
 
@@ -301,13 +306,13 @@ describe('StationRoutesSection', () => {
           .hasAttribute('disabled'),
       ).toBe(true);
     }
-    state.fetch.mockResolvedValueOnce(
+    state.checkAddress.mockResolvedValueOnce(
       Response.json({ endpoint, result: 'same-station' }),
     );
     fireEvent.change(field, { target: { value: `${endpoint}/` } });
     fireEvent.click(screen.getByRole('button', { name: 'Check address' }));
     const save = await screen.findByRole('button', { name: 'Save route' });
-    expect(state.fetch).toHaveBeenLastCalledWith(
+    expect(state.checkAddress).toHaveBeenCalledExactlyOnceWith(
       `${lan.url}/api/pairing/endpoint-check`,
       expect.objectContaining({
         method: 'POST',
@@ -337,7 +342,9 @@ describe('StationRoutesSection', () => {
     'keeps a %s answer for %s out of the route list',
     async (result, endpoint, message) => {
       openGuide();
-      state.fetch.mockResolvedValueOnce(Response.json({ endpoint, result }));
+      state.checkAddress.mockResolvedValueOnce(
+        Response.json({ endpoint, result }),
+      );
       fireEvent.change(screen.getByLabelText('Station HTTPS address'), {
         target: { value: 'https://remote.example' },
       });
@@ -351,7 +358,7 @@ describe('StationRoutesSection', () => {
   it('keeps a checked address editable when storage declines it', async () => {
     openGuide();
     const endpoint = 'https://remote.example';
-    state.fetch.mockResolvedValueOnce(
+    state.checkAddress.mockResolvedValueOnce(
       Response.json({ endpoint, result: 'same-station' }),
     );
     fireEvent.change(screen.getByLabelText('Station HTTPS address'), {
@@ -369,7 +376,7 @@ describe('StationRoutesSection', () => {
     state.connections.addRoute = undefined;
     openGuide();
     const endpoint = 'https://remote.example';
-    state.fetch.mockResolvedValueOnce(
+    state.checkAddress.mockResolvedValueOnce(
       Response.json({ endpoint, result: 'same-station' }),
     );
     fireEvent.change(screen.getByLabelText('Station HTTPS address'), {
@@ -386,14 +393,14 @@ describe('StationRoutesSection', () => {
     openGuide();
     const input = screen.getByLabelText('Station HTTPS address');
     let answer!: (response: Response) => void;
-    state.fetch.mockReturnValueOnce(
+    state.checkAddress.mockReturnValueOnce(
       new Promise<Response>((resolve) => {
         answer = resolve;
       }),
     );
     fireEvent.change(input, { target: { value: 'https://first.example' } });
     fireEvent.click(screen.getByRole('button', { name: 'Check address' }));
-    const signal = state.fetch.mock.calls.at(-1)?.[1].signal;
+    const signal = state.checkAddress.mock.calls.at(-1)?.[1].signal;
     fireEvent.change(input, { target: { value: 'https://next.example' } });
     expect(signal.aborted).toBe(true);
     await act(async () => {

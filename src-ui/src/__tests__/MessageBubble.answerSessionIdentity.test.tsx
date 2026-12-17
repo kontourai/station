@@ -1,10 +1,14 @@
 /** @vitest-environment jsdom */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
 import { conversationConnection } from '../components/conversation/__tests__/fixtures';
-import { ConversationConnectionProvider } from '../components/conversation/ConversationConnectionContext';
+import {
+  AutomationChatHeldContext,
+  ConversationConnectionProvider,
+} from '../components/conversation/ConversationConnectionContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { ChatMessage } from '../types';
 
@@ -277,6 +281,35 @@ const proposalText =
     firstStep: 'Find the installer.',
   }) +
   '\n```';
+
+test('a hold on the current chat makes its existing proposal read only until release', async () => {
+  const proposal = (held: boolean) => (
+    <AutomationChatHeldContext.Provider
+      value={held ? AUTOMATION_CHAT_HELD_REASON : undefined}
+    >
+      {row(
+        {
+          role: 'assistant',
+          content: proposalText,
+          sessionId: 'original-session',
+          turnId: 'shape-turn',
+          answerEligible: true,
+        },
+        'conversation-1',
+      )}
+    </AutomationChatHeldContext.Provider>
+  );
+  const create = { name: 'Create Task' };
+  const view = render(proposal(false));
+  expect(await screen.findByRole('button', create)).toBeTruthy();
+  view.rerender(proposal(true));
+  const brief = screen.getByRole('region', { name: 'Task proposal' });
+  expect(brief.textContent).toContain('Steps have counts.');
+  expect(brief.textContent).toContain(AUTOMATION_CHAT_HELD_REASON);
+  expect(screen.queryByRole('button', create)).toBeNull();
+  view.rerender(proposal(false));
+  expect(await screen.findByRole('button', create)).toBeTruthy();
+});
 
 test.each(['direct', 'relay', 'record'] as const)(
   'keeps a %s proposal readable without using host Task, rating or trace controls',
