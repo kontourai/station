@@ -55,24 +55,35 @@
 
 /* station#3309: the other half. Collapsing used to delete the panel between
    two frames while the transcript snapped 300px wider; the panel now stays
-   mounted for one motion-base beat and gives its column back as it goes, so
-   the transcript grows into the space the panel is leaving rather than into a
-   hole. Width is a layout property, which the motion grammar restricts during
-   DIRECT MANIPULATION — this is a bounded exit, not a drag, and the reflow is
-   the point of it. Reduced motion never reaches this class at all: the hook
-   unmounts synchronously instead (useExitTransition), so there is no
-   invisible panel left holding a column. */
+   mounted for one motion-base beat and fades out where it stood. It leaves
+   the row as it starts (`data-leaving`, set before paint with the box it
+   had), so the conversation takes the column back in one step under it:
+   animating the column's width instead re-wrapped the transcript on every
+   frame. Reduced motion never reaches this class at all: the hook unmounts
+   synchronously instead (useExitTransition), so there is no invisible panel
+   left over the conversation. */
 .chat-dock-inbox--exiting {
   pointer-events: none;
   animation: chat-dock-inbox-exit var(--motion-base) var(--ease-standard)
     forwards;
 }
 
+.chat-dock__workspace:has(> .chat-dock-inbox[data-leaving]) {
+  position: relative;
+}
+
+.chat-dock-inbox--exiting[data-leaving] {
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  inset-inline-start: var(--chat-dock-inbox-leaving-left, 0px);
+  width: var(--chat-dock-inbox-leaving-width);
+  min-width: 0;
+  max-width: none;
+}
+
 @keyframes chat-dock-inbox-exit {
   to {
-    flex-basis: 0;
-    min-width: 0;
-    margin-right: 0;
     opacity: 0;
     transform: translateX(-8px);
   }

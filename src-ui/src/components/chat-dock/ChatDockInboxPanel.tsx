@@ -1,5 +1,12 @@
 import { Input } from '@kontourai/ui/react';
-import { type CSSProperties, memo, useEffect, useRef, useState } from 'react';
+import {
+  type CSSProperties,
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   useDeviceSettings,
   useDeviceSettingsActions,
@@ -138,6 +145,29 @@ function ChatDockInboxPanelImpl({
   useEffect(() => {
     const panel = panelRef.current;
     if (panel) panel.inert = exiting;
+  }, [exiting]);
+  // Leaving, the panel lifts out of the row at the box it had, so the
+  // conversation takes the column back in one step and the panel fades over
+  // it, instead of the transcript re-wrapping on every frame of a shrinking
+  // column. Measured before paint, while the panel is still in the row.
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    if (!exiting) {
+      delete panel.dataset.leaving;
+      return;
+    }
+    const box = panel.getBoundingClientRect();
+    const parent = panel.parentElement?.getBoundingClientRect();
+    panel.style.setProperty(
+      '--chat-dock-inbox-leaving-width',
+      `${box.width}px`,
+    );
+    panel.style.setProperty(
+      '--chat-dock-inbox-leaving-left',
+      `${parent ? box.left - parent.left : 0}px`,
+    );
+    panel.dataset.leaving = '';
   }, [exiting]);
   const { chatInboxWidth, inboxSections: sections } = useDeviceSettings();
   const [dragWidth, setDragWidth] = useState<number>();
