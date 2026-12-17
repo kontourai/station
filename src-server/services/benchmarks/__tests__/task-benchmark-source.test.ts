@@ -17,6 +17,7 @@ function git(cwd: string, ...args: string[]): string {
     ['-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...args],
     {
       cwd,
+      windowsHide: true,
       encoding: 'utf8',
       env: {
         ...process.env,

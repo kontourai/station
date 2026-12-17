@@ -19,7 +19,7 @@
  * `worker` exists in `workers/`, that a `stage` names a blueprint stage, and
  * that suite names are unique across a Factory.
  */
-import { createHash } from 'node:crypto';
+import { hash } from 'node:crypto';
 import {
   OPEN_FACTORY_SHORTHAND_REPO_REF,
   TASK_BENCHMARK_LIMITS,
@@ -111,15 +111,11 @@ const REPO = /^[^\s/:@]+$/;
 const EXTENSION_KEY = /^x-/;
 const ISSUE_MESSAGE_CHARS = 240;
 
-function sha256Hex(content: string): string {
-  return createHash('sha256').update(content, 'utf8').digest('hex');
-}
-
 function benchmarkFile(path: string, content: string): TaskBenchmarkFile {
   return {
     path,
     content,
-    sha256: sha256Hex(content),
+    sha256: hash('sha256', content, 'hex'),
     bytes: Buffer.byteLength(content, 'utf8'),
   };
 }

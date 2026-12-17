@@ -46,6 +46,16 @@ class TaskBenchmarkRequestError extends Error {
   }
 }
 
+function benchmarkErrorText(error: unknown): string {
+  if (
+    error instanceof TaskBenchmarkRequestError &&
+    error.status === 404 &&
+    error.code !== 'feature_preview_disabled'
+  )
+    return 'This Station doesn’t support Task benchmarks. Try updating the host.';
+  return errorText(error);
+}
+
 async function benchmarkRequest<T>(
   scope: ApiRequestScope,
   path: string,
@@ -259,7 +269,7 @@ function TaskBenchmarkForScope({
         <ErrorState
           variant="compact"
           title="Couldn’t start a benchmark case"
-          description={errorText(draft.error)}
+          description={benchmarkErrorText(draft.error)}
           action={
             <Button
               size="sm"
@@ -516,7 +526,7 @@ function BenchmarkCaseForm({
         <ErrorState
           variant="compact"
           title="Couldn’t prepare the files"
-          description={errorText(render.error)}
+          description={benchmarkErrorText(render.error)}
         />
       ) : null}
       <ActionRow
@@ -651,9 +661,10 @@ function BenchmarkFileCheck({
             variant="compact"
             title="Couldn’t check the files"
             description={
-              inspect.error instanceof TaskBenchmarkRequestError
+              inspect.error instanceof TaskBenchmarkRequestError &&
+              inspect.error.status !== 404
                 ? inspect.error.message
-                : errorText(inspect.error)
+                : benchmarkErrorText(inspect.error)
             }
           />
         ) : null}

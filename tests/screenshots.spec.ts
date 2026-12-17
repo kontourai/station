@@ -3462,19 +3462,20 @@ function pullRequestWatchScreens(): Screen[] {
   );
 }
 
-function taskBenchmarkScreens(): Screen[] {
+function taskBenchmarkScreens(enabled = true): Screen[] {
   return (['dark', 'light'] as const).flatMap((theme) =>
     [DESKTOP, MOBILE].map((viewport): Screen => {
       const form = viewport.width === DESKTOP.width ? 'desktop' : 'mobile';
-      const slug = `gallery-benchmark-${theme}-${form}`;
+      const variant = enabled ? theme : `off-${theme}`;
+      const slug = `gallery-benchmark-${variant}-${form}`;
       const api = resolveE2EApiBase();
       const previewUrl = `${api}/api/feature-previews/open-factory-benchmarks`;
       let request: ReturnType<typeof createAuthenticatedE2ERequest>;
       let previous: boolean | undefined;
       let projectCreated = false;
       const screen: Screen = {
-        name: `task-benchmark-${theme}-${form}`,
-        title: `Task benchmark case — ${theme}, ${viewport.width}px`,
+        name: `task-benchmark-${variant}-${form}`,
+        title: `Task benchmark case — ${variant}, ${viewport.width}px`,
         path: '/',
         viewport,
         captureTheme: theme,
@@ -3488,7 +3489,7 @@ function taskBenchmarkScreens(): Screen[] {
           expect(entry).toBeDefined();
           previous = entry.enabled;
           expect(
-            (await request.put(previewUrl, { data: { enabled: true } })).ok(),
+            (await request.put(previewUrl, { data: { enabled } })).ok(),
           ).toBe(true);
           const project = await request.post(`${api}/api/projects`, {
             data: { name: slug, slug },
@@ -3517,6 +3518,13 @@ function taskBenchmarkScreens(): Screen[] {
         },
         async afterGoto(page) {
           const panel = page.getByRole('region', { name: 'Benchmark case' });
+          await expect(
+            page.getByRole('tabpanel', { name: 'Plan' }),
+          ).toBeVisible();
+          if (!enabled) {
+            await expect(panel).toHaveCount(0);
+            return;
+          }
           await panel
             .getByRole('button', { name: 'Create benchmark case' })
             .click();
@@ -10496,6 +10504,7 @@ const SCREENS: Screen[] = [
   ...childChatScreens(),
   ...agentsSheetScreens(),
   ...stationSwitcherScreens(),
+  ...taskBenchmarkScreens(false),
   ...taskBenchmarkScreens(),
   ...taskCapabilityScreens(),
   ...pullRequestWatchScreens(),

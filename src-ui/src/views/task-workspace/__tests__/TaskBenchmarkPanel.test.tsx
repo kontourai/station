@@ -268,6 +268,15 @@ describe('TaskBenchmarkPanel (#6583)', () => {
     expect(screen.queryByLabelText('Include starting commit')).toBeNull();
   });
 
+  test('an older host without the benchmark route offers an update', async () => {
+    route({ draft: () => json(404, { error: 'Not found' }) });
+    renderPanel();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Create benchmark case' }),
+    );
+    expect(await screen.findByText(/Try updating the host/)).toBeTruthy();
+  });
+
   test('a refused draft read shows the host’s reason with a retry', async () => {
     route({
       draft: () =>
