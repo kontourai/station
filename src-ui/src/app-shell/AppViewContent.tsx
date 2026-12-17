@@ -122,10 +122,22 @@ const ProjectPage = lazy(() =>
     default: module.ProjectPage,
   })),
 );
-const WorkspaceProjectRoute = lazy(() =>
-  import('./WorkspaceProjectRoute').then((module) => ({
-    default: module.WorkspaceProjectRoute,
-  })),
+// A workspace route's body is a second lazy chunk inside the route's own.
+// Starting both together saves the round trip of finding the body only once
+// the route's chunk has run. Each body is its own lazy so a route fetches
+// only the body it renders.
+const workspaceProjectRoute = (loadBody: () => Promise<unknown>) =>
+  lazy(() =>
+    Promise.all([import('./WorkspaceProjectRoute'), loadBody()]).then(
+      ([module]) => ({ default: module.WorkspaceProjectRoute }),
+    ),
+  );
+const ChatsWorkspaceRoute = workspaceProjectRoute(() => import('./ChatsRoute'));
+const LayoutWorkspaceRoute = workspaceProjectRoute(
+  () => import('./ProjectLayoutRenderer'),
+);
+const PaneWorkspaceRoute = workspaceProjectRoute(
+  () => import('../workspace-panes/WorkspacePaneRouteView'),
 );
 const ProjectFlowConsoleView = lazy(() =>
   import('../views/ProjectFlowConsoleView').then((module) => ({
@@ -503,6 +515,12 @@ function AppViewContentBody({
     currentView.type === 'layout' ||
     currentView.type === 'workspace-pane'
   ) {
+    const WorkspaceProjectRoute =
+      currentView.type === 'chats'
+        ? ChatsWorkspaceRoute
+        : currentView.type === 'layout'
+          ? LayoutWorkspaceRoute
+          : PaneWorkspaceRoute;
     return (
       <WorkspaceProjectRoute
         route={currentView}
