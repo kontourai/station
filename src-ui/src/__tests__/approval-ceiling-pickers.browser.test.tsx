@@ -86,7 +86,7 @@ async function eachViewport(
       await page.setViewportSize({ width, height: 900 });
       await check(`${width}px ${theme}`);
       await page.evaluate(() =>
-        Promise.all(document.getAnimations().map((a) => a.finished)),
+        Promise.allSettled(document.getAnimations().map((a) => a.finished)),
       );
       await page.screenshot({ path: `${out}/${name}-${width}-${theme}.png` });
     }
