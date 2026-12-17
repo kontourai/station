@@ -839,9 +839,9 @@ A pane that accepts a project is added to that project: open the project,
 expand **Open workspace** and choose **Add pane**.
 
 If a listing shares a name with an app installed separately, Discover shows
-**In Library** and the local name and version when available. **Manage** opens
+**In library** and the local name and version when available. **Manage** opens
 that copy. Choose **Review** to check the package’s actual name before switching
-sources. If the installed copy blocks installation, choose **Open in Library**
+sources. If the installed copy blocks installation, choose **Open in library**
 to keep or recover it, or **Review removal** to see what removal affects.
 Removal asks for confirmation. A fresh installation may use separate data,
 even when Station retains the previous data. After removal, choose **Review**

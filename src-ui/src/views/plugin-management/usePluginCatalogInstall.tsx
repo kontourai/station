@@ -444,7 +444,7 @@ export function usePluginCatalogInstall({
                 navigate(`/apps/library/${encodeURIComponent(target)}`);
               }}
             >
-              Open in Library
+              Open in library
             </Button>
           </>
         }

@@ -198,9 +198,9 @@ export function DiscoverView() {
   );
   const inventoryFailed = installedQuery.isError || pluginsQuery.isError;
   const inventoryStatus = inventoryFailed
-    ? 'Unavailable'
+    ? 'failed'
     : installedQuery.isLoading || pluginsQuery.isLoading
-      ? 'Checking…'
+      ? 'loading'
       : undefined;
   const sourceItems =
     source === 'all'
@@ -615,7 +615,7 @@ function DiscoverCard({
   item: RegistryItem;
   added: boolean;
   match?: { name: string; version?: string };
-  inventoryStatus?: 'Checking…' | 'Unavailable';
+  inventoryStatus?: 'loading' | 'failed';
   pending: boolean;
   /** How this app's install ended, in place of its trust line while it shows. */
   outcome?: ReactNode;
@@ -704,7 +704,7 @@ function DiscoverCard({
       )}
       {match && (
         <p className="discover__card-kind">
-          <StatusChip tone="neutral">In Library</StatusChip> {match.name}
+          <StatusChip tone="neutral">In library</StatusChip> {match.name}
           {match.version ? ` v${match.version}` : ''} is installed separately.
           Review this source to check your options.
         </p>
@@ -765,7 +765,13 @@ function DiscoverCard({
               aria-label={`Review ${name}`}
               onClick={onReview}
             >
-              {inventoryStatus ?? (pending ? 'Working…' : 'Review')}
+              {inventoryStatus === 'failed'
+                ? 'Unavailable'
+                : inventoryStatus === 'loading'
+                  ? 'Checking…'
+                  : pending
+                    ? 'Working…'
+                    : 'Review'}
             </Button>
           )}
         </div>

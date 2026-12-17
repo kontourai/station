@@ -652,13 +652,13 @@ describe('Apps › Discover', () => {
       expect(state.retryLibrary).toHaveBeenCalledOnce();
       state.libraryError = false;
       view.rerender(<DiscoverView />);
-      expect(screen.getByText('In Library')).toBeTruthy();
+      expect(screen.getByText('In library')).toBeTruthy();
       expect(review.textContent).toBe('Review');
     });
 
     test('the real Drops listing links to the local copy without claiming ownership or removing it by catalog ID', () => {
       render(<DiscoverView />);
-      expect(screen.getByText('In Library')).toBeTruthy();
+      expect(screen.getByText('In library')).toBeTruthy();
       expect(screen.getByText(/drops v0.2.0/)).toBeTruthy();
       expect(screen.queryByText('Added')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Remove Drops' })).toBeNull();
@@ -732,7 +732,7 @@ describe('Apps › Discover', () => {
       ];
       render(<DiscoverView />);
       expect(screen.getByText('Added')).toBeTruthy();
-      expect(screen.queryByText('In Library')).toBeNull();
+      expect(screen.queryByText('In library')).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Manage Drops' }));
       expect(state.navigate).toHaveBeenCalledWith(
         '/apps/library/actual-plugin',
@@ -766,7 +766,7 @@ describe('Apps › Discover', () => {
           screen.queryByRole('button', { name: 'Review removal' }),
         ).toBeNull();
         fireEvent.click(
-          screen.getByRole('button', { name: 'Open in Library' }),
+          screen.getByRole('button', { name: 'Open in library' }),
         );
         expect(state.navigate).toHaveBeenCalledWith('/apps/library/drops');
         expect(state.pluginCalls).toEqual([]);
