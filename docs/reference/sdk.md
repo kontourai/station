@@ -1486,7 +1486,8 @@ or a walk that reads `.gitignore` outside a repository), refreshes it after abou
 its size cap, and the caller should ask the user to refine the path. The hook
 reuses an answer to the same query for 15 seconds. While the next query's lookup
 runs it keeps the previous answer with `isPlaceholderData: true`; mark that
-render as updating.
+render as updating. See the
+[mention index](../../src-server/services/projects/file-mention-index.ts).
 
 ```tsx
 import { useCodingFileMentionCandidatesQuery } from
