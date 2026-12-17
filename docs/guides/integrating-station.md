@@ -59,6 +59,19 @@ identity; that Session need not have a running engine. Its scoped bearer expires
 and is lost on Station restart. The recipe records platform and live-qualification
 limits; source availability does not establish a published client/server pair.
 
+## Show a private report in a plugin
+
+For a read-only JSON report, run an OAuth-protected Streamable HTTP MCP
+service. Use the [connected app data example](plugins.md#read-a-personal-account-from-an-app)
+to connect a personal account. Verify the resource in two accounts and
+check that disconnect stops reads before deploying the pane. Keep private
+service URLs and provider configuration in your integration.
+
+Company builds can send product counts to their own receiver. Official
+builds support an additional operator destination. See the
+[receiver and consent rules](../reference/usage-telemetry.md).
+Connecting a report grants no collection permission.
+
 ## Offline Buzz thread experiment
 
 An embedding host can offer one outbound status link for an explicitly
@@ -122,7 +135,11 @@ do not share this protection.
 - `pending` means Station reserved the reply. A crash can leave it pending
   even if Buzz never saw it.
 - `delivered` requires an outbox receipt or verified echo for the matching
-  event ID. It does not establish that a recipient read the message.
+  event ID, sender, text and exact thread tags. Station allows the pinned
+  outbox's client ID and millisecond tags. An extra destination, mention
+  or invocation leaves the outcome unconfirmed even after acknowledgement.
+  This check happens after enqueue and cannot recall a changed message.
+  A receipt does not establish that a recipient read the message.
 - `unconfirmed` means Station could not establish delivery, including after
   a disconnect, transport exception or 12-second acknowledgement timeout.
 

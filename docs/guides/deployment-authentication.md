@@ -788,6 +788,13 @@ When that preview is already on, choose **Sign-in address** to open
 Verify that the teammate can reach
 the chosen address before sending a fresh link.
 
+For an accepted answer, **Copy decision link** uses the address open in
+the participating browser. Check that your teammate can reach it. The
+link selects one accepted version within a published Task. It contains
+no invitation or answer text. The recipient still needs a signed-in
+account, a participating browser and access to the shared answer. If
+that version is unavailable, Station leaves the answer closed.
+
 For a Project invitation, choose **Invite people** in the Project header or
 open **Project settings → People and access**. The invitation steps explain
 link creation, recipient acceptance and the separate browser approval.

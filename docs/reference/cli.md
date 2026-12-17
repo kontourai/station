@@ -4448,8 +4448,8 @@ be remote. Per engine:
 - `Confined credential (<engine>)`: `pass` when a credential a confined
   start can use is in its environment or enrolled in Station's confined
   configuration; `warn` naming `confined-credential-unavailable` and the
-  setup step when none is, because such a start runs at Auto with nothing
-  engaged; `warn` "Not verified" when the server could not resolve the
+  setup step when none is. A confined Claude start needs a credential of
+  its own. The row shows `warn` "Not verified" when the server could not resolve the
   connection or credential profile the check needs, including a credential
   profile whose home a start could not create (its path or an ancestor is
   not a directory, or the directory it would go in is not writable), where

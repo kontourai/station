@@ -203,10 +203,12 @@ An approved chat-targeted proposal runs in its named chat. A Project proposal ru
 
 A GitHub source or rule proposal is a card that says, in Station's words,
 what it watches, what it opens, which agent it wakes, and with what limits.
-For a new issue or pull request rule, **Watches** names new issues or new
-pull requests, and a rule that people outside the repository can start says
-so on the card. If you cannot tell what will start the Task, choose
-**Decline**.
+On a rule card, check **Watches** for the repository and the event that
+starts the Task. It can be a completed workflow run, a new issue or a new
+pull request. The card warns you if people outside the repository can start
+an issue or pull request rule. Compare the event with the agent’s
+**Conditions**. Choose **Decline** if anything is unclear or differs from
+what you asked for.
 
 What the agent wrote (its name for it, its conditions, its reason, and the
 complete instructions a rule gives) is shown apart, under **Written by the
@@ -308,20 +310,11 @@ the rules behind this behaviour.
 
 ## Trigger a rule when someone opens an issue or pull request
 
-On a personal Station, open **Settings → Advanced → Feature previews**.
-Enable **GitHub automation observations** and **GitHub new issue and pull
-request triggers**. To start Tasks, also enable **GitHub automation Tasks**.
-
-Use a GitHub poll source. For `github.issue.opened`, specify
-`issue.author_association` in the rule’s `match.where`. For
-`github.pull_request.opened`, specify `pull_request.author_association`.
-Choose whose submissions may trigger the rule. If you include people
-outside the repository’s owners, members and collaborators, keep approval
-mode set to `ask`.
-
-The first poll sets a starting point and skips existing items. Opening a
-draft pull request counts once. Marking it ready, editing it or merging it
-does not trigger another run. These rules do not support an episode policy.
+Ask your agent to propose a rule on a GitHub poll source. Tell it which
+repository to watch, whose submissions to accept and what the Task should do.
+If the agent proposes both a source and a rule, confirm the source first.
+See [setup, rule examples and author permissions](#start-a-task-when-an-issue-or-pull-request-is-opened)
+before turning it on.
 
 ## Keep a recurring GitHub workflow in one Task
 
@@ -492,6 +485,13 @@ the Task and choose an answer under **Plan → Open questions** or
 **Details → Started by automation**. By default the Station operator answers
 in person, including through
 `station automation answer-step <run-id> <wait-id> <choice-id>`.
+With **Task Inbox actions** enabled, **Needs you** counts an open team
+question for its signed-in reviewer on a device with management access.
+An unassigned step goes to the operator. Open **Chats → View questions**
+and choose **Review choices**. A Task can still need your attention for a
+different question, a review or a failure. If questions are unavailable,
+refresh **Chats** before relying on its count.
+
 For a team rule only its signed-in reviewer can answer. Find the run id,
 the question's wait id and the choice ids in
 `automation.steps` on the Task's API read.
@@ -550,10 +550,14 @@ yet: Station keeps it with the run. It is one of these:
 
 ## Start a Task when an issue or pull request is opened
 
-With the **GitHub new issue and pull request triggers** feature preview on,
-alongside **GitHub automation observations** and **GitHub automation
-Tasks**, a GitHub rule can start a Task when someone opens an issue or a
-pull request. The preview is not offered on a hosted Station.
+On a personal Station, open **Settings → Advanced → Feature previews**.
+Enable **GitHub automation observations** and **GitHub new issue and pull
+request triggers**. To start Tasks, also enable **GitHub automation Tasks**.
+The new item preview is unavailable on hosted Stations.
+
+The first poll sets a starting point and skips existing items. Opening a
+draft pull request counts once. Without a stored credential, Station checks
+each new item type at most once every 15 minutes.
 
 A rule's trigger is its `match.type`:
 
@@ -563,13 +567,19 @@ A rule's trigger is its `match.type`:
 | An issue was opened | `github.issue.opened` | New issue |
 | A pull request was opened | `github.pull_request.opened` | New pull request |
 
-There is no rule editor in Station's settings yet. Create the rule from a
-file with `station automation rule-create --file=<path>`, or accept an
-Agent's proposal card. The rule must say whose items may start it:
+You can confirm an Agent’s proposal or create a rule from a file. Settings
+shows the rules but has no rule editor. For the file, run
+`station automation sources` and copy the ID of the GitHub poll source for
+your repository. Replace `<source-id>`, `acme/widgets`, `<project-id>` and
+`<agent-id>` below. Use a Project and Agent that the source grants
+`dispatch-task`. Save the JSON and run
+`station automation rule-create --file=<path>`. The rule starts in observe
+mode and starts no Tasks until you set it live and enable the source.
 
 ```json
 {
   "name": "Triage new issues",
+  "sourceId": "<source-id>",
   "match": {
     "type": "github.issue.opened",
     "where": {
@@ -588,7 +598,8 @@ Agent's proposal card. The rule must say whose items may start it:
 }
 ```
 
-A pull request rule names `pull_request.author_association` instead. Each
+For a pull request, set `match.type` to `github.pull_request.opened` and
+use `pull_request.author_association` in `match.where` instead. Each
 item starts at most one run, so an item rule takes no `episode`.
 
 ### What a rule can match
@@ -695,9 +706,9 @@ pull requests with a credential, or 4 and 5 without. A look never costs more
 than 35 with a credential, or 7 without.
 
 Without a credential, GitHub allows 60 requests an hour for the whole
-address. A stream without one therefore looks at most every 15 minutes. Give
-the source a credential that can read the repository's issues, and its pull
-requests for a pull request rule.
+address, so each new item stream waits at least 15 minutes between checks.
+Give the source a credential that can read the repository's issues and,
+for a pull request rule, its pull requests.
 
 ### Streams and what to do
 

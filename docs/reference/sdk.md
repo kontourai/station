@@ -549,6 +549,31 @@ disconnects the authenticated caller's selected account and refreshes account an
 integration queries. It does not delete the integration or disconnect other people.
 
 
+### Connected app data
+
+`createConnectedAppResource({id, displayName, endpoint, uri})` from
+`@kontourai/station-sdk/client` captures the current Station selection.
+Construct it on pane mount. Discard it and its data when `isCurrent()`
+becomes false. It requires a host with a current transport policy. Feature
+detect this export for older hosts. See the [plugin example](../guides/plugins.md#read-a-personal-account-from-an-app).
+
+- `status(signal?)` checks local configuration without reading the remote
+  report. `read(signal?)` returns `{state: 'ready', text}` for valid JSON.
+  Both can report `preview-off`, `unsupported`, `forbidden`, `unconfigured`,
+  `disabled`, `mismatch` or `sign-in`. A connected status is `connected`.
+  A rejected operation does not establish a zero count.
+- `connect()` provisions a missing source with operator authority only.
+  It never replaces or re-enables an existing source. It can return a
+  status or `{state: 'authorize', authorizationUrl}`. After approval,
+  `finish(callbackUrl)` completes the existing personal sign-in and
+  returns status. `disconnect()` clears this person's Station credentials.
+  Revoke the upstream grant at the provider when necessary.
+- Use one source per resource. Reads never accept request headers, arbitrary
+  fetch paths or a caller-selected person. In-process apps share the host
+  session. Use this only on a Station whose installed code you trust.
+
+### Integration engine coverage
+
 `IntegrationViewModel.engineCoverage` says, per external engine, whether
 Station applies the untrusted-content permission to its calls to that server
 (`station-gated`), the engine reaches the server itself (`engine-direct`), or
@@ -1231,7 +1256,10 @@ uses these operations behind Task review on each Station. Each operator
 keeps their own credential. A signed invitation authorizes the example to
 release one Plan revision. It gives the recipient no Task room access.
 Importing a reply posts a human message with attribution and a digest.
-Output review and acceptance remain separate operations.
+The source operator can then use the example's separate `decide` call to
+accept or reject that exact import. The example reserves the choice in the
+source journal and posts a human message referencing both digests. Task
+completion, output approval and Git permissions remain separate.
 
 ### Immutable output review
 
@@ -5711,6 +5739,11 @@ content, while retaining the observed HTTP status (usually 200).
   `workChatConversationIds` for authorized Inbox grouping. These canonical
   Conversation IDs are a presentation projection, not a lead assignment or
   permission grant. Servers predating that projection may omit it.
+  If `openQuestionCountUnavailable` is true, keep the Task visible and
+  report incomplete counts. With **Task Inbox actions** on, positive counts
+  come with `openAutomationWaitIds`. Show automation questions only for
+  those wait IDs. Ordinary questions remain separate. Older hosts may omit
+  both fields. Refetch before acting and use the answer route for authority.
   Unscoped Task lists refresh on remount after a mutation or event invalidates
   them, so returning to a Project shows changed Task status. Untouched cached
   lists keep the cache-first mount policy. By default, scoped destination pickers retain
@@ -8365,10 +8398,14 @@ Set `publishToProject: true` on both the standing Task proposal and the
 activation intent for member publication. Omit it on both for operator-only
 guidance. Use `fetchPublishedLessons(apiBase, slug, undefined, options)` to
 list readable revisions. Pass a returned `ref` in place of `undefined` to
-open it. Only `selected` contains wording. A changed Project or substituted
-reference fails the read. `usePublishedLessonsQuery(slug, projectId, authority,
-selected?)` rechecks on mount, focus and every 30 seconds while active,
-clears the result after a failed read and sets zero inactive retention.
+open it. Only `selected` contains the lesson body. A changed Project, duplicate
+lesson ID or selection that differs from the requested reference or the
+returned title and revision fails the read.
+`usePublishedLessonsQuery(slug, projectId, authority, selected?)` rechecks on
+mount, focus and every 30 seconds while active. It clears the result after a
+failed read and sets zero inactive retention. Readers sharing the same
+Station, authority and Project in one query client also drop withdrawn
+revisions and clear their lessons on an access refusal.
 
 `@kontourai/station-sdk/learning-review-query` exposes the corresponding
 Project index, detail, proposal and intent hooks. Query identity includes host

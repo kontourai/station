@@ -306,6 +306,7 @@ export function TechnicalDetails({
         <pre key={line}>{line}</pre>
       ))}
       <Button
+        className="tap-target"
         size="sm"
         onClick={async () =>
           setCopied({ text: diagnostic, ok: await copyToClipboard(diagnostic) })

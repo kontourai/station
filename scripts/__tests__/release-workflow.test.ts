@@ -1238,7 +1238,11 @@ describe('native release workflow topology', () => {
     const container = workflowJob(release, 'container');
     const assemble = workflowJob(release, 'assemble-draft');
     const promotion = workflowJob(publish, 'publish');
-    expect(container.needs).toEqual(['preflight', 'full-regression']);
+    expect(container.needs).toEqual([
+      'preflight',
+      'full-regression',
+      'advisory',
+    ]);
     expect(container.permissions).toMatchObject({
       attestations: 'write',
       'id-token': 'write',

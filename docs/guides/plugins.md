@@ -1369,6 +1369,58 @@ error.
 plugin with an Agent, a bundled MCP server called from both the Agent and its
 pane, scheduler jobs and Station browser use, with tests for each part.
 
+### Read a personal account from an app
+
+For a chart or report, offer a read-only MCP resource. The **Connected app
+data** preview lets a trusted pane request one configured JSON document.
+The person signs in with the provider in their browser. Station owns OAuth
+discovery, PKCE, token renewal and account storage. The pane receives the
+report. A resource doesn't need an Agent, a tool grant or a model call.
+
+1. Serve Streamable HTTP with OAuth at a fixed HTTPS endpoint. Declare a
+   fixed resource on the same origin with MIME type `application/json`.
+   Return one UTF-8 text item of at most 8 MiB. Keep aggregations on the
+   service. Give the account only the access that read needs.
+2. Have the operator turn on **Connected app data** in Settings → Advanced →
+   Feature previews. Install the pane on a trusted Station. Every trusted
+   in-process extension shares the signed-in shell's authority. This
+   preview does not establish identity or isolation between those extensions.
+3. Show the destination before **Connect**. The first setup creates and
+   enables a personal source in Customize → Tools. A person can sign in
+   to the existing source. An operator can turn it off there.
+
+```ts
+import { createConnectedAppResource } from '@kontourai/station-sdk/client';
+
+const report = createConnectedAppResource({
+  id: 'release-report',
+  displayName: 'Release report',
+  endpoint: 'https://reports.example.org/mcp',
+  uri: 'https://reports.example.org/releases',
+});
+const state = await report.status();
+if (state.state === 'connected') {
+  const result = await report.read();
+  if (result.state === 'ready') {
+    const reportData: unknown = JSON.parse(result.text);
+    // Validate the report shape before displaying any values.
+  }
+}
+```
+
+Call `connect()` from the Connect button. For `authorize`, open the returned
+HTTPS link in the person's browser, then call `finish(callbackUrl)` with
+the redirected localhost URL. Clear that input immediately. Keep neither
+URL in logs, storage or Chat. Offer **Disconnect** with `disconnect()`.
+See the [SDK states](../reference/sdk.md#connected-app-data) and
+[account setup](connections.md#connect-an-oauth-mcp-server-to-an-agent).
+
+Keep results in memory. Stop refreshing on account loss, switch or unmount.
+Show the last successful read time when the service is unavailable. Check
+the preview off and on, two separate accounts, a changed URI, cancellation
+and disconnect. Older shells and isolated frames may lack this client.
+Provide an offline option there. A pane must not substitute a direct fetch.
+
 ### Server-Side Fetch Proxy
 
 `useServerFetch()` is exported but is not a working production proxy in the

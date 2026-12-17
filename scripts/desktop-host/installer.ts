@@ -360,6 +360,7 @@ type HostUpdate =
   | { state: 'current'; current: string }
   | {
       state: 'held';
+      offer: string;
       current: string;
       version: string;
       reason: 'app-first' | 'launcher';
@@ -423,6 +424,7 @@ export async function prepareHostUpdate(
       if (!(error instanceof CompatibilityError)) throw error;
       return {
         state: 'held',
+        offer,
         current,
         version,
         reason: error.exitCode === 10 ? 'app-first' : 'launcher',

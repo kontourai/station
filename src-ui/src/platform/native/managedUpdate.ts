@@ -5,6 +5,8 @@ export interface ManagedUpdateView {
   policy: 'disabled' | 'idle' | 'ask';
   supported: boolean;
   canReview?: boolean;
+  continuing?: boolean;
+  canUpdateAll?: boolean;
   current: string | null;
   version: string | null;
   turns: number | null;

@@ -104,6 +104,44 @@ function snapshotFiles(root: string): Record<string, string> {
 }
 
 describe('Task routes', () => {
+  test('a failed question read leaves Tasks visible and distinguishes missing counts from zero', async () => {
+    const service = new TaskGraphService(makeTempDir('station-task-counts-'), {
+      resolveProjectWorkspace: async () => '',
+    });
+    const task = await service.createTask({
+      projectId: 'alpha',
+      title: 'Review',
+    });
+    const counts = vi
+      .fn(() => new Map<string, number>())
+      .mockReturnValueOnce(new Map([[task.id, 1]]))
+      .mockImplementationOnce(() => {
+        throw new Error('private store detail');
+      });
+    const app = createTaskRoutes(service, {
+      taskDispatcher: inertTaskDispatcher,
+      openQuestionCounts: counts,
+    });
+    const list = async () => {
+      const response = await app.request('/');
+      expect(response.status).toBe(200);
+      const result = await readJson(response);
+      return result.data[0];
+    };
+    expect(await list()).toMatchObject({ id: task.id, openQuestionCount: 1 });
+    const partial = await list();
+    expect(partial).toMatchObject({
+      id: task.id,
+      openQuestionCountUnavailable: true,
+    });
+    expect(partial).not.toHaveProperty('openQuestionCount');
+    expect(JSON.stringify(partial)).not.toContain('private store detail');
+    const clear = await list();
+    expect(clear).toMatchObject({ id: task.id });
+    expect(clear).not.toHaveProperty('openQuestionCount');
+    expect(clear).not.toHaveProperty('openQuestionCountUnavailable');
+  });
+
   test('limits recent Tasks within the Project before list enrichment and preserves the full default', async () => {
     const home = makeTempDir('station-task-list-limit-');
     const service = new TaskGraphService(home, {
