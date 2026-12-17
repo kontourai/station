@@ -74,6 +74,7 @@ function stateProblems(value: unknown): string[] {
 export class FeaturePreviewRegistry {
   readonly chatWorkspace: FeaturePreviewSelector;
   readonly pullRequestWorkspace: FeaturePreviewSelector;
+  readonly taskInboxActions: FeaturePreviewSelector;
   readonly stationFleet: FeaturePreviewSelector;
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
   private readonly generations = new Map<string, number>();
@@ -140,7 +141,7 @@ export class FeaturePreviewRegistry {
       description:
         'Review requests beside the list, see mentions and group notifications by Project.',
     });
-    this.rememberConsumer({
+    this.taskInboxActions = this.bind({
       id: 'task-inbox-actions',
       label: 'Task Inbox actions',
       description:

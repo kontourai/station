@@ -361,6 +361,7 @@ describe('desktop host updates', () => {
     release.pair.client = sign({ ...release.client, minClientProtocol: 9999 });
     expect(await prepareHostUpdate(options, { action: 'check' })).toEqual({
       state: 'held',
+      offer: expect.stringMatching(/^[a-f0-9]{64}$/),
       reason: 'app-first',
       message: 'Update the Station app first.',
       current: version,

@@ -45,6 +45,7 @@ import {
 import './GuestTaskAgent.css';
 
 type Entry = {
+  accepted?: string;
   apiBase: string;
   principalId: string;
   shared: ProjectSharedTaskSummary;
@@ -107,23 +108,26 @@ function GuestAgentEntry({
   children: ReactNode;
 }) {
   const { apiBase, principalId, shared } = entry;
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(Boolean(entry.accepted));
   const opened = useRef(false);
   const [lost, setLost] = useState(false);
   const active = useRef<AbortController | null>(null);
   const allowed = enabled && !lost;
   useLayoutEffect(() => {
     if (!allowed) {
-      setAsking(false);
+      // The role is still unknown on first mount. Preserve a member link
+      // until access has actually been granted, then close on grant loss.
+      if (opened.current) setAsking(false);
       return;
     }
+    if (entry.accepted) opened.current = true;
     const controller = new AbortController();
     active.current = controller;
     return () => {
       active.current = null;
       controller.abort();
     };
-  }, [allowed]);
+  }, [allowed, entry.accepted]);
 
   const read: GuestAgentRead = async (signal, run, checksGrant) => {
     const current = active.current;
@@ -285,7 +289,7 @@ function AgentPanel({
   };
   const [draft, setDraft] = useState('');
   const [model, setModel] = useState<string>();
-  const [selection, setSelection] = useState<string>();
+  const [chosen, setSelection] = useState<string>();
   const [refine, setRefine] = useState<string>();
   const [pending, setPending] = useState<Pending>();
   const [busy, setBusy] = useState(false);
@@ -339,19 +343,29 @@ function AgentPanel({
   });
   const keyOf = (ref: SharedResultRef) =>
     JSON.stringify([
+      ref.conversationId,
+      ref.originSessionId,
       ref.sessionId,
       ref.turnId,
       ref.sequence,
       ref.proposalDigest,
       ref.contentDigest,
     ]);
+  // The fragment only selects among decisions returned for this account.
+  // Never use it to fetch a result or fall back to a different revision.
+  const review = decisions.isSuccess ? decisions.data : undefined;
+  const linked =
+    entry.accepted &&
+    review?.accepted.find(
+      ({ reference }) => reference.proposalDigest === entry.accepted,
+    );
+  const selection = chosen ?? (linked ? keyOf(linked.reference) : undefined);
   const choose = (key: string) => {
     if (key !== selection) {
       setSelection(key);
       if (!draft.trim()) setRefine(undefined);
     }
   };
-  const review = decisions.isSuccess ? decisions.data : undefined;
   const source = answers.find(
     ({ reference }) => keyOf(reference) === selection,
   );
@@ -549,6 +563,15 @@ function AgentPanel({
             Retry answers
           </Button>
         )}
+        {entry.accepted &&
+          !chosen &&
+          !selected &&
+          publications.isSuccess &&
+          (!answers.length || decisions.isSuccess) && (
+            <p role="status">
+              The accepted answer in this link is unavailable.
+            </p>
+          )}
         {!!answers.length && (
           <fieldset className="guest-agent__row" aria-label="Published answers">
             {answers.map(({ reference, requesterId }, index) => {
@@ -592,6 +615,7 @@ function AgentPanel({
               {review && (
                 <GuestAnswerDecision
                   key={selection}
+                  shareId={shared.shareId}
                   apiBase={apiBase}
                   principalId={principalId}
                   source={source}

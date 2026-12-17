@@ -180,7 +180,7 @@ after the runner cleans up. Keep account and invitation details private.
 | Preview off, then on | The disabled host identifies the preview. The Viewer and Commenter still cannot discover models or read answers when it is enabled. |
 | Contributor and Project admin | Each account can open **Ask agent**. One asks about the edited Brief. Both read the same published answer naming Friday at 11. |
 | Operator and requester away | With both pages unloaded, the admin requests the revision. The host refuses acceptance of the old answer. Review at 390 and 1440 pixels in both themes. Enter accepts the exact second answer. A repeated submission returns the same decision. |
-| Requester returns | Open the accepted answer from the shared Task. Check its exact text, publication and approver. A demoted admin loses the visible decision and can no longer read or replay it. |
+| Requester returns | Open the accepted answer from the shared Task. Check its exact text, publication and approver. Use **Copy decision link** to reopen it as a Contributor. Change the digest and verify no other answer opens. A demoted admin loses the visible decision and can no longer read or replay it. |
 | Roles restored | The demoted Viewer loses answer access while the remaining Contributor retains it. Both can still read the Brief after the preview is disabled. |
 
 Report the model, host, actual browser locations, assistance, revision and

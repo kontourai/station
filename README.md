@@ -15,8 +15,10 @@
 *The sample above illustrates the team workflow we're building. See
 [current sharing limits](#current-sharing-limits) before inviting a teammate.*
 
-Station is an open-source workspace for running coding agents and reviewing
-their work. It runs on a computer you control and has a public SDK for plugins.
+Station runs coding agents on a computer you control. Start a fix at your
+desk, check the tests from your phone and bring a teammate in when you need
+a decision. The Task keeps the plan, work and review evidence together.
+Station is open source and has a public SDK for plugins.
 
 <table>
   <tr>
@@ -212,7 +214,8 @@ Tasks, Project Room messages and files shared in those rooms.
 - **Ask an agent** — with [Shared Task agents](docs/user/settings.md#feature-previews)
   enabled, Contributors with participating browsers can ask an approved local
   agent to revise a published answer. With Task review also enabled, a Project
-  admin can accept one exact answer per conversation. Guest Brief editing
+  admin can accept one exact answer per conversation. **Copy decision link**
+  lets a teammate with access return to that version. Guest Brief editing
   remains unavailable.
 
 Use [device pairing](docs/user/getting-started.md#connect-your-phone) to
