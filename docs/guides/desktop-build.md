@@ -205,6 +205,20 @@ offline on subsequent checks. Staging leaves `active` and its accepted
 version unchanged. The setup preview does not schedule these operations,
 change the running host or restart it.
 
+The [private trial commands](../../scripts/desktop-host/activation.ts) run
+under the desktop's installation lock. Before a trial, the previous host
+must stop. Its own CLI backs up the home, and the installer records the
+home, both releases and the signed offer before it moves any files. The
+desktop keeps the lock until it quits so another app cannot roll back a
+live trial.
+
+After an interruption the desktop checks for a pending trial even if the
+active directory is missing. Recovery runs offline before the home schema
+check. An unconfirmed trial restores the previous host and its home backup.
+A recorded commit finishes accepting the new version and keeps the previous
+host files. If the home differs, the backup is missing or the restore fails,
+startup stops. Preserve the backup and restore record for repair.
+
 This build is for development only. Before changing release packaging,
 verify clean installation, offline restart, refusal of incompatible hosts,
 ownership conflicts and shutdown on signed builds with published releases.

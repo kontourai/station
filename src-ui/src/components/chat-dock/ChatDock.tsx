@@ -14,10 +14,7 @@ import {
 } from '../../contexts/AuthorityPersistenceContext';
 import { usePublishConversationOnScreen } from '../../contexts/conversation-on-screen-store';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
-import {
-  type ContinuedConversation,
-  continuedConversationFromChat,
-} from '../../lib/continue-in-project';
+import type { ContinuedConversation } from '../../lib/continue-in-project';
 import { approvalModeLabel } from '../../utils/approvalMode';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
@@ -312,6 +309,8 @@ import {
   actionsForSurface,
   buildChatActions,
   type ChatWorkspaceAction,
+  canPutInOrbit,
+  orbitChatCommands,
 } from './chatHeaderActions';
 import { ambientChatPaneFailureContext } from './chatPaneFailureContext';
 import { claimComposerDraftRequest } from './composerDraftRequest';
@@ -2693,24 +2692,34 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     inboxRetryableNow
       ? () => inboxRefresh.run()
       : undefined;
-  // "Save to Project…" drafts from this chat without sending a turn.
+  // Both handoffs require the visible transcript and its current Station authority.
+  const currentTranscript = () => {
+    const snapshot = transcriptSnapshotRef.current;
+    if (
+      !activeSession ||
+      !requestAuthority?.isCurrent() ||
+      snapshot?.chatId !== activeSession.id ||
+      snapshot.conversationId !== activeSession.conversationId ||
+      !snapshot.requestScope.isCurrent() ||
+      snapshot.requestScope.apiBase !== requestAuthority.apiBase ||
+      snapshot.requestScope.authorityKey !== requestAuthority.authorityKey
+    ) {
+      showToast('Chat history is unavailable right now.');
+      return;
+    }
+    return snapshot;
+  };
   const saveToProject =
     turnIntoTask && continueInProjectEnabled
-      ? () => {
-          if (!activeSession) return;
-          const snapshot = transcriptSnapshotRef.current;
-          if (
-            !requestAuthority?.isCurrent() ||
-            snapshot?.chatId !== activeSession.id ||
-            snapshot.conversationId !== activeSession.conversationId ||
-            !snapshot.requestScope.isCurrent() ||
-            snapshot.requestScope.apiBase !== requestAuthority.apiBase ||
-            snapshot.requestScope.authorityKey !== requestAuthority.authorityKey
-          ) {
-            showToast('Chat history is unavailable right now.');
-            return;
-          }
-          const conversation = continuedConversationFromChat(
+      ? async () => {
+          if (!activeSession || !requestAuthority) return;
+          const action = await import('../../lib/continue-in-project').catch(
+            () => null,
+          );
+          if (!action) return void showToast("Couldn't load Save to Project.");
+          const snapshot = currentTranscript();
+          if (!snapshot) return;
+          const conversation = action.continuedConversationFromChat(
             { ...activeSession, messages: snapshot.messages },
             sessionDisplayCwd ?? undefined,
           );
@@ -2745,6 +2754,54 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             conversation,
             ownerKey: projectCreationRecoveryIdentity(requestAuthority),
             sourceProjectSlug,
+          });
+        }
+      : undefined;
+
+  // Put in Orbit: only this person's messages leave the chat, for review in
+  // Orbit setup. Nothing is saved or sent until they save there.
+  const putInOrbitEnabled = canPutInOrbit({
+    flags: previewFlags,
+    hostConversation,
+    canMutate: conversationCanMutate,
+    replay: Boolean(activeSession?.replay),
+    imported: Boolean(importedSessionId),
+    conversationId: activeSession?.conversationId,
+  });
+  const putInOrbit =
+    putInOrbitEnabled && activeSession && requestAuthority
+      ? async () => {
+          const snapshot = currentTranscript();
+          if (!snapshot) return;
+          const orbitPath = getPathForView({ type: 'standing-agents' });
+          if (!orbitPath) {
+            showToast('Orbit is unavailable on this Station.');
+            return;
+          }
+          // Navigate in the tap handler. Once the phone sheet unmounts its
+          // history cleanup can otherwise take us back out of Orbit.
+          const returnPath =
+            pathname !== orbitPath
+              ? pathname + window.location.search
+              : undefined;
+          if (returnPath) navigate(orbitPath, { dock: null });
+          const action = await import('../../lib/put-in-orbit').catch(
+            () => null,
+          );
+          if (!action) return void showToast("Couldn't load Orbit.");
+          if (
+            !requestAuthority.isCurrent() ||
+            !snapshot.requestScope.isCurrent()
+          )
+            return;
+          action.offerOrbitChat({
+            apiBase: requestAuthority.apiBase,
+            authorityKey: requestAuthority.authorityKey,
+            chatTitle: activeSession.title ?? '',
+            agentSlug: activeSession.agentSlug,
+            agentName: activeSession.agentName,
+            requests: action.orbitChatRequests(snapshot.messages),
+            returnPath,
           });
         }
       : undefined;
@@ -4695,7 +4752,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         ? activeOrchestrationSession?.threadId
         : undefined,
   });
-  const chatCommands = [...memory.actions, ...coordinatorActions];
+  const chatCommands = [
+    ...orbitChatCommands(putInOrbit),
+    ...memory.actions,
+    ...coordinatorActions,
+  ];
   const dockMoreActions: DockMoreAction[] = [
     ...refreshInboxActions,
     ...(turnIntoTask
@@ -7309,7 +7370,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                   }
                                   transcriptSnapshotRef={
                                     (continueInProjectEnabled ||
-                                      sideChatsEnabled) &&
+                                      sideChatsEnabled ||
+                                      putInOrbitEnabled) &&
                                     hostConversation
                                       ? transcriptSnapshotRef
                                       : undefined
