@@ -1,0 +1,9 @@
+{
+  "revision": "c4be3a6f344f3966d44606247613fa1128563be7",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Formatting-only change (biome joined the import line); chip opens the chat and x removes, as both pages state.","inputs":["src-ui/src/components/chat/ComposerMentionChips.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Formatting-only change (biome joined the import line); chip opens the chat and x removes, as both pages state.","inputs":["src-ui/src/components/chat/ComposerMentionChips.tsx"]}
+  ]
+}
