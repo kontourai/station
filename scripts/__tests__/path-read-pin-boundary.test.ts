@@ -275,6 +275,13 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   // under any root it walks.
   'src-ui/src/__tests__/session-state-word-consistency.test.ts',
   'src-ui/src/app-shell/__tests__/RoutePendingSkeleton.test.tsx',
+  // #5899: a whole-tree scan of src-ui sources for raw <kbd> and keycap
+  // height overrides; it reads every file it walks, so no single pin could
+  // stand for it. test-impact-manifest.mjs routes it as a repo scan.
+  'src-ui/src/components/__tests__/Keycap.test.tsx',
+  // #1704: reads the converted disclosure sites through a helper to prove no
+  // chevron character returns; its component imports select it for changes.
+  'src-ui/src/components/icons/__tests__/disclosureChevrons.test.tsx',
   'src-ui/src/components/first-run/__tests__/tour-steps.test.ts',
   'src-ui/src/views/project-settings/__tests__/ResourcesSection.test.tsx',
   'tests/basis-mcp-interop.spec.ts',
