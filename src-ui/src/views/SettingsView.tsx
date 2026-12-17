@@ -1799,7 +1799,24 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   </div>
                 }
               />
-              {!stationSettingsUnavailable && (
+              {stationSettingsUnavailable ? (
+                // The Station's chat defaults (default text size, title
+                // model) live on the Station: say they could not load, here,
+                // rather than dropping their rows without a word, unless the
+                // page already says so above.
+                stationSettingsHidden ? null : (
+                  <ErrorState
+                    variant="compact"
+                    title="Couldn't load Station chat settings"
+                    description={describeReadFailure(configError)}
+                    action={
+                      <Button size="sm" onClick={retryConfigRead}>
+                        Retry
+                      </Button>
+                    }
+                  />
+                )
+              ) : (
                 <StationConfigSection
                   section="chat"
                   embedded

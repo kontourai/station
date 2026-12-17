@@ -1371,7 +1371,7 @@ describe('settings catalog completeness', () => {
   // #207: a cold start with the Station unreachable failed the config read
   // and every section showed "Unable to load settings", hiding the settings
   // this device stores itself.
-  test('a failed config read keeps this device’s Chat settings usable and hides only the Station’s', async () => {
+  test('a failed config read keeps this device’s Chat settings usable and says the Station’s chat rows could not load', async () => {
     const retry = vi.fn();
     configSnapshot = {
       config: null,
@@ -1385,13 +1385,39 @@ describe('settings catalog completeness', () => {
     const { container } = await renderSettings();
 
     expect(container.querySelector('.settings__skeleton')).toBeNull();
-    expect(screen.queryByText('Unable to load settings')).toBeNull();
-    const chat = container.querySelector('#section-chat');
+    const chat = container.querySelector('#section-chat') as HTMLElement;
     expect(chat).toBeTruthy();
     // No Station default is claimed while the Station's settings are unread.
-    expect(chat?.textContent).not.toContain('Station default');
+    expect(chat.textContent).not.toContain('Station default');
+    // The Station's own chat rows say they could not load, in the section,
+    // with a way back; they are not silently dropped.
+    expect(
+      within(chat).getByText("Couldn't load Station chat settings"),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText('Default chat font size')).toBeNull();
+    fireEvent.click(within(chat).getByRole('button', { name: 'Retry' }));
+    expect(retry).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('switch', { name: 'Show reasoning' }));
     expect(setDeviceSetting.mock.calls).toEqual([['chatShowReasoning', true]]);
+  });
+
+  test('a failed config read answers a search for a Station chat row with the failure, not nothing', async () => {
+    configSnapshot = {
+      config: null,
+      dataUpdatedAt: 0,
+      error: new Error('config read failed'),
+      retry: vi.fn(),
+    };
+    window.history.replaceState({}, '', '/settings?view=chat');
+    await renderSettings();
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Filter settings' }),
+      { target: { value: 'chat title model' } },
+    );
+    expect(
+      await screen.findByText("Couldn't load Station chat settings"),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
   });
 
   test('a failed config read on a mixed page renders the device section beside the Station failure', async () => {
