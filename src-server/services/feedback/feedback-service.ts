@@ -81,6 +81,18 @@ function summaryInputDigest(data: FeedbackStore): string {
   );
 }
 
+function recordAnalysisComplete(
+  summary: FeedbackSummary | null,
+  startedAt: number,
+): void {
+  feedbackOps.add(1, {
+    operation: 'analyze-complete',
+    reinforceCount: String(summary?.reinforce.length || 0),
+    avoidCount: String(summary?.avoid.length || 0),
+    durationMs: String(Date.now() - startedAt),
+  });
+}
+
 /** Publication attempts before an analysis gives way to concurrent writers. */
 const ANALYSIS_PUBLISH_ATTEMPTS = 3;
 
@@ -528,12 +540,7 @@ ${avoid || '(none identified yet)'}
       }
       this.lastAnalyzedAt = Date.now();
       const summary = this.getSummary();
-      feedbackOps.add(1, {
-        operation: 'analyze-complete',
-        reinforceCount: String(summary?.reinforce.length || 0),
-        avoidCount: String(summary?.avoid.length || 0),
-        durationMs: String(Date.now() - analyzeStart),
-      });
+      recordAnalysisComplete(summary, analyzeStart);
       return summary;
     } catch (error) {
       if (generation !== this.analysisGeneration) return null;
