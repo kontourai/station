@@ -7,6 +7,7 @@ import {
 } from '@kontourai/station-contracts/task-review';
 import { type ReactNode, useState } from 'react';
 import { Button } from '../../../components/Button';
+import { Keycap } from '../../../components/Keycap';
 import { useCoarsePointer } from '../../../hooks/useCoarsePointer';
 import { ReviewSendControl } from './ReviewSendControl';
 import { ReviewThreadCard } from './ReviewThreadCard';
@@ -132,13 +133,13 @@ export function ReviewCommentsRail({
       </div>
       <footer className="review-hotkeys">
         <span>
-          <kbd>C</kbd> Comment
+          <Keycap>C</Keycap> Comment
         </span>
         <span>
-          <kbd>⌥C</kbd> Send
+          <Keycap>⌥C</Keycap> Send
         </span>
         <span>
-          <kbd>J/K</kbd> Threads
+          <Keycap>J/K</Keycap> Threads
         </span>
       </footer>
     </aside>

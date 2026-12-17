@@ -14,6 +14,7 @@ import { Button } from '../Button';
 import { recordedDeliveryPort } from '../conversation/DeliveryPort';
 import {
   ArrowDownGlyph,
+  ArrowUpGlyph,
   CloseGlyph,
   EditGlyph,
   MoreGlyph,
@@ -630,7 +631,7 @@ export function QueuedMessages({
                     title="Move up"
                     aria-label="Move message up"
                   >
-                    ▲
+                    <ArrowUpGlyph />
                   </button>
                   <button
                     type="button"
@@ -640,7 +641,7 @@ export function QueuedMessages({
                     title="Move down"
                     aria-label="Move message down"
                   >
-                    ▼
+                    <ArrowDownGlyph />
                   </button>
                 </>
               )}
