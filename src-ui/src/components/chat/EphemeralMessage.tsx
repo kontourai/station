@@ -146,9 +146,8 @@ export function EphemeralMessage({
         textAlign: 'left',
         alignSelf: 'flex-start',
         width: '100%',
-        opacity: isRemoving ? 0 : 1,
-        transform: isRemoving ? 'translateY(-10px)' : 'translateY(0px)',
-        transition: 'opacity 0.3s ease, transform 0.3s ease',
+        // Its leave (`.ephemeral-message.removing`, index.css) runs on the
+        // motion tokens, so reduced motion and the ratchet both see it.
       }}
     >
       <button

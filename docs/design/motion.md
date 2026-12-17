@@ -85,7 +85,10 @@ A person can also choose **Reduced** under Appearance → Display → Motion
 global rule from [tokens.css](../../src-ui/src/tokens.css), and
 `prefersReducedMotion()` returns true for script-driven motion. A component's
 own `@media (prefers-reduced-motion: reduce)` block still follows only the
-device; its durations are collapsed by the global rule either way. See
+device; its durations are collapsed by the global rule either way, but a delay
+it removes must also be removed under `:root[data-motion="reduce"]` (the list
+stagger in `SplitPaneLayout.css` does both). Timing set inline in a component's
+`style` is invisible to the ratchet, so transitions live in stylesheets. See
 [theming](../guides/theming.md#density-and-motion).
 
 ## Migration and ratchet
