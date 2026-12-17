@@ -350,6 +350,104 @@ function readChatStreamFrame(data: string): ChatStreamFrame {
   return value;
 }
 
+/** What the chat stream has said so far about the turn. */
+type ChatStreamState = {
+  text: string;
+  conversationId?: string;
+  finishReason?: string;
+  // Station follows an `error` frame with `[DONE]`; reading on to it lets
+  // the route settle its turn instead of seeing the connection dropped.
+  turnError?: StreamMessageError;
+};
+
+function chatStreamFrameError(frame: ChatStreamFrame): StreamMessageError {
+  return new StreamMessageError(
+    typeof frame.errorText === 'string' && frame.errorText
+      ? frame.errorText
+      : 'The agent turn failed.',
+    {
+      ...(typeof frame.code === 'string' ? { code: frame.code } : {}),
+      ...(typeof frame.statusCode === 'number'
+        ? { statusCode: frame.statusCode }
+        : {}),
+    },
+  );
+}
+
+function applyChatStreamFrame(
+  state: ChatStreamState,
+  frame: ChatStreamFrame,
+  onChunk: StreamMessageOptions['onChunk'],
+): void {
+  if (state.turnError) return;
+  if (frame.type === 'text-delta' && typeof frame.text === 'string') {
+    state.text += frame.text;
+    onChunk?.(frame.text);
+  } else if (
+    (frame.type === 'conversation-started' || frame.type === 'conversation') &&
+    typeof frame.conversationId === 'string'
+  ) {
+    state.conversationId = frame.conversationId;
+  } else if (
+    frame.type === 'finish' &&
+    typeof frame.finishReason === 'string'
+  ) {
+    state.finishReason = frame.finishReason;
+  } else if (frame.type === 'error') {
+    state.turnError = chatStreamFrameError(frame);
+  }
+}
+
+/** Applies each `data:` frame until `[DONE]`; true once `[DONE]` arrived. */
+function applyChatStreamLines(
+  state: ChatStreamState,
+  lines: string[],
+  onChunk: StreamMessageOptions['onChunk'],
+): boolean {
+  for (const line of lines) {
+    // Keepalive and turn-key comments are not `data:` frames.
+    if (!line.startsWith('data: ')) continue;
+    const data = line.slice(6);
+    if (data === '[DONE]') return true;
+    applyChatStreamFrame(state, readChatStreamFrame(data), onChunk);
+  }
+  return false;
+}
+
+/** Reads the chat stream to `[DONE]`, failing the turn it did not finish. */
+async function readChatStream(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  state: ChatStreamState,
+  onChunk: StreamMessageOptions['onChunk'],
+): Promise<void> {
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let finished = false;
+  let ended = false;
+  try {
+    while (!finished) {
+      const { done, value } = await reader.read();
+      if (done) {
+        ended = true;
+        break;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+      finished = applyChatStreamLines(state, lines, onChunk);
+    }
+  } finally {
+    if (!finished && !ended) await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
+  if (state.turnError) throw state.turnError;
+  if (!finished) {
+    throw new StreamMessageError(
+      'The message stream ended before Station finished the turn.',
+    );
+  }
+}
+
 export async function streamMessage(
   agentSlug: string,
   content: string,
@@ -384,88 +482,18 @@ export async function streamMessage(
     if (!reader) {
       throw new StreamMessageError('The message stream has no body.');
     }
+    const state: ChatStreamState = {
+      text: '',
+      conversationId: options.conversationId,
+    };
+    await readChatStream(reader, state, options.onChunk);
 
-    const clientTurnId =
-      response.headers.get('X-Station-Client-Turn-Id') ?? undefined;
-    let conversationId = options.conversationId;
-    let finishReason: string | undefined;
-    let text = '';
-    let finished = false;
-    let ended = false;
-    // Station follows an `error` frame with `[DONE]`; reading on to it lets
-    // the route settle its turn instead of seeing the connection dropped.
-    let turnError: StreamMessageError | undefined;
-    const decoder = new TextDecoder();
-    let buffer = '';
-
-    try {
-      while (!finished) {
-        const { done, value } = await reader.read();
-        if (done) {
-          ended = true;
-          break;
-        }
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() ?? '';
-        for (const line of lines) {
-          // Keepalive and turn-key comments are not `data:` frames.
-          if (!line.startsWith('data: ')) continue;
-          const data = line.slice(6);
-          if (data === '[DONE]') {
-            finished = true;
-            break;
-          }
-          const frame = readChatStreamFrame(data);
-          if (
-            frame.type === 'text-delta' &&
-            typeof frame.text === 'string' &&
-            !turnError
-          ) {
-            text += frame.text;
-            options.onChunk?.(frame.text);
-          } else if (
-            (frame.type === 'conversation-started' ||
-              frame.type === 'conversation') &&
-            typeof frame.conversationId === 'string'
-          ) {
-            conversationId = frame.conversationId;
-          } else if (
-            frame.type === 'finish' &&
-            typeof frame.finishReason === 'string'
-          ) {
-            finishReason = frame.finishReason;
-          } else if (frame.type === 'error' && !turnError) {
-            turnError = new StreamMessageError(
-              typeof frame.errorText === 'string' && frame.errorText
-                ? frame.errorText
-                : 'The agent turn failed.',
-              {
-                ...(typeof frame.code === 'string' ? { code: frame.code } : {}),
-                ...(typeof frame.statusCode === 'number'
-                  ? { statusCode: frame.statusCode }
-                  : {}),
-              },
-            );
-          }
-        }
-      }
-    } finally {
-      if (!finished && !ended) await reader.cancel().catch(() => undefined);
-      reader.releaseLock();
-    }
-    if (turnError) throw turnError;
-    if (!finished) {
-      throw new StreamMessageError(
-        'The message stream ended before Station finished the turn.',
-      );
-    }
-
+    const clientTurnId = response.headers.get('X-Station-Client-Turn-Id');
     const result: StreamMessageResult = {
-      text,
-      ...(conversationId ? { conversationId } : {}),
+      text: state.text,
+      ...(state.conversationId ? { conversationId: state.conversationId } : {}),
       ...(clientTurnId ? { clientTurnId } : {}),
-      ...(finishReason ? { finishReason } : {}),
+      ...(state.finishReason ? { finishReason: state.finishReason } : {}),
     };
     telemetry.track('sdk.streamMessage', {
       duration_ms: Math.round(performance.now() - start),

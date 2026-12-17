@@ -342,6 +342,20 @@ describe('streamMessage posts to Station’s /api/agents/:slug/chat', () => {
     expect(onComplete).not.toHaveBeenCalled();
   });
 
+  test('an error frame is the failure reported even when [DONE] never follows', async () => {
+    stubFetch(
+      sseResponse([
+        frame({ type: 'error', errorText: 'Turn failed.', code: 'X_CODE' }),
+      ]),
+    );
+
+    await expect(streamMessage('assistant', 'Hello')).rejects.toMatchObject({
+      name: 'StreamMessageError',
+      message: 'Turn failed.',
+      code: 'X_CODE',
+    });
+  });
+
   test('a malformed frame fails the call', async () => {
     stubFetch(sseResponse(['data: {not json\n\n', 'data: [DONE]\n\n']));
 
