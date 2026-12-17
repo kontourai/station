@@ -203,9 +203,10 @@ An approved chat-targeted proposal runs in its named chat. A Project proposal ru
 
 A GitHub source or rule proposal is a card that says, in Station's words,
 what it watches, what it opens, which agent it wakes, and with what limits.
-For new issue and pull request rules, **Watches** can still say workflow
-runs. The conditions alone may not identify the trigger. If you cannot
-tell what will start the Task, choose **Decline**.
+For a new issue or pull request rule, **Watches** names new issues or new
+pull requests, and a rule that people outside the repository can start says
+so on the card. If you cannot tell what will start the Task, choose
+**Decline**.
 
 What the agent wrote (its name for it, its conditions, its reason, and the
 complete instructions a rule gives) is shown apart, under **Written by the
