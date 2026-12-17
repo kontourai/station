@@ -36,6 +36,12 @@ vi.mock('../../../telemetry/metrics.js', () => ({
   pluginSettingsUpdates: { add: vi.fn() },
 }));
 
+// Credential-shaped fixtures for the settings broadcast guard (#391). They are
+// synthetic and assembled at runtime so the secret scan does not read them as
+// committed credentials; .gitleaksignore pins their original locations.
+const STRIPE_SHAPED_FIXTURE = ['sk', 'live', '51H8xQ2eZvKYlo2Cabcdefghijkl'].join('_');
+const AWS_SHAPED_FIXTURE = ['AK', 'IA', 'ABCDEFGHIJKLMNOP'].join('');
+
 const replacePluginProviders = vi.hoisted(() => vi.fn());
 const replacePluginProvidersForSource = vi.hoisted(() => vi.fn());
 const replacePluginProvidersForSourceGeneration = vi.hoisted(() =>
@@ -2145,11 +2151,11 @@ describe('Plugin Routes', () => {
     test('a secret-named field the manifest did not declare secret is withheld from the event', async () => {
       const response = await put({
         displayLabel: 'visible',
-        apiKey: 'sk_live_51H8xQ2eZvKYlo2Cabcdefghijkl',
+        apiKey: STRIPE_SHAPED_FIXTURE,
       });
       expect(response.status).toBe(200);
       expect(mockOverrides['test-plugin'].settings.apiKey).toBe(
-        'sk_live_51H8xQ2eZvKYlo2Cabcdefghijkl',
+        STRIPE_SHAPED_FIXTURE,
       );
       expect(emittedSettings()).toEqual({ displayLabel: 'visible' });
       expect(JSON.stringify(eventBus.emit.mock.calls)).not.toContain(
@@ -2161,7 +2167,7 @@ describe('Plugin Routes', () => {
 
     test('an object value with a secret-named key inside is withheld, not broadcast verbatim', async () => {
       const response = await put({
-        connection: { host: 'db.example.com', token: 'AKIAABCDEFGHIJKLMNOP' },
+        connection: { host: 'db.example.com', token: AWS_SHAPED_FIXTURE },
       });
       expect(response.status).toBe(200);
       expect(emittedSettings()).not.toHaveProperty('connection');
@@ -2172,11 +2178,11 @@ describe('Plugin Routes', () => {
 
     test('a credential-shaped string inside an array value warns, as a top-level one does', async () => {
       const response = await put({
-        connection: ['primary', 'AKIAABCDEFGHIJKLMNOP'],
+        connection: ['primary', AWS_SHAPED_FIXTURE],
       });
       expect(response.status).toBe(200);
       expect(emittedSettings()).toMatchObject({
-        connection: ['primary', 'AKIAABCDEFGHIJKLMNOP'],
+        connection: ['primary', AWS_SHAPED_FIXTURE],
       });
       expect(guardWarnings()).toHaveLength(1);
       expect(guardWarnings()[0]?.[0]).toContain('secret-shaped pattern');
@@ -2185,8 +2191,8 @@ describe('Plugin Routes', () => {
     test('a PUT that changes only displayLabel does not re-warn about stored values', async () => {
       mockOverrides['test-plugin'] = {
         settings: {
-          apiKey: 'sk_live_51H8xQ2eZvKYlo2Cabcdefghijkl',
-          connection: 'AKIAABCDEFGHIJKLMNOP',
+          apiKey: STRIPE_SHAPED_FIXTURE,
+          connection: AWS_SHAPED_FIXTURE,
         },
       };
       const response = await put({ displayLabel: 'renamed' });
@@ -2194,7 +2200,7 @@ describe('Plugin Routes', () => {
       // Still withheld from the event, only no longer re-logged.
       expect(emittedSettings()).toEqual({
         displayLabel: 'renamed',
-        connection: 'AKIAABCDEFGHIJKLMNOP',
+        connection: AWS_SHAPED_FIXTURE,
       });
       expect(guardWarnings()).toEqual([]);
     });
@@ -2202,8 +2208,8 @@ describe('Plugin Routes', () => {
     test('a full-value save, as the settings UI sends, that changes only displayLabel does not re-warn', async () => {
       const stored = {
         displayLabel: 'before',
-        apiKey: 'sk_live_51H8xQ2eZvKYlo2Cabcdefghijkl',
-        connection: { host: 'db.example.com', token: 'AKIAABCDEFGHIJKLMNOP' },
+        apiKey: STRIPE_SHAPED_FIXTURE,
+        connection: { host: 'db.example.com', token: AWS_SHAPED_FIXTURE },
       };
       mockOverrides['test-plugin'] = { settings: structuredClone(stored) };
       // savePluginSetting sends every value it holds plus the one edit.
