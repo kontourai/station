@@ -1482,16 +1482,6 @@ button:hover:where(:not(:disabled)) {
   padding-inline: 0;
 }
 
-@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .home-route-skeleton {
-    padding: var(--k-space-2) var(--k-space-4) var(--k-space-6);
-  }
-
-  .home-route-skeleton__start {
-    grid-template-rows: 98px 178px 44px;
-  }
-}
-
 /* Legacy class names for backward compatibility */
 .workspace-panel {
   flex: 1;
@@ -5731,6 +5721,16 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  /* Home's restore placeholder follows `.home-view`'s phone gutters and the
+     compact composer's phone row heights (see `.home-route-skeleton`). */
+  .home-route-skeleton {
+    padding: var(--k-space-2) var(--k-space-4) var(--k-space-6);
+  }
+
+  .home-route-skeleton__start {
+    grid-template-rows: 98px 178px 44px;
+  }
+
   /* Where a header stacks, an action's outcome chip takes its own line under
      the buttons, start-aligned with the title. */
   .action-row:has(> .action-row__status) {
