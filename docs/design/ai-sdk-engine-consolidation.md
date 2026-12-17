@@ -21,8 +21,8 @@ proposes that Station:
 1. Own the HTTP application and the storage interface that VoltAgent provides
    today. This is worthwhile whatever engine Station keeps.
 2. Add a third engine that drives the agent loop with the AI SDK directly,
-   behind a Feature Preview, and prove it against the runtime conformance
-   suite.
+   behind a Feature Preview, and prove it against the behavioral and durable
+   conformance suites and the Conduit host conformance matrix.
 3. Retire VoltAgent, and then Strands, once the AI SDK engine matches them,
    leaving one engine.
 4. Take the Hono 5 upgrade after step 1, as a separate change.
@@ -31,8 +31,15 @@ The alternatives are in [§5](#5-options).
 
 ## 2. How Station uses VoltAgent today
 
-62 files import `@voltagent/*`: 30 production files (including one
-benchmark script) and 32 tests or fixtures. Usage falls into five areas.
+69 files import `@voltagent/*` (62 static `from` imports plus 7 test files
+using dynamic `import()`): 30 production files (including one benchmark script)
+and 39 tests or fixtures, plus `scripts/__tests__/dependency-availability.test.ts`
+via `require.resolve`. The root `package.json` declares four `@voltagent/*`
+packages (`@voltagent/core`, `@voltagent/server-hono`, `@voltagent/logger`,
+which no production source imports, and devDependency `@voltagent/cli`), and `pnpm-workspace.yaml` maintains three
+VoltAgent patches (`patches/voltagent-core-2.10.0.patch`,
+`patches/voltagent-core-2.11.0.patch`, `patches/voltagent-server-hono-2.0.14.patch`)
+and fifteen VoltAgent-scoped dependency overrides. Usage falls into five areas.
 
 ### 2.1 Agent loop (low coupling)
 
@@ -62,48 +69,74 @@ bind through the supervisor's listener link. It still calls
 `createVoltAgentApp` ([voltagent-hono-runtime.ts:66](../../src-server/runtime/frameworks/voltagent-hono-runtime.ts))
 to build the Hono app that every Station route mounts onto through
 `configureFullApp` in
-[runtime-initialize.ts](../../src-server/runtime/bootstrap/runtime-initialize.ts).
+[runtime-initialize.ts](../../src-server/runtime/bootstrap/runtime-initialize.ts),
+and `new VoltAgent({ ..., server: trackedServerFactory })` owns starting and
+stopping that server.
 Route files derive their app type from VoltAgent's config type, as in
 `Parameters<NonNullable<HonoServerConfig['configureApp']>>[0]`. That pattern
 appears in [runtime-http.ts](../../src-server/runtime/bootstrap/runtime-http.ts),
 [runtime-routes.ts](../../src-server/runtime/routes/runtime-routes.ts),
-[openapi/runtime.ts](../../src-server/openapi/runtime.ts) and
-[pairing-endpoint-check-route.ts](../../src-server/runtime/routes/pairing-endpoint-check-route.ts).
+[openapi/runtime.ts](../../src-server/openapi/runtime.ts),
+[pairing-endpoint-check-route.ts](../../src-server/runtime/routes/pairing-endpoint-check-route.ts),
+[station-runtime.ts](../../src-server/runtime/bootstrap/station-runtime.ts) and
+[station-reachability-routes.ts](../../src-server/runtime/routes/station-reachability-routes.ts)
+(with `configureFullApp` in `runtime-initialize.ts`).
 
 `@voltagent/server-hono` 2.0.14 lists `hono ^4.7.7` as a direct dependency,
 so this coupling is what blocks Hono 5 ([§8](#8-hono-5)).
 
 ### 2.3 Framework routes (mounted, mostly unused)
 
-`configureFullApp` mounts ten VoltAgent route groups after Station's own:
-`agents`, `workflows`, `tools`, `logs`, `updates`, `observability`, `memory`,
-`triggers`, `mcp` and `a2a`, plus `/doc` and `/ui`. Each must be classified
+`configureFullApp` mounts VoltAgent's `middlewares.landingPage()` (`GET /`) and
+ten VoltAgent route groups after Station's own: `agents`, `workflows`, `tools`,
+`logs`, `updates`, `observability` (including `/setup-observability`), `memory`,
+`triggers`, `mcp` (`/mcp/servers/*`, separate from Station's own `/mcp`) and
+`a2a`. (`/doc` and `/ui` are Station's own OpenAPI routes in
+[openapi/runtime.ts](../../src-server/openapi/runtime.ts), mounted by
+`registerApiDocs` rather than VoltAgent.) Each mounted path must be classified
 in [pairing-route-scopes.ts](../../src-server/security/pairing-route-scopes.ts)
 before startup succeeds.
 
-A search for literal route paths in `src-ui`, `src-desktop`, `packages/cli`
-and `packages/sdk` found only two consumers:
+A search across `src-ui`, `src-desktop`, `src-server`, `packages/*` and `docs`
+found four touchpoints for VoltAgent's framework routes:
 
-- The plugin SDK's `sendMessage` and streaming calls post to VoltAgent's
+- The plugin SDK's `sendMessage` and `streamMessage` post to VoltAgent's
   `/agents/:id/text` and `/agents/:id/stream`
-  ([api-agent-runtime.ts:223](../../packages/sdk/src/api-agent-runtime.ts)).
-  This is a public contract.
-- The CLI's UI dev proxy forwards `/tools` and `/observability`
-  ([ui-proxy-prefixes.ts](../../packages/cli/src/commands/ui-proxy-prefixes.ts)).
+  ([api-agent-runtime.ts:223](../../packages/sdk/src/api-agent-runtime.ts),
+  [SDK reference](../reference/sdk.md)). This is a public contract.
+- `POST /agents/:slug/chat` (VoltAgent's `/agents/:id/chat`) is documented as a
+  framework compatibility route in the [API reference](../reference/api.md),
+  wrapped with 5xx redaction middleware in
+  [runtime-http.ts](../../src-server/runtime/bootstrap/runtime-http.ts) and
+  exercised in `runtime-auth-boundary.test.ts`.
+- `GET /` (`middlewares.landingPage()`) is classified as the navigation-reached
+  landing page in [API reference](../reference/api.md) and the
+  [remote-access threat model](../security/remote-access-threat-model.md).
+- The CLI's UI dev proxy forwards `/tools` and `/observability` for live-mount
+  parity ([ui-proxy-prefixes.ts](../../packages/cli/src/commands/ui-proxy-prefixes.ts),
+  which notes that no `src-ui` caller hits either path yet).
 
-Nothing found calls `logs`, `memory`, `triggers`, `a2a` or `updates`.
-**Limit:** the search matched literal paths only. A URL assembled at runtime,
-or an external client, would not appear. Slice 1 must confirm this with
-request logging or route-hit telemetry before removing any group.
+Nothing found calls `workflows`, `logs`, `memory`, `triggers`, `a2a`, `mcp`
+(`/mcp/servers/*`) or `updates`.
+**Limit:** static search misses URLs assembled at runtime or external clients.
+Slice 1 must confirm this with request logging or route-hit telemetry before
+removing any group.
 
-### 2.4 Storage interface (medium coupling)
+### 2.4 Storage interface and runtime types (medium coupling)
 
 [FileMemoryAdapter](../../src-server/adapters/file/memory-adapter.ts) and its
 siblings (2,232 lines across the `memory-adapter*.ts` files) implement
-VoltAgent's `StorageAdapter`, using its `Conversation`, `WorkflowStateEntry`,
-`WorkingMemoryScope` and `GetMessagesOptions` types. The storage code is
-Station's; only the interface shape is VoltAgent's. VoltAgent's `Memory`
-class persists messages while a stream is in flight.
+VoltAgent's `StorageAdapter`, using its `Conversation`,
+`ConversationQueryOptions`, `WorkflowStateEntry`, `WorkingMemoryScope` and
+`GetMessagesOptions` types. The storage code is Station's; only the interface
+shape is VoltAgent's. VoltAgent's `Memory` class persists messages while a
+stream is in flight (patched in `patches/voltagent-core-2.11.0.patch` so input
+persistence finishes before a fast response can overtake it). Separately,
+`@voltagent/core`'s `Agent`, `Tool` and `Memory` types are imported across
+several non-adapter runtime files (`runtime/types.ts`, `mcp-manager.ts`,
+`runtime-agent-builder.ts`, `runtime-agent-lifecycle.ts`,
+`runtime-agent-registry.ts`, `runtime-voice-agent.ts`, `runtime-routes.ts`,
+`station-runtime.ts` and `inbox-model-step.ts`).
 
 ### 2.5 Observability (net cost)
 
@@ -123,8 +156,9 @@ registry, pre-tool policy and durable journal cover that ground.
 
 ## 3. AI SDK and Strands in the same codebase
 
-- 24 production files in `src-server` import `ai` directly, outside both
-  engines. For example,
+- 24 production files in `src-server` import `ai` directly — 21 of them outside
+  the VoltAgent and Strands framework adapters (`voltagent-adapter.ts`,
+  `strands-adapter.ts`, `strands-message-sync.ts`). For example,
   [ai-sdk-llm-provider.ts](../../src-server/providers/llm/ai-sdk-llm-provider.ts)
   calls `streamText`.
 - Both engines build their models from AI SDK providers in
@@ -132,11 +166,17 @@ registry, pre-tool policy and durable journal cover that ground.
   Strands uses its native `BedrockModel` only when there is no provider
   connection or the connection is Bedrock. Every other Strands model is an
   AI SDK `LanguageModelV3` wrapped in Strands' `VercelModel`.
-- The [agent runtime](../../packages/agent-runtime/README.md) binds durability
-  at the AI SDK model interface (`bindDurableAiSdkModel`), and its README
-  lists native Strands Bedrock among the cases that refuse durable opt-in. It
-  pins VoltAgent 2.10.0 and Strands 1.19.0 as exact peers and registers each
-  framework's stream entry points.
+- The [agent runtime](../../packages/agent-runtime/README.md) has two
+  durability layers. Its legacy model-only bindings (`/ai-sdk`
+  `bindDurableAiSdkModel`, `/voltagent`, `/strands`) bind at the AI SDK
+  `LanguageModelV3` interface, pin `ai` 6.0.300, `@ai-sdk/provider` 3.0.18,
+  `@ai-sdk/provider-utils` 4.0.57, VoltAgent 2.10.0 and Strands 1.19.0 as
+  exact optional peers, and refuse native Strands Bedrock. Separately,
+  Station's agent-turn journal (`durableLanguageModel` in
+  `@kontourai/agent-runtime`, plus
+  [strands-durable-model.ts](../../src-server/runtime/frameworks/strands-durable-model.ts))
+  wraps both AI SDK models and Strands `BedrockModel`/`VercelModel` at
+  `Model.stream`, and registers each framework's stream entry points.
 
 So the AI SDK stays in Station whichever engine is chosen. Strands and
 VoltAgent are each an extra layer on top of it.
@@ -152,7 +192,7 @@ Registry facts on 2026-12-17:
 | `ai` | 7.1.10 (7.0.0 published 2026-06-25) | `ai@7` uses `@ai-sdk/provider` 4.x |
 | `@voltagent/core` | 2.11.1 (2026-11-04) | peers `ai ^6.0.0`, `@ai-sdk/provider-utils 4.x` |
 | `@voltagent/core` `next` | 3.0.0-next.1 (2026-07-10) | peers `ai ^7.0.0`; no publish in five months |
-| `@voltagent/server-hono` | 2.0.14 (last publish 2026-07-09) | depends on `hono ^4.7.7` |
+| `@voltagent/server-hono` | 2.0.14 (2026-05-31; last publish `3.0.0-next.0` on 2026-07-09) | depends on `hono ^4.7.7` |
 | `@strands-agents/sdk` | 1.29.0 (2026-12-15) | optional peer `@ai-sdk/provider ^3.0.0` for `VercelModel` |
 
 VoltAgent's recent releases are 2.9.0 (2026-07-08), 2.10.0 (2026-08-27),
@@ -197,49 +237,56 @@ could establish.
 | | Strands (TypeScript) | AI SDK |
 | --- | --- | --- |
 | Layer | Agent framework: owns the loop, with hooks, conversation and session managers, multi-agent graph and swarm, A2A, a Cedar policy engine and OpenTelemetry | Model access, streaming and tool calling, with a basic tool loop |
-| Loop primitives | Agent loop and hook events | `streamText` and `generateText` with `stopWhen` and `stepCountIs`, `prepareStep`, `onStepFinish`, `experimental_repairToolCall`, tool `needsApproval`, and `ToolLoopAgent` (all present in `ai@6.0.349` type definitions) |
+| Loop primitives | Agent loop and hook events | `streamText` and `generateText` with `stopWhen` and `stepCountIs`, `prepareStep`, `onStepFinish`, `experimental_repairToolCall`, tool `needsApproval`, and `ToolLoopAgent` (all present in Station's installed `ai@6.0.346` type definitions) |
 | Providers | Native Anthropic, Bedrock, Google and OpenAI, plus the AI SDK bridge | Broad first-party providers and OpenAI-compatible endpoints |
 | UI streaming | No standard protocol | UI message stream protocol |
 | API stability | 1.x stable since 1.0.0 (2026-04-30) | Majors more often (6.0.0 on 2025-12-22, 7.0.0 on 2026-06-25) |
 
-Strands' own TypeScript and Python parity work is ongoing: its
-[tracking issue](https://github.com/strands-agents/harness-sdk/issues/2498)
-showed 24 of 57 items done on 2026-12-17, and it now names TypeScript as the
-reference SDK. TypeScript checkpointing is tracked separately in
-[#3040](https://github.com/strands-agents/harness-sdk/issues/3040). For
-Station, parity with VoltAgent matters more than parity with Python; the
-historical [Strands migration](strands-migration.md) record covers that.
+Strands' own cross-SDK parity work (Python, TypeScript and Rust) is ongoing:
+its [P1 parity issue](https://github.com/strands-agents/harness-sdk/issues/2498)
+showed 24 of 57 active sub-issues done on 2026-12-17 (earlier closed items were
+archived under `#7112`), and it now names TypeScript as the reference SDK.
+TypeScript checkpointing parity
+([#3040](https://github.com/strands-agents/harness-sdk/issues/3040)) closed on
+2026-07-10. For Station, parity with VoltAgent matters more than parity with
+Python; the historical [Strands migration](strands-migration.md) record covers
+that.
 
 ## 6. What moving to the AI SDK costs
 
 | Obligation | Detail |
 | --- | --- |
-| Plugin SDK contract | `sendMessage` and streaming rely on `/agents/:id/text` and `/agents/:id/stream`. Reimplement those routes as Station routes, or move the SDK to Station's `/agents/:slug/invoke` and `/api/agents/:slug/chat` routes with a deprecation path. Needs a [documentation audit](../../.agents/skills/documentation-audit/SKILL.md). |
+| Framework HTTP contracts | Plugin SDK `sendMessage` and `streamMessage` rely on `/agents/:id/text` and `/agents/:id/stream`, `docs/reference/api.md` documents `POST /agents/:slug/chat` as a compatibility route, and `GET /` serves the landing page. Reimplement what must stay as Station routes, or deprecate with a migration path to `/agents/:slug/invoke` and `/api/agents/:slug/chat`. Needs a [documentation audit](../../.agents/skills/documentation-audit/SKILL.md). |
 | Persisting messages mid-stream | VoltAgent's `Memory` does this today. The AI SDK engine must write messages as steps finish, or rely on the agent-runtime journal, which would need an AI SDK engine registration beside its VoltAgent and Strands ones. |
 | Trace store | Replace VoltAgent's local trace store with the AI SDK's `experimental_telemetry` OpenTelemetry spans and a Station-owned store, or retire the observability routes that read it. |
 | Loop behavior | Reproduce step limits, tool denial and approval, prepare-messages composition, usage and cost accounting, and structured output with tools. |
+| Runtime and workspace cleanup | Replace `@voltagent/core`'s `Agent`, `Tool` and `Memory` types in non-adapter runtime modules, update `packages/agent-runtime`'s exact peers, and remove `@voltagent/logger`, `@voltagent/cli`, the three pnpm patches and `pnpm-workspace.yaml` overrides. |
 | Settings migration | Homes with `runtime: "voltagent"` or `runtime: "strands"` saved need a migration. Give `maxSteps`, `defaultMaxTurns`, `topP` handling and tool-filter matching a single definition. |
-| Tests | 32 test and fixture files import VoltAgent; Strands tests cover its adapter separately. |
+| Tests | 39 test and fixture files import `@voltagent/*` (plus `scripts/__tests__/dependency-availability.test.ts` via `require.resolve`); Strands tests cover its adapter separately. |
 | Conduit | The Conduit adapter projects only `'strands' | 'voltagent'`; it needs an AI SDK host or a Station-owned one. |
 | Upgrade ownership | Station absorbs AI SDK majors directly instead of waiting for a framework. |
 
-What Station gives up from Strands: native Bedrock calls (already excluded
-from durability), and Strands features Station does not use today
-(multi-agent graph and swarm, A2A, Cedar policy).
+What Station gives up from Strands: native `BedrockModel` calls (Station's
+agent-turn journal wraps them via `durableStrandsModel`, though
+`@kontourai/agent-runtime`'s model-only binding excludes them; Station already
+reaches Bedrock through `@ai-sdk/amazon-bedrock`), and Strands features Station
+does not use today (multi-agent graph and swarm, A2A, Cedar policy).
 
 ## 7. Proposed slices
 
 Each slice lands separately, and each can stop the plan.
 
 1. **Own the HTTP shell.** Build Station's Hono app without
-   `createVoltAgentApp` and replace the
-   `HonoServerConfig['configureApp']` type derivation with a Station-owned
-   app type. First confirm, with route-hit logging, which VoltAgent route
-   groups receive traffic. Reimplement `/agents/:id/text` and `/stream` or
-   start the plugin SDK deprecation, and drop unused groups and their
-   pairing-scope rows. *Exit:* no `@voltagent/server-hono` import in
-   production code; the route coverage assertion passes with the reduced
-   table.
+   `createVoltAgentApp`, decouple HTTP server startup/shutdown from
+   `new VoltAgent(...)`, and replace the `HonoServerConfig['configureApp']`
+   type derivation with a Station-owned app type. First confirm, with route-hit
+   logging, which VoltAgent route groups receive traffic. Reimplement or
+   deprecate `/agents/:id/text`, `/agents/:id/stream`, `POST /agents/:slug/chat`
+   and `GET /`, decide the fate of `/observability/*` (removing
+   `@voltagent/server-hono` removes VoltAgent's observability routes here), and
+   drop unused groups and their pairing-scope rows. *Exit:* no
+   `@voltagent/server-hono` import in production code; the route coverage
+   assertion passes with the reduced table.
 2. **Own the storage interface.** Move the `StorageAdapter`,
    `Conversation`, `WorkflowStateEntry` and related types into Station's
    contracts, with VoltAgent adapting to them for as long as it remains.
@@ -247,32 +294,44 @@ Each slice lands separately, and each can stop the plan.
 3. **Hono 5.** See [§8](#8-hono-5).
 4. **AI SDK engine behind a Feature Preview.** Implement `IAgentFramework`
    on `streamText`/`ToolLoopAgent`, register it with the agent runtime's
-   durable journal, add it to the `runtime` setting, and run the
-   [runtime conformance](../conformance/station-runtime-conformance.md)
-   suite against all three engines. *Exit:* conformance parity with the
-   VoltAgent engine.
-5. **AI SDK 7.** Upgrade once VoltAgent no longer pins AI SDK 6, or with the
-   AI SDK engine as the only engine on the upgraded path.
-6. **Retire VoltAgent, then decide on Strands.** Make the AI SDK engine the
-   default, migrate saved `runtime` values, and remove `@voltagent/*`. Keep
-   Strands only if a Bedrock-native need justifies a second engine.
+   durable journal, add it to the `runtime` setting, and run both the
+   behavioral/durable conformance tests (`durable-agent-conformance.test.ts`
+   and engine integration suites) and the Conduit
+   [host conformance matrix](../conformance/station-runtime-conformance.md)
+   against all three engines. *Exit:* conformance parity with the VoltAgent
+   engine.
+5. **Retire VoltAgent, then decide on Strands.** Make the AI SDK engine the
+   default, migrate saved `runtime` values, and remove `@voltagent/*`
+   (including `@voltagent/logger`, `@voltagent/cli`, patches and overrides).
+   Keep Strands only if a Bedrock-native need justifies a second engine.
+6. **AI SDK 7.** Upgrade after slice 5: `pnpm-workspace.yaml` enforces
+   `strictPeerDependencies: true`, so `@voltagent/core` (peers `ai ^6`),
+   Strands `VercelModel` (peers `@ai-sdk/provider ^3`) and
+   `packages/agent-runtime`'s exact peer pins (`ai 6.0.300`,
+   `@ai-sdk/provider 3.0.18`) must be removed or updated before taking `ai@7`
+   and `@ai-sdk/provider` 4.x.
 
 ## 8. Hono 5
 
 `hono` 5.0.0 was published on 2026-12-08 (5.0.3 is current). Station is
 well placed for it: Node 24 (`.nvmrc`), `"type": "module"`, no signed
-cookies, none of the removed APIs (`app.mount`, `routePath`,
-`matchedRoutes`), and `@hono/node-server` already accepts `hono ^4 || ^5`.
+cookies, none of the removed APIs (`app.mount`, `app.fire`, `routePath`,
+`matchedRoutes`, `hono/<runtime>` adapters), and `@hono/node-server` (2.1.11
+installed, 2.1.13 latest) already accepts `hono ^4 || ^5.0.0-0`.
 The breaking changes that need care, from the
 [migration guide](https://hono.dev/docs/guides/migrating-to-v5):
 
 - **Wildcard matching changed.** The route coverage assertion and the
   pairing-scope table classify `app.routes`, so test every wildcard route.
-- **Non-Error throws reach `onError`.** `runtime-http.ts` already normalizes
-  these (around line 372).
+- **Non-Error throws reach `onError`.** Hono 5 wraps non-Error throws in an
+  `Error` (with the thrown value on `err.cause`). Today `runtime-http.ts`
+  catches non-Error throws in an outer `app.use('*')` middleware (lines
+  371–380) specifically before Hono can coerce them (`runtime-http.test.ts`).
+  Verify that containment invariant still holds under Hono 5.
 - **`c.json()` throws for values that are not JSON**, such as `undefined`.
-- **`c.req.json()` returns `unknown`** and keyless `query()` may include
-  `undefined`, which means type fixes.
+- **`c.req.json()` returns `unknown`** (called in 58 `src-server` files) and
+  keyless `c.req.query()` / `c.req.queries()` include `undefined` (11 files),
+  which means type fixes.
 
 The gains are modest (a smaller core and consistent routing), so Hono 5
 follows slice 1 and is not a reason for the move on its own.
@@ -280,18 +339,19 @@ follows slice 1 and is not a reason for the move on its own.
 ## 9. Open questions
 
 - Do any external clients or plugins call VoltAgent's route groups beyond
-  the plugin SDK? Slice 1's route-hit logging answers this.
+  the plugin SDK and `POST /agents/:slug/chat`? Slice 1's route-hit logging
+  answers this.
 - Should the AI SDK engine adopt `ToolLoopAgent`, or call `streamText`
   directly for finer control over the loop?
 - Is there a Bedrock-native capability (for example, inference-profile or
   guardrail features) that justifies keeping Strands as a second engine?
-- How should the observability routes behave once VoltAgent's trace store is
-  gone?
+- Should `/observability/*` be retired in slice 1 when `@voltagent/server-hono`
+  is removed, or reimplemented on a Station-owned trace store?
 
 ## 10. Sources
 
 - [Hono v5 migration guide](https://hono.dev/docs/guides/migrating-to-v5)
-- [Strands Python and TypeScript parity tracking issue](https://github.com/strands-agents/harness-sdk/issues/2498)
+- [Strands Python, TypeScript and Rust parity tracking issue](https://github.com/strands-agents/harness-sdk/issues/2498)
 - [Strands TypeScript checkpointing parity](https://github.com/strands-agents/harness-sdk/issues/3040)
 - npm registry metadata for `ai`, `@voltagent/core`, `@voltagent/server-hono`,
   `@strands-agents/sdk`, `hono` and `@hono/node-server`, read on 2026-12-17
