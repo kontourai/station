@@ -356,6 +356,7 @@ export class CodexAdapterTransport {
             `Codex app-server exited before responding (${signal ? `signal: ${signal}` : `code: ${code ?? 'unknown'}`})`,
           ),
       );
+      this.settlePendingApprovals(record, nowIso);
       // archive#3451 fix round D2: only skip synthesis when the interrupt
       // that was in flight targeted the CURRENT active turn — an abandoned
       // interrupt for an earlier turn must not disarm this turn's synthesis.
@@ -383,6 +384,7 @@ export class CodexAdapterTransport {
         record,
         () => new Error(`Codex app-server failed to start: ${error.message}`),
       );
+      this.settlePendingApprovals(record, nowIso);
       this.settleUnresolvedToolCalls(record, nowIso, undefined);
       this.publishOrphanedTurnFailure(
         record,
@@ -435,6 +437,7 @@ export class CodexAdapterTransport {
         () =>
           new Error(`Codex app-server stdin write failed: ${error.message}`),
       );
+      this.settlePendingApprovals(record, nowIso);
       this.settleUnresolvedToolCalls(record, nowIso, undefined);
       this.publishOrphanedTurnFailure(
         record,
@@ -879,6 +882,34 @@ export class CodexAdapterTransport {
     return this.sessions.get(threadId);
   }
 
+  /**
+   * Every `request.opened` gets a matching `request.resolved` even when the
+   * session ends mid-approval (mirrors claude-adapter/acp-adapter,
+   * archive#164/#148). Runs at the deliberate stop and, #776, at all three
+   * unexpected-teardown doors (process exit, process error, stdin error):
+   * the app-server's stdio is gone, so no answer can ever be delivered and a
+   * still-open approval would otherwise stay pending forever. Station made
+   * no decision, so the status is `cancelled` with no acknowledgement.
+   */
+  private settlePendingApprovals(
+    record: CodexSessionRecord,
+    nowIso: string,
+  ): void {
+    for (const [requestId, pending] of record.pendingApprovals) {
+      this.publish({
+        eventId: crypto.randomUUID(),
+        provider: 'codex',
+        threadId: record.externalThreadId,
+        createdAt: nowIso,
+        requestId,
+        method: 'request.resolved',
+        status: mapApprovalResolutionStatus('cancel'),
+        ...(pending.blocking === false ? { blocking: false } : {}),
+      });
+    }
+    record.pendingApprovals.clear();
+  }
+
   async stopSession(threadId: string, nowIso: () => string): Promise<void> {
     const record = this.sessions.get(threadId);
     if (!record) {
@@ -890,24 +921,10 @@ export class CodexAdapterTransport {
     this.settleAcknowledgementWatches(record);
 
     // Settle outstanding inbound approval requests before teardown so the
-    // request event contract holds: every request.opened gets a matching
-    // request.resolved even when the session stops mid-approval (mirrors
-    // claude-adapter/acp-adapter, archive#164/#148). We do not attempt to write an
-    // RPC response back to the Codex process here since it is being killed
+    // request event contract holds. We do not attempt to write an RPC
+    // response back to the Codex process here since it is being killed
     // immediately after.
-    for (const [requestId, pending] of record.pendingApprovals) {
-      this.publish({
-        eventId: crypto.randomUUID(),
-        provider: 'codex',
-        threadId,
-        createdAt: nowIso(),
-        requestId,
-        method: 'request.resolved',
-        status: mapApprovalResolutionStatus('cancel'),
-        ...(pending.blocking === false ? { blocking: false } : {}),
-      });
-    }
-    record.pendingApprovals.clear();
+    this.settlePendingApprovals(record, nowIso());
 
     // Reject outstanding outgoing JSON-RPC calls so awaiters (sendTurn,
     // interruptTurn, thread/start, etc.) never hang on a stopped session.

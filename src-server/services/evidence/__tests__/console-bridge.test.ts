@@ -146,6 +146,51 @@ function gatedSessionEvents(): PersistedRuntimeEvent[] {
 }
 
 describe('deriveConsoleEventRecords', () => {
+  test.each([
+    {
+      name: 'clean exit',
+      exitCode: 0,
+      reason: 'completed',
+      status: 'completed',
+    },
+    { name: 'stopped', reason: 'stopped', status: 'completed' },
+    {
+      name: 'nonzero exit',
+      exitCode: 3,
+      reason: 'process-exit',
+      status: 'blocked',
+    },
+    // #776: these abnormal ends carry no exit code.
+    {
+      name: 'process-error teardown',
+      reason: 'process-error',
+      status: 'blocked',
+    },
+    {
+      name: 'signal-terminated exit',
+      reason: 'process-exit',
+      status: 'blocked',
+    },
+    { name: 'memory exhausted', reason: 'memory-exhausted', status: 'blocked' },
+  ])(
+    'session.exited ($name) records status $status',
+    ({ exitCode, reason, status }) => {
+      const [record] = deriveConsoleEventRecords([
+        persisted(1, {
+          provider: 'codex',
+          threadId: THREAD,
+          eventId: 'evt-exit',
+          createdAt: '2026-06-12T10:30:02.000Z',
+          method: 'session.exited',
+          sessionId: THREAD,
+          ...(exitCode === undefined ? {} : { exitCode }),
+          reason,
+        }),
+      ]);
+      expect(record?.payload).toMatchObject({ after: { status }, reason });
+    },
+  );
+
   test('derivation is deterministic: same event-sourced state -> identical records', () => {
     const first = deriveConsoleEventRecords(gatedSessionEvents());
     const second = deriveConsoleEventRecords(gatedSessionEvents());
