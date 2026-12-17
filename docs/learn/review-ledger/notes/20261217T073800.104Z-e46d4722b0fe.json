@@ -1,0 +1,7 @@
+{
+  "revision": "a86700fe86213a6ecced6b79217c3514be3d71f8",
+
+  "notes": [
+    {"path":"docs/guides/discord-gateway.md","note":"#3908: Disconnects bullet now states capped exponential backoff (first retry up to 1s, doubling to 60s, jittered, reset by READY/RESUMED); new Fatal close codes bullet (4004, 4010-4014 stop reconnecting, failed status naming code, warn log, fatal_close metric); Monitoring lists reconnecting and fatal_close. Checked against discord-gateway-service.ts and its tests.","inputs":["docs/guides/discord-gateway.md"]}
+  ]
+}
