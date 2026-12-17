@@ -466,7 +466,11 @@
 
     "packages/contracts/src/__tests__/task-benchmark.test.ts",
 
-    "packages/contracts/src/task-benchmark.ts"
+    "packages/contracts/src/task-benchmark.ts",
+
+    "packages/contracts/src/__tests__/task-benchmark-replay.test.ts",
+
+    "packages/contracts/src/task-benchmark-replay.ts"
   ],
 
   "checks": [

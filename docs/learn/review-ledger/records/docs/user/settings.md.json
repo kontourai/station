@@ -306,7 +306,17 @@
 
     "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
 
-    "src-ui/src/views/task-workspace/__tests__/TaskBenchmarkPanel.test.tsx"
+    "src-ui/src/views/task-workspace/__tests__/TaskBenchmarkPanel.test.tsx",
+
+    "config/feature-previews/open-factory-benchmark-runs.json",
+
+    "src-ui/src/views/task-workspace/TaskBenchmarkReplay.css",
+
+    "src-ui/src/views/task-workspace/TaskBenchmarkReplay.tsx",
+
+    "src-ui/src/views/task-workspace/__tests__/TaskBenchmarkReplay.test.tsx",
+
+    "src-ui/src/views/task-workspace/taskBenchmarkRequest.ts"
   ],
 
   "checks": [
