@@ -595,7 +595,7 @@ function isBoundary(entry: IndexedPath, at: number): boolean {
 }
 
 /** Normalize a typed mention query: `\` to `/`, no leading `./` or `/`. */
-export function normalizeMentionQuery(query: string): string {
+function normalizeMentionQuery(query: string): string {
   return query
     .replaceAll('\\', '/')
     .replace(/^(?:\.\/)+/, '')
