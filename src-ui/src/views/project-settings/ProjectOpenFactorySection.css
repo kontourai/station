@@ -188,15 +188,9 @@
 
 .open-factory__folded .disclosure-toggle {
   max-inline-size: 100%;
-  min-block-size: auto;
+  min-block-size: var(--touch-target-min, auto);
 }
 
 .open-factory__folded .disclosure-toggle__label {
   min-inline-size: 0;
-}
-
-@media (max-width: 768px), (pointer: coarse) {
-  .open-factory__folded .disclosure-toggle {
-    min-block-size: 44px;
-  }
 }

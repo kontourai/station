@@ -209,12 +209,12 @@ function Answer({ view }: { view: ProjectOpenFactoryView }) {
   if (view.state === 'absent')
     return view.reason === 'no-checkout' ? (
       <Empty
-        label="No checkout on this Station"
+        label="Checkout unavailable"
         description="Set this Project’s working folder in Workspace, then inspect again."
       />
     ) : (
       <Empty
-        label="No factory.yaml"
+        label="factory.yaml missing"
         description="This Project’s checkout has no factory.yaml at its root."
       />
     );
