@@ -1273,6 +1273,9 @@ is off adds no account and polls no sign-in.
 A configured command-backed engine that is not ready offers **Retry check** in the page header, except one the managed
 policy refuses (**Not allowed**), which has no repair; a Ready engine offers **Check connection** there instead, which
 asks first because it sends one short message. Its answer is one line at the top of the page.
+A Ready engine's header also offers **New chat**, which opens New chat with the engine's Agent selected, the
+same way **Start a chat with** does after Add engine. It sends nothing. An off, failing or refused engine has no
+**New chat**.
 An engine whose first check never succeeded is saved but has no Agent yet; it
 is listed under **Needs attention** on the Engines page and at the top of Add engine as **Not connected
 yet**, and its page names it with a **Not connected** state beside its name, says why in a callout above a titled

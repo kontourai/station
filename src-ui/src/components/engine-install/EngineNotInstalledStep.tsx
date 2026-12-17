@@ -1,5 +1,11 @@
 import type { ACPEngineInstallRecipe } from '@kontourai/station-contracts/acp';
-import type { ReactNode } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useLayoutEffect,
+  useState,
+} from 'react';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { Button } from '../Button';
 import { HostAction } from '../host-action/HostAction';
@@ -13,6 +19,10 @@ import './EngineInstallTerminal.css';
  * it on the host when this device is a paired one, and a "Check again" for an
  * engine installed another way. Used by every engine the same way, whether its
  * program is a catalogue command or a native adapter's.
+ *
+ * Where Station cannot install the engine, `InstallItYourself` already says to
+ * install it and choose Check again, so the "installed it another way" line is
+ * not repeated under it (#5881).
  */
 export function EngineNotInstalledStep({
   installer,
@@ -30,9 +40,12 @@ export function EngineNotInstalledStep({
   notice?: string | null;
 }) {
   const presentation = useDevicePresentation();
+  const [installItYourself, setInstallItYourself] = useState(false);
   return (
     <div className="engine-install-step">
-      {installer}
+      <InstallItYourselfShown.Provider value={setInstallItYourself}>
+        {installer}
+      </InstallItYourselfShown.Provider>
       <HostAction
         id="engine-install-command"
         presentation={presentation}
@@ -42,9 +55,11 @@ export function EngineNotInstalledStep({
         <Button variant="secondary" disabled={checking} onClick={onCheckAgain}>
           {checking ? 'Checking…' : 'Check again'}
         </Button>
-        <p className="engine-install-recheck__line">
-          Installed it another way? Choose Check again.
-        </p>
+        {installItYourself ? null : (
+          <p className="engine-install-recheck__line">
+            Installed it another way? Choose Check again.
+          </p>
+        )}
       </div>
       {notice ? (
         <p className="editor-help" role="status">
@@ -54,6 +69,11 @@ export function EngineNotInstalledStep({
     </div>
   );
 }
+
+/** Set by `InstallItYourself` while it is on screen inside the step. */
+const InstallItYourselfShown = createContext<((shown: boolean) => void) | null>(
+  null,
+);
 
 /**
  * Where Station cannot run an installer for this engine from here (this device
@@ -69,6 +89,11 @@ export function InstallItYourself({
   recipe: ACPEngineInstallRecipe | undefined;
 }) {
   const presentation = useDevicePresentation();
+  const reportShown = useContext(InstallItYourselfShown);
+  useLayoutEffect(() => {
+    reportShown?.(true);
+    return () => reportShown?.(false);
+  }, [reportShown]);
   return (
     <>
       <p className="editor-help">
