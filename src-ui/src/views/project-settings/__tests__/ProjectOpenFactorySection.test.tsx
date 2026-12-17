@@ -246,11 +246,11 @@ test('an unsupported runtime dialect says so and shows no inventory', async () =
 test('a checkout without factory.yaml, and a Project without a checkout', async () => {
   await mount({ root: makeTempDir('open-factory-ui-empty-') });
   fireEvent.click(screen.getByRole('button', { name: 'Inspect factory.yaml' }));
-  await screen.findByText('No factory.yaml');
+  await screen.findByText('factory.yaml missing');
   cleanup();
   await mount({ root: undefined });
   fireEvent.click(screen.getByRole('button', { name: 'Inspect factory.yaml' }));
-  await screen.findByText('No checkout on this Station');
+  await screen.findByText('Checkout unavailable');
 });
 
 test('preview off and a caller who is not the operator are explained, with a retry', async () => {

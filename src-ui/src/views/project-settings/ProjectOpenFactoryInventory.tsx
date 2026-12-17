@@ -204,7 +204,7 @@ function StagePrompt({
 }) {
   if (!prompt) return null;
   return (
-    <Folded label="Prompt">
+    <Folded label="Stage instructions">
       {prompt.source === 'inline' ? (
         <p className="open-factory__verbatim">{prompt.text}</p>
       ) : (
@@ -661,7 +661,9 @@ export function ProjectOpenFactoryInventory({
     <>
       <Group title="Workflow">
         {!blueprint ? (
-          <p className="open-factory__muted">No blueprint is declared.</p>
+          <p className="open-factory__muted">
+            This factory omits the blueprint.
+          </p>
         ) : blueprint.root ? (
           <ScopeView scope={blueprint.root} />
         ) : (
@@ -698,7 +700,9 @@ export function ProjectOpenFactoryInventory({
       )}
       <Group title="Workers" count={inventory.workers.length}>
         {inventory.workers.length === 0 ? (
-          <p className="open-factory__muted">No workers are declared here.</p>
+          <p className="open-factory__muted">
+            This factory lists no local workers.
+          </p>
         ) : (
           <ul className="open-factory__cards">
             {inventory.workers.map((worker) => (
