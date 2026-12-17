@@ -20,12 +20,15 @@ proposes that Station:
 
 1. Own the HTTP application and the storage interface that VoltAgent provides
    today. This is worthwhile whatever engine Station keeps.
-2. Add a third engine that drives the agent loop with the AI SDK directly,
+2. Keep `IAgentFramework` as a typed, Station-owned seam, with one parity
+   suite that every engine must pass, so the AI SDK is an adapter behind
+   Station's contract rather than the contract itself ([§5.2](#52-keep-a-station-owned-seam)).
+3. Add a third engine that drives the agent loop with the AI SDK directly,
    behind a Feature Preview, and prove it against the behavioral and durable
    conformance suites and the Conduit host conformance matrix.
-3. Retire VoltAgent, and then Strands, once the AI SDK engine matches them,
+4. Retire VoltAgent, and then Strands, once the AI SDK engine matches them,
    leaving one engine.
-4. Take the Hono 5 upgrade after step 1, as a separate change.
+5. Take the Hono 5 upgrade after step 1, as a separate change.
 
 The alternatives are in [§5](#5-options).
 
@@ -60,7 +63,10 @@ VoltAgent aborting its operation controller on a denial, and composing one
 `onPrepareMessages` per call (#3112). Separately,
 [voltagent-hono-runtime.ts](../../src-server/runtime/frameworks/voltagent-hono-runtime.ts)
 must import `@modelcontextprotocol/server` first because VoltAgent's Hono
-surface changes Zod's object helpers when it loads.
+surface changes Zod's object helpers when it loads its vendored OpenAPI
+adapter. Station does not use that adapter: its OpenAPI document is built from
+Station's own route schemas in [openapi/spec.ts](../../src-server/openapi/spec.ts)
+and generated into the [OpenAPI reference](../reference/openapi.json).
 
 ### 2.2 HTTP application shell (high coupling)
 
@@ -252,6 +258,53 @@ TypeScript checkpointing parity
 Python; the historical [Strands migration](strands-migration.md) record covers
 that.
 
+### 5.2 Keep a Station-owned seam
+
+Moving to one engine does not mean coding against the AI SDK throughout
+Station. The runtime, routes and durable journal keep calling
+`IAgentFramework`, and the AI SDK engine is one adapter behind it. A later
+move, whether to a new AI SDK major, a different loop library or back to a
+framework, is then a new adapter that passes the same tests.
+
+The seam exists today but leaks:
+
+- `IStreamChunk` is `{ type: string; [key: string]: any }`, and its comment
+  says it "intentionally mirrors" the AI SDK's `TextStreamPart`. A seam shaped
+  like one vendor's type does not absorb that vendor's changes. It should
+  become a discriminated union of the events Station's stream handlers and SSE
+  output consume.
+- `IAgentFramework` takes `opts: any`, `createModel` returns `Promise<any>`,
+  `createTempAgent` takes `model: any` and a VoltAgent `StorageAdapter`, and
+  `AgentBundle.memoryAdapter` is `any`. `IMemory` passes messages as `any`.
+- [runtime types](../../src-server/runtime/types.ts) itself imports
+  `StorageAdapter` and `Tool` from `@voltagent/core`.
+
+The model layer is the exception. Station keeps the AI SDK provider
+specification (`LanguageModelV3` today, its successor under AI SDK 7) as its
+model contract: it is widely implemented, Strands adapts to it through
+`VercelModel`, and the durable journal already binds there. Wrapping it in a
+Station type would add a translation layer without adding portability.
+
+Parity tests must target the seam so they outlive the migration.
+[durable-agent-conformance.test.ts](../../src-server/runtime/agents/__tests__/durable-agent-conformance.test.ts)
+already runs each case once per engine (`for (const framework of ['voltagent',
+'strands'])`) against a scripted `LanguageModelV3`, through the real tool
+loop. Its fixture still builds tools with VoltAgent's `createTool` and
+`ToolDeniedError` and wraps models with Strands' `VercelModel` and
+`durableStrandsModel`, so engine specifics live in the test. The suite should
+instead:
+
+- obtain engines from one registry of engine factories;
+- define tools and denials through `ITool` and the seam's types;
+- assert only on what the seam exposes: stream events, persisted messages,
+  journal records and hook calls.
+
+Adding the AI SDK engine is then one registry entry, and retiring VoltAgent
+removes one entry without rewriting a test. Framework-neutral cases in the
+per-engine suites (`voltagent-*.test.ts` and `strands-*.test.ts` under
+`runtime/frameworks/__tests__`) move into the same matrix. Per-adapter tests
+stay only for adapter internals.
+
 ## 6. What moving to the AI SDK costs
 
 | Obligation | Detail |
@@ -262,7 +315,7 @@ that.
 | Loop behavior | Reproduce step limits, tool denial and approval, prepare-messages composition, usage and cost accounting, and structured output with tools. |
 | Runtime and workspace cleanup | Replace `@voltagent/core`'s `Agent`, `Tool` and `Memory` types in non-adapter runtime modules, update `packages/agent-runtime`'s exact peers, and remove `@voltagent/logger`, `@voltagent/cli`, the three pnpm patches and `pnpm-workspace.yaml` overrides. |
 | Settings migration | Homes with `runtime: "voltagent"` or `runtime: "strands"` saved need a migration. Give `maxSteps`, `defaultMaxTurns`, `topP` handling and tool-filter matching a single definition. |
-| Tests | 39 test and fixture files import `@voltagent/*` (plus `scripts/__tests__/dependency-availability.test.ts` via `require.resolve`); Strands tests cover its adapter separately. |
+| Tests | 39 test and fixture files import `@voltagent/*` (plus `scripts/__tests__/dependency-availability.test.ts` via `require.resolve`); Strands tests cover its adapter separately. Framework-neutral cases move into the seam-level parity matrix ([§5.2](#52-keep-a-station-owned-seam)) before VoltAgent is removed, so the same tests prove parity before and after. |
 | Conduit | The Conduit adapter projects only `'strands' | 'voltagent'`; it needs an AI SDK host or a Station-owned one. |
 | Upgrade ownership | Station absorbs AI SDK majors directly instead of waiting for a framework. |
 
@@ -287,16 +340,22 @@ Each slice lands separately, and each can stop the plan.
    drop unused groups and their pairing-scope rows. *Exit:* no
    `@voltagent/server-hono` import in production code; the route coverage
    assertion passes with the reduced table.
-2. **Own the storage interface.** Move the `StorageAdapter`,
-   `Conversation`, `WorkflowStateEntry` and related types into Station's
-   contracts, with VoltAgent adapting to them for as long as it remains.
-   *Exit:* `memory-adapter*.ts` imports no `@voltagent/*` type.
+2. **Own the storage interface and the engine seam.** Move the
+   `StorageAdapter`, `Conversation`, `WorkflowStateEntry` and related types
+   into Station's contracts, with VoltAgent adapting to them for as long as it
+   remains. Replace the `any` and VoltAgent types in `IAgentFramework`,
+   `AgentBundle` and `IMemory` with Station types, make `IStreamChunk` a
+   discriminated union, and move the conformance suite onto an engine registry
+   with seam-only assertions ([§5.2](#52-keep-a-station-owned-seam)).
+   *Exit:* `memory-adapter*.ts` and `runtime/types.ts` import no
+   `@voltagent/*` type, and conformance tests reach engines only through the
+   registry.
 3. **Hono 5.** See [§8](#8-hono-5).
 4. **AI SDK engine behind a Feature Preview.** Implement `IAgentFramework`
    on `streamText`/`ToolLoopAgent`, register it with the agent runtime's
-   durable journal, add it to the `runtime` setting, and run both the
-   behavioral/durable conformance tests (`durable-agent-conformance.test.ts`
-   and engine integration suites) and the Conduit
+   durable journal, add it to the `runtime` setting and the engine registry,
+   and run both the seam-level parity suite (`durable-agent-conformance.test.ts`
+   and the cases moved into it in slice 2) and the Conduit
    [host conformance matrix](../conformance/station-runtime-conformance.md)
    against all three engines. *Exit:* conformance parity with the VoltAgent
    engine.
@@ -341,6 +400,8 @@ follows slice 1 and is not a reason for the move on its own.
 - Do any external clients or plugins call VoltAgent's route groups beyond
   the plugin SDK and `POST /agents/:slug/chat`? Slice 1's route-hit logging
   answers this.
+- Should the seam's stream events follow the AI SDK UI message stream
+  protocol on the wire, while staying a Station-owned type inside the runtime?
 - Should the AI SDK engine adopt `ToolLoopAgent`, or call `streamText`
   directly for finer control over the loop?
 - Is there a Bedrock-native capability (for example, inference-profile or
