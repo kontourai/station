@@ -246,30 +246,6 @@ export function ComposerActionsMenu({
         </span>
       </button>,
     );
-  if (onOpenSavedDrafts)
-    messageRows.push(
-      <button
-        key="drafts"
-        type="button"
-        role="menuitem"
-        className="composer-actions-menu__item"
-        onClick={run(onOpenSavedDrafts)}
-      >
-        Saved drafts
-      </button>,
-    );
-  if (onClearMessage)
-    messageRows.push(
-      <button
-        key="clear"
-        type="button"
-        role="menuitem"
-        className="composer-actions-menu__item"
-        onClick={run(onClearMessage)}
-      >
-        Clear message
-      </button>,
-    );
   if (projectActionsAvailable && !hideCommandLauncher)
     workRows.push(
       <button

@@ -197,6 +197,31 @@ describe('ComposerActionsMenu', () => {
     expect(screen.getAllByRole('group')).toHaveLength(1);
   });
 
+  test('the phone draft actions appear once each in Add to message', () => {
+    const props = renderMenu({
+      hideCommandLauncher: true,
+      onOpenTerminal: vi.fn(),
+      onOpenCodingLayout: vi.fn(),
+      onOpenSavedDrafts: vi.fn(),
+      onClearMessage: vi.fn(),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Composer actions' }));
+    const message = screen.getByRole('group', { name: 'Add to message' });
+    expect(
+      within(message)
+        .getAllByRole('menuitem')
+        .map((row) => row.textContent),
+    ).toEqual(['Saved drafts', 'Clear message']);
+    expect(
+      screen.getAllByRole('menuitem', { name: 'Saved drafts' }),
+    ).toHaveLength(1);
+    expect(
+      screen.getAllByRole('menuitem', { name: 'Clear message' }),
+    ).toHaveLength(1);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Saved drafts' }));
+    expect(props.onOpenSavedDrafts).toHaveBeenCalledTimes(1);
+  });
+
   test('disables the Commands item while the agent is working', () => {
     renderMenu({ commandLauncherDisabled: true });
     fireEvent.click(screen.getByRole('button', { name: 'Composer actions' }));
