@@ -29,6 +29,7 @@ import {
   reconcilePluginEngineConnections,
   registerEngineConnection,
   replacePluginEngineConnections,
+  saveNativeEngineConnection,
   unregisterEngineConnection,
   unregisterPluginEngineConnections,
   updateAgentRegistry,
@@ -76,6 +77,116 @@ const createHome = () => {
   homes.push(home);
   return home;
 };
+
+// #5832: a native engine's settings write and its registration see one
+// registry state, so a refused registration never needs its settings put back.
+describe('saving a native engine with its settings', () => {
+  const codex = engineConnectionId('codex');
+  const seeded = async () => {
+    const loader = new ConfigLoader({ projectHomeDir: createHome() });
+    await loadOrCreateAgentRegistry(loader);
+    return loader;
+  };
+
+  it('holds the registry across the settings write, so a peer registering the same id meanwhile waits and is refused', async () => {
+    const loader = await seeded();
+    let peer: Promise<unknown> | undefined;
+    // The peer starts once the save holds the registry, after its read.
+    lockHooks.afterRegistryLock = () => {
+      // Settled into a value at once, so its refusal is never unhandled.
+      peer = registerEngineConnection(loader, 'codex', {
+        kind: 'user-acp',
+      }).then(
+        () => 'registered',
+        (error: unknown) => error,
+      );
+    };
+    const writeSettings = vi.fn(async () => {
+      // Time enough for the peer to read the registry and reach its commit.
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    });
+
+    await expect(
+      saveNativeEngineConnection(loader, codex, writeSettings),
+    ).resolves.toEqual({ registered: true });
+
+    expect(writeSettings).toHaveBeenCalledTimes(1);
+    expect(peer).toBeDefined();
+    expect(await peer).toMatchObject({
+      code: 'ENGINE_CONNECTION_BINDING_COLLISION',
+    });
+    const registry = await loadOrCreateAgentRegistry(loader);
+    expect(registry.engineConnections).toEqual([
+      { id: 'codex', source: { kind: 'native' } },
+    ]);
+    expect(registry.defaultAgents).toContainEqual({
+      id: 'codex',
+      kind: 'engine-connection',
+      engineConnectionId: 'codex',
+    });
+  });
+
+  it('refuses before any settings write when a peer registered the id under another source first', async () => {
+    const loader = await seeded();
+    await registerEngineConnection(loader, 'codex', { kind: 'user-acp' });
+    const writeSettings = vi.fn(async () => {});
+
+    await expect(
+      saveNativeEngineConnection(loader, codex, writeSettings),
+    ).rejects.toMatchObject({ code: 'ENGINE_CONNECTION_BINDING_COLLISION' });
+
+    expect(writeSettings).not.toHaveBeenCalled();
+    expect((await loadOrCreateAgentRegistry(loader)).engineConnections).toEqual(
+      [{ id: 'codex', source: { kind: 'user-acp' } }],
+    );
+  });
+
+  it('refuses before any settings write when an Agent owns the id', async () => {
+    const loader = await seeded();
+    await loader.saveAgent('codex', {
+      name: 'Owner of the id',
+      prompt: 'Help the person.',
+    } as never);
+    const writeSettings = vi.fn(async () => {});
+
+    await expect(
+      saveNativeEngineConnection(loader, codex, writeSettings),
+    ).rejects.toMatchObject({ code: 'DEFAULT_AGENT_MUTATION_FORBIDDEN' });
+
+    expect(writeSettings).not.toHaveBeenCalled();
+    expect((await loadOrCreateAgentRegistry(loader)).engineConnections).toEqual(
+      [],
+    );
+  });
+
+  it('registers nothing when the settings write fails', async () => {
+    const loader = await seeded();
+
+    await expect(
+      saveNativeEngineConnection(loader, codex, async () => {
+        throw new Error('disk full');
+      }),
+    ).rejects.toThrow('disk full');
+
+    expect((await loadOrCreateAgentRegistry(loader)).engineConnections).toEqual(
+      [],
+    );
+  });
+
+  it('only writes the settings of an engine already registered natively', async () => {
+    const loader = await seeded();
+    await registerEngineConnection(loader, 'codex');
+    const before = await loadOrCreateAgentRegistry(loader);
+    const writeSettings = vi.fn(async () => {});
+
+    await expect(
+      saveNativeEngineConnection(loader, codex, writeSettings),
+    ).resolves.toEqual({ registered: false });
+
+    expect(writeSettings).toHaveBeenCalledTimes(1);
+    expect(await loadOrCreateAgentRegistry(loader)).toEqual(before);
+  });
+});
 
 function runSchemaGateInChild(home: string): Promise<void> {
   const gateUrl = new URL('../home-schema-gate.ts', import.meta.url).href;

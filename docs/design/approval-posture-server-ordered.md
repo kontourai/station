@@ -688,8 +688,10 @@ A session spawned before this change has nothing recorded.
     with the total).
   - The route answer carries the report (`fullAccessRevocation`). Each entry
     names the conversation, its title and a session to open it by. Clients
-    pass a title through `sanitizeUntrustedDisplayText` (control, format,
-    bidi and zero-width characters removed, 256 at most) before showing it. A failed
+    pass a title through `sanitizeUntrustedDisplayText` (bidi, zero-width
+    and other invisible characters removed, controls shown as spaces, emoji
+    joiners kept, 256 at most; the same display form as every approval
+    surface, #3417) before showing it. A failed
     reset is `fullAccessRevocationError`, and the CLI treats it as an error.
     The reset is idempotent and can be re-run.
     `station environment access scope <device> --remove approval:full-access`

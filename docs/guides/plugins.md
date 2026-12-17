@@ -2215,7 +2215,7 @@ station plugin update my-plugin # update through the installation lifecycle
 station plugin remove my-plugin # uninstall
 station plugin preview <source> # validate before installing
 station registry [url]          # browse or set registry URL
-station registry install <id>
+station registry install <id>   # preview, approve, then install a registry entry
 ```
 
 ## Request-Scoped Server Modules

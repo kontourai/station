@@ -4747,24 +4747,37 @@ What the ACP route does beyond the settings depends on what the request changes:
   the settings write fails, the answer is 500 with nothing changed.
 - A request that also changes the connection's own record (`name`, `enabled`,
   `command`, `args`, `cwd`, `icon` or `provideToolServers`) saves `acp.json`,
-  reconnects the engine and, once it connects, can register it, as
-  [#5833](https://github.com/kontourai/station/issues/5833) describes. Only the
+  reconnects the engine and, once it connects, registers it. Only the
   fields the request sent are normalized (an empty `cwd` or `icon` the request
   sent means none, or the default icon); the rest of the record is kept as it
   is stored. The settings are written first; if the `acp.json` write then
   fails, the settings write is taken back (only this connection's keys, so a
   peer's commit stands) and the answer is 500, so a failed save leaves no model
-  committed.
+  committed. A registration the registry refuses after the connection
+  reconnected (a peer bound the id to another runtime meanwhile) takes back the
+  record and the settings this request wrote, each only while it is still this
+  request's write, reconnects the record as it was, and the request fails
+  ([#5833](https://github.com/kontourai/station/issues/5833)).
+
+`DELETE /acp/connections/:id` removes the connection's record, its
+registration and the settings it kept beside the record (its default model;
+for a connection called `acp`, also a model an earlier writer kept for it under
+the global adapter's entry), so a connection added later under the same id
+inherits none.
 
 Registering a connection is otherwise a separate act: the ACP route's
 reconnect.
 
 For a native engine, a PUT whose identity cannot be registered (the retired
-`default` id, an Agent that owns the id, a registry conflict) is refused with
-400 before anything is written. The settings are written before the engine is
-registered, so an engine saved as turned off is never registered on its default
-(on) settings: a settings write that fails registers nothing, and a registration
-that is still refused at write time puts the settings back.
+`default` id, an Agent that owns the id, an id registered under another
+source) is refused with 400 before anything is written. The settings are
+written before the engine is registered, so an engine saved as turned off is
+never registered on its default (on) settings: a settings write that fails
+registers nothing. The agent registry is held from that check through the
+settings write to the registration
+([#5832](https://github.com/kontourai/station/issues/5832)), so a peer
+registering the same id meanwhile waits and is then refused, and a written
+save never has its settings put back.
 
 Creation normally returns 201, update 200, with `{success: true, data}`. A saved
 configuration awaiting runtime activation returns 202 and
