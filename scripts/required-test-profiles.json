@@ -130,6 +130,10 @@
           ],
           [
             "Seatbelt profile under the real kernel",
+            "a hidden path that is a link stays hidden after the host replaces the link by rename (#4807)"
+          ],
+          [
+            "Seatbelt profile under the real kernel",
             "a hidden file cannot be hard-linked or cloned into the workspace"
           ],
           [

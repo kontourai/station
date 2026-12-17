@@ -151,7 +151,7 @@ export async function discoverSeatbeltGitLayout(
 
 /**
  * The operator's secret stores and Station's own data, unreadable from the
- * profile: credentials Station's own guards treat as secrets
+ * profile at the path as named and at its resolved target: credentials Station's own guards treat as secrets
  * (`git-guards.ts`), the engines' global credential files, the login
  * Keychain (a confined engine never reads the operator's Keychain login),
  * Station's root and runtime home, and the short per-user session temp
@@ -163,9 +163,18 @@ export function seatbeltHiddenPaths(
   options: { home?: string; stationRoot?: string; stationHome?: string } = {},
 ): { hidden: string[]; readable: string[] } {
   const stationRoot = options.stationRoot ?? resolveStationRoot();
+  // #4807: each path both as named (its directory resolved, its own name
+  // not) and resolved. Seatbelt matches the path used, so denying only the
+  // resolved target of a link at a hidden path leaves the path itself open
+  // once the host replaces the link (by rename) with a real file.
   return {
     hidden: [
-      ...hiddenSecretPaths(options).map(canonicalPath),
+      ...new Set(
+        hiddenSecretPaths(options).flatMap((path) => [
+          join(canonicalPath(dirname(path)), basename(path)),
+          canonicalPath(path),
+        ]),
+      ),
       ...shortSessionTmpRoots(),
     ],
     readable: [canonicalPath(join(stationRoot, 'installs'))],

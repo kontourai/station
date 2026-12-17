@@ -28,7 +28,9 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import {
@@ -809,6 +811,49 @@ describe.skipIf(!probe.ok)(
       for (const spelling of spellings) {
         const result = await confined(worktree, `cat "${spelling}"`);
         expect(result.status, spelling).not.toBe(0);
+      }
+    });
+
+    test('a hidden path that is a link stays hidden after the host replaces the link by rename (#4807)', async () => {
+      // `~/.codex/auth.json -> ../dots/codex-auth.json`: the profile is built
+      // while the hidden path is a link, then the host rewrites it by rename
+      // with a real file, as credential tools do.
+      const codexDir = join(home, '.codex');
+      const dots = join(home, 'dots');
+      mkdirSync(codexDir, { recursive: true });
+      mkdirSync(dots, { recursive: true });
+      const target = join(dots, 'codex-auth.json');
+      const hiddenPath = join(codexDir, 'auth.json');
+      writeFileSync(target, 'fixture-old-secret\n');
+      rmSync(hiddenPath, { force: true });
+      symlinkSync(join('..', 'dots', 'codex-auth.json'), hiddenPath);
+      const launch = await prepareConfinedClaudeLaunch({
+        workspace: canonicalPath(worktree),
+        configDir: join(stationHome, 'confined-homes', 'claude'),
+        stationHome,
+        home,
+        stationRoot,
+      });
+      try {
+        const profile = seatbeltProfile(launch.grants);
+        const read = () =>
+          spawnSync(SANDBOX_EXEC, ['-p', profile, '/bin/cat', hiddenPath], {
+            encoding: 'utf8',
+            windowsHide: true,
+          });
+        const before = read();
+        expect(before.status).not.toBe(0);
+        expect(before.stdout).toBe('');
+        const staged = join(codexDir, 'auth.json.staged');
+        writeFileSync(staged, 'fixture-new-secret\n');
+        renameSync(staged, hiddenPath);
+        expect(lstatSync(hiddenPath).isSymbolicLink()).toBe(false);
+        const after = read();
+        expect(after.status).not.toBe(0);
+        expect(after.stdout).not.toContain('fixture-new-secret');
+      } finally {
+        launch.cleanup();
+        rmSync(hiddenPath, { force: true });
       }
     });
 
