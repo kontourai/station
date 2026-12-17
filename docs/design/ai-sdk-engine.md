@@ -246,8 +246,8 @@ helpers, so `packages/agent-runtime` needs no new module. Its model-only
 has no before-model, session-start or prepare-messages hook: VoltAgent's
 composition runs outside it. `conformAgentHooks`
 ([conduit-framework-adapter.ts](../../src-server/runtime/frameworks/conduit-framework-adapter.ts),
-lines 92–152) projects those hooks through Conduit. The Station profile
-(lines 28–39) declares session-start and before-model unavailable,
+lines 92–152) projects those hooks through Conduit.
+`stationFrameworkCapabilities` (lines 28–39) declares session-start and before-model unavailable,
 before-tool and after-tool native, stop approximated, and context injection
 unavailable.
 
@@ -268,7 +268,7 @@ native through `prepareStep`. A deny throws `AiSdkToolDeniedError` before
   per tool part, and skips denied calls (lines 199–206). Station's
   `afterToolCall` runs per tool, as it finishes, and carries MCP
   `trustedContent`. Conduit rates the AI SDK after-tool phase approximated
-  (`docs/reference.md`, lines 126–136), where the Station profile is native;
+  (`docs/reference.md`, lines 126–136), where Station declares it native;
 - **move context into `system`.** The binding rebuilds the step's `system`
   from the base prompt and each phase's context. Station composes turn
   context into the user tail (#3112), and changes to `system` between steps
@@ -287,7 +287,7 @@ and its `prepareStep` chain and `onStepFinish` call the rest, as the two
 current engines do. Conduit's `createAiSdkAdapter` becomes the framework
 bridge inside `createStationFrameworkConduitAdapter`, beside
 `createStrandsAdapter` and `createVoltAgentAdapter`, wrapped in Station's
-narrower profile through `createInProcessHostAdapter`. That dogfoods the
+narrower capability set through `createInProcessHostAdapter`. That dogfoods the
 Conduit profile and puts the AI SDK in the conformance matrix without routing
 Station's decisions through it.
 
@@ -305,8 +305,8 @@ These are requests for Conduit, to file there.
 
 On this engine, Station's own `prepareStep` runs before every model call, so a
 before-model event, and context injection through `messages`, are available
-without a framework hook. Slice 4 should still declare the shared Station
-profile, so the three rows compare like with like. Upgrading before-model
+without a framework hook. Slice 4 should still declare the same
+`stationFrameworkCapabilities` for all three, so the rows compare like with like. Upgrading before-model
 belongs with a new `IAgentHooks.beforeModel` that has a real consumer.
 
 The [host conformance matrix](../conformance/station-runtime-conformance.md)
