@@ -42,7 +42,11 @@ export interface ComposerActionsMenuProps {
   onOpenContextReset?: () => void;
   contextBoundaryStatus?: string;
   onOpenVisualAssistance?: () => void;
-  onOpenConversationReference?: () => void;
+  /**
+   * Types `@` at the caret, opening the menu that mentions a file or chat.
+   * Absent where neither can be mentioned.
+   */
+  onStartMention?: () => void;
   /** Phone composer folds Attach photo/file and draft actions into `+`. */
   attachAction?: {
     disabled?: boolean;
@@ -89,7 +93,7 @@ export function ComposerActionsMenu({
   handoffDisabledReason,
   onOpenContextReset,
   contextBoundaryStatus,
-  onOpenConversationReference,
+  onStartMention,
   onOpenVisualAssistance,
   attachAction,
   onOpenSavedDrafts,
@@ -147,16 +151,18 @@ export function ComposerActionsMenu({
         Ask about a screen…
       </button>,
     );
-  if (onOpenConversationReference)
+  if (onStartMention)
     messageRows.push(
       <button
-        key="reference"
+        key="mention"
         type="button"
         role="menuitem"
         className="composer-actions-menu__item"
-        onClick={run(onOpenConversationReference)}
+        aria-label="Mention a file or chat"
+        onClick={run(onStartMention)}
       >
-        Reference chat…
+        Mention a file or chat
+        <kbd className="composer-actions-menu__item-hint">@</kbd>
       </button>,
     );
   if (onOpenSavedDrafts)

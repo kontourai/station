@@ -37,6 +37,21 @@ const MAX_LABEL_CHARS = 512;
 const MAX_PATH_CHARS = 4096;
 const MAX_SCOPE_CHARS = 4096;
 
+/**
+ * The one character a token shows before its label in the draft: `@` for a
+ * file or folder, `↗` for a chat (#6606), so the two read differently while
+ * the canonical tokens and the sent text stay as they were.
+ */
+export const CHAT_REFERENCE_GLYPH = '↗';
+
+export function composerTokenGlyph(token: ComposerToken): string {
+  return 'path' in token ? '@' : CHAT_REFERENCE_GLYPH;
+}
+
+function visibleToken(token: ComposerToken): string {
+  return `${composerTokenGlyph(token)}${token.label.replaceAll(/\s/gu, ' ')}`;
+}
+
 export function durableMentionAuthority(input: {
   apiBase: string;
   connectionId: string;
@@ -216,7 +231,7 @@ export function composerDisplayValue(
   let result = '';
   for (const token of tokens) {
     result += value.slice(cursor, token.canonicalStart);
-    result += `@${token.label.replaceAll(/\s/gu, ' ')}`;
+    result += visibleToken(token);
     cursor = token.canonicalEnd;
   }
   return result + value.slice(cursor);
@@ -253,9 +268,7 @@ export function reconcileComposerDisplay(
   if (!previous.includes('@[m:') && !previous.includes('@[r:'))
     return nextDisplay;
   const tokens = parseComposerTokens(previous);
-  const visibleLabels = tokens.map(
-    (token) => `@${token.label.replaceAll(/\s/gu, ' ')}`,
-  );
+  const visibleLabels = tokens.map(visibleToken);
   const duplicateLabels = new Set(
     visibleLabels.filter(
       (label, index) => visibleLabels.indexOf(label) !== index,
@@ -369,4 +382,26 @@ export function insertComposerMention(
   const start = displayToCanonical(displayStart, false, tokens);
   const end = displayToCanonical(displayEnd, true, tokens);
   return `${value.slice(0, start)}${mentionToken(mention)} ${value.slice(end)}`;
+}
+
+/**
+ * Replaces the `@query` the caret is in with a chat reference chosen from
+ * the `@` menu. The caller has already checked `sessionReferenceBlockReason`;
+ * a draft at the reference limit is returned unchanged.
+ */
+export function insertComposerSessionReference(
+  value: string,
+  displayStart: number,
+  displayEnd: number,
+  reference: Parameters<typeof sessionReferenceToken>[0],
+): string {
+  const tokens = parseComposerTokens(value);
+  if (
+    tokens.filter((token) => 'conversationId' in token).length >=
+    MAX_SESSION_REFERENCES
+  )
+    return value;
+  const start = displayToCanonical(displayStart, false, tokens);
+  const end = displayToCanonical(displayEnd, true, tokens);
+  return `${value.slice(0, start)}${sessionReferenceToken(reference)} ${value.slice(end)}`;
 }

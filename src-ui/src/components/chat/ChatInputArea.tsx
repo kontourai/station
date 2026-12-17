@@ -92,6 +92,7 @@ import {
   composerDisplayValue,
   composerMentionWireLength,
   insertComposerMention,
+  insertComposerSessionReference,
   mentionQueryAt,
   parseComposerTokens,
   reconcileComposerDisplay,
@@ -130,14 +131,9 @@ const AcpSessionModeChip = React.lazy(() =>
   })),
 );
 
-const FileMentionAutocomplete = React.lazy(() =>
-  import('./FileMentionAutocomplete').then((module) => ({
-    default: module.FileMentionAutocomplete,
-  })),
-);
-const SessionReferencePicker = React.lazy(() =>
-  import('./SessionReferencePicker').then((module) => ({
-    default: module.SessionReferencePicker,
+const MentionAutocomplete = React.lazy(() =>
+  import('./MentionAutocomplete').then((module) => ({
+    default: module.MentionAutocomplete,
   })),
 );
 const ComposerAttachmentStrip = React.lazy(() =>
@@ -1088,13 +1084,10 @@ export function ChatInputArea({
     onRemoveAttachment?.(id);
   };
   const [portableDraftsOpen, setPortableDraftsOpen] = useState(false);
-  const [sessionReferencesOpen, setSessionReferencesOpen] = useState(false);
-  const draggedSessionReference = useRef<{
-    id: string;
-    title: string;
-    projectSlug?: string;
-    ownerKey: string;
-  } | null>(null);
+  /** The Station access whose inventory refused every chat reference. */
+  const [chatMentionsRefusedFor, setChatMentionsRefusedFor] = useState<
+    string | null
+  >(null);
   const [mentionQuery, setMentionQuery] = useState<{
     start: number;
     end: number;
@@ -1122,18 +1115,10 @@ export function ChatInputArea({
   // Anchors the model picker popover to its trigger on desktop (archive#999).
   const modelButtonRef = useRef<HTMLButtonElement>(null);
   const visualViewport = useMobileVisualViewport();
-  const sessionReferenceOwnerKey = JSON.stringify([
-    sessionId ?? '',
-    mentionAuthority ?? '',
-    mentionRequestScope?.apiBase ?? '',
-    mentionRequestScope?.authorityKey ?? '',
-  ]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: these identities fence stale mention offsets even though the effect only clears local state.
   useEffect(() => {
     mentionGeneration.current += 1;
     setMentionQuery(null);
-    draggedSessionReference.current = null;
-    setSessionReferencesOpen(false);
   }, [
     sessionId,
     workingDirectory,
@@ -1205,6 +1190,22 @@ export function ChatInputArea({
     workingDirectory && mentionProjectSlug
       ? { projectSlug: mentionProjectSlug, workingDir: workingDirectory }
       : null;
+  const fileMentionsAvailable = Boolean(mentionLocation && mentionRequestScope);
+  // #6606: `@` also mentions chats, with or without a Project folder. The
+  // `@` menu's own inventory read says when this Station never admits a
+  // reference (a hosted Station marks every chat ineligible); from then on
+  // `@` offers files only, or nothing, for that Station access.
+  const chatMentionScopeKey = JSON.stringify([
+    mentionRequestScope?.apiBase ?? '',
+    mentionRequestScope?.authorityKey ?? '',
+  ]);
+  const chatMentionsAvailable =
+    !childReply &&
+    Boolean(mentionAuthority) &&
+    mentionRequestScope?.isCurrent() === true &&
+    chatMentionsRefusedFor !== chatMentionScopeKey;
+  const mentionAutocompleteAvailable =
+    fileMentionsAvailable || chatMentionsAvailable;
   // A composer whose sending the server refused invites no typing: its
   // reason, under the draft, says why.
   const placeholder =
@@ -1230,8 +1231,8 @@ export function ChatInputArea({
                     ? 'Steer this turn…'
                     : 'Send at a safe boundary…'
                   : 'Queue a follow-up…'
-              : mentionLocation && mentionRequestScope
-                ? 'Type a message — @ files, / for commands…'
+              : mentionAutocompleteAvailable
+                ? 'Type a message — @ to mention, / for commands…'
                 : 'Type a message — / for commands…');
   const modelPickerOpen = modelQuery !== null && !input.startsWith('/model ');
   const composerTokens = childReply ? [] : parseComposerTokens(input);
@@ -1259,9 +1260,6 @@ export function ChatInputArea({
     !sendBlockedReason &&
     !waitingForUploads &&
     (workspaceRefused || hasSendableDraft);
-  const mentionAutocompleteAvailable = Boolean(
-    mentionLocation && mentionRequestScope,
-  );
   const syncMentionQuery = (value: string, cursor: number) => {
     const trigger = mentionAutocompleteAvailable
       ? mentionQueryAt(value, cursor)
@@ -1296,6 +1294,40 @@ export function ChatInputArea({
     lastSyncedCaret.current = { value, caret };
     if (!modelPickerOpen) updateFromInput?.(value, caret);
     syncMentionQuery(value, caret);
+  };
+  /** Puts a chosen mention in the draft and the caret just after it. */
+  const commitMention = (next: string, caret: number) => {
+    const generation = mentionGeneration.current;
+    onInputChange(next);
+    updateFromInput?.(next);
+    setMentionQuery(null);
+    requestAnimationFrame(() => {
+      if (mentionGeneration.current !== generation) return;
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+      textarea.focus();
+      textarea.setSelectionRange(caret, caret);
+    });
+  };
+  /**
+   * The `+` menu's "Mention a file or chat": types `@` at the caret, which
+   * opens the `@` menu there.
+   */
+  const startMention = () => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    const caret = textarea.selectionStart ?? displayInput.length;
+    const before = displayInput.slice(0, caret);
+    const separator = before.length === 0 || /\s$/u.test(before) ? '' : ' ';
+    const nextDisplay = `${before}${separator}@${displayInput.slice(caret)}`;
+    const next = reconcileComposerDisplay(input, nextDisplay);
+    const nextCaret = caret + separator.length + 1;
+    onInputChange(next);
+    requestAnimationFrame(() => {
+      textarea.focus();
+      textarea.setSelectionRange(nextCaret, nextCaret);
+      syncTriggersAtCaret(next, nextCaret);
+    });
   };
   const selectCommand = (command: SlashCommand) => {
     // The menu opens only for the message's first word. With more text after
@@ -1959,10 +1991,8 @@ export function ChatInputArea({
                 }
                 onOpenSavedDrafts={() => setPortableDraftsOpen(true)}
                 onClearMessage={input ? onClearInput : undefined}
-                onOpenConversationReference={
-                  mentionAuthority && mentionRequestScope?.isCurrent() === true
-                    ? () => setSessionReferencesOpen(true)
-                    : undefined
+                onStartMention={
+                  mentionAutocompleteAvailable ? startMention : undefined
                 }
               />
             )}
@@ -2089,48 +2119,96 @@ export function ChatInputArea({
               />
             </React.Suspense>
           )}
-          {!startPending &&
-            mentionQuery &&
-            mentionLocation &&
-            mentionRequestScope && (
-              <React.Suspense fallback={null}>
-                <FileMentionAutocomplete
-                  location={mentionLocation}
-                  requestScope={mentionRequestScope}
-                  query={mentionQuery.query}
-                  listboxId={mentionListboxId}
-                  keyboardController={mentionKeyboardController}
-                  onActiveDescendantChange={setMentionActiveDescendant}
-                  anchorRef={textareaRef}
-                  onSelect={(entry) => {
-                    const generation = mentionGeneration.current;
-                    const next = insertComposerMention(
-                      input,
-                      mentionQuery.start,
-                      mentionQuery.end,
-                      {
-                        label: entry.name,
-                        path: entry.path,
-                        workspace: mentionLocation.workingDir,
-                        authority: mentionAuthority ?? '',
-                        type: entry.type,
-                      },
-                    );
-                    onInputChange(next);
-                    updateFromInput?.(next);
-                    setMentionQuery(null);
-                    requestAnimationFrame(() => {
-                      if (mentionGeneration.current !== generation) return;
-                      const textarea = textareaRef.current;
-                      if (!textarea) return;
-                      textarea.focus();
-                      const cursor = mentionQuery.start + entry.name.length + 2;
-                      textarea.setSelectionRange(cursor, cursor);
-                    });
-                  }}
-                />
-              </React.Suspense>
-            )}
+          {!startPending && mentionQuery && mentionAutocompleteAvailable && (
+            <React.Suspense fallback={null}>
+              <MentionAutocomplete
+                files={
+                  mentionLocation && mentionRequestScope
+                    ? {
+                        location: mentionLocation,
+                        requestScope: mentionRequestScope,
+                      }
+                    : null
+                }
+                chats={
+                  chatMentionsAvailable && mentionRequestScope
+                    ? {
+                        scope: mentionRequestScope,
+                        activeConversationId,
+                        blockReason: (conversationId) =>
+                          sessionReferenceBlockReason({
+                            value: input,
+                            conversationId,
+                            activeConversationId,
+                            authority: mentionAuthority,
+                            isCurrent: mentionRequestScope.isCurrent,
+                          }),
+                      }
+                    : null
+                }
+                onChatsUnavailable={() =>
+                  setChatMentionsRefusedFor(chatMentionScopeKey)
+                }
+                query={mentionQuery.query}
+                listboxId={mentionListboxId}
+                keyboardController={mentionKeyboardController}
+                onActiveDescendantChange={setMentionActiveDescendant}
+                anchorRef={textareaRef}
+                onSelectFile={(entry) => {
+                  if (!mentionLocation) return;
+                  const next = insertComposerMention(
+                    input,
+                    mentionQuery.start,
+                    mentionQuery.end,
+                    {
+                      label: entry.name,
+                      path: entry.path,
+                      workspace: mentionLocation.workingDir,
+                      authority: mentionAuthority ?? '',
+                      type: entry.type,
+                    },
+                  );
+                  commitMention(
+                    next,
+                    mentionQuery.start + entry.name.length + 2,
+                  );
+                }}
+                onSelectChat={(chat) => {
+                  if (
+                    !mentionAuthority ||
+                    sessionReferenceBlockReason({
+                      value: input,
+                      conversationId: chat.id,
+                      activeConversationId,
+                      authority: mentionAuthority,
+                      isCurrent: mentionRequestScope?.isCurrent,
+                    })
+                  )
+                    return;
+                  const next = insertComposerSessionReference(
+                    input,
+                    mentionQuery.start,
+                    mentionQuery.end,
+                    {
+                      label: chat.title,
+                      conversationId: chat.id,
+                      projectSlug: chat.projectSlug,
+                      authority: mentionAuthority,
+                    },
+                  );
+                  const inserted = parseComposerTokens(next).find(
+                    (token) =>
+                      'conversationId' in token &&
+                      token.conversationId === chat.id,
+                  );
+                  commitMention(
+                    next,
+                    mentionQuery.start + (inserted?.label.length ?? 0) + 2,
+                  );
+                }}
+              />
+            </React.Suspense>
+          )}
           {modelArgumentMenuOpen && modelQuery !== null && (
             <React.Suspense fallback={null}>
               <ModelSelectorAutocomplete
@@ -2290,15 +2368,10 @@ export function ChatInputArea({
               const conversationId = event.dataTransfer.getData(
                 CONVERSATION_REFERENCE_DRAG_TYPE,
               );
-              const candidate =
-                draggedSessionReference.current?.id === conversationId &&
-                draggedSessionReference.current.ownerKey ===
-                  sessionReferenceOwnerKey
-                  ? draggedSessionReference.current
-                  : draggedConversationReference(
-                      conversationId,
-                      mentionRequestScope,
-                    );
+              const candidate = draggedConversationReference(
+                conversationId,
+                mentionRequestScope,
+              );
               if (
                 (!conversationId || candidate) &&
                 !sessionReferenceBlockReason({
@@ -2321,18 +2394,12 @@ export function ChatInputArea({
               );
               if (!conversationId) return;
               event.preventDefault();
-              // The picker's own drag, or an Activity or inbox row this
-              // window is dragging from the same Station access scope.
-              const candidate =
-                draggedSessionReference.current?.id === conversationId &&
-                draggedSessionReference.current.ownerKey ===
-                  sessionReferenceOwnerKey
-                  ? draggedSessionReference.current
-                  : draggedConversationReference(
-                      conversationId,
-                      mentionRequestScope,
-                    );
-              draggedSessionReference.current = null;
+              // An Activity or inbox row this window is dragging from the
+              // same Station access scope.
+              const candidate = draggedConversationReference(
+                conversationId,
+                mentionRequestScope,
+              );
               endConversationReferenceDrag();
               if (!candidate) return;
               const reason = sessionReferenceBlockReason({
@@ -2351,7 +2418,6 @@ export function ChatInputArea({
               });
               onInputChange(next);
               updateFromInput?.(next);
-              setSessionReferencesOpen(false);
               textareaRef.current?.focus();
             }}
             onKeyDown={async (e) => {
@@ -2362,7 +2428,7 @@ export function ChatInputArea({
 
               if (
                 !startPending &&
-                mentionQuery &&
+                mentionAutocompleteOpen &&
                 (e.key === 'ArrowDown' ||
                   e.key === 'ArrowUp' ||
                   (e.key === 'Enter' && !e.shiftKey))
@@ -2557,10 +2623,8 @@ export function ChatInputArea({
           {!phoneCompact && !startPending && secondaryActions && (
             <ComposerActionsMenu
               {...secondaryActions}
-              onOpenConversationReference={
-                mentionAuthority && mentionRequestScope?.isCurrent() === true
-                  ? () => setSessionReferencesOpen(true)
-                  : undefined
+              onStartMention={
+                mentionAutocompleteAvailable ? startMention : undefined
               }
             />
           )}
@@ -3126,28 +3190,6 @@ export function ChatInputArea({
               }}
             />
           </ResponsiveDialogSurface>
-        )}
-        {!startPending && sessionReferencesOpen && (
-          <React.Suspense
-            fallback={<SkeletonBlock label="Conversation reference picker" />}
-          >
-            <SessionReferencePicker
-              value={input}
-              activeConversationId={activeConversationId}
-              authority={mentionAuthority}
-              requestScope={mentionRequestScope}
-              onChange={(next) => {
-                onInputChange(next);
-                updateFromInput?.(next);
-              }}
-              onClose={() => setSessionReferencesOpen(false)}
-              onCandidateDragged={(candidate) =>
-                (draggedSessionReference.current = candidate
-                  ? { ...candidate, ownerKey: sessionReferenceOwnerKey }
-                  : null)
-              }
-            />
-          </React.Suspense>
         )}
       </div>
     </div>
