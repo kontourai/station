@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { ApprovalAttentionItem } from '@kontourai/station-contracts/attention';
 import { setClientCredentialResolver } from '@kontourai/station-sdk';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -382,17 +383,7 @@ describe('an approval answered away from a chat an automation rule started (#586
 
   test('the notification list and the chat’s inbox row show the marker for a held chat', async () => {
     const holdReads = stubStation(true);
-    wrap(
-      <AttentionHistoryItem
-        onMarkDone={vi.fn()}
-        item={historyItem(ruleReference)}
-        isPending={false}
-        isDismissPending={false}
-        onAction={vi.fn()}
-        onClose={vi.fn()}
-        onDismiss={vi.fn()}
-      />,
-    );
+    wrap(<AttentionCard item={historyItem(ruleReference)} menuItems={[]} />);
     const marker = await screen.findByTestId('automation-chat-marker');
     expect(marker.textContent).toContain('Automation chat');
     expect(holdReads[0]).toContain(
