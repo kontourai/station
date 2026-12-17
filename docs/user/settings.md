@@ -1118,8 +1118,17 @@ New turns pause for up to 30 seconds. Choose **Continue** and confirm in the
 desktop prompt to interrupt those turns and restart. Closing the review or
 letting it expire cancels this restart, including any previous wait for idle.
 
-If you see **Update the Station app first**, install a compatible app before
-checking again. **Rolled back** means Station restored your previous server
+With **Station updates preview** and local server updates enabled, the
+**Station app** and **Station server** rows show each version separately.
+When both have updates and your desktop supports it, choose **Update all**.
+Review any turns the app restart will interrupt, then choose **Restart now**.
+After the app restarts, Station checks the same server update again. If it
+is compatible, Station applies it when idle, even under **Ask me**. This
+choice applies once and leaves your restart preference unchanged.
+
+The app-only preview currently has no app update channel. If you see
+**Update the Station app first** without **Update all**, install a
+compatible app before checking again. **Rolled back** means Station restored your previous server
 and data. It won't automatically retry that release.
 
 Enable **Station updates preview** under **Settings → Advanced → Developer
