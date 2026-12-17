@@ -40,6 +40,7 @@ import {
   isCanonicalPathWithin,
 } from '../../utils/path-containment.js';
 import { resolveHomeDir } from '../../utils/paths.js';
+import { codexCredentialPath } from '../auth/codex-auth.js';
 import type {
   CodexSandboxMode,
   CodexSandboxPolicy,
@@ -264,7 +265,7 @@ function codexSecretDenials(
     delegationGrantKeyPath(home),
     autopilotGrantKeyPath(home),
   ];
-  if (configurationHome) secrets.push(join(configurationHome, 'auth.json'));
+  if (configurationHome) secrets.push(codexCredentialPath(configurationHome));
   const cwd = canonicalPath(workspace);
   const realHome = canonicalPath(home);
   const chat = [
