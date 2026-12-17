@@ -1,0 +1,19 @@
+{
+  "revision": "f98a343936986edfba39d095b05602c6e042311b",
+
+  "notes": [
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Inspected all six before, after, history and release-notes captures. They show the summary or release views with Technical details closed. Enlarging the Copy details target inside the disclosure changes none of the visible controls or captions.","inputs":["src-ui/src/views/settings/coreUpdatePresentation.tsx"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Inspected all six before, after, history and release-notes captures. They show the summary or release views with Technical details closed. Enlarging the Copy details target inside the disclosure changes none of the visible controls or captions.","inputs":["src-ui/src/views/settings/coreUpdatePresentation.tsx"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Inspected all six before, after, history and release-notes captures. They show the summary or release views with Technical details closed. Enlarging the Copy details target inside the disclosure changes none of the visible controls or captions.","inputs":["src-ui/src/views/settings/coreUpdatePresentation.tsx"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Inspected all six before, after, history and release-notes captures. They show the summary or release views with Technical details closed. Enlarging the Copy details target inside the disclosure changes none of the visible controls or captions.","inputs":["src-ui/src/views/settings/coreUpdatePresentation.tsx"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Inspected all six before, after, history and release-notes captures. They show the summary or release views with Technical details closed. Enlarging the Copy details target inside the disclosure changes none of the visible controls or captions.","inputs":["src-ui/src/views/settings/coreUpdatePresentation.tsx"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Inspected all six before, after, history and release-notes captures. They show the summary or release views with Technical details closed. Enlarging the Copy details target inside the disclosure changes none of the visible controls or captions.","inputs":["src-ui/src/views/settings/coreUpdatePresentation.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Inspected all six before, after, history and release-notes captures. They show the summary or release views with Technical details closed. Enlarging the Copy details target inside the disclosure changes none of the visible controls or captions.","inputs":["src-ui/src/views/settings/coreUpdatePresentation.tsx"]}
+  ]
+}

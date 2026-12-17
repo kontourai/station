@@ -441,7 +441,7 @@ function condition(expression: string, context: Record<string, unknown>) {
 }
 describe('publication graph cannot borrow feature/advisory silence as a pass', () => {
   it('executes the policy-binding shell against real Git history: ancestor allowed, foreign revision refused', () => {
-    const job = workflow('release-advisory.yml').jobs.audit;
+    const job = workflow('release-advisory.yml').jobs.native;
     const script = job.steps?.find(
       (step) => step.name === 'Bind the trusted default-branch policy snapshot',
     )?.run;
@@ -554,7 +554,11 @@ describe('publication graph cannot borrow feature/advisory silence as a pass', (
     );
     expect(source?.with?.['persist-credentials']).toBe(false);
     const policy = steps.find((step) => step.with?.path === 'release-policy');
-    expect(policy?.with?.ref).toBe(
+    expect(policy?.with?.ref).toBe(`\${{ needs.native.outputs.policy_sha }}`);
+    const trusted = workflow('release-advisory.yml').jobs.native.steps?.find(
+      (step) => step.with?.path === 'release-policy',
+    );
+    expect(trusted?.with?.ref).toBe(
       `refs/heads/\${{ github.event.repository.default_branch }}`,
     );
     const gate = steps.find((step) =>

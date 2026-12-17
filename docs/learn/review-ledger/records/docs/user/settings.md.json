@@ -316,7 +316,13 @@
 
     "src-ui/src/views/settings/ConnectedServerUpdates.tsx",
 
-    "src-ui/src/components/updates/ManagedHostUpdate.tsx"
+    "src-ui/src/components/updates/ManagedHostUpdate.tsx",
+
+    "src-ui/src/components/updates/UpdateAll.tsx",
+
+    "src-ui/src/components/desktop-update/DesktopUpdateRestartDialog.tsx",
+
+    "src-ui/src/views/settings/coreUpdatePresentation.tsx"
   ],
 
   "checks": [

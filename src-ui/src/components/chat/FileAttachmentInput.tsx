@@ -1,3 +1,4 @@
+import { type RefObject, useEffect } from 'react';
 import { useFileAttachment } from '../../hooks/useFileAttachment';
 import type { FileAttachment } from '../../types';
 
@@ -15,6 +16,9 @@ interface FileAttachmentInputProps {
    */
   unavailableReason?: string;
   onUnavailable?: (reason: string) => void;
+  /** On phones, the `+` menu owns the visible Attach row while this input stays mounted. */
+  hideTrigger?: boolean;
+  openPickerRef?: RefObject<(() => void) | null>;
 }
 
 /**
@@ -30,6 +34,8 @@ export function FileAttachmentInput({
   supportsFiles,
   unavailableReason,
   onUnavailable,
+  hideTrigger = false,
+  openPickerRef,
 }: FileAttachmentInputProps) {
   const { fileInputRef, attachButtonRef, handleFileSelect, openFilePicker } =
     useFileAttachment({
@@ -47,6 +53,42 @@ export function FileAttachmentInput({
   const canAttach = supportsImages || supportsFiles;
   const explainUnavailable =
     !canAttach && !!unavailableReason && !!onUnavailable;
+
+  useEffect(() => {
+    if (!openPickerRef) return;
+    openPickerRef.current = () => {
+      if (explainUnavailable) onUnavailable?.(unavailableReason!);
+      else if (!disabled && canAttach) openFilePicker();
+    };
+    return () => {
+      openPickerRef.current = null;
+    };
+  }, [
+    openPickerRef,
+    explainUnavailable,
+    onUnavailable,
+    unavailableReason,
+    disabled,
+    canAttach,
+    openFilePicker,
+  ]);
+
+  if (hideTrigger) {
+    return (
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept={accept.join(',')}
+        onChange={handleFileSelect}
+        className="attachment-input"
+        disabled={disabled || !canAttach}
+        hidden
+        tabIndex={-1}
+        aria-hidden="true"
+      />
+    );
+  }
 
   return (
     <div className="attachment-wrapper">

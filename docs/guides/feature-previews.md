@@ -49,8 +49,13 @@ downloads and restart requests. Setup and normal offline startup still work.
 Downloads use bandwidth and storage. A trial needs room for a home backup
 and temporarily disconnects clients. **Restart Station now** pauses new
 turns during review and interrupts running turns only after confirmation.
-Before promotion, verify busy and idle
-turns, cancellation, policy refusal, offline rollback and app-first holds on
+The desktop maintainers also own [#6024](https://github.com/kontourai/station/issues/6024).
+**Update all** additionally requires **Station updates preview**, an app
+update channel and matching offers for the app and its local server.
+Turning off the preview hides the combined action. Turning off local
+server updates cancels a pending idle restart. The current app-only build
+has no signed app update channel.
+Before promotion, verify busy and idle turns, cancellation, policy refusal, offline rollback and app-first holds on
 signed builds across supported desktop platforms. See the
 [managed host guide](desktop-build.md#app-only-host-download-preview).
 

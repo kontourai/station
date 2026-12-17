@@ -33,10 +33,15 @@ accounts for capacity by requester and handles uncertain outcomes after
 restart. Those are useful tests for a team sharing one host. This comparison
 comes from source and release notes. We have no comparative usability timing.
 
-Station's next demonstration should let the teammate ask an agent to revise
-that exact checklist. Show both people who asked, what the agent could see,
-who paid and which revision changed. Keep this part out of the demo until
-shared execution, attribution and recovery pass together.
+Start a bug fix on a laptop. Time how long it takes the developer to
+connect a phone, find the same Task and inspect the latest test result.
+Record each time they need help or have to copy context between devices.
+
+Ask a teammate to review the fix in the Task conversation. Can they find
+the checks beside the answer and identify which revision changed, who
+requested it, where it ran and who can approve it? Label unknown costs and
+missing checks. Show what happens when a run is interrupted and how the
+team recovers before making reliability claims.
 
 ## Evidence by journey
 
@@ -375,6 +380,23 @@ and return to a separate private conversation remain open under
 check does not qualify [#497](https://github.com/kontourai/station/issues/497)
 or [#3480](https://github.com/kontourai/station/issues/3480).
 
+## Decision and recovery checks on December 16, 2026
+
+The [headless review journey](../../tests/helpers/independent-task-review.ts)
+ran with two isolated Stations, one operator and Muse echo. After the peer
+grant was revoked, the source imported a signed review of a Plan, rejected
+it explicitly and reopened the journal. Repeating that decision returned
+the same receipt. An opposite choice and a replay after Plan replacement
+were refused. The 19-case [portable receiver suite](../../tests/portable-receiver-live-proof.spec.ts)
+passed. The review is a human message about one revision. It grants no
+execution or Git authority. Independent operators, real billing, transport
+between organizations and the quality of a review remain unverified.
+
+Keep the [Buzz delivery experiment](../guides/integrating-station.md#offline-buzz-thread-experiment)
+separate. The pinned client signed one reply per case on a scripted relay.
+The acknowledged reply was delivered and the lost acknowledgement stayed
+unconfirmed. Both refused replay. The test used synthetic membership.
+
 ## Run the local checks
 
 Use the [development setup](../guides/development.md) in a sibling worktree.
@@ -480,6 +502,10 @@ numbers separate from unassisted human timings.
 
 Open the original shared Task again as the Contributor. Follow **Open
 accepted answer 2** and compare the Markdown and decision with the admin’s.
+Use **Copy decision link** and open the link from a second participating
+browser. Confirm it shows the same accepted version. Replace the digest
+and check that no substitute answer opens. Test an older link after
+withdrawal and confirm the room cannot be read.
 Demote the admin and check the live view, decision read and replay. Record
 restart evidence separately. The personal coordinator requires sharing off,
 so this check cannot qualify a return to a private chat or named channel.

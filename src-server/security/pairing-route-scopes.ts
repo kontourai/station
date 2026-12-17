@@ -5027,6 +5027,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // read or clear only the request principal's own credential.
     { method: 'GET', path: '/integrations/:id/account' },
     { method: 'DELETE', path: '/integrations/:id/account' },
+    // A resource read contacts the saved server. The handler also requires a verified person.
+    { method: 'POST', path: '/integrations/:id/app-resource' },
     { method: 'POST', path: '/integrations/:id/oauth/authorize' },
     { method: 'POST', path: '/integrations/:id/oauth/callback' },
     { method: 'POST', path: '/integrations/:id/reconnect' },
