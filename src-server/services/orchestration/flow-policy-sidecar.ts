@@ -14,6 +14,12 @@ import type { SessionLifecycleState } from '@kontourai/station-contracts/session
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
 import type { SessionBuilderRunView } from '@kontourai/station-contracts/workflow';
 import type { ProviderAdapterShape } from '../../providers/adapter-shape.js';
+import {
+  attributedQuotation,
+  boundQuotedDenialText,
+  quotedForeignFragment,
+  toolNameForDenialMessage,
+} from '../../runtime/agents/denial-message.js';
 // IMPORTANT (T12): the suite vi.mocks '../../../telemetry/metrics.js' by
 // resolved module id; from this directory the compliant specifier is
 // '../../telemetry/metrics.js'. A barrel or different depth silently gets
@@ -27,6 +33,7 @@ import { errorMessage } from '../../utils/error-message.js';
 import {
   type AgentPolicyService,
   extractToolFilePath,
+  type PolicyReasonAuthor,
   resolveSessionPolicyBinding,
 } from '../agents/agent-policy-service.js';
 import { DefaultCommandEvidenceRoutingPolicy } from '../evidence/command-evidence-routing-policy.js';
@@ -171,6 +178,36 @@ export interface FlowPolicySidecarDeps {
  * accessors. No Map handle crosses the seam (T13); the three counters
  * import from the T12-compliant specifier.
  */
+/**
+ * #319: the post-hoc config-protection warning is the second consumer of the
+ * same verdict reason the pre-tool denial path renders, so it takes the same
+ * bounds. Station's sentence names the tool through the denial composer's
+ * identifier sanitizer and the path argument as a flattened, capped quotation.
+ * A hook-authored reason (the `native` engine's raw `stderr`/`stdout`) is
+ * quoted and attributed; only a reason the policy service declared
+ * Station-authored continues Station's sentence. An undeclared author fails
+ * closed to the hook rendering, matching `pre-tool-policy.ts`.
+ */
+function postHocConfigProtectionMessage(
+  toolName: string,
+  filePath: string,
+  verdict: { reason?: string; reasonAuthor?: PolicyReasonAuthor },
+): string {
+  const target = quotedForeignFragment(filePath);
+  const sentence =
+    `Config-protection policy flagged tool '${toolNameForDenialMessage(toolName)}'` +
+    `${target ? ` writing ${target}` : ''} (post-hoc — this runtime ` +
+    'dispatches tools natively, so Station cannot block).';
+  const reason = verdict.reason?.trim() ?? '';
+  if (reason.length === 0) return sentence;
+  if (verdict.reasonAuthor === 'station') return `${sentence} ${reason}`;
+  const quotation = attributedQuotation({
+    source: 'config-protection hook',
+    text: reason,
+  });
+  return quotation ? `${sentence} ${quotation}` : sentence;
+}
+
 export class FlowPolicySidecar {
   private readonly readinessBridge?: FlowReadinessBridge;
   private readonly commandEvidenceBridge?: FlowCommandEvidenceBridge;
@@ -776,11 +813,15 @@ export class FlowPolicySidecar {
             method: 'runtime.warning',
             severity: 'warning',
             code: 'policy.config-protection.post-hoc',
-            message:
-              `Config-protection policy flagged ${event.toolName} on ` +
-              `${filePath} (post-hoc — this runtime dispatches tools ` +
-              `natively, so Station cannot block): ${verdict.reason ?? ''}`.trim(),
-            details: { toolName: event.toolName, filePath },
+            message: postHocConfigProtectionMessage(
+              event.toolName,
+              filePath,
+              verdict,
+            ),
+            details: {
+              toolName: toolNameForDenialMessage(event.toolName),
+              filePath: boundQuotedDenialText(filePath),
+            },
           });
         }
         return;

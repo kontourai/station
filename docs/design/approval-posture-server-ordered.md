@@ -1323,7 +1323,14 @@ A `spawn-wrapper` `os-profile` provider for Claude only. Mechanism `seatbelt`.
     and `container` (#2496) is the level that hides them.
   - Kernel-tested denials: a hidden file read directly, through the
     `/System/Volumes/Data` firmlink, through a symlink and in another case;
-    a hard link or clone of it made from inside; a write to a sibling that
+    a hidden path that is itself a link, after the host replaces the link by
+    rename with a real file (#4807: each hidden path is denied both as named,
+    its directory resolved, and resolved, because a rule on the link's
+    target does not cover the real file renamed into the link's place); a
+    Station root that is a link, whose `installs` tree stays readable through
+    the link (the installer names it that way: the link's own metadata and
+    the named `installs` tree are re-opened) while the rest of the root stays
+    hidden; a hard link or clone of it made from inside; a write to a sibling that
     shares a granted path's prefix; a denied git path in another case;
     launching an app from the workspace (`open`, LaunchServices `-54`);
     running a setuid program (`crontab`); reading the login Keychain through
