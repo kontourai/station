@@ -93,29 +93,46 @@ interface PluginConfigRouteDeps {
  *    would otherwise silently drop a legitimate setting from every
  *    subsequent broadcast with nothing signalling it to the client.
  *
+ * Both axes reach inside an object- or array-typed value (#391): the
+ * settings body is not validated against `field.type`, so a field can hold
+ * `{"token":"…"}`. A nested key the key axis matches withholds the whole
+ * field, and a nested string the value axis matches warns, exactly as they
+ * would at the top level.
+ *
  * `field.secret` remains the primary, author-declared signal; these two
  * axes only catch what that declaration missed.
+ *
+ * `changedKeys`, when given, limits the warnings to the fields this request
+ * wrote (#391): a stored value that trips an axis is still withheld from
+ * every later event, but it is not re-logged on every unrelated PUT.
  */
 export function emittedPluginSettings(
   pluginName: string,
   manifestSettings: PluginSettingField[],
   nextSettings: Record<string, unknown>,
   logger: Logger,
+  changedKeys?: ReadonlySet<string>,
 ): Record<string, unknown> {
   const emitted: Record<string, unknown> = Object.create(null);
   for (const field of manifestSettings) {
     if (field.secret || !Object.hasOwn(nextSettings, field.key)) continue;
     const value = nextSettings[field.key];
+    const warn = (message: string) => {
+      if (!changedKeys || changedKeys.has(field.key)) logger.warn(message);
+    };
+    const scan = scanSettingValue(value);
 
-    if (isSecretField(field.key)) {
-      logger.warn(
-        `Plugin '${pluginName}' setting '${field.key}' is not declared secret but its key name matches a known secret-field name; withholding it from the plugins:settings-changed event.`,
+    if (isSecretField(field.key) || scan.secretKey !== undefined) {
+      warn(
+        scan.secretKey === undefined || isSecretField(field.key)
+          ? `Plugin '${pluginName}' setting '${field.key}' is not declared secret but its key name matches a known secret-field name; withholding it from the plugins:settings-changed event.`
+          : `Plugin '${pluginName}' setting '${field.key}' is not declared secret but it holds a nested key ('${scan.secretKey}') that matches a known secret-field name; withholding it from the plugins:settings-changed event.`,
       );
       continue;
     }
 
-    if (typeof value === 'string' && value && containsKnownCredential(value)) {
-      logger.warn(
+    if (scan.credentialShaped) {
+      warn(
         `Plugin '${pluginName}' setting '${field.key}' is not declared secret but its value matched a secret-shaped pattern during redaction; emitting it as-is on the plugins:settings-changed event because a value-only match is not reliable enough to withhold (this may be a false positive, e.g. a "Basic"/"Bearer"-prefixed non-credential string).`,
       );
     }
@@ -124,6 +141,45 @@ export function emittedPluginSettings(
   }
   return emitted;
 }
+
+/**
+ * Walks a setting value for both axes: the first nested key `isSecretField`
+ * matches, and whether any string in it is credential-shaped. Depth is
+ * already bounded by `pluginSettingsSchema` and size by the route's body
+ * cap.
+ */
+function scanSettingValue(value: unknown): {
+  secretKey?: string;
+  credentialShaped: boolean;
+} {
+  let credentialShaped = false;
+  const pending: unknown[] = [value];
+  while (pending.length > 0) {
+    const current = pending.pop();
+    if (typeof current === 'string') {
+      if (!credentialShaped && current && containsKnownCredential(current))
+        credentialShaped = true;
+      continue;
+    }
+    if (typeof current !== 'object' || current === null) continue;
+    if (Array.isArray(current)) {
+      for (const item of current) pending.push(item);
+      continue;
+    }
+    for (const [key, nested] of Object.entries(current)) {
+      if (isSecretField(key)) return { secretKey: key, credentialShaped };
+      pending.push(nested);
+    }
+  }
+  return { credentialShaped };
+}
+
+/**
+ * The most a settings PUT body may carry (#391). Every string in it is run
+ * through the credential patterns before the change event is emitted, so the
+ * body is bounded before it is parsed.
+ */
+export const PLUGIN_SETTINGS_MAX_BODY_BYTES = 256 * 1024;
 
 export function registerPluginConfigRoutes(
   app: Hono,
@@ -214,7 +270,9 @@ export function registerPluginConfigRoutes(
 
   app.put(
     '/:name/settings',
-    validate(pluginSettingsSchema),
+    validate(pluginSettingsSchema, {
+      maxBodyBytes: PLUGIN_SETTINGS_MAX_BODY_BYTES,
+    }),
     capture,
     async (c) => {
       const name = decodeURIComponent(param(c, 'name'));
@@ -295,6 +353,7 @@ export function registerPluginConfigRoutes(
           manifest.settings || [],
           nextSettings,
           logger,
+          new Set(Object.keys(incomingSettings)),
         ),
       });
 

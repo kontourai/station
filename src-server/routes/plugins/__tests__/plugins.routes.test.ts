@@ -529,6 +529,9 @@ vi.mock('../../../domain/config-loader.js', () => ({
 }));
 
 const { createPluginRoutes } = await import('../plugins.js');
+const { PLUGIN_SETTINGS_MAX_BODY_BYTES } = await import(
+  '../plugin-config-routes.js'
+);
 const { operatorPluginVisibility } = await import(
   './plugin-visibility-test-support.js'
 );
@@ -2100,6 +2103,109 @@ describe('Plugin Routes', () => {
     expect(mockOverrides['test-plugin']).toMatchObject({
       disabled: ['test-provider'],
       settings: { displayLabel: 'visible-key', secretToken: 'stored-secret' },
+    });
+  });
+
+  // #391: the shared fixture's fields are degenerate for the key axis
+  // (`displayLabel` is plain, `secretToken` is declared secret), so these
+  // cases add a field that is NOT declared secret but is secret-named
+  // (`apiKey`) and an object-typed one (`connection`).
+  describe('#391: the settings-changed guard through the route', () => {
+    const guardedManifest = {
+      ...mockManifest,
+      settings: [
+        ...mockManifest.settings,
+        { key: 'apiKey', label: 'API key', type: 'string' },
+        { key: 'connection', label: 'Connection', type: 'string' },
+      ],
+    };
+    const put = (settings: Record<string, unknown>) =>
+      setup().request('/test-plugin/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ settings }),
+      });
+    const emittedSettings = () =>
+      eventBus.emit.mock.calls.find(
+        ([event]) => event === 'plugins:settings-changed',
+      )?.[1]?.settings as Record<string, unknown> | undefined;
+    const guardWarnings = () =>
+      logger.warn.mock.calls.filter(
+        ([message]) =>
+          typeof message === 'string' &&
+          message.includes('plugins:settings-changed'),
+      );
+
+    beforeEach(() => {
+      manifestFileText.override = JSON.stringify(guardedManifest);
+      eventBus.emit.mockClear();
+      logger.warn.mockClear();
+    });
+
+    test('a secret-named field the manifest did not declare secret is withheld from the event', async () => {
+      const response = await put({
+        displayLabel: 'visible',
+        apiKey: 'sk_live_51H8xQ2eZvKYlo2Cabcdefghijkl',
+      });
+      expect(response.status).toBe(200);
+      expect(mockOverrides['test-plugin'].settings.apiKey).toBe(
+        'sk_live_51H8xQ2eZvKYlo2Cabcdefghijkl',
+      );
+      expect(emittedSettings()).toEqual({ displayLabel: 'visible' });
+      expect(JSON.stringify(eventBus.emit.mock.calls)).not.toContain(
+        'sk_live_',
+      );
+      expect(guardWarnings()).toHaveLength(1);
+      expect(guardWarnings()[0]?.[0]).toContain("'apiKey'");
+    });
+
+    test('an object value with a secret-named key inside is withheld, not broadcast verbatim', async () => {
+      const response = await put({
+        connection: { host: 'db.example.com', token: 'AKIAABCDEFGHIJKLMNOP' },
+      });
+      expect(response.status).toBe(200);
+      expect(emittedSettings()).not.toHaveProperty('connection');
+      expect(JSON.stringify(eventBus.emit.mock.calls)).not.toContain('AKIA');
+      expect(guardWarnings()).toHaveLength(1);
+      expect(guardWarnings()[0]?.[0]).toContain("'token'");
+    });
+
+    test('a credential-shaped string inside an array value warns, as a top-level one does', async () => {
+      const response = await put({
+        connection: ['primary', 'AKIAABCDEFGHIJKLMNOP'],
+      });
+      expect(response.status).toBe(200);
+      expect(emittedSettings()).toMatchObject({
+        connection: ['primary', 'AKIAABCDEFGHIJKLMNOP'],
+      });
+      expect(guardWarnings()).toHaveLength(1);
+      expect(guardWarnings()[0]?.[0]).toContain('secret-shaped pattern');
+    });
+
+    test('a PUT that changes only displayLabel does not re-warn about stored values', async () => {
+      mockOverrides['test-plugin'] = {
+        settings: {
+          apiKey: 'sk_live_51H8xQ2eZvKYlo2Cabcdefghijkl',
+          connection: 'AKIAABCDEFGHIJKLMNOP',
+        },
+      };
+      const response = await put({ displayLabel: 'renamed' });
+      expect(response.status).toBe(200);
+      // Still withheld from the event, only no longer re-logged.
+      expect(emittedSettings()).toEqual({
+        displayLabel: 'renamed',
+        connection: 'AKIAABCDEFGHIJKLMNOP',
+      });
+      expect(guardWarnings()).toEqual([]);
+    });
+
+    test('a settings body over the cap is refused before anything is stored', async () => {
+      const response = await put({
+        displayLabel: 'x'.repeat(PLUGIN_SETTINGS_MAX_BODY_BYTES),
+      });
+      expect(response.status).toBe(413);
+      expect(mockOverrides['test-plugin']).toBeUndefined();
+      expect(emittedSettings()).toBeUndefined();
     });
   });
 
