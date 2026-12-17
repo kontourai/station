@@ -619,6 +619,9 @@ export function wireApprovalInboxNotifications(
     // A Session that acts for no person (an automation's) says which Task
     // is waiting; an ordinary chat's card is unchanged.
     const waitingTask = provider.unattendedSessionTitle(event.threadId);
+    // #6083: an engine can reuse a request ID on a thread. The tag names the
+    // request; the event ID names which opening this card answers, so a
+    // later opening gets a live card of its own, not the settled one.
     const notification = await notificationService.schedule(
       APPROVAL_INBOX_SOURCE,
       {
@@ -652,6 +655,7 @@ export function wireApprovalInboxNotifications(
           toolName: toolRequestFromPayload(event.payload).toolName,
         },
       },
+      { occurrenceKey: 'requestEventId' },
     );
     // A rewrite can race the request's resolution: the card is settled
     // (actioned, expired) between the binding read and this write. A settled

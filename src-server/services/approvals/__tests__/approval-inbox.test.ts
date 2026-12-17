@@ -1026,6 +1026,115 @@ describe('approval inbox notifications', () => {
     expect(orchestrationService.dispatch).not.toHaveBeenCalled();
   });
 
+  describe('#6083: a request ID reused on a thread', () => {
+    const opening = (eventId: string) => ({
+      event: {
+        createdAt: new Date().toISOString(),
+        eventId,
+        method: 'request.opened',
+        payload: { toolName: 'bash.exec' },
+        provider: 'codex',
+        requestId: 'req-reused',
+        requestType: 'approval',
+        threadId: 'thread-reused',
+        title: 'Needs approval',
+      },
+    });
+    const resolution = (status: 'approved' | 'expired') => ({
+      event: {
+        createdAt: new Date().toISOString(),
+        method: 'request.resolved',
+        provider: 'codex',
+        requestId: 'req-reused',
+        status,
+        threadId: 'thread-reused',
+      },
+    });
+
+    test.each(['actioned', 'expired', 'dismissed'] as const)(
+      'after a %s card, the later opening gets a live card of its own, and decisions settle only it',
+      async (prior) => {
+        await emit('orchestration:event', opening('event-a'));
+        const [first] = await notificationService.list();
+        if (prior === 'dismissed') await notificationService.dismiss(first!.id);
+        else
+          await emit(
+            'orchestration:event',
+            resolution(prior === 'expired' ? 'expired' : 'approved'),
+          );
+        expect(
+          (await notificationService.list()).find(({ id }) => id === first!.id),
+        ).toMatchObject({ status: prior });
+
+        await emit('orchestration:event', opening('event-b'));
+        const cards = await notificationService.list();
+        expect(cards).toHaveLength(2);
+        const earlier = cards.find(({ id }) => id === first!.id);
+        const later = cards.find(({ id }) => id !== first!.id);
+        // The earlier card keeps its settled status and its own event.
+        expect(earlier).toMatchObject({
+          status: prior,
+          metadata: expect.objectContaining({ requestEventId: 'event-a' }),
+        });
+        expect(later).toMatchObject({
+          status: 'delivered',
+          metadata: expect.objectContaining({
+            requestEventId: 'event-b',
+            requestKey: 'orchestration:thread-reused:req-reused',
+          }),
+        });
+
+        // Decisions are bound to the later opening's event.
+        vi.mocked(orchestrationService.dispatch).mockClear();
+        await notificationService.action(later!.id, 'accept');
+        expect(orchestrationService.dispatch).toHaveBeenCalledWith({
+          type: 'respondToRequest',
+          threadId: 'thread-reused',
+          requestId: 'req-reused',
+          expectedRequestEventId: 'event-b',
+          decision: 'accept',
+        });
+        const settled = await notificationService.list();
+        expect(settled.find(({ id }) => id === later!.id)).toMatchObject({
+          status: 'actioned',
+        });
+        expect(settled.find(({ id }) => id === first!.id)).toMatchObject({
+          status: prior,
+        });
+      },
+    );
+
+    test('a rewrite for the same opening still dedupes to its one card', async () => {
+      await emit('orchestration:event', opening('event-a'));
+      await emit('orchestration:event', opening('event-a'));
+      expect(await notificationService.list()).toHaveLength(1);
+    });
+
+    test('a later opening while the earlier card is still live expires it and delivers its own', async () => {
+      await emit('orchestration:event', opening('event-a'));
+      const [first] = await notificationService.list();
+      await emit('orchestration:event', opening('event-b'));
+      const cards = await notificationService.list();
+      expect(cards).toHaveLength(2);
+      expect(cards.find(({ id }) => id === first!.id)).toMatchObject({
+        status: 'expired',
+      });
+      expect(cards.find(({ id }) => id !== first!.id)).toMatchObject({
+        status: 'delivered',
+        metadata: expect.objectContaining({ requestEventId: 'event-b' }),
+      });
+      // Its resolution settles the live card only.
+      await emit('orchestration:event', resolution('approved'));
+      const settled = await notificationService.list();
+      expect(settled.find(({ id }) => id !== first!.id)).toMatchObject({
+        status: 'actioned',
+      });
+      expect(settled.find(({ id }) => id === first!.id)).toMatchObject({
+        status: 'expired',
+      });
+    });
+  });
+
   test('creates notifications for approval registry requests and actions them through the registry', async () => {
     const approvalPromise = approvalRegistry.register('approval-1', {
       metadata: {
