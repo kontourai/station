@@ -1,0 +1,9 @@
+{
+  "revision": "64a27c23a520cdcdd08f6c6c5262bb2670c07983",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the independent load of ChatDockMobileHeader and the Inbox tests against the module map and Station connections design. Waiting for the actual switcher preserves the draft, navigation, foreground and selection checks. The dock controller still owns activation and delivery. All 126 pane tests passed after reproducing three switcher failures.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the independent load of ChatDockMobileHeader and the Inbox tests against the module map and Station connections design. Waiting for the actual switcher preserves the draft, navigation, foreground and selection checks. The dock controller still owns activation and delivery. All 126 pane tests passed after reproducing three switcher failures.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}
