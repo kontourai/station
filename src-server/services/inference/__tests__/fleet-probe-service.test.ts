@@ -206,6 +206,28 @@ describe('the probe runs a real bounded completion over the fleet path', () => {
     expect(observation.status).toBe('failed');
     expect(observation.failureCode).toBe('peer-unreachable');
   });
+
+  it('names a probe that outlived its own deadline probe-timeout, not unreachable', async () => {
+    let signal: AbortSignal | undefined;
+    const service = new FleetProbeService({
+      timeoutMs: 5,
+      // Never answers; settles only when the probe's own deadline aborts it.
+      fetchImpl: ((_url: string, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          signal = init?.signal ?? undefined;
+          signal?.addEventListener('abort', () =>
+            reject(Object.assign(new Error('aborted'), { name: 'AbortError' })),
+          );
+        })) as unknown as typeof fetch,
+    });
+
+    const observation = await service.refresh(TARGET);
+
+    expect(signal?.aborted).toBe(true);
+    expect(observation.status).toBe('failed');
+    expect(observation.failureCode).toBe('probe-timeout');
+    expect(service.observe(TARGET)?.failureCode).toBe('probe-timeout');
+  });
 });
 
 describe('observe() never performs I/O on the routing path', () => {
