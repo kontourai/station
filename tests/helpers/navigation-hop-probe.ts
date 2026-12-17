@@ -15,8 +15,8 @@ import type { Page } from '@playwright/test';
  * `pressToArrivalMs` ends at the first frame showing the destination's
  * heading with no placeholder in `main`; settlement then requires ten
  * further frames so a late placeholder or shift is still counted. Frame
- * timestamps are rAF times, so these approximate paint, not the
- * compositor's presentation time.
+ * times are taken when each rAF callback runs, so they approximate paint,
+ * not the compositor's presentation time.
  */
 export interface NavigationHopObservation {
   name: string;
@@ -98,7 +98,11 @@ export async function measureNavigationHop(
     shifts.observe({ type: 'layout-shift' });
     let framesSinceArrival = -1;
     let handle = 0;
-    const sample = (t: number) => {
+    const sample = () => {
+      // The callback's own time, not the rAF frame-start argument: a frame
+      // that began before the press but runs after it would otherwise
+      // record arrival before the press.
+      const t = performance.now();
       if (probe.pressAt !== null) {
         const main = document.getElementById('station-main');
         const placeholder = Boolean(
