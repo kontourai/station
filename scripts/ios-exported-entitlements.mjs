@@ -15,9 +15,11 @@ function assertObject(value) {
 }
 
 /**
- * The keys App Store signing writes into every exported Station binary, as
- * the first signed Nightly with both extensions showed (run 36295895609,
- * recorded on #2745): its identity, `get-task-allow` (always false: a
+ * The keys App Store signing writes into every exported Station binary of a
+ * Live Activity build, as the first signed Nightly with both extensions
+ * showed (run 36295895609, recorded on #2745) and as `codesign -d
+ * --entitlements` reads them from the retained Nightly IPA of run
+ * 49731097603: its identity, `get-task-allow` (always false: a
  * debugger can never attach to a store build) and the keychain groups.
  * `beta-reports-active` is TestFlight's and may be absent from another
  * distribution, so it is allowed, never required. Each mode adds only what
@@ -31,7 +33,6 @@ const SIGNED_KEYS = Object.freeze([
   'keychain-access-groups',
   'beta-reports-active',
 ]);
-const APP_KEYS = Object.freeze([...SIGNED_KEYS]);
 const LIVE_ACTIVITY_APP_KEYS = Object.freeze([
   ...SIGNED_KEYS,
   'aps-environment',
@@ -81,8 +82,10 @@ function sameList(actual, expected) {
  * default group then the one it shares with the widget, in that order (the
  * plugin derives the shared group from the first), and APNs must be
  * `apsEnvironment` — the environment the build wrote, never inferred here.
- * Either way the key set is closed (`assertSignedKeySet`, #2745): push only
- * in a Live Activity build, `get-task-allow` false, nothing unlisted.
+ * A Live Activity build's key set is closed (`assertSignedKeySet`, #2745):
+ * `get-task-allow` false, nothing unlisted. A build without the widget (Stable
+ * with its push switch off) keeps the older open check until a signed export
+ * of that shape shows its real key set.
  *
  * @param {unknown} value
  * @param {{ team: string, bundleId: string, liveActivity?: boolean, apsEnvironment?: string }} options
@@ -144,11 +147,7 @@ export function inspectExportedIosEntitlements(
       'Exported iOS entitlements contain an unexpected shared application group.',
     );
   }
-  assertSignedKeySet(
-    value,
-    liveActivity ? LIVE_ACTIVITY_APP_KEYS : APP_KEYS,
-    'iOS',
-  );
+  if (liveActivity) assertSignedKeySet(value, LIVE_ACTIVITY_APP_KEYS, 'iOS');
   return {
     applicationIdentifier,
     teamIdentifier,

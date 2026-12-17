@@ -103,20 +103,16 @@ describe('exported iOS entitlement verification', () => {
     ).toThrow('unexpected shared application group');
   });
 
-  test('refuses push outside a Live Activity build', () => {
+  // No signed export of a build without the widget (Stable with push off)
+  // has shown its real key set yet, so this mode is not closed (#2745).
+  test('a build without the widget keeps the open check until its signed key set is observed', () => {
     expect(() =>
       inspectExportedIosEntitlements(
-        { ...required, 'aps-environment': 'production' },
+        { ...required, 'com.apple.developer.healthkit': true },
         { team, bundleId },
       ),
-    ).toThrow('unexpected key(s): aps-environment.');
+    ).not.toThrow();
   });
-
-  closedSetCases(
-    { ...required, 'keychain-access-groups': [applicationIdentifier] },
-    (value) => inspectExportedIosEntitlements(value, { team, bundleId }),
-    'iOS',
-  );
 });
 
 describe('exported entitlements of a Live Activity build (#2513)', () => {
