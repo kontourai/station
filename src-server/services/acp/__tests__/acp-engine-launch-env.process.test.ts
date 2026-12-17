@@ -1,5 +1,5 @@
-import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import type {
   ACPConnectionConfig,
   ACPConnectionRegistryEntry,
@@ -36,7 +36,7 @@ const silentLogger = {
 const DESCRIPTOR_ONLY = 'GOOSE_TEST_DESCRIPTOR_ONLY';
 const USER_WINS = 'GOOSE_TEST_USER_WINS';
 
-function stubEngine(dir: string, recordPath: string): string {
+function writeEngineScript(dir: string, recordPath: string): string {
   const script = join(dir, 'record-env.mjs');
   writeFileSync(
     script,
@@ -49,13 +49,7 @@ appendFileSync(${JSON.stringify(recordPath)}, JSON.stringify({
 }) + '\\n');
 `,
   );
-  const launcher = join(dir, 'stub-engine');
-  writeFileSync(
-    launcher,
-    `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`,
-  );
-  chmodSync(launcher, 0o755);
-  return launcher;
+  return script;
 }
 
 function launches(recordPath: string) {
@@ -74,11 +68,10 @@ function registerEntry(entry: ACPConnectionRegistryEntry, builtin = true) {
 }
 
 /** A built-in entry names the executable, as the catalogue does; the connection holds its full path. */
-const STUB_NAME = 'stub-engine';
+const STUB_NAME = basename(process.execPath);
 
 describe('engine descriptor launch environment', () => {
   let recordPath: string;
-  let command: string;
   let connection: ACPConnectionConfig;
   const previousUserValue = process.env[USER_WINS];
 
@@ -86,12 +79,11 @@ describe('engine descriptor launch environment', () => {
     const dir = makeTempDir('station-launch-env-');
     recordPath = join(dir, 'launches.jsonl');
     writeFileSync(recordPath, '');
-    command = stubEngine(dir, recordPath);
     connection = {
       id: 'stub',
       name: 'Stub',
-      command,
-      args: [],
+      command: process.execPath,
+      args: [writeEngineScript(dir, recordPath)],
       enabled: true,
     };
     // The environment Station would launch with already has this one.
@@ -225,12 +217,6 @@ describe('engine descriptor launch environment', () => {
       script,
       `import { appendFileSync } from 'node:fs';\nappendFileSync(${JSON.stringify(tmpRecord)}, JSON.stringify(process.env.TMPDIR ?? null) + '\\n');\n`,
     );
-    const launcher = join(dir, 'stub-engine');
-    writeFileSync(
-      launcher,
-      `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`,
-    );
-    chmodSync(launcher, 0o755);
     const previousHome = process.env.STATION_HOME;
     process.env.STATION_HOME = home;
     const uninstall = installSessionTmpDirPolicy(
@@ -238,7 +224,7 @@ describe('engine descriptor launch environment', () => {
     );
     try {
       const adapter = new AcpAdapter({
-        getConnections: async () => [{ ...connection, command: launcher }],
+        getConnections: async () => [{ ...connection, args: [script] }],
         logger: silentLogger,
       });
       await adapter

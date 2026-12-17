@@ -1937,9 +1937,13 @@ its folder and its temp directories, and on macOS it cannot create, change or
 read any `.codex` or `.claude` directory in the folder, at any depth, which
 other sessions there would load. The profile also denies commands access to
 Station's private data and common credential locations, including SSH keys
-and the selected Codex login file. Codex itself still uses its own login to
-reach the model. This command sandbox does not isolate the entire engine.
-It ignores every
+and the selected Codex login file. If a project or its Git directory would
+reopen one of those locations, Station stops the launch. Choose a project
+outside the private folder. Chats without a project can still use their
+own workspace. Codex itself uses its own login to reach the model. This
+command sandbox does not isolate the entire engine.
+
+Station ignores every
 `sandbox_workspace_write.writable_roots` setting and every `sandbox_mode` or
 `default_permissions` setting, whether from the folder's configuration or
 your own. It also ignores `sandbox_workspace_write.network_access`: to give

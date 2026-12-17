@@ -185,7 +185,12 @@ describe.skipIf(!codexBinary || process.platform !== 'linux')(
       vi.stubEnv('STATION_HOME', stationHome);
       let profile: string[];
       try {
-        profile = codexConfinementConfigArgs('workspace', plan);
+        profile = codexConfinementConfigArgs(
+          'workspace',
+          plan,
+          codexHome,
+          worktree,
+        );
       } finally {
         vi.unstubAllEnvs();
       }
@@ -477,11 +482,13 @@ describe.skipIf(
     const actual = join(root, 'private-store');
     for (const dir of [workspace, scratch, codexHome, login, actual])
       mkdirSync(dir, { recursive: true });
+    mkdirSync(join(login, '.config', 'gh'), { recursive: true });
     symlinkSync(actual, join(login, '.ssh'));
     const files = [
       join(station, 'fixture'),
       join(runtime, 'credential'),
       join(actual, 'fixture'),
+      join(login, '.config', 'gh', 'hosts.yml'),
       join(codexHome, 'auth.json'),
     ];
     vi.stubEnv('HOME', login);
@@ -489,13 +496,23 @@ describe.skipIf(
     vi.stubEnv('STATION_HOME', runtime);
     let profile: string[];
     try {
-      profile = codexConfinementConfigArgs('workspace', undefined, codexHome);
+      profile = codexConfinementConfigArgs(
+        'workspace',
+        undefined,
+        codexHome,
+        workspace,
+      );
     } finally {
       vi.unstubAllEnvs();
     }
     // The secrets did not have to exist when the profile was built.
     for (const file of files) writeFileSync(file, '{}');
     symlinkSync(files[1], join(workspace, 'alias'));
+    const probes = [
+      ...files,
+      join(login, '.ssh', 'fixture'),
+      join(workspace, 'alias'),
+    ];
     const probe = (args: string[]) => {
       const result = spawnSync(
         codexBinary!,
@@ -509,8 +526,7 @@ describe.skipIf(
           '-ec',
           'echo ok > output; echo ok > "$TMPDIR/probe"; for file do if cat "$file" >/dev/null 2>&1; then echo readable; else echo hidden; fi; done',
           'probe',
-          ...files,
-          join(workspace, 'alias'),
+          ...probes,
         ],
         {
           cwd: workspace,
@@ -530,10 +546,10 @@ describe.skipIf(
       return result.stdout.trim().split('\n');
     };
     expect(probe(['-P', ':workspace'])).toEqual(
-      Array(files.length + 1).fill('readable'),
+      Array(probes.length).fill('readable'),
     );
     expect(probe(['-P', STATION_CODEX_PERMISSION_PROFILE, ...profile])).toEqual(
-      Array(files.length + 1).fill('hidden'),
+      Array(probes.length).fill('hidden'),
     );
   }, 65_000);
 });

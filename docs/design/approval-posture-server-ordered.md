@@ -972,8 +972,14 @@ Its posture comes from the `sandbox` and `activePermissionProfile` of Codex's
     `.git/hooks`, `refs/remotes` and `packed-refs` became writable).
     The same profile denies the Station root and runtime home, the secret
     paths shared with Seatbelt and bubblewrap, and the selected Codex
-    home's `auth.json`. It covers both the configured paths and their
-    resolved targets at launch. The engine process still needs its own
+    home's `auth.json`. On Linux the sandbox masks resolved targets at
+    launch. It uses one mount per outermost denied path because bubblewrap
+    cannot mount on a symlink or below an already hidden directory. A link
+    that changes after launch can point somewhere else. Other platforms
+    also get the configured names. Station refuses a workspace or Git grant
+    inside a protected location before spawning Codex. Private chat folders
+    under `scratch` and `runtime/codex-workspaces/session` stay available.
+    The engine process still needs its own
     credentials. The profile applies to sandboxed commands and does not
     isolate the app-server itself or block native credential APIs.
   - `-c sandbox_workspace_write.writable_roots=[]`, for a thread not under

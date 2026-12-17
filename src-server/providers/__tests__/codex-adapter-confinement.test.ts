@@ -152,6 +152,7 @@ const NOT_REQUIRED_WORKSPACE: ConfinementPlan = {
 
 async function start(input: {
   threadId: string;
+  cwd?: string;
   approvalMode?: 'ask' | 'auto' | 'never';
   confinement: StationConfinement;
   plan?: ConfinementPlan;
@@ -210,7 +211,7 @@ async function start(input: {
   const startInput: ProviderSessionStartInput = {
     provider: 'codex',
     threadId: input.threadId,
-    cwd: '/workspace/repo',
+    cwd: input.cwd ?? '/workspace/repo',
     modelId: 'gpt-5.5',
     ...(input.approvalMode
       ? { modelOptions: { approvalMode: input.approvalMode } }
@@ -945,6 +946,48 @@ describe('#3800: workspace configuration cannot widen a confined Codex sandbox',
     expect(run.outcome).toEqual({ ok: true });
     expect(run.spawnArgs).toBeUndefined();
     await run.cleanup();
+  });
+});
+
+describe('Codex workspace access to Station data', () => {
+  const makeTempDir = trackTempDirs();
+
+  test('refuses a workspace inside private state before spawning, but allows a chat folder in the same home', async () => {
+    const home = realpathSync(makeTempDir('codex-private-home-'));
+    const security = join(home, 'security');
+    const scratch = join(home, 'scratch', 'chat');
+    mkdirSync(security);
+    mkdirSync(scratch, { recursive: true });
+    vi.stubEnv('STATION_HOME', home);
+    const processFactory = vi.fn((): never => {
+      throw new Error('unexpected engine launch');
+    });
+    const adapter = new CodexAdapter({ processFactory });
+    try {
+      await expect(
+        adapter.startSession({
+          provider: 'codex',
+          threadId: 'protected',
+          cwd: security,
+          confinement: 'workspace',
+        }),
+      ).rejects.toMatchObject({ code: 'confinement_workspace_incompatible' });
+      expect(processFactory).not.toHaveBeenCalled();
+      const run = await start({
+        threadId: 'chat',
+        cwd: scratch,
+        confinement: 'workspace',
+        plan: NOT_REQUIRED_WORKSPACE,
+      });
+      try {
+        expect(run.outcome).toEqual({ ok: true });
+      } finally {
+        await run.cleanup();
+      }
+    } finally {
+      vi.unstubAllEnvs();
+      await adapter.stopAll();
+    }
   });
 });
 
