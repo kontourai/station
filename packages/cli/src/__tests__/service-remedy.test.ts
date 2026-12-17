@@ -247,6 +247,7 @@ describe('the reinstall command for a unit no installer owns', () => {
   function runInShell(command: string) {
     const result = spawnSync('sh', ['-c', `unset STATION_ROOT; ${command}`], {
       encoding: 'buffer',
+      windowsHide: true,
     });
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(0);
