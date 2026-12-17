@@ -310,7 +310,25 @@
 
     "src-ui/src/views/project-settings/__tests__/ProjectOpenFactorySection.test.tsx",
 
-    "src-ui/src/views/project-settings/projectOpenFactoryClient.ts"
+    "src-ui/src/views/project-settings/projectOpenFactoryClient.ts",
+
+    "config/feature-previews/open-factory-runs.json",
+
+    "src-ui/src/views/project-settings/OpenFactoryRehearsalSetup.tsx",
+
+    "src-ui/src/views/project-settings/OpenFactoryRunDetail.tsx",
+
+    "src-ui/src/views/project-settings/OpenFactoryRunParts.tsx",
+
+    "src-ui/src/views/project-settings/OpenFactoryRuns.css",
+
+    "src-ui/src/views/project-settings/ProjectOpenFactoryRunsSection.tsx",
+
+    "src-ui/src/views/project-settings/__tests__/ProjectOpenFactoryRunsSection.test.tsx",
+
+    "src-ui/src/views/project-settings/openFactoryRunClient.ts",
+
+    "src-ui/src/views/task-workspace/TaskOpenFactoryRunPanel.tsx"
   ],
 
   "checks": [
