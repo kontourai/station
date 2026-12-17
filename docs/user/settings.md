@@ -905,6 +905,33 @@ and fresh public proof. Nearby hints alone never authorize credential use.
 Installed-shell failover remains NOT_VERIFIED; see
 [Station routes](https://github.com/kontourai/station/blob/main/docs/design/station-routes.md).
 
+On a private computer or phone, **Remember this device** lets you open a
+bookmark in another tab of the same browser profile for up to 30 days. Turn on
+**Developer tools** and **Station routes preview** in **Settings → Advanced**
+on that browser. After pairing by code, turn on **Remember this device** on
+the confirmation screen or in **Settings → Devices → Routes**. It starts off.
+It appears for a paired browser using a device key at the Station’s exact
+HTTPS address. A Station that already keeps you signed in with a secure
+cookie handles that separately.
+
+Turning off **Remember this device** forgets the saved sign-in. Already
+signed-in tabs keep working. Turning off the preview pauses restoration.
+To revoke access everywhere for this browser, remove the device from
+**Station → Devices with access** on the host. If the original tab is gone
+and you haven’t opted in yet, pair once more.
+
+In **Settings → Devices → Routes**, open **Set up remote access**. Pick
+Tailscale for a private network, Caddy for your own HTTPS proxy, Cloudflare
+for an outbound tunnel, or a self-hosted relay to keep the Station itself
+private. **Setup instructions** shows the steps for the selected route.
+Choosing one leaves your network unchanged.
+
+For the first three, enter an HTTPS address you control. **Check address**
+asks the host to read the public Station ID. A match cannot prove domain
+ownership or that your phone can connect. **Save route** adds the address
+only to an editable browser connection. Try it with Wi-Fi off and pair the
+device separately. Relay invitations open a separate setup in **Computers**.
+
 ## GitHub automations
 
 With **GitHub automation observations** on, this section lists the Automation
