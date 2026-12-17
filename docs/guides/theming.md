@@ -267,7 +267,10 @@ account file and no server state, so an older server is unaffected.
   stack, so kit components follow. With no choice nothing is set on the root
   and each keeps its own face: Station's chrome is DM Sans and
   JetBrains Mono, while kit components still read the kit's Hanken Grotesk and
-  IBM Plex Mono, an existing difference this setting does not remove. A custom
+  IBM Plex Mono, an existing difference this setting does not remove. Each of
+  those four faces has a metric-matched local fallback second in its stack
+  ([fonts.css](../../src-ui/src/fonts.css)), so its swap does not reflow the
+  controls that use it; tokens.css restates the kit stacks to add them. A custom
   name is validated, never escaped: letters, digits, spaces and `. _ + -`, up
   to 64 characters, and it is applied inside quotes with a generic fallback.
   Anything else is the default. The terminal view draws on a canvas with its own
