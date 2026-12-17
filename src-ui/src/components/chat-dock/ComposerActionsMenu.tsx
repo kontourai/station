@@ -2,6 +2,7 @@ import type { ReactNode, RefObject } from 'react';
 import { useState } from 'react';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
+import { Keycap } from '../Keycap';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -206,11 +207,7 @@ export function ComposerActionsMenu({
         onClick={run(onOpenCommandLauncher)}
       >
         <span aria-hidden="true">Commands</span>
-        {commandLauncherShortcut && (
-          <kbd className="composer-actions-menu__item-hint">
-            {commandLauncherShortcut}
-          </kbd>
-        )}
+        {commandLauncherShortcut && <Keycap>{commandLauncherShortcut}</Keycap>}
       </button>,
     );
 
