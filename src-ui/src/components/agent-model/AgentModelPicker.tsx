@@ -16,6 +16,8 @@ import {
 import { navigationStore } from '../../contexts/navigation-store';
 import type { AgentModelEntry } from '../../hooks/useAgentModelCatalog';
 import { AGENT_MODEL_LABEL } from '../../hooks/useAgentModelLabel';
+import { useCoarsePointer } from '../../hooks/useCoarsePointer';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import {
   updateModelPickerPreferences,
   useModelPickerPreferences,
@@ -149,6 +151,11 @@ export function AgentModelPicker({
   const optionsDrawerId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
+  // A phone-width or touch picker keeps 44px targets even in its wider
+  // layout (560-768px), as the rest of the composer does there.
+  const mobile = useIsMobile();
+  const coarsePointer = useCoarsePointer();
+  const touchTargets = mobile || coarsePointer;
   useLayoutEffect(() => {
     const panel = panelRef.current;
     if (!panel || typeof ResizeObserver === 'undefined') return;
@@ -393,6 +400,7 @@ export function AgentModelPicker({
       panelAttributes={{
         'data-agent-model-picker': '',
         'data-compact': compact ? '' : undefined,
+        'data-touch-targets': touchTargets ? '' : undefined,
       }}
       ariaLabel={AGENT_MODEL_LABEL}
       anchorRef={anchorRef}
