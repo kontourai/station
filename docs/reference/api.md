@@ -1305,6 +1305,104 @@ assistant turn in the same Project (or a conversation without a Project), parses
 same source returns the existing Task; acceptance leaves `sessionId` and `agentId` unset. The user-sourced link records `shapingTurnId`, and `proposalBriefSaved: true` only after successful seeding. Changing its destination Project is
 refused. This is Station proposal acceptance, not a Builder Kit gate receipt. Seeding uses the room runtime's human edit-plan/batch authority. A transient seed failure returns 503 with a recovery message after the Task and Session link have persisted; retrying the same source reuses that Task and seeds only an empty document. Concurrent accepts that commit the matching brief both succeed. A successful response is returned after seeding. This is recoverable creation across the graph and document stores, not a cross-store transaction.
 
+### A chat an automation rule started
+
+A chat started by an automation rule is held. So is a later Session of the
+same conversation, and a chat the held chat's Agent delegated to, which
+counts as its own. A person's Start of a rule's Task starts an ordinary
+chat. Station refuses these for a held chat, whatever the Feature Preview
+state:
+
+- `shapingSource` naming the chat, a Task reference to it on any Task but the
+  rule's own, and a share link for one of its answers. Each answers 403
+  `{ success: false, code: "automation_chat_held", error }`, with `error`
+  set to `AUTOMATION_CHAT_HELD_MESSAGE`. A caller who cannot read the chat
+  gets the route's own answer instead.
+- `POST /api/environments/peers/:id/conversation-handoffs` for the chat. It
+  answers the same 403 once the caller's read of the chat is confirmed. It
+  sends nothing to the peer.
+- A Station Control caller from another conversation reading the chat or
+  sending it work, and a request a paired Station forwarded. These answer
+  403 `automation_chat_held` with `AUTOMATION_CHAT_HELD_READ_MESSAGE`, after
+  the caller's ordinary read is admitted:
+  - `GET /api/conversations/:id/read`;
+  - `GET /agents/:slug/conversations/:id/messages`;
+  - `GET /api/orchestration/session-activity/:sessionId/digest`;
+  - `POST /api/search/read-message`;
+  - `GET /api/orchestration/sessions/:threadId`, its `event-page` and its
+    `event-window`;
+  - `GET /api/orchestration/sessions/:threadId/turns/:turnId/basis`;
+  - `GET /api/orchestration/sessions/:threadId/turns/:turnId/assessment/target`,
+    and `PUT` and `DELETE` of that turn's `assessment` and `narrative`;
+  - `GET /api/tasks/:taskId/basis`, `POST /api/tasks/:taskId/basis/app-read`
+    and the Task reference reads, when an answer, input or kept tool result
+    in them came from the chat;
+  - `POST /api/orchestration/session-control/send` and
+    `POST /api/orchestration/session-control/interrupt`;
+  - `POST /api/orchestration/chat` naming the chat's `conversationId`;
+  - `POST /api/orchestration/chat/:conversationId/continue`;
+  - `GET /api/orchestration/delegations/:taskId` and its `events`, for a
+    held chat's delegated task;
+  - `POST /api/orchestration/delegations/:taskId/continue`, `respond` and
+    `interrupt`;
+  - `POST /api/orchestration/conversations/:conversationId/memory-continuation`;
+  - `GET /api/orchestration/session-control/:sessionId/wait`;
+  - `POST /api/orchestration/commands` acting on the chat (a steer, an
+    adoption, an interrupt, a stop, a discard, an approval).
+- An outside Agent's `search_conversations`, `list_active_work` and
+  `list_project_activity` leave the held chat out, the same as a chat outside
+  its grant.
+- In that caller's searches, `GET /api/conversations/work/search`,
+  `POST /api/search` and the knowledge search
+  `POST /api/knowledge/index/search` leave the chat's rows out, so no snippet
+  of it is returned. On the `root:conversations` knowledge root,
+  `GET /api/knowledge/roots/:rootId/records` leaves it out and
+  `GET /api/knowledge/roots/:rootId/records/:id` answers 404 for it.
+  `GET /monitoring/events` (history and live) leaves out its rows, and
+  content rows that name no Session. For a
+  job whose runs land in the chat, `GET /scheduler/jobs/:target/logs`
+  answers the read refusal, and `GET /api/runs`, `GET /api/runs/:runId` and
+  `POST /api/runs/output` leave its runs out; the job's state and schedule
+  stay listed. In
+  another Session's `GET /api/orchestration/station-control/task-brief`,
+  the held chat's line keeps its state and loses its last request and
+  outcome.
+- The held chat's own Agent, or a delegate's, sending work into, starting,
+  interrupting or renaming (`POST /api/conversations/:id/agent-title`) a
+  conversation other than its own and its delegates, here or on another
+  Station, through the same routes. These answer 403 `automation_chat_held`
+  with `AUTOMATION_CHAT_HELD_SEND_MESSAGE`. A new chat it starts here is its
+  delegate and is held with it.
+- The held chat's own Agent, or a delegate's, deleting another conversation
+  (`DELETE /agents/:slug/conversations/:id`) or writing an assessment or
+  narrative of another chat's turn. These answer 403 `automation_chat_held`
+  with `AUTOMATION_CHAT_HELD_CHANGE_MESSAGE`.
+- The held chat's own Agent, or a delegate's, starting work outside its
+  chat: `POST /scheduler/jobs`, `PUT /scheduler/jobs/:target`, its `enable`
+  and `POST /scheduler/jobs/:target/run` for a job whose runs would not all
+  land in its own chat, and `POST /api/projects/:slug/reviews`. These answer
+  403 `automation_chat_held` with `AUTOMATION_CHAT_HELD_START_MESSAGE`. A
+  later Session a person's turn starts in the conversation acts for that
+  person, so this does not rest on the role.
+
+The chat's own Agent, its delegates, a person in the app and Station itself
+are not refused. A request from an Agent with no caller identity is refused,
+because it cannot show the chat is its own.
+
+A coordinator chat's wake names a held chat's Session and its state but
+quotes none of its notification title.
+
+Not held: the chat's title in lists (taken from the first prompt, and the
+Agent can set it); state in lists and the session read model (a claim's
+note in Project activity rows, a Session's child-work title and progress,
+last runtime error and blocked reason); the session inventory (attachment names, tool names,
+output items, child Session ids); what the chat's own Agent writes to its
+Task, Project memory, the library and notifications; the person's own export;
+and whole-home transfer.
+
+`GET /api/orchestration/sessions/:threadId/automation-hold` returns
+`{ held }` for a Session the caller can read. Otherwise it returns 404.
+
 ## Task remote delegations
 
 `GET /api/tasks/:taskId/remote-delegations` returns up to 20 recent attempts
@@ -3582,7 +3680,7 @@ Every route but GET and the proposal refuses a request that may be an agent's
 (403 `custom_appearance_person_only`). A stale revision, or a report or keep
 for a proposal that is no longer pending, is 409 `custom_appearance_changed`.
 An invalid appearance is 400 `invalid_custom_appearance` with `violations`
-(shape, colour, role, CSS and contrast); bodies over 160 KiB (1.5 MiB with Appearance studio enabled) are 413, and a
+(shape, colour, role, CSS and contrast). Bodies over 160 KiB (1.5 MiB for personal saves or with Appearance studio enabled) are 413, and a
 change that would take the stored document over 16 MiB is 413
 `custom_appearance_store_full`. The render report's `stripped` list holds one
 `{where: "(sheet)", what: "*"}` entry when the browser refused the whole sheet.
@@ -3609,13 +3707,17 @@ entries returns 413 `custom_appearance_library_full`. Current total storage is
 `size: cover|contain|tile`, `position: center|top|bottom|left|right`, `dim: 0..1`),
 `panelOpacity: 0.5..1`, `radius: 0..24` pixels and `fontSize: 12..20` pixels.
 Instead of `background`, `landscape: 0.05..1` sets the strength of the built-in
-river valley. Supplying both fields is invalid. Omit both for a plain background.
+scene. The optional `scene: coast|dunes` requires `landscape`. A strength
+alone selects River valley. Omit all three fields for a plain background.
+New Station homes start with River valley at 0.65 for a person without a
+document. A saved null clears it and persists across restarts.
 Uploaded images must be bounded, canonical base64 PNG/JPEG/WebP raster data; remote
 URLs and SVG uploads are refused. Raster file bytes after base64 decoding are
 limited to 1 MiB, with at most 4,096 pixels per side and 16 million pixels;
 animated raster headers are refused. Portable theme packs are limited to
-1.5 MiB of UTF-8 JSON. Appearance studio must be enabled for new
-visual proposal/save/keep and library operations. Disabled requests return
+1.5 MiB of UTF-8 JSON. Personal background saves work without Appearance
+studio. The preview gates new or changed panel opacity, radius or font size,
+visual proposals and their acceptance, and library operations. Disabled requests return
 404 `feature_preview_disabled` with `previewId` and `settingsPath`; accepted
 appearances, ordinary reads, turn-off and legacy palette/CSS operations remain.
 Proposal `sourceSessionId` is derived from the verified runtime caller. It is
@@ -3861,7 +3963,11 @@ anything is read or saved, and an agent credential that sends it is refused 403
 for every caller. A source that is itself a side chat is refused 409
 `conversation_fork_side_chat_of_side_chat`, after the source has been read as the
 caller; a conversation with 50 side chats refuses the next 409
-`conversation_fork_side_chat_limit`. Fork provenance carries the marker on the
+`conversation_fork_side_chat_limit`. A held source, one an automation rule
+started, is refused 403
+`conversation_fork_automation_held` after the source has been read as the
+caller. That covers a fork, a side chat and an edit and resend alike, whatever
+the preview state. Fork provenance carries the marker on the
 conversation list rows and in the conversation point read, and only while the
 preview is on; `read_conversation` and every other read return an ordinary
 fork's provenance and never the marker. With the preview off those two reads do
@@ -8125,7 +8231,14 @@ reports last-poll time, cursor and coverage/failure outcome; `partial` means the
 GitHub page omitted additional runs and did not advance the cursor. Each
 stream's `nextDueAt` is worked out when the record is read, from the last look
 and the source's current interval, so a changed interval shows at once; a
-stopped stream has none. A delivery
+stopped stream has none. A new item stream's `rate_limited` reason carries
+`retryAt` when GitHub named a reset time, and its `nextDueAt` is not before
+it, at most one hour after the look; `forbidden` is any other 403, and
+`not_found` a 404. `credential_unresolved` (published with `lastOutcome:
+"unauthorized"`) means Station could not resolve the source's credential and
+sent nothing, while `unauthorized` means GitHub refused the credential. The
+workflow-run stream reports `not_found` and `credential_unresolved` the same
+way. A delivery
 whose action is held by a limit reads `suppressed` with that reason. `outcome`
 is one of `AUTOMATION_DELIVERY_OUTCOMES`; `stopped` means a person stopped
 the turn the delivery started, while the wall budget, an engine failure, a
@@ -8158,6 +8271,7 @@ A missing proof returns 403.
 | `DELETE /automations/rules/:target` | A `dispatch-task` rule. |
 | `GET /automations/episodes?limit=<1-200>` | `{episodes, actionsUnavailable?}`: unclosed episodes, newest first, without their internal key (an open one whose start failed before its Agent carries `startFailed`, and `startFailure` when the Agent cannot take the rule's approval mode); `actionsUnavailable` (`{reason, since}`) while no automation Task can start. |
 | `POST /automations/episodes/:ruleId:episodeId/retry` | One more attempt for an exhausted episode, or an open one marked `startFailed`; `{ruleId, episodeId, retry}`. |
+| `POST /automations/sources/:target/streams/:stream/reset` | Starts a stopped new item stream (`issue` or `pull_request`, last reason `invalid_cursor` or `repository_changed`) again from now: its next look takes a new baseline, so items opened while it was stopped never start runs. Needs the `github-automation-new-items` preview; 400 for another stream, 404 `automation_not_found` for an unknown or non-poll source, 409 `automation_stream_not_stopped` for a stream that has not stopped. |
 | `POST /automations/runs/:runId/answer` | `{waitId, choiceId}`: a person's choice at a stepped run's open question, naming that question's wait (`automation-steps` preview); `{runId, waitId, stepIndex, choiceId, next}`. |
 
 Everything except disable and delete also needs the
@@ -8265,10 +8379,13 @@ under `/api/system/workload`:
   and `cleanup` (scopes whose cleanup has not settled, as above; absent from
   older hosts).
 - `PUT /api/system/workload/settings` takes `{ memoryMiB, totalMemoryMiB }`
-  (whole MiB, or `null` for the default) and returns the new status. While the
-  `workload-budget-settings` Feature Preview is off it answers 404 with
-  `code: 'feature_preview_disabled'` and writes nothing; an out-of-range value
-  answers 400 with `code: 'workload_settings_invalid'`.
+  (whole MiB, or `null` for the default) and returns the new status. Paired
+  devices need `orchestration:operate` to save. An out-of-range value returns
+  400 with `code: 'workload_settings_invalid'` and leaves saved values intact.
+  Hosted Stations omit both the budget read and the settings write.
+  For older clients, personal hosts include an enabled `workload-budget-settings`
+  entry marked `graduated: true` in `GET /api/feature-previews`. It has no
+  writable switch.
 - `GET /api/system/workload/session` answers only for the session named by the
   forwarded station-control credential (the `workload_status` tool), with its
   scope's cgroup counters or `scope.state` `none`, `unattributed` or

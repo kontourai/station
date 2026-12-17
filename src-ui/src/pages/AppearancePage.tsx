@@ -394,87 +394,7 @@ export function AppearancePage() {
           description="System follows this device’s light or dark mode."
           control={<ModeControl preference={preference} onChange={setMode} />}
         />
-        <PageRow
-          title="Density"
-          description="Compact uses smaller text and tighter spacing."
-          control={
-            <SegmentedChoice
-              name="appearance-density"
-              label="Density"
-              options={DENSITY_OPTIONS}
-              value={resolveDensity(settings.density)}
-              onChange={(next) => setDeviceSetting('density', next)}
-            />
-          }
-        />
-        <PageRow
-          id="appearance-motion"
-          title="Motion"
-          description={
-            notificationInboxEnabled
-              ? 'Expressive celebrates successes unless your device reduces motion.'
-              : 'Reduced limits animation.'
-          }
-          control={
-            <SegmentedChoice
-              name="appearance-motion"
-              label="Motion"
-              options={
-                notificationInboxEnabled
-                  ? MOTION_OPTIONS
-                  : MOTION_OPTIONS.filter(({ value }) => value !== 'expressive')
-              }
-              value={
-                !notificationInboxEnabled && motion === 'expressive'
-                  ? 'system'
-                  : motion
-              }
-              onChange={(next) => setDeviceSetting('motion', next)}
-            />
-          }
-        />
-        <PageRow
-          title="Answer width"
-          description="Applies to replies in chat."
-          control={
-            <SegmentedChoice
-              name="appearance-answer-width"
-              label="Answer width"
-              options={ANSWER_WIDTH_OPTIONS}
-              value={settings.chatAnswerWidth}
-              onChange={(width) => setDeviceSetting('chatAnswerWidth', width)}
-            />
-          }
-        />
       </PageSection>
-
-      <PageSection
-        className="appearance__section"
-        title="Text"
-        id="appearance-text"
-        description={formatSettingsMessage('scopeDevice', locale)}
-      >
-        <PageRow
-          title="Text size"
-          description="Scales text across Station."
-          control={<TextSizeControl />}
-        />
-        <FontChoiceRow
-          kind="interface"
-          title="Interface font"
-          description="Buttons, lists and chat."
-          value={settings.interfaceFont}
-          onChange={(next) => setDeviceSetting('interfaceFont', next)}
-        />
-        <FontChoiceRow
-          kind="code"
-          title="Code font"
-          description="Code blocks and paths."
-          value={settings.codeFont}
-          onChange={(next) => setDeviceSetting('codeFont', next)}
-        />
-      </PageSection>
-
       <PageSection
         className="appearance__section"
         title="Theme"
@@ -642,6 +562,91 @@ export function AppearancePage() {
         )}
       </PageSection>
       <CustomAppearanceSection studioEnabled={studioEnabled} />
+      <PageSection
+        className="appearance__section"
+        title="Layout and motion"
+        description={formatSettingsMessage('scopeAccount', locale)}
+      >
+        <PageRow
+          title="Density"
+          description="Compact uses smaller text and tighter spacing."
+          control={
+            <SegmentedChoice
+              name="appearance-density"
+              label="Density"
+              options={DENSITY_OPTIONS}
+              value={resolveDensity(settings.density)}
+              onChange={(next) => setDeviceSetting('density', next)}
+            />
+          }
+        />
+        <PageRow
+          id="appearance-motion"
+          title="Motion"
+          description={
+            notificationInboxEnabled
+              ? 'Expressive celebrates successes unless your device reduces motion.'
+              : 'Reduced limits animation.'
+          }
+          control={
+            <SegmentedChoice
+              name="appearance-motion"
+              label="Motion"
+              options={
+                notificationInboxEnabled
+                  ? MOTION_OPTIONS
+                  : MOTION_OPTIONS.filter(({ value }) => value !== 'expressive')
+              }
+              value={
+                !notificationInboxEnabled && motion === 'expressive'
+                  ? 'system'
+                  : motion
+              }
+              onChange={(next) => setDeviceSetting('motion', next)}
+            />
+          }
+        />
+        <PageRow
+          title="Answer width"
+          description="Applies to replies in chat."
+          control={
+            <SegmentedChoice
+              name="appearance-answer-width"
+              label="Answer width"
+              options={ANSWER_WIDTH_OPTIONS}
+              value={settings.chatAnswerWidth}
+              onChange={(width) => setDeviceSetting('chatAnswerWidth', width)}
+            />
+          }
+        />
+      </PageSection>
+
+      <PageSection
+        className="appearance__section"
+        title="Text"
+        id="appearance-text"
+        description={formatSettingsMessage('scopeDevice', locale)}
+      >
+        <PageRow
+          title="Text size"
+          description="Scales text across Station."
+          control={<TextSizeControl />}
+        />
+        <FontChoiceRow
+          kind="interface"
+          title="Interface font"
+          description="Buttons, lists and chat."
+          value={settings.interfaceFont}
+          onChange={(next) => setDeviceSetting('interfaceFont', next)}
+        />
+        <FontChoiceRow
+          kind="code"
+          title="Code font"
+          description="Code blocks and paths."
+          value={settings.codeFont}
+          onChange={(next) => setDeviceSetting('codeFont', next)}
+        />
+      </PageSection>
     </div>
   );
 }

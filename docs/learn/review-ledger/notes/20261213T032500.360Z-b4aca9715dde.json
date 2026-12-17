@@ -1,0 +1,7 @@
+{
+  "revision": "6c26b448de2dcd994a1acc2f998ba35a4c26c2fe",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"One sentence added about held chats in session control; pointers to this page still hold.","inputs":["docs/guides/self-configuring-agent.md"]}
+  ]
+}

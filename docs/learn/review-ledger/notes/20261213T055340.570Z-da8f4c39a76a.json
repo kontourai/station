@@ -1,0 +1,9 @@
+{
+  "revision": "0de64f2a185d1cd359fddd88b1c3c9ed9d19592b",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Deleting a conversation refuses a held chat's Agent outside its chat; the API reference and user guide say so. Other claims on the citing pages are unchanged.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Deleting a conversation refuses a held chat's Agent outside its chat; the API reference and user guide say so. Other claims on the citing pages are unchanged.","inputs":["src-server/routes/chat/conversations.ts"]}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "revision": "9e1164364acd013135d89cbdd5b1a73d20d5b713",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Verified the lockfile after restoring the jsdom test environment. The Claude Agent SDK remains 0.3.345 with its reviewed permission fields and settings defaults. The removed 0.3.331 entry stays absent. The fixture change leaves the historical live probes unchanged.","inputs":["docs/conformance/tool-policy-delivery.md","pnpm-lock.yaml#/packages/@anthropic-ai~1claude-agent-sdk@0.3.331"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Compared the managed lockfile with the original proposal and main. jsdom and its Vitest peer resolutions return to 31.0.1 across the workspace. The managed frozen install, native artifact verification and lockfile synchronization pass with the same lifecycle approvals and patches. Dated advisory findings retain their original scope.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Reviewed the jsdom, cookie and URL parser changes in the Vitest graph. Restoring the test environment leaves shipped providers, consent, data destinations and retention behavior unchanged.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Compared the lockfile repair with the mobile disclosure scope. Only the test environment and its peer and transitive resolutions changed. No mobile permission, collection, sharing or telemetry configuration changed.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]}
+  ]
+}

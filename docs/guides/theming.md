@@ -186,10 +186,9 @@ their search terms and `highlight=` links still land.
 
 ## Density and motion
 
-The Appearance page's Display section holds two more choices (#4692), saved
-like the mode: in the device envelope, or in the signed-in person's account
-preferences, which keep them in the same sibling file as the color theme so
-an older server never parses them.
+**Appearance → Layout and motion** includes Density and Motion (#4692).
+Like Mode, both are saved on the device or in the signed-in person’s account
+preferences, in the same file as the color theme.
 
 - **Density.** Comfortable, the default, sets a 13px body size: `--st-body`,
   which reads the shared kit's `--k-text-sm`. Compact is the kit's 12.5px body; `--st-meta`
@@ -316,11 +315,11 @@ disabled label can vanish); the agent guide asks for both.
 measures the guard, the palette over a named theme, suspension, the keep bar
 against hostile CSS and the countdown in Chromium.
 
-Appearance studio adds typed visual settings through a separate generated sheet
-([visual-css.ts](../../src-ui/src/lib/custom-appearance/visual-css.ts)). Its
-background is either validated raster data or the built-in [River valley](../../src-ui/src/components/StationLandscape.tsx).
-The desktop welcome and workspace share the same illustration. Its colors
-derive from theme tokens. The workspace loads the artwork on demand and keeps
+The [visual sheet](../../src-ui/src/lib/custom-appearance/visual-css.ts)
+supports a plain workspace, a validated raster or a built-in scene.
+The desktop welcome and new homes share [River valley](../../src-ui/src/components/StationLandscape.tsx).
+[Beacon coast and Moonlit dunes](../../src-ui/src/components/StationScenes.tsx)
+use the same sky and derive their colors from the same theme tokens. The workspace loads the artwork on demand and keeps
 it hidden until the visual sheet enables it. That sheet pauses
 with CSS during decisions and is omitted from palette contrast measurements.
 The existing free-form CSS sandbox keeps its no-fetch policy and 50,000-character

@@ -1,0 +1,7 @@
+{
+  "revision": "1ab613fbbbd3ce54cffff12fa6b60998997099c2",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Only import order and formatting changed since the last review of this source.","inputs":["src-ui/src/components/session-detail/MutableSessionDetail.tsx"]}
+  ]
+}

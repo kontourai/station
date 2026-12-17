@@ -1,0 +1,7 @@
+{
+  "revision": "0de64f2a185d1cd359fddd88b1c3c9ed9d19592b",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Adds the knowledge hold case and binds the caller-record methods it needs; the citing page's claims about this suite are unchanged.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]}
+  ]
+}

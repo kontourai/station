@@ -1,0 +1,7 @@
+{
+  "revision": "9f98aed0a2ca03844e428cce72ef74011cfdae56",
+
+  "notes": [
+    {"path":"docs/user/appearance.md","note":"Checked image, CSS and scene rules against the single-pass validator. Both simple WebP frame formats and extended canvas checks retain the same limits, accepted options and portable representation.","inputs":["docs/user/appearance.md","packages/contracts/src/custom-appearance-parse.ts","src-server/routes/me/__tests__/custom-appearance.routes.test.ts"]}
+  ]
+}

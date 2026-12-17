@@ -32,6 +32,7 @@ import {
   readJsonFile,
 } from '@kontourai/station-shared/json-file-storage';
 import { contrastRatio } from '@kontourai/ui/contrast';
+import { hasValleyDefault } from '../../domain/workspace-background.js';
 
 export class CustomAppearanceGrantExpiredError extends Error {
   constructor() {
@@ -93,6 +94,32 @@ const EMPTY: StoredDocument = {
 };
 /** Total bound includes the saved library and embedded raster images. */
 const DEFAULT_MAX_BYTES = 16 * 1024 * 1024;
+
+// A missing owner file inherits the home default. A saved null means Plain.
+// The write lock must compare against the same initial revision as the read.
+const VALLEY: StoredDocument = {
+  ...EMPTY,
+  active: {
+    version: 1,
+    name: 'River valley',
+    palette: {},
+    css: '',
+    visual: { landscape: 0.65 },
+  },
+};
+
+// A person can still change the background after switching Studio off.
+// Existing advanced values may be retained or removed, never added or changed.
+function requiresStudio(
+  next: CustomAppearance | null,
+  active: CustomAppearance | null,
+) {
+  return (['panelOpacity', 'radius', 'fontSize'] as const).some(
+    (key) =>
+      next?.visual?.[key] !== undefined &&
+      next.visual[key] !== active?.visual?.[key],
+  );
+}
 
 type Owner = { principalId: string; tenantId?: string };
 
@@ -172,6 +199,7 @@ function view(document: StoredDocument): CustomAppearanceDocument {
 }
 
 export class CustomAppearanceStore {
+  private readonly initial: StoredDocument;
   private readonly limits: { maxBytes: number; label: string };
 
   constructor(
@@ -180,6 +208,7 @@ export class CustomAppearanceStore {
     /** Overridable so a test can fill the document without 512 KiB of CSS. */
     maxBytes = DEFAULT_MAX_BYTES,
   ) {
+    this.initial = hasValleyDefault(home) ? VALLEY : EMPTY;
     this.limits = { maxBytes, label: 'custom appearance' };
   }
 
@@ -202,7 +231,7 @@ export class CustomAppearanceStore {
 
   read(owner: Owner): CustomAppearanceDocument {
     return view(
-      storedDocument(readJsonFile(this.path(owner), EMPTY, this.limits)),
+      storedDocument(readJsonFile(this.path(owner), this.initial, this.limits)),
     );
   }
 
@@ -214,7 +243,7 @@ export class CustomAppearanceStore {
   ): Promise<CustomAppearanceDocument> {
     const next = await mutateJsonFile<unknown>(
       this.path(owner),
-      EMPTY,
+      this.initial,
       (raw) => {
         const current = storedDocument(raw);
         if (expected !== null && view(current).revision !== expected)
@@ -278,7 +307,7 @@ export class CustomAppearanceStore {
   ): Promise<CustomAppearanceDocument> {
     const appearance = input === null ? null : admitCustomAppearance(input);
     return this.change(owner, revision, (current) => {
-      if (appearance?.visual && !studioEnabled())
+      if (requiresStudio(appearance, current.active) && !studioEnabled())
         throw new CustomAppearanceStudioDisabledError();
       return { ...current, active: appearance };
     });

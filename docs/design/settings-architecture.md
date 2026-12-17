@@ -139,15 +139,16 @@ that cache is not a device setting and yields once the account answers or
 the page gets a definite "no person" (signed out, a refused credential; not
 while a session or relay account is still being checked).
 
-**Appearance → Display → Answer width** offers Narrow, Wide (default)
+**Appearance → Layout and motion → Answer width** offers Narrow, Wide (default)
 and Full. Narrow retains the stored value `comfortable`. This preference
 changes assistant answers only. Phone answers use the available width.
 The shared device-setting key `chatAnswerWidth` supplies the legacy/default
 value and participates in account preferences.
 
-**Display** also offers Mode, Density (Comfortable by default or Compact
-for smaller text and tighter spacing) and Motion (System by default,
-Reduced or, with the Notification inbox preview, Expressive).
+**Display** offers Mode. Under **Layout and motion**, Density defaults to
+Comfortable. Compact uses smaller text and tighter spacing. Motion defaults
+to System and also offers Reduced. The Notification inbox preview adds
+Expressive.
 The device-setting keys `density` and `motion` are account
 preferences like the mode, kept in the account's appearance sibling file and
 cached with it for first paint ([theming](../guides/theming.md#density-and-motion)).
@@ -465,9 +466,10 @@ the profile menu, its keyboard shortcut and the command palette. The Appearance 
 default, which follows the device, or Light or Dark), density, motion, the
 color theme, its flavor and its accent, and the signed-in person's own
 [custom appearance](../decisions/custom-appearance.md) (a palette and CSS
-stored per person on the Station, which agents may only propose, plus the
-preview-gated [Appearance studio](../user/appearance.md#appearance-studio)
-visual settings, bundled backgrounds, saved themes and portable theme files); Settings'
+stored per person on the Station, which agents may only propose). The
+[background picker](../user/appearance.md#background) works with standard
+and custom themes. [Appearance studio](../user/appearance.md#appearance-studio)
+adds advanced styling, saved themes and portable files behind a preview. Settings'
 Appearance topic keeps the mode
 toggle, the phone-only haptics row, the terminal screen reader mode row, and
 Theme and Accent color rows that link to the page. The footer replaces its

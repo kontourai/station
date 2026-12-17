@@ -375,6 +375,8 @@ async function operatorSurface(
     {
       listPolls: () => [],
       listDeliveries: (limit) => ledger.listDeliveries(limit),
+      resetStoppedPollStream: (stream) =>
+        ledger.resetStoppedCreatedPoll(stream),
       preview: {
         select: (branches) =>
           previewOn ? branches.enabled() : branches.disabled(),
@@ -507,6 +509,68 @@ describe('Automation operator surface (#4513)', () => {
       ).status,
     ).toBe(200);
     expect(s.store.read().rules[0].mode).toBe('live');
+  });
+
+  test('starting a stopped stream again needs the operator in person and both previews, and only a stopped stream', async () => {
+    const operatorPresent = { value: true };
+    const s = await operatorSurface({
+      operator: async () => {
+        if (!operatorPresent.value) throw new Error('not in person');
+        return OPERATOR;
+      },
+    });
+    const key = { sourceId: s.sourceId, resource: 'issue' } as const;
+    const stop = (lastOutcome: 'repository_changed' | 'ok') =>
+      s.ledger.commitCreatedPoll(
+        key,
+        {
+          lastPolledAt: Date.now(),
+          lastOutcome,
+          cursor: {
+            resource: 'issue',
+            repository: 'kontourai/station',
+            repositoryId: 1,
+            watermark: 9,
+          },
+        },
+        () => undefined,
+      );
+    const reset = (stream = 'issue', sourceId = s.sourceId) =>
+      s.send('POST', `/sources/${sourceId}/streams/${stream}/reset`);
+    stop('repository_changed');
+
+    // The new items preview off: refused as for a rule of that type.
+    const off = await reset();
+    expect(off.status).toBe(404);
+    expect(await json(off)).toMatchObject({
+      code: 'feature_preview_disabled',
+      previewId: 'github-automation-new-items',
+    });
+    s.setNewItemsPreview(true);
+    // An agent, or anyone not the operator in person, is refused.
+    operatorPresent.value = false;
+    const agent = await reset();
+    expect(agent.status).toBe(403);
+    expect(await json(agent)).toMatchObject({ code: 'operator_required' });
+    operatorPresent.value = true;
+    expect(s.ledger.createdPollState(key)?.lastOutcome).toBe(
+      'repository_changed',
+    );
+    // The workflow stream and unknown names are not new item streams.
+    expect((await reset('workflow_run')).status).toBe(400);
+    expect((await reset('issue', 'missing')).status).toBe(404);
+
+    expect((await reset()).status).toBe(200);
+    expect(s.ledger.createdPollState(key)).toBeUndefined();
+    // Nothing stopped now: refused, and a working stream keeps its cursor.
+    const again = await reset();
+    expect(again.status).toBe(409);
+    expect(await json(again)).toMatchObject({
+      code: 'automation_stream_not_stopped',
+    });
+    stop('ok');
+    expect((await reset()).status).toBe(409);
+    expect(s.ledger.createdPollState(key)?.cursor?.watermark).toBe(9);
   });
 
   test('creates, edits, enables, disables and deletes a dispatch-task rule end to end', async () => {

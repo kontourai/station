@@ -81,7 +81,7 @@ animations keep one `0.01ms` iteration so they can settle. The rule does not
 reset delays: components with an animation or transition delay must also
 remove it under reduced motion so the final state is visible immediately.
 
-A person can also choose **Reduced** under Appearance → Display → Motion
+A person can also choose **Reduced** under Appearance → Layout and motion → Motion
 (#4692). It sets `data-motion="reduce"` on the root, which applies the same
 global rule from [tokens.css](../../src-ui/src/tokens.css), and
 `prefersReducedMotion()` returns true for script-driven motion. A component's

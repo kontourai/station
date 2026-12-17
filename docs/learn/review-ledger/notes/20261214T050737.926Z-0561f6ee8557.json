@@ -1,0 +1,11 @@
+{
+  "revision": "dedd68798dbf4d52760a2be6cb94b2afdab1a0bb",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the mobile header still shows the same Automation chat wording and reason for the displayed Session. #5869","inputs":["src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the mobile header still shows the same Automation chat wording and reason for the displayed Session. #5869","inputs":["src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the mobile header still shows the same Automation chat wording and reason for the displayed Session. #5869","inputs":["src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]}
+  ]
+}
