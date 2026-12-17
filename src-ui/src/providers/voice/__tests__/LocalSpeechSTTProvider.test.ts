@@ -363,11 +363,14 @@ test('single-turn recording ends after speech and silence, releasing the analyse
   vi.useFakeTimers();
   try {
     result({ status: 'failed', reason: 'invalid-input' });
-    provider.startListening({ continuous: false });
+    const onActivity = vi.fn();
+    provider.startListening({ continuous: false, onActivity });
     await vi.advanceTimersByTimeAsync(2000);
+    expect(onActivity).toHaveBeenLastCalledWith(0);
     expect(provider.state).toBe('listening');
     level = 0.2;
     await vi.advanceTimersByTimeAsync(500);
+    expect(onActivity).toHaveBeenLastCalledWith(expect.closeTo(0.2));
     level = 0;
     await vi.advanceTimersByTimeAsync(1100);
     expect(fetcher).not.toHaveBeenCalled();
@@ -376,6 +379,9 @@ test('single-turn recording ends after speech and silence, releasing the analyse
     expect(close).toHaveBeenCalledOnce();
     expect(disconnect).toHaveBeenCalledOnce();
     expect(stopTrack).toHaveBeenCalled();
+    onActivity.mockClear();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(onActivity).not.toHaveBeenCalled();
   } finally {
     vi.useRealTimers();
   }

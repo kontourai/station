@@ -1,0 +1,9 @@
+{
+  "revision": "28e6aed93caab9067f4109d09709b674b0ac4a51",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the coverage matrix, UX campaign and Visual assistance guidance. The shared visual viewport fixture now reads the post-meta viewport on WebKit. The message sheet exercise isolates the routed conversation and delayed import from service worker interception. It still verifies 44px controls, both themes, task import failure and close behavior. The draft and guidance exercise still reviews the draft without sending. Both exercises passed in Chromium and WebKit. No change to the product workflow, coverage tier or service worker implementation.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Reviewed the coverage matrix, UX campaign and Visual assistance guidance. The shared visual viewport fixture now reads the post-meta viewport on WebKit. The message sheet exercise isolates the routed conversation and delayed import from service worker interception. It still verifies 44px controls, both themes, task import failure and close behavior. The draft and guidance exercise still reviews the draft without sending. Both exercises passed in Chromium and WebKit. No change to the product workflow, coverage tier or service worker implementation.","inputs":["tests/mobile-chat-composer.spec.ts"]}
+  ]
+}
