@@ -1,0 +1,7 @@
+{
+  "revision": "a5a46feb8e213247dea20cfa4c9395ad652e5e9a",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"Test-only change in ChatWorkspacePaneComposerDraft (awaits the lazily loaded phone header); connection claims unchanged.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}
