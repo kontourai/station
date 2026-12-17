@@ -66,6 +66,7 @@ category.
 - [first-release-settings.md](first-release-settings.md) — First-release design: Settings, Developer and Usage
 - [first-release-station.md](first-release-station.md) — First-release design: Station: devices, people and other Stations
 - [first-release.md](first-release.md) — Station for its first release: the agreed design
+- [harness-conduit-alignment.md](harness-conduit-alignment.md) — Design: Align Station's coding harnesses on Conduit
 - [hosted-execution-isolation.md](hosted-execution-isolation.md) — Hosted execution and plugin isolation
 - [identity.md](identity.md) — Design: Identity (pluggable sources, local-first invariant)
 - [inference-fleet.md](inference-fleet.md) — Design: the inference fleet — receipted model routing across your Stations
