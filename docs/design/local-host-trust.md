@@ -624,7 +624,11 @@ trusting a listener, to `local-grant.secret`, or to plain HTTP.
   host non-dumpable (`PR_SET_DUMPABLE`) would block that, but Node cannot do
   it without native code. It is optional hardening, NOT_VERIFIED.
 - **Agents.** bubblewrap hides the Station home and `XDG_RUNTIME_DIR`.
-  Test Secret Service over both filesystem and abstract D-Bus addresses.
+  It also masks filesystem sockets in the host and engine
+  `DBUS_SESSION_BUS_ADDRESS` lists and refuses a launch if any advertised
+  alternative cannot be masked. The shared network namespace still exposes
+  unadvertised abstract sockets. Verify Secret Service isolation separately
+  before enabling enrollment.
 - **Distribution.** No Linux desktop artifact has been published (#1243), so
   every Linux claim is unexercised.
 

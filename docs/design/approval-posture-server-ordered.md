@@ -1530,10 +1530,17 @@ allowlist and credential check as for Seatbelt (`claude-seatbelt.ts`).
     deny the name the way Seatbelt does. Closing it needs an owner decision
     (for example refusing such a start, or another mechanism). A kernel test
     pins the current behaviour.
+  - **Session bus.** Before spawning, Station checks every alternative in
+    the host's and engine's `DBUS_SESSION_BUS_ADDRESS`. It shadows each
+    `unix:path` socket and its resolved target, even outside the runtime
+    directory. An abstract, TCP or unsupported address, or a socket that a
+    subsequent mount would expose, refuses the start. The error omits the
+    address. The [kernel test](../../src-server/security/confinement/__tests__/bubblewrap.process.test.ts)
+    checks a custom socket and its replacement with a reachable control.
   - **What stays reachable.** The network is open, and a restricted network
     is refused by name ([restricted network](#restricted-network-4769)). The
     network namespace is shared, so abstract Unix sockets stay connectable:
-    a session bus or X11 server listening on one is reachable, and
+    an unadvertised session bus or X11 server listening on one is reachable, and
     `/proc/net/unix` lists them. What is unreachable is exactly: the hidden
     paths above, `/run/user/<uid>`, the host's `/tmp`, and any entry created
     after the start directly in a shadowed directory (the home folder,

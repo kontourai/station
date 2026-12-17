@@ -314,6 +314,7 @@ describe('#2494: the Claude adapter confines a full-access workspace start with 
     const shortBase = canonicalPath(makeShortDir('st'));
     shortBases.paths = [shortBase];
     mockPlatform.mockReturnValue('linux');
+    vi.stubEnv('DBUS_SESSION_BUS_ADDRESS', undefined);
   });
 
   afterEach(async () => {
@@ -728,6 +729,25 @@ describe('#2494: the Claude adapter confines a full-access workspace start with 
       await expect(start).rejects.toThrow('home folder');
     },
   );
+
+  test('refuses an abstract session bus alternative before starting Claude without disclosing the address', async () => {
+    createAdapter({ serverProvider: true });
+    vi.stubEnv(
+      'DBUS_SESSION_BUS_ADDRESS',
+      'unix:path=/run/user/1000/bus;unix:abstract=private-session-id',
+    );
+    const start = startConfined('abstract-bus', {
+      confinementPlan: BUBBLEWRAP_PLAN,
+    });
+    await expect(start).rejects.toMatchObject({
+      code: 'confinement_not_observed',
+      message: expect.stringContaining(
+        'cannot isolate this D-Bus session address',
+      ),
+    });
+    await expect(start).rejects.not.toThrow('private-session-id');
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
 
   test('#4770: a bubblewrap workspace whose .git is a symbolic link is refused before spawning, naming why', async () => {
     createAdapter({ serverProvider: true });

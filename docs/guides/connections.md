@@ -1854,6 +1854,13 @@ history but cannot stage or commit. It can still create a `.claude` or
 would load: check for one before you start such a session yourself. The readiness entry is macOS-only;
 `station doctor` answers both questions on Linux too.
 
+If Station refuses a Linux start because it cannot isolate the D-Bus session
+address, check `DBUS_SESSION_BUS_ADDRESS` in the desktop session and the
+connection settings. Every listed address must use a filesystem socket
+(`unix:path`) outside the workspace and other mounted folders. Use the
+filesystem bus provided by your desktop session. Removing the variable
+alone leaves abstract sockets reachable on the shared network.
+
 A confined session also gets only an allowlisted environment. Variables you
 set in the connection's `env` pass, as do paths, locale, proxy and TLS
 settings, `CLAUDE_*` and `ANTHROPIC_*`, the git author and committer
