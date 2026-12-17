@@ -275,10 +275,10 @@ native through `prepareStep`. A deny throws `AiSdkToolDeniedError` before
   would also defeat prompt caching keyed on the prefix;
 - **project phases nothing reads.** Station has no before-model or
   session-start policy for `evaluate` to call;
-- **wait for a release.** Conduit 0.9.0 is tagged but not on npm (npm lists
-  0.8.0 as the latest on 2026-12-18), and Station pins `0.8.0`
+- **wait for a Station bump.** Conduit 0.9.0 is on npm (published
+  2026-12-17T23:25Z as `latest`, with provenance), but Station pins `0.8.0`
   ([package.json](../../package.json), line 377), which has no `./ai-sdk`
-  export.
+  export. Step 4a takes the bump.
 
 ### 5.3 Option two: Station's own projection (recommended)
 
@@ -578,7 +578,7 @@ Each step is one PR.
 
 | Step | Scope | Exit criteria | Risks |
 | --- | --- | --- | --- |
-| 4a. Prerequisites | #6647 (registry) and #6653 (typed seam) merged. Conduit 0.9.0 published and Station bumped to it | `runtime/types.ts` imports no `@voltagent/*` type; `conduit:conformance:check` passes on 0.9.0 | Conduit release timing; the 0.9.0 bump may change probe output for the existing rows |
+| 4a. Prerequisites | #6647 (registry) and #6653 (typed seam) merged. Station bumped to Conduit 0.9.0 (published 2026-12-17) | `runtime/types.ts` imports no `@voltagent/*` type; `conduit:conformance:check` passes on 0.9.0 | The 0.9.0 bump may change probe output for the existing rows |
 | 4b. Engine core | `ai-sdk-adapter.ts`: the `streamText` loop, the tool wrapper and hook projection, the stream mapper, usage, abort, `generateText` and `generateObject`, message assembly and persistence, the journal bindings. A registry entry, no setting yet | Durable conformance passes on three engines; adapter-internal tests pass; a VoltAgent-written conversation reads back | `UIMessage` shape differences from VoltAgent; denial parity ([open question 1](#11-open-questions)) |
 | 4c. Behavior matrix | Move the [§9.2](#92-engine-behavior-matrix) cases into a seam-level suite | VoltAgent and Strands pass unchanged; the AI SDK engine passes, or each divergence has an issue | A moved case that stops reaching its behavior. Prove each one with fault injection |
 | 4d. Setting and preview | `ai-sdk` in the enums, the `ai-sdk-engine` preview, the selecting framework, the write refusal, and the single definitions in [§8.2–8.4](#82-step-limits), with their docs | With the preview off, the value is refused and VoltAgent runs; with it on, a turn runs on the AI SDK engine through `/chat`. Enabled and disabled paths tested at each entry point | Behavior changes for Strands users (`topP`, tool filters); a saved value on a downgraded Station |
