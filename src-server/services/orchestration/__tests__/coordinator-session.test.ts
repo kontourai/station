@@ -77,6 +77,7 @@ function harness(
     pictureEnabled?: boolean;
     /** The `coordinator-session` preview; on unless a test says otherwise. */
     enabled?: () => boolean;
+    heldFrom?: (sessionId: string, coordinator: string) => boolean;
   } = {},
 ): Harness {
   const clock = { now: options.startAt ?? Date.UTC(2026, 9, 28, 9) };
@@ -88,6 +89,7 @@ function harness(
     enabled: options.enabled ?? (() => true),
     pictureEnabled: () => options.pictureEnabled === true,
     mayRead: options.readable ?? (() => true),
+    ...(options.heldFrom ? { heldFrom: options.heldFrom } : {}),
     conversationOf: (sessionId) => sessionId,
     delegatedBy: options.delegatedBy ?? (() => undefined),
     submit: (input) => {
@@ -574,6 +576,43 @@ describe('a delegated child waiting on the person', () => {
     expect(h.submitted[0]!.payload.message).toContain(
       'Needs the person: Session session-child',
     );
+  });
+});
+
+describe('a held automation chat (#5869)', () => {
+  test('the wake names its Session and state but quotes none of its title; a failing hold read quotes nothing', () => {
+    const store = openStore(
+      join(makeTempDir('coordinator-held-'), 'orchestration.sqlite'),
+    );
+    designate(store);
+    const asked: Array<[string, string]> = [];
+    const h = harness(store, {
+      heldFrom: (sessionId, coordinator) => {
+        asked.push([sessionId, coordinator]);
+        if (sessionId === 'session-broken') throw new Error('hold unreadable');
+        return sessionId === 'session-held';
+      },
+    });
+    for (const [sessionId, title] of [
+      ['session-held', 'Held agent title marker'],
+      ['session-broken', 'Broken read title marker'],
+      ['session-plain', 'Plain worker finished'],
+    ] as const)
+      h.delivery.observe({
+        kind: 'finished',
+        sessionId,
+        itemKey: `finished:${sessionId}`,
+        title,
+      });
+    h.advance(COORDINATOR_WAKE_COALESCE_MS);
+    expect(asked).toContainEqual(['session-held', COORDINATOR]);
+    expect(h.submitted).toHaveLength(1);
+    const message = h.submitted[0]!.payload.message;
+    expect(message).toContain('Finished: Session session-held');
+    expect(message).toContain('Finished: Session session-broken');
+    expect(message).not.toContain('Held agent title marker');
+    expect(message).not.toContain('Broken read title marker');
+    expect(message).toContain('> Plain worker finished');
   });
 });
 

@@ -1,0 +1,7 @@
+{
+  "revision": "032e72479e44ea17f0b298c401094227be540090",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"#5869: the scroll suite exercises the real tool card with its approval import delayed, then verifies focus and no approval submission. Restoring the prior reveal behavior left focus on the document body.","inputs":["src-ui/src/__tests__/ChatMessageList.scrollStability.test.tsx"]}
+  ]
+}

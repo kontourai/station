@@ -1165,6 +1165,39 @@ export class ConnectionStore {
     return this.readCredentials()[this.credentialRef(connection)] ?? null;
   }
 
+  /** Rehydrate the current tab without publishing a new grant to other tabs. */
+  restoreTabCredential(
+    id: string,
+    environmentId: string,
+    origin: string,
+    authorityGeneration: number,
+    value: string,
+  ): boolean {
+    const active = this.getActive();
+    if (
+      !active ||
+      active.id !== id ||
+      active.environmentId !== environmentId ||
+      active.credentialState !== 'saved' ||
+      active.url !== origin ||
+      active.brokerRoute ||
+      active.nativeBrokerRoute ||
+      active.hostOwnedCredential ||
+      this.credentialAuthorityGeneration(id) !== authorityGeneration ||
+      this.getCredential(id) ||
+      !value ||
+      this.credentialStorage === this.storage
+    )
+      return false;
+    const credentials = this.readCredentials();
+    credentials[this.credentialRef(active)] = value;
+    this.credentialStorage.set(this.credentialKey, JSON.stringify(credentials));
+    if (this.getCredential(id) !== value) return false;
+    this.invalidateCache();
+    this.notify();
+    return true;
+  }
+
   setCredential(id: string, credential: string): void {
     const value = credential.trim();
     if (!value) {

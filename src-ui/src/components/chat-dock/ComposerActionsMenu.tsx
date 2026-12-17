@@ -43,6 +43,17 @@ export interface ComposerActionsMenuProps {
   contextBoundaryStatus?: string;
   onOpenVisualAssistance?: () => void;
   onOpenConversationReference?: () => void;
+  /** Phone composer folds Attach photo/file and draft actions into `+`. */
+  attachAction?: {
+    disabled?: boolean;
+    unavailableReason?: string;
+    count?: number;
+    onSelect: () => void;
+  };
+  onOpenSavedDrafts?: () => void;
+  onClearMessage?: () => void;
+  /** Hide the Commands launcher row on surfaces where `/` already serves it. */
+  hideCommandLauncher?: boolean;
   /**
    * Side chats preview: this chat's side chat action, as one row (see
    * `SideChatMenuRow`). Absent while the preview is off.
@@ -80,6 +91,10 @@ export function ComposerActionsMenu({
   contextBoundaryStatus,
   onOpenConversationReference,
   onOpenVisualAssistance,
+  attachAction,
+  onOpenSavedDrafts,
+  onClearMessage,
+  hideCommandLauncher = false,
   sideChat,
   commandLauncherShortcut: registeredShortcut,
 }: ComposerActionsMenuProps) {
@@ -98,6 +113,28 @@ export function ComposerActionsMenu({
   };
 
   const messageRows: ReactNode[] = [];
+  if (attachAction)
+    messageRows.push(
+      <button
+        key="attach"
+        type="button"
+        role="menuitem"
+        className="composer-actions-menu__item"
+        disabled={
+          Boolean(attachAction.disabled) && !attachAction.unavailableReason
+        }
+        aria-disabled={attachAction.unavailableReason ? true : undefined}
+        onClick={run(attachAction.onSelect)}
+      >
+        Attach files
+        {(attachAction.unavailableReason ||
+          (attachAction.count !== undefined && attachAction.count > 0)) && (
+          <span className="composer-actions-menu__item-hint">
+            {attachAction.unavailableReason ?? `${attachAction.count} attached`}
+          </span>
+        )}
+      </button>,
+    );
   if (onOpenVisualAssistance)
     messageRows.push(
       <button
@@ -122,7 +159,31 @@ export function ComposerActionsMenu({
         Reference chat…
       </button>,
     );
-  if (projectActionsAvailable)
+  if (onOpenSavedDrafts)
+    messageRows.push(
+      <button
+        key="drafts"
+        type="button"
+        role="menuitem"
+        className="composer-actions-menu__item"
+        onClick={run(onOpenSavedDrafts)}
+      >
+        Saved drafts
+      </button>,
+    );
+  if (onClearMessage)
+    messageRows.push(
+      <button
+        key="clear"
+        type="button"
+        role="menuitem"
+        className="composer-actions-menu__item"
+        onClick={run(onClearMessage)}
+      >
+        Clear message
+      </button>,
+    );
+  if (projectActionsAvailable && !hideCommandLauncher)
     messageRows.push(
       <button
         key="commands"
@@ -185,6 +246,8 @@ export function ComposerActionsMenu({
         </span>
       </button>,
     );
+  // Delegate has no `/` equivalent, so hiding the Commands row (where `/`
+  // already serves) never hides it.
   if (projectActionsAvailable)
     workRows.push(
       <button

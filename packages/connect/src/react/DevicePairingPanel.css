@@ -16,13 +16,25 @@
 .pairing-wait__instruction strong {
   color: var(--text-primary, #eee);
 }
-.pairing-wait__timer {
-  justify-self: start;
-  padding: 6px 10px;
+.pairing-wait__deadline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-1, 4px) var(--k-space-3, 12px);
+  padding: var(--k-space-2, 8px) var(--k-space-3, 12px);
   border-radius: 8px;
   background: var(--bg-primary, #111);
   color: var(--text-secondary, #aaa);
-  font-size: 0.8rem;
+  font-size: var(--k-text-md, 0.875rem);
+  line-height: 1.4;
+}
+.pairing-wait__deadline[data-urgent="true"] {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border-inline-start: 4px solid currentColor;
+}
+.pairing-wait__timer {
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 .pairing-wait__help {
@@ -105,6 +117,31 @@
   border: 1px solid var(--warning-border);
   border-radius: 8px;
   background: var(--warning-bg);
+}
+.pairing-review .pairing-warning {
+  gap: var(--k-space-2, 8px);
+  padding: var(--k-space-4, 16px);
+  border-inline-start: 4px solid var(--warning-text);
+  overflow-wrap: anywhere;
+}
+.pairing-review h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2, 8px);
+  color: var(--warning-text);
+  font-size: var(--k-text-lg, 1.1rem);
+  line-height: 1.3;
+  margin: 0;
+}
+.pairing-review svg {
+  flex-shrink: 0;
+}
+.pairing-review p {
+  margin: 0;
+  line-height: 1.5;
+}
+.pairing-review button {
+  min-height: 44px;
 }
 .pairing-warning code {
   font-family: var(--font-mono, ui-monospace, monospace);
@@ -383,6 +420,13 @@
    stays in reach on a phone while the card scrolls behind it. */
 /* One rhythm in the card: 6px inside a field group (label, field, helper),
    16px between groups, and 20px above the primary button. */
+.pairing-card-form > .pairing-error {
+  background: var(--warning-bg);
+  border-color: var(--warning-border);
+  border-inline-start: 4px solid var(--warning-text);
+  color: var(--warning-text);
+  font-size: var(--k-text-md, 0.95rem);
+}
 .pairing-card-form {
   display: grid;
   gap: 16px;
@@ -419,9 +463,11 @@
     font-size: 16px;
   }
 }
-.pairing-card-connect {
+.pairing-card-connect:enabled {
   position: sticky;
   bottom: 0;
+}
+.pairing-card-connect {
   min-height: 48px;
   width: 100%;
   margin-top: 4px;

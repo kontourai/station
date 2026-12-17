@@ -359,6 +359,21 @@ and Azure DevOps remain usable as Git repositories; native pull-request
 integration is not implemented. For self-managed GitLab, set the comma-separated hostname list `STATION_GITLAB_HOSTS` on the Station host and sign in with `glab` for each instance.
 A readable checkout is also needed for Station's review of each new head.
 
+## Workload memory budgets
+
+On a personal Station, the owner can turn on **Developer tools** in
+**Settings → Advanced**, then open **Host options → Workload memory budgets**.
+Set the memory limit for one engine and its commands, or the total for all
+engine workloads. Enter whole MiB and choose **Save budgets**. Save empty
+fields to restore the defaults. Environment variables override saved values.
+
+A Linux systemd user service enforces the limits. Lower limits can stop
+memory-heavy commands sooner. The total applies immediately and cannot go
+below current use. The per-engine limit applies to new engines. Other hosts
+save the values without enforcing them. Turning off Developer tools hides the
+editor and keeps the saved values. Host options still lists workloads that
+Station could not stop.
+
 ## Feature previews
 
 **Paired Station chats** lets New Chat use another paired Station. Choose its
@@ -423,7 +438,7 @@ removed, or kept for a stated reason
 | `hidden-warnings` | Hide warnings until they change | Adds **Hide until it changes** to supported warnings. | Choices apply to this Station and signed-in person on this device. |
 | `settle-when-done` | Settle when merged | Settles a chat of the Station operator's when Station sees the last of its linked pull requests merge. See [Settle when merged](#settle-when-merged). | Needs Open and Settled inbox. Self-hosted Stations only; not offered on a hosted Station. Only pull requests Station already checks for agent feedback, one chat per pull request, and no extra forge requests. Off by default; turning it off settles nothing more and keeps what was settled. No model cost. |
 | `external-session-history` | Third-party history | In global History, browse older conversations and choose which to import. | Browsing reads local provider stores. Imports save messages in Station. |
-| `appearance-studio` | Appearance studio | Adds visual background and styling controls, saved themes, portable theme files and inline chat proposal previews. | Off by default. Themes and images are stored per person on this Station. Disabling hides the new actions and retains the accepted appearance; approvals pause custom styling. |
+| `appearance-studio` | Appearance studio | Adds panel, corner and text controls, saved themes, portable theme files and inline chat proposal previews. Backgrounds are always available in Appearance. | Off by default. Themes and images are stored per person on this Station. Disabling hides the new actions and retains the accepted appearance; approvals pause custom styling. |
 | `notification-inbox` | Notification inbox | Opens Notifications with a list and details, starting with Needs attention. Group the list by Project. | Uses existing reads and actions. Turning it off restores the sectioned page. |
 | `attention-snooze` | Attention snooze | Lets the attention API temporarily hide any inbox item until a chosen time, up to 30 days. A newer source version resurfaces immediately. | Local per-user state only; no provider cost or background jobs. Off by default; disabling keeps saved snoozes but omits their effect while off. |
 | `scoped-recall` | Scoped recall | Limit agent Knowledge tools to the current Project or personal stores. Search local records without embeddings. | A Project Session needs a recorded Project ID. Older Sessions may need a new chat. [Markdown folders](https://github.com/kontourai/station/blob/main/docs/guides/knowledge.md#search-a-live-folder-or-obsidian-vault) let you search personal or shared Project notes in place. Turning off the preview hides the folders and keeps the connections. |
@@ -435,7 +450,7 @@ removed, or kept for a stated reason
 | `parallel-worktree` | Parallel worktree changes | Shows overlapping files in active worktrees and adds a turn diff and Undo action to checkpoint details. With Chat workspace also enabled, turn patches support line comments saved on this Station. | Checks Git when you open a Session or turn diff. Undo changes workspace files. |
 | `kept-worktree-sizes` | Kept worktree sizes | Shows how much disk each kept chat worktree uses in Project settings → Chat workspace. | Off by default. Reads folder metadata in the background, up to one million entries or one minute per worktree. Sizes can be partial and are cached in memory. |
 | `provider-failover` | Provider failover | Tries the operator’s ordered Model Connections after an explicit provider refusal. | The next connection receives the model request and may charge for it. |
-| `integration-content-trust` | Content trust settings | Shows trust classification and after-untrusted-content permissions for integrations in Customize → Tools. | Saved choices remain effective when the preview is off; enforcement depends on the engine and integration path. |
+| `integration-content-trust` | Content trust settings | Shows trust classification and after-untrusted-content permissions for integrations in Customize → Tools. | Saved choices survive turning off the preview and restarting. If you changed a built-in server’s trust on an older version, check the saved policy again. Enforcement depends on the engine and integration path. |
 | `browser-experience` | Browser experience | Adds Browser shortcuts, per-tab zoom and appearance, float over chat, Device commands, and visible agent actions in both panes. | Off by default on personal hosts. Browser and Device permissions and control checks still apply. |
 | `native-attention-badge` | iPhone attention badge | Show the active Station’s pending Inbox count on the app icon while Station is running. | The count can be seen on the Home Screen and can be stale while the app is suspended. |
 | `linux-tray-actions` | Linux tray actions | Click the Linux tray icon to open Station and hover to see pending local access requests. | Requires a desktop that exposes status notifier clicks and tooltips. The menu remains available by right-click. |
@@ -500,7 +515,6 @@ removed, or kept for a stated reason
 | `delegation-grants` | Delegation grants | Manages operator grants for named delegations. | Grants can give children an additional checkout, network access, or full host access. |
 | `autopilot-mode` | Autopilot mode | Lets the operator arm bounded prompt-free execution for one chat tree or all of their interactive chats and attested spawned work, from **Settings → Security** or the **Autopilot** control in the chat composer. | Personal Stations only. Auto-allows routine approval prompts while keeping workspace confinement active, expires by time or on restart, and can be revoked anytime; automations, other users, managed policy ceilings, enforce-mode guardian denials and hard security blocks still hold. |
 | `security-posture` | Security posture and audit | Lets the operator [inspect live security settings and verified audit events](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#security) with the CLI or HTTP API. | Each read verifies the full local log. Turning this off stops reads and leaves unattended grant auditing and revocation active. |
-| `workload-budget-settings` | Workload budget settings | Shows a memory budget editor under **Settings → Advanced → Host options**: per-engine and total memory for engine workloads, beside the host's memory and where each value comes from. | Only the editor is the preview; budgets themselves are enforced either way. On a Linux Station service a lower budget kills memory-heavy commands sooner, and a total below current use is refused; an environment variable still overrides the saved value; elsewhere the values are only saved. Turning the preview off keeps saved values in force (save empty fields first to clear them). |
 | `project-sharing-setting` | Project sharing setting | Shows **Project sharing with local accounts** under **Settings → System**, where the Station operator turns on invitations with username and password accounts and picks the sign-in address. | Only the control is the preview. Applying restarts Station through its process supervisor. Turning the preview off keeps the saved choice in force; environment variables set by the deployment always win. See [deployment authentication](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#turn-it-on-from-settings). |
 | `project-coordination` | Project brief, memory and models | Starts every new Session in a Project with its goal, instructions and memory notes on every engine, and adds Brief, Memory, Models and effort, and Usage to Project settings ([details](#project-brief-memory-and-models)). | Adds the brief and memory index to each new Session's first turn, which costs tokens. Copies a Project's rules into its brief once. Turning it off stops adding them; saved briefs and notes remain. |
 | `project-room-coordinator` | Coordinator in #general | Makes the Agent you ask in a Project's `#general` its coordinator: it answers, proposes Tasks on a card with **Start** and **Start all**, or sends your message to a running Task, and posts a link when each Task settles ([details](#coordinator-in-general)). Adds Project settings → **Coordinator**. | Each Task runs an agent and can spend model credits. Station enforces how many coordinator Tasks run at once, when they can start, and when guarded tools can open pull requests. Turning it off stops routing, starts and these refusals. Requires a personal Station with Project sharing and separate deployment sign-in disabled. |
@@ -904,6 +918,33 @@ HTTPS app origins for that same Station after checking its authenticated routes
 and fresh public proof. Nearby hints alone never authorize credential use.
 Installed-shell failover remains NOT_VERIFIED; see
 [Station routes](https://github.com/kontourai/station/blob/main/docs/design/station-routes.md).
+
+On a private computer or phone, **Remember this device** lets you open a
+bookmark in another tab of the same browser profile for up to 30 days. Turn on
+**Developer tools** and **Station routes preview** in **Settings → Advanced**
+on that browser. After pairing by code, turn on **Remember this device** on
+the confirmation screen or in **Settings → Devices → Routes**. It starts off.
+It appears for a paired browser using a device key at the Station’s exact
+HTTPS address. A Station that already keeps you signed in with a secure
+cookie handles that separately.
+
+Turning off **Remember this device** forgets the saved sign-in. Already
+signed-in tabs keep working. Turning off the preview pauses restoration.
+To revoke access everywhere for this browser, remove the device from
+**Station → Devices with access** on the host. If the original tab is gone
+and you haven’t opted in yet, pair once more.
+
+In **Settings → Devices → Routes**, open **Set up remote access**. Pick
+Tailscale for a private network, Caddy for your own HTTPS proxy, Cloudflare
+for an outbound tunnel, or a self-hosted relay to keep the Station itself
+private. **Setup instructions** shows the steps for the selected route.
+Choosing one leaves your network unchanged.
+
+For the first three, enter an HTTPS address you control. **Check address**
+asks the host to read the public Station ID. A match cannot prove domain
+ownership or that your phone can connect. **Save route** adds the address
+only to an editable browser connection. Try it with Wi-Fi off and pair the
+device separately. Relay invitations open a separate setup in **Computers**.
 
 ## GitHub automations
 

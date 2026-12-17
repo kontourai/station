@@ -23,7 +23,7 @@ import {
   hasBundledEngineMark,
   resolveBrandKey,
 } from './icons/BrandIcon';
-import { AgentGlyph } from './icons/Glyph';
+import { AgentGlyph, WarningGlyph } from './icons/Glyph';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -43,6 +43,7 @@ export function ComposerRunControl({
   loadingLabel,
   notice,
   description,
+  autopilotActive = false,
   closeHandle,
   textareaRef,
   triggerRef,
@@ -60,6 +61,8 @@ export function ComposerRunControl({
   notice?: string;
   /** The trigger's accessible description: the sentence behind `notice`. */
   description?: string;
+  /** Active Autopilot badge when Autopilot is hosted inside this panel on phones. */
+  autopilotActive?: boolean;
   /**
    * Receives the panel's close, for a picker rendered outside the panel whose
    * choice opens a dialog that should replace it (an engine switch on a phone).
@@ -203,14 +206,25 @@ export function ComposerRunControl({
                     <BrandIcon name="" engineId={engineId} size={16} />
                   </span>
                 )}
-              {changed && <span aria-hidden="true">·</span>}
+              {changed && (
+                <span
+                  className="composer-run-control__changed"
+                  aria-hidden="true"
+                />
+              )}
               {safety.length > 0 && (
                 <span
                   className="composer-run-control__safety"
                   aria-hidden="true"
                 >
-                  ⚠
+                  <WarningGlyph />
                 </span>
+              )}
+              {autopilotActive && safety.length === 0 && (
+                <span
+                  className="composer-run-control__autopilot-dot"
+                  aria-hidden="true"
+                />
               )}
             </span>
           }

@@ -294,6 +294,14 @@ import {
   isAttachmentBlobRef,
 } from './attachment-blob-store.js';
 import {
+  AUTOMATION_RULE_SESSION_STARTS_SCHEMA,
+  type AutomationRuleSessionStart,
+  clearAutomationRuleSessionStart,
+  readAutomationRuleSessionStart,
+  readAutomationRuleSessionStartsSince,
+  recordAutomationRuleSessionStart,
+} from './automation-rule-session-starts.js';
+import {
   backfillCascadeStopIntents,
   CANCELLATION_FENCE_SCHEMA,
   type CascadeSessionFacts,
@@ -3308,6 +3316,7 @@ export class EventStore extends SessionListingReader {
       upgradeOrchestrationSchema(this.db);
       this.db.exec(CANCELLATION_FENCE_SCHEMA);
       this.db.exec(OWNERSHIP_TREE_SCHEMA);
+      this.db.exec(AUTOMATION_RULE_SESSION_STARTS_SCHEMA);
       this.db.exec(`CREATE TABLE IF NOT EXISTS orchestration_steer_inputs (
         thread_id TEXT NOT NULL,
         client_input_id TEXT NOT NULL,
@@ -4394,6 +4403,45 @@ export class EventStore extends SessionListingReader {
       .get(sessionId) as { projectId: string; taskId: string } | undefined;
     return row ? { ...row } : undefined;
   }
+  /**
+   * #5869: an automation rule's runtime records each Session it starts,
+   * before the Agent starts; the chat holding it is held.
+   */
+  recordAutomationRuleSessionStart(start: AutomationRuleSessionStart): void {
+    recordAutomationRuleSessionStart(this.db, start);
+  }
+
+  /** #5869: forgets a rule's start that never reached the Agent. */
+  clearAutomationRuleSessionStart(sessionId: string, intentId: string): void {
+    clearAutomationRuleSessionStart(this.db, sessionId, intentId);
+  }
+
+  /** #5869: the rule start recorded for this Session, if any. */
+  readAutomationRuleSessionStart(
+    sessionId: string,
+  ): AutomationRuleSessionStart | undefined {
+    return readAutomationRuleSessionStart(this.db, sessionId);
+  }
+
+  /** #5869: when this Station began recording rule starts. */
+  automationRuleSessionStartsSince(): string | undefined {
+    return readAutomationRuleSessionStartsSince(this.db);
+  }
+
+  /**
+   * #5869: the Session that delegated this one, only when Station derived
+   * it from the verified caller. A parent named in start metadata is a
+   * claim and is not returned.
+   */
+  verifiedSessionOwner(childSessionId: string): string | undefined {
+    const row = this.db
+      .prepare(
+        "SELECT parent_session_id AS parentId FROM orchestration_session_ownership WHERE child_session_id = ? AND binding = 'verified' ORDER BY created_seq LIMIT 1",
+      )
+      .get(childSessionId) as { parentId: string } | undefined;
+    return row?.parentId;
+  }
+
   /** Immutable original event for replaying a server-projected input receipt. */
   readPersistedTurnStartMetadata(
     threadId: string,

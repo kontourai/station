@@ -1,0 +1,7 @@
+{
+  "revision": "af8083540228c1a6838bd9e7d4e2ab1cfabfea20",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reviewed getting-started.md composer, Queue/Steer, attachments, dictation, and + menu walkthroughs against compact phone composer and header Coding jump; existing prose remains accurate.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx","src-ui/src/components/chat-dock/chatHeaderActions.ts","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

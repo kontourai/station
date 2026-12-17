@@ -1,0 +1,15 @@
+{
+  "revision": "dedd68798dbf4d52760a2be6cb94b2afdab1a0bb",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Checked the inspection path still reads and answers the exact request with its existing authority. The optional marker has a lazy boundary; the capture steps and visible result still apply. #5869","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked the inspection path still reads and answers the exact request with its existing authority. The optional marker has a lazy boundary; the capture steps and visible result still apply. #5869","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked the inspection path still reads and answers the exact request with its existing authority. The optional marker has a lazy boundary; the capture steps and visible result still apply. #5869","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the inspection path still reads and answers the exact request with its existing authority. The optional marker has a lazy boundary; the capture steps and visible result still apply. #5869","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the inspection path still reads and answers the exact request with its existing authority. The optional marker has a lazy boundary; the capture steps and visible result still apply. #5869","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]}
+  ]
+}
