@@ -363,6 +363,7 @@
 @media (forced-colors: active), (prefers-contrast: more) {
   :root {
     --st-decoration-display: none;
+    --st-decoration-image: none;
     --st-decoration-surface: var(--k-bg);
   }
 }

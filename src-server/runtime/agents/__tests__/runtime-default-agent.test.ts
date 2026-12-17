@@ -215,6 +215,7 @@ describe('materializeBuiltinIntegrations (station#3063)', () => {
     expect(saveIntegration).toHaveBeenCalledWith(
       'station-docs',
       expect.objectContaining({ id: 'station-docs' }),
+      { refreshBuiltin: true },
     );
   });
 });
@@ -275,6 +276,7 @@ describe('bootstrapRuntimeDefaultAgent', () => {
       expect.objectContaining({
         id: 'station-control',
       }),
+      { refreshBuiltin: true },
     );
     // archive#1547: the docs server is persisted alongside station-control, so
     // `resolveToolServer('station-docs')` can find a ToolDef for it.
@@ -283,6 +285,7 @@ describe('bootstrapRuntimeDefaultAgent', () => {
       expect.objectContaining({
         id: 'station-docs',
       }),
+      { refreshBuiltin: true },
     );
     expect(createModel).toHaveBeenCalled();
     expect(loadAgentTools).toHaveBeenCalledWith(
@@ -790,6 +793,7 @@ describe('bootstrapRuntimeDefaultAgent — station#1194 external engine binding'
     expect(saveIntegration).toHaveBeenCalledWith(
       'station-docs',
       expect.objectContaining({ id: 'station-docs' }),
+      { refreshBuiltin: true },
     );
   });
 

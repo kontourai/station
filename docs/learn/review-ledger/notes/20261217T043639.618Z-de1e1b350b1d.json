@@ -1,0 +1,7 @@
+{
+  "revision": "fceae25383b0ea7a8b9c093dc58caad82d8bed91",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"mobile-chat-composer now asserts the command launcher row in the phone +; the matrix rows' covered journeys are unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

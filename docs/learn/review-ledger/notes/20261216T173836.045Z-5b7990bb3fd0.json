@@ -1,0 +1,15 @@
+{
+  "revision": "885d5ee5ef77abd8200795ca7e2828f8ee5cee2b",
+
+  "notes": [
+    {"path":"AGENTS.md","note":"Verified the separated console output and JSON modes preserve the implementation command and the focused runner still requires exact passing evidence. Removing the private file resolver export changes no caller.","inputs":["AGENTS.md","scripts/implementation-check.mjs","scripts/run-focused-tests.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed index and working-tree source selection after decomposition, the new-edge cycle check and the separate human report. Package script and dependency prompts remain advisory, cast blockers and handling of missing test evidence stay strict.","inputs":["docs/guides/code-quality.md","scripts/implementation-check.mjs","scripts/lib/changed-sources.mjs","scripts/lib/implementation-review.mjs","scripts/run-focused-tests.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"The single-pass result check consumes each requested file once. Reviewed positive control and refusal cases for inconsistent totals, missing, foreign and duplicate files, and a failed case hidden by a successful aggregate.","inputs":["docs/guides/testing.md","scripts/__tests__/vitest-worktree-exclusion.test.ts","scripts/run-focused-tests.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"The exact-file runner keeps the existing arguments, named selection and exit contract. Verified there are no outside imports of the now private resolver, and the documented focused commands remain valid.","inputs":["docs/guides/development.md","scripts/run-focused-tests.mjs"]},
+
+    {"path":".veritas/README.md","note":"Checked the revised file verdict preserves the evidence runner invoked by governance. No change to host trust or to proof-family selection.","inputs":[".veritas/README.md","scripts/run-focused-tests.mjs"]}
+  ]
+}

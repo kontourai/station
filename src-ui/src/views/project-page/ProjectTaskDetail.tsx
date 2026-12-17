@@ -77,10 +77,15 @@ const KEPT_REASON_TEXT: Record<
   failed: 'cleaning it up failed',
 };
 
+/** #5869: why a Task an automation rule started is not dispatched again here. */
+const AUTOMATION_TASK_DISPATCH_REASON =
+  'An automation rule started this Task, so its work stays in the rule’s chat.';
+
 /**
  * The detail pane of the Tasks section. The section's own heading is the
  * page's, so the record titles inside it are one level down.
  */
+
 export function TaskDetailPane({ children }: { children: ReactNode }) {
   return (
     <DetailPaneContext.Provider value={{ inDetailPane: true }}>
@@ -181,6 +186,7 @@ export function LocalTaskDetail({
   onDispatch,
   onCloseDetails,
   dispatchError,
+  automationNewItems = false,
 }: {
   task: TaskRecord;
   slug: string;
@@ -195,6 +201,8 @@ export function LocalTaskDetail({
   onCloseDetails?: () => void;
   /** Why the last Dispatch of this Task was refused, shown with the Task. */
   dispatchError?: ReactNode;
+  /** #5869: whether the new item triggers preview is on. */
+  automationNewItems?: boolean;
 }) {
   const { navigate } = useNavigation();
   const dispatchReasonId = useId();
@@ -205,10 +213,13 @@ export function LocalTaskDetail({
     pending: dispatchPending,
   });
   const claimedByOther = claim?.state === 'claimed-by-other';
+  // #5869: a Task an automation rule started is not dispatched again.
+  const automationStarted =
+    automationNewItems && task.createdBy === 'automation-rule';
   // One description, from the block that was chosen: the element it names is
   // the one rendered below, so two elements can never share the id.
   const reasonId =
-    block === 'no-agent' || block === 'claimed-by-other'
+    automationStarted || block === 'no-agent' || block === 'claimed-by-other'
       ? dispatchReasonId
       : undefined;
   return (
@@ -230,7 +241,7 @@ export function LocalTaskDetail({
           primary={
             <Button
               aria-describedby={reasonId}
-              disabled={block !== null}
+              disabled={block !== null || automationStarted}
               onClick={onDispatch}
             >
               Dispatch
@@ -259,12 +270,25 @@ export function LocalTaskDetail({
         <div
           className="task-detail__reason"
           data-testid="task-claim-badge"
-          id={block === 'claimed-by-other' ? dispatchReasonId : undefined}
+          id={
+            !automationStarted && block === 'claimed-by-other'
+              ? dispatchReasonId
+              : undefined
+          }
         >
           <StatusChip tone="caution">{claimedLabel(claimActor)}</StatusChip>
         </div>
       )}
-      {block === 'no-agent' && (
+      {automationStarted ? (
+        <div
+          className="task-detail__reason"
+          role="status"
+          id={dispatchReasonId}
+        >
+          {AUTOMATION_TASK_DISPATCH_REASON}
+        </div>
+      ) : null}
+      {!automationStarted && block === 'no-agent' && (
         <div
           className="task-detail__reason"
           role="status"

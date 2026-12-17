@@ -12,7 +12,8 @@ Functional, secret, CodeQL/dependency-review, signature and integrity checks
 remain in place. Registry disclosure is not a source-test failure.
 
 The central [scheduled scan](../../.github/workflows/dependency-advisory.yml)
-runs all six full/production views every six hours and on explicit dispatch.
+runs all six npm full/production views and both Cargo locks every six hours
+and on explicit dispatch. The native step runs even after an npm finding.
 A failure opens or updates **Main pipeline red: Repo: Dependency advisory**
 through [Main: Health](../../.github/workflows/main-health.yml), assigned to
 `@briananderson1222`, the dependency-policy CODEOWNER. The issue links the exact
@@ -63,12 +64,31 @@ These are source contracts, not a completed hosted release claim. See
 
 ## Native dependency review (2026-12-16)
 
-The six npm views do not cover Rust. Check both the [shell lock](../../src-desktop/Cargo.lock)
-and the [Android keyring lock](../../patches/android-native-keyring-store/Cargo.lock)
-against a current RustSec database and the crates.io index. Include every
-target and record the database revision separately from the scanner version.
-Missing registry data leaves the withdrawal check incomplete. Release
-enforcement is tracked in [#6484](https://github.com/kontourai/station/issues/6484).
+The [native gate](../../scripts/native-advisory-gate.mjs) checks the committed
+[shell lock](../../src-desktop/Cargo.lock) and
+[Android keyring lock](../../patches/android-native-keyring-store/Cargo.lock)
+on the central schedule and at each publication boundary above. Release
+runs select the trusted policy before candidate installation. The scanner
+reads Git blobs in isolated directories, without candidate Cargo configuration,
+target filters or advisory exclusions. The subsequent npm job requires a
+successful native decision and uses the same policy revision.
+
+Each scan verifies the cargo-audit 0.23.0 archive by SHA-256. Both fresh
+RustSec checkouts must match the upstream HEAD selected for this decision.
+A future commit time or one older than seven days blocks admission. Each
+lock gets an empty Cargo home. The gate verifies a fresh crates.io index
+record, checksum and withdrawal flag for every registry version because a
+scanner can return success even when it skipped the registry. Missing or
+unsupported locks, unknown sources, registry errors and inconsistent scanner
+results produce `NOT_VERIFIED`. Restore collection or review the new input
+format before attempting publication again.
+
+Inspect the `native-advisory` artifact for the candidate and policy SHAs,
+lock digests, scanner and database revisions, scan times and per-lock
+results. Both workflows retain it for 14 days. A vulnerability, unsoundness
+warning or withdrawn version produces `FINDINGS`. Both failure states block
+publication. Notices and maintenance warnings remain visible for review.
+A lockfile match alone does not establish application impact.
 
 The [native enrollment update](../design/native-relay-enrollment.md)
 addresses the `crypto-bigint` timing advisory. Both locks now use
@@ -439,6 +459,14 @@ settle the flush attempt while its exporter remains active, so stream completion
 is not proof that every exporter or other run resource has settled. This change
 does not extend the 2.10.0 patch or qualify cancellation and early-return paths.
 
+Station owns model discovery. The Core 2.11.0 patch removes the import-time
+development refresh of the models.dev registry from both module formats.
+Otherwise, launching without `NODE_ENV=production` can download and parse
+the full catalog and schedule recurring downloads. Built-in providers,
+existing cache reads and explicit registry refresh remain available. The
+import test below exercises both formats with an empty cache and an offline
+fetch recorder, including an explicit refresh as a control.
+
 The 2.11.0 patch also loads VoltAgent's OTLP log and trace exporters and its
 JSON serializers when they are first needed: the exporters once VoltAgent's default
 observability finds a VoltOps client, the serializers on the first export of VoltAgent's
@@ -453,14 +481,16 @@ no test runs the deferred serializers. An exporter package that cannot load now
 fails inside VoltAgent's existing processor setup, which drops VoltOps export
 quietly, as it already did for an exporter that could not be constructed.
 
-The stream finish tests pin Core 2.11.0 and AI SDK 6.0.336. The installed
+The stream finish tests pin Core 2.11.0 and AI SDK 6.0.346. The installed
 CommonJS and ESM entry points for `ai` and `ai/test` matched the registry
-archive verified against the lockfile. Compared with 6.0.330, the SDK changed
-UI stream tool error handling, tool header redaction and UI message validation.
-The normal text finish callback sequence is unchanged. When either version
-changes, review the source delta and run all eight format and flush strategy
-cases on the new pair. Retain the held processor, callback order, consumer
-EOF and cleanup assertions. These cases cover normal text completion only.
+archive verified against the lockfile. Between 6.0.336 and 6.0.346, only the
+version constant changed in the `ai` entry points. The `ai/test` entry points
+were byte-identical.
+
+When either version changes, review the source delta and run all eight
+combinations of module format and flush strategy on the new pair. Retain the
+held processor, callback order, consumer EOF and cleanup assertions. These
+cases cover normal text completion only.
 
 The lifecycle allowlist still owns the stronger
 exact-hook and artifact proofs; a successful raw pnpm install is not their

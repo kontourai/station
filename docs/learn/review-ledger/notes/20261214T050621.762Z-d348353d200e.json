@@ -1,0 +1,9 @@
+{
+  "revision": "dedd68798dbf4d52760a2be6cb94b2afdab1a0bb",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked that the same approval controls, content checks and mobile sheet still mount; the optional hold marker loads with a held approval. #5869","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked that the same approval controls, content checks and mobile sheet still mount; the optional hold marker loads with a held approval. #5869","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]}
+  ]
+}

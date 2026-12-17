@@ -1,0 +1,7 @@
+{
+  "revision": "799b3521d9c17df0613e7a33772ff061bf1dc6c6",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"Checked that the compatibility test requires successful catalog reads, an enabled graduated workload entry on personal hosts, its absence on hosted Stations and refusal of writes to the retired switch. The guide still describes those behaviors.","inputs":["src-server/routes/system/__tests__/feature-previews.routes.test.ts"]}
+  ]
+}

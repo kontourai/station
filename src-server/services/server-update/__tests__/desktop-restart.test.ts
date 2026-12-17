@@ -29,6 +29,7 @@ function connect(
   managedUpdates?: NonNullable<
     ServerUpdateCoordinatorDeps['options']
   >['managedUpdates'],
+  reserveRestartReview?: ServerUpdateCoordinatorDeps['reserveRestartReview'],
 ) {
   const boot = randomUUID();
   const input = new PassThrough();
@@ -57,6 +58,7 @@ function connect(
       managedUpdates,
     },
     reserveIdleRestart,
+    reserveRestartReview,
     readDownloadPolicy: async () => 'immediately',
     subscribe: (listener) => bus.subscribe(listener),
     publish: vi.fn(),
@@ -84,28 +86,36 @@ describe('owned desktop child restart', () => {
       logger: { debug: vi.fn(), warn: vi.fn() },
     });
     const reserve = vi.fn(async () => service.reserveIdleRestart());
-    const { coordinator, input, frames, drain } = connect(reserve, bus);
+    const { coordinator, input, frames, drain } = connect(
+      reserve,
+      bus,
+      {},
+      undefined,
+      async () => service.reserveRestartReview(),
+    );
     const threadId = 'desktop-child';
-    const send = () =>
+    const send = (target = threadId) =>
       service.dispatch(
-        { type: 'sendTurn', input: { threadId, input: 'work' } },
+        { type: 'sendTurn', input: { threadId: target, input: 'work' } },
         { userId: 'owner' },
       );
     try {
       service.initialize();
       await service.whenSessionAttachmentSettled();
-      const started = await service.sessionCommands.execute(
-        {
-          type: 'start-session',
-          input: {
-            threadId,
-            provider: 'claude',
-            metadata: { userId: 'owner' },
+      const start = (threadId: string) =>
+        service.sessionCommands.execute(
+          {
+            type: 'start-session',
+            input: {
+              threadId,
+              provider: 'claude',
+              metadata: { userId: 'owner' },
+            },
           },
-        },
-        { userId: 'owner' },
-      );
-      expect(started.status).toBe('accepted');
+          { userId: 'owner' },
+        );
+      expect((await start(threadId)).status).toBe('accepted');
+      expect((await start('second')).status).toBe('accepted');
       await send();
       // A terminal without this dispatch's invocation ID must not retire
       // the durable turn boundary, even when the provider reuses a turn ID.
@@ -127,6 +137,7 @@ describe('owned desktop child restart', () => {
       await vi.waitFor(() =>
         expect(service.hasActiveTurn(threadId)).toBe(true),
       );
+      expect(frames[0]).toMatchObject({ state: 'connected', review: true });
       input.write('res');
       input.write('erve 1\ndrain 1\n');
       await new Promise((resolve) => setImmediate(resolve));
@@ -140,6 +151,27 @@ describe('owned desktop child restart', () => {
         }),
       );
       expect(drain).not.toHaveBeenCalled();
+      input.write('cancel 1\nreview 2\nconfirm 2\n');
+      await vi.waitFor(() =>
+        expect(frames.at(-1)).toMatchObject({
+          state: 'reviewing',
+          id: 2,
+          turns: 1,
+        }),
+      );
+      input.write('drain 2\nconfirm 1\n');
+      expect(drain).not.toHaveBeenCalled();
+      expect(service.hasActiveTurn(threadId)).toBe(true);
+      await expect(send('second')).rejects.toThrow(/restarting for an update/);
+      expect(sends).toHaveBeenCalledTimes(1);
+      input.write('cancel 2\nreserve 3\n');
+      await vi.waitFor(() =>
+        expect(frames.at(-1)).toMatchObject({
+          state: 'waiting',
+          id: 3,
+          turns: 1,
+        }),
+      );
       adapter.events.push({
         ...event,
         eventId: randomUUID(),
@@ -147,13 +179,13 @@ describe('owned desktop child restart', () => {
         finishReason: 'stop',
       });
       await vi.waitFor(() =>
-        expect(frames.at(-1)).toMatchObject({ state: 'reserved', id: 1 }),
+        expect(frames.at(-1)).toMatchObject({ state: 'reserved', id: 3 }),
       );
       expect(service.hasActiveTurn(threadId)).toBe(false);
       await expect(send()).rejects.toThrow(/restarting for an update/);
       expect(sends).toHaveBeenCalledTimes(1);
-      input.write('cancel 1\ndrain 1\n');
-      expect(frames.at(-1)).toMatchObject({ state: 'cancelled', id: 1 });
+      input.write('cancel 3\ndrain 3\n');
+      expect(frames.at(-1)).toMatchObject({ state: 'cancelled', id: 3 });
       await send();
       expect(sends).toHaveBeenCalledTimes(2);
       expect(drain).not.toHaveBeenCalled();
@@ -165,6 +197,86 @@ describe('owned desktop child restart', () => {
         eventStore.close();
       }
     }
+  });
+
+  test('only a matching confirmation after review can interrupt work, and an expired review releases admission', async () => {
+    vi.useFakeTimers();
+    const release = vi.fn();
+    const review = vi.fn(async () => ({ turns: 2, release }));
+    const reserve = vi.fn();
+    const { coordinator, input, frames, drain } = connect(
+      reserve,
+      undefined,
+      {},
+      undefined,
+      review,
+    );
+    coordinator.markReady();
+    input.write('review 1\nconfirm 1\n');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(frames.at(-1)).toMatchObject({
+      id: 1,
+      state: 'reviewing',
+      turns: 2,
+    });
+    input.write('drain 1\nconfirm 2\n');
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(frames.at(-1)).toMatchObject({ id: 1, state: 'declined' });
+    expect(release).toHaveBeenCalledOnce();
+    input.write('confirm 1\nreview 2\n');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(drain).not.toHaveBeenCalled();
+    expect(frames.at(-1)).toMatchObject({
+      id: 2,
+      state: 'reviewing',
+      turns: 2,
+    });
+    input.write('confirm 2\nconfirm 2\n');
+    expect(drain).toHaveBeenCalledOnce();
+    expect(frames.at(-1)).toMatchObject({ id: 2, state: 'draining' });
+    expect(reserve).not.toHaveBeenCalled();
+    coordinator.stop();
+    expect(release).toHaveBeenCalledOnce();
+  });
+
+  test('a late confirmation after sleep is refused even before the timeout callback runs', async () => {
+    vi.useFakeTimers();
+    const release = vi.fn();
+    const { coordinator, input, frames, drain } = connect(
+      vi.fn(),
+      undefined,
+      {},
+      undefined,
+      async () => ({ turns: 1, release }),
+    );
+    coordinator.markReady();
+    input.write('review 1\n');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(frames.at(-1)?.state).toBe('reviewing');
+    vi.setSystemTime(Date.now() + 31_000);
+    input.write('confirm 1\nreview 1\n');
+    expect(frames.at(-1)?.state).toBe('declined');
+    expect(release).toHaveBeenCalledOnce();
+    expect(drain).not.toHaveBeenCalled();
+  });
+
+  test('a review during preparation is declined without a delayed restart', async () => {
+    vi.useFakeTimers();
+    const review = vi.fn(async () => ({ turns: 0 }));
+    const { coordinator, input, frames, drain } = connect(
+      vi.fn(),
+      undefined,
+      {},
+      undefined,
+      review,
+    );
+    coordinator.markReady();
+    input.write('review 1\n');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(frames.at(-1)).toMatchObject({ id: 1, state: 'declined' });
+    input.write('confirm 1\n');
+    expect(drain).not.toHaveBeenCalled();
+    expect(review).toHaveBeenCalledOnce();
   });
 
   test('preparation without a turn event is rechecked and only the matching drain consumes the reservation', async () => {

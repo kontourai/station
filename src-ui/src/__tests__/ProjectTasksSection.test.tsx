@@ -6,12 +6,14 @@ import { StationHttpError } from '@kontourai/station-sdk/client';
 import { onlineManager, QueryClient, useMutation } from '@tanstack/react-query';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -41,11 +43,13 @@ const {
   useOrchestrationSessionActivityQuery: vi.fn(),
 }));
 let showPullRequestRollup = false;
+const enabledPreviews = { ids: [] as string[] };
 let showIssueImport = false;
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () =>
     new Set([
       ...(showPullRequestRollup ? ['pull-request-agent-feedback'] : []),
+      ...enabledPreviews.ids,
       ...(showIssueImport ? ['github-issue-import'] : []),
     ]),
 }));
@@ -1345,15 +1349,16 @@ describe('ProjectTasksSection', () => {
       url: 'https://github.com/acme/widgets/issues/42',
       labels: ['bug'],
     };
-    function openImport() {
+    function openImport(body = item.body, isFetching = false) {
       showIssueImport = true;
       useWorkItemsQuery.mockImplementation((_slug, _options, search) => ({
+        isFetching,
         data: search
           ? {
               providers: [],
               githubIssues: {
                 repository: 'acme/widgets',
-                items: [item],
+                items: [{ ...item, body }],
                 hasMore: true,
                 partial: false,
               },
@@ -1373,6 +1378,60 @@ describe('ProjectTasksSection', () => {
       );
       fireEvent.click(screen.getByRole('button', { name: 'Import issue' }));
     }
+    test('submits a new search while the open issues are loading', async () => {
+      const user = userEvent.setup();
+      openImport(item.body, true);
+      await user.type(screen.getByRole('searchbox'), '42{Enter}');
+      expect(
+        useWorkItemsQuery.mock.calls.some((args) => args[2]?.query === '42'),
+      ).toBe(true);
+    });
+
+    test('renders issue Markdown without fetching images or activating embedded HTML', async () => {
+      openImport(
+        [
+          '<!-- internal marker -->',
+          '## Verify the import',
+          '',
+          '- [x] **Linked**',
+          '- [ ] `Test`',
+          '',
+          '![Remote](https://assets.example.org/x.png)',
+          '',
+          '<img src="https://assets.example.org/raw">',
+          '',
+          '[Unsafe](javascript:alert)',
+          '',
+          '[Guide](https://example.org/guide)',
+        ].join('\n'),
+      );
+      fireEvent.click(screen.getByText(item.title));
+      const region = screen.getByRole('region', { name: 'Issue description' });
+      await within(region).findByRole('heading', { name: 'Verify the import' });
+      expect(region.textContent).not.toContain('internal marker');
+      expect(region.querySelector('strong')?.textContent).toBe('Linked');
+      expect(region.querySelector('code')?.textContent).toBe('Test');
+      expect(region.querySelector('img')).toBeNull();
+      expect(within(region).getAllByRole('link')).toHaveLength(1);
+      expect(
+        within(region)
+          .getByRole('link', { name: 'Guide' })
+          .getAttribute('href'),
+      ).toBe('https://example.org/guide');
+      expect(
+        within(region)
+          .getAllByRole('checkbox')
+          .map((box) => [
+            box.hasAttribute('checked'),
+            box.hasAttribute('disabled'),
+          ]),
+      ).toEqual([
+        [true, true],
+        [false, true],
+      ]);
+      expect(startTaskFromWorkItem).not.toHaveBeenCalled();
+    });
+
     test('does not offer or fetch issues when disabled', () => {
       render(
         <ProjectTasksSection
@@ -1400,7 +1459,7 @@ describe('ProjectTasksSection', () => {
       fireEvent.change(screen.getByLabelText('Issue filter'), {
         target: { value: 'label:bug' },
       });
-      fireEvent.click(screen.getByText('Save search'));
+      fireEvent.click(screen.getByRole('button', { name: 'Save search' }));
       fireEvent.click(
         screen.getByRole('button', { name: 'Close issue import' }),
       );
@@ -1411,7 +1470,7 @@ describe('ProjectTasksSection', () => {
       expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe(
         'label:bug',
       );
-      fireEvent.click(screen.getByText('Remove search'));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove search' }));
       expect(screen.queryByLabelText('Saved searches')).toBeNull();
     });
     test('opens the existing linked Task and restores search focus on Back', () => {
@@ -1441,9 +1500,7 @@ describe('ProjectTasksSection', () => {
       expect(
         useWorkItemsQuery.mock.calls.some((args) => args[2]?.query === url),
       ).toBe(false);
-      fireEvent.click(
-        screen.getByText('Attach as a reference to an existing Task'),
-      );
+      fireEvent.click(screen.getByText('Attach to an existing Task'));
       fireEvent.change(screen.getByLabelText('Existing Task'), {
         target: { value: 'task-1' },
       });
@@ -1908,6 +1965,64 @@ describe('ProjectTasksSection', () => {
     await waitFor(() =>
       expect(screen.getAllByText('Not started').length).toBeGreaterThan(0),
     );
+  });
+
+  /** #5869: a Task an automation rule started is not started again here. */
+  describe('a Task an automation started, with the new item triggers preview', () => {
+    const REASON =
+      'An automation rule started this Task, so its work stays in the rule’s chat.';
+    beforeEach(() => {
+      tasks[0] = { ...tasks[0], createdBy: 'automation-rule' };
+    });
+    afterEach(() => {
+      enabledPreviews.ids = [];
+    });
+
+    test('Dispatch is disabled with the reason and starts nothing', () => {
+      enabledPreviews.ids = ['github-automation-new-items'];
+      render(<ProjectTasksSection slug="project-alpha" />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Details for Existing task' }),
+      );
+      const button = screen.getByRole<HTMLButtonElement>('button', {
+        name: 'Dispatch',
+      });
+      expect(button.disabled).toBe(true);
+      const reason = screen.getByRole('status');
+      expect(reason.textContent).toBe(REASON);
+      expect(button.getAttribute('aria-describedby')).toBe(reason.id);
+      fireEvent.click(button);
+      expect(dispatchTask).not.toHaveBeenCalled();
+    });
+
+    test('its board card opens the Task instead of offering Start', () => {
+      enabledPreviews.ids = ['github-automation-new-items'];
+      render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
+      expect(
+        screen.queryByRole('button', { name: 'Start Existing task' }),
+      ).toBeNull();
+      const idle = screen.getByRole('region', { name: /^Idle/ });
+      fireEvent.click(within(idle).getByRole('button', { name: /^Open Task/ }));
+      expect(navigate).toHaveBeenCalledExactlyOnceWith('/tasks/task-1');
+      expect(dispatchTask).not.toHaveBeenCalled();
+    });
+
+    test('with the preview off, Dispatch and Start are as before', () => {
+      render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
+      expect(
+        screen.getByRole('button', { name: 'Start Existing task' }),
+      ).toBeTruthy();
+      cleanup();
+      render(<ProjectTasksSection slug="project-alpha" />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Details for Existing task' }),
+      );
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Dispatch' })
+          .disabled,
+      ).toBe(false);
+      expect(screen.queryByText(REASON)).toBeNull();
+    });
   });
 
   // Roadmap archive#584, part of epic archive#580, S4: dispatch-as-claim UI.

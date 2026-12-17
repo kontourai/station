@@ -1,0 +1,17 @@
+{
+  "revision": "d6ec80b3660bb63e57e68a18c78a7cf91e6bc673",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Added the held-chat refusals (automation_chat_held, conversation_fork_automation_held), the automation-hold Session read and the not_found and credential_unresolved stream reasons, checked against tasks.ts, conversations.ts, answer-share-routes.ts, orchestration.ts and github-poll.ts.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added readSessionAutomationHold, checked against packages/sdk/src/client/orchestration.ts, including its 404 answer from an older host.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Added the held-chat contract exports, outsideAuthors, and the not_found and credential_unresolved reasons with the one-hour retryAt cap, checked against packages/contracts/src/automation.ts and github-poll.ts.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/glossary.md","note":"Only the automation contract entry and its stream reasons changed; the glossary, integration guide and contracts package notes cite other parts that still hold.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the automation contract entry and its stream reasons changed; the glossary, integration guide and contracts package notes cite other parts that still hold.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Only the automation contract entry and its stream reasons changed; the glossary, integration guide and contracts package notes cite other parts that still hold.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

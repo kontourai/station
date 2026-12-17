@@ -95,36 +95,25 @@
   color: var(--error-text, var(--text-primary));
 }
 
-.message__model-badge {
-  font-family: var(--font-mono);
-  font-size: max(var(--st-meta), calc(var(--st-label) / var(--st-font-scale)));
-  color: var(--text-muted);
-  margin-bottom: 4px;
-  font-style: italic;
-  opacity: 0.6;
+.message__model-badge,
+.message__model-claim {
+  font-size: max(var(--st-meta), var(--st-chip-label-min));
+  color: var(--text-secondary);
+  line-height: var(--st-leading);
+  overflow-wrap: anywhere;
 }
 
-/* ── Envelope-sourced model claims (archive#1434) ──
-   Replaces the bare badge above on a row whose turn provenance envelope is
-   readable. Each claim carries its own label, because the envelope models
-   "what Station requested" and "what the engine reported" as separate
-   facts: a row may state both, and neither may be shown unlabelled. Wraps
-   rather than truncating — a model id the reader can't finish reading is
-   the kind of half-fact this surface exists to avoid. */
+.message__model-badge,
+.message__model-claims {
+  margin-bottom: var(--k-space-1);
+}
+
 .message__model-claims {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 10px;
-  margin-bottom: 4px;
   min-width: 0;
-}
-
-.message__model-claim {
-  font-family: var(--font-mono);
-  font-size: 0.64em;
-  color: var(--text-secondary);
-  overflow-wrap: anywhere;
 }
 
 /* Not `text-transform`, and the label/value gap is a real space in the JSX
@@ -666,15 +655,25 @@
 }
 .message-row--compact:not(.message-row--user) > .message-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: var(--k-space-1);
   margin-top: -10px;
 }
+.message-meta > .message-action-bar__meta {
+  flex-basis: auto;
+}
+.message-meta__controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--k-space-1);
+  margin-inline-start: auto;
+}
 .message-meta__time {
-  /* The timestamp keeps its one line; the Basis chip beside it shrinks. */
   flex: none;
-  margin-left: auto;
+  margin-inline-start: var(--k-space-1);
   white-space: nowrap;
   color: var(--k-text-muted);
   font-size: var(--k-text-xs);
@@ -796,8 +795,7 @@
 .message-details__lead > .message-attribution {
   margin: 0;
 }
-/* The sheet states the model as a chip beside the engine and Station chips,
-   in their type and weight, rather than the bubble's small monospace line. */
+/* Match the engine and Station chips in the details sheet. */
 .message-details__lead .message__model-claims {
   margin: 0;
   gap: var(--k-space-1);
@@ -808,12 +806,9 @@
   background: var(--k-panel-raised);
   /* The attribution chips' text colour, in canonical tokens. */
   color: color-mix(in srgb, var(--k-text) 50%, var(--k-text-muted));
-  font-family: inherit;
-  font-size: var(--k-text-sm);
-  font-style: normal;
+  font-size: max(var(--k-text-sm), var(--st-chip-label-min));
   font-weight: 600;
   line-height: 1.4;
-  opacity: 1;
   margin: 0;
 }
 .message-details__lead .message__model-claim-label {

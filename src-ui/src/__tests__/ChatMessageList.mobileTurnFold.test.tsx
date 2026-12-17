@@ -708,7 +708,10 @@ describe('transcript: one work row per settled turn', () => {
     const approval = pending.querySelector('.tool-call');
     expect(approval?.getAttribute('data-approval-thread')).toBe(THREAD);
     expect(approval?.getAttribute('data-approval-id')).toBe('req-1');
-    fireEvent.click(within(pending).getByRole('button', { name: 'Answer' }));
+    // The approval controls load on demand (#5869).
+    fireEvent.click(
+      await within(pending).findByRole('button', { name: 'Answer' }),
+    );
     const sheet = await screen.findByRole('dialog', { name: 'Needs approval' });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Allow once' }));
     await waitFor(() =>
