@@ -424,7 +424,13 @@
 
     "src-ui/src/components/voice/ChatVoiceCall.tsx",
 
-    "src-ui/src/providers/voice/voicePlayback.ts"
+    "src-ui/src/providers/voice/voicePlayback.ts",
+
+    "src-ui/src/components/chat/MentionAutocomplete.tsx",
+
+    "src-ui/src/components/chat/chatMentionCandidates.ts",
+
+    "src-ui/src/components/chat/ComposerMentionChips.tsx"
   ],
 
   "checks": [

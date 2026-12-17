@@ -60,10 +60,6 @@
 
     "src-ui/src/components/chat/ChatInputArea.tsx",
 
-    "src-ui/src/components/chat/FileMentionAutocomplete.tsx",
-
-    "src-ui/src/components/chat/SessionReferencePicker.tsx",
-
     "src-ui/src/components/chat/composer-mention-wire.ts",
 
     "src-ui/src/components/chat/composer-mentions.ts",
@@ -438,7 +434,13 @@
 
     "src-ui/src/pages/notificationRows.ts",
 
-    "src-ui/src/components/notifications/PersonMentionsSection.tsx"
+    "src-ui/src/components/notifications/PersonMentionsSection.tsx",
+
+    "src-ui/src/components/chat/MentionAutocomplete.tsx",
+
+    "src-ui/src/components/chat/chatMentionCandidates.ts",
+
+    "src-ui/src/components/chat/ComposerMentionChips.tsx"
   ],
 
   "checks": [
