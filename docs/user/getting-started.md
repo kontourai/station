@@ -1692,15 +1692,20 @@ either icon to read its label. Choose **Chat settings → Return in chat** to ch
 Return behavior on this device. Touch devices default to a new line; desktop
 Return sends. Shift+Return adds a line and Ctrl/Cmd+Return sends.
 
-### Reference project files and earlier conversations
+### Mention project files and earlier chats
 
-In a project chat, type `@` followed by part of a file or folder path, then
-choose a result. You can type it anywhere in the message, including after an
-opening bracket or quote. The closest matches come first, and files your
-`.gitignore` excludes, such as dependencies and build output, are not offered.
-A message can contain up to 64 file or folder mentions.
+Type `@` to mention a file, a folder or another chat. You can type it anywhere
+in the message, including after an opening bracket or quote. The menu shows
+**Files** from the chat's project folder, when it has one, and **Chats** with
+their title, project and how recently they changed. The closest matches come
+first, and files your `.gitignore` excludes, such as dependencies and build
+output, are not offered. Chats whose names match come before chats whose
+messages mention what you typed. Choose a result with the arrow keys and
+Return, or tap it. A message can contain up to 64 file or folder mentions. A
+chat you cannot add, such as one already mentioned, stays in the list with the
+reason under its title.
 Station keeps a compact chip in the draft. When you send the message, it
-expands the selection to a quoted full path within the selected workspace. Saved drafts retain the chip. If the
+expands a file selection to a quoted full path within the selected workspace. Saved drafts retain the chip. If the
 workspace changes, or you reconnect or re-pair with different access, Station
 refuses to send the stale reference until you remove it or return to its
 original scope.
@@ -1720,18 +1725,17 @@ no supported forge. Each search reads the repository through the host's
 `gh` or `glab` login. With the preview off, `#` is ordinary text.
 
 The composer's **+** menu groups what you can do from the message box: add to
-the message (**Reference chat…**, **Commands**), work in the chat's project
+the message (**Mention a file or chat**, which types `@`, and **Commands**), work in the chat's project
 (**Open terminal** opens a shell in the bottom dock; **Open in Coding** moves
 the chat into the project's coding layout; **Delegate…**), and change the
 conversation (**Continue with another agent…**, **Reset agent context…**). An
 unavailable row says why. **Changed files** and **Task context** are in the
 chat header's **⋯** menu.
 
-Choose **+** then **Reference chat…** to choose an
-earlier conversation. The picker searches the 25 most recent conversations
-returned for your access and shows up to eight matches; it does not search
-older history. You can also drag a result into the composer, or drag a
-conversation's row from the inbox. A message can
+A mentioned chat shows `↗` before its title in the draft. Tap its chip to open
+that chat, or its × to remove it. You can also drag a conversation's row from
+the inbox into the composer. The Chats list covers the 100 most recent chats
+returned for your access. A message can
 contain at most eight conversation references. Station
 sends a link to the selected conversation, plus one line naming its id and
 asking the receiving Agent to read it with the `read_conversation` tool; it
@@ -1739,12 +1743,12 @@ never copies that conversation's transcript into the prompt. An Agent with
 Station Control can then page through that conversation because you
 referenced it; see
 [reading a referenced conversation](https://github.com/kontourai/station/blob/main/docs/guides/self-configuring-agent.md#reading-a-referenced-conversation). Titles are displayed as plain text, and the link is
-generated from Station's conversation identity. The picker only offers source
+generated from Station's conversation identity. The `@` menu only offers source
 metadata allowed by the current access. At send time, Station checks the
 reference's captured Station and access scope. If that scope
 changes before send, Station refuses it instead of silently resolving it under
-the new account. Hosted/shared destinations do not offer conversation
-references until the server can prove that exposing the source title and link
+the new account. Hosted/shared destinations do not offer chats in the `@`
+menu until the server can prove that exposing the source title and link
 to that destination is permitted.
 
 ## Use a skill
