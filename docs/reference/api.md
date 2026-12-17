@@ -1276,8 +1276,13 @@ existing PR routes are not Task-bound. See the
 [contracts](contracts.md#integration-status-and-task-write-back) and
 [SDK](sdk.md#integration-capability-status-and-task-write-back).
 
-The **Chat apps** Feature Preview gates the UI surfaces; it does not replace
-the routes' own authority checks or gate these reads.
+Station's own UI does not show Task write-back history. The retired **Chat
+apps** Feature Preview (#6294) gated only UI surfaces, never these reads; both
+routes keep their own authority checks. Retiring it deleted no data: any
+recorded write-back attempts stay in the orchestration database and remain
+readable through this route and the SDK, and a saved `chat-apps` choice stays
+in `<home>/config/feature-previews.json`, ignored. No queued work depended on
+the preview.
 
 ## Create a Task from a chat proposal
 
