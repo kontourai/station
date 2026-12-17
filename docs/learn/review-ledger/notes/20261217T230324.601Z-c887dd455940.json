@@ -1,0 +1,7 @@
+{
+  "revision": "a280dc7331145f1c022495c247e2dc559a206e26",
+
+  "notes": [
+    {"path":"docs/design/first-release.md","note":"Checked after the station-17b access editor wording changed in first-release-station.md. This page only indexes that design with its counts; the link and row remain accurate.","inputs":["docs/design/first-release.md","docs/design/first-release-station.md"]}
+  ]
+}
