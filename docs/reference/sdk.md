@@ -6006,7 +6006,10 @@ removing a rating through the SDK invalidates all three views. Use
 
 Analysis requests share one active job. Re-rating, removing feedback, clearing
 analysis, or stopping the service prevents older model results from being
-published. Existing model calls settle before queued work starts. Unchanged
+published. A clear from another Station process sharing the same home also
+holds: the store keeps an analysis epoch that clearing advances, and a summary
+publishes only while its analyzed ratings are unchanged. Existing model calls
+settle before queued work starts. Unchanged
 summary prompts reuse their cached result; changed inputs are not identified by
 rating count alone. Invalid model output remains an error rather than being
 saved as analyzed feedback.
