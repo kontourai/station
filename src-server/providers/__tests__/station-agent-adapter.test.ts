@@ -1028,9 +1028,7 @@ describe('StationAgentAdapter', () => {
         ...approvalDeps(),
         fetch: vi
           .fn<typeof fetch>()
-          .mockResolvedValue(
-            sseResponse(frames as Array<Record<string, unknown> | '[DONE]'>),
-          ),
+          .mockResolvedValue(sseResponse([...frames])),
         now: () => new Date('2026-07-19T00:00:00.000Z'),
       });
       const iterator = adapter.streamEvents()[Symbol.asyncIterator]();

@@ -521,12 +521,15 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
     }
     // Losing access to a source hides its note without deleting it.
     hidden.add('work-b');
-    const narrowed = await readPicture(first.base);
-    expect(
-      narrowed.body.data.items.map(
-        (item: { conversationId: string }) => item.conversationId,
-      ),
-    ).toEqual(['work-a']);
+    expect(await readPicture(first.base)).toEqual({
+      status: 200,
+      body: {
+        success: true,
+        data: {
+          items: [expect.objectContaining({ conversationId: 'work-a' })],
+        },
+      },
+    });
     expect(notes.pictureItems(LOCAL_OPERATOR_PRINCIPAL_ID)).toHaveLength(2);
     hidden.delete('work-b');
 
