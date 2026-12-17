@@ -1,0 +1,7 @@
+{
+  "revision": "1e8cc118cb45e97e4199fca2307d0f2aab986dec",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the compact bar and status controls against the responsive UI and dialog guidance. The model label stays accessible, and the visible inset on follow-up controls preserves 44px hit areas. Focused composer sizing and running-turn tests passed.","inputs":["src-ui/src/components/control-surfaces.css"]}
+  ]
+}

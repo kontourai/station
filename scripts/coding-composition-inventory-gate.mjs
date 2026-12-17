@@ -120,8 +120,11 @@ const expectedDependencies = new Map(
     // opens, renders and runs nothing of Station's Coding layout.
     'src-ui/src/views/providers/provider-catalogue.ts': 'presentation',
     'src-ui/src/components/chat-dock/ChatDock.tsx': 'chat-handoff',
-    // The composer "+" offers Open in Coding (the chat's coding layout, which
-    // shows this chat) as a row; ChatDock supplies the layout and the open.
+    // ChatDock owns the layout switch. Phone replies suppress the menu
+    // shortcut when the header offers that same project handoff.
+    'src-ui/src/components/chat/ChatInputArea.tsx': 'chat-handoff',
+    'src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx': 'chat-handoff',
+    'src-ui/src/components/chat-dock/ChatWorkspaceHeader.tsx': 'chat-handoff',
     'src-ui/src/components/chat-dock/ComposerActionsMenu.tsx': 'chat-handoff',
     // The composer’s bounded file mention picker reads the project-scoped
     // Coding file-search projection through the SDK. It renders no Coding

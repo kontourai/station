@@ -1,0 +1,7 @@
+{
+  "revision": "bfb7f8a1d9f5c642d5c4fd335fe660513d8248fe",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Verified runRepoScans still executes the whole manifest via the focused runner. Chromium provisioning precedes execution on Actions and its failure is incomplete evidence. No Veritas proof family, requirement or promotion changed.","inputs":[".veritas/README.md","scripts/run-repo-scan-suites.mjs"]}
+  ]
+}

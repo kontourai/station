@@ -3,6 +3,7 @@
  */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -31,7 +32,17 @@ vi.mock('../components/chat/SessionSummaryCard', () => ({
   SessionSummaryCard: () => null,
 }));
 
+let releaseApprovalChunk: () => void;
+const approvalChunk = new Promise<void>((resolve) => {
+  releaseApprovalChunk = resolve;
+});
+vi.mock('../components/chat/ToolApprovalControls', async (importOriginal) => {
+  await approvalChunk;
+  return importOriginal();
+});
+
 import { ChatMessageList } from '../components/chat/ChatMessageList';
+import { ToolCallDisplay } from '../components/chat/ToolCallDisplay';
 import {
   focusRenderedApprovalCard,
   revealApprovalCard,
@@ -561,6 +572,49 @@ describe('Scroll to bottom', () => {
       expect(Boolean(scrollToBottomButton())).toBe(interruptsGlide);
     },
   );
+
+  test('waits for the real approval controls before focusing Allow', async () => {
+    vi.useRealTimers();
+    const onApprove = vi.fn();
+    const { container } = render(
+      <ToolCallDisplay
+        toolCall={{
+          type: 'tool-invocation',
+          toolCallId: 'lazy-call',
+          toolName: 'Bash',
+          args: { command: 'echo approved' },
+          state: 'awaiting-approval',
+          needsApproval: true,
+          approvalId: 'lazy-request',
+          approvalThreadId: 'reveal-thread',
+          allowedDecisions: approvalDecisions(),
+        }}
+        onApprove={onApprove}
+      />,
+    );
+    let result: ReturnType<typeof revealApprovalCard>;
+    try {
+      const card = container.querySelector<HTMLElement>(
+        '[data-approval-id="lazy-request"]',
+      );
+      expect(card).not.toBeNull();
+      card!.getBoundingClientRect = () => new DOMRect(0, 0, 300, 100);
+      expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
+      result = revealApprovalCard(
+        { requestId: 'lazy-request', threadId: 'reveal-thread' },
+        container,
+      );
+    } finally {
+      releaseApprovalChunk();
+      await act(async () => {
+        await vi.dynamicImportSettled();
+      });
+    }
+    const allow = await screen.findByRole('button', { name: 'Allow once' });
+    expect(await result).toBe(true);
+    expect(document.activeElement).toBe(allow);
+    expect(onApprove).not.toHaveBeenCalled();
+  });
 
   test('a new message link supersedes a running glide', () => {
     stubMotion(false);

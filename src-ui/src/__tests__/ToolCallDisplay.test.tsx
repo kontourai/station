@@ -2,12 +2,14 @@
  * @vitest-environment jsdom
  */
 
+import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { toolRequestGrantLabel } from '@kontourai/station-shared/tool-request-preview';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { ToolCallDisplay } from '../components/chat/ToolCallDisplay';
+import { AutomationChatHeldContext } from '../components/conversation/ConversationConnectionContext';
 import {
   DiscardGlyph,
   DocumentGlyph,
@@ -524,7 +526,7 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
     expect(footer?.textContent).not.toContain('Success');
   });
 
-  test('a call awaiting approval is labelled as PROPOSED work, with its approval buttons inline', () => {
+  test('a call awaiting approval is labelled as PROPOSED work, with its approval buttons inline', async () => {
     const onApprove = vi.fn();
     render(
       <ToolCallDisplay
@@ -547,9 +549,50 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
     // The marker says what the status pill says (#3312).
     expect(screen.getByRole('img', { name: 'Needs approval' })).toBeTruthy();
     expect(screen.queryByText('Edited approved.txt')).toBe(null);
-    fireEvent.click(screen.getByRole('button', { name: 'Allow once' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Allow once' }));
     expect(onApprove).toHaveBeenCalledWith('once');
   });
+
+  // #5869: a chat an automation rule started says so where
+  // its approval is answered.
+  test.each([
+    [true, 1],
+    [false, 0],
+  ])(
+    'in a chat whose held flag is %s, the approval shows %i automation chat note',
+    async (held, count) => {
+      render(
+        <AutomationChatHeldContext.Provider
+          value={held ? AUTOMATION_CHAT_HELD_REASON : undefined}
+        >
+          <ToolCallDisplay
+            toolCall={{
+              type: 'tool-invocation',
+              toolCallId: 't1',
+              toolName: 'protected_write',
+              allowedDecisions: approvalDecisions({}),
+              args: { path: 'approved.txt' },
+              needsApproval: true,
+              state: 'awaiting-approval',
+              approvalId: 'a1',
+            }}
+            onApprove={vi.fn()}
+          />
+        </AutomationChatHeldContext.Provider>,
+      );
+      expect(
+        await screen.findByRole('button', { name: 'Allow once' }),
+      ).toBeTruthy();
+      const markers = held
+        ? await screen.findAllByTestId('automation-chat-marker')
+        : screen.queryAllByTestId('automation-chat-marker');
+      expect(markers).toHaveLength(count);
+      if (count)
+        expect(markers[0]?.textContent).toBe(
+          'Automation chatThis chat is part of an automation rule’s run, so its work stays here.',
+        );
+    },
+  );
 });
 
 test('disabling tool details preserves the compact running row without a payload disclosure', () => {
@@ -812,7 +855,7 @@ describe('ToolCallDisplay — a pending multi-line command is shown whole (#3382
       'Why: List the txt.exe files',
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Allow for this session' }),
+      await screen.findByRole('button', { name: 'Allow for this session' }),
     );
     expect(
       await screen.findByRole('menuitem', {
@@ -1382,15 +1425,15 @@ describe('ToolCallDisplay — multi-line text arguments show as text', () => {
 describe('ToolCallDisplay — a session grant the adapter would refuse is not offered', () => {
   const MORE = 'Allow for this session';
 
-  test('an older request without published choices offers only Open', () => {
+  test('an older request without published choices offers only Open', async () => {
     pendingBash({ command: 'ls' }, { approvalThreadId: 'thread-1' });
-    expect(screen.getByRole('link', { name: 'Open' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Open' })).toBeTruthy();
     for (const name of ['Allow once', 'Deny', MORE]) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
   });
 
-  test('a published one-call Bash approval omits a session grant', () => {
+  test('a published one-call Bash approval omits a session grant', async () => {
     pendingBash(
       { command: 'cat /outside/f' },
       {
@@ -1399,7 +1442,9 @@ describe('ToolCallDisplay — a session grant the adapter would refuse is not of
         allowedDecisions: approvalDecisions({ includeCancel: true }),
       },
     );
-    expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Allow once' }),
+    ).toBeTruthy();
     expect(screen.queryByRole('button', { name: MORE })).toBeNull();
   });
 });

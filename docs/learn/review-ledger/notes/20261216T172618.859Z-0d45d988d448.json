@@ -1,0 +1,29 @@
+{
+  "revision": "af8083540228c1a6838bd9e7d4e2ab1cfabfea20",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed ChatDock change (wiring Project header codingLayoutAction and desktop openTerminal into chatHeaderActions); existing claims in citing docs remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed ChatDock change (wiring Project header codingLayoutAction and desktop openTerminal into chatHeaderActions); existing claims in citing docs remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed ChatDock change (wiring Project header codingLayoutAction and desktop openTerminal into chatHeaderActions); existing claims in citing docs remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed ChatDock change (wiring Project header codingLayoutAction and desktop openTerminal into chatHeaderActions); existing claims in citing docs remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed ChatDock change (wiring Project header codingLayoutAction and desktop openTerminal into chatHeaderActions); existing claims in citing docs remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed ChatDock change (wiring Project header codingLayoutAction and desktop openTerminal into chatHeaderActions); existing claims in citing docs remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed ChatDock change (wiring Project header codingLayoutAction and desktop openTerminal into chatHeaderActions); existing claims in citing docs remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed ChatDock change (wiring Project header codingLayoutAction and desktop openTerminal into chatHeaderActions); existing claims in citing docs remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed ChatDock change (wiring Project header codingLayoutAction and desktop openTerminal into chatHeaderActions); existing claims in citing docs remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed ChatDock change (wiring Project header codingLayoutAction and desktop openTerminal into chatHeaderActions); existing claims in citing docs remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed ChatDock change (wiring Project header codingLayoutAction and desktop openTerminal into chatHeaderActions); existing claims in citing docs remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed ChatDock change (wiring Project header codingLayoutAction and desktop openTerminal into chatHeaderActions); existing claims in citing docs remain accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

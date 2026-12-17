@@ -92,6 +92,7 @@ export interface SelfHostedBrokerPionRuntimeInput {
   heartbeatMs: number;
   renewMs: number;
   pollMs: number;
+  pauseOnShutdown?: boolean;
   maxPeerLifetimeMs: number;
   maxPeers: number;
   /** Explicit opt-in native application lane; absent means never composed,
@@ -167,6 +168,7 @@ export function createSelfHostedBrokerPionRuntime(
   const heartbeatMs = input.heartbeatMs;
   const renewMs = input.renewMs;
   const pollMs = input.pollMs;
+  const pauseOnShutdown = input.pauseOnShutdown === true;
   const maxPeerLifetimeMs = input.maxPeerLifetimeMs;
   const maxPeers = input.maxPeers;
   const applicationSignal = application.signal;
@@ -639,17 +641,55 @@ export function createSelfHostedBrokerPionRuntime(
     // opt-in configuration; without it the connector refuses the native lane.
     nativeAdapter,
   );
+  async function retire(signal: AbortSignal, pause: boolean) {
+    const errors: unknown[] = [];
+    try {
+      if (pause) await connector.pause(signal);
+      else await connector.withdraw(signal);
+    } catch (error) {
+      errors.push(error);
+    }
+    // A lost retirement reply still requires local cleanup. Keep ownership
+    // of peers whose cleanup could not be confirmed.
+    for (const entry of [...peers.values()]) {
+      try {
+        await closeAndConfirm(entry);
+        peers.delete(entry.adapter);
+      } catch (error) {
+        entry.cleanupError = error;
+        errors.push(error);
+      }
+    }
+    // Join owned native peers exactly once: the adapter's own close
+    // retires every live/retiring native peer and awaits its confirmed
+    // cleanup receipts, so shutdown cannot strand an opt-in native peer.
+    if (closeNative) {
+      try {
+        await closeNative();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    if (errors.length > 1)
+      throw new AggregateError(errors, 'broker_runtime_peer_cleanup_failed');
+    if (errors.length === 1) throw errors[0];
+  }
   const lifecycle = {
     register: (signal: AbortSignal) => connector.register(signal),
     renew: (signal: AbortSignal) => connector.renew(signal),
     poll: async (signal: AbortSignal) => {
-      if (candidateIssuer)
-        await connector.pollNativeKeyCandidates(candidateIssuer, signal);
+      const candidates = candidateIssuer
+        ? await connector.pollNativeKeyCandidates(candidateIssuer, signal)
+        : undefined;
+      const keyActivity = candidates
+        ? candidates.answered + candidates.refused
+        : 0;
       // At browser peer capacity, skip this tick: leave offers queued for a
       // later one rather than reading an offer that cannot be served.
-      if (liveCount() >= maxPeers) return { observed: 0, answered: 0 };
+      if (liveCount() >= maxPeers) return undefined;
       try {
-        return await connector.poll(signal);
+        const result = await connector.poll(signal);
+        return { ...result, observed: result.observed + keyActivity };
       } catch (error) {
         // Capacity can also be reached mid-loop while the connector drains
         // its offer queue. The claim is refused BEFORE any peer is started,
@@ -659,7 +699,7 @@ export function createSelfHostedBrokerPionRuntime(
           error instanceof Error &&
           error.message === 'broker_runtime_peer_capacity'
         )
-          return { observed: 0, answered: 0 };
+          return undefined;
         throw error;
       }
     },
@@ -673,7 +713,7 @@ export function createSelfHostedBrokerPionRuntime(
             // than answering beyond the owned-peer ceiling (and never crowd
             // the shared admission slot with an offer that cannot be served).
             if (nativeOwned!.activePeerCount + nativeClaims >= nativeMaxPeers)
-              return { observed: 0, answered: 0 };
+              return undefined;
             try {
               return await connector.pollNative(signal);
             } catch (error) {
@@ -685,48 +725,16 @@ export function createSelfHostedBrokerPionRuntime(
                 error instanceof Error &&
                 error.message === 'broker_runtime_native_peer_capacity'
               )
-                return { observed: 0, answered: 0 };
+                return undefined;
               throw error;
             }
           },
         }
       : {}),
-    withdraw: async (signal: AbortSignal) => {
-      let withdrawError: unknown;
-      let withdrawFailed = false;
-      try {
-        await connector.withdraw(signal);
-      } catch (error) {
-        withdrawError = error;
-        withdrawFailed = true;
-      }
-      // Lost withdraw reply must still attempt all peer cleanup. Confirmed
-      // entries are released; unconfirmed ones are RETAINED with evidence,
-      // never cleared, so ownership is never lost.
-      const errors: unknown[] = withdrawFailed ? [withdrawError] : [];
-      for (const entry of [...peers.values()]) {
-        try {
-          await closeAndConfirm(entry);
-          peers.delete(entry.adapter);
-        } catch (error) {
-          entry.cleanupError = error;
-          errors.push(error);
-        }
-      }
-      // Join owned native peers exactly once: the adapter's own close
-      // retires every live/retiring native peer and awaits its confirmed
-      // cleanup receipts, so shutdown cannot strand an opt-in native peer.
-      if (closeNative) {
-        try {
-          await closeNative();
-        } catch (error) {
-          errors.push(error);
-        }
-      }
-      if (errors.length > 1)
-        throw new AggregateError(errors, 'broker_runtime_peer_cleanup_failed');
-      if (errors.length === 1) throw errors[0];
-    },
+    withdraw: (signal: AbortSignal) => retire(signal, false),
+    ...(pauseOnShutdown
+      ? { pause: (signal: AbortSignal) => retire(signal, true) }
+      : {}),
   };
   return new SelfHostedBrokerRuntime({
     origin: applicationOrigin,

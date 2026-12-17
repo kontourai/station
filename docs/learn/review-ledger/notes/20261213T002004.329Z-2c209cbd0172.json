@@ -1,0 +1,9 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/design/answer-share-permalinks.md","note":"Mint takes an admission check after the caller's read finds the answer; sharing behavior is otherwise the same.","inputs":["src-server/services/share/answer-share-service.ts"]},
+
+    {"path":"docs/user/sharing-answers.md","note":"Mint takes an admission check after the caller's read finds the answer; sharing behavior is otherwise the same.","inputs":["src-server/services/share/answer-share-service.ts"]}
+  ]
+}

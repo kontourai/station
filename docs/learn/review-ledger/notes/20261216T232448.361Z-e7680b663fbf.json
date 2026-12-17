@@ -1,0 +1,7 @@
+{
+  "revision": "e8d63e172ab0a2e5fc334addde6933cb882c69be",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Getting started does not describe Put in Orbit; this change only lists that row disabled with the hold reason in a chat an automation rule started (#5869), which the automations page covers.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/chatHeaderActions.ts"]}
+  ]
+}

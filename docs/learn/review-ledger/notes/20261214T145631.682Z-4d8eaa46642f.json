@@ -1,0 +1,7 @@
+{
+  "revision": "c663b1427808a6c12632ee849b5f00426e5cbb4c",
+
+  "notes": [
+    {"path":"docs/user/houston.md","note":"Checked the message claims: each message still names its Session and keeps the same limits and delivery checks. This change only stops quoting a held automation chat title in a coordinator item (#5869); the page never promises a title.","inputs":["docs/user/houston.md","src-server/services/orchestration/coordinator-session.ts"]}
+  ]
+}

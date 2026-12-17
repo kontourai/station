@@ -51,6 +51,7 @@ export function useConversationBoundaryDialogs({
   contextBoundaryAuthority,
   forkScope,
   forkViewId,
+  successorBlockedReason,
 }: {
   apiBase: string;
   activeSession: ChatSession | null;
@@ -58,6 +59,8 @@ export function useConversationBoundaryDialogs({
   contextBoundaryAuthority?: ContextBoundaryAuthority;
   forkScope?: string;
   forkViewId?: string;
+  /** Why this chat's work cannot move to another conversation at all. */
+  successorBlockedReason?: string;
 }) {
   const handoffReturnFocusRef = useRef<
     HTMLButtonElement | HTMLTextAreaElement | null
@@ -251,19 +254,21 @@ export function useConversationBoundaryDialogs({
   // One reason gates every boundary action this hook owns: continuing with
   // another Agent, switching engines, and replacing engine context. The words
   // therefore name no single action; each surface supplies its own subject.
-  const handoffDisabledReason = !activeSession?.conversationId
-    ? 'Send a message first.'
-    : isSessionExecutionActive(activeSession)
-      ? 'Wait for the current turn to finish.'
-      : hasLocalDeferredMessages
-        ? 'Send or discard queued messages first.'
-        : durableHandoffQueue.status === 'pending'
-          ? 'Checking queued messages…'
-          : durableHandoffQueue.status === 'error'
-            ? 'Queued message state is unavailable. Try again.'
-            : durableHandoffQueueCount > 0
-              ? 'Send or discard queued messages first.'
-              : undefined;
+  const handoffDisabledReason = successorBlockedReason
+    ? successorBlockedReason
+    : !activeSession?.conversationId
+      ? 'Send a message first.'
+      : isSessionExecutionActive(activeSession)
+        ? 'Wait for the current turn to finish.'
+        : hasLocalDeferredMessages
+          ? 'Send or discard queued messages first.'
+          : durableHandoffQueue.status === 'pending'
+            ? 'Checking queued messages…'
+            : durableHandoffQueue.status === 'error'
+              ? 'Queued message state is unavailable. Try again.'
+              : durableHandoffQueueCount > 0
+                ? 'Send or discard queued messages first.'
+                : undefined;
 
   const openConversationHandoff = useCallback(
     (

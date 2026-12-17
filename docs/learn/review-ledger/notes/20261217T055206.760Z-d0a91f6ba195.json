@@ -1,0 +1,7 @@
+{
+  "revision": "3f4508b31a4cda4b8fcc18a4d3cce09ba29415d4",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Main added a note that Watches may still say workflow runs for new issue and pull request rules; with this change the card names new issues or new pull requests and warns about outside authors, so the note now says that (#5869). The scheduler timer note is unchanged.","inputs":["docs/user/automations.md","src-server/services/automation/github-poll.ts","src-server/services/automation/automation-proposals.ts","src-ui/src/components/chat-dock/AgentScheduleNotes.tsx","src-server/security/__tests__/automation-proposal-authority.routes.test.ts","src-server/services/automation/__tests__/github-poll.test.ts","src-ui/src/__tests__/AgentSchedule.test.tsx"]}
+  ]
+}
