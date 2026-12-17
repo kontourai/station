@@ -11431,11 +11431,12 @@ export function configureRuntimeRoutes(
     '/api/project-contributions',
     createProjectContributionRoutes(receiverContributionServiceFor(), {
       capacity: () =>
-        workloadOperator &&
-        context.featurePreviews.stationFleet.select({
-          enabled: () => context.orchestrationEventStore?.runnerCapacity,
-          disabled: () => undefined,
-        }),
+        hostSettings
+          ? context.featurePreviews.stationFleet.select({
+              enabled: () => context.orchestrationEventStore?.runnerCapacity,
+              disabled: () => undefined,
+            })
+          : undefined,
       reviewEnabled: () =>
         !hostedTenantRegistry &&
         context.featurePreviews.stationFleet.select({
