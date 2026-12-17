@@ -1,5 +1,10 @@
 import type { KitRecord } from '@kontourai/station-contracts/knowledge-store';
-import { hasPrice, questionEvidence } from './recall-precision.js';
+import {
+  asksForSpecificUnit,
+  clockConstraint,
+  hasPrice,
+  questionEvidence,
+} from './recall-precision.js';
 
 const questionWords = new Set(
   (
@@ -111,22 +116,30 @@ export function recallQuery(text: string) {
     terms.length > 4 &&
     /\d(?:%|\/\d|,\d{3}\b)/.test(phrase);
   const shortLookup = terms.length <= 6 && !ratio;
+  const clock = question ? clockConstraint(phrase) : undefined;
+  // A single proper name can disambiguate two similar subjects. Acronyms
+  // and multiword names often appear as abbreviations or expanded terms.
+  const acronyms = new Set(
+    text.match(/\b[A-Z]{3,}\b/g)?.map((word) => termKey(word.toLowerCase())),
+  );
   const names =
     question && /^(?:what|who|which|where|when|why|how)\b/.test(phrase)
       ? [...text.trim().matchAll(/\b[A-Z][a-zA-Z]{2,}\b/g)]
           .filter(
             (word) =>
-              word.index > 0 && terms.includes(termKey(word[0].toLowerCase())),
+              word.index > 0 &&
+              /[a-z]/.test(word[0]) &&
+              terms.includes(termKey(word[0].toLowerCase())),
           )
           .map((word) => word[0].replace(/(?<![siau])s$/, 's?'))
       : [];
   const subjectPattern =
-    names.length &&
-    names.length < terms.length &&
+    names.length === 1 &&
+    terms.length > 1 &&
     !tickets.length &&
     !references.length
       ? new RegExp(
-          `(?<![\\p{L}\\p{M}\\p{N}])(?:${names.join('|')})(?![\\p{L}\\p{M}\\p{N}])`,
+          `(?<![\\p{L}\\p{M}\\p{N}])${names[0]}(?![\\p{L}\\p{M}\\p{N}])`,
           'iu',
         )
       : undefined;
@@ -139,6 +152,8 @@ export function recallQuery(text: string) {
     phrase,
     mixedScript: eastAsian.test(phrase),
     subjectPattern,
+    acronyms,
+    clock,
     terms,
     tickets,
     references,
@@ -149,6 +164,7 @@ export function recallQuery(text: string) {
     numbers: terms.filter(
       (word) =>
         /^\d+$/.test(word) &&
+        !clock?.numbers.includes(word) &&
         (shortLookup || phrase.includes(`#${word}`) || question),
     ),
     order,
@@ -334,6 +350,7 @@ function match(record: KitRecord, query: RecallQuery, indexed?: IndexedBody) {
     seen.size === 1 &&
     !heading.counts.size &&
     !measured &&
+    !asksForSpecificUnit(query.evidence) &&
     !(query.asksForPrice && priced);
   return {
     seen,
@@ -370,6 +387,7 @@ export function matchesRecallEvidence(
     !query.subjectPattern.test(recallHeading(record, true))
   )
     return false;
+  if (query.clock && !query.clock.pattern.test(excerpt)) return false;
   if (query.evidence) {
     let value = excerpt;
     for (const ticket of query.tickets)
@@ -464,6 +482,7 @@ export function rankMatches(
           (!query.question && query.terms.length < 4) ||
           (query.question &&
             query.terms.length <= 3 &&
+            !query.acronyms.has(term) &&
             term.length < 7 &&
             term !== query.terms.at(-1))
         )

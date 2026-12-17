@@ -113,3 +113,50 @@ test.each([
 ])('retains a supported answer for %s', (query, answer) => {
   expect(rankedPassages(query, [answer])).toEqual([answer]);
 });
+
+test('an explicit time matches the same instant on either clock and rejects a different shift', () => {
+  const morning = 'The warehouse shift starts at 03:15.';
+  const afternoon = 'The warehouse shift starts at 15:15.';
+  const notes = [morning, afternoon, 'The warehouse shift starts at 3:15 pm.'];
+  expect(
+    rankedPassages('Who starts the warehouse shift at 3:15 pm?', notes).sort(),
+  ).toEqual(notes.slice(1).sort());
+  expect(
+    rankedPassages('Who starts the warehouse shift at 3:15 am?', notes),
+  ).toEqual([morning]);
+});
+
+test('a date rule, a localized name and a short acronym can identify a note without literal values', () => {
+  for (const [question, note] of [
+    [
+      'Which date determines the license term?',
+      'The license term begins on the installation date.',
+    ],
+    [
+      'Who reviews the Brazilian Portuguese translations?',
+      'Sofia reviews the pt-BR translations.',
+    ],
+    ['Where did I put the USB cable?', 'USB charger in the top drawer.'],
+  ])
+    expect(rankedPassages(question, [note])).toEqual([note]);
+});
+
+test.each([
+  [
+    'What is the dashboard URL?',
+    'The dashboard URL is forthcoming.',
+    'Dashboard URL is https://example.org/status.',
+  ],
+  [
+    'What pressure do the tires need?',
+    'Tires need regular pressure checks.',
+    'Tires should be at 32 psi.',
+  ],
+  [
+    'Dashboard dimensions in pixels',
+    'Dashboard thumbnails limited to 10 MB.',
+    'Dashboard thumbnails are 240 x 320.',
+  ],
+])('looks for supporting text for %s', (query, missing, present) => {
+  expect(rankedPassages(query, [missing, present])).toEqual([present]);
+});

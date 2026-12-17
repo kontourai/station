@@ -212,9 +212,14 @@ if (import.meta.main) {
   const suite = args[0]?.startsWith('--') ? args.shift()?.slice(2) : undefined;
   if (
     suite !== undefined &&
-    !['holdout', 'field', 'independent', 'final', 'confirmation'].includes(
-      suite,
-    )
+    ![
+      'holdout',
+      'field',
+      'independent',
+      'final',
+      'confirmation',
+      'challenge',
+    ].includes(suite)
   )
     throw new Error('Unknown retrieval suite');
   const corpus: Corpus = suite
