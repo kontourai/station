@@ -32,7 +32,13 @@
 
     "src-server/security/confinement/__tests__/seatbelt.test.ts",
 
-    "src-server/security/confinement/__tests__/seatbelt.process.test.ts"
+    "src-server/security/confinement/__tests__/seatbelt.process.test.ts",
+
+    "src-server/security/confinement/__tests__/bubblewrap.test.ts",
+
+    "src-server/security/confinement/__tests__/bubblewrap.process.test.ts",
+
+    "src-server/providers/__tests__/claude-adapter-seatbelt.test.ts"
   ],
 
   "checks": [
