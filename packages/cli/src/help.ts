@@ -657,11 +657,14 @@ const VERBS: Record<string, VerbSpec> = {
     summary: 'Browse and install from the plugin/catalog registry',
     usage: [
       'station registry [url]',
-      'station registry install <id>',
+      'station registry install <id> [--yes]',
       'station registry <agents|skills|integrations|plugins> <action>',
     ],
     actions: ['install', 'agents', 'skills', 'integrations', 'plugins'],
     detail: [
+      'install previews the plugin, prints what it requires and contributes,',
+      'and installs only after you approve it (--yes approves without a prompt).',
+      '',
       'Catalog actions: list, installed, install <id>, remove|uninstall|delete <id>.',
       '',
       ...TARGET_FLAGS,

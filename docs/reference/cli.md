@@ -4788,7 +4788,7 @@ Unified catalog and plugin registry behavior behind Apps › Discover and the ca
 ```bash
 station registry
 station registry <url>
-station registry install <plugin-id>
+station registry install <plugin-id> [--yes] [--api-base=<url>]
 
 station registry agents list [--api-base=<url>]
 station registry agents installed [--api-base=<url>]
@@ -4841,11 +4841,19 @@ station registry
 station registry install demo-layout
 ```
 
-The install command currently submits the ID without a preview decision.
-Executable or lifecycle-bearing entries are refused by the canonical installer;
-[#2809](https://github.com/kontourai/station/issues/2809) tracks the missing CLI
-consent flow. Use Apps › Discover or `station plugin install <source>` to review
-and submit consent. A successful catalog read does not prove installation.
+`station registry install <plugin-id>` previews before it installs, like
+`station plugin install <source>` and Apps › Discover
+([#2809](https://github.com/kontourai/station/issues/2809)). Station resolves
+and stages the entry's source, and the CLI prints what Station derived from
+it: the content digest, the permissions it requires and any it would approve,
+the dependencies it installs alongside it, and code contributions no
+permission names (an in-page bundle, a layout, workspace panes, Agents). The
+install is sent only after an approval: `--yes` typed in the same command, or
+an interactive yes. A run with no terminal and no `--yes`, or a declined
+prompt, sends nothing. The approval is bound to the previewed content digest
+and permission revisions, so an entry whose bytes or grants changed since the
+preview is refused rather than installed. A successful catalog read does not
+prove installation.
 
 `examples/registry/manifest.json` is the reproducible local fixture used by
 `npm run proof:registry-manifest`. It is not a hosted registry proof by itself:
