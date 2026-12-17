@@ -134,7 +134,7 @@ mid-turn), Send steers or queues into that turn as it does in the tab that
 started it. A wait with no turn in flight here keeps Send blocked behind Check
 again until continuation is writable.
 The shared popover shell opens toward the roomier viewport edge, including when
-the dock is maximized. Slash commands, `/model` and `@` file results all open
+the dock is maximized. Slash commands, `/model` and `@` results all open
 through one anchored popup outside the composer, so no composer clipping can cut
 them off. The `@` list closes when the input loses focus (pressing inside the
 list does not take focus) and reopens when focus returns with the caret in an
@@ -157,6 +157,34 @@ take Arrow keys, Enter and Tab from the textarea (Enter that ends an IME
 composition stays with the IME), name the highlighted row through
 `aria-activedescendant`, keep it on the same item while results refresh and
 scroll it into view. A pointer press selects without moving focus.
+
+`@` mentions a file or a chat (#6606) through one
+[menu](../../src-ui/src/components/chat/MentionAutocomplete.tsx) with two
+groups. **Files** lists the chat's Project folder, when it has one, as before.
+**Chats** lists other chats a message can reference, with title, project and
+recency. Its candidates come from the conversation inventory (the server's one
+personal page of up to 100 chats), which also says whether each chat may be
+referenced (`referenceEligibility`). The server's message search
+(`/api/conversations/search`) adds chats found by what was said in them, below
+the title matches; a hit shows only when the inventory lists that chat, and a
+peer Station's hit is never offered
+([candidates](../../src-ui/src/components/chat/chatMentionCandidates.ts)).
+Nothing is read until `@` opens the menu. A chat with no Project folder gets the
+Chats group alone. The open chat is not offered. A chat that cannot be added
+(already referenced, the eight-reference limit, changed access) stays in the
+list, disabled, with its reason as visible text; the highlight skips it. Where
+the inventory marks every chat ineligible (a hosted Station), the Chats group
+is hidden and `@` offers files only, or nothing. Files come first so `@` in a
+coding chat still lands on a file; beside files, the Chats group appears once
+it has a chat or a failure to show.
+
+A chosen chat is written as the same `@[r:…]` token a drop from the inbox
+writes, and sends the same link
+([wire](../../src-ui/src/components/chat/composer-mention-wire.ts)). In the
+draft it shows `↗` before its title, where a file shows `@`, and its chip
+([chips](../../src-ui/src/components/chat/ComposerMentionChips.tsx)) opens that
+chat on tap with a separate × that removes the reference. The chip shows the
+full title over up to two lines. File chips still remove their mention on tap.
 
 Child transcripts use the chat pane. Its title becomes an ancestor breadcrumb while the dock controls stay visible. Back, Escape and system Back return to the parent; each child keeps its own reader. Engine tool results join their recorded call IDs in the shared tool rows. Live child-work state refreshes the reader and stops polling when the child settles.
 A child reader names its parent above the transcript. A running engine child
@@ -1444,7 +1472,8 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    secondary chrome.
 2. **One grouped secondary-actions affordance.** The composer's actions collapse into
    a single "+" menu next to attach + mic, in three labelled groups divided by a rule
-   (2026-11-15): **Add to message** (Reference chat…, Commands); **Work in this
+   (2026-11-15): **Add to message** (Mention a file or chat, which types `@` at the
+   caret, and Commands); **Work in this
    project** (Open terminal, which places the Project's Terminal in the bottom dock
    region with a shell open, adopting a running one, even where the pane would
    otherwise show its kind picker (`requestProjectShell`); Open in Coding, which switches to the chat's coding layout, where the same
@@ -1457,7 +1486,7 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    **Open terminal** in the chat actions menu) so moving to Coding or Terminal stays
    one tap away without crowding the composer's `+` menu. On phones (`data-phone-compact`),
    the single-row composer bar folds **Attach files**, **Saved drafts**, **Clear message**,
-   **Reference chat…**, and **Ask about a screen…** into the leading `+` sheet, removing
+   **Mention a file or chat**, and **Ask about a screen…** into the leading `+` sheet, removing
    the separate mobile `⋯` draft button. The sheet keeps **Delegate…**, the command
    launcher, **Continue with…** and **Reset agent context…**, which have no other phone
    entry point (`/` opens the slash menu, not the launcher). It leaves out **Open in
