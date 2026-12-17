@@ -447,7 +447,13 @@ repeats the folder decision; tool approval does not bypass them.
 When a person references another conversation in a message (the composer's
 conversation picker, or a conversation dragged in from the inbox),
 the message carries a link to it, its id, and a line telling the receiving
-Agent to read it with `read_conversation`. The read returns up to 50 messages
+Agent to read it with `read_conversation`. The link is
+`[title](/?surface=chat&session=<id>)`, built by `conversationReferenceUrl` in
+[`@kontourai/station-contracts/surface-deep-link`](../../packages/contracts/src/surface-deep-link.ts);
+the reference rule below matches links with that module's
+`parseConversationReferenceIds`, which also reads the
+`/activity?session=<id>` form in messages sent before chats moved off
+Activity. The read returns up to 50 messages
 per page, at most 64 KB serialized, oldest first, with a `nextCursor` for the
 next page. A `limit` above 50 is refused, not truncated. A message whose text
 exceeds 16 KB once serialized is clipped and reports its full size. Every page states that the
