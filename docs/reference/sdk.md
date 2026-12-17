@@ -825,6 +825,13 @@ This client cache policy leaves server read-time observations unchanged and does
 not replace dispatch authorization. Fetching session summaries directly still
 returns the latest server timestamps.
 
+`config.select` narrows one observer to a value derived from the shared rows,
+such as a count or a lookup. The selection is deep-shared, so the observer
+re-renders only when the selection changes, not on every list read while a
+session runs. It does not change the read, its freshness or its cache entry.
+Return plain objects and arrays (a `Map` is never shared) and keep `select`
+stable across renders.
+
 `useOrchestrationSessionActivityQuery(threadId, apiBase?, config?)` reads only
 one newest turn through the bounded session event-window endpoint. It has a
 separate cache by API base and Session, does not paginate older history, and

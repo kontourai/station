@@ -236,7 +236,10 @@ vi.mock('../hooks/useConnectedServerUpdateContext', async (importOriginal) => ({
   }),
 }));
 vi.mock('@kontourai/station-sdk', () => ({
-  useOrchestrationSessionsQuery: () => ({ data: sessions }),
+  // Applies a reader's `select` as the real hook does.
+  useOrchestrationSessionsQuery: (config?: {
+    select?: (rows: typeof sessions) => unknown;
+  }) => ({ data: config?.select ? config.select(sessions) : sessions }),
   useCoreUpdateStatusQuery: () => ({ data: undefined }),
   useProjectLayoutsQuery: () => ({ data: [] }),
   useReorderProjectsMutation: () => ({ mutate: vi.fn() }),

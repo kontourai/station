@@ -10,7 +10,13 @@
  * pane showing another conversation's work under this one's tab.
  */
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { BackgroundTaskEntry } from '../../contexts/background-tasks-store';
 
@@ -261,3 +267,29 @@ test('inside a chat, tapping a delegate opens it over that chat', () => {
 vi.mock('../../hooks/useActiveStationName', () => ({
   useActiveStationName: () => 'Fixture Station',
 }));
+
+test('a running row’s elapsed time ticks in the row without re-rendering the pane', () => {
+  vi.useFakeTimers({ now: 1_800_000_000_000 });
+  try {
+    const { container } = mount({
+      running: [entry({ startedAt: Date.now() - 65_000 })],
+      finished: [
+        entry({
+          id: 'call-2',
+          title: 'Earlier work',
+          state: 'completed' as never,
+          endedAt: Date.now() - 1_000,
+        }),
+      ],
+    });
+    const text = () => container.textContent;
+    const before = text();
+    // Every pane render reads the chat's task list once.
+    const paneRenders = useChatBackgroundTasks.mock.calls.length;
+    act(() => vi.advanceTimersByTime(3_000));
+    expect(text()).not.toBe(before);
+    expect(useChatBackgroundTasks.mock.calls.length).toBe(paneRenders);
+  } finally {
+    vi.useRealTimers();
+  }
+});

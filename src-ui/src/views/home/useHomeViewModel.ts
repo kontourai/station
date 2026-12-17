@@ -14,12 +14,13 @@ import {
   StationHttpError,
 } from '@kontourai/station-sdk/client';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useReducer, useRef } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
   type ListRefresh,
   refreshListQueries,
   useListRefresh,
 } from '../../components/refresh/ListRefresh';
+import { createUpdatingSource } from '../../components/refresh/updatingSource';
 import { useAgents, useAgentsLoaded } from '../../contexts/AgentsContext';
 import {
   useApiBase,
@@ -98,7 +99,8 @@ interface HomeWorkData {
   };
   retryWork: () => void;
   refreshWork: ListRefresh;
-  workUpdating: boolean;
+  /** Fed by `WorkListsUpdatingProbe`; read it in the status leaf. */
+  workUpdating: ReturnType<typeof createUpdatingSource>;
   remoteReadError?: { description?: string; retry?: () => void };
   remoteUnavailable: NonNullable<
     ReturnType<typeof useRemoteSessionsQuery>['data']
@@ -246,6 +248,9 @@ function useHomeWorkData(): HomeWorkData {
         }
       : undefined;
   const [workRetrySeq, bumpWorkRetry] = useReducer((n: number) => n + 1, 0);
+  // Not `isFetching` here: reading it would re-render all of Home as each
+  // background read starts and ends.
+  const [workUpdating] = useState(createUpdatingSource);
   const workQueryState = useDegradedQueryState({
     isPending: workLoading,
     resetKey: workRetrySeq,
@@ -284,11 +289,7 @@ function useHomeWorkData(): HomeWorkData {
     workHeld,
     retryWork: () => void refreshWork.run(true),
     refreshWork,
-    workUpdating:
-      sessions.isFetching ||
-      tasks.isFetching ||
-      inventory.isFetching ||
-      remoteSessions.isFetching,
+    workUpdating,
     remoteReadError,
     remoteUnavailable: remoteSessionsResult?.unavailable ?? [],
     remoteAuthenticationRequired:
