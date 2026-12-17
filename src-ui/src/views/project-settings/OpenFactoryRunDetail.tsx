@@ -12,6 +12,7 @@ import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageCallout } from '../../components/PageCallout';
+import { SegmentedChoice } from '../../components/SegmentedChoice';
 import { StatusChip } from '../../components/StatusChip';
 import { StatusSummary } from '../../components/StatusSummary';
 import { ErrorState, SkeletonBlock } from '../../components/state';
@@ -235,19 +236,18 @@ function GateAnswer({
         disabled={disabledReason !== null || respond.isPending}
       >
         <legend className="open-factory-run__muted">Your answer</legend>
-        {pending.answers.map((choice) => (
-          <label key={choice} className="open-factory-run__choice">
-            <input
-              type="radio"
-              name={`${id}-answer`}
-              value={choice}
-              checked={answer === choice}
-              onChange={() => setAnswer(choice)}
-            />
-            <span>{choice}</span>
-            {pending.notesRequired.includes(choice) && <Tag>Needs a note</Tag>}
-          </label>
-        ))}
+        <SegmentedChoice
+          name={`${id}-answer`}
+          label="Your answer"
+          value={answer}
+          onChange={setAnswer}
+          options={pending.answers.map((choice) => ({
+            value: choice,
+            label: pending.notesRequired.includes(choice)
+              ? `${choice} (needs a note)`
+              : choice,
+          }))}
+        />
       </fieldset>
       <Field
         label={needsNote ? 'Note (required)' : 'Note'}
