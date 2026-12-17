@@ -34,6 +34,7 @@ import {
   SettingsGlyph,
   SidebarGlyph,
   TargetGlyph,
+  TerminalGlyph,
   TimeGlyph,
 } from '../icons/Glyph';
 import { AutomationChatChip } from './ChatDockActiveIdentity';
@@ -70,6 +71,7 @@ interface ChatWorkspaceHeaderProps {
     onOpen: (trigger: HTMLElement) => void;
   };
   changes?: { count: number; open: boolean; onOpen: () => void };
+  codingLayout?: { label: string; onSelect: () => void };
   actions: readonly ChatWorkspaceAction[];
   notice?: ReactNode;
 }
@@ -79,6 +81,8 @@ const glyphs: Record<string, typeof InfoGlyph> = {
   'open-chats': InboxGlyph,
   'open-in-chats': InboxGlyph,
   'open-in-dock': SidebarGlyph,
+  'open-in-coding': CodeGlyph,
+  'open-terminal': TerminalGlyph,
   'panel-files': DiffGlyph,
   'browse-turns': TimeGlyph,
   'event-replay': TimeGlyph,
@@ -316,6 +320,18 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         {props.automationHeld && <AutomationChatChip />}
       </div>
       <div className="chat-workspace-header__actions">
+        {props.codingLayout && !compactInboxOpen && !childTrail && (
+          <button
+            type="button"
+            className="chat-workspace-header__coding"
+            aria-label={props.codingLayout.label}
+            title={props.codingLayout.label}
+            data-no-dock-drag=""
+            onClick={props.codingLayout.onSelect}
+          >
+            <CodeGlyph />
+          </button>
+        )}
         {changes && !model.changesFolded && (
           <button
             type="button"

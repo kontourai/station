@@ -1,0 +1,7 @@
+{
+  "revision": "fceae25383b0ea7a8b9c093dc58caad82d8bed91",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the + groups including the command launcher (Open command launcher): the phone composer now keeps the launcher row, so the guide's + description holds on phones too.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

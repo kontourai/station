@@ -83,6 +83,7 @@ import {
 } from '@kontourai/station-shared/return-focus';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  type ComponentProps,
   useCallback,
   useContext,
   useEffect,
@@ -291,7 +292,6 @@ import {
 import { ChatDockContentArea } from './ChatDockContentArea';
 import { ChatDockHeader } from './ChatDockHeader';
 import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
-import { ChatDockMobileHeader } from './ChatDockMobileHeader';
 import {
   ChatPaneFileDropBoundary,
   isChatPaneFileDropEnabled,
@@ -517,6 +517,30 @@ const loadActiveWorkContextFrame = () =>
   import('./ActiveWorkContextFrame').then((module) => ({
     default: module.ActiveWorkContextFrame,
   }));
+
+const loadMobileHeader = () =>
+  import('./ChatDockMobileHeader').then((module) => ({
+    default: module.ChatDockMobileHeader,
+  }));
+
+function ChatDockMobileHeader(
+  props: ComponentProps<
+    typeof import('./ChatDockMobileHeader').ChatDockMobileHeader
+  >,
+) {
+  return (
+    <LazyBoundary
+      load={loadMobileHeader}
+      pending={
+        <div
+          className="chat-dock__header chat-dock__mobile-header"
+          aria-hidden="true"
+        />
+      }
+      componentProps={props}
+    />
+  );
+}
 
 const loadChatDockSessionInventoryHost = () =>
   import('./ChatDockWorkspaceControls').then((module) => ({
@@ -4877,6 +4901,25 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const chatActions = buildChatActions({
     workspacePreview: chatWorkspace,
     projectSlug: activeSession?.projectSlug,
+    openInCoding:
+      !showNewChatModal && !showOpeningIdentity && !readerCovered
+        ? codingLayoutAction
+        : undefined,
+    openTerminal:
+      !isMobile &&
+      !showNewChatModal &&
+      !showOpeningIdentity &&
+      !readerCovered &&
+      activeSession?.projectSlug
+        ? {
+            disabledReason: !sessionDisplayCwd
+              ? 'Set a working directory first'
+              : terminalProjectMismatch
+                ? `Dock is on ${terminalPaneProjectSlug ?? 'no project'}`
+                : undefined,
+            onSelect: openDockTerminal,
+          }
+        : undefined,
     sideChat:
       chatWorkspace &&
       !showNewChatModal &&
@@ -6555,6 +6598,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         : undefined
                     }
                     changes={previewChanges}
+                    codingLayout={
+                      !showNewChatModal &&
+                      !showOpeningIdentity &&
+                      !readerCovered
+                        ? codingLayoutAction
+                        : undefined
+                    }
                     actions={previewActions}
                     notice={workspaceShown ? <WorkspaceStationState /> : null}
                   />
@@ -6562,6 +6612,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   <ChatDockMobileHeader
                     inboxActive={mobileInboxShown}
                     isCollapsedDragPreview={isCollapsedDragPreview}
+                    codingLayout={
+                      !showNewChatModal &&
+                      !showOpeningIdentity &&
+                      !readerCovered
+                        ? codingLayoutAction
+                        : undefined
+                    }
                     hasConversation={Boolean(
                       activeChat || importedSessionId || showNewChatModal,
                     )}
