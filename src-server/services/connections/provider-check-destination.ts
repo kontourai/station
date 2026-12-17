@@ -237,8 +237,9 @@ function responseHeaders(message: IncomingMessage): Headers {
  *
  * It answers as `fetch` does where the provider clients look: a `Response`
  * whose body streams, a network failure as `TypeError('fetch failed')` with
- * the system error as its cause, and an aborted request rejecting with the
- * signal's reason. A redirect is returned, never followed.
+ * the system error as its cause, and an abort rejecting with the signal's
+ * reason: the request before its headers arrive, the body read after. A
+ * redirect is returned, never followed.
  */
 async function boundRequest(
   input: Parameters<typeof fetch>[0],
@@ -263,6 +264,8 @@ async function boundRequest(
   if (body !== undefined) headers['content-length'] = String(body.length);
   const host = url.hostname.replace(/^\[|\]$/g, '');
   const secure = url.protocol === 'https:';
+  // The body read above may have outlasted the caller's deadline.
+  signal?.throwIfAborted();
   return new Promise<Response>((resolveResponse, reject) => {
     const fail = (error: unknown) =>
       reject(
@@ -270,6 +273,16 @@ async function boundRequest(
           ? signal.reason
           : new TypeError('fetch failed', { cause: error }),
       );
+    // The signal is held here rather than handed to `request`, so an abort
+    // after the headers ends the body with the signal's reason, as `fetch`
+    // does, not with the socket's reset.
+    let incoming: IncomingMessage | undefined;
+    const onAbort = () => {
+      const reason = signal?.reason;
+      incoming?.destroy(reason);
+      outgoing.destroy(reason);
+    };
+    const release = () => signal?.removeEventListener('abort', onAbort);
     const outgoing = (secure ? httpsRequest : httpRequest)(
       {
         protocol: url.protocol,
@@ -281,9 +294,10 @@ async function boundRequest(
         lookup: boundLookupFn,
         agent: false,
         ...(secure && isIP(host) === 0 ? { servername: host } : {}),
-        ...(signal ? { signal } : {}),
       },
       (message) => {
+        incoming = message;
+        message.once('close', release);
         const status = message.statusCode ?? 0;
         if (status < 200 || status > 599) {
           message.destroy();
@@ -307,7 +321,11 @@ async function boundRequest(
         );
       },
     );
-    outgoing.on('error', fail);
+    signal?.addEventListener('abort', onAbort, { once: true });
+    outgoing.on('error', (error) => {
+      if (!incoming) release();
+      fail(error);
+    });
     outgoing.end(body);
   });
 }
