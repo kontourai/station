@@ -43,7 +43,7 @@ export interface StationFailure extends ChatErrorTranslation {
  * says the Station refused this device access; a write names what was
  * refused ("refused to create the board") or, without a phrase, the change.
  */
-export type StationFailureAction =
+type StationFailureAction =
   | { kind: 'read' }
   | { kind: 'write'; refusal?: string };
 
