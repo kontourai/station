@@ -20,7 +20,8 @@ On phones, replies put draft actions in `+` and keep the Agent mark beside
 the draft. `+` stays the only leading control while a chat opens or resolves.
 Then it offers Attach, Saved drafts and Clear message only, because the
 conversation's own actions are not yet available. The bar sits inset from the
-screen edges. An empty draft shows Mic; typing replaces it with Send, and no
+screen's side edges but not its bottom, so above the keyboard the draft keeps
+its two-line floor. An empty draft shows Mic; typing replaces it with Send, and no
 empty Send slot remains. Hints stay to one line (**Type a message…**,
 **Start typing…**, **Draft a follow-up…**), so the empty bar keeps one height as
 the hint changes. The field grows as text wraps and scrolls internally once it reaches
@@ -437,7 +438,13 @@ support.
 
 The reply composer opens **Agent & model** directly. Browse agents and their
 provider sections, or open **Favorites** to find favorites and recent models
-from every agent. Selecting a model on this chat's route keeps the picker open.
+from every agent. A provider section reads as its connection's name (for
+example **Bedrock · Prod**), and a provider the agent can't use is not listed.
+Outside the Chat workspace preview the picker always offers the reset, so the
+same model chosen on another provider can return to the default. Up to 768px wide
+or on a touch screen, picker controls keep 44px touch targets, including the
+wider layout used between 560 and 768px. Selecting a model on this chat's route
+keeps the picker open.
 A different route asks for confirmation in the footer. **Details** opens the
 handoff dialog with the selected target. When a turn or queued message blocks
 the switch, the choice shows the reason.
