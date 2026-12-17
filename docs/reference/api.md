@@ -2474,6 +2474,25 @@ is enabled and the request names a readable thread in the Project, Station
 tries to link the returned PR to its conversation. Check `linkStatus`
 separately from creation. If the link failed, link the PR that was created.
 
+### Pull request references
+
+`GET /api/pull-requests/references` serves the composer's `#` menu while the
+`pull-request-references` Feature Preview is on; off, it answers the typed
+`feature_preview_disabled` 404. It takes `project` and optional `thread`, like
+`/context`, and at most one of `q` (1–100 characters, searched by the
+provider) or `ref` (a pull request number). With neither it lists up to 50
+recent pull requests in any state; `q` returns up to 20 matches; `ref` returns
+the one match or an empty list. Each row carries identity, title, state,
+draft, author and URL only (`PullRequestReferences` in
+[contracts](contracts.md)). `available: false` says why nothing can be listed,
+with `cause` `no-remote`, `unsupported-forge` or `no-provider` when known. A
+provider without a narrow reference read answers `q` with its recent list and
+`searchUnsupported: true`. Answers for one repository are reused for 30
+seconds (64 at most); failed reads are not kept. Every request is admitted
+first, and a caller whose access changes during the forge read gets 403. See
+the [route](../../src-server/routes/pull-requests/pull-request-routes.ts) and
+[reads](../../src-server/services/pull-requests/pull-request-reference-reads.ts).
+
 ### Pull request agent feedback
 
 Behind the `pull-request-agent-feedback` Feature Preview (every route answers

@@ -2653,6 +2653,17 @@ a longer list as unavailable rather than serving part of it. The optional
 repository; the route refuses a provider without it rather than falling back
 to the full list. See the [GitHub adapter](../../src-server/services/pull-requests/github-pull-request-provider.ts).
 
+`PullRequestReference` on `pull-request-provider` is one row of a composer
+`#` menu: the exact `PullRequestLinkIdentity` plus title, state, an
+`http(s)` URL and optional draft and author, and nothing a review needs.
+`PullRequestReferences` is the read's answer: the provider, host and
+repository with `pullRequests`, or `available: false` with a reason and an
+optional cause (`no-remote`, `unsupported-forge` or `no-provider`). The
+optional `IPullRequestProvider.listPullRequestReferences` reads that narrow
+list (any state, newest first, optionally a title or body search); the
+[GitHub adapter](../../src-server/services/pull-requests/github-pull-request-provider.ts)
+implements it. Without it the route falls back to `listPullRequests`.
+
 `PullRequestClientContext.pushTargetOwner` optionally reports the local branch's
 configured push repository owner. The resolver chooses `branch.<b>.pushRemote`,
 then `remote.pushDefault`, then the branch's upstream remote, then `origin`,
