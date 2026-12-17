@@ -1234,8 +1234,11 @@ Agents or members. It requires `orchestration:read` for paired Devices and
 rechecks the current principal after probing. A refusal is 403; responses use
 `Cache-Control: no-store`. Success is `{success: true, data: {connections}}`.
 Each connection has `connectionId`, `provider`, and action records with
-`action`, `computedBy`, `state`, and `reason`. GitHub observes `gh auth status`
-on the host. Its success does not establish repository permissions. GitHub
+`action`, `computedBy`, `state`, and `reason`. GitHub observes `gh auth status
+--hostname github.com --no-refresh` on the host, so a status read never
+refreshes a credential. A GitHub CLI older than 2.103.0, which has no token
+refresh, rejects that flag by name and is asked once more without it within the
+same deadline. Success does not establish repository permissions. GitHub
 reports `unsupported` for automatic issue status updates and closure on
 Task changes, regardless of sign-in. Discord
 reports gateway state, and webhooks report configuration and active start
@@ -1254,7 +1257,7 @@ An older host may ignore the opt-in and omit metadata; omission is not a healthy
 account or a repository permission result.
 
 The metadata read runs the Station’s `gh auth status --hostname github.com --json
-hosts --no-refresh`, never `--show-token`. It selects one active account, refuses
+hosts --no-refresh`, with the same older-CLI retry, never `--show-token`. It selects one active account, refuses
 malformed/beyond-bound metadata, and projects only health, account and scopes.
 Process/output bounds are five seconds/8 KiB and results cache for ten seconds.
 JSON-mode exit zero alone is not sign-in proof. No credential refresh, login,

@@ -2393,6 +2393,8 @@ Enable **Repository sign-in details** in **Settings → Advanced → Feature pre
 to read the owning Station’s GitHub CLI health, active account and reported scopes.
 This operator-only observation runs `gh auth status --hostname github.com --json
 hosts --no-refresh`, bounded to five seconds and 8 KiB, with a ten-second cache.
+A GitHub CLI older than 2.103.0 has no token refresh and rejects that flag, so it
+is asked once more without it.
 It returns no token, credential source path or inactive account. On hosts that do
 not report authentication details, sign-in stays **Not confirmed**. Missing account
 or scope fields remain **Not reported**; malformed or unsupported CLI output is
