@@ -48,7 +48,7 @@ function benchmarkErrorText(error: unknown): string {
   if (!(error instanceof TaskBenchmarkRequestError)) return errorText(error);
   switch (error.code) {
     case 'feature_preview_disabled':
-      return 'Enable Open Factory benchmarks in Feature previews.';
+      return 'Turn on this preview in Settings.';
     case 'task_benchmark_not_permitted':
       return 'Only the Station operator can do this in person.';
     case 'task_benchmark_task_changed':
