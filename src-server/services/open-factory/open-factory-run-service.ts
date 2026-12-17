@@ -871,13 +871,13 @@ export class OpenFactoryRunService {
   ): Promise<{ run: OpenFactoryRunView; replayed: boolean }> {
     const snapshot = this.read();
     const before = this.authorizedRun(snapshot, runId, actor);
-    const replay = this.replayedResponse(before, request);
+    const replay = this.replayedResponse(before, request, actor.id);
     if (replay) return { run: this.view(before), replayed: true };
     this.assertRespondable(before, request, snapshot);
     await this.recheck(before, actor);
     const run = await this.mutate(actor, (data) => {
       const current = this.authorizedRun(data, runId, actor);
-      if (this.replayedResponse(current, request))
+      if (this.replayedResponse(current, request, actor.id))
         return { current, replayed: true };
       this.assertRespondable(current, request, data);
       const applied = applyOpenFactoryRunEvent(current.plan, current.state, {
@@ -894,6 +894,7 @@ export class OpenFactoryRunService {
       current.state = applied.state;
       current.responses.push({
         requestId: request.requestId,
+        expectedRevision: request.expectedRevision,
         stage: request.stage,
         attempt: request.attempt,
         gate: request.gate,
@@ -917,12 +918,15 @@ export class OpenFactoryRunService {
   private replayedResponse(
     run: RunRecord,
     request: OpenFactoryRunResponseRequest,
+    responder: string,
   ): boolean {
     const previous = run.responses.find(
       (response) => response.requestId === request.requestId,
     );
     if (!previous) return false;
     if (
+      previous.responder !== responder ||
+      previous.expectedRevision !== request.expectedRevision ||
       previous.stage !== request.stage ||
       previous.attempt !== request.attempt ||
       previous.gate !== request.gate ||
@@ -1231,6 +1235,8 @@ export class OpenFactoryRunService {
     }
     return this.mutate(null, (data) => {
       const current = data.runs.find((entry) => entry.id === run.id) ?? run;
+      // A newer response or cancellation owns its own Task status update.
+      if (current.revision !== run.revision) return structuredClone(current);
       current.taskStatus = message
         ? { state: 'failed', status: desired, message }
         : { state: 'synced', status: desired };

@@ -219,7 +219,12 @@ function station(
     logger,
     ...(options.now ? { now: options.now } : {}),
   });
-  const access = { task: true, principalCurrent: true, serviceRequests: 0 };
+  const access = {
+    task: true,
+    principalCurrent: true,
+    serviceRequests: 0,
+    operatorId: OPERATOR,
+  };
   const routes = new Hono().route(
     OPEN_FACTORY_RUNS_API_PATH,
     createOpenFactoryRunRoutes({
@@ -234,10 +239,10 @@ function station(
         hosted: () => false,
         principalCurrent: () => access.principalCurrent,
         membershipOperator: async () => {},
-        operatorId: () => OPERATOR,
+        operatorId: () => access.operatorId,
       }),
       mayUseTask: (_request, operatorId, _task) =>
-        operatorId === OPERATOR && access.task,
+        operatorId === access.operatorId && access.task,
       logger,
     }),
   );
@@ -755,6 +760,20 @@ describe('Open Factory run routes', () => {
       409,
       'open_factory_idempotency_conflict',
     );
+    await refused(
+      await respond(s, answered.run, 'revise', {
+        note: 'Split the widget change.',
+      }),
+      409,
+      'open_factory_idempotency_conflict',
+    );
+    s.access.operatorId = 'other-operator';
+    await refused(
+      await respond(s, run, 'revise', { note: 'Split the widget change.' }),
+      409,
+      'open_factory_idempotency_conflict',
+    );
+    s.access.operatorId = OPERATOR;
     await refused(
       await respond(s, answered.run, 'approve', { requestId: 'response-0002' }),
       409,

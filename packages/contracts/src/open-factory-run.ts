@@ -374,6 +374,7 @@ export interface OpenFactoryRunView {
   history: Array<Record<string, unknown> & { type: string }>;
   responses: Array<{
     requestId: string;
+    expectedRevision: number;
     stage: string;
     attempt: number;
     gate: string;
@@ -410,7 +411,9 @@ export class InvalidOpenFactoryRunRequestError extends Error {
 }
 
 const TOKEN = /^[A-Za-z0-9_-]{8,128}$/;
-const NAME = /^[A-Za-z0-9_.-]{1,128}$/;
+// These names are keys in ordinary JSON maps, including after a restart.
+// Assignment to __proto__ would silently discard the operator's binding.
+const NAME = /^(?!__proto__$)[A-Za-z0-9_.-]{1,128}$/;
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
 // `HEAD`, a full object id, or a plain ref name. Never an option, a range,
 // a revision expression or a path with `..`.

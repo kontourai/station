@@ -840,8 +840,9 @@ A response is accepted only on the open stage, attempt, gate and run revision
 (`open_factory_stale`, 409, with the current `revision`), from the bound
 answers (`open_factory_answer_refused`, 400), with a note where required
 (`open_factory_note_required`, 400); the responder is the server-side operator
-id. A replay with the same `requestId` and body returns the same result; a
-different body is `open_factory_idempotency_conflict`. Before a response or
+id. Only that operator can replay a `requestId` with the original body,
+including `expectedRevision`. A different operator or changed body receives
+`open_factory_idempotency_conflict`. Before a response or
 resume moves the run, the definition is re-read at the bound commit and
 re-planned; a mismatch leaves the run paused with `attention` set
 (`open_factory_definition_changed`, 409). A run whose grant was revoked can

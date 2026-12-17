@@ -43,6 +43,18 @@ describe('Open Factory run request parsers', () => {
     [{ ...preview, revision: 'a..b' }, 'revision'],
     [{ ...preview, change: { base: 'x', head: 'y z' } }, 'change.head'],
     [{ ...preview, mapping: { workers: { '../x': 'h' } } }, 'worker name'],
+    [
+      { ...preview, mapping: { workers: { ['__proto__']: 'h' } } },
+      'worker name',
+    ],
+    [
+      { ...preview, gates: { ['__proto__']: { g: { answers: ['a'] } } } },
+      'stage name',
+    ],
+    [
+      { ...preview, gates: { s: { ['__proto__']: { answers: ['a'] } } } },
+      'gate name',
+    ],
     [{ ...preview, gates: { s: { g: { answers: ['a', 'a'] } } } }, 'repeat'],
     [
       {
