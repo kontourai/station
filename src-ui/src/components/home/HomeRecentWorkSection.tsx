@@ -71,6 +71,18 @@ export interface HomeRemoteReadError {
   facts?: readonly unknown[];
 }
 
+/**
+ * What the remote work read has answered. A refetch resets a read with no
+ * answer to pending and clears its error, so only a success confirms a
+ * recovery; until then a hidden choice is kept.
+ */
+export interface HomeRemoteReadState {
+  /** A successful answer is held (its unavailable environments are current). */
+  answered: boolean;
+  /** The latest answer succeeded. */
+  succeeded: boolean;
+}
+
 interface HomeRecentWorkSectionProps {
   /** The section's element id, the page's skip target. */
   id?: string;
@@ -96,6 +108,8 @@ interface HomeRecentWorkSectionProps {
   };
   agents: readonly SessionIconAgent[];
   remoteReadError?: HomeRemoteReadError;
+  /** Absent: no answer is known, so no hidden choice is forgotten. */
+  remoteRead?: HomeRemoteReadState;
   remoteUnavailable: { environmentId: string; environmentName: string }[];
   remoteAuthenticationRequired: { environmentName: string }[];
   onOpen: (task: HomeWorkItem) => void;
@@ -200,8 +214,14 @@ export function HomeRecentWorkSection(props: HomeRecentWorkSectionProps) {
       </div>
       <div ref={listRef}>
         <ListRefreshPull surfaceRef={listRef} refresh={props.refresh}>
-          <RemoteReadFailure error={props.remoteReadError} />
-          <RemoteUnavailableNote environments={props.remoteUnavailable} />
+          <RemoteReadFailure
+            error={props.remoteReadError}
+            succeeded={props.remoteRead?.succeeded === true}
+          />
+          <RemoteUnavailableNote
+            environments={props.remoteUnavailable}
+            answered={props.remoteRead?.answered === true}
+          />
           <RemoteAuthenticationRequiredNote
             environments={props.remoteAuthenticationRequired}
           />
@@ -244,11 +264,19 @@ function RemoteAuthenticationRequiredNote({
   );
 }
 
-function RemoteReadFailure({ error }: { error?: HomeRemoteReadError }) {
+function RemoteReadFailure({
+  error,
+  succeeded,
+}: {
+  error?: HomeRemoteReadError;
+  succeeded: boolean;
+}) {
   const { hidden, onHide } = useWarningVisibility(
     'home-remote-work',
     !error
-      ? null
+      ? succeeded
+        ? null
+        : undefined
       : error.facts && {
           label: 'Remote work could not be read',
           fingerprint: JSON.stringify(error.facts),
@@ -282,20 +310,26 @@ function RemoteReadFailure({ error }: { error?: HomeRemoteReadError }) {
 
 function RemoteUnavailableNote({
   environments,
+  answered,
 }: {
   environments: { environmentId: string; environmentName: string }[];
+  answered: boolean;
 }) {
   const { hidden, onHide } = useWarningVisibility(
     'home-remote-unavailable',
-    environments.length === 0
-      ? null
-      : {
-          label: 'Remote environments are unavailable',
-          // The environments, not their names: a rename is the same fact.
-          fingerprint: JSON.stringify(
-            environments.map(({ environmentId }) => environmentId).sort(),
-          ),
-        },
+    // The list comes from the last successful answer; with none held it is
+    // unknown, not empty.
+    !answered
+      ? undefined
+      : environments.length === 0
+        ? null
+        : {
+            label: 'Remote environments are unavailable',
+            // The environments, not their names: a rename is the same fact.
+            fingerprint: JSON.stringify(
+              environments.map(({ environmentId }) => environmentId).sort(),
+            ),
+          },
   );
   if (environments.length === 0 || hidden) return null;
   const message =

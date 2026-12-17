@@ -10,13 +10,14 @@ export function HideableHeldReadNote({
 }: Omit<ComponentProps<typeof HeldReadNote>, 'onHide'> & {
   warning: { id: string; label: string; facts: readonly unknown[] };
   /**
-   * A retry is in flight and has not answered: neither the same failure nor a
-   * recovery, so a hidden choice is neither applied nor forgotten.
+   * The read has not answered yet (a retry in flight, or a refetch that reset
+   * it to pending): neither the same failure nor a recovery. A hidden choice
+   * is neither forgotten nor shown again until the answer arrives.
    */
   settling?: boolean;
 }) {
   const online = useOnline();
-  const { hidden, onHide } = useWarningVisibility(
+  const { hidden, stored, onHide } = useWarningVisibility(
     warning.id,
     !online || settling
       ? undefined
@@ -27,5 +28,7 @@ export function HideableHeldReadNote({
           }
         : null,
   );
-  return online && hidden ? null : <HeldReadNote {...props} onHide={onHide} />;
+  return online && (hidden || (settling && stored)) ? null : (
+    <HeldReadNote {...props} onHide={onHide} />
+  );
 }

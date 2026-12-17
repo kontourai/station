@@ -15,7 +15,10 @@ import {
 } from '@kontourai/station-sdk/client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useReducer, useRef } from 'react';
-import type { HomeRemoteReadError } from '../../components/home/HomeRecentWorkSection';
+import type {
+  HomeRemoteReadError,
+  HomeRemoteReadState,
+} from '../../components/home/HomeRecentWorkSection';
 import {
   type ListRefresh,
   refreshListQueries,
@@ -101,6 +104,7 @@ interface HomeWorkData {
   refreshWork: ListRefresh;
   workUpdating: boolean;
   remoteReadError?: HomeRemoteReadError;
+  remoteRead: HomeRemoteReadState;
   remoteUnavailable: NonNullable<
     ReturnType<typeof useRemoteSessionsQuery>['data']
   >['unavailable'];
@@ -297,6 +301,10 @@ function useHomeWorkData(): HomeWorkData {
       inventory.isFetching ||
       remoteSessions.isFetching,
     remoteReadError,
+    remoteRead: {
+      answered: remoteSessionsResult !== undefined,
+      succeeded: remoteSessions.isSuccess,
+    },
     remoteUnavailable: remoteSessionsResult?.unavailable ?? [],
     remoteAuthenticationRequired:
       remoteSessionsResult?.authenticationRequired ?? [],

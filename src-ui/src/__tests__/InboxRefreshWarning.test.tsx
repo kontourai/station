@@ -65,7 +65,25 @@ function withWarnings(node: ReactNode) {
   );
 }
 
-function desktop(failedReads: readonly InboxFailedRead[], heldSince = HELD) {
+/** A read that has not answered: reset to pending, or a retry in flight. */
+interface Unanswered {
+  pending?: boolean;
+  recovering?: boolean;
+}
+
+function syncRefresh({ recovering = false }: Unanswered) {
+  return {
+    ...refresh,
+    phase: recovering ? 'refreshing' : 'idle',
+    recovering,
+  } as ListRefresh;
+}
+
+function desktop(
+  failedReads: readonly InboxFailedRead[],
+  heldSince = HELD,
+  unanswered: Unanswered = {},
+) {
   return withWarnings(
     <ChatDockInboxPanel
       items={[chat]}
@@ -80,16 +98,20 @@ function desktop(failedReads: readonly InboxFailedRead[], heldSince = HELD) {
       sync={{
         failed: failedReads.length > 0,
         failedReads,
-        pending: false,
+        pending: unanswered.pending === true,
         updating: false,
         heldSince,
-        refresh: refresh as ListRefresh,
+        refresh: syncRefresh(unanswered),
       }}
     />,
   );
 }
 
-function phone(failedReads: readonly InboxFailedRead[], heldSince = HELD) {
+function phone(
+  failedReads: readonly InboxFailedRead[],
+  heldSince = HELD,
+  unanswered: Unanswered = {},
+) {
   return withWarnings(
     <MobileInboxPanel
       open
@@ -104,7 +126,8 @@ function phone(failedReads: readonly InboxFailedRead[], heldSince = HELD) {
       loadError={failedReads.length > 0}
       failedReads={failedReads}
       heldSince={heldSince}
-      refresh={refresh as ListRefresh}
+      pending={unanswered.pending === true}
+      refresh={syncRefresh(unanswered)}
     />,
   );
 }
@@ -172,6 +195,29 @@ describe.each([
     rerender(ui(remoteDown));
     expect(screen.getByRole('button', hide)).toBeTruthy();
     expect(screen.queryByRole('button', showAgain)).toBeNull();
+  });
+
+  it('a refetch that resets the failed read to pending keeps the choice', () => {
+    const { rerender } = render(ui(tasksDown));
+    fireEvent.click(screen.getByRole('button', hide));
+    // react-query clears a read's error while a refetch with no answer is
+    // pending; that is not a recovery.
+    rerender(ui([], HELD, { pending: true }));
+    expect(screen.getByRole('button', showAgain)).toBeTruthy();
+    rerender(ui(tasksDown));
+    expect(screen.queryByRole('button', hide)).toBeNull();
+    expect(screen.getByRole('button', showAgain)).toBeTruthy();
+  });
+
+  it('a retry in flight keeps a hidden warning hidden', () => {
+    const { rerender } = render(ui(tasksDown));
+    fireEvent.click(screen.getByRole('button', hide));
+    rerender(ui([], HELD, { recovering: true }));
+    expect(screen.queryByText("Couldn't refresh your chats")).toBeNull();
+    expect(document.querySelector('.held-read-note')).toBeNull();
+    expect(screen.getByRole('button', showAgain)).toBeTruthy();
+    rerender(ui(tasksDown));
+    expect(screen.queryByRole('button', hide)).toBeNull();
   });
 
   it('a recovery forgets the hidden choice', () => {

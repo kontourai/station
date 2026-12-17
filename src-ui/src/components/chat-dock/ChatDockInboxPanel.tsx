@@ -348,11 +348,13 @@ function InboxReadFailure({
   held: boolean;
 }) {
   const recovering = Boolean(sync.refresh?.recovering);
-  const { hidden, onHide } = useWarningVisibility(
+  // A read that has not answered yet (a retry in flight, or a refetch that
+  // reset it to pending) is neither the same failure nor a recovery: the
+  // choice is neither forgotten nor shown again until the answer arrives.
+  const settling = sync.pending || (recovering && !sync.failed);
+  const { hidden, stored, onHide } = useWarningVisibility(
     INBOX_REFRESH_WARNING.id,
-    // A retry in flight has not answered yet: neither the same failure nor a
-    // recovery, so it neither shows a hidden warning nor forgets the choice.
-    !held
+    !held || settling
       ? undefined
       : sync.failed
         ? {
@@ -362,11 +364,10 @@ function InboxReadFailure({
               ...(sync.failedReads ?? []),
             ]),
           }
-        : recovering
-          ? undefined
-          : null,
+        : null,
   );
-  if ((!sync.failed && !recovering) || (held && hidden)) return null;
+  if (!sync.failed && !recovering) return null;
+  if (held && (hidden || (settling && stored))) return null;
   const retrying = sync.refresh?.phase === 'refreshing' || recovering;
   const retry =
     sync.refresh && sync.retryable !== false

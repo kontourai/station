@@ -428,7 +428,7 @@ function MobileInboxPanelImpl({
               since={hasVisibleItems ? (heldSince ?? 0) : 0}
               failed={hasVisibleItems && Boolean(showLoadError)}
               warning={{ ...INBOX_REFRESH_WARNING, facts: failedReads ?? [] }}
-              settling={!loadError && Boolean(refresh?.recovering)}
+              settling={pending || (!loadError && Boolean(refresh?.recovering))}
               retrying={refresh?.phase === 'refreshing'}
               onRefresh={
                 refresh && retryable ? () => void refresh.run(true) : undefined

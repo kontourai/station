@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   HomeRecentWorkSection,
   type HomeRemoteReadError,
+  type HomeRemoteReadState,
 } from '../components/home/HomeRecentWorkSection';
 import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { SessionModelPicker } from '../components/session/SessionModelPicker';
@@ -125,9 +126,11 @@ describe('the retained model catalog', () => {
 function Home({
   error,
   unavailable = [],
+  read = { answered: unavailable.length > 0, succeeded: !error },
 }: {
   error?: HomeRemoteReadError;
   unavailable?: { environmentId: string; environmentName: string }[];
+  read?: HomeRemoteReadState;
 }) {
   const lanes = useHomeWorkLanes([]);
   return (
@@ -139,6 +142,7 @@ function Home({
       workError={false}
       agents={[]}
       remoteReadError={error}
+      remoteRead={read}
       remoteUnavailable={unavailable}
       remoteAuthenticationRequired={[]}
       onOpen={vi.fn()}
@@ -167,6 +171,34 @@ describe('Home remote work', () => {
     rerender(home({ error: failed([1000, 'Request timed out']) }));
     expect(screen.getByText('Remote work unavailable')).toBeTruthy();
     expect(screen.queryByRole('button', showAgain)).toBeNull();
+  });
+
+  it('a refetch that resets the read to pending keeps the choice; only a success forgets it', () => {
+    const showAgain = { name: 'Show again: Remote work could not be read' };
+    const pending = { answered: false, succeeded: false };
+    const outage = () => home({ error: failed([0, 'Station unreachable']) });
+    const { rerender } = render(outage());
+    fireEvent.click(screen.getByRole('button', hide));
+
+    // react-query clears the error of a read with no answer while it refetches.
+    rerender(home({ read: pending }));
+    expect(screen.getByRole('button', showAgain)).toBeTruthy();
+    rerender(outage());
+    expect(screen.queryByText('Remote work unavailable')).toBeNull();
+
+    rerender(home({ read: { answered: true, succeeded: true } }));
+    expect(screen.queryByRole('button', showAgain)).toBeNull();
+    rerender(outage());
+    expect(screen.getByText('Remote work unavailable')).toBeTruthy();
+  });
+
+  it('unavailable environments stay hidden while no answer is held', () => {
+    const builder = { environmentId: 'env-a', environmentName: 'Builder' };
+    const { rerender } = render(home({ unavailable: [builder] }));
+    fireEvent.click(screen.getByRole('button', hide));
+    rerender(home({ read: { answered: false, succeeded: false } }));
+    rerender(home({ unavailable: [builder] }));
+    expect(screen.queryByText(/is unavailable right now/)).toBeNull();
   });
 
   it('a refusal keeps its way to access and cannot be hidden', () => {
