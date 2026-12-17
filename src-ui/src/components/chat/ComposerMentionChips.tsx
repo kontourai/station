@@ -55,9 +55,7 @@ export function ComposerMentionChips({
               label={`Open chat ${token.label}`}
             >
               <span aria-hidden="true">{CHAT_REFERENCE_GLYPH}</span>
-              <span className="composer-mentions__name">
-                {token.label}
-              </span>
+              <span className="composer-mentions__name">{token.label}</span>
             </AgentSessionLink>
             <button
               type="button"
