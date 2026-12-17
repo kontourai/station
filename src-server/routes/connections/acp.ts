@@ -1648,8 +1648,11 @@ export function createACPRoutes(
                 // A registration the registry refuses late (a peer bound
                 // the id to another runtime after this request read it)
                 // must not leave the record and settings this request wrote
-                // behind a failed response (#5833). Each goes back only
-                // while it is still this request's write.
+                // behind a failed response (#5833). The record goes back only
+                // while it is still this request's write. The settings
+                // take-back restores the keys this request wrote, as the
+                // failed-record-write path does, so a peer's commit to any
+                // other key stands.
                 ctx.logger?.warn?.(
                   'ACP connection registration was refused; taking the save back',
                   { id, error: errorMessage(error) },
