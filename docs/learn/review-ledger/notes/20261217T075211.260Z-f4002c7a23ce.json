@@ -282,11 +282,6 @@
 
     {"path":"examples/self-configuring-agent/README.md","note":"#156: in browser test mode the status build provenance is now the running build's (the same one /identity reports) and the payload carries readinessFixture: 'e2e'; ordinary mode is unchanged. The API reference status paragraph is updated in this change; the other citing pages make no claim about the browser-test status branch or its build fields.","inputs":["src-server/routes/system/system-status-routes.ts"]},
 
-    {"path":"docs/guides/self-configuring-agent.md","note":"#5900: the person-reference rule now recognises the composer's current /?surface=chat&session=<id> link as well as the older /activity?session=<id> one. Checked the citing pages' read_conversation claims: they describe a person-referenced conversation without naming a link form, so they stay accurate. No prose change.","inputs":["src-server/routes/chat/conversation-reference-read.ts"]},
-
-    {"path":"docs/reference/contracts.md","note":"#5900: the person-reference rule now recognises the composer's current /?surface=chat&session=<id> link as well as the older /activity?session=<id> one. Checked the citing pages' read_conversation claims: they describe a person-referenced conversation without naming a link form, so they stay accurate. No prose change.","inputs":["src-server/routes/chat/conversation-reference-read.ts"]},
-
-    {"path":"docs/guides/self-configuring-agent.md","note":"#5900: only the read_conversation tool description changed, to name both reference link forms. The self-configuring agent guide's read_conversation claims name no link form and stay accurate. No prose change.","inputs":["src-server/tools/station-control-agent-tools.ts"]},
 
     {"path":"docs/design/operator-device-access.md","note":"#4104: adds tests for served operator-session requests beside an invalid bearer, limiter clearing, an alias bearer without an operator cookie, and a tripped limiter carrying over to a no-cookie request. The citing operator passkeys guide, operator device access design and the step-up-cancelled capture describe flows these tests do not change. No prose change.","inputs":["src-server/runtime/consent/__tests__/operator-sessions.test.ts"]},
 

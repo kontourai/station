@@ -5,7 +5,6 @@
  */
 import type { ConversationMessage } from '@kontourai/station-shared/conversation-message';
 import { describe, expect, test } from 'vitest';
-import { canonicalSessionReferenceUrl } from '../../../../src-ui/src/components/chat/composer-mentions';
 import {
   parseConversationReferenceIds,
   readConversationPage,
@@ -70,14 +69,6 @@ describe('parseConversationReferenceIds', () => {
     expect(
       parseConversationReferenceIds(
         'See [A chat](/activity?session=conv%3A1) and [B](/activity?session=conv-2).',
-      ),
-    ).toEqual(['conv:1', 'conv-2']);
-  });
-
-  test('#5900: reads the link the composer writes today, and the older form still in transcripts', () => {
-    expect(
-      parseConversationReferenceIds(
-        `See [A chat](${canonicalSessionReferenceUrl('conv:1')}) and [Old](/activity?session=conv-2).`,
       ),
     ).toEqual(['conv:1', 'conv-2']);
   });
