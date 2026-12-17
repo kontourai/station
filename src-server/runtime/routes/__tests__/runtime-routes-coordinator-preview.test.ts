@@ -93,6 +93,8 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
       previewEnabled?: boolean;
       /** Session facts the real support services read. */
       orchestration?: Record<string, unknown>;
+      /** The dispatch brief's late binding to the held chat (#5869). */
+      briefHold?: { current?: (target: string, viewer: string) => boolean };
     } = {},
   ) {
     const homeDir =
@@ -141,6 +143,9 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
       appConfig: {},
       eventBus: bus,
       featurePreviews: registry,
+      ...(options.briefHold
+        ? { automationChatHoldForBrief: options.briefHold }
+        : {}),
       coordinatorSessionPreview: registry.bind({
         id: 'coordinator-session',
         label: 'Coordinator chat',
@@ -177,6 +182,13 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
         conversationSessions: () => [],
         readSessionByThread: () => undefined,
         sessionControlRequestKeys: () => store.sessionControlRequestKeys(),
+        // The held automation chat (#5869) is read from the real store.
+        readAutomationRuleSessionStart: (sessionId: string) =>
+          store.readAutomationRuleSessionStart(sessionId),
+        verifiedSessionOwner: (sessionId: string) =>
+          store.verifiedSessionOwner(sessionId),
+        automationRuleSessionStartsSince: () =>
+          store.automationRuleSessionStartsSince(),
       }),
       orchestrationService: deepStub({
         resolveSessionActingPrincipal: () => ({
@@ -546,5 +558,56 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
     // Turning it back on restores the same notes.
     await second.registry.setEnabled('coordinator-picture', true);
     expect(await readPicture(second.base)).toEqual(shown('work-a', 'work-b'));
+  });
+
+  // #5869: a held automation chat's notification still wakes the
+  // coordinator, but the wake quotes none of its Agent's text.
+  test('a wake keeps an item for a held automation chat but quotes none of its title', async () => {
+    const { bus, store } = await setup({ previewEnabled: true });
+    store.recordAutomationRuleSessionStart({
+      sessionId: 'worker-held',
+      taskId: 'rule-task',
+      ruleId: 'rule-1',
+      intentId: 'intent-1',
+    });
+    const notify = (sessionId: string, title: string) =>
+      bus.emit(SERVER_EVENTS.NOTIFICATION_DELIVERED, {
+        id: `n-${sessionId}`,
+        category: 'turn-failed',
+        title,
+        metadata: {
+          sessionId,
+          dedupeTag: `turn-completion:${sessionId}:t1`,
+        },
+      });
+    notify('worker-held', 'Held agent title marker');
+    notify('worker-plain', 'Plain worker failed');
+    expect(
+      store
+        .coordinatorStore()
+        .waitingItems(LOCAL_OPERATOR_PRINCIPAL_ID)
+        .map((item) => [item.sessionId, item.title]),
+    ).toEqual([
+      ['worker-held', ''],
+      ['worker-plain', 'Plain worker failed'],
+    ]);
+  });
+
+  // #5869: the routes fill the dispatch brief's binding with the hold.
+  test('the routes bind the dispatch brief to the held chat', async () => {
+    const briefHold: {
+      current?: (target: string, viewer: string) => boolean;
+    } = {};
+    const { store } = await setup({ briefHold });
+    store.recordAutomationRuleSessionStart({
+      sessionId: 'worker-held',
+      taskId: 'rule-task',
+      ruleId: 'rule-1',
+      intentId: 'intent-1',
+    });
+    expect(briefHold.current).toBeTypeOf('function');
+    expect(briefHold.current!('worker-held', 'worker-plain')).toBe(true);
+    expect(briefHold.current!('worker-plain', 'worker-held')).toBe(false);
+    expect(briefHold.current!('worker-held', 'worker-held')).toBe(false);
   });
 });

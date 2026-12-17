@@ -157,6 +157,8 @@ interface ChatDockMobileHeaderProps {
   stationName?: string;
   /** #5463: the app this chat was sent from (`apps-06` change 4). */
   sentFromApp?: string;
+  /** #5869: an automation chat, named in the eyebrow with its reason. */
+  automationHeldReason?: string;
   sessionProjectMismatchLabel?: string | null;
   agentIdentity: { name: string; slug: string; icon?: string } | null;
   projectScope?: { name: string; onClear: () => void };
@@ -188,6 +190,7 @@ export function ChatDockMobileHeader({
   routeLabel,
   stationName,
   sentFromApp,
+  automationHeldReason,
   sessionProjectMismatchLabel,
   agentIdentity,
   projectScope,
@@ -357,6 +360,12 @@ export function ChatDockMobileHeader({
                 {sessionProjectMismatchLabel &&
                   ` · ${sessionProjectMismatchLabel}`}
                 {sentFromApp && ` · Sent from ${sentFromApp}`}
+                {automationHeldReason && (
+                  <span title={automationHeldReason}>
+                    {' · Automation chat'}
+                    <span className="sr-only">{automationHeldReason}</span>
+                  </span>
+                )}
               </span>
             )}
         </span>

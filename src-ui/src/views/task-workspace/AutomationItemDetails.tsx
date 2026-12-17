@@ -1,0 +1,73 @@
+import {
+  type AutomationTaskMandate,
+  GITHUB_NEW_ITEM_EVENTS,
+  isGitHubNewItemEventType,
+} from '@kontourai/station-contracts/automation';
+
+/**
+ * #5869: what a Task started by a new issue or pull request rule shows in
+ * place of a workflow run's fields: the item's number, its link and its
+ * author association, and for a pull request whether it is a draft and
+ * whether it comes from a fork. Only allow-listed event fields are read;
+ * the item's title and body never reach this view.
+ */
+
+const ASSOCIATION_WORDS: Readonly<Record<string, string>> = {
+  OWNER: 'Owner',
+  MEMBER: 'Member',
+  COLLABORATOR: 'Collaborator',
+  CONTRIBUTOR: 'Contributor (outside)',
+  FIRST_TIME_CONTRIBUTOR: 'First-time contributor (outside)',
+  FIRST_TIMER: 'First-time GitHub user (outside)',
+  NONE: 'No association (outside)',
+  MANNEQUIN: 'Placeholder account (outside)',
+};
+
+type AutomationItemRow = Readonly<{
+  label: string;
+  value?: string;
+  /** A link row: `href` is its GitHub address, when it is one. */
+  link?: true;
+  href?: string;
+}>;
+
+const yesNo = (value: string | undefined) =>
+  value === 'true' ? 'Yes' : value === 'false' ? 'No' : undefined;
+
+/** The new item's rows; none for a workflow-run Task. */
+export function automationItemRows(
+  mandate: AutomationTaskMandate,
+): AutomationItemRow[] | undefined {
+  const { type, fields } = mandate.event;
+  if (!isGitHubNewItemEventType(type)) return undefined;
+  const { resource, associationField } = GITHUB_NEW_ITEM_EVENTS[type];
+  const pull = resource === 'pull_request';
+  const noun = pull ? 'Pull request' : 'Issue';
+  const number = fields[`${resource}.number`];
+  const url = fields[`${resource}.html_url`];
+  const association = fields[associationField];
+  return [
+    { label: 'Repository', value: fields.repository },
+    { label: noun, value: number ? `#${number}` : undefined },
+    {
+      label: `${noun} link`,
+      link: true,
+      ...(url?.startsWith('https://github.com/') ? { href: url } : {}),
+    },
+    {
+      label: 'Author',
+      value: association
+        ? (ASSOCIATION_WORDS[association] ?? association)
+        : undefined,
+    },
+    ...(pull
+      ? [
+          { label: 'Draft', value: yesNo(fields['pull_request.draft']) },
+          {
+            label: 'From a fork',
+            value: yesNo(fields['pull_request.cross_repository']),
+          },
+        ]
+      : []),
+  ];
+}

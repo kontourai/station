@@ -38,7 +38,10 @@ supplies the narrow host adapter to
 The iframe asks that adapter for pages; its CSP blocks ordinary network loads. The shared [MCP sandbox network limitation](../decisions/html-replies.md#review-amendment-network-and-link-boundaries) applies: nested srcdoc can still send WebRTC ICE UDP.
 Ordinary read-only App calls do not gain this special Task capability. The
 [route](../../src-server/routes/orchestration/tasks.ts) rechecks current
-principal and returned Session identities after owner reads.
+principal and returned Session identities after owner reads. When a page's
+answers or kept tool results came from a chat an automation rule started, it
+refuses another chat's Agent with `automation_chat_held` and takes the read
+back ([automations](../design/automations.md#new-issues-and-pull-requests)).
 [Owner boundary tests](../../src-server/services/projects/__tests__/task-basis-app-read-module.boundaries.test.ts)
 and [route tests](../../src-server/routes/orchestration/__tests__/task-basis-app.routes.test.ts)
 cover stale tokens, changed authority and unavailable reads.

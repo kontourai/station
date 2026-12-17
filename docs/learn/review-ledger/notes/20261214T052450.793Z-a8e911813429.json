@@ -1,0 +1,15 @@
+{
+  "revision": "a1e6ecbe5ad0fcb0ce6d26d301751c640fbc1dfc",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Checked #5869: the inspection dialog still reads one exact request and renders the held-chat note using that request's connection. The marker implementation now has its own lazy module.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked #5869: the inspection dialog still reads one exact request and renders the held-chat note using that request's connection. The marker implementation now has its own lazy module.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked #5869: the inspection dialog still reads one exact request and renders the held-chat note using that request's connection. The marker implementation now has its own lazy module.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked #5869: the inspection dialog still reads one exact request and renders the held-chat note using that request's connection. The marker implementation now has its own lazy module.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked #5869: the inspection dialog still reads one exact request and renders the held-chat note using that request's connection. The marker implementation now has its own lazy module.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]}
+  ]
+}

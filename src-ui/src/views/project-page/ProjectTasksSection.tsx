@@ -27,6 +27,7 @@ import {
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { useAutomationNewItemsEnabled } from '../../components/automationNewItems';
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
 import { RefreshGlyph } from '../../components/icons/Glyph';
@@ -215,6 +216,7 @@ export function ProjectTasksSection({
   const showSurface = useShowSurface();
   const openPullRequest = useOpenPullRequestInRegion();
   const agentSummaries = useAgents();
+  const automationNewItems = useAutomationNewItemsEnabled();
   const starterId =
     typeof window !== 'undefined'
       ? new URLSearchParams(window.location.search).get('starter')
@@ -1214,6 +1216,7 @@ export function ProjectTasksSection({
             ) : selectedTask ? (
               <LocalTaskDetail
                 task={selectedTask}
+                automationNewItems={automationNewItems}
                 dispatchError={
                   selectedDispatchError ? (
                     <>
