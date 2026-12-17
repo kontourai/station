@@ -4,6 +4,7 @@ import {
   memo,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -26,11 +27,7 @@ import { type ListRefresh, ListRefreshStatus } from '../refresh/ListRefresh';
 import type { UpdatingSource } from '../refresh/updatingSource';
 import { ErrorState, HeldReadNote, SkeletonList } from '../state';
 import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
-import {
-  type CollapsibleInboxSectionId,
-  InboxGroupList,
-  type InboxGroupListProps,
-} from './InboxGroupList';
+import { InboxGroupList, type InboxGroupListProps } from './InboxGroupList';
 import { InboxPullRequestFilter, InboxScopeFilter } from './InboxScopeFilter';
 import {
   type InboxPanelControllerOptions,
@@ -196,12 +193,22 @@ function ChatDockInboxPanelImpl({
   });
   const { now, scope, groups, query, setQuery } = controller;
 
-  const toggleSection = (id: CollapsibleInboxSectionId) => {
-    setDeviceSetting('inboxSections', {
-      ...sections,
-      [id]: sections[id] === false,
-    });
-  };
+  // Stable while the sections do not change, so a search key leaves the
+  // memoized list alone.
+  const collapsible = useMemo<InboxGroupListProps['collapsible']>(
+    () => ({
+      sections,
+      onToggle: (id) =>
+        setDeviceSetting('inboxSections', {
+          ...sections,
+          [id]: sections[id] === false,
+        }),
+      order: sections.order,
+      onReorder: (order) =>
+        setDeviceSetting('inboxSections', { ...sections, order }),
+    }),
+    [sections, setDeviceSetting],
+  );
 
   const hasAnyItems = controller.hasVisibleItems;
   // Offline, an empty list is not "Nothing here yet": it is the last one this
@@ -315,13 +322,7 @@ function ChatDockInboxPanelImpl({
             workFacts={controller.rowFacts}
             chrome={coarsePointer ? 'touch' : 'hover'}
             actionsInDetails={coarsePointer}
-            collapsible={{
-              sections,
-              onToggle: toggleSection,
-              order: sections.order,
-              onReorder: (order) =>
-                setDeviceSetting('inboxSections', { ...sections, order }),
-            }}
+            collapsible={collapsible}
             {...controller.rowActions}
           />
         )}
