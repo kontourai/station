@@ -15,6 +15,11 @@ Settings row from the [command palette](../guides/keyboard-shortcuts.md#command-
 | Browser & devices | **Advanced** | On this Station, per Project for the Browser rows |
 | Device hosts | **Advanced** | On this Station |
 
+When Station can't load its settings, for example when you open the app
+offline, the settings saved on this device stay usable: Appearance, Chat,
+Keyboard shortcuts and Developer tools keep working. Settings saved on the
+Station show **Unable to load settings** with **Retry**.
+
 Search for **quiet hours** to set a delivery window, or **text size** to
 adjust it in place. In Chat and Appearance, search shows only matching
 controls. If the only match needs a different device, Settings tells you
