@@ -1,0 +1,33 @@
+{
+  "path": "docs/decisions/agent-proposed-automations.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Proposal authority, confirmation, activation and later removal of GitHub sources and rules.",
+
+  "limits": "Turn attribution remains inferred. New item cards can describe a workflow run. No live GitHub or provider session was exercised.",
+
+  "sources": [
+    "src-server/routes/orchestration/automation-proposals.ts",
+
+    "src-server/routes/operations/automations.ts",
+
+    "src-server/services/automation/automation-proposals.ts",
+
+    "src-server/services/automation/automation-store.ts",
+
+    "src-server/services/automation/github-poll.ts",
+
+    "src-ui/src/components/chat-dock/AgentScheduleNotes.tsx",
+
+    "src-server/security/__tests__/automation-proposal-authority.routes.test.ts",
+
+    "src-server/routes/operations/__tests__/automations.routes.test.ts",
+
+    "src-server/services/automation/__tests__/github-poll.test.ts"
+  ],
+
+  "checks": []
+}

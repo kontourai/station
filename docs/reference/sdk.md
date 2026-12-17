@@ -6200,6 +6200,21 @@ engines only on `true`.
 While observed in a foreground client, the hook reads a fresh descriptor every
 10 seconds; Station also invalidates it after reconnect and a recorded host
 boot change. A failed read returns `null` rather than assuming support.
+Use `scheduleRehearsal(apiBase, probe, opts?)` to submit a separate one-time
+test. Supply a fresh lowercase UUID as `attempt`, an agent, display name,
+time in milliseconds, `dedicated` for a separate chat and a safe probe prompt.
+This runs the actual agent with its ordinary permissions and may cost a model
+turn and generate a notification. Only offer it for agents whose tools enforce
+safe test behavior. Keep production identifiers out of the prompt. Reuse
+the same attempt and parameters when recovering a lost response on a host
+with create replay. Keep the returned name and job ID.
+`observeRehearsal(apiBase, handle, verify, opts?)` reads that job's automatic
+run. The async `verify` callback must check independent tool evidence tied to
+this attempt. A missing or ambiguous receipt returns `unverified`. An observed
+running attempt returns `pending`, a failed or missed run returns `failed`,
+and only a completed run with positive evidence returns `verified`. This
+does not establish that a device displayed a notification.
+
 Scheduler list, statistics and status results are scoped to the caller.
 Job logs and scheduled run output use each run's recorded target; a retargeted
 job does not transfer its earlier conversation's history to the new target.

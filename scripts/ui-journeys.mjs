@@ -18,6 +18,9 @@ import { invokedDirectly } from './lib/module-entry.mjs';
 const browsers = ['chromium', 'webkit'];
 const cases = {
   product: {
+    'tests/workspace-search-exact-message.spec.ts': [
+      'workspace search and Global find restore the selected historical message',
+    ],
     'tests/settings.spec.ts': [
       'phone text size choices stay separate and persist after reload',
       'desktop sign-in opens Settings destinations and changes text size by keyboard',

@@ -61,11 +61,13 @@ The route's kind is derived from its address, never stored separately:
 | anything else | internet | Internet |
 
 Browser connections rank the selected route first, then priority, then kind.
-For a native profile with host-owned credentials, a host-admitted HTTPS
-alternate has priority -2, ahead of the selected local route's -1; an advertised
-address alone receives no credential authority. A route that answered last
-stays selected, so a phone that moved off the home network does not retry the
-LAN address first on every probe after the first failover.
+The native client normally probes host-approved HTTPS routes (priority -2)
+before the selected route (-1). The desktop probes its own Station's
+canonical loopback address first (-3), including after failover. Installed
+apps need that address for [desktop bundle delivery](../guides/plugins.md#bundle-origins-and-csp).
+If loopback fails, the client can still try approved HTTPS routes. A paired
+profile that happens to use loopback keeps the normal native order. An
+advertisement alone never authorizes credentials.
 
 ## Discovery
 

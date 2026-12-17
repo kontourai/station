@@ -22,42 +22,69 @@ vi.mock('../components/chat/ConversationHistory', () => ({
   },
 }));
 
+vi.mock('../components/skill-experiences/SkillExperienceWorkspace', () => ({
+  SkillExperienceWorkspace: ({ children }: { children: React.ReactNode }) =>
+    children,
+}));
+
+const bodyLoaded = vi.hoisted(() => vi.fn());
+// #5869: the held chat test reads the props the body was handed.
 const body = vi.hoisted(() => ({
   props: null as null | { onNewChat?: unknown },
 }));
-vi.mock('../components/chat-dock/ChatDockBody', () => ({
-  ChatDockBody: (props: { onNewChat?: unknown }) => {
-    body.props = props;
-    return <div>Chat body</div>;
-  },
-}));
+vi.mock('../components/chat-dock/ChatDockBody', () => {
+  bodyLoaded();
+  return {
+    ChatDockBody: (props: {
+      activeSession: ChatSession;
+      onNewChat?: unknown;
+    }) => {
+      body.props = props;
+      return <div>Chat body for {props.activeSession.title}</div>;
+    },
+  };
+});
+
+const session: ChatSession = {
+  id: 'saved-chat',
+  agentSlug: agentId('codex'),
+  agentName: 'Codex',
+  title: 'Saved chat',
+  projectSlug: 'source-project',
+  source: 'manual',
+  messages: [],
+  input: '',
+  attachments: [],
+  queuedMessages: [],
+  status: 'idle',
+  inputHistory: [],
+  createdAt: 1,
+  updatedAt: 1,
+};
 
 describe('ChatDockContentArea', () => {
+  test('loads the transcript and reply controls only when a chat opens', async () => {
+    const idle = renderContentArea(vi.fn(), vi.fn(), false);
+    expect(bodyLoaded).not.toHaveBeenCalled();
+    idle.unmount();
+    renderContentArea(vi.fn(), vi.fn(), false, session);
+    expect(screen.getByRole('status', { name: 'Opening chat' })).toBeTruthy();
+    expect(await screen.findByText('Chat body for Saved chat')).toBeTruthy();
+    expect(bodyLoaded).toHaveBeenCalledOnce();
+  });
+
   test('an invalid saved remote destination cannot expose the local composer', async () => {
     const onNewChat = vi.fn();
     renderContentArea(vi.fn(), onNewChat, false, {
-      id: 'invalid-remote',
-      agentSlug: agentId('codex'),
-      agentName: 'Codex',
-      title: 'Remote',
-      projectSlug: 'source-project',
+      ...session,
       peerChatInvalid: true,
-      source: 'manual',
-      messages: [],
-      input: '',
-      attachments: [],
-      queuedMessages: [],
-      status: 'idle',
-      inputHistory: [],
-      createdAt: 1,
-      updatedAt: 1,
     });
     expect(
       await screen.findByText(
         'This remote chat’s saved destination could not be read',
       ),
     ).toBeTruthy();
-    expect(screen.queryByText('Chat body')).toBeNull();
+    expect(screen.queryByText(/Chat body for/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
     expect(onNewChat).toHaveBeenCalledOnce();
   });
@@ -90,7 +117,7 @@ describe('ChatDockContentArea', () => {
         </QueryClientProvider>,
       );
       // The chat body loads on demand.
-      expect(await screen.findByText('Chat body')).toBeTruthy();
+      expect(await screen.findByText(/^Chat body for /)).toBeTruthy();
       expect(typeof body.props?.onNewChat).toBe(type);
     },
   );
