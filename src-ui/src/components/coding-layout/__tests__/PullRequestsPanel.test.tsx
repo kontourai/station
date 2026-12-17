@@ -10,6 +10,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   CurrentBranchPullRequestLine,
@@ -84,10 +85,12 @@ vi.mock('../PullRequestReviewPanel', () => ({
     target,
     onBack,
     focusTitleOnOpen,
+    stackContext,
   }: {
     target: { host: string; ref: string; repositoryRootHint?: string };
     onBack?: () => void;
     focusTitleOnOpen?: boolean;
+    stackContext?: ReactNode;
   }) => (
     <section
       aria-label="Pull request review"
@@ -100,6 +103,7 @@ vi.mock('../PullRequestReviewPanel', () => ({
           Back to pull requests
         </button>
       )}
+      {stackContext}
     </section>
   ),
 }));
@@ -618,6 +622,34 @@ describe('PullRequestsPanel', () => {
     expect(rows().map((row) => row.textContent)).toEqual([
       expect.stringContaining('Ship repository PR actions'),
     ]);
+  });
+
+  test('a GitLab stack names the merge request it is based on as !n', async () => {
+    const gitlab = { provider: 'gitlab', host: 'gitlab.com' };
+    listQuery.data = result([
+      pullRequest({
+        ...gitlab,
+        ref: '16',
+        title: 'Base layer',
+        sourceBranch: 'feat/base',
+      }),
+      pullRequest({
+        ...gitlab,
+        ref: '17',
+        title: 'Child layer',
+        sourceBranch: 'feat/child',
+        targetBranch: 'feat/base',
+      }),
+    ]);
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Child layer' }));
+    const review = await screen.findByRole('region', {
+      name: 'Pull request review',
+    });
+    expect(
+      within(review).getByRole('button', { name: 'Based on !16' }),
+    ).toBeTruthy();
+    expect(review.textContent).not.toContain('Based on #16');
   });
 
   test('linking is one field behind a plus: a number reads against the checkout’s repository', async () => {

@@ -345,7 +345,9 @@ export function PullRequestsPanel({
       <>
         {layer.reason ?? `Stack · ${position + 1} of ${layer.layers.length}`}
         {parent && (
-          <Button onClick={() => open(parent)}>Based on #{parent.ref}</Button>
+          <Button onClick={() => open(parent)}>
+            Based on {pullRequestWording(parent).reference}
+          </Button>
         )}
       </>
     ) : undefined;
