@@ -475,7 +475,8 @@ run options, Autopilot and approvals. The Effort pill shows the current setting
 and expands inline to edit effort and speed or check the context window.
 Controls wrap when labels need more room. New chats use [ComposerRunControl](../../src-ui/src/components/ComposerRunControl.tsx).
 On phones, replies put attachments and draft actions in `+`, with the Agent
-mark and Stop or Send beside the text. During a turn, typing moves Stop beside
+mark and Mic beside the text; Send takes Mic's place once there is a draft, and
+Stop shows during a turn. The bar sits a small inset in from the screen edges. During a turn, typing moves Stop beside
 Queue or Steer above the draft. Project chat headers offer Coding when available.
 Attach, mic and Start share the new-chat action row. Targets remain at least 44px; picker menus are edge
 sheets on phones with their own
