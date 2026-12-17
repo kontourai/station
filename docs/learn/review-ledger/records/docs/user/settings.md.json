@@ -298,7 +298,19 @@
 
     "src-ui/src/components/chat-dock/__tests__/put-in-orbit-action.test.ts",
 
-    "src-ui/src/views/standing-agents/__tests__/orbitChatDraft.test.ts"
+    "src-ui/src/views/standing-agents/__tests__/orbitChatDraft.test.ts",
+
+    "config/feature-previews/open-factory-inspection.json",
+
+    "src-ui/src/views/project-settings/ProjectOpenFactoryInventory.tsx",
+
+    "src-ui/src/views/project-settings/ProjectOpenFactorySection.css",
+
+    "src-ui/src/views/project-settings/ProjectOpenFactorySection.tsx",
+
+    "src-ui/src/views/project-settings/__tests__/ProjectOpenFactorySection.test.tsx",
+
+    "src-ui/src/views/project-settings/projectOpenFactoryClient.ts"
   ],
 
   "checks": [
