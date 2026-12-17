@@ -726,9 +726,6 @@ describe('Strands usage each invocation path hands the after-invocation hook (#5
     await stream(turn.agent, 'first');
     await turn.agent.generateText('second');
 
-    expect(turn.usages()[1]).not.toEqual({
-      promptTokens: 100,
-      completionTokens: 50,
-    });
+    expect(turn.usages()[1]).toBeNull();
   });
 });
