@@ -13,8 +13,13 @@ import { createSessionEngineModeRoutes } from '../session-engine-mode.js';
 function fixture({
   owner = true,
   person = true,
-  current = () => true,
+  current = (): boolean => true,
   fullAccess = false,
+}: {
+  owner?: boolean;
+  person?: boolean;
+  current?: () => boolean;
+  fullAccess?: boolean;
 } = {}) {
   const apply = vi.fn(
     async (
@@ -23,7 +28,7 @@ function fixture({
       access: { mayGrantFullAccess(): boolean },
     ) =>
       modeId === 'full-access' && !access.mayGrantFullAccess()
-        ? { state: 'refused' as const, reason: 'permission-required' }
+        ? { state: 'refused' as const, reason: 'permission-required' as const }
         : { state: 'applied' as const, modeId },
   );
   const app = new Hono();

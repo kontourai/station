@@ -132,7 +132,7 @@ test.each([360, 390, 412])(
       for (const target of [agent, row, effortPill, autopilot, approval])
         expect(
           (await target.boundingBox())!.height,
-          await target.textContent(),
+          (await target.textContent()) ?? undefined,
         ).toBeGreaterThanOrEqual(44);
       const [favoritesBox, currentBox, modelsBox, summaryBox] =
         await Promise.all([
