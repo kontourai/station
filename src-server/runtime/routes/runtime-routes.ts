@@ -819,6 +819,7 @@ import {
   isBoundRuntimeOwner,
   isLoopbackAuthority,
   isRuntimeRequestPrincipalCurrent,
+  logRuntimeSecurityAudit,
   parseStrictBearer,
   principalHasOwnerAuthority,
   RUNTIME_CREDENTIAL_AUTHORITY_VAR,
@@ -2402,11 +2403,7 @@ export function configureRuntimeRoutes(
     classifyPairedDeviceActivity: classifyRuntimePairedDeviceActivity,
     originPolicy,
     audit: (record: RuntimeSecurityAuditRecord) =>
-      record.reason === 'route_scope_unmapped'
-        ? context.logger.error('Route missing pairing-scope table entry', {
-            ...record,
-          })
-        : context.logger.warn('Remote authentication denied', { ...record }),
+      logRuntimeSecurityAudit(context.logger, record),
   };
   // This must run before every public, bespoke, and credential-protected
   // mount below. Personal mode has no configured registry and is unchanged.
