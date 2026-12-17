@@ -158,6 +158,7 @@ describe('live documentation discovery', () => {
     'docs/design',
     'docs/contexts',
     'docs/adr',
+    'docs/decisions',
   ];
   const expectedFiles = [
     'docs/architecture.md',
@@ -185,6 +186,7 @@ describe('live documentation discovery', () => {
     'docs/design/root.md',
     'docs/contexts/deeper/guide.md',
     'docs/adr/root.md',
+    'docs/decisions/index.md',
     ...expectedFiles,
   ];
   const nulOutput = (entries = validEntries) =>
@@ -218,8 +220,82 @@ describe('live documentation discovery', () => {
         { cwd: '/repo', encoding: 'buffer', windowsHide: true },
       ],
     ]);
-    expect(describeLiveDocScope()).toContain('8 recursive tracked directory');
+    expect(describeLiveDocScope()).toContain('9 recursive tracked directory');
     expect(describeLiveDocScope()).toContain('9 named file scope');
+  });
+
+  it('checks tracked decision evidence separately from paths in the prose', () => {
+    const decision = 'docs/decisions/ownership.md';
+    const files = liveDocs({
+      root: '/repo',
+      runGit: () => nulOutput([...validEntries, decision]),
+      stat: regularDirectory,
+    });
+    const read = (file: string) =>
+      file === decision
+        ? [
+            '---',
+            'evidence:',
+            '  - { kind: doc, ref: src-server/owner.ts }',
+            '  - { kind: adr, ref: docs/adr/0015.md }',
+            '  - { kind: doc, ref: pnpm-workspace.yaml }',
+            '  - { kind: issue, ref: https://example.org/issues/42 }',
+            '---',
+            'See `src-ui/view.tsx`.',
+          ].join('\r\n')
+        : '# Index';
+    // An untracked file on disk cannot satisfy a citation on a clean checkout.
+    const tracked = new Set(['pnpm-workspace.yaml', 'docs/adr/0015.md']);
+    const broken = findBrokenReferences(
+      files,
+      (path: string) =>
+        ['src-server/owner.ts', 'pnpm-workspace.yaml'].includes(path),
+      read,
+      tracked,
+    );
+    expect(broken).toEqual(
+      new Map([
+        ['src-server/owner.ts', new Set([decision])],
+        ['docs/adr/0015.md', new Set([decision])],
+        ['src-ui/view.tsx', new Set([decision])],
+      ]),
+    );
+    tracked.add('src-server/owner.ts');
+    expect(findBrokenReferences(files, () => true, read, tracked).size).toBe(0);
+  });
+
+  it('does not excuse a missing citation mentioned as history in prose', () => {
+    const decision = 'docs/decisions/removed.md';
+    const removed = 'src-server/providers/types.ts';
+    expect(ALLOWED_MISSING.has(removed)).toBe(true);
+    const evidence = `---\nevidence: [{kind: doc, ref: ${removed}}]\n---`;
+    expect(
+      findBrokenReferences(
+        [decision],
+        () => false,
+        () => evidence,
+        new Set(),
+      ),
+    ).toEqual(new Map([[removed, new Set([decision])]]));
+  });
+
+  it('rejects unreadable decision metadata and noncanonical evidence paths', () => {
+    for (const text of [
+      '---\nevidence: [\n---',
+      '---\nevidence: [{kind: doc, ref: ../outside.md}]\n---',
+      '---\nevidence: [{kind: adr, ref: /absolute.md}]\n---',
+    ]) {
+      expect(() =>
+        findBrokenReferences(
+          ['docs/decisions/test.md'],
+          () => true,
+          () => text,
+          new Set(),
+        ),
+      ).toThrow(
+        /Invalid (decision metadata|local citation) in docs\/decisions\/test\.md/,
+      );
+    }
   });
 
   it('catches a removed source named only by a nested README or user guide', () => {

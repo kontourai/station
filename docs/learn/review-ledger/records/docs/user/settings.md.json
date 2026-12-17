@@ -266,6 +266,8 @@
 
     "src-ui/src/components/chat-dock/useConversationWorkState.ts",
 
+    "config/feature-previews/github-task-updates.json",
+
     "src-ui/src/views/settings/InstallationAnalytics.tsx",
 
     "config/feature-previews/installation-analytics.json",

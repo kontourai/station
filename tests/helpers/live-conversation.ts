@@ -291,11 +291,17 @@ export async function checkLiveConversation(
     const question = bar.getByRole('textbox');
     await expect(question).toHaveValue('the release notes');
     expect(requests).toHaveLength(0);
-    await question.fill('What changed when I clicked Save trip?');
+    const edited = 'What changed when I clicked Save trip?';
+    await question.click();
+    await expect(question).toBeFocused();
+    await question.selectText();
+    await page.keyboard.type(edited);
+    await expect(question).toHaveValue(edited);
     await bar.getByRole('button', { name: 'Ask', exact: true }).click();
     const marker = page.getByRole('img', { name: 'Suggested location' });
     await expect(marker).toBeVisible();
     expect(requests).toHaveLength(1);
+    expect(requests[0]!.prompt.endsWith(edited)).toBe(true);
     expect(requests[0]!.visual.frames).toHaveLength(2);
     expect(new Set(requests[0]!.visual.frames).size).toBe(2);
     await expect
@@ -312,17 +318,30 @@ export async function checkLiveConversation(
     await screenshot('answer');
     await bar.getByRole('button', { name: 'Conversation options' }).click();
     await page.getByRole('menuitem', { name: 'Recent questions' }).click();
-    await expect(
-      bar.getByText('What changed when I clicked Save trip?'),
-    ).toBeVisible();
+    await expect(bar.getByText(edited)).toBeVisible();
     await bar.getByRole('button', { name: 'Conversation options' }).click();
     await page.getByRole('menuitem', { name: 'Hide history' }).click();
+    const bottomDock =
+      device && width === 1440 && test.info().project.use.hasTouch;
     const layout = async () => {
       await expect(question).toBeInViewport({ ratio: 1 });
       const picture = await canvas.boundingBox();
       if (!picture) throw Error('Missing live picture');
       expect(picture.height).toBeGreaterThanOrEqual(180);
       expect(picture.width).toBeGreaterThanOrEqual(90);
+      if (bottomDock) {
+        const stage = await page.locator('.live-surface__stage').boundingBox();
+        if (!stage) throw Error('Missing Device stage');
+        expect(stage.width - picture.width).toBeLessThanOrEqual(120);
+        expect(Math.abs(picture.height - stage.height)).toBeLessThan(1);
+        const fullscreen = await page
+          .locator('.live-surface__fullscreen')
+          .boundingBox();
+        if (!fullscreen) throw Error('Missing Full screen control');
+        expect(fullscreen.x - picture.x - picture.width).toBeGreaterThanOrEqual(
+          3,
+        );
+      }
       const rows = await bar
         .locator('.view-talk__bar, .view-talk__input')
         .evaluateAll((items) =>
@@ -442,9 +461,7 @@ export async function checkLiveConversation(
     await question.fill('What did I ask you before?');
     await bar.getByRole('button', { name: 'Ask', exact: true }).click();
     await expect.poll(() => requests.length).toBe(2);
-    expect(requests[1]!.prompt).toContain(
-      'What changed when I clicked Save trip?',
-    );
+    expect(requests[1]!.prompt).toContain(edited);
     await bar.getByRole('button', { name: 'Pause', exact: true }).click();
     await expect(marker).toHaveCount(0);
     await expect(question).toHaveCount(0);
@@ -455,7 +472,20 @@ export async function checkLiveConversation(
     await expect(question).toHaveValue('What is visible?');
     await expect(question).toHaveCSS('outline-style', 'solid');
     await screenshot('focus');
-    await bar.getByRole('button', { name: 'Ask', exact: true }).click();
+    const ringRight = await question.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return (
+        el.getBoundingClientRect().right +
+        parseFloat(style.outlineOffset) +
+        parseFloat(style.outlineWidth)
+      );
+    });
+    const send = bar.getByRole('button', { name: 'Ask', exact: true });
+    expect(
+      (await send.evaluate((el) => el.getBoundingClientRect().left)) -
+        ringRight,
+    ).toBeGreaterThanOrEqual(4);
+    await send.click();
     await expect.poll(() => requests.length).toBe(3);
     expect(requests[2]!.prompt).toMatch(/What is visible\?$/);
     expect(requests[2]!.visual.frames).toHaveLength(1);

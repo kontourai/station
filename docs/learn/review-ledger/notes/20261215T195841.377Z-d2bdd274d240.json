@@ -1,0 +1,7 @@
+{
+  "revision": "7abb21b619e9c52a386221ab31add6be7b3df0cb",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Rechecked the tracker POST error boundary. Only intended Station messages can leave the route and the existing GET listing and claim contracts are unchanged.","inputs":["src-server/routes/orchestration/work-items.ts"]}
+  ]
+}

@@ -1,8 +1,10 @@
 /**
  * WebSpeechSTTProvider — STTProvider backed by the Web Speech API.
  */
-import type { STTOptions, STTProvider, STTState } from '@kontourai/station-sdk';
+import type { STTProvider, STTState } from '@kontourai/station-sdk';
 import { ListenerManager } from '@kontourai/station-sdk';
+
+import type { CallInputOptions } from './voiceActivity';
 
 const ERROR_RESET_MS = 1500;
 
@@ -11,6 +13,8 @@ interface Recognizer {
   interimResults: boolean;
   lang: string;
   onstart: () => void;
+  onspeechstart: () => void;
+  onspeechend: () => void;
   onresult: (event: SpeechRecognitionEvent) => void;
   onerror: () => void;
   onend: () => void;
@@ -66,7 +70,7 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
     return this._transcript;
   }
 
-  startListening(opts?: STTOptions): void {
+  startListening(opts?: CallInputOptions): void {
     const SpeechRec = recognitionConstructor();
     if (!SpeechRec || !this.isSupported) return;
 
@@ -96,13 +100,19 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
       });
   }
 
-  private startRecognizer(rec: Recognizer, opts?: STTOptions) {
+  private startRecognizer(rec: Recognizer, opts?: CallInputOptions) {
     this._rec = rec;
     rec.continuous = opts?.continuous ?? false;
     rec.interimResults = opts?.interimResults ?? false;
     if (opts?.lang) rec.lang = opts.lang;
     rec.onstart = () => {
       if (this._rec === rec) this._setState('listening');
+    };
+    rec.onspeechstart = () => {
+      if (this._rec === rec) opts?.onActivity?.(true);
+    };
+    rec.onspeechend = () => {
+      if (this._rec === rec) opts?.onActivity?.(false);
     };
     rec.onresult = ({ results }) => {
       if (this._rec !== rec) return;

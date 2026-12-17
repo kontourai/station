@@ -220,6 +220,12 @@ with Flow 6.0.0. The GitHub provider loads the package root on demand to
 check a kept pull request through `supportsChangeObservation` and
 `observeChange`. Existing startup paths retain their narrow imports.*
 
+*Version note (2026-12-15). Station pins `@kontourai/flow-agents@11.4.0`
+with Flow 6.0.0. The GitHub Task updates preview loads
+`observeGithubWorkItem` and `createGithubMutationRenderer` on demand.
+Station requires a single command for a status label change and checks
+the resulting label on the issue.*
+
 *Version note (2026-12-17). Station pins `@kontourai/flow-agents@11.5.0`
 with Flow 6.0.0. The [Project inspection preview](../user/settings.md#open-factory)
 loads `./open-factory-inspection` on demand. Station shows the repository's
