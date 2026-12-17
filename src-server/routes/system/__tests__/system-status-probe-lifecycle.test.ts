@@ -12,6 +12,7 @@ const probes = vi.hoisted(() => ({
   fetchActive: 0,
   fetchPeak: 0,
   fetchStarted: 0,
+  credentialChainsStarted: 0,
 }));
 
 vi.mock('../../../utils/cli-detection.js', () => ({
@@ -43,6 +44,7 @@ vi.mock('../../../services/agents/skill-service.js', () => ({
 vi.mock('@aws-sdk/credential-providers', () => ({
   fromIni: vi.fn(),
   fromNodeProviderChain: () => () => {
+    probes.credentialChainsStarted += 1;
     return new Promise(() => undefined);
   },
 }));
@@ -75,6 +77,7 @@ beforeEach(() => {
   probes.fetchActive = 0;
   probes.fetchPeak = 0;
   probes.fetchStarted = 0;
+  probes.credentialChainsStarted = 0;
   // A local model server that accepts the connection and never answers, so
   // only an abort ends the request, as the transport ends it.
   vi.stubGlobal(
@@ -122,9 +125,12 @@ describe('the probes beside the engine lookups', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
     const discovery = createStatusDiscoveryCache(deps());
     const pending = discovery.observeAfter(discovery.scansBegun());
-    // Let the scan start its probes: the budget timer and the credential
-    // lookup's own ceiling are both armed.
-    await vi.advanceTimersByTimeAsync(0);
+    // Let the scan reach its probes: the credential chain is in flight, and
+    // the budget timer and the lookup's own ceiling are both armed.
+    await vi.waitFor(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+      expect(probes.credentialChainsStarted).toBe(1);
+    });
     expect(vi.getTimerCount()).toBeGreaterThanOrEqual(2);
 
     // Fire only the scan's budget timer (armed first, so it fires first).
@@ -133,6 +139,7 @@ describe('the probes beside the engine lookups', () => {
       status: 'unobserved',
       reason: 'timed_out',
     });
+    await vi.advanceTimersByTimeAsync(0);
     // The credential lookup stopped waiting with the budget, so its ceiling
     // timer no longer runs beside the next scan.
     expect(vi.getTimerCount()).toBe(0);
