@@ -81,7 +81,7 @@ patchedDependencies:
   '@modelcontextprotocol/client@2.4.0': 2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835
   '@vitest/runner@4.1.12': 9b6cf6c4e3aaefd7dc627ae0896ea8ad7c958d3752915f84b9963e898ce0c00a
   '@voltagent/core@2.10.0': 8eda67a9681b85cf7adbeb5669184db3412ccc9f1954e068ac32ee5dd409170a
-  '@voltagent/core@2.11.0': 4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63
+  '@voltagent/core@2.11.0': 2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38
   '@voltagent/server-hono@2.0.14': 1ed9acb7ad00289d710ebe5f24822fef3f189794d80d8ec34469405808622ce5
   better-auth@1.7.15: fec6289daf64d0485b2ccc9ed4709da7dfbc7feabcabf9869eb143658d8db59e
   http-cache-semantics@4.3.0: 88d463d98aef02aa04f4263556dea7fe3fb8cf07121e1ea7a8e424e8bbeb7c15
@@ -166,7 +166,7 @@ importers:
         version: 0.4.0
       '@kontourai/console-server':
         specifier: ^1.1.0
-        version: 1.1.0(@kontourai/flow-agents@11.3.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7))(supports-color@7.2.0)
+        version: 1.1.0(@kontourai/flow-agents@11.4.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7))(supports-color@7.2.0)
       '@kontourai/console-ui':
         specifier: ^0.3.0
         version: 0.3.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -192,8 +192,8 @@ importers:
         specifier: 6.0.0
         version: 6.0.0(supports-color@7.2.0)
       '@kontourai/flow-agents':
-        specifier: 11.3.0
-        version: 11.3.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
+        specifier: 11.4.0
+        version: 11.4.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
       '@kontourai/monument':
         specifier: ^0.1.0
         version: link:packages/monument
@@ -343,13 +343,13 @@ importers:
         version: 3.2.0
       '@voltagent/core':
         specifier: ^2.11.0
-        version: 2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
+        version: 2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
       '@voltagent/logger':
         specifier: ^2.0.2
         version: 2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0)
       '@voltagent/server-hono':
         specifier: ^2.0.14
-        version: 2.0.14(patch_hash=1ed9acb7ad00289d710ebe5f24822fef3f189794d80d8ec34469405808622ce5)(@voltagent/core@2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)
+        version: 2.0.14(patch_hash=1ed9acb7ad00289d710ebe5f24822fef3f189794d80d8ec34469405808622ce5)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)
       agent-skills-ts-sdk:
         specifier: ^2.5.0
         version: 2.5.0
@@ -548,7 +548,7 @@ importers:
         version: 4.1.12(patch_hash=9b6cf6c4e3aaefd7dc627ae0896ea8ad7c958d3752915f84b9963e898ce0c00a)
       '@voltagent/cli':
         specifier: ^0.1.21
-        version: 0.1.21(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@types/node@26.6.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(@voltagent/scorers@2.1.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/core@2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
+        version: 0.1.21(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@types/node@26.6.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(@voltagent/scorers@2.1.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
       better-call:
         specifier: 1.4.4
         version: 1.4.4(zod@4.6.7)
@@ -628,8 +628,8 @@ importers:
   examples/builder-delivery-viewer:
     dependencies:
       '@kontourai/flow-agents':
-        specifier: 11.3.0
-        version: 11.3.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
+        specifier: 11.4.0
+        version: 11.4.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
       '@kontourai/station-sdk':
         specifier: '*'
         version: link:../../packages/sdk
@@ -871,8 +871,8 @@ importers:
         specifier: 6.0.0
         version: 6.0.0(supports-color@7.2.0)
       '@kontourai/flow-agents':
-        specifier: 11.3.0
-        version: 11.3.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
+        specifier: 11.4.0
+        version: 11.4.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
       '@kontourai/surface':
         specifier: ^6.3.0
         version: 6.3.0(supports-color@7.2.0)
@@ -891,8 +891,8 @@ importers:
         specifier: 6.0.0
         version: 6.0.0(supports-color@7.2.0)
       '@kontourai/flow-agents':
-        specifier: 11.3.0
-        version: 11.3.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
+        specifier: 11.4.0
+        version: 11.4.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
       '@kontourai/station-contracts':
         specifier: ^0.15.0
         version: link:../contracts
@@ -2379,8 +2379,8 @@ packages:
       '@anthropic-ai/sdk':
         optional: true
 
-  '@kontourai/flow-agents@11.3.0':
-    resolution: {integrity: sha512-zOjw7HSXjHHLcUEov93S2GpYkFTNqFwXJM1uBm93wW2ifjhqx+9v5Z7QfY2jbQJLV8TZ+h2i8QmBw9b6uPEAcA==}
+  '@kontourai/flow-agents@11.4.0':
+    resolution: {integrity: sha512-/BcC9/l2QLUPrVEyh88CetzGurShzHeGb1mMdsU4+KTYLak2dj7/DEYH4HMK2YcTrupW5fiO24KvRXAKuQl9Qw==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -9825,7 +9825,7 @@ snapshots:
 
   '@kontourai/console-core@0.4.0': {}
 
-  '@kontourai/console-server@1.1.0(@kontourai/flow-agents@11.3.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7))(supports-color@7.2.0)':
+  '@kontourai/console-server@1.1.0(@kontourai/flow-agents@11.4.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7))(supports-color@7.2.0)':
     dependencies:
       '@kontourai/console-core': 0.4.0
       '@kontourai/flow': 1.4.1(supports-color@7.2.0)
@@ -9833,7 +9833,7 @@ snapshots:
       '@kontourai/telemetry': 0.1.0
       jose: 6.2.19
     optionalDependencies:
-      '@kontourai/flow-agents': 11.3.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
+      '@kontourai/flow-agents': 11.4.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
     transitivePeerDependencies:
       - supports-color
 
@@ -9948,7 +9948,7 @@ snapshots:
       - supports-color
       - typescript
 
-  '@kontourai/flow-agents@11.3.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)':
+  '@kontourai/flow-agents@11.4.0(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.65.1))(openai@6.49.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7))(playwright@1.65.1)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)':
     dependencies:
       '@kontourai/conduit': 0.8.0
       '@kontourai/datum': 0.8.1(playwright@1.65.1)
@@ -12258,18 +12258,18 @@ snapshots:
       convert-source-map: 2.0.0
       tinyrainbow: 3.1.1
 
-  '@voltagent/a2a-server@2.0.3(@voltagent/core@2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(supports-color@7.2.0)':
+  '@voltagent/a2a-server@2.0.3(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(supports-color@7.2.0)':
     dependencies:
       '@a2a-js/sdk': 0.2.5(supports-color@7.2.0)
-      '@voltagent/core': 2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
+      '@voltagent/core': 2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
       '@voltagent/internal': 1.0.3
       zod: 4.6.7
     transitivePeerDependencies:
       - supports-color
 
-  '@voltagent/cli@0.1.21(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@types/node@26.6.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(@voltagent/scorers@2.1.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/core@2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)':
+  '@voltagent/cli@0.1.21(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@types/node@26.6.6)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(@voltagent/scorers@2.1.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)':
     dependencies:
-      '@voltagent/evals': 2.0.5(@voltagent/scorers@2.1.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/core@2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))(ws@8.23.2)(zod@4.6.7))(@voltagent/sdk@2.0.3(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))
+      '@voltagent/evals': 2.0.5(@voltagent/scorers@2.1.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))(ws@8.23.2)(zod@4.6.7))(@voltagent/sdk@2.0.3(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))
       '@voltagent/internal': 1.0.3
       '@voltagent/sdk': 2.0.3(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
       adm-zip: 0.6.1
@@ -12376,7 +12376,7 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@voltagent/core@2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)':
+  '@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)':
     dependencies:
       '@ai-sdk/amazon-bedrock': 3.0.125(zod@4.6.7)
       '@ai-sdk/anthropic': 3.0.143(zod@4.6.7)
@@ -12441,10 +12441,10 @@ snapshots:
       - utf-8-validate
       - ws
 
-  '@voltagent/evals@2.0.5(@voltagent/scorers@2.1.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/core@2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))(ws@8.23.2)(zod@4.6.7))(@voltagent/sdk@2.0.3(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))':
+  '@voltagent/evals@2.0.5(@voltagent/scorers@2.1.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))(ws@8.23.2)(zod@4.6.7))(@voltagent/sdk@2.0.3(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))':
     dependencies:
       '@voltagent/internal': 1.0.3
-      '@voltagent/scorers': 2.1.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/core@2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))(ws@8.23.2)(zod@4.6.7)
+      '@voltagent/scorers': 2.1.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))(ws@8.23.2)(zod@4.6.7)
       '@voltagent/sdk': 2.0.3(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
 
   '@voltagent/internal@1.0.3':
@@ -12464,27 +12464,27 @@ snapshots:
       - '@opentelemetry/api'
       - supports-color
 
-  '@voltagent/mcp-server@2.2.0(@voltagent/core@2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)':
+  '@voltagent/mcp-server@2.2.0(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(supports-color@7.2.0)(zod@4.6.7)
-      '@voltagent/core': 2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
+      '@voltagent/core': 2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
       '@voltagent/internal': 1.0.3
       zod: 4.6.7
     transitivePeerDependencies:
       - '@cfworker/json-schema'
       - supports-color
 
-  '@voltagent/resumable-streams@2.0.2(@voltagent/core@2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))':
+  '@voltagent/resumable-streams@2.0.2(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))':
     dependencies:
-      '@voltagent/core': 2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
+      '@voltagent/core': 2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
       '@voltagent/internal': 1.0.3
       ai: 6.0.336(zod@4.6.7)
       redis: 4.7.1
       resumable-stream: 2.2.12
 
-  '@voltagent/scorers@2.1.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/core@2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))(ws@8.23.2)(zod@4.6.7)':
+  '@voltagent/scorers@2.1.0(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))(ws@8.23.2)(zod@4.6.7)':
     dependencies:
-      '@voltagent/core': 2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
+      '@voltagent/core': 2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
       '@voltagent/internal': 1.0.3
       autoevals: 0.6.2(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(ws@8.23.2)(zod@4.6.7)
       zod: 4.6.7
@@ -12498,7 +12498,7 @@ snapshots:
 
   '@voltagent/sdk@2.0.3(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)':
     dependencies:
-      '@voltagent/core': 2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
+      '@voltagent/core': 2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
       '@voltagent/internal': 1.0.3
     transitivePeerDependencies:
       - '@ai-sdk/provider'
@@ -12518,10 +12518,10 @@ snapshots:
       - ws
       - zod
 
-  '@voltagent/server-core@2.1.20(@voltagent/core@2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)':
+  '@voltagent/server-core@2.1.20(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(supports-color@7.2.0)(zod@4.6.7)
-      '@voltagent/core': 2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
+      '@voltagent/core': 2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
       '@voltagent/internal': 1.0.3
       ai: 6.0.336(zod@4.6.7)
       jsonwebtoken: 9.0.3
@@ -12535,16 +12535,16 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@voltagent/server-hono@2.0.14(patch_hash=1ed9acb7ad00289d710ebe5f24822fef3f189794d80d8ec34469405808622ce5)(@voltagent/core@2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)':
+  '@voltagent/server-hono@2.0.14(patch_hash=1ed9acb7ad00289d710ebe5f24822fef3f189794d80d8ec34469405808622ce5)(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)':
     dependencies:
       '@hono/node-server': 2.1.11(hono@4.13.23)
       '@hono/swagger-ui': 0.5.3(hono@4.13.23)
-      '@voltagent/a2a-server': 2.0.3(@voltagent/core@2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(supports-color@7.2.0)
-      '@voltagent/core': 2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
+      '@voltagent/a2a-server': 2.0.3(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(supports-color@7.2.0)
+      '@voltagent/core': 2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7)
       '@voltagent/internal': 1.0.3
-      '@voltagent/mcp-server': 2.2.0(@voltagent/core@2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)
-      '@voltagent/resumable-streams': 2.0.2(@voltagent/core@2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))
-      '@voltagent/server-core': 2.1.20(@voltagent/core@2.11.0(patch_hash=4abc32121f97af5804d1ceefd53ae117eef0b87e199809125e5914226fbcdc63)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)
+      '@voltagent/mcp-server': 2.2.0(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)
+      '@voltagent/resumable-streams': 2.0.2(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(ai@6.0.336(zod@4.6.7))
+      '@voltagent/server-core': 2.1.20(@voltagent/core@2.11.0(patch_hash=2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38)(@ai-sdk/provider-utils@4.0.67(zod@4.6.7))(@ai-sdk/provider@3.0.19)(@aws-sdk/credential-provider-node@3.972.98)(@smithy/signature-v4@5.7.5)(@voltagent/logger@2.0.2(@opentelemetry/api@1.9.1)(supports-color@7.2.0))(ai@6.0.336(zod@4.6.7))(debug@4.4.3(supports-color@7.2.0))(encoding@0.1.13)(graphql@16.14.2)(supports-color@7.2.0)(ws@8.23.2)(zod@4.6.7))(supports-color@7.2.0)(zod@4.6.7)
       fetch-to-node: 2.1.0
       hono: 4.13.23
       openapi3-ts: 4.6.0

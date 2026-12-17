@@ -3,10 +3,8 @@ status: current
 subject: Named color themes layered on the shipped design tokens, Station unchanged by default
 decided: 2026-10-20
 evidence:
-  - kind: commit
-    ref: 26fa8748790
-  - kind: commit
-    ref: d12b32b0732
+  - kind: pr
+    ref: https://github.com/kontourai/station/pull/3965
   - kind: doc
     ref: src-ui/src/lib/color-theme-catalog.ts
   - kind: doc

@@ -26,19 +26,17 @@ export async function installVisualViewportFixture(page: Page) {
       viewport.dispatchEvent(new Event('resize'));
       viewport.dispatchEvent(new Event('scroll'));
     };
-    // addInitScript runs before the document's viewport meta is applied. On
-    // mobile emulation that pre-meta innerHeight can be more than twice the
-    // eventual CSS viewport, which makes bottom-sheet geometry look offscreen.
-    // Follow the browser's real viewport until the test deliberately installs
-    // a keyboard-sized override; explicit simulations must remain stable.
-    window.addEventListener('resize', () => {
+    // WebKit can apply the viewport meta tag after addInitScript without
+    // firing resize. Keep explicit keyboard geometry until the next document.
+    const syncSize = () => {
       if (hasExplicitOverride) return;
       viewport.width = innerWidth;
       viewport.height = innerHeight;
-      viewport.offsetTop = 0;
       viewport.dispatchEvent(new Event('resize'));
       viewport.dispatchEvent(new Event('scroll'));
-    });
+    };
+    window.addEventListener('DOMContentLoaded', syncSize, { once: true });
+    window.addEventListener('resize', syncSize);
     Object.assign(window, {
       __setTestVisualViewport: update,
       __setChatViewport: update,

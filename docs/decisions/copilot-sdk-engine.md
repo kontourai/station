@@ -39,9 +39,10 @@ MIT, but they contain the Copilot CLI runtime itself (`runtime.node`,
 GitHub Copilot CLI License. They also contain Microsoft's `OneAuthInterop`
 binary, whose Microsoft Software License Terms (section 3e) forbid
 distributing it. The packages carry neither license's own text for the CLI.
-Inspected: the 1.0.33 `win32-x64` package, 2026-11-13. Station pins 1.0.32
-(1.0.33 was still inside the repository's 24-hour release-age floor); its
-platform packages were not opened, and none is installed either way.
+The inspection on 2026-11-13 covered the 1.0.33 `win32-x64` package. Station
+pinned 1.0.32 at the time. The [root manifest](../../package.json) gives the
+current SDK version. The [workspace exclusions](../../pnpm-workspace.yaml)
+keep the optional runtime packages out of the install.
 
 ### How Station runs it
 

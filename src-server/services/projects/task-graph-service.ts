@@ -762,6 +762,7 @@ const TASK_RECORD_KEYS = [
   'sourceProvider',
   'workItemRef',
   'workItemObservedAt',
+  'workItemNativeId',
   'workItemProvenance',
   'closeOnMerge',
   'endedAt',
@@ -1255,6 +1256,11 @@ function validateTaskGraphStoreData(
     validateOptionalText(task.sessionId, `${at}.sessionId`, problems);
     validateOptionalText(task.sourceProvider, `${at}.sourceProvider`, problems);
     validateOptionalText(task.workItemRef, `${at}.workItemRef`, problems);
+    validateOptionalText(
+      task.workItemNativeId,
+      `${at}.workItemNativeId`,
+      problems,
+    );
     if (task.workItemObservedAt !== undefined)
       validateCanonicalTimestamp(
         task.workItemObservedAt,
@@ -2595,6 +2601,7 @@ export class TaskGraphService {
     workItemObservedAt: string,
     clientOrigin?: ClientOrigin,
     authorize?: () => boolean,
+    workItemNativeId?: string,
   ): Promise<{ task: TaskRecord; existing: boolean }> {
     if (!normalizeText(input.workItemRef))
       throw new Error('workItemRef is required');
@@ -2606,6 +2613,7 @@ export class TaskGraphService {
       authorize,
       {
         workItemObservedAt,
+        workItemNativeId,
         provenance: 'project-board',
         onTaken: 'return-existing',
       },
@@ -2949,6 +2957,7 @@ export class TaskGraphService {
     authorize: (() => boolean) | undefined,
     workItem: {
       workItemObservedAt?: string;
+      workItemNativeId?: string;
       provenance?: 'project-board';
       /** An open Task for the ref: return it, or throw `TaskWorkItemTakenError`. */
       onTaken: 'return-existing' | 'refuse';
@@ -2961,6 +2970,9 @@ export class TaskGraphService {
     } = await this.prepareTaskRecord(input, clientOrigin, taskId);
     const task: TaskRecord = {
       ...preparedTask,
+      ...(workItem.workItemNativeId
+        ? { workItemNativeId: workItem.workItemNativeId }
+        : {}),
       ...(workItem.workItemObservedAt
         ? { workItemObservedAt: workItem.workItemObservedAt }
         : {}),

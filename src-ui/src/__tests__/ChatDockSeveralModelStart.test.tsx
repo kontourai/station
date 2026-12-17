@@ -860,7 +860,7 @@ test('starting stops the draft microphone before Station answers', async () => {
     },
   };
   await openDraft({ runSetup: false });
-  fireEvent.click(screen.getByRole('button', { name: 'Speak message' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Speak message' }));
   expect(state).toBe('listening');
   await sendAndStartAnother();
   expect(stopListening).toHaveBeenCalledTimes(1);

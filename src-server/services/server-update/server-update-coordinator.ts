@@ -130,6 +130,8 @@ export interface ServerUpdateCoordinatorDeps {
    * admission until this server exits or the launcher declines the request.
    */
   reserveIdleRestart: () => Promise<IdleRestartReservation>;
+  /** Only a desktop child can pause admission for a person's review. */
+  reserveRestartReview?: () => Promise<{ turns: number; release?: () => void }>;
   /** The server event bus; the coordinator listens for turns ending. */
   subscribe?: (
     listener: (message: {
@@ -583,6 +585,7 @@ export class ServerUpdateCoordinator {
       },
       drain,
       pipes,
+      this.deps.reserveRestartReview,
     );
     if (this.desktop) {
       this.unsubscribe =

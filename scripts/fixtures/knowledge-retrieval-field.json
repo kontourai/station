@@ -1,0 +1,167 @@
+{
+  "documents": {
+    "maya-orthodontics.md": "Maya's second retainer check is Wednesday, October 14 at 3:40 pm with Dr. Rosen. Pick her up from school at 3. Bring both retainers even though the top one fits fine.",
+    "cedar-sports.md": "The Cedar Middle School cross-country bus leaves the south lot at 7:10 Saturday morning. Maya needs her spikes and an extra pair of socks. Parents meet at the finish on the west side of Mill Pond.",
+    "fall-classes.md": "Switched Theo out of Tuesday ceramics. His new class is beginner printmaking at the East Annex, Thursdays from 5 to 6:30. The studio supplies ink and rollers but he needs an apron.",
+    "rental-return.md": "Oregon trip follow-up. The rental agency billed us for a second driver twice. Reference PDX-774019. Sonia said the $48 credit should hit my card by August 21. Check the next statement.",
+    "canoe-reservation.md": "Booked two tandem canoes at Mill Pond for June 12. Confirmation MP-20391. Life jackets are included. Call before noon on June 10 if we want a full refund.",
+    "house-manual.md": "While we're in Oregon, water the porch herbs every other day. The brass key for the garden shed hangs inside the pantry door, behind the grocery bags. The gray key opens the bike lock.",
+    "heater-bids.md": "Water heater quotes, both including removal. Riverbend came in at $1,840 with a six-year warranty. Flynn offered $2,060 with ten years of coverage. I prefer Flynn if they can come on a Friday.",
+    "bike-service.md": "Mina at Corner Cycle replaced the rear brake cable on my commuter. She measured the chain and said it can go another 500 miles. Annual tune-up receipt is in my email under CC-8017.",
+    "salad-for-ten.md": "For the neighborhood potluck, double the lentil salad and pack the dressing separately. Josh is allergic to walnuts. Use toasted pumpkin seeds for crunch this time.",
+    "book-club.md": "At the September meeting we settled on The Summer Book by Tove Jansson. Lina will host on October 22 at 7. My turn to bring a dessert and the extra folding chairs.",
+    "library-shift.md": "I promised Nia I'd help with the library sale on November 8. Report to the loading dock at 8:30 am to sort children's books. A volunteer will hand out parking passes there.",
+    "atlas-retro.md": "Atlas retrospective. Most of the delay came from waiting for a fresh copy of the billing data. Next cycle, request the snapshot a week before testing starts. Sam will update the kickoff checklist.",
+    "atlas-cutover.md": "Atlas launch call, July 6. We agreed to keep the old invoice viewer available until July 31. Starting August 1, links in past statements will redirect to Atlas. No changes to payment collection.",
+    "atlas-accessibility.md": "Atlas keyboard audit. Ticket AX-418 tracks a focus jump when the invoice drawer closes. Priya is taking it. After the fix, tab through the results and check that focus returns to the row that opened the drawer.",
+    "ember-research.md": "Ember interviews, round two. Four of six shop owners thought the star meant a saved item. Only one guessed that it showed a featured product. Try a ribbon with a text label in the next mockup.",
+    "ember-rollout.md": "Ember pilot starts September 9 with six independent shops. Don't invite the regional chains until the first batch has completed two weeks without a lost order. Carmen will review the order logs each morning.",
+    "ember-costs.md": "Ember hosting estimate for the pilot. A shared environment costs $95 per month versus $280 for a dedicated one. We chose the shared option for now. Revisit at fifty shops.",
+    "photo-delivery.md": "Jules sent the final catalog images via a temporary link. I copied the full-resolution originals to the team drive under Creative / Fall catalog / Masters. The smaller versions in the storefront folder are for web use only.",
+    "print-proof.md": "Fall catalog proof, version 3. Page 17 still shows the discontinued blue kettle. Replace it with the cream one before sending the file to North Pier Press. Everything else is approved.",
+    "poster-order.md": "North Pier Press order NP-6302 is for 45 market posters, matte stock. Pick up at the side counter after 2 pm on June 4. The catalog will ship separately.",
+    "march-finance.md": "March close. Upload taxi receipts and conference meal invoices to ClearBooks by April 3. Anything over $75 needs a note naming the attendees. Finance will process reimbursements on April 12.",
+    "summit-notes.md": "For the October design summit, use the Harbor Room for presentations and the loft for lunch. Max capacity downstairs is 85. The venue has microphones but we need to rent a projector.",
+    "summit-food.md": "Design summit lunch. Chose Green Cart's grain bowls at $16 a head over Bay Deli's $19 sandwich boxes. Send final dietary restrictions to Mel by October 2. She'll print individual labels.",
+    "volunteer-guide.md": "Community garden orientation. New volunteers check in at the tool shed on Alder Street. Orientation is the first Sunday of each month at 10 am. Kids under twelve need an adult with them.",
+    "lease-renewal.md": "The landlord agreed to let us renew for eight months at the current rate if we sign by May 15. A full year would add $65 a month. Email the signed copy to Fran.",
+    "archive-plan.md": "Before retiring the old team drive, move signed vendor agreements to Legal / Contracts. The operations team wants to retain those for seven years. Draft proposals can be deleted after eighteen months.",
+    "weekly-sync.md": "Moved our operations sync to Wednesdays at 11 am Pacific so the Vancouver crew can join. Dana will send notes to anyone on a customer call. Keep the last ten minutes open for hiring updates.",
+    "dog-boarding.md": "Pippin is booked at Clover Kennels for the Oregon trip. They already have his rabies certificate but still need proof of the kennel cough vaccine. Ask Maple Vet to email it directly.",
+    "moving-list.md": "Saturday move. Eli borrowed a dolly from the neighbors and will bring it over at 9. Wrap the standing desk top in the old quilt. Put the hardware in a bag taped under the desk.",
+    "training-log.md": "Finished the first six miles of the river trail in 58 minutes on Sunday. The new shoes felt fine until the downhill section. Try thinner socks on the next long run."
+  },
+  "cases": [
+    [
+      "maya-orthodontics.md",
+      "When do I need to get Maya from school for her retainer appointment?",
+      "Pick her up from school at 3."
+    ],
+    [
+      "cedar-sports.md",
+      "Where are the parents gathering for Maya's race?",
+      "at the finish on the west side of Mill Pond"
+    ],
+    [
+      "fall-classes.md",
+      "What does Theo have to bring to printmaking?",
+      "he needs an apron"
+    ],
+    [
+      "rental-return.md",
+      "How much are they refunding me for PDX-774019?",
+      "the $48 credit"
+    ],
+    [
+      "canoe-reservation.md",
+      "What's the latest I can cancel the canoes and get all my money back?",
+      "Call before noon on June 10 if we want a full refund."
+    ],
+    [
+      "house-manual.md",
+      "Where did I leave the shed key for the house sitter?",
+      "inside the pantry door, behind the grocery bags"
+    ],
+    [
+      "heater-bids.md",
+      "Which plumber offered the longer warranty on the water heater?",
+      "Flynn offered $2,060 with ten years of coverage."
+    ],
+    [
+      "bike-service.md",
+      "How much longer can I ride before I need a new chain?",
+      "it can go another 500 miles"
+    ],
+    [
+      "salad-for-ten.md",
+      "What was I going to put in the potluck salad instead of nuts?",
+      "toasted pumpkin seeds"
+    ],
+    [
+      "book-club.md",
+      "Who's hosting book club in October?",
+      "Lina will host on October 22 at 7."
+    ],
+    [
+      "atlas-retro.md",
+      "What held up the Atlas team last time?",
+      "waiting for a fresh copy of the billing data"
+    ],
+    [
+      "atlas-cutover.md",
+      "When will links in old statements start taking people to Atlas?",
+      "Starting August 1, links in past statements will redirect to Atlas."
+    ],
+    ["atlas-accessibility.md", "Who's handling AX-418?", "Priya is taking it."],
+    [
+      "ember-research.md",
+      "What did most people think the star icon meant in our Ember interviews?",
+      "Four of six shop owners thought the star meant a saved item."
+    ],
+    [
+      "ember-rollout.md",
+      "When can we add chains to the Ember trial?",
+      "until the first batch has completed two weeks without a lost order"
+    ],
+    [
+      "ember-costs.md",
+      "How much would dedicated hosting cost us each month for Ember compared with shared?",
+      "A shared environment costs $95 per month versus $280 for a dedicated one."
+    ],
+    [
+      "photo-delivery.md",
+      "Where can I find the high-res photos for the fall catalog?",
+      "Creative / Fall catalog / Masters"
+    ],
+    [
+      "print-proof.md",
+      "What still needs fixing before we send the catalog to the printer?",
+      "Page 17 still shows the discontinued blue kettle. Replace it with the cream one"
+    ],
+    [
+      "poster-order.md",
+      "How many posters did we order from North Pier?",
+      "45 market posters"
+    ],
+    [
+      "march-finance.md",
+      "When will I get reimbursed for March travel?",
+      "Finance will process reimbursements on April 12."
+    ],
+    [
+      "summit-notes.md",
+      "What presentation equipment do we have to hire for the design summit?",
+      "we need to rent a projector"
+    ],
+    [
+      "summit-food.md",
+      "Which caterer was cheaper for the summit and what did they quote per person?",
+      "Green Cart's grain bowls at $16 a head"
+    ],
+    [
+      "lease-renewal.md",
+      "How long can we stay without a rent increase if we renew?",
+      "eight months at the current rate"
+    ],
+    [
+      "archive-plan.md",
+      "How long should we keep executed supplier contracts?",
+      "retain those for seven years"
+    ],
+    [
+      "dog-boarding.md",
+      "Which shot does Pippin still need paperwork for before boarding?",
+      "proof of the kennel cough vaccine"
+    ],
+    ["", "What's the street address of Dr. Rosen's office?", ""],
+    ["", "Who won Maya's cross-country meet?", ""],
+    ["", "How much did the two canoes cost altogether?", ""],
+    ["", "What model of water heater did Flynn recommend?", ""],
+    ["", "What date was AX-418 resolved?", ""],
+    ["", "Which six stores are in the Ember pilot?", ""],
+    ["", "What is the delivery tracking number for the fall catalogs?", ""],
+    ["", "What's the Wi-Fi password at the design summit venue?", ""],
+    ["", "Who is my emergency contact on my passport application?", ""],
+    ["", "When is the next total solar eclipse visible from Dublin?", ""]
+  ]
+}
