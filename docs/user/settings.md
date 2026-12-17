@@ -489,6 +489,7 @@ removed, or kept for a stated reason
 | `start-workspace-choice` | Chat workspace choice | Choose a new worktree or the current checkout for a Project chat on this Station. | The current checkout shares files with other work. A new worktree requires a Git commit and uses disk space. |
 | `several-model-start` | Start on several models | Start one request on up to four model and effort choices in a worktree Project. | Station checks each worktree receipt before sending the next start. Each chat bills separately. |
 | `open-factory-benchmarks` | Open Factory benchmarks | Adds **Benchmark case** to a done Task's Plan for the Station operator in person: edit a suggested Open Factory 0.2.0 suite and task, read the exact files, then download them. **Check benchmark files** reads existing suite and task files. | Off by default. Personal Stations only. Nothing is saved, run or sent to a provider; downloaded files leave Station's access checks. Cases without a recorded starting commit are not reproducible. |
+| `open-factory-benchmark-runs` | Open Factory benchmark runs | With **Open Factory benchmarks** on, adds **Run on models** to a done Task's **Benchmark case** for the Station operator in person: map each configuration of a case pinned to the Task's own starting commit to a local engine and model, review the plan, then compare the runs side by side and record your own verdict on each. | Off by default. Personal Stations only. Each arm is a new chat in a new worktree at the starting commit, with the task prompt only; it may use provider credits and Station has no estimate before it runs. Arms share the repository's Git history, and engines may read their own settings on this computer. Station runs no suite commands or graders. |
 | `send-and-start-another` | Send and start another | Send from the chat dock and keep a fresh draft open with the same setup. | While the new draft is open, its text stays until Station accepts the first send. If you leave, the notice points to the chat. |
 | `project-library` | Project Library | Adds a **Library** to a Project's **Files & connections** tab: files people add and files its Tasks keep, readable by every chat in the Project through `list_project_library` and `read_project_library_file`. | Uploads are stored on this Station, up to 25 MB each; hidden files and installed-package folders are skipped. Personal Stations only. Turning it off hides the Library and refuses its routes and tools; uploaded files are kept. |
 | `continue-in-project` | Save to Project | Adds **Save to Project…** to a chat’s More menu and **Setup recommendations** to a new Project. | Review the drafted Task or Project before creating it. Saving leaves the original chat available. |
@@ -697,9 +698,38 @@ the export time and where the starting commit came from.
 or running them. It lists problems by file and field, tasks with and without
 starting commits, and tasks that start at this Task's commit. Each
 configuration is marked as needing a Station mapping. It also says whether
-Station's rewrite of the files reads back the same. Running benchmarks, mapping
-configurations and comparing runs are not available yet. See the
+Station's rewrite of the files reads back the same. Without **Open Factory
+benchmark runs**, running benchmarks, mapping configurations and comparing runs
+are not available. See the
 [supported subset](https://github.com/kontourai/station/blob/main/docs/reference/api.md#task-benchmark-cases).
+
+**Open Factory benchmark runs** (`open-factory-benchmark-runs`): with
+**Open Factory benchmarks** on as well, **Benchmark case** adds **Run on
+models**. Choose **Set up a run**. Station uses the files you previewed, or the
+suite and task file you choose. For two to four arms, pick a configuration, an
+engine, a model and whether the engine asks you before edits and commands or
+approves routine actions inside its own worktree. Station suggests available models. Check each choice. **Review plan** shows the exact prompt, starting commit, each arm and
+what Station cannot control, and starts nothing. Station refuses a case it
+would have to change to run: one not pinned to this Task's recorded starting
+commit, a scorer, extension fields or credentials. Confirm the scope, the
+shared Git history and possible cost. Models can find the original solution and
+each other's commits through Git. Treat results as practice comparisons.
+Station asks for a separate confirmation if it detects later commits or cannot check. Then choose **Start**.
+
+Each arm is a new chat on the chosen engine and model, in a new worktree at the
+starting commit, made from your repository without fetching. Station checks each
+worktree before starting the next arm. The chat receives the task prompt only,
+never the success criteria, Project brief or memory, and runs without an Agent.
+Engines can still read their own settings on this computer. Station runs no
+suite commands and no grader, and shows cost, tokens and the model only when the
+engine reported them. The comparison lists each arm's status, time, reported
+cost and tokens, its worktree changes and a link to its chat. Record your own
+**Meets** or **Doesn’t meet** verdict on each; Station never treats it as a
+model score. Runs are marked when the Task reopened or its starting commit
+changed since, and a run cut off by a Station restart reads interrupted. Each
+arm's worktree is kept with its chat. If Station cannot confirm a stop, check the
+chat for ongoing work before starting another run. See the
+[run reference](https://github.com/kontourai/station/blob/main/docs/reference/api.md#task-benchmark-runs).
 
 **Chat images from the host** (`chat-host-images`): when a reply finishes,
 Station copies the PNG, JPEG, GIF and WebP images it names by absolute path or

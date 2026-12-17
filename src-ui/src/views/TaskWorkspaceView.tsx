@@ -87,7 +87,6 @@ import {
   type TaskExperienceId,
 } from './task-experiences';
 import { AutomationStepChoices } from './task-workspace/AutomationStepChoices';
-import { TaskBenchmarkPanel } from './task-workspace/TaskBenchmarkPanel';
 import { TaskCapabilityPath } from './task-workspace/TaskCapabilityPath';
 import { TaskLearningPanel } from './task-workspace/TaskLearningPanel';
 import { TaskMemoryPanel } from './task-workspace/TaskMemoryPanel';
@@ -124,6 +123,13 @@ const TASK_VIEWS = {
 
 type ReferenceKind = 'artifact' | 'receipt' | 'file' | 'external';
 
+const LazyTaskBenchmarkPanel = lazy(() =>
+  import('./task-workspace/TaskBenchmarkPanel').then(
+    ({ TaskBenchmarkPanel }) => ({
+      default: TaskBenchmarkPanel,
+    }),
+  ),
+);
 const LazyTaskBasisWorkspacePane = lazy(() =>
   import('../workspace-panes/BasisWorkspacePane').then(
     ({ BasisWorkspacePane }) => ({ default: BasisWorkspacePane }),
@@ -834,7 +840,12 @@ function TaskWorkspaceContent({
             authority={supervisionAuthority ?? undefined}
           />
         ) : null}
-        <TaskBenchmarkPanel task={graph.task} />
+        {graph.task.status === 'done' &&
+        flags.has('open-factory-benchmarks') ? (
+          <Suspense fallback={<SkeletonBlock label="Loading benchmark case" />}>
+            <LazyTaskBenchmarkPanel task={graph.task} />
+          </Suspense>
+        ) : null}
       </div>
       <div
         className="task-room-panel task-overview"

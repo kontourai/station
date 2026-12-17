@@ -154,6 +154,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // The benchmark route fixture creates a real repository with distinct base and final commits.
   'src-server/routes/orchestration/__tests__/task-benchmark-routes.test.ts',
   'src-server/services/benchmarks/__tests__/task-benchmark-source.test.ts',
+  // Benchmark replay creates real repositories and a real worktree per arm.
+  'src-server/routes/orchestration/__tests__/task-benchmark-replay-routes.test.ts',
+  'src-server/services/benchmarks/__tests__/task-benchmark-replay-runner.test.ts',
   'src-server/routes/agents/__tests__/tools.intake.process.test.ts',
   // The real report subprocess reads fixture databases while the writer is live.
   'src-server/services/infra/__tests__/storage-report.test.ts',

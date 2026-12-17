@@ -72,3 +72,14 @@
   padding-inline-start: var(--k-space-4);
   overflow-wrap: anywhere;
 }
+
+.task-benchmark summary,
+.task-benchmark input[type="file"],
+.task-benchmark input[type="file"]::file-selector-button {
+  min-height: var(--touch-target-min, auto);
+}
+
+.task-benchmark summary {
+  align-content: center;
+  cursor: pointer;
+}

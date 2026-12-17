@@ -346,6 +346,18 @@ check the preview, the operator’s identity and current access to the same Task
 Neither export nor inspection dispatches work. The operator writes the success
 criteria and chooses which files to download. See [Task benchmark cases](../../reference/api.md#task-benchmark-cases).
 
+The [replay planner](../../../src-server/services/benchmarks/task-benchmark-replay-plan.ts)
+reads the same files and refuses any field a run cannot honor. It requires a
+start pinned to the Task's recorded commit and explicit engine, model and
+approval mappings. The [replay runner](../../../src-server/services/benchmarks/task-benchmark-replay-runner.ts)
+uses the worktree provisioner to create each arm's fresh worktree at that commit
+without fetching. Before the next arm starts, it checks the receipt. The
+execution-workspace binding admits the worktree. The orchestration service starts
+the chat without an Agent, Task binding or Project brief and memory, then sends
+only the prompt. The [run store](../../../src-server/services/benchmarks/task-benchmark-replay-store.ts)
+keeps digests, receipts, reported figures and the operator's verdicts. Each
+transcript stays with its chat. See [Task benchmark runs](../../reference/api.md#task-benchmark-runs).
+
 ## Project session directory
 
 Before starting an engine, Station must resolve what a Project means on this computer. A portable repository reference and a local checkout are separate facts; this boundary checks their association before choosing the session directory.
