@@ -161,6 +161,53 @@ describe('same-origin plugin bundles', () => {
 });
 
 describe('Desktop installed plugin delivery', () => {
+  test.each([true, false])(
+    'device activity follows desktop admission and is revoked on a Station switch (supported=%s)',
+    async (supported) => {
+      vi.stubGlobal('__TAURI_INTERNALS__', {
+        convertFileSrc: () => 'station-plugin://localhost/',
+      });
+      vi.stubGlobal('__STATION_PLUGIN_CAPABILITY__', 'C'.repeat(43));
+      stubInventory();
+      const registry = new PluginRegistry(
+        Promise.resolve({
+          platform: 'tauri',
+          capability: () => ({
+            id: 'audio-input-activity' as const,
+            reason: 'test',
+            state: supported
+              ? ('permission-required' as const)
+              : ('unsupported' as const),
+          }),
+        }),
+      );
+      registry.setApiBase('http://127.0.0.1:43123');
+      const loaded = registry.reload();
+      const css = await vi.waitFor(() => {
+        const link = document.head.querySelector('link[data-station-plugin]');
+        if (!link) throw new Error('Missing stylesheet');
+        return link;
+      });
+      css.dispatchEvent(new Event('load'));
+      const activate = vi.fn();
+      await completeBundleLoad(() => {
+        window.__station_ai_plugins = { 'demo-layout': { activate } };
+      });
+      expect(await loaded).toBe('ready');
+      expect(activate).toHaveBeenCalledTimes(1);
+      const context = activate.mock.calls[0][0];
+      expect(!!context.audioActivity).toBe(supported);
+      registry.setApiBase('http://127.0.0.1:43124');
+      if (supported)
+        expect(
+          await context.audioActivity.watch(
+            new AbortController().signal,
+            vi.fn(),
+          ),
+        ).toBe('stopped');
+    },
+  );
+
   test.each(['station-plugin://localhost', 'http://station-plugin.localhost'])(
     'loads installed CSS and JavaScript through %s without a nonce',
     async (protocolOrigin) => {

@@ -120,6 +120,11 @@ const INITIAL_TAURI_CAPABILITIES: Record<
     state: 'enabled',
     reason: 'The native host can deliver typed events through Tauri core.',
   },
+  'audio-input-activity': {
+    id: 'audio-input-activity',
+    state: 'disabled',
+    reason: 'Microphone activity requires a supported desktop host.',
+  },
   'local-browser-preview': {
     id: 'local-browser-preview',
     state: 'disabled',
@@ -181,6 +186,7 @@ const CAPABILITY_IDS: NativeCapabilityId[] = [
   'desktop-tray',
   'haptics',
   'host-event-bridge',
+  'audio-input-activity',
   'local-browser-preview',
   'workspace-pane-pop-out',
   'pairing-deep-link',

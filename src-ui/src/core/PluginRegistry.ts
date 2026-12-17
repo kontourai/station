@@ -10,23 +10,20 @@ import { parseWorkspacePaneDescriptor } from '@kontourai/station-contracts/works
 import {
   authenticatedFetch,
   type LayoutComponent,
+  type PluginActivationContext,
 } from '@kontourai/station-sdk';
 import { createElement } from 'react';
 import { shellAdmitsPluginBundles } from '../app-shell/shellBootAdmission';
 import { isolatedPluginLayout } from '../components/plugins/isolatedPluginLayout';
 import type { PluginFrameHostProps } from '../components/plugins/PluginFrameHost';
 import { nativePlatformPromise } from '../platform/native';
-import { desktopPluginBundleUrl } from '../platform/native/pluginBundleUrl';
+import type { NativePlatformAdapter } from '../platform/native/types';
 import { log } from '../utils/logger';
 import { ensurePluginSharedRuntimeReady } from './pluginSharedRuntime';
 import {
   isLoopbackPluginOrigin,
   remotePluginConsentRequired,
 } from './remotePluginConsentPolicy';
-
-interface PluginActivationContext {
-  readonly apiBase: string;
-}
 
 type PluginDisposer = () => void;
 
@@ -305,6 +302,7 @@ export class PluginRegistry {
   constructor(
     private readonly platformPromise: PromiseLike<{
       readonly platform: 'web' | 'tauri';
+      readonly capability?: NativePlatformAdapter['capability'];
     }> = nativePlatformPromise,
     private readonly admitsBundles: () => boolean = () => true,
   ) {}
@@ -648,14 +646,18 @@ export class PluginRegistry {
     const name = pluginMeta.name;
     try {
       const desktopDelivery = this.nativeHost && !this.remoteProfile;
-      const assetUrl = async (asset: 'bundle.js' | 'bundle.css') => {
-        if (desktopDelivery) {
-          const url = await desktopPluginBundleUrl(apiBase, name, asset);
-          if (!url) throw new Error('Unsupported Desktop plugin origin.');
-          return url;
-        }
-        return `${apiBase}/api/plugins/${encodeURIComponent(name)}/${asset}`;
-      };
+      const desktop = desktopDelivery
+        ? (await import('./desktopPluginActivation')).desktopPlugin(
+            apiBase,
+            name,
+            signal,
+            await this.platformPromise,
+          )
+        : undefined;
+      const assetUrl =
+        desktop?.assetUrl ??
+        ((asset: string) =>
+          `${apiBase}/api/plugins/${encodeURIComponent(name)}/${asset}`);
       // Load CSS first, then JS bundle.
       await this.loadCSS(
         await assetUrl('bundle.css'),
@@ -706,7 +708,9 @@ export class PluginRegistry {
         return false;
       }
 
-      const disposer = pluginExports.activate?.({ apiBase });
+      const disposer = desktop
+        ? desktop.activate(pluginExports)
+        : pluginExports.activate?.({ apiBase });
       if (disposer) this.pluginDisposers.set(name, disposer);
 
       // Register named component exports

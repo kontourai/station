@@ -21,6 +21,7 @@ export type NativeCapabilityId =
   | 'desktop-tray'
   | 'haptics'
   | 'host-event-bridge'
+  | 'audio-input-activity'
   | 'local-browser-preview'
   | 'workspace-pane-pop-out'
   | 'pairing-deep-link'

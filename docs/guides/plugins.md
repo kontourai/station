@@ -1088,6 +1088,17 @@ export default Main;
   host's React context
 - `@tanstack/react-query` hooks share the host's QueryClient
 
+### Optional desktop reminders
+
+A local desktop app can offer an explicit switch for the
+[device activity preview](../reference/sdk.md#desktop-input-activity-preview).
+Use the optional SDK ports supplied at activation. Keep reminder timing,
+wording, snooze and navigation in the plugin. For example, Meeting Notes
+can offer **Open recorder** after sustained input use. The user still chooses
+whether to record and which sources to share. Keep manual controls available
+on web, mobile, older shells, remote connections and after denial. Never require
+an extension to use manual recording.
+
 ## SDK Integration
 
 Use the SDK root and owning UI subpaths for plug-in UI. For headless Agent

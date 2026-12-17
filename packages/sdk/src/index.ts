@@ -207,6 +207,12 @@ export {
   uploadKnowledge,
 } from './api';
 export type { InvokeRunReceipt } from './api-agent-runtime';
+export type {
+  AudioInputActivity,
+  DeviceAudioActivity,
+  DeviceNotifications,
+  PluginActivationContext,
+} from './audioActivity.js';
 export { hasCapability } from './capability';
 export type {
   ClientRawEgressPolicy,

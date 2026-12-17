@@ -40,6 +40,11 @@ const WEB_CAPABILITIES: Record<NativeCapabilityId, NativeCapabilityStatus> = {
     state: 'unsupported',
     reason: 'The web adapter does not expose a native host event bridge.',
   },
+  'audio-input-activity': {
+    id: 'audio-input-activity',
+    state: 'unsupported',
+    reason: 'Microphone activity requires a supported desktop host.',
+  },
   'local-browser-preview': {
     id: 'local-browser-preview',
     state: 'unsupported',

@@ -46,6 +46,8 @@ mod native_http_performance_tests;
 mod native_http_transport;
 mod native_relay_ice;
 mod native_requester_consent;
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
+mod audio_activity;
 #[cfg(any(target_os = "ios", test))]
 mod native_previews;
 #[cfg(not(target_os = "android"))]
@@ -332,6 +334,16 @@ fn compile_target_capability_report(identifier: &str) -> NativeCapabilityReport 
         },
         image_share_intake_capability(cfg!(target_os = "android")),
         clipboard_image_capability(cfg!(mobile)),
+        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
+        NativeCapabilityStatus {
+            id: "audio-input-activity",
+            state: if audio_activity::available() {
+                "permission-required"
+            } else {
+                "unsupported"
+            },
+            reason: "Browser and communication input activity requires device consent.",
+        },
     ];
 
     #[cfg(mobile)]
@@ -15753,6 +15765,8 @@ If a stable instance is running, this launch will focus its window and exit.",
 
     #[cfg(not(mobile))]
     let desktop_invoke_handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
+        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
+        audio_activity::station_audio_activity,
         desktop_companion::station_desktop_quit,
         project_browser::station_project_browser,
         #[cfg(target_os = "linux")]
