@@ -1,0 +1,7 @@
+{
+  "revision": "b4fd58f8717ad0061d490041ee583027dda6517d",
+
+  "notes": [
+    {"path":"docs/design/station-routes.md","note":"Checked the shared action row and pairing label against desktop and phone layouts. The host check, explicit save and navigation remain separate actions.","inputs":["docs/design/station-routes.md","src-ui/src/views/settings/RemoteAccessGuide.tsx","src-ui/src/views/settings/StationRoutesSection.css"]}
+  ]
+}

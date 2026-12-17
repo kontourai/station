@@ -63,6 +63,11 @@ the same Simple Icons 16.28.0 revision cited above (`icons/github.svg`,
 locally and renders them as foreground masks alongside text. A vendor mark
 identifies the source of a link. It does not establish account access.
 
+The remote access guide uses the Tailscale, Caddy and Cloudflare marks from
+the same Simple Icons 16.28.0 revision (CC0-1.0). The bundled files match
+`icons/tailscale.svg`, `icons/caddy.svg` and `icons/cloudflare.svg` there.
+Choosing a provider displays setup guidance locally and makes no provider request.
+
 The names and marks remain the property of their respective owners; their use
 identifies compatible engines and does not imply endorsement or identical
 capabilities.
