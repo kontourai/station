@@ -37,7 +37,7 @@ export const CONVERSATION_PULL_REQUEST_LINKS_STALE_MS = 30_000;
  */
 export const CONVERSATION_PULL_REQUEST_LINKS_REFETCH_MS = 60_000;
 
-export const conversationPullRequestLinksQueryKey = (
+const conversationPullRequestLinksQueryKey = (
   apiBase: string | undefined,
   authorityKey: string | undefined,
   conversationId: string,
