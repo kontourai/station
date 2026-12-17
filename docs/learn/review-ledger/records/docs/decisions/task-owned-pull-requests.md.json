@@ -1,0 +1,23 @@
+{
+  "path": "docs/decisions/task-owned-pull-requests.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Task watch ownership, fix budgets and human control of merging.",
+
+  "limits": "Local watch tests do not verify external branch protection or a live merge queue.",
+
+  "sources": [
+    "src-server/services/pull-requests/pull-request-watch.ts",
+
+    "docs/decisions/pull-request-agent-feedback.md",
+
+    "src-server/services/projects/__tests__/task-pull-request-watch.test.ts",
+
+    "src-server/services/pull-requests/__tests__/pull-request-watch.test.ts"
+  ],
+
+  "checks": []
+}

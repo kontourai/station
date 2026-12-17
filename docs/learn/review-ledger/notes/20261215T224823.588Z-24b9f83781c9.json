@@ -1,0 +1,55 @@
+{
+  "revision": "693527eef35c8c03ab2f272fdea3cddcf5e9cf7d",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked issue import, plan, review, successful updates and a skipped status at 390px. Independent entries show the issue and action first. Only related retries show attempt numbers. The source confirmation and explicit acceptance behavior remain unchanged. The action row wraps at 320px.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/TaskRoomEditorPane.test.tsx","src-ui/src/lib/task-shaping.ts","src-ui/src/views/project-page/GitHubIssueImport.css","src-ui/src/views/task-workspace/TaskWriteBackSection.css","src-ui/src/views/task-workspace/TaskWriteBackSection.tsx","src-ui/src/views/task-workspace/__tests__/TaskWriteBackSection.test.tsx"]},
+
+    {"path":"docs/third-party/provider-icons.md","note":"Inspected the wider spacing beside GitHub, Jira and Linear in both themes. Each mask still uses the same bundled asset and inherits foreground color. The mark still denotes the link source only.","inputs":["src-ui/src/components/icons/TrackerBrand.css"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the linked work item and Plan view. TaskWorkspaceView supplies the restricted Markdown renderer when there is an issue reference. The same editor, connection, permissions and navigation paths remain.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the linked work item and Plan view. TaskWorkspaceView supplies the restricted Markdown renderer when there is an issue reference. The same editor, connection, permissions and navigation paths remain.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked the linked work item and Plan view. TaskWorkspaceView supplies the restricted Markdown renderer when there is an issue reference. The same editor, connection, permissions and navigation paths remain.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the linked work item and Plan view. TaskWorkspaceView supplies the restricted Markdown renderer when there is an issue reference. The same editor, connection, permissions and navigation paths remain.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked the linked work item and Plan view. TaskWorkspaceView supplies the restricted Markdown renderer when there is an issue reference. The same editor, connection, permissions and navigation paths remain.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the linked work item and Plan view. TaskWorkspaceView supplies the restricted Markdown renderer when there is an issue reference. The same editor, connection, permissions and navigation paths remain.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the linked work item and Plan view. TaskWorkspaceView supplies the restricted Markdown renderer when there is an issue reference. The same editor, connection, permissions and navigation paths remain.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the linked work item and Plan view. TaskWorkspaceView supplies the restricted Markdown renderer when there is an issue reference. The same editor, connection, permissions and navigation paths remain.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the linked work item and Plan view. TaskWorkspaceView supplies the restricted Markdown renderer when there is an issue reference. The same editor, connection, permissions and navigation paths remain.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified that the Plan preview keeps linked media inert and opens the exact original Markdown for editing. The ordinary document preview, room persistence and presence contract did not change.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Verified that the Plan preview keeps linked media inert and opens the exact original Markdown for editing. The ordinary document preview, room persistence and presence contract did not change.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Verified that the Plan preview keeps linked media inert and opens the exact original Markdown for editing. The ordinary document preview, room persistence and presence contract did not change.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Verified that the Plan preview keeps linked media inert and opens the exact original Markdown for editing. The ordinary document preview, room persistence and presence contract did not change.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Verified that the Plan preview keeps linked media inert and opens the exact original Markdown for editing. The ordinary document preview, room persistence and presence contract did not change.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified that the final prompt invites focused questions and provides a proposal example accepted by readTaskProposal. Acceptance remains a separate Create Task action.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified that the final prompt invites focused questions and provides a proposal example accepted by readTaskProposal. Acceptance remains a separate Create Task action.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified that the final prompt invites focused questions and provides a proposal example accepted by readTaskProposal. Acceptance remains a separate Create Task action.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Verified that the final prompt invites focused questions and provides a proposal example accepted by readTaskProposal. Acceptance remains a separate Create Task action.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified that the final prompt invites focused questions and provides a proposal example accepted by readTaskProposal. Acceptance remains a separate Create Task action.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed both new action rows against the responsive inventory and their callers. The import dialog uses the shared ActionRow, while the existing Details surface wraps review controls. Both retain 44px buttons. No change to shared layout rules, theming, plugin or host contracts.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed both new action rows against the responsive inventory and their callers. The import dialog uses the shared ActionRow, while the existing Details surface wraps review controls. Both retain 44px buttons. No change to shared layout rules, theming, plugin or host contracts.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed both new action rows against the responsive inventory and their callers. The import dialog uses the shared ActionRow, while the existing Details surface wraps review controls. Both retain 44px buttons. No change to shared layout rules, theming, plugin or host contracts.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed both new action rows against the responsive inventory and their callers. The import dialog uses the shared ActionRow, while the existing Details surface wraps review controls. Both retain 44px buttons. No change to shared layout rules, theming, plugin or host contracts.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

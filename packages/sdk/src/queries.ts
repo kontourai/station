@@ -24,6 +24,7 @@ export {
 export { useTaskRemoteDelegationsQuery } from './query-domains/taskRemoteDelegations';
 export {
   fetchTaskWriteBack,
+  reviewTrackerWrite,
   type TaskWriteBackEntry,
   type TaskWriteBackLog,
   useTaskWriteBackQuery,
