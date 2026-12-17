@@ -30,6 +30,7 @@ import {
   acquireFileMutationLockAsync,
   type FileMutationLock,
 } from '@kontourai/station-shared/lifecycle-events';
+import { z } from 'zod/v3';
 import { isRecord } from '../../utils/is-record.js';
 import { JsonFileStore } from '../infra/json-store.js';
 
@@ -41,7 +42,7 @@ interface StoreData {
   tasks: Record<string, unknown>;
 }
 
-const ARM_STATES: readonly TaskBenchmarkReplayArmState[] = [
+const ARM_STATES = [
   'queued',
   'preparing',
   'running',
@@ -51,8 +52,8 @@ const ARM_STATES: readonly TaskBenchmarkReplayArmState[] = [
   'canceled',
   'not-started',
   'interrupted',
-];
-const FAILURES: readonly TaskBenchmarkReplayFailureCode[] = [
+] as const satisfies readonly TaskBenchmarkReplayArmState[];
+const FAILURES = [
   'workspace-refused',
   'unsafe-checkout',
   'isolation-mismatch',
@@ -63,107 +64,120 @@ const FAILURES: readonly TaskBenchmarkReplayFailureCode[] = [
   'authority-withdrawn',
   'stopped-after-earlier-failure',
   'station-restarted',
-];
-const PLAN_WARNINGS: readonly TaskBenchmarkReplayPlanWarning[] = [
+] as const satisfies readonly TaskBenchmarkReplayFailureCode[];
+const PLAN_WARNINGS = [
   'engine-user-settings',
   'task-history-visible',
   'starting-ref-not-seen-on-remote',
-];
+] as const satisfies readonly TaskBenchmarkReplayPlanWarning[];
 const ACTIVE: readonly TaskBenchmarkReplayArmState[] = [
   'queued',
   'preparing',
   'running',
 ];
 
-const text = (value: unknown): value is string =>
-  typeof value === 'string' && value.length > 0;
-const optionalText = (value: unknown) =>
-  value === undefined || typeof value === 'string';
-const optionalCount = (value: unknown) =>
-  value === undefined ||
-  (typeof value === 'number' && Number.isFinite(value) && value >= 0);
+// Run records are returned to clients. Reject unrecognized fields at every
+// level so prompts, criteria and credentials cannot ride along with receipts.
+const text = z.string().min(1);
+const count = z.number().finite().nonnegative().optional();
+const armSchema = z
+  .object({
+    index: z.number().int().nonnegative(),
+    label: text,
+    configuration: text.optional(),
+    declared: z
+      .object({
+        worker: text,
+        model: text.optional(),
+        harness: z.object({ type: text, model: text }).strict().optional(),
+      })
+      .strict()
+      .optional(),
+    engine: text,
+    model: text,
+    approvalMode: z.enum(TASK_BENCHMARK_REPLAY_APPROVAL_MODES),
+    warnings: z.array(z.literal('declared-model-differs')),
+    state: z.enum(ARM_STATES),
+    failure: z
+      .object({ code: z.enum(FAILURES), detail: z.string().optional() })
+      .strict()
+      .optional(),
+    sessionId: text.optional(),
+    workspace: z
+      .object({ branch: text, baseCommit: text, verifiedHead: text })
+      .strict()
+      .optional(),
+    startedAt: text.optional(),
+    endedAt: text.optional(),
+    durationMs: count,
+    observed: z
+      .object({
+        reportedModel: z.string().optional(),
+        costUsd: count,
+        inputTokens: count,
+        outputTokens: count,
+        totalTokens: count,
+        worktree: z
+          .object({ committed: z.boolean(), uncommitted: z.boolean() })
+          .strict()
+          .optional(),
+      })
+      .strict()
+      .optional(),
+    humanVerdict: z
+      .object({
+        verdict: z.enum(['meets', 'does-not-meet']),
+        note: z
+          .string()
+          .max(TASK_BENCHMARK_REPLAY_LIMITS.verdictNoteChars)
+          .optional(),
+        by: text,
+        at: text,
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
 
-function validArm(value: unknown, index: number): boolean {
-  if (!isRecord(value)) return false;
-  const failure = value.failure;
-  const observed = value.observed;
-  const workspace = value.workspace;
-  const verdict = value.humanVerdict;
-  return (
-    value.index === index &&
-    text(value.label) &&
-    optionalText(value.configuration) &&
-    text(value.engine) &&
-    text(value.model) &&
-    TASK_BENCHMARK_REPLAY_APPROVAL_MODES.includes(
-      value.approvalMode as 'ask',
-    ) &&
-    Array.isArray(value.warnings) &&
-    value.warnings.every((w) => w === 'declared-model-differs') &&
-    ARM_STATES.includes(value.state as TaskBenchmarkReplayArmState) &&
-    (failure === undefined ||
-      (isRecord(failure) &&
-        FAILURES.includes(failure.code as TaskBenchmarkReplayFailureCode) &&
-        optionalText(failure.detail))) &&
-    optionalText(value.sessionId) &&
-    (workspace === undefined ||
-      (isRecord(workspace) &&
-        text(workspace.branch) &&
-        text(workspace.baseCommit) &&
-        text(workspace.verifiedHead))) &&
-    optionalText(value.startedAt) &&
-    optionalText(value.endedAt) &&
-    optionalCount(value.durationMs) &&
-    (observed === undefined ||
-      (isRecord(observed) &&
-        optionalText(observed.reportedModel) &&
-        optionalCount(observed.costUsd) &&
-        optionalCount(observed.inputTokens) &&
-        optionalCount(observed.outputTokens) &&
-        optionalCount(observed.totalTokens))) &&
-    (verdict === undefined ||
-      (isRecord(verdict) &&
-        (verdict.verdict === 'meets' || verdict.verdict === 'does-not-meet') &&
-        optionalText(verdict.note) &&
-        text(verdict.by) &&
-        text(verdict.at)))
-  );
-}
+const runSchema = z
+  .object({
+    runId: text,
+    taskId: text,
+    taskCreatedAt: text,
+    startedBy: text,
+    createdAt: text,
+    updatedAt: text,
+    state: z.enum(['running', 'finished', 'canceled']),
+    planDigest: text,
+    inputDigest: text,
+    promptSha256: text,
+    suiteSlug: text,
+    taskSlug: text,
+    title: text,
+    startingRef: text,
+    commit: text,
+    planWarnings: z.array(z.enum(PLAN_WARNINGS)),
+    grader: z.object({ kind: z.literal('none') }).strict(),
+    checks: z.object({ state: z.literal('not-run') }).strict(),
+    arms: z
+      .array(armSchema)
+      .min(TASK_BENCHMARK_REPLAY_LIMITS.minArms)
+      .max(TASK_BENCHMARK_REPLAY_LIMITS.maxArms),
+  })
+  .strict();
 
 function parseRun(
   taskId: string,
   value: unknown,
 ): TaskBenchmarkReplayRunRecord | undefined {
-  if (!isRecord(value)) return undefined;
+  const parsed = runSchema.safeParse(value);
   if (
-    !text(value.runId) ||
-    value.taskId !== taskId ||
-    !text(value.taskCreatedAt) ||
-    !text(value.startedBy) ||
-    !text(value.createdAt) ||
-    !text(value.updatedAt) ||
-    !['running', 'finished', 'canceled'].includes(value.state as string) ||
-    !text(value.planDigest) ||
-    !text(value.inputDigest) ||
-    !text(value.promptSha256) ||
-    !text(value.suiteSlug) ||
-    !text(value.taskSlug) ||
-    !text(value.title) ||
-    !text(value.startingRef) ||
-    !text(value.commit) ||
-    !Array.isArray(value.planWarnings) ||
-    !value.planWarnings.every((w) =>
-      PLAN_WARNINGS.includes(w as TaskBenchmarkReplayPlanWarning),
-    ) ||
-    !isRecord(value.grader) ||
-    value.grader.kind !== 'none' ||
-    !isRecord(value.checks) ||
-    value.checks.state !== 'not-run' ||
-    !Array.isArray(value.arms) ||
-    !value.arms.every(validArm)
+    !parsed.success ||
+    parsed.data.taskId !== taskId ||
+    !parsed.data.arms.every((arm, index) => arm.index === index)
   )
     return undefined;
-  return structuredClone(value) as unknown as TaskBenchmarkReplayRunRecord;
+  return parsed.data;
 }
 
 export type TaskBenchmarkRunsRead =
@@ -242,6 +256,8 @@ export class TaskBenchmarkReplayStore {
     const release = await this.acquireLock(`${this.path}.mutation`);
     try {
       const data = this.load();
+      const checked = parseRun(run.taskId, run);
+      if (!checked) throw new Error('Task benchmark run is not valid');
       const all = this.runsOf(data, run.taskId);
       const mine = all.filter((r) => r.taskCreatedAt === run.taskCreatedAt);
       if (mine.some((r) => r.state === 'running')) return 'busy';
@@ -254,7 +270,7 @@ export class TaskBenchmarkReplayStore {
       // Runs of an earlier incarnation of this id are not this Task's.
       this.store.write({
         version: 1,
-        tasks: { ...data.tasks, [run.taskId]: [...kept, run] },
+        tasks: { ...data.tasks, [run.taskId]: [...kept, checked] },
       });
       return 'added';
     } finally {
@@ -279,8 +295,8 @@ export class TaskBenchmarkReplayStore {
         (run) => run.runId === runId && run.taskCreatedAt === taskCreatedAt,
       );
       if (index < 0) return undefined;
-      const next = transition(structuredClone(runs[index]!));
-      if (!parseRun(taskId, next))
+      const next = parseRun(taskId, transition(runs[index]!));
+      if (!next || next.runId !== runId || next.taskCreatedAt !== taskCreatedAt)
         throw new Error('Task benchmark run update is not valid');
       runs[index] = next;
       this.store.write({

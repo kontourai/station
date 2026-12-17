@@ -6,7 +6,7 @@
  * `OrchestrationService` over a real `EventStore`. Only the engines are
  * deterministic fakes.
  */
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PROJECT_SESSION_CONTEXT_METADATA_KEY } from '@kontourai/station-contracts/provider';
 import type {
@@ -134,6 +134,55 @@ async function setup(options: { armTimeoutMs?: number; commit?: string } = {}) {
 }
 
 describe('Task benchmark replay runner (#6583)', () => {
+  test('refuses private fields on writes and skips malformed stored runs without hiding valid ones', async () => {
+    const { world, store, run, read } = await setup();
+    const file = join(world.home, TASK_BENCHMARK_RUN_STORE_FILE);
+    const original = readFileSync(file, 'utf8');
+    const { taskId, taskCreatedAt, runId } = run;
+    await expect(
+      store.update(taskId, taskCreatedAt, runId, (r) => ({
+        ...r,
+        prompt: PROMPT,
+      })),
+    ).rejects.toThrow(/not valid/);
+    const extra = { ...run, runId: 'extra', criteria: CRITERIA };
+    await expect(store.add(extra)).rejects.toThrow(/not valid/);
+    expect(readFileSync(file, 'utf8')).toEqual(original);
+    const malformed = [
+      { prompt: PROMPT },
+      { arms: [] },
+      ...[
+        { index: 1 },
+        { approvalMode: 'never' },
+        {
+          declared: {
+            worker: 'foreman',
+            harness: { type: 'test', model: 'demo', token: 'private' },
+          },
+        },
+        { observed: { worktree: { committed: 'true', uncommitted: false } } },
+        {
+          workspace: {
+            branch: 'b',
+            baseCommit: 'c',
+            verifiedHead: 'c',
+            prompt: PROMPT,
+          },
+        },
+      ].map((fields) => ({
+        arms: [{ ...run.arms[0], ...fields }, run.arms[1]],
+      })),
+    ].map((fields, i) => ({ ...run, runId: `bad-${i}`, ...fields }));
+    writeFileSync(
+      file,
+      JSON.stringify({ version: 1, tasks: { [taskId]: [...malformed, run] } }),
+    );
+    expect(
+      new TaskBenchmarkReplayStore(world.home).list(taskId, taskCreatedAt),
+    ).toEqual({ state: 'listed', runs: [run] });
+    expect(read()).toEqual(run);
+  });
+
   test('runs each arm in a fresh worktree at the starting commit and sends only the prompt', async () => {
     const { world, runner, input, read, prompt } = await setup();
     expect(prompt).toBe(PROMPT);

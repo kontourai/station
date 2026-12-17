@@ -58,8 +58,10 @@ export const TASK_BENCHMARK_REPLAY_LIMITS = Object.freeze({
  */
 export type TaskBenchmarkReplayApprovalMode = 'ask' | 'auto';
 
-export const TASK_BENCHMARK_REPLAY_APPROVAL_MODES: readonly TaskBenchmarkReplayApprovalMode[] =
-  ['ask', 'auto'];
+export const TASK_BENCHMARK_REPLAY_APPROVAL_MODES = [
+  'ask',
+  'auto',
+] as const satisfies readonly TaskBenchmarkReplayApprovalMode[];
 
 export interface TaskBenchmarkReplayArmRequest {
   /** A suite configuration name; required exactly when the suite has any. */

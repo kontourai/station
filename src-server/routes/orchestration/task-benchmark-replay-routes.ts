@@ -174,9 +174,7 @@ const armSchema = z
       .optional(),
     engine: z.string().min(1).max(R.engineChars),
     model: z.string().min(1).max(R.modelChars),
-    approvalMode: z.enum(
-      TASK_BENCHMARK_REPLAY_APPROVAL_MODES as unknown as ['ask', 'auto'],
-    ),
+    approvalMode: z.enum(TASK_BENCHMARK_REPLAY_APPROVAL_MODES),
   })
   .strict();
 const planShape = {
