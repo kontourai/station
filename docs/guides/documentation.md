@@ -35,6 +35,16 @@ frontmatter with a `status` of `current`, `superseded`, `merged`, or
 Cite an ADR the record builds on or replaces as `adr` evidence whose `ref` is
 the ADR's path. ADR status words such as `accepted` are refused.
 
+Use repository-relative, tracked file paths for `doc` and `adr` evidence.
+`npm run docs:reference:gate` checks these files and source paths in the
+decision body. For evidence from a branch that will be squashed, cite its
+pull request so readers can find it from a fresh clone. Link external code
+to its own repository. The local gate does not fetch external references.
+
+Add a [review record](documentation-review-ledger.md#keep-reviews-fresh)
+for each new decision. Classify policy separately from what you have
+verified in the implementation. The generated index has its own record.
+
 Run `npm run gen:decisions-index` to regenerate `docs/decisions/index.md`, and
 `npm run check:decisions` to validate the records and the index. `ci:fast` runs
 that check in the `fast-checks` lane (reconciled by the required `Source

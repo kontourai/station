@@ -1,7 +1,7 @@
 /**
  * Work Item Provider Routes — project-scoped provider seam (roadmap archive#583,
  * part of epic archive#580, S3). Mounted at /api/projects/:slug/work-items.
- * Read-only this slice; aggregates every registered backend and never
+ * The listing aggregates every registered backend and never
  * fails the request for a backend's own absence (see
  * `WorkItemProviderService`).
  */
@@ -11,12 +11,18 @@ import {
   type SessionReadAuthority,
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import {
   getTenantRequestContext,
   loadHostedTenantRegistryFromEnvironment,
 } from '../../runtime/bootstrap/runtime-tenant-context.js';
+import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import type { AssignmentClaimService } from '../../services/evidence/assignment-claim-service.js';
+import {
+  TrackerError,
+  trackerCommand,
+} from '../../services/projects/tracker-account.js';
+import type { createTrackerWork } from '../../services/projects/tracker-work.js';
 import type { WorkItemProviderService } from '../../services/projects/work-item-provider-service.js';
 import { errorMessage } from '../schemas/schemas.js';
 import { getCachedUser } from '../system/auth.js';
@@ -28,6 +34,10 @@ import {
 
 export interface WorkItemRouteDeps {
   githubIssueImport?: GitHubIssueImport;
+  tracker?: {
+    allowed: (request: Request) => boolean;
+    run: ReturnType<typeof createTrackerWork>;
+  };
   /** Resolve a project slug to its workspace path (workingDirectory). */
   getWorkspacePath: (slug: string) => string | undefined;
   /**
@@ -49,7 +59,8 @@ export function createWorkItemRoutes(
   workItemProviderService: Pick<WorkItemProviderService, 'listWorkItems'>,
   deps: WorkItemRouteDeps,
 ) {
-  const app = new Hono<{ Variables: { cwd: string; slug: string } }>();
+  type Environment = { Variables: { cwd: string; slug: string } };
+  const app = new Hono<Environment>();
   const hostedTenantRegistry = loadHostedTenantRegistryFromEnvironment();
   const readAuthorityFor =
     deps.getSessionReadAuthority ??
@@ -75,6 +86,58 @@ export function createWorkItemRoutes(
     c.set('slug', slug);
     await next();
   });
+
+  const trackerRoute = (manage: boolean) => async (c: Context<Environment>) => {
+    c.header('Cache-Control', 'no-store');
+    const tracker = deps.tracker;
+    if (hostedRequest(c.req.raw) || !tracker?.allowed(c.req.raw))
+      return c.notFound();
+    if (!/^application\/json(?:;|$)/i.test(c.req.header('content-type') ?? ''))
+      return c.json({ success: false, error: 'Expected JSON.' }, 415);
+    const raw = await readBoundedRequestBody(c.req.raw, 16 * 1024);
+    if (raw.status === 'too-large')
+      return c.json(
+        { success: false, error: 'Tracker request too large.' },
+        413,
+      );
+    let payload: unknown;
+    if (raw.status === 'ok') {
+      try {
+        payload = JSON.parse(raw.body);
+      } catch {
+        return c.json({ success: false, error: 'Invalid JSON.' }, 400);
+      }
+    }
+    const command = trackerCommand.safeParse(payload);
+    if (!command.success)
+      return c.json(
+        { success: false, error: 'Check the tracker details and try again.' },
+        400,
+      );
+    if (
+      manage !==
+      ['connect', 'configure', 'disconnect'].includes(command.data.op)
+    )
+      return c.notFound();
+    try {
+      const data = await tracker.run(c.get('slug'), c.req.raw, command.data);
+      if (!tracker.allowed(c.req.raw)) return c.notFound();
+      return c.json({ success: true, data });
+    } catch (error) {
+      return c.json(
+        {
+          success: false,
+          error:
+            error instanceof TrackerError
+              ? error.publicMessage
+              : 'Could not verify the tracker. Check the account, board, permissions and host keyring.',
+        },
+        422,
+      );
+    }
+  };
+  app.post('/tracker', trackerRoute(false));
+  app.post('/tracker/account', trackerRoute(true));
 
   app.get('/', async (c) => {
     const search = c.req.query('githubIssues');

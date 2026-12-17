@@ -546,3 +546,98 @@ export async function runJobWithReceipt(
     reason: 'missing_or_invalid_run_receipt',
   };
 }
+
+/**
+ * Submit a separate, single-use rehearsal. The caller supplies a safe probe
+ * prompt and an opaque attempt id, never the production prompt or job name.
+ * This runs a real agent under its usual grants. It is not a sandbox.
+ */
+export async function scheduleRehearsal(
+  apiBase: string,
+  probe: Readonly<{
+    attempt: string;
+    agent: string;
+    displayName: string;
+    prompt: string;
+    timeMs: number;
+    dedicated: boolean;
+  }>,
+  opts?: ClientRequestOptions,
+): Promise<{ name: string; jobId: string }> {
+  if (
+    !/^[a-z0-9-]{12,48}$/.test(probe.attempt) ||
+    !probe.agent.trim() ||
+    !probe.prompt.trim()
+  )
+    throw new Error(
+      'A rehearsal needs a unique attempt, an agent and a probe prompt.',
+    );
+  const name = `rehearsal-${probe.attempt}`;
+  const { providers } = await getSchedulerStatus(apiBase, opts);
+  const builtin = providers['built-in'];
+  if (!builtin?.running || builtin.healthy === false)
+    throw new Error('The built-in scheduler is unavailable.');
+  const body: AddJobOpts = {
+    name,
+    requestKey: name,
+    agent: probe.agent,
+    prompt: probe.prompt,
+    displayName: probe.displayName,
+    schedule: { kind: 'at', timeMs: probe.timeMs, deleteAfterRun: true },
+    ...(probe.dedicated
+      ? { target: { kind: 'dedicated', agent: probe.agent } }
+      : {}),
+  };
+  await createJob(apiBase, body, opts);
+  const job = (await listJobs(apiBase, opts)).find(
+    (j) => j.name === name && j.provider === 'built-in',
+  );
+  const jobId = job?.unattendedPrincipal?.jobId;
+  if (
+    !jobId ||
+    !job ||
+    job.ownerNeeded ||
+    job.monitor ||
+    job.projectId ||
+    job.eventTrigger ||
+    job.agent !== probe.agent ||
+    job.prompt !== probe.prompt ||
+    job.schedule?.kind !== 'at' ||
+    job.schedule.timeMs !== probe.timeMs ||
+    (probe.dedicated
+      ? job.target?.kind !== 'dedicated' ||
+        job.target.agent !== probe.agent ||
+        job.target.workspace
+      : job.target)
+  )
+    throw new Error('Check the rehearsal in Automations before trying again.');
+  return { name, jobId };
+}
+
+/**
+ * Only the named automatic run and independent, attempt-specific evidence
+ * from the plugin can verify a rehearsal. Never infer tool use from output.
+ */
+export async function observeRehearsal(
+  apiBase: string,
+  probe: Readonly<{ name: string; jobId: string }>,
+  verify: (receipt: SchedulerLogEntry) => Promise<boolean>,
+  opts?: ClientRequestOptions,
+): Promise<'pending' | 'failed' | 'unverified' | 'verified'> {
+  const rows = await getJobLogs(
+    apiBase,
+    probe.name,
+    { providerId: 'built-in' },
+    opts,
+  );
+  const matches = rows.filter(
+    (row) => row.jobId === probe.jobId && !row.manual,
+  );
+  if (matches.length !== 1) return 'unverified';
+  const run = matches[0]!;
+  if (run.state === 'running') return 'pending';
+  if (run.state === 'indeterminate') return 'unverified';
+  if (run.skipped || !run.success) return 'failed';
+  if (!run.completedAt || run.state === 'failed') return 'unverified';
+  return (await verify(run)) ? 'verified' : 'unverified';
+}

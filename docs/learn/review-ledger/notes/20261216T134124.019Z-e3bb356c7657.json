@@ -1,0 +1,23 @@
+{
+  "revision": "69e6de71f58b0081edb0b799e4fc2f1c777b1a4a",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked source capture before loading the controller and cancellation on navigation, Station change and unmount. A draft still opens the composer without sending. The controller now unmounts after the source request finishes.","inputs":["src-ui/src/components/chat/DeferredTaskShapingHost.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked source capture before loading the controller and cancellation on navigation, Station change and unmount. A draft still opens the composer without sending. The controller now unmounts after the source request finishes.","inputs":["src-ui/src/components/chat/DeferredTaskShapingHost.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced New Task from this through the source chat, preserved draft, queued follow-up and proposal acceptance. The controller now receives only an active operation. The source session and turn still bind the proposal, and only Create Task accepts it. Focused tests cover these paths without live provider calls.","inputs":["src-ui/src/components/chat/TaskShapingComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced New Task from this through the source chat, preserved draft, queued follow-up and proposal acceptance. The controller now receives only an active operation. The source session and turn still bind the proposal, and only Create Task accepts it. Focused tests cover these paths without live provider calls.","inputs":["src-ui/src/components/chat/TaskShapingComposer.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Traced New Task from this through the source chat, preserved draft, queued follow-up and proposal acceptance. The controller now receives only an active operation. The source session and turn still bind the proposal, and only Create Task accepts it. Focused tests cover these paths without live provider calls.","inputs":["src-ui/src/components/chat/TaskShapingComposer.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Traced New Task from this through the source chat, preserved draft, queued follow-up and proposal acceptance. The controller now receives only an active operation. The source session and turn still bind the proposal, and only Create Task accepts it. Focused tests cover these paths without live provider calls.","inputs":["src-ui/src/components/chat/TaskShapingComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced New Task from this through the source chat, preserved draft, queued follow-up and proposal acceptance. The controller now receives only an active operation. The source session and turn still bind the proposal, and only Create Task accepts it. Focused tests cover these paths without live provider calls.","inputs":["src-ui/src/components/chat/TaskShapingComposer.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified that repeated requests during loading and sending produce one turn, then a later request targets the next conversation. The cancellation, authority and unsent draft cases also passed.","inputs":["src-ui/src/__tests__/TaskShapingComposer.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified that repeated requests during loading and sending produce one turn, then a later request targets the next conversation. The cancellation, authority and unsent draft cases also passed.","inputs":["src-ui/src/__tests__/TaskShapingComposer.test.tsx"]}
+  ]
+}

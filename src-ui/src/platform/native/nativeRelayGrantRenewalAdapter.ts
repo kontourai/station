@@ -1,6 +1,8 @@
 import {
   type NativeRelayGrantRenewalAdapter,
   type NativeRelayGrantRenewalStatus,
+  NativeRelayGrantRenewalSupervisor,
+  type NativeRelayRouteProfileStorage,
   type NativeRelayRouteSelection,
 } from './nativeRelayGrantRenewalSupervisor';
 import { invokeTauri } from './tauriInvoke';
@@ -335,3 +337,23 @@ export function createNativeRelayGrantRenewalAdapter(
 
 export const nativeRelayGrantRenewalAdapter =
   createNativeRelayGrantRenewalAdapter();
+
+// Keep native-only setup behind the same lazy import as the host adapter.
+export function createNativeRelayRenewalSupervisor(
+  storage: NativeRelayRouteProfileStorage,
+) {
+  return new NativeRelayGrantRenewalSupervisor(
+    storage,
+    nativeRelayGrantRenewalAdapter,
+    undefined,
+    Date.now,
+    undefined,
+    undefined,
+    (issue) => {
+      if (issue)
+        console.error(
+          `Native relay grant renewal paused: ${issue.routeCount} saved routes exceed the ${issue.maxRoutes}-route limit.`,
+        );
+    },
+  );
+}
