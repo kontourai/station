@@ -1,0 +1,15 @@
+{
+  "revision": "cbd8b122dccaaa411a290b836e9e57994ecead45",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Walked the repository example on committed Git history. Verified the paused exit, refusal of ambiguous or stale answers and revision without notes, and the report for revision and cancellation. This checks a local exercise with no authenticated approval or agent execution.","inputs":["docs/guides/development.md","factory.yaml","workers/foreman/worker.md","scripts/open-factory-review.mjs","scripts/__tests__/open-factory-review.test.ts"]},
+
+    {"path":"workers/foreman/worker.md","note":"Read the worker instructions and compared the gate, stage sequence and allowed actions with the definition and walkthrough.","inputs":["workers/foreman/worker.md","factory.yaml","scripts/open-factory-review.mjs"]},
+
+    {"path":"schemas/open-factory/0.2.0/UPSTREAM.md","note":"Compared the three schema files and license with the pinned upstream revision. Checked the local validator and verified the example independently.","inputs":["schemas/open-factory/0.2.0/UPSTREAM.md","schemas/open-factory/0.2.0/LICENSE","schemas/open-factory/0.2.0/common.schema.json","schemas/open-factory/0.2.0/factory.schema.json","schemas/open-factory/0.2.0/worker.schema.json","scripts/open-factory-review.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked scripts/AGENTS.md and the testing guide against the new entry. The test uses a disposable Git repository with bounded children in the process-heavy group. Scheduling limits and resource ownership rules are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked scripts/AGENTS.md and the testing guide against the new entry. The test uses a disposable Git repository with bounded children in the process-heavy group. Scheduling limits and resource ownership rules are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

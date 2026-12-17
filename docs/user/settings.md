@@ -662,8 +662,12 @@ participating browser and choose **Ask agent**. Select a published answer
 and expand **Answer details** to check the requester, model and revision.
 A Project admin can choose **Accept this answer** on the latest version.
 One answer can be accepted per conversation. Contributors can return through
-**Open accepted answer** while they have access. Acceptance leaves the Task
-open and spends no model credits.
+**Open accepted answer** while they have access. Choose **Copy decision link**
+to bring that revision back to the original conversation. Paste it yourself
+after checking the recipients. The link uses the address you are visiting
+and grants no access. Recipients need to reach the same Station, sign in and
+have permission to read the answer. Acceptance leaves the Task open and
+spends no model credits.
 
 Choose **Capture** beside **Screens**, then select a Browser or Device session
 from the Task's Project and capture it. Commit workspace changes first. Place a

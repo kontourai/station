@@ -1,5 +1,54 @@
 [
   {
+    "timestampUtc": "2026-12-17T17:58:21Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261217.50107332195",
+    "sha": "24c7d22170abe9a4ccbc23374bf26a7c2947fcba",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/50107332195",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261217.50107332195 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "d3352e502910499d286e1079ab835c1b3589990e",
+      "groups": {
+        "feat": [
+          "[#6138](https://github.com/kontourai/station/pull/6138) feat(automation): set up and follow new issue and pull request triggers in Settings and the Task view, behind a preview (#5869)",
+          "[#6579](https://github.com/kontourai/station/pull/6579) feat(previews): graduate workload budgets and fix trust and recovery blockers",
+          "[#6545](https://github.com/kontourai/station/pull/6545) feat(connect): guide remote access, improve phone pairing and remember verified devices",
+          "[#6568](https://github.com/kontourai/station/pull/6568) feat(appearance): add theme-aware backgrounds and protect text over photos",
+          "[#6577](https://github.com/kontourai/station/pull/6577) feat(desktop): update signed local servers with idle or confirmed restarts",
+          "[#6524](https://github.com/kontourai/station/pull/6524) feat(tasks): import issues and review updates for GitHub, Jira and Linear",
+          "[#6536](https://github.com/kontourai/station/pull/6536) feat(ui): show live speech activity and agent identity in Station Voice calls",
+          "[#6566](https://github.com/kontourai/station/pull/6566) feat(knowledge): improve scoped search and benchmark retrieval against KiroCrew",
+          "[#6569](https://github.com/kontourai/station/pull/6569) feat(scheduler): wake one-time jobs on time and verify rehearsal runs"
+        ],
+        "fix": [
+          "[#6632](https://github.com/kontourai/station/pull/6632) fix(chat): repair main after the phone composer redesign",
+          "[#6574](https://github.com/kontourai/station/pull/6574) fix(chat): compact the phone composer and surface project navigation in the header",
+          "[#6564](https://github.com/kontourai/station/pull/6564) fix(tooling): check edits before commit and require real focused test results",
+          "[#6578](https://github.com/kontourai/station/pull/6578) fix(chat): keep long model names clear of reply actions",
+          "[#6573](https://github.com/kontourai/station/pull/6573) fix(ui): give phone addresses, live questions and docked devices more room"
+        ],
+        "ci": [
+          "[#6587](https://github.com/kontourai/station/pull/6587) ci(security): require fresh RustSec and crates.io checks for native releases"
+        ],
+        "docs": [
+          "[#6572](https://github.com/kontourai/station/pull/6572) docs: verify decision records and check local evidence"
+        ],
+        "other": [
+          "[#6424](https://github.com/kontourai/station/pull/6424) build(deps): update 39 runtime, UI and tooling dependencies"
+        ]
+      },
+      "note": null,
+      "commitCount": 17
+    }
+  },
+  {
     "timestampUtc": "2026-12-17T03:26:06Z",
     "channel": "nightly-npm",
     "version": "0.13.0-nightly.20261217.49962521657",

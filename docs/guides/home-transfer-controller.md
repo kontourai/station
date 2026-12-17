@@ -759,8 +759,35 @@ duplicate sign-ins. If the original Station is already offline when you open
 the app, select the standby yourself and
 check its status. There is no automatic switch back.
 
+### Verify a room move between computers
+
+The [live room check](../../scripts/room-copy-live.mts) creates a temporary
+Project and Station home on each computer. Use the same revision and Node 24
+on both. Run `npm run dependencies:ci` in both checkouts. In WSL2, use Linux
+Node and keep the checkout and temporary files on the Linux filesystem.
+
+Use a free port on both computers. The example uses `47311`. Set
+`STATION_ROOM_LIVE_PORT` to that port on both. Generate a fresh 32-byte random
+key and set `STATION_ROOM_LIVE_KEY` to the same 64 hexadecimal characters
+on both through a private channel. Keep the key out of shell history.
+
+| Step | Computer | Command |
+| --- | --- | --- |
+| 1. Receive | Destination | `node --import tsx scripts/room-copy-live.mts target` |
+| 2. Connect | Source | `ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:47311:127.0.0.1:47311 studio` |
+| 3. Move | Source, second terminal | `node --import tsx scripts/room-copy-live.mts source` |
+
+Replace `studio` with your SSH destination. Leave the authenticated tunnel
+open during the test. The check takes the destination offline briefly, saves
+a message on the source, then moves the room. It verifies the history in order
+and confirms that only the destination accepts writes after both homes reopen.
+
+Check that **both processes exit successfully**. Close the tunnel and clear
+the test variables. This exercises the server's room operations with synthetic
+data. It does not test an installed desktop app or replace a backup.
+
 The [setup tests](../../src-server/runtime/routes/__tests__/project-room-setup.test.ts),
 [HTTP tests](../../src-server/runtime/routes/__tests__/project-room-continuity.test.ts)
 and [process test](../../src-server/runtime/routes/__tests__/project-room-continuity.process.test.ts)
-exercise isolated homes on loopback. They do not certify a two-machine
-installation or provide a general backup procedure.
+exercise isolated homes on one computer. The [cross-platform replay](../../scripts/room-copy-platforms.mts)
+checks signed requests across operating systems without a live connection.
