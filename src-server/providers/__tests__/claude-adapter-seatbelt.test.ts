@@ -418,19 +418,46 @@ describe('#2494: the Claude adapter confines a full-access workspace start with 
     const starting = startConfined('confined-proxy', {
       agent: { slug: 'oauth-agent', toolServers: [def] },
     });
+    // The SDK (0.3.345, #6424) sends MCP servers in the `initialize` control
+    // request on the child's stdin and launches it with --await-initialize,
+    // not as --mcp-config on argv. The confined child must still get both.
     await vi.waitFor(() =>
-      expect(FakeClaudeChild.newest?.spawnArgs.args).toContain('--mcp-config'),
+      expect(FakeClaudeChild.newest?.spawnArgs.args).toContain(
+        '--await-initialize',
+      ),
     );
     const child = FakeClaudeChild.newest!;
     expect(child.spawnArgs.command).toBe('/usr/bin/sandbox-exec');
-    const args = child.spawnArgs.args;
-    const config = JSON.parse(args[args.indexOf('--mcp-config') + 1]!);
-    const url = config.mcpServers.remote.url;
-    expect(url).toContain('/mcp/oauth-proxy/remote/confined-proxy?token=');
-    expect(JSON.stringify(child.spawnArgs)).not.toContain(
-      'remote-bearer-canary',
-    );
+    expect(child.spawnArgs.args).not.toContain('--mcp-config');
+    let stdin = '';
+    child.stdin.on('data', (chunk: Buffer) => {
+      stdin += chunk.toString('utf8');
+    });
+    const initialize = await vi.waitFor(() => {
+      const request = stdin
+        .split('\n')
+        .flatMap((line) => {
+          try {
+            return [JSON.parse(line)];
+          } catch {
+            return [];
+          }
+        })
+        .find(
+          (frame) =>
+            frame?.type === 'control_request' &&
+            frame.request?.subtype === 'initialize',
+        )?.request;
+      expect(request?.mcpServers?.remote).toBeDefined();
+      return request;
+    });
+    // The remote bearer never reaches the engine, by any channel.
+    for (const channel of [child.spawnArgs, spawnedEnv(), stdin])
+      expect(JSON.stringify(channel)).not.toContain('remote-bearer-canary');
     expect(JSON.stringify(spawnedEnv())).not.toContain('STATION_MCP_OAUTH_');
+    const url = initialize.mcpServers.remote.url;
+    expect(url).toContain('/mcp/oauth-proxy/remote/confined-proxy?token=');
+    expect(url).not.toContain('confined-mcp.example');
     vi.stubGlobal(
       'fetch',
       async (input: string | URL | Request, init?: RequestInit) => {
