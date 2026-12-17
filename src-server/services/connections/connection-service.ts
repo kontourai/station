@@ -2443,6 +2443,8 @@ export class ConnectionService {
       if (binding && this.agentRegistry?.saveNative) {
         await this.agentRegistry.saveNative(binding.id, writeSettings);
       } else if (binding && this.agentRegistry) {
+        // Test compositions only: production always wires saveNative, so this
+        // three-step path (with no put-back) never runs against a real home.
         const registered = (
           await this.agentRegistry.load()
         ).engineConnections.find(
