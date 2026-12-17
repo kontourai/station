@@ -6,6 +6,10 @@
  * that shows it, so every surface goes through these helpers. The raw value is
  * never changed: the call's arguments, and the details views that print them,
  * keep the text exactly as the engine sent it.
+ *
+ * The one implementation (#3417): `@kontourai/station-shared/display-text`
+ * re-exports it, and `sanitizeUntrustedDisplayText` in `./orchestration` is a
+ * bounded wrapper over `displayText`.
  */
 
 /**
@@ -20,11 +24,15 @@
  * U+3164, U+FFA0), Mongolian variation selectors (U+180B–180F), the blank
  * braille pattern (U+2800), and variation selectors (U+FE00–FE0F,
  * U+E0100–E01EF), except VS15/VS16 after an emoji, which choose how it is
- * drawn. ZWJ and ZWNJ are kept: emoji and several scripts need them, and
- * they cannot hide a word.
+ * drawn. ZWJ and ZWNJ are kept between the characters they join: emoji and
+ * several scripts need them, and they cannot hide a word. At either end of a
+ * word they join nothing, so `EDGE_JOINERS` removes them there.
  */
 const INVISIBLE_FORMAT =
   /[\u00AD\u061C\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF\u{E0000}-\u{E007F}]|[\u115F\u1160\u2800\u3164\uFFA0]|\u034F|[\u180B-\u180F]|[\uFE00-\uFE0D]|[\u{E0100}-\u{E01EF}]|(?<!\p{Emoji})(?:\uFE0E|\uFE0F)/gu;
+
+/** ZWJ and ZWNJ at the start or end of a word, where they join nothing. */
+const EDGE_JOINERS = /(?<=^|\s)[\u200C\u200D]+|[\u200C\u200D]+(?=\s|$)/gu;
 
 /** C0, DEL and C1 controls. Replaced by a space, not deleted, so "a\u0085b"
  * does not merge into one word. */
@@ -42,13 +50,14 @@ const LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/u;
 
 /**
  * The displayed form of untrusted text: invisible format characters
- * (`INVISIBLE_FORMAT`) removed, control characters turned into spaces,
- * whitespace collapsed onto one trimmed line.
+ * (`INVISIBLE_FORMAT`) and joiners at a word's edge removed, control
+ * characters turned into spaces, whitespace collapsed onto one trimmed line.
  */
 export function displayText(value: string): string {
   return value
     .replace(INVISIBLE_FORMAT, '')
     .replace(CONTROL_CHARACTERS, ' ')
+    .replace(EDGE_JOINERS, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
