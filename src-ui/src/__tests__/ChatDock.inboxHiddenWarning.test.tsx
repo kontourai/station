@@ -29,7 +29,11 @@ import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { ChatSession } from '../types';
 
 const HELD = Date.parse('2026-12-09T16:52:00Z');
-const reads = vi.hoisted(() => ({ tasks: false, remote: false }));
+const reads = vi.hoisted(() => ({
+  tasks: false,
+  remote: false,
+  inventoryAt: 0,
+}));
 
 const contentArea = vi.hoisted(() => ({
   props: null as null | { onExecutionModelSelect?: unknown },
@@ -221,7 +225,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     useFeaturePreviewsQuery: () => ({ data: preview.settled ? [] : undefined }),
     useConversationInventoryQuery: () => ({
       data: [],
-      dataUpdatedAt: HELD,
+      dataUpdatedAt: reads.inventoryAt || HELD,
       isPending: false,
       isError: false,
       isFetching: false,
@@ -330,6 +334,7 @@ beforeEach(() => {
   preview.settled = true;
   reads.tasks = false;
   reads.remote = false;
+  reads.inventoryAt = 0;
   window.localStorage.clear();
   deviceSettingsStore.merge({ inboxOpen: true });
   window.history.replaceState({}, '', '/?dock=open');
@@ -365,7 +370,9 @@ test('a hidden Inbox warning returns when a different read fails over the same h
   ).toBeNull();
   first.unmount();
 
-  // The same failure, remounted: still hidden.
+  // The same failure, remounted after conversations answered again (a newer
+  // held time): still hidden.
+  reads.inventoryAt = HELD + 60_000;
   const again = await mountDock();
   expect(
     within(again.inbox).queryByText("Couldn't refresh your chats"),

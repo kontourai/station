@@ -8,7 +8,13 @@ export function HideableHeldReadNote({
   settling = false,
   ...props
 }: Omit<ComponentProps<typeof HeldReadNote>, 'onHide'> & {
-  warning: { id: string; label: string; facts: readonly unknown[] };
+  warning: {
+    id: string;
+    label: string;
+    facts: readonly unknown[];
+    /** Replaces the default `[since, ...facts]` when the held time moves on its own. */
+    fingerprint?: string;
+  };
   /**
    * The read has not answered yet (a retry in flight, or a refetch that reset
    * it to pending): neither the same failure nor a recovery. A hidden choice
@@ -24,7 +30,9 @@ export function HideableHeldReadNote({
       : props.failed
         ? {
             label: warning.label,
-            fingerprint: JSON.stringify([props.since, ...warning.facts]),
+            fingerprint:
+              warning.fingerprint ??
+              JSON.stringify([props.since, ...warning.facts]),
           }
         : null,
   );

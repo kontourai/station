@@ -25,7 +25,11 @@ import {
   type InboxGroupListProps,
 } from './InboxGroupList';
 import { InboxPullRequestFilter, InboxScopeFilter } from './InboxScopeFilter';
-import { INBOX_REFRESH_WARNING, type InboxFailedRead } from './inboxRetry';
+import {
+  INBOX_REFRESH_WARNING,
+  type InboxFailedRead,
+  inboxRefreshFingerprint,
+} from './inboxRetry';
 import {
   type InboxPanelControllerOptions,
   useInboxPanelController,
@@ -359,10 +363,7 @@ function InboxReadFailure({
       : sync.failed
         ? {
             label: INBOX_REFRESH_WARNING.label,
-            fingerprint: JSON.stringify([
-              sync.heldSince ?? 0,
-              ...(sync.failedReads ?? []),
-            ]),
+            fingerprint: inboxRefreshFingerprint(sync.failedReads ?? []),
           }
         : null,
   );
@@ -378,29 +379,18 @@ function InboxReadFailure({
     <ErrorState
       variant="compact"
       title={held ? "Couldn't refresh your chats" : "Couldn't load your chats"}
-      onRetry={hide ? undefined : retry}
+      // Under the title, so the one Retry keeps its place beside it and a
+      // narrow list does not wrap the title around two actions.
+      description={
+        hide && (
+          <Button variant="ghost" tone="link" size="sm" onClick={hide}>
+            Hide until it changes
+          </Button>
+        )
+      }
+      onRetry={retry}
       retryingLabel="Retrying…"
       retrying={retrying}
-      action={
-        hide ? (
-          <>
-            {retry && (
-              <Button
-                variant="ghost"
-                tone="link"
-                size="sm"
-                pending={retrying}
-                onClick={retry}
-              >
-                {retrying ? 'Retrying…' : 'Retry'}
-              </Button>
-            )}
-            <Button variant="ghost" size="sm" onClick={hide}>
-              Hide until it changes
-            </Button>
-          </>
-        ) : undefined
-      }
     />
   );
 }

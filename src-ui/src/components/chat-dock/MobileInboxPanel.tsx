@@ -25,7 +25,11 @@ import {
 import { ErrorState, SkeletonList } from '../state';
 import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
 import { InboxGroupList, type InboxGroupListProps } from './InboxGroupList';
-import { INBOX_REFRESH_WARNING, type InboxFailedRead } from './inboxRetry';
+import {
+  INBOX_REFRESH_WARNING,
+  type InboxFailedRead,
+  inboxRefreshFingerprint,
+} from './inboxRetry';
 import { MobileInboxSelection } from './MobileInboxSelection';
 import { MobileInboxTools } from './MobileInboxTools';
 
@@ -427,7 +431,11 @@ function MobileInboxPanelImpl({
               // A time is for rows on screen; an empty answer has none to date.
               since={hasVisibleItems ? (heldSince ?? 0) : 0}
               failed={hasVisibleItems && Boolean(showLoadError)}
-              warning={{ ...INBOX_REFRESH_WARNING, facts: failedReads ?? [] }}
+              warning={{
+                ...INBOX_REFRESH_WARNING,
+                facts: failedReads ?? [],
+                fingerprint: inboxRefreshFingerprint(failedReads ?? []),
+              }}
               settling={pending || (!loadError && Boolean(refresh?.recovering))}
               retrying={refresh?.phase === 'refreshing'}
               onRefresh={

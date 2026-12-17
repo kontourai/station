@@ -1008,6 +1008,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     isFetching: orchestrationSessionsFetching,
     isError: orchestrationSessionsFailed,
     error: orchestrationSessionsError,
+    dataUpdatedAt: orchestrationSessionsUpdatedAt,
     refetch: refetchOrchestrationSessions,
     isFetchedAfterMount: orchestrationSessionsFetchedAfterMount,
   } = useOrchestrationSessionsQuery();
@@ -1057,20 +1058,37 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         orchestration: {
           failed: orchestrationSessionsFailed,
           error: orchestrationSessionsError,
+          retainedAt: orchestrationSessionsUpdatedAt,
         },
-        inventory: { failed: inventory.isError, error: inventory.error },
-        tasks: { failed: durableTasks.isError, error: durableTasks.error },
-        remote: { failed: remoteInboxFailed, error: remoteInboxSessions.error },
+        inventory: {
+          failed: inventory.isError,
+          error: inventory.error,
+          retainedAt: inventory.dataUpdatedAt,
+        },
+        tasks: {
+          failed: durableTasks.isError,
+          error: durableTasks.error,
+          retainedAt: durableTasks.dataUpdatedAt,
+        },
+        remote: {
+          failed: remoteInboxFailed,
+          error: remoteInboxSessions.error,
+          retainedAt: remoteInboxSessions.dataUpdatedAt,
+        },
       }),
     [
       orchestrationSessionsFailed,
       orchestrationSessionsError,
+      orchestrationSessionsUpdatedAt,
       inventory.isError,
       inventory.error,
+      inventory.dataUpdatedAt,
       durableTasks.isError,
       durableTasks.error,
+      durableTasks.dataUpdatedAt,
       remoteInboxFailed,
       remoteInboxSessions.error,
+      remoteInboxSessions.dataUpdatedAt,
     ],
   );
   const taskItemsFailed = inboxFailedReadList.length > 0;

@@ -135,7 +135,7 @@ function phone(
 const tasksDown = inboxFailedReads({
   orchestration: healthy,
   inventory: healthy,
-  tasks: { failed: true, error: outage },
+  tasks: { failed: true, error: outage, retainedAt: HELD },
   remote: healthy,
 });
 const remoteDown = inboxFailedReads({
@@ -155,15 +155,18 @@ afterEach(() => {
 });
 
 describe('the reads behind the Inbox warning', () => {
-  it('names each failed read, sorted, with its classified failure', () => {
+  it('names each failed read, sorted, with its retained time and classified failure', () => {
     const reads = inboxFailedReads({
-      tasks: { failed: true, error: outage },
+      tasks: { failed: true, error: outage, retainedAt: HELD },
       orchestration: { failed: true, error: refusal },
       inventory: healthy,
       remote: healthy,
     });
-    expect(reads.map(([read]) => read)).toEqual(['orchestration', 'tasks']);
-    expect(reads[0]?.[1]).not.toBe(reads[1]?.[1]);
+    expect(reads.map(([read, retainedAt]) => [read, retainedAt])).toEqual([
+      ['orchestration', 0],
+      ['tasks', HELD],
+    ]);
+    expect(reads[0]?.[2]).not.toBe(reads[1]?.[2]);
     expect(
       inboxFailedReads({
         orchestration: healthy,
@@ -195,6 +198,32 @@ describe.each([
     rerender(ui(remoteDown));
     expect(screen.getByRole('button', hide)).toBeTruthy();
     expect(screen.queryByRole('button', showAgain)).toBeNull();
+  });
+
+  it('stays hidden while healthy reads refresh the held rows around the same failure', () => {
+    const { rerender } = render(ui(tasksDown));
+    fireEvent.click(screen.getByRole('button', hide));
+    // Conversations answered again: the newest held time moves, the failed
+    // read and its retained answer do not.
+    rerender(ui(tasksDown, HELD + 60_000));
+    expect(screen.queryByRole('button', hide)).toBeNull();
+    expect(screen.getByRole('button', showAgain)).toBeTruthy();
+  });
+
+  it('returns when the failed read’s retained answer changes', () => {
+    const { rerender } = render(ui(tasksDown));
+    fireEvent.click(screen.getByRole('button', hide));
+    rerender(
+      ui(
+        inboxFailedReads({
+          orchestration: healthy,
+          inventory: healthy,
+          tasks: { failed: true, error: outage, retainedAt: HELD + 60_000 },
+          remote: healthy,
+        }),
+      ),
+    );
+    expect(screen.getByRole('button', hide)).toBeTruthy();
   });
 
   it('a refetch that resets the failed read to pending keeps the choice', () => {
