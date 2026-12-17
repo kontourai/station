@@ -991,8 +991,10 @@ describe.skipIf(!probe.ok)(
       try {
         // Positive control: the same probe launched unconfined writes its
         // marker, so the denial below is the profile's, not a broken app.
+        // Wait for the marker, not process exit. This short-lived probe can
+        // finish before `open -W` registers its process watcher.
         const unconfined = () =>
-          spawnSync('/usr/bin/open', ['-n', '-W', app], {
+          spawnSync('/usr/bin/open', ['-n', app], {
             timeout: 15_000,
             encoding: 'utf8',
             windowsHide: true,
@@ -1010,7 +1012,7 @@ describe.skipIf(!probe.ok)(
         // executable (-10827) even for the same readable and runnable app.
         const result = await confined(
           worktree,
-          `test -x "${executable}" && test -r "${executable}" && echo readable && /usr/bin/open -n -W "${app}"`,
+          `test -x "${executable}" && test -r "${executable}" && echo readable && /usr/bin/open -n "${app}"`,
         );
         expect(result.stdout.trim()).toBe('readable');
         expect(result.status).not.toBe(0);
