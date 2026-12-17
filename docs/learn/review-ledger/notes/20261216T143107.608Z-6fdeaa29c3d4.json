@@ -1,0 +1,263 @@
+{
+  "revision": "74840cd6f018ee8d05f5b5089d8defc000362930",
+
+  "notes": [
+    {"path":"README.md","note":"The opening describes the desk, phone and teammate journey. The sharing limits name both previews and constrain a decision link to an existing reader.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/design/automations.md","note":"Reviewed the waiting step and budget cases. The optional Inbox projection reads current responsibility and budget without amending the run. Answers still require the mutation.","inputs":["docs/design/automations.md","src-server/runtime/automation-actions-runtime.ts","src-server/services/automation/__tests__/automation-actions-runtime.test.ts","src-server/services/automation/automation-ledger.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked setup help and refresh against the profile. A reader can inspect an Agent without gaining configuration or execution rights.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The pinned outbox probe and negative cases distinguish exact thread receipts from ambiguous delivery. Receipt inspection happens after enqueue and does not prove membership or a human read.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md","docs/reference/api.md","docs/reference/contracts.md","docs/reference/sdk.md","src-server/services/chat-apps/__tests__/buzz-outbound.test.ts","src-server/services/chat-apps/buzz-thread.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked local title filtering and exact citation selection through the member reader. Each published revision needs separate access and the lookup never retrieves private evidence.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Saved selections now bind the setup fingerprint. The invitation preview and send both check availability. The proposed dollar amount grants no spending authority.","inputs":["docs/guides/starter-work.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/__tests__/task-team-invitation.browser.test.tsx","src-ui/src/workspace-panes/TaskTeamInvitation.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Verified task list omission on zero, the incomplete projection flag on failures and eligible wait IDs for positive counts. The answer route checks authority independently.","inputs":["docs/reference/api.md","src-server/routes/operations/automations.ts","src-server/routes/orchestration/tasks.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed both additive TaskMemoryAttention fields and the public formatter against the Task projection and the generated source line.","inputs":["docs/reference/contracts.md","packages/contracts/src/learning-review.ts","src-server/runtime/routes/runtime-routes.ts","src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the publication, decision and exact result selectors against guest rendering and access loss. A stale decision link cannot select another revision.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/account/GuestAnswerDecision.tsx","src-ui/src/views/account/GuestSharedTaskView.tsx","src-ui/src/views/account/GuestTaskAgent.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked separate import and decision receipts, optional per-reader attention and the publication reader's cache scope, failure and withdrawal behavior against their callers.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/learningReview.ts","src-server/routes/orchestration/tasks.ts","src-server/runtime/routes/runtime-routes.ts","src-ui/src/views/account/GuestDeviceOnboarding.tsx","src-ui/src/views/account/GuestSharedTaskView.tsx"]},
+
+    {"path":"docs/user/automations.md","note":"Checked assigned and unassigned wait routing and the separate answer operation against the runtime and Inbox labels.","inputs":["docs/user/automations.md","src-server/routes/operations/automations.ts","src-server/runtime/automation-actions-runtime.ts","src-server/services/automation/__tests__/automation-actions-runtime.test.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the Inbox recovery action refetches shared Task data and distinguishes an unreadable count from an answered question.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md","docs/guides/starter-work.md","src-server/routes/orchestration/tasks.ts","src-ui/src/__tests__/inbox-swipe.browser.test.tsx","src-ui/src/components/chat-dock/InboxGroupList.tsx","src-ui/src/components/chat-dock/TaskInboxAttention.tsx","src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the feature dependencies for Agent setup, invitations and accepted answers. Copying the browser address provides neither membership nor execution permission.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/feature-previews/feature-preview-registry.ts","src-ui/src/__tests__/room-agent-profile.browser.test.tsx","src-ui/src/components/room/RoomAgentProfileDetails.tsx"]},
+
+    {"path":"examples/headless-agent/README.md","note":"Verified signed review publication, separate confirmation, durable decision retry and refusal after replacement in the example and isolated Station exercise.","inputs":["examples/headless-agent/README.md","examples/headless-agent/src/review-exchange.test.ts","examples/headless-agent/src/task-review.ts","tests/helpers/independent-task-review.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The guest page carries the publication and accepted digest through browser approval. The current address differs from an operator-generated link. No sign-in or invitation authority travels with the selector.","inputs":["docs/guides/deployment-authentication.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/views/account/AccountEntryView.tsx","src-ui/src/views/account/GuestDeviceOnboarding.tsx","src-ui/src/views/account/GuestSharedTaskView.tsx","src-ui/src/views/account/GuestTaskReply.tsx","src-ui/src/views/account/account-entry-continuation.ts"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Profile refresh and setup hints read the same Project catalog. Agent identity and the existing administration boundary stay unchanged.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"The stricter reply tag check applies to the offline Buzz experiment only. It adds no public connector or cross-product transport.","inputs":["docs/guides/integrating-station.md"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Local published lesson lookup reads the authorized publication list and leaves the canonical knowledge store and index model intact.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"docs/design/terminal.md","note":"The additions describe two Task attention fields. Terminal streaming, authentication, plugin requests and other routes keep the same wire behavior.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The additions describe two Task attention fields. Terminal streaming, authentication, plugin requests and other routes keep the same wire behavior.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"The formatter and optional attention fields use existing contract modules. They change neither package boundaries nor the definitions of Tasks or authorization.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The formatter and optional attention fields use existing contract modules. They change neither package boundaries nor the definitions of Tasks or authorization.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The formatter and optional attention fields use existing contract modules. They change neither package boundaries nor the definitions of Tasks or authorization.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The member reader cache and signed decision example use existing public operations. The SDK dependency and testing guidance still applies.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The member reader cache and signed decision example use existing public operations. The SDK dependency and testing guidance still applies.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The new guidance uses existing sharing, Task review and collaboration previews. Preview management and learning enrollment are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The new guidance uses existing sharing, Task review and collaboration previews. Preview management and learning enrollment are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Formatting the existing source line preserves the same Station, lesson and revision identity. It changes neither module ownership nor learning access.","inputs":["packages/contracts/src/learning-review.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Formatting the existing source line preserves the same Station, lesson and revision identity. It changes neither module ownership nor learning access.","inputs":["packages/contracts/src/learning-review.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Formatting the existing source line preserves the same Station, lesson and revision identity. It changes neither module ownership nor learning access.","inputs":["packages/contracts/src/learning-review.ts"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Checked all four learning captures. They show the source inspector and owner proposal flow. The new invalidation and cross-reader checks affect published member data and leave those controls and refusal states intact.","inputs":["packages/sdk/src/query-domains/learningReview.ts"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Checked all four learning captures. They show the source inspector and owner proposal flow. The new invalidation and cross-reader checks affect published member data and leave those controls and refusal states intact.","inputs":["packages/sdk/src/query-domains/learningReview.ts"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Checked all four learning captures. They show the source inspector and owner proposal flow. The new invalidation and cross-reader checks affect published member data and leave those controls and refusal states intact.","inputs":["packages/sdk/src/query-domains/learningReview.ts"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Checked all four learning captures. They show the source inspector and owner proposal flow. The new invalidation and cross-reader checks affect published member data and leave those controls and refusal states intact.","inputs":["packages/sdk/src/query-domains/learningReview.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked all four learning captures. They show the source inspector and owner proposal flow. The new invalidation and cross-reader checks affect published member data and leave those controls and refusal states intact.","inputs":["packages/sdk/src/query-domains/learningReview.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Shared the existing in-person credential test between question routing and answering. The operator proof and management boundary remain in force.","inputs":["src-server/routes/operations/automation-operator-proof.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"The reviewer guard now calls the shared credential predicate. The answer route still rechecks the session and the CLI command and arguments are unchanged.","inputs":["src-server/routes/operations/automations.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The reviewer guard now calls the shared credential predicate. The answer route still rechecks the session and the CLI command and arguments are unchanged.","inputs":["src-server/routes/operations/automations.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"The reviewer guard now calls the shared credential predicate. The answer route still rechecks the session and the CLI command and arguments are unchanged.","inputs":["src-server/routes/operations/automations.ts"]},
+
+    {"path":"docs/user/automations.md","note":"The reviewer guard now calls the shared credential predicate. The answer route still rechecks the session and the CLI command and arguments are unchanged.","inputs":["src-server/routes/operations/automations.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The list now distinguishes failed counts and supplies eligible automation wait IDs behind the preview. Task writes, briefs, composer targeting, MCP handlers and SDK entry points retain their existing contracts.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The list now distinguishes failed counts and supplies eligible automation wait IDs behind the preview. Task writes, briefs, composer targeting, MCP handlers and SDK entry points retain their existing contracts.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The list now distinguishes failed counts and supplies eligible automation wait IDs behind the preview. Task writes, briefs, composer targeting, MCP handlers and SDK entry points retain their existing contracts.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The list now distinguishes failed counts and supplies eligible automation wait IDs behind the preview. Task writes, briefs, composer targeting, MCP handlers and SDK entry points retain their existing contracts.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/task-basis-mcp-app.md","note":"The list now distinguishes failed counts and supplies eligible automation wait IDs behind the preview. Task writes, briefs, composer targeting, MCP handlers and SDK entry points retain their existing contracts.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The list now distinguishes failed counts and supplies eligible automation wait IDs behind the preview. Task writes, briefs, composer targeting, MCP handlers and SDK entry points retain their existing contracts.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"The list now distinguishes failed counts and supplies eligible automation wait IDs behind the preview. Task writes, briefs, composer targeting, MCP handlers and SDK entry points retain their existing contracts.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the lazy waiting ledger read, team eligibility and amended deadline calculation. The projection performs no mutation and changes neither scheduling nor the answer authority.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Reviewed the lazy waiting ledger read, team eligibility and amended deadline calculation. The projection performs no mutation and changes neither scheduling nor the answer authority.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Reviewed the lazy waiting ledger read, team eligibility and amended deadline calculation. The projection performs no mutation and changes neither scheduling nor the answer authority.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the lazy waiting ledger read, team eligibility and amended deadline calculation. The projection performs no mutation and changes neither scheduling nor the answer authority.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Reviewed the lazy waiting ledger read, team eligibility and amended deadline calculation. The projection performs no mutation and changes neither scheduling nor the answer authority.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The Task context uses a shared source formatter for the same quoted revision. Its bounded contribution and omission rules remain intact.","inputs":["src-server/runtime/learning-review-runtime.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"The route wiring reuses the reviewer proof and supplies a per-request automation filter to the Task list only. No route paths, bootstrap, browser or device grants, sign-in, passkey or transport handlers changed. The paired device sign-in and step-up captures still show the same flow.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The Task Inbox actions selector binds the existing registered preview with the same identity, copy and default. Other previews and settings are unaffected.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The Task Inbox actions selector binds the existing registered preview with the same identity, copy and default. Other previews and settings are unaffected.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The Task Inbox actions selector binds the existing registered preview with the same identity, copy and default. Other previews and settings are unaffected.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The count query joins marks by Task incarnation and record key for optional automation filtering. It does not alter Task memory writes or grant channel access.","inputs":["src-server/services/orchestration/task-memory-store.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The added per-reader and retry cases use the existing Inbox controls. Responsive breakpoints and the gesture alternative remain the same.","inputs":["src-ui/src/__tests__/inbox-swipe.browser.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The added per-reader and retry cases use the existing Inbox controls. Responsive breakpoints and the gesture alternative remain the same.","inputs":["src-ui/src/__tests__/inbox-swipe.browser.test.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Same-tab member navigation compares the decision digest and still guards unsent replies. Sign-in, browser grants and account isolation remain independent of the fragment.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Same-tab member navigation compares the decision digest and still guards unsent replies. Sign-in, browser grants and account isolation remain independent of the fragment.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Same-tab member navigation compares the decision digest and still guards unsent replies. Sign-in, browser grants and account isolation remain independent of the fragment.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Same-tab member navigation compares the decision digest and still guards unsent replies. Sign-in, browser grants and account isolation remain independent of the fragment.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The extra selector travels with already selected shared work. Device pairing, account approval and Project selection still precede access.","inputs":["src-ui/src/views/account/GuestDeviceOnboarding.tsx"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The extra selector travels with already selected shared work. Device pairing, account approval and Project selection still precede access.","inputs":["src-ui/src/views/account/GuestDeviceOnboarding.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The extra selector travels with already selected shared work. Device pairing, account approval and Project selection still precede access.","inputs":["src-ui/src/views/account/GuestDeviceOnboarding.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"The extra selector travels with already selected shared work. Device pairing, account approval and Project selection still precede access.","inputs":["src-ui/src/views/account/GuestDeviceOnboarding.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The extra selector travels with already selected shared work. Device pairing, account approval and Project selection still precede access.","inputs":["src-ui/src/views/account/GuestDeviceOnboarding.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The optional digest requires one Project and one publication. It never replaces a credential or changes invitation lifetime, pairing, password reset or account checks.","inputs":["src-ui/src/views/account/account-entry-continuation.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The optional digest requires one Project and one publication. It never replaces a credential or changes invitation lifetime, pairing, password reset or account checks.","inputs":["src-ui/src/views/account/account-entry-continuation.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The optional digest requires one Project and one publication. It never replaces a credential or changes invitation lifetime, pairing, password reset or account checks.","inputs":["src-ui/src/views/account/account-entry-continuation.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The optional digest requires one Project and one publication. It never replaces a credential or changes invitation lifetime, pairing, password reset or account checks.","inputs":["src-ui/src/views/account/account-entry-continuation.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Task work facts carry count availability and eligible wait IDs. The projection preserves chat settlement, layout choices, Agent configuration and independent review and failure actions.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Task work facts carry count availability and eligible wait IDs. The projection preserves chat settlement, layout choices, Agent configuration and independent review and failure actions.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Task work facts carry count availability and eligible wait IDs. The projection preserves chat settlement, layout choices, Agent configuration and independent review and failure actions.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Task work facts carry count availability and eligible wait IDs. The projection preserves chat settlement, layout choices, Agent configuration and independent review and failure actions.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Task work facts carry count availability and eligible wait IDs. The projection preserves chat settlement, layout choices, Agent configuration and independent review and failure actions.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Task work facts carry count availability and eligible wait IDs. The projection preserves chat settlement, layout choices, Agent configuration and independent review and failure actions.","inputs":["src-ui/src/views/home/work-facts.ts"]}
+  ]
+}
