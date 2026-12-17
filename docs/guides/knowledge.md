@@ -1517,9 +1517,21 @@ current access to the Project and the shared source Task.
 In a later Task, open **Plan → Read Project lessons**. Members on the Project
 page can open a shared item under **Shared work** and look under **Project
 lessons**. Native relay connections do not support Project lessons.
-Choose a title to read the listed revision. Match the lesson ID and
-revision to the citation in a Task brief. The reader shows the source Task,
-record type, version, source digest, author and publisher. An Agent author
+In **Find a lesson**, enter title text or paste a complete `Source:` line
+from a Task brief. The filter runs locally against readable titles and
+references. A citation must match the Station, lesson ID and exact revision.
+Choose a result to check access again and read the published wording.
+
+To connect a decision to an alternative or a check, publish the supporting
+lesson first. Open **Citation and revisions** and copy the **Task brief
+citation** onto its own line in the decision's proposed instructions.
+Review the whole text for the destination audience. Anyone who can read the
+decision can see the reference. Under **Cited lessons**, readers can open
+the exact revisions they still have permission to read. Each lesson needs
+its own publication and access check.
+
+The reader shows the source Task, record type, version, source digest,
+author and publisher. An Agent author
 appears as **Agent session**. The original Task memory and transcript stay
 private. The reader does not generate an answer or verify the stated checks.
 

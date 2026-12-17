@@ -586,6 +586,18 @@ type CreatedPollStream = Readonly<{
   resource: GitHubCreatedResource;
 }>;
 
+/** Use the same wall budget for a read-only projection and the eventual amendment. */
+export function amendedDeadline(
+  current: AutomationActionIntent,
+  action: AutomationActionIntent['action'],
+) {
+  return current.deadlineAt !== undefined && !current.personTakeoverAt
+    ? current.deadlineAt -
+        current.action.budget.maxWallRuntimeMs +
+        action.budget.maxWallRuntimeMs
+    : undefined;
+}
+
 export interface AutomationLedger {
   listTaskObservations(): (TaskObservation & { deliveryKey: string })[];
   listPriorEpisodeTasks(
@@ -609,6 +621,8 @@ export interface AutomationLedger {
     closedEpisodeIds: string[];
   };
   readIntent(intentId: string): AutomationActionIntent | undefined;
+  /** Read-only batch for Inbox routing. Unlike the tick, never reconciles claims. */
+  waitingIntents(): AutomationActionIntent[];
   /** The latest intent for this Task, or the intent for its exact session. */
   intentForTask(
     taskId: string,
@@ -1532,6 +1546,30 @@ class SqliteAutomationLedger implements AutomationLedger {
     });
   }
 
+  waitingIntents(): AutomationActionIntent[] {
+    return this.read(() => {
+      const rows = this.db
+        .prepare(
+          `SELECT i.intent_id, i.body FROM automation_action_intents i
+        JOIN automation_episodes e ON e.episode_key = i.episode_key
+          AND e.episode_id = i.episode_id AND e.state <> 'closed'
+        WHERE i.state = 'waiting' LIMIT ?`,
+        )
+        .all(AUTOMATION_EXECUTION_LIMITS.maxWaitingRuns + 1) as Array<{
+        intent_id: string;
+        body: string;
+      }>;
+      if (rows.length > AUTOMATION_EXECUTION_LIMITS.maxWaitingRuns)
+        throw new Error('Automation wait limit exceeded');
+      return rows.map((row) => {
+        const intent = decodeAutomationActionIntent(row.body);
+        if (intent.intentId !== row.intent_id || intent.state !== 'waiting')
+          throw new Error('Retained Automation intent binding mismatch');
+        return intent;
+      });
+    });
+  }
+
   listActionIntents(
     scope: Readonly<{
       actionKind?: AutomationActionIntent['action']['kind'];
@@ -1988,12 +2026,7 @@ class SqliteAutomationLedger implements AutomationLedger {
       ].slice(-64);
       // Commit the deadline with the budget. After a restart the new
       // fingerprint will already match, so no second adjustment will run.
-      const deadlineAt =
-        current.deadlineAt !== undefined && !current.personTakeoverAt
-          ? current.deadlineAt -
-            current.action.budget.maxWallRuntimeMs +
-            amendment.action.budget.maxWallRuntimeMs
-          : undefined;
+      const deadlineAt = amendedDeadline(current, amendment.action);
       const next: AutomationActionIntent = decodeAutomationActionIntent(
         JSON.stringify({
           ...current,

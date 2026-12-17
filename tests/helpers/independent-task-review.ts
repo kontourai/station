@@ -59,13 +59,14 @@ export async function exerciseReview(
   const dbA = new DatabaseSync(join(fixture.root, 'source.sqlite'));
   const dbB = new DatabaseSync(join(fixture.root, 'reviewer.sqlite'));
   try {
-    const a = taskReviewer({
+    const source = {
       api,
       environment,
       credential: auth.credential,
       db: dbA,
       key: generateKeyPairSync('ed25519').privateKey,
-    });
+    };
+    const a = taskReviewer(source);
     const reviewer = {
       api: fixture.receiver.api,
       environment: fixture.receiverEnvironmentId,
@@ -231,7 +232,35 @@ export async function exerciseReview(
       text,
     ])
       expect(message.text).toContain(part);
+    const decision = await a.decide(id, result, 'reject', async (preview) => {
+      expect(preview.plan).toBe(text);
+      expect(preview.review.answer).toContain('echo:');
+      expect(preview.text).not.toContain(text);
+      return true;
+    });
+    expect(decision.kind).toBe('committed');
+    const resumed = taskReviewer(source);
+    const retry = await resumed.decide(id, result, 'reject', yes);
+    expect(retry.kind).toBe('duplicate');
+    expect(retry.receipt).toEqual(decision.receipt);
+    await expect(resumed.decide(id, result, 'accept', yes)).rejects.toThrow(
+      'Conflicting review decision',
+    );
+    const decided = await fetchProjectTaskRoomHistory(api, taskId, {}, auth);
+    if (decided.kind !== 'available') throw new Error('Missing decision');
+    const decisions = decided.records.filter(
+      (row) =>
+        row.body.kind === 'human-message' &&
+        row.body.text.startsWith('Review rejected\n'),
+    );
+    expect(decisions).toHaveLength(1);
+    expect(decisions[0]?.body).toMatchObject({
+      text: expect.stringContaining(`Review ${id} · SHA-256`),
+    });
     await edit('Replacement revision');
+    await expect(a.decide(id, result, 'reject', yes)).rejects.toThrow(
+      'Plan changed',
+    );
     await expect(a.publish(id, result, yes)).rejects.toThrow('Plan changed');
     const second = await a.invite(taskId, b.identity, expires, yes);
     await expect(
