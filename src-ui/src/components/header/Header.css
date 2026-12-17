@@ -53,6 +53,12 @@
   font-size: var(--k-text-sm);
 }
 
+/* Holds the keycap's width only: hidden from sight and from the
+   accessibility tree, and the pill's name is its own aria-label. */
+.app-toolbar__palette-entry-chord--pending {
+  visibility: hidden;
+}
+
 /* On a divided toolbar the search glyph fits with the connection actions. */
 [data-fold-posture="folded"][data-fold-axis="vertical"]
   .app-toolbar__palette-entry:not(.app-toolbar__palette-entry--compact) {

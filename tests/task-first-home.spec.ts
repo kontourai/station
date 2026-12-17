@@ -3753,6 +3753,41 @@ test('profiles navigation between primary destinations at 1440px', async ({
 // the route that holds it.
 test.describe('boot placeholders', () => {
   test.use({ serviceWorkers: 'block' });
+  // The palette pill's keycap comes from the shortcut the palette chunk
+  // registers; until then the pill holds the default keycap's width.
+  test('boot placeholders hold the command palette pill width', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await mockTaskFirstHome(page, { historyCount: 2 });
+    await installMockOrchestrationSse(page);
+    let releasePalette = () => {};
+    const paletteGate = new Promise<void>((resolve) => {
+      releasePalette = resolve;
+    });
+    let paletteRequests = 0;
+    await page.route(/\/CommandPalette[^/]*\.(js|tsx)(\?|$)/, async (route) => {
+      paletteRequests += 1;
+      await paletteGate;
+      await route.continue();
+    });
+    try {
+      await page.goto('/');
+      const pill = page
+        .getByRole('banner')
+        .getByRole('button', { name: /^Search or run a command/ });
+      await expect(pill).toBeVisible();
+      await expect.poll(() => paletteRequests).toBeGreaterThan(0);
+      const before = await pill.boundingBox();
+      releasePalette();
+      await expect(pill).toHaveAccessibleName(/^Search or run a command \S/);
+      const after = await pill.boundingBox();
+      expect(after).toEqual(before);
+    } finally {
+      releasePalette();
+    }
+  });
+
   for (const width of [1440, 390]) {
     test(`boot placeholders hold the sidebar and Home column at ${width}px`, async ({
       page,
