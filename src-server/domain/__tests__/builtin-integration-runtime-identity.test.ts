@@ -44,6 +44,7 @@ import {
   isBuiltinStationDocs,
   stationControlRuntimeIdentity,
   stationDocsRuntimeIdentity,
+  stationKnowledgeRuntimeIdentity,
 } from '../../runtime/bootstrap/station-control-runtime-env.js';
 import { createSessionAgentResolver } from '../../services/orchestration/session-agent-resolution.js';
 import { isCanonicalStationDocsDelivery } from '../../tools/station-docs-binding.js';
@@ -66,6 +67,9 @@ function newLoaderWithIdentity(homeDir: string, port: number): ConfigLoader {
   );
   loader.registerBuiltinIntegrationRuntimeIdentity('station-docs', () =>
     stationDocsRuntimeIdentity(),
+  );
+  loader.registerBuiltinIntegrationRuntimeIdentity('station-knowledge', () =>
+    stationKnowledgeRuntimeIdentity(port),
   );
   return loader;
 }
@@ -152,6 +156,50 @@ describe('builtin integration runtime identity (station#3063)', () => {
       expect(parsed).not.toHaveProperty('env');
     }
   });
+
+  test.each(['station-docs', 'station-control', 'station-knowledge'])(
+    'refreshing %s on boot keeps the saved trust policy and its history',
+    async (id) => {
+      const loader = newLoaderWithIdentity(homeDir, 38141);
+      await materializeBuiltinIntegrations(loader);
+      const policy = {
+        contentTrust: 'untrusted',
+        untrustedContentPermissions: {
+          default: 'deny',
+          tools: { read: 'ask' },
+        },
+        trustReadOnlyHints: true,
+      } as const;
+      await loader.saveIntegration(
+        id,
+        { ...(await loader.loadIntegration(id)), ...policy },
+        { changedBy: 'owner', personChange: true },
+      );
+      const saved = await loader.loadIntegration(id);
+      expect(saved).toMatchObject(policy);
+      expect(saved.untrustedContentChanges).toHaveLength(1);
+
+      // Force the definition to be replaced. A comparison-only fix would
+      // still drop the policy when the next release changes a description.
+      const path = join(homeDir, 'integrations', id, 'integration.json');
+      const raw = JSON.parse(await readFile(path, 'utf8'));
+      writeFileSync(path, JSON.stringify({ ...raw, description: 'Old copy' }));
+      const next = newLoaderWithIdentity(homeDir, 38142);
+      await materializeBuiltinIntegrations(next);
+      const refreshed = await next.loadIntegration(id);
+      expect(refreshed.description).toBe(saved.description);
+      expect(refreshed).toMatchObject(policy);
+      expect(refreshed.untrustedContentChanges).toEqual(
+        saved.untrustedContentChanges,
+      );
+      const stamp = writeStamp(path);
+      await materializeBuiltinIntegrations(next);
+      expect(writeStamp(path)).toEqual(stamp);
+      expect((await next.loadIntegration(id)).untrustedContentChanges).toEqual(
+        saved.untrustedContentChanges,
+      );
+    },
+  );
 
   test('the reload path (onlyIfMissing) performs ZERO writes against a materialized home', async () => {
     const loader = newLoaderWithIdentity(homeDir, 3141);

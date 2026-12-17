@@ -102,13 +102,14 @@ and retained cancellation/audit where applicable. Catalog membership is not acce
 | Browser/Device | Browser experience/artifacts, Device developer loop and Codex-bound Browser/Device tools |
 | Extensions | Plugin recovery inventory, visual skills and chat apps; CLI/API recovery inventory differs from activation recovery UI |
 | Knowledge | Local speech, walkthroughs, reviewed learning lifecycle and host-image consumers; host-image binding was enabled by default in the inventory revision |
-| Automation | GitHub observations/actions, isolated repairs, workload budget settings and Project supervision; general management UI remains designed where no caller exists |
+| Automation | GitHub observations/actions, isolated repairs and Project supervision; general management UI remains designed where no caller exists |
 | Attention/Connections | Attention snooze, reviewed usage tariffs and fleet consumer probes |
 | Workspace/Preferences | Global find across the header, command shortcut and Project Search; Device developer tools plus independent flow, readiness, trust, sheet gesture and Station route switches |
 
-Knowledge coordinates source/asset trust consumers; Extensions owns
-`integration-content-trust` and visual skills, which graduated from preview
-in #6294. Experimental read-only S3
+For workload budgets, verify the [owner's editor](../user/settings.md#workload-memory-budgets)
+with Developer tools on and the cleanup notice with it off. Knowledge coordinates
+source and asset trust. Extensions owns `integration-content-trust` and visual
+skills. Visual skills graduated in #6300. Experimental read-only S3
 sources require their explicit environment opt-in and separate AWS acceptance;
 no provisioning is authorized by this campaign. Library and Meeting Notes are
 installable examples, not unconditional built-in pages. Meeting Notes compile

@@ -8269,10 +8269,13 @@ under `/api/system/workload`:
   and `cleanup` (scopes whose cleanup has not settled, as above; absent from
   older hosts).
 - `PUT /api/system/workload/settings` takes `{ memoryMiB, totalMemoryMiB }`
-  (whole MiB, or `null` for the default) and returns the new status. While the
-  `workload-budget-settings` Feature Preview is off it answers 404 with
-  `code: 'feature_preview_disabled'` and writes nothing; an out-of-range value
-  answers 400 with `code: 'workload_settings_invalid'`.
+  (whole MiB, or `null` for the default) and returns the new status. Paired
+  devices need `orchestration:operate` to save. An out-of-range value returns
+  400 with `code: 'workload_settings_invalid'` and leaves saved values intact.
+  Hosted Stations omit both the budget read and the settings write.
+  For older clients, personal hosts include an enabled `workload-budget-settings`
+  entry marked `graduated: true` in `GET /api/feature-previews`. It has no
+  writable switch.
 - `GET /api/system/workload/session` answers only for the session named by the
   forwarded station-control credential (the `workload_status` tool), with its
   scope's cgroup counters or `scope.state` `none`, `unattributed` or
