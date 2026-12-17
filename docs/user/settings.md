@@ -347,6 +347,46 @@ always offered:
 own automations. See
 [Project schedules](automations.md#project-schedules).
 
+### Open Factory
+
+With the **Open Factory inspection** preview on (`open-factory-inspection`),
+Project settings gain a **Factory** section for a Project whose checkout
+declares an [Open Factory Spec 0.2.0](https://github.com/warpdotdev/open-factory-spec/blob/b1eb020dfc8de1c475c6bfdc8d2a9b6274370785/SPEC.md)
+`factory.yaml`. Only the Project's operator can inspect it; anyone else is
+refused as if the Project did not exist. Nothing is read until you choose **Inspect factory.yaml**, and each
+**Inspect again** reads the checkout again.
+
+Station reads `factory.yaml` at the Project's verified checkout root, the same
+root a new chat starts in, and the files the spec's layout names below
+it: `workers/`, `skills/`, `automations/`, `runners/`, `webhooks/`, `scorers/`,
+`benchmarks/`, and stage prompt files the blueprint references inside the
+root. Links, special files and paths that leave the root are not followed;
+they are listed as problems. Station shows:
+
+- whether the declaration is **Complete**, **Incomplete**, **Invalid** or an
+  **Unsupported version** (anything other than `schemaVersion: "0.2.0"`,
+  including runtime dialects such as `v1alpha1`), the checkout's current commit,
+  any uncommitted changes Git reports for those paths, and a digest of the
+  redacted inspection result. Station checks Git separately, so the digest
+  cannot prove that the files match that commit;
+- each problem with its file, line where known, JSON pointer, code and what
+  to change;
+- the workflow: stages in order, which run inline and which are handed to
+  another worker, their inputs and outputs, branches with their conditions,
+  human gates, nested scopes and stages the start cannot reach;
+- workers with their role, model, runner and skills (whether each skill is
+  for that worker or for every worker), triggers and schedules, scorers and
+  benchmark suites;
+- the access the declaration requests: secret names, tool (MCP) servers,
+  repositories, hooks, network policy, runners, cloud identity and inbound
+  webhooks. Names, commands and addresses stay folded until you open them.
+
+Inspection runs no workflow and looks up no secret values. Keep credentials
+out of prompts and arguments. Shared components (`extends`, `warp/...`) are not
+fetched; what depends on them is marked as set by a shared component.
+Prompts, conditions and commands are shown as plain text and cut at 2,000
+characters. A complete inspection does not approve running the Factory.
+
 ## Project pull requests
 
 Project settings → **Pull requests** uses the Project's repository and the
@@ -455,6 +495,7 @@ removed, or kept for a stated reason
 | `local-speech` | Local speech | Offers Station (local) in Voice → Speech-to-text: record a message, then transcribe it on this Station. | One-time consented tool/model download; English batch dictation only; microphone permission; shares one recognizer and a bounded wait queue with Walkthroughs. |
 | `chat-host-images` | Chat images from the host | On by default. Shows images an agent saves on this Station and names by absolute path in its reply, on any device, and tells agents where to save them. | Station copies each admitted image (up to 5 per reply, 512 KiB each) into the chat's attachment storage; engines started while it is on get a per-session temporary folder. |
 | `stale-project-checkout` | Stale checkout warning | Warns in a Project's Workspace settings, and in `get_project` for agents, when the Project's checkout is far behind its upstream branch. | Reads local git refs (cached for ten seconds); never fetches or updates the checkout. |
+| `open-factory-inspection` | Open Factory inspection | Adds a **Factory** section to Project settings that shows what the Project's `factory.yaml` declares: workers, workflow, triggers, evaluation and requested access. See [Open Factory](#open-factory). | Reads the checkout only when the Project's operator asks; never runs, fetches or writes anything. Personal Stations only. |
 | `github-issue-import` | GitHub issue import | In a local Project’s Tasks, browse open GitHub issues, add one to the backlog or prepare an interview in chat. | Off by default on personal Stations. Uses the host’s GitHub CLI login. Sending a draft can spend model credits. Turning it off leaves existing Tasks and links in place. |
 | `task-tracker-follow-ups` | Task tracker follow-ups | Every five minutes, reads new comments, reviews and check results on the GitHub items of tracker-backed Tasks (the issue and pull requests a person kept on the Task) and shows them in the Task brief, labeled member, bot, other or CI. A member's comment or review, or a failing check, sends the Task's lead agent one message. | Uses the host's `gh` login and GitHub API requests. Off by default, personal Stations only. The message waits for the lead's running turn, or starts a turn when it is idle; bots and other authors never send one. Comments made with the same GitHub account Station's `gh` uses never send one either, because agents post with it: on a single-user Station your own GitHub comments are recorded but do not wake the lead, so steer it in Station instead. If that account cannot be determined, only failing checks send one. Turning it off stops polling and waking; recorded follow-ups stay in the brief. |
 | `task-resume` | Resume ended Tasks | Lets the Station operator, in person, move a done Task on a GitHub item back to ready within 14 days of its end, after reading its follow-ups (see [Resume an ended Task](concepts.md#resume-an-ended-task)). | Off by default, personal Stations only. Resume starts nothing; dispatch the Task to start work. Canceled Tasks stay ended. Agents, paired devices of other people, account members and GitHub comments cannot resume. Turning it off hides Resume; recorded resumes stay on the Task. |
