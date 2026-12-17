@@ -14,8 +14,8 @@
   gap: var(--k-space-4);
   padding: var(--k-space-4);
   border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-md);
-  background: var(--k-panel);
+  border-radius: var(--k-radius-overlay);
+  background: var(--st-overlay);
   color: var(--k-text);
   box-shadow: var(--st-elev-2);
 }
@@ -101,6 +101,8 @@
 }
 .chat-voice-call--compact {
   z-index: var(--layer-floating-action);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
   width: min(23rem, calc(100vw - 2 * var(--k-space-4)));
   padding: var(--k-space-2);
   gap: var(--k-space-1);

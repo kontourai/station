@@ -178,6 +178,7 @@ describe('gate-for report', () => {
     const runnable = plan.ladder.filter((rung) => rung.command !== null);
     expect(runnable.map((rung) => rung.command)).toEqual(
       expect.arrayContaining([
+        'npm run check:implementation',
         expect.stringContaining('test:changed'),
         expect.stringContaining('ci:fast'),
         expect.stringContaining('full:regression'),

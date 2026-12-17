@@ -88,7 +88,11 @@
 
     "scripts/nightly-ledger-window.mjs",
 
-    "scripts/__tests__/nightly-ledger-window.test.ts"
+    "scripts/__tests__/nightly-ledger-window.test.ts",
+
+    "scripts/native-advisory-gate.mjs",
+
+    "scripts/__tests__/native-advisory-gate.test.ts"
   ],
 
   "checks": [

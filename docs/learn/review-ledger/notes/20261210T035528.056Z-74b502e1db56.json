@@ -1,0 +1,7 @@
+{
+  "revision": "6adf891c6501765f70426703c0911c60a3e0725f",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Reviewed resetAutomationPollStream and useResetAutomationPollStream against the SDK client and query hook, including the Automation list refresh.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

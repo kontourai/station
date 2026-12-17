@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Keep GIT_INDEX_FILE so partial commits use Git's selected index.
+exec node scripts/implementation-check.mjs --staged

@@ -8,11 +8,11 @@
 //   node scripts/type-laundering-gate.mjs --inventory        # JSON dump of current findings
 //   node scripts/type-laundering-gate.mjs --update           # drop resolved entries from the baseline
 //
-// The scan is deliberately simple: it sees textual casts, not
-// every way to launder a type. It is a ratchet, not a type system.
+// This syntax check does not infer types or follow aliases.
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import ts from 'typescript-api';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
 import { mergeBaseWith } from './lib/git-ref.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
@@ -34,64 +34,98 @@ const SKIP_DIR_NAMES = new Set([
   'dist',
   'gen',
 ]);
-const RULES = [
-  { rule: 'as-unknown', pattern: /\bas\s+unknown\s+as\b/ },
-  { rule: 'as-any', pattern: /\bas\s+any\b/ },
-];
-
 export function fingerprintFor(rule, lineText) {
   return createHash('sha256')
     .update(`${rule}\n${lineText.trim()}`)
     .digest('hex');
 }
 
-function isSkippableLine(trimmed) {
-  return (
-    trimmed.startsWith('//') ||
-    trimmed.startsWith('*') ||
-    trimmed.startsWith('/*')
-  );
+function assertion(node) {
+  return ts.isAsExpression(node) || ts.isTypeAssertionExpression(node);
 }
 
-export function scanSource(text) {
-  if (!RULES.some(({ pattern }) => pattern.test(text))) return [];
+function baseType(type) {
+  while (ts.isParenthesizedTypeNode(type)) type = type.type;
+  return type;
+}
+
+function assertsAny(type) {
+  const target = baseType(type);
+  if (ts.isArrayTypeNode(target)) return assertsAny(target.elementType);
+  if (ts.isUnionTypeNode(target) || ts.isIntersectionTypeNode(target))
+    return target.types.some(assertsAny);
+  return target.kind === ts.SyntaxKind.AnyKeyword;
+}
+
+function assertionStart(node, source) {
+  return ts.isAsExpression(node)
+    ? node
+        .getChildren(source)
+        .find((token) => token.kind === ts.SyntaxKind.AsKeyword)
+        .getStart(source)
+    : node.getStart(source);
+}
+
+export function scanSource(text, file = 'source.ts', parsed = undefined) {
+  if (!/\b(?:unknown|any)\b/.test(text)) return [];
+  const source =
+    parsed ?? ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const lines = text.split(/\r?\n/);
   const findings = [];
-  // Scan the whole source so wrapping a cast does not hide it. Keep the
-  // original per-line fingerprint for baseline compatibility and count
-  // every occurrence, including repeated casts on the same line.
-  const lines = text.split('\n');
-  for (const { rule, pattern } of RULES) {
-    let index = 0;
-    let start = 0;
-    for (const match of text.matchAll(new RegExp(pattern.source, 'g'))) {
-      while (match.index >= start + lines[index].length + 1) {
-        start += lines[index].length + 1;
-        index++;
-      }
-      const trimmed = lines[index].trim();
-      if (isSkippableLine(trimmed)) continue;
-      const last = index + match[0].split('\n').length - 1;
-      const source =
-        last === index
-          ? trimmed
-          : lines
-              .slice(index, last + 1)
-              .map((line) => line.trim())
-              .join(' ');
-      findings.push({
-        rule,
-        line: index + 1,
-        text: source,
-        fingerprint: fingerprintFor(rule, source),
-      });
-    }
+  function record(rule, first, last) {
+    const start = source.getLineAndCharacterOfPosition(
+      assertionStart(first, source),
+    ).line;
+    const end = source.getLineAndCharacterOfPosition(
+      assertionStart(last, source),
+    ).line;
+    // Keep the existing fingerprints for both single-line and wrapped casts.
+    const typeEnd = source.getLineAndCharacterOfPosition(first.type.end).line;
+    const line = Math.min(start, end);
+    const snippet = lines
+      .slice(line, Math.max(start, end, typeEnd) + 1)
+      .map((s) => s.trim())
+      .join(' ');
+    findings.push({
+      rule,
+      line: line + 1,
+      text: snippet,
+      fingerprint: fingerprintFor(rule, snippet),
+    });
   }
+  function visit(node) {
+    if (assertion(node)) {
+      if (assertsAny(node.type)) record('as-any', node, node);
+      let inner = node.expression;
+      while (
+        ts.isParenthesizedExpression(inner) ||
+        ts.isNonNullExpression(inner)
+      )
+        inner = inner.expression;
+      if (
+        assertion(inner) &&
+        baseType(inner.type).kind === ts.SyntaxKind.UnknownKeyword
+      )
+        record('as-unknown', inner, node);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
   return findings.sort((left, right) => left.line - right.line);
+}
+
+export function isCastSource(path) {
+  const [root, ...parts] = path.split('/');
+  return (
+    SCAN_ROOTS.includes(root) &&
+    !parts.some((name) => SKIP_DIR_NAMES.has(name)) &&
+    isScannedFile(path)
+  );
 }
 
 function isScannedFile(name) {
   return (
-    /\.(ts|tsx|mts|mjs|js|jsx)$/.test(name) &&
+    /\.[cm]?[jt]sx?$/.test(name) &&
     !/\.test\.[jt]sx?$/.test(name) &&
     !/\.d\.ts$/.test(name)
   );
@@ -121,7 +155,10 @@ export function findFindings(root) {
   const findings = [];
   for (const file of collectFiles(root)) {
     const relativePath = relative(root, file).split(sep).join('/');
-    for (const finding of scanSource(readFileSync(file, 'utf8'))) {
+    for (const finding of scanSource(
+      readFileSync(file, 'utf8'),
+      relativePath,
+    )) {
       findings.push({ file: relativePath, ...finding });
     }
   }
@@ -152,7 +189,7 @@ function readUpstreamBaseline(root) {
 
 // Identical lines in different scopes share a fingerprint. Each occurrence
 // needs its own allowance, both in the checkout and at the merge base.
-function unmatched(entries, allowances) {
+export function unmatched(entries, allowances) {
   const key = (entry) => `${entry.file}::${entry.fingerprint}`;
   const counts = new Map();
   for (const entry of allowances) {

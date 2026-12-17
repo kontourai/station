@@ -14,12 +14,17 @@ export async function withOfferedPreviews(
   expect(process.env.STATION_E2E_RUNNER).toBe('1');
   expect(process.env.STATION_E2E_HOME).toBeTruthy();
   const url = `${resolveE2EApiBase()}/api/feature-previews`;
-  type Preview = { id: string; enabled: boolean; transitional?: boolean };
+  type Preview = {
+    id: string;
+    enabled: boolean;
+    transitional?: boolean;
+    graduated?: boolean;
+  };
   const read = async (): Promise<Preview[]> => {
     const response = await operator.get(url);
     expect(response.ok()).toBe(true);
     return (await response.json()).data.filter(
-      (item: Preview) => !item.transitional,
+      (item: Preview) => !item.transitional && !item.graduated,
     );
   };
   const set = async (id: string, enabled: boolean) => {
