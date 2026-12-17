@@ -1564,6 +1564,9 @@ with its `interruptedTurn`. It is never reported as settled, and never as a
 silent idle, because nothing proves its work completed. With no cursor, it is
 reported only while it is still the Session's newest turn end and nothing is
 running.
+A Station-engine turn that a drain or restart cuts off mid-stream is recorded
+as aborted, so the wait reports it as `failed` (exit 3), never as completed
+(#6294).
 
 Some conditions make the wait keep going rather than end:
 
