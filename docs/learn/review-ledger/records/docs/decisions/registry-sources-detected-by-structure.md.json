@@ -1,0 +1,21 @@
+{
+  "path": "docs/decisions/registry-sources-detected-by-structure.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Registry source detection by declared indexes and structural fallback, subject to trust policy.",
+
+  "limits": "Detection and route fixtures do not certify external registry availability or package safety.",
+
+  "sources": [
+    "src-server/providers/registries/registry-source-detection.ts",
+
+    "src-server/providers/registries/registry-source-manager.ts",
+
+    "src-server/routes/plugins/__tests__/registry-sources-detected.routes.test.ts"
+  ],
+
+  "checks": []
+}

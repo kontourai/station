@@ -247,6 +247,7 @@ CREATE TABLE IF NOT EXISTS automation_created_poll_cursors (
   last_polled_ms INTEGER NOT NULL,
   last_outcome TEXT NOT NULL,
   behind INTEGER,
+  retry_at_ms INTEGER,
   PRIMARY KEY(source_id, resource)
 );
 `;
@@ -490,14 +491,31 @@ type TaskObservation = {
 };
 
 /**
+ * How a failed look is stored beyond the published outcome: `not_found`,
+ * GitHub answered 404 (no such repository, or the credential cannot see
+ * it); `credential_unresolved`, the source's credential binding could not
+ * be resolved, so no request was sent.
+ */
+type FailedLookOutcome = 'not_found' | 'credential_unresolved';
+
+/** The workflow-run stream's stored outcome. */
+export type WorkflowPollOutcome = AutomationPollOutcome | FailedLookOutcome;
+
+/**
  * A new-item stream's last look: Telltale's step outcome; `not_yet` when
  * Station stopped before an item dated after its own clock; `clock_behind`
- * when it refused one dated beyond the tolerated skew.
+ * when it refused one dated beyond the tolerated skew; `rate_limited`,
+ * `forbidden` or `not_found` when the look failed on a 403, 404 or 429 that
+ * Station's own fetch wrapper told apart (Telltale answers each
+ * `unavailable`); `credential_unresolved` when no request was sent.
  */
 export type CreatedPollOutcome =
   | GitHubCreatedPollStep['outcome']
   | 'not_yet'
-  | 'clock_behind';
+  | 'clock_behind'
+  | 'rate_limited'
+  | 'forbidden'
+  | FailedLookOutcome;
 
 type CreatedPollState = Readonly<{
   cursor: GitHubCreatedPollCursor | undefined;
@@ -505,6 +523,8 @@ type CreatedPollState = Readonly<{
   lastOutcome: CreatedPollOutcome;
   /** Telltale's count of numbers still to classify, on a `partial` look. */
   behind?: number;
+  /** On a `rate_limited` look: when GitHub said the allowance returns. */
+  retryAt?: number;
 }>;
 
 const POLL_SEVERITY: Readonly<Record<AutomationPollOutcome, number>> = {
@@ -528,9 +548,13 @@ function createdPollRecord(outcome: string): {
     case 'clock_behind':
       return { lastOutcome: 'partial', reason: outcome };
     case 'unauthorized':
-      return { lastOutcome: 'unauthorized', reason: 'unauthorized' };
+    case 'credential_unresolved':
+      return { lastOutcome: 'unauthorized', reason: outcome };
     case 'invalid_cursor':
     case 'repository_changed':
+    case 'rate_limited':
+    case 'forbidden':
+    case 'not_found':
       return { lastOutcome: 'unavailable', reason: outcome };
     default:
       return { lastOutcome: 'unavailable', reason: 'unavailable' };
@@ -538,22 +562,41 @@ function createdPollRecord(outcome: string): {
 }
 
 /** The workflow-run stream's stored outcome as a published outcome and reason. */
-function workflowPollRecord(outcome: AutomationPollOutcome): {
+function workflowPollRecord(outcome: string): {
   lastOutcome: AutomationPollOutcome;
   reason?: AutomationPollStreamReason;
 } {
-  return outcome === 'ok'
-    ? { lastOutcome: 'ok' }
-    : {
-        lastOutcome: outcome,
-        reason: outcome === 'partial' ? 'incomplete' : outcome,
-      };
+  switch (outcome) {
+    case 'ok':
+      return { lastOutcome: 'ok' };
+    case 'partial':
+      return { lastOutcome: 'partial', reason: 'incomplete' };
+    case 'unauthorized':
+    case 'credential_unresolved':
+      return { lastOutcome: 'unauthorized', reason: outcome };
+    case 'not_found':
+      return { lastOutcome: 'unavailable', reason: outcome };
+    default:
+      return { lastOutcome: 'unavailable', reason: 'unavailable' };
+  }
 }
 
 type CreatedPollStream = Readonly<{
   sourceId: string;
   resource: GitHubCreatedResource;
 }>;
+
+/** Use the same wall budget for a read-only projection and the eventual amendment. */
+export function amendedDeadline(
+  current: AutomationActionIntent,
+  action: AutomationActionIntent['action'],
+) {
+  return current.deadlineAt !== undefined && !current.personTakeoverAt
+    ? current.deadlineAt -
+        current.action.budget.maxWallRuntimeMs +
+        action.budget.maxWallRuntimeMs
+    : undefined;
+}
 
 export interface AutomationLedger {
   listTaskObservations(): (TaskObservation & { deliveryKey: string })[];
@@ -578,6 +621,8 @@ export interface AutomationLedger {
     closedEpisodeIds: string[];
   };
   readIntent(intentId: string): AutomationActionIntent | undefined;
+  /** Read-only batch for Inbox routing. Unlike the tick, never reconciles claims. */
+  waitingIntents(): AutomationActionIntent[];
   /** The latest intent for this Task, or the intent for its exact session. */
   intentForTask(
     taskId: string,
@@ -767,6 +812,13 @@ export interface AutomationLedger {
   pollState(sourceId: string): AutomationPollState | undefined;
   createdPollState(stream: CreatedPollStream): CreatedPollState | undefined;
   retainCreatedPollStreams(armed: readonly CreatedPollStream[]): void;
+  /**
+   * Drops one stopped new-item stream's cursor (`invalid_cursor` or
+   * `repository_changed`), so its next look takes a new baseline and
+   * nothing opened before it starts a run. Returns false, changing nothing,
+   * when the stream has no row or has not stopped.
+   */
+  resetStoppedCreatedPoll(stream: CreatedPollStream): boolean;
   commitCreatedPoll<T>(
     stream: CreatedPollStream,
     state: CreatedPollState,
@@ -779,7 +831,7 @@ export interface AutomationLedger {
   recordPoll(input: {
     sourceId: string;
     polledAt: number;
-    outcome: AutomationPollOutcome;
+    outcome: WorkflowPollOutcome;
     cursorMs?: number;
   }): void;
   close(): void;
@@ -839,6 +891,27 @@ CREATE UNIQUE INDEX IF NOT EXISTS automation_action_intents_episode_retry
   ON automation_action_intents(rule_id, episode_id, retry);
 CREATE INDEX IF NOT EXISTS automation_action_intents_task
   ON automation_action_intents(task_id) WHERE task_id IS NOT NULL;`);
+}
+
+/**
+ * #5869 additive migration, idempotent: when a rate-limited new item stream
+ * may look again. An older Station names its poll columns, so it ignores it.
+ */
+function migrateCreatedPollColumns(db: {
+  exec(sql: string): void;
+  prepare(sql: string): { all: (...args: unknown[]) => unknown[] };
+}): void {
+  const columns = new Set(
+    (
+      db
+        .prepare('PRAGMA table_info(automation_created_poll_cursors)')
+        .all() as { name: string }[]
+    ).map((column) => column.name),
+  );
+  if (!columns.has('retry_at_ms'))
+    db.exec(
+      'ALTER TABLE automation_created_poll_cursors ADD COLUMN retry_at_ms INTEGER',
+    );
 }
 
 /**
@@ -960,7 +1033,7 @@ interface PollStateRow {
   source_id: string;
   last_polled_ms: number;
   cursor_ms: number | null;
-  last_outcome: AutomationPollOutcome;
+  last_outcome: string;
 }
 
 interface DeliveryRow {
@@ -1186,6 +1259,7 @@ class SqliteAutomationLedger implements AutomationLedger {
       });
       db.exec(SCHEMA);
       migrateIntentColumns(db);
+      migrateCreatedPollColumns(db);
       // SQLite creates -wal/-shm with the database's mode; tighten anyway in
       // case they predate it.
       tightenIfPresent(`${databasePath}-wal`);
@@ -1469,6 +1543,30 @@ class SqliteAutomationLedger implements AutomationLedger {
       if (decoded.intentId !== intentId || decoded.state !== row.state)
         throw new Error('Retained Automation intent binding mismatch');
       return decoded;
+    });
+  }
+
+  waitingIntents(): AutomationActionIntent[] {
+    return this.read(() => {
+      const rows = this.db
+        .prepare(
+          `SELECT i.intent_id, i.body FROM automation_action_intents i
+        JOIN automation_episodes e ON e.episode_key = i.episode_key
+          AND e.episode_id = i.episode_id AND e.state <> 'closed'
+        WHERE i.state = 'waiting' LIMIT ?`,
+        )
+        .all(AUTOMATION_EXECUTION_LIMITS.maxWaitingRuns + 1) as Array<{
+        intent_id: string;
+        body: string;
+      }>;
+      if (rows.length > AUTOMATION_EXECUTION_LIMITS.maxWaitingRuns)
+        throw new Error('Automation wait limit exceeded');
+      return rows.map((row) => {
+        const intent = decodeAutomationActionIntent(row.body);
+        if (intent.intentId !== row.intent_id || intent.state !== 'waiting')
+          throw new Error('Retained Automation intent binding mismatch');
+        return intent;
+      });
     });
   }
 
@@ -1928,12 +2026,7 @@ class SqliteAutomationLedger implements AutomationLedger {
       ].slice(-64);
       // Commit the deadline with the budget. After a restart the new
       // fingerprint will already match, so no second adjustment will run.
-      const deadlineAt =
-        current.deadlineAt !== undefined && !current.personTakeoverAt
-          ? current.deadlineAt -
-            current.action.budget.maxWallRuntimeMs +
-            amendment.action.budget.maxWallRuntimeMs
-          : undefined;
+      const deadlineAt = amendedDeadline(current, amendment.action);
       const next: AutomationActionIntent = decodeAutomationActionIntent(
         JSON.stringify({
           ...current,
@@ -2864,7 +2957,7 @@ class SqliteAutomationLedger implements AutomationLedger {
         );
       for (const row of this.db
         .prepare(
-          'SELECT source_id, resource, last_polled_ms, last_outcome, behind FROM automation_created_poll_cursors ORDER BY resource',
+          'SELECT source_id, resource, last_polled_ms, last_outcome, behind, retry_at_ms FROM automation_created_poll_cursors ORDER BY resource',
         )
         .all() as {
         source_id: string;
@@ -2872,6 +2965,7 @@ class SqliteAutomationLedger implements AutomationLedger {
         last_polled_ms: number;
         last_outcome: string;
         behind: number | null;
+        retry_at_ms: number | null;
       }[]) {
         const published = createdPollRecord(row.last_outcome);
         add(row.source_id, {
@@ -2881,6 +2975,9 @@ class SqliteAutomationLedger implements AutomationLedger {
           ...published,
           ...(row.behind !== null && published.reason === 'incomplete'
             ? { behind: row.behind }
+            : {}),
+          ...(row.retry_at_ms !== null && published.reason === 'rate_limited'
+            ? { retryAt: iso(row.retry_at_ms) }
             : {}),
         });
       }
@@ -2919,7 +3016,7 @@ class SqliteAutomationLedger implements AutomationLedger {
             sourceId: row.source_id,
             lastPolledAt: row.last_polled_ms,
             ...(row.cursor_ms === null ? {} : { cursorMs: row.cursor_ms }),
-            lastOutcome: row.last_outcome,
+            lastOutcome: workflowPollRecord(row.last_outcome).lastOutcome,
           }
         : undefined;
     });
@@ -2928,7 +3025,7 @@ class SqliteAutomationLedger implements AutomationLedger {
   recordPoll(input: {
     sourceId: string;
     polledAt: number;
-    outcome: AutomationPollOutcome;
+    outcome: WorkflowPollOutcome;
     cursorMs?: number;
   }): void {
     const cursor =
@@ -2958,7 +3055,7 @@ class SqliteAutomationLedger implements AutomationLedger {
     return this.read(() => {
       const row = this.db
         .prepare(
-          'SELECT cursor, last_polled_ms, last_outcome, behind FROM automation_created_poll_cursors WHERE source_id = ? AND resource = ?',
+          'SELECT cursor, last_polled_ms, last_outcome, behind, retry_at_ms FROM automation_created_poll_cursors WHERE source_id = ? AND resource = ?',
         )
         .get(stream.sourceId, stream.resource) as
         | {
@@ -2966,6 +3063,7 @@ class SqliteAutomationLedger implements AutomationLedger {
             last_polled_ms: number;
             last_outcome: CreatedPollState['lastOutcome'];
             behind: number | null;
+            retry_at_ms: number | null;
           }
         | undefined;
       if (!row) return undefined;
@@ -2976,6 +3074,7 @@ class SqliteAutomationLedger implements AutomationLedger {
         lastPolledAt: row.last_polled_ms,
         lastOutcome: row.last_outcome,
         ...(row.behind === null ? {} : { behind: row.behind }),
+        ...(row.retry_at_ms === null ? {} : { retryAt: row.retry_at_ms }),
       };
     });
   }
@@ -3008,6 +3107,17 @@ class SqliteAutomationLedger implements AutomationLedger {
     });
   }
 
+  resetStoppedCreatedPoll(stream: CreatedPollStream): boolean {
+    return this.transaction(() => {
+      const result = this.db
+        .prepare(
+          "DELETE FROM automation_created_poll_cursors WHERE source_id = ? AND resource = ? AND last_outcome IN ('invalid_cursor', 'repository_changed')",
+        )
+        .run(stream.sourceId, stream.resource);
+      return Number(result.changes ?? 0) > 0;
+    });
+  }
+
   commitCreatedPoll<T>(
     stream: CreatedPollStream,
     state: CreatedPollState,
@@ -3018,13 +3128,14 @@ class SqliteAutomationLedger implements AutomationLedger {
       this.db
         .prepare(`
         INSERT INTO automation_created_poll_cursors
-          (source_id, resource, cursor, last_polled_ms, last_outcome, behind)
-        VALUES (?, ?, ?, ?, ?, ?)
+          (source_id, resource, cursor, last_polled_ms, last_outcome, behind, retry_at_ms)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(source_id, resource) DO UPDATE SET
           cursor = excluded.cursor,
           last_polled_ms = excluded.last_polled_ms,
           last_outcome = excluded.last_outcome,
-          behind = excluded.behind
+          behind = excluded.behind,
+          retry_at_ms = excluded.retry_at_ms
       `)
         .run(
           stream.sourceId,
@@ -3033,6 +3144,7 @@ class SqliteAutomationLedger implements AutomationLedger {
           state.lastPolledAt,
           state.lastOutcome,
           state.behind ?? null,
+          state.retryAt ?? null,
         );
       return result;
     });

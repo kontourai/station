@@ -3,6 +3,7 @@ export interface SharedWorkDestination {
   projectId: string;
   shareId?: string;
   discussion?: string;
+  accepted?: string;
 }
 
 function boundedId(value: unknown): string | undefined {
@@ -17,19 +18,31 @@ export function sharedWorkDestination(
   const projectId = boundedId(fragment.get('project'));
   const shareId = boundedId(fragment.get('share'));
   const discussion = fragment.get('discussion');
+  // A discussion link carries exactly project, share and discussion, so it
+  // never combines with an accepted-answer link.
   if (
     discussion !== null &&
     (!shareId || fragment.size !== 3 || !/^[0-9a-f]{64}$/.test(discussion))
   )
     return undefined;
+  const accepted = fragment.get('accepted');
   if (
     !projectId ||
     fragment.getAll('project').length !== 1 ||
+    (accepted !== null &&
+      (!shareId ||
+        !/^[0-9a-f]{64}$/.test(accepted) ||
+        fragment.getAll('accepted').length !== 1)) ||
     (fragment.has('share') &&
       (!shareId || fragment.getAll('share').length !== 1))
   )
     return undefined;
-  return { projectId, shareId, ...(discussion ? { discussion } : {}) };
+  return {
+    projectId,
+    shareId,
+    ...(discussion ? { discussion } : {}),
+    ...(accepted ? { accepted } : {}),
+  };
 }
 
 export function sharedWorkPath(destination?: SharedWorkDestination) {
@@ -38,6 +51,8 @@ export function sharedWorkPath(destination?: SharedWorkDestination) {
   if (destination?.shareId) fragment.set('share', destination.shareId);
   if (destination?.shareId && destination.discussion)
     fragment.set('discussion', destination.discussion);
+  if (destination?.accepted && destination.shareId)
+    fragment.set('accepted', destination.accepted);
   return `/account${fragment.size ? `#${fragment}` : ''}`;
 }
 
@@ -129,7 +144,10 @@ export function readAccountEntryContinuation() {
   const memberLink =
     provided === null &&
     window.location.pathname === '/account' &&
-    (fragment.has('project') || fragment.has('share') || discussionLink);
+    (fragment.has('project') ||
+      fragment.has('share') ||
+      fragment.has('accepted') ||
+      discussionLink);
   const destination = memberLink ? sharedWorkDestination(fragment) : returned;
   let invitation: string | undefined;
   let shareId = boundedId(fragment.get('share'));

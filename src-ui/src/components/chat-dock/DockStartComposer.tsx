@@ -5,6 +5,7 @@ import { stationIdentityKey } from '../../lib/newChatIntent';
 import type { ProjectChatComposerDraft } from '../../lib/projectChatEvents';
 import type { StartChatArguments } from '../chat-start/startChatSelection';
 import { NewChatModal } from '../modals/NewChatModal';
+import { reportDraftStart } from './reportDraftStart';
 import { runSeveralModelStart } from './severalModelStart';
 
 type NewChatProps = ComponentProps<typeof NewChatModal>;
@@ -32,10 +33,11 @@ export function composerDraftContext(
   };
 }
 
-// The draft is already lazy. Bind its sequence runner here so starting a
-// comparison never waits for another chunk and Home never pays for the runner.
+// Load the sequence runner and its delivery reporting with the draft so
+// neither Home nor the first send needs an extra request.
 type SequenceHandler<K extends 'onSelectSeveral' | 'onStartAnother'> = (
   run: typeof runSeveralModelStart,
+  report: typeof reportDraftStart,
   ...args: Parameters<NonNullable<NewChatProps[K]>>
 ) => void | Promise<void>;
 
@@ -102,9 +104,17 @@ export function DockStartComposer({
       onSelectSeveral={
         autopilot
           ? undefined
-          : props.onSelectSeveral?.bind(null, runSeveralModelStart)
+          : props.onSelectSeveral?.bind(
+              null,
+              runSeveralModelStart,
+              reportDraftStart,
+            )
       }
-      onStartAnother={props.onStartAnother?.bind(null, runSeveralModelStart)}
+      onStartAnother={props.onStartAnother?.bind(
+        null,
+        runSeveralModelStart,
+        reportDraftStart,
+      )}
       requestAuthority={requestAuthority}
       projectRunLocations={projectRunLocations}
       activeProjectSlug={

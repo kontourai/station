@@ -21,16 +21,11 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+import { installCodeViewViewport } from '../../../__tests__/helpers/code-view-viewport';
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = () => {};
-  if (typeof globalThis.ResizeObserver === 'undefined') {
-    globalThis.ResizeObserver = class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    } as unknown as typeof ResizeObserver;
-  }
+  return installCodeViewViewport();
 });
 
 const openExternalLink = vi.fn(async (_url: string) => {});

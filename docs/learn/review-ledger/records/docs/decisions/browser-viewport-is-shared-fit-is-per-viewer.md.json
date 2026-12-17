@@ -1,0 +1,23 @@
+{
+  "path": "docs/decisions/browser-viewport-is-shared-fit-is-per-viewer.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Shared page emulation and viewer-local display scaling.",
+
+  "limits": "Pane fixtures do not establish physical device or concurrent human interaction.",
+
+  "sources": [
+    "src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx",
+
+    "src-server/services/browser/browser-session-registry.ts",
+
+    "src-server/services/browser/__tests__/browser-session-registry.test.ts",
+
+    "src-ui/src/workspace-panes/browser-pane/__tests__/BrowserPane.test.tsx"
+  ],
+
+  "checks": []
+}

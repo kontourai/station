@@ -8,6 +8,8 @@ Settings is regrouped by who a setting affects, Developer becomes a Settings gro
 
 ## What is wrong today
 
+These observations describe the fresh install reviewed on 2026-11-21. See the [execution plan](../plans/first-release-ui.md) for the changes they prompted.
+
 - Settings has 10 pages and about 105 rows. General alone mixes four owners: approvals, the default model, agent instructions and the Review guide model. Advanced holds nine unrelated sections, including, on a fresh install, 58 visible preview toggles in one 6000px scroll.
 - Appearance has two homes: a Settings › Appearance stub that links out, and the /appearance page. There is no header theme toggle.
 - Notifications lists "Station local UI", "(2)" … "(8)" as identical device rows with identical controls.
@@ -180,7 +182,7 @@ On a phone: As the previous screen.
 | Codex tool families | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Learning lifecycle review | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Paired Station chats | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
-| Workload budget settings | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
+| Workload budget settings | Developer tools | Owners edit budgets in Host options with Developer tools on. No separate preview switch. |
 | Plugin recovery inventory | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Repository sign-in details | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Device developer loop | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |

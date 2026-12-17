@@ -40,6 +40,25 @@ promotion, verify signed clean installs, offline restarts, saved connections,
 cancellation, competing owners and shutdown across desktop platforms.
 Background connections require a separate security review under #6019.
 
+**Local server updates (preview)** is a separate desktop preference in the
+app-only build. The desktop maintainers own [#6023](https://github.com/kontourai/station/issues/6023)
+and will review it by 2027-03-14. Open Updates or Settings → System on a
+verified app-managed Station. Choose **Restart when idle** or **Ask me** to
+enable signed downloads. **Off** is the default and stops new checks,
+downloads and restart requests. Setup and normal offline startup still work.
+Downloads use bandwidth and storage. A trial needs room for a home backup
+and temporarily disconnects clients. **Restart Station now** pauses new
+turns during review and interrupts running turns only after confirmation.
+The desktop maintainers also own [#6024](https://github.com/kontourai/station/issues/6024).
+**Update all** additionally requires **Station updates preview**, an app
+update channel and matching offers for the app and its local server.
+Turning off the preview hides the combined action. Turning off local
+server updates cancels a pending idle restart. The current app-only build
+has no signed app update channel.
+Before promotion, verify busy and idle turns, cancellation, policy refusal, offline rollback and app-first holds on
+signed builds across supported desktop platforms. See the
+[managed host guide](desktop-build.md#app-only-host-download-preview).
+
 ## Bind the real consumer
 
 The [registry](../../src-server/services/feature-previews/feature-preview-registry.ts)
@@ -238,6 +257,9 @@ contracts rather than fabricate HTTP responses.
 
 ## Lifecycle: review-by and outcomes
 
+See the [January review plan](../plans/feature-preview-review.md) for the
+December 16 inventory and proposed checks by product area.
+
 A preview is a temporary state. Every bound preview has one lifecycle record,
 `config/feature-previews/<id>.json`, added in the same change as its bind:
 
@@ -308,15 +330,20 @@ into its canonical user guide and remove the offered-preview row. Delete its
 lifecycle record. Revisit tests for the supported behavior and run the sync
 check and documentation review.
 
-A client released before the promotion may keep the feature's controls behind
-the preview's presence in the list. If it would lose them when its host
-upgrades, the preview list route keeps a literal entry for the graduated id,
-marked `enabled` and `transitional`. It has no bind and no toggle, a current
-client drops every `transitional` entry, and it is removed once no supported
-client still reads it. Guided engine setup is the first. The quiet sidebar is
-the case that needs none: an older client that stops finding it draws its own
-old sidebar, which still reaches every destination, so nothing is lost and no
-entry is kept.
+Check both upgrade directions. An older client may still require an enabled
+catalog entry to open the feature. If so, return a read-only entry with
+`enabled: true` and `graduated: true` only on hosts that support it. The SDK
+keeps the entry for consumers. Settings excludes it from switches and counts.
+Older Settings pages may still show a switch, so explain in its description
+that it cannot be changed. Delete the entry once supported clients no longer
+need it. If an older host can still refuse the operation, check its existing
+choice before showing a new editor.
+
+Earlier promotions such as Guided engine setup used `transitional: true`.
+Clients released since December 4 already filter that marker in the SDK,
+before a feature can see it. Use the workload budget editor as the example
+for new promotions. The quiet sidebar needs no compatibility entry because
+an older client can still reach every destination in its original sidebar.
 
 Removal deletes the bind, all consumers/entry points, the table row and the
 lifecycle record, and

@@ -1,0 +1,13 @@
+{
+  "revision": "2abc77749869e3fa97b7ae73451579d6e6c46ad0",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the Chat apps and GitHub Task updates visibility conditions in TaskWorkspaceView. Verified the POST accepts the HTTPS origin with a root slash and rejects userinfo, other paths and query strings. The two previews leave read authority unchanged.","inputs":["docs/reference/api.md","src-server/services/work-item-providers/__tests__/github-delivery.test.ts","src-server/services/work-item-providers/tracker-delivery.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Inspected local skip history in a 390px Chromium fixture. It shows the vendor, issue reference, action, account and reason once. A team HTTPS origin with a trailing slash resolves to the same Task link.","inputs":["docs/user/getting-started.md","src-ui/src/views/task-workspace/TaskWriteBackSection.tsx","src-ui/src/views/task-workspace/__tests__/TaskWriteBackSection.test.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"Compared the preview conditions with the Task Details caller and history route. Read permission and authentication requirements are unchanged for other guides.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Compared the preview conditions with the Task Details caller and history route. Read permission and authentication requirements are unchanged for other guides.","inputs":["docs/reference/api.md"]}
+  ]
+}

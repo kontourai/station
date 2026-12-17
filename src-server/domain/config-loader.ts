@@ -1125,6 +1125,8 @@ export class ConfigLoader {
       externalDefaults?: boolean;
       stationCuratedTrust?: 'trusted' | 'untrusted';
       requireContributed?: boolean;
+      /** Refresh only the shipped definition, preserving the person's trust policy. */
+      refreshBuiltin?: boolean;
     } = {},
   ): Promise<void> {
     // #6087: refused before the byte-identical skip below, so a stored
@@ -1194,31 +1196,35 @@ export class ConfigLoader {
       return;
     }
     this.assertIntegrationDefinitionWritable(id);
-    // #3483: the storage writer owns untrusted-content receipts under its
-    // lock. Applying them here too, against an unlocked read, only lets the
-    // byte comparison below see what that writer would produce.
-    let stored: ToolDef | undefined;
-    try {
-      stored = await loadIntegrationConfig(this.projectHomeDir, id);
-    } catch {
-      /* First write. */
-    }
-    if (options.externalDefaults)
-      def = withStationIntegrationTrustDefaults(
-        def,
+    // The built-in file excludes the separate trust overlay. Comparing
+    // with that overlay would rewrite an unchanged file on every boot.
+    if (!options.refreshBuiltin) {
+      // #3483: the storage writer owns untrusted-content receipts under its
+      // lock. Applying them here too, against an unlocked read, only lets the
+      // byte comparison below see what that writer would produce.
+      let stored: ToolDef | undefined;
+      try {
+        stored = await loadIntegrationConfig(this.projectHomeDir, id);
+      } catch {
+        /* First write. */
+      }
+      if (options.externalDefaults)
+        def = withStationIntegrationTrustDefaults(
+          def,
+          stored,
+          options.stationCuratedTrust,
+        );
+      def = withUntrustedContentChange(
         stored,
-        options.stationCuratedTrust,
+        def,
+        options.changedBy,
+        new Date(),
+        {
+          personChange: options.personChange,
+          explicitFields: options.explicitFields,
+        },
       );
-    def = withUntrustedContentChange(
-      stored,
-      def,
-      options.changedBy,
-      new Date(),
-      {
-        personChange: options.personChange,
-        explicitFields: options.explicitFields,
-      },
-    );
+    }
     // archive#3063: a registered built-in's spawn identity never reaches
     // disk — projected out BEFORE the byte comparison so the compare runs
     // against the bytes that would actually be written. Credential writes

@@ -1,0 +1,25 @@
+{
+  "revision": "b97a1f338e9c012db5ae105b55b85311ecac1e74",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Plan entry against workspace ownership, Task terms, collaboration acceptance, starter navigation, walkthroughs, concepts and preview settings. The renamed button still opens Review issue only for a linked tracker Task with the preview enabled. The shared Brief capture has no linked issue. Its Plan layout, room access and Task lifecycle are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the Plan entry against workspace ownership, Task terms, collaboration acceptance, starter navigation, walkthroughs, concepts and preview settings. The renamed button still opens Review issue only for a linked tracker Task with the preview enabled. The shared Brief capture has no linked issue. Its Plan layout, room access and Task lifecycle are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked the Plan entry against workspace ownership, Task terms, collaboration acceptance, starter navigation, walkthroughs, concepts and preview settings. The renamed button still opens Review issue only for a linked tracker Task with the preview enabled. The shared Brief capture has no linked issue. Its Plan layout, room access and Task lifecycle are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the Plan entry against workspace ownership, Task terms, collaboration acceptance, starter navigation, walkthroughs, concepts and preview settings. The renamed button still opens Review issue only for a linked tracker Task with the preview enabled. The shared Brief capture has no linked issue. Its Plan layout, room access and Task lifecycle are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked the Plan entry against workspace ownership, Task terms, collaboration acceptance, starter navigation, walkthroughs, concepts and preview settings. The renamed button still opens Review issue only for a linked tracker Task with the preview enabled. The shared Brief capture has no linked issue. Its Plan layout, room access and Task lifecycle are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the Plan entry against workspace ownership, Task terms, collaboration acceptance, starter navigation, walkthroughs, concepts and preview settings. The renamed button still opens Review issue only for a linked tracker Task with the preview enabled. The shared Brief capture has no linked issue. Its Plan layout, room access and Task lifecycle are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the Plan entry against workspace ownership, Task terms, collaboration acceptance, starter navigation, walkthroughs, concepts and preview settings. The renamed button still opens Review issue only for a linked tracker Task with the preview enabled. The shared Brief capture has no linked issue. Its Plan layout, room access and Task lifecycle are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the Plan entry against workspace ownership, Task terms, collaboration acceptance, starter navigation, walkthroughs, concepts and preview settings. The renamed button still opens Review issue only for a linked tracker Task with the preview enabled. The shared Brief capture has no linked issue. Its Plan layout, room access and Task lifecycle are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Plan entry against workspace ownership, Task terms, collaboration acceptance, starter navigation, walkthroughs, concepts and preview settings. The renamed button still opens Review issue only for a linked tracker Task with the preview enabled. The shared Brief capture has no linked issue. Its Plan layout, room access and Task lifecycle are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the Project Tasks entry against the starter guide. The same preview and local workspace conditions still show Trackers. Deferring the settings dialog preserves Task creation, retry identity and navigation to the imported Task.","inputs":["src-ui/src/views/project-page/ProjectTasksSection.tsx"]}
+  ]
+}

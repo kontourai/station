@@ -1,0 +1,7 @@
+{
+  "revision": "b98668fd11fa4c529779387d3737129fb202227a",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the Node one-shot SHA-256 calculation for review revisions and duplicate keys. The API still returns an opaque 64-character revision and recomputes it on confirmation.","inputs":["src-server/services/work-item-providers/tracker-delivery.ts"]}
+  ]
+}

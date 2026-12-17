@@ -34,7 +34,13 @@
 
     "src-server/services/identity/account-sharing-origins.ts",
 
-    "src-server/runtime/routes/pairing-endpoint-check-route.ts"
+    "src-server/runtime/routes/pairing-endpoint-check-route.ts",
+
+    "src-ui/src/views/settings/RemoteAccessGuide.tsx",
+
+    "src-ui/src/views/settings/StationRoutesSection.css",
+
+    "src-ui/src/views/settings/__tests__/StationRoutesSection.test.tsx"
   ],
 
   "checks": []

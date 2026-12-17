@@ -2,7 +2,7 @@
 // Arms the repo's version-controlled git hooks (.githooks/) by setting
 // core.hooksPath. Runs from `npm run hooks:install` and Station's dependency
 // lifecycle runner, so a supported fresh developer bootstrap arms the
-// pre-push and commit-msg gates without letting npm's package lifecycle
+// pre-commit, pre-push and commit-msg gates without letting npm's package lifecycle
 // execute arbitrary scripts.
 //
 // This script is STRICT: it exits non-zero whenever the hooks did not end up
@@ -51,7 +51,7 @@ export function installGitIntegration({
         'refusing to configure an enclosing repository',
     );
   }
-  for (const hook of ['pre-push', 'commit-msg']) {
+  for (const hook of ['pre-commit', 'pre-push', 'commit-msg']) {
     if (!pathExists(join(root, '.githooks', hook))) {
       fail(`.githooks/${hook} is missing; nothing to arm`);
     }

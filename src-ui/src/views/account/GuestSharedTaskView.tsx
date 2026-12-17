@@ -89,6 +89,7 @@ export function GuestSharedTaskView({
   project,
   initialShareId,
   discussion,
+  accepted,
   onSelectShare,
   onScopeLost,
 }: {
@@ -97,6 +98,7 @@ export function GuestSharedTaskView({
   project: { id: string; slug: string; name?: string };
   initialShareId?: string;
   discussion?: string;
+  accepted?: string;
   onSelectShare?: (shareId?: string) => void;
   onScopeLost: () => void;
 }) {
@@ -534,6 +536,9 @@ export function GuestSharedTaskView({
           <GuestTaskReply
             onTyping={currentPresence?.onTyping}
             key={selected.shareId}
+            accepted={
+              selected.shareId === initialShareId ? accepted : undefined
+            }
             apiBase={apiBase}
             principalId={principalId}
             shared={selected}

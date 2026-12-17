@@ -609,12 +609,6 @@
       "reason": "legacy-cast"
     },
     {
-      "file": "src-server/routes/plugins/plugin-home-role-routes.ts",
-      "rule": "as-any",
-      "fingerprint": "4e1090fde5c87dee0639a5e59ab499f9240057a8b70d200b3a492f3f651b1ac9",
-      "reason": "legacy-cast"
-    },
-    {
       "file": "src-server/routes/projects/coding.ts",
       "rule": "as-unknown",
       "fingerprint": "042d9e95e34deb31c4ecc7ffba5243575f5e667e95a8ff08b59792c4530956ec",

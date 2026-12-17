@@ -1,0 +1,7 @@
+{
+  "revision": "bb77add54a76b7e2fe2f66728f78657be356d235",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed grouped approvals and phone sheet presentation for #5869. A reveal uses the sheet already opened by the provider. The first-card controls, individual review, and decision delivery are unchanged.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/chat/ApprovalSheetProvider.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "6c26b448de2dcd994a1acc2f998ba35a4c26c2fe",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Another Session's brief drops a held chat's last request and outcome; the agent-efficiency guide says so.","inputs":["src-server/services/projects/task-brief-source.ts"]}
+  ]
+}

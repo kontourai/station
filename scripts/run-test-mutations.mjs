@@ -56,6 +56,22 @@ export function removeEmptyRender(source) {
 }
 export const MUTATIONS = [
   {
+    id: 'staged-cast',
+    test: 'scripts/__tests__/implementation-check.test.ts',
+    failure: 'refuses a staged cast even when the working file is clean',
+    files: [
+      {
+        path: 'scripts/lib/changed-sources.mjs',
+        change: (source) =>
+          exactReplace(
+            source,
+            'after: after ? blobs.get(after)',
+            'after: false ? blobs.get(after)',
+          ),
+      },
+    ],
+  },
+  {
     id: 'device-agent-activity',
     test: 'src-server/routes/__tests__/device-agent.routes.test.ts',
     failure:

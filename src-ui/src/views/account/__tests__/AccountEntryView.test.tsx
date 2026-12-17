@@ -460,6 +460,13 @@ describe('invitation entry through real account SDK requests', () => {
       `#project=project-1&share=${shares[0]!.shareId}`,
     );
     expect(screen.getByDisplayValue('Keep this draft here')).toBe(composer);
+    // A decision in the same publication changes the destination, too.
+    navigate(shares[0]!.shareId, `&accepted=${'a'.repeat(64)}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(window.location.hash).toBe(
+      `#project=project-1&share=${shares[0]!.shareId}`,
+    );
+    expect(screen.getByDisplayValue('Keep this draft here')).toBe(composer);
     navigate(shares[1]!.shareId);
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
     expect(window.location.hash).toBe(

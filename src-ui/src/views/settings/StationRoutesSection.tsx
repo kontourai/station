@@ -33,6 +33,7 @@ import {
 } from '../../components/connections/useStationRoutes';
 import { InlineLink } from '../../components/InlineLink';
 import { GlobeGlyph, PlusGlyph } from '../../components/icons/Glyph';
+import { RememberDevice } from '../../components/RememberDevice';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
@@ -41,6 +42,7 @@ import {
   probeServerConnection,
 } from '../../lib/serverHealth';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { RemoteAccessGuide } from './RemoteAccessGuide';
 import { SettingsSection } from './SettingsSection';
 import { settingsRow } from './settings-catalog';
 import './StationRoutesSection.css';
@@ -69,7 +71,13 @@ export function StationRoutesSection() {
   const { activeConnection } = useConnections();
   if (!useStationRoutesPreview() || !activeConnection) return null;
   return (
-    <StationRoutes key={activeConnection.id} connection={activeConnection} />
+    <StationRoutes
+      key={JSON.stringify([
+        activeConnection.id,
+        activeConnection.environmentId,
+      ])}
+      connection={activeConnection}
+    />
   );
 }
 
@@ -182,7 +190,10 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
           return;
         }
       }
-      addRoute?.(connection.id, address);
+      if (!addRoute?.(connection.id, address)) {
+        setError('No route was added. Check the saved addresses above.');
+        return;
+      }
       setAddress('');
       setAdding(false);
       health.recheck();
@@ -220,6 +231,7 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
         tabIndex={-1}
         className="station-routes"
       >
+        <RememberDevice />
         {reported.isPending && (
           <SkeletonBlock count={1} label="Reading published routes" />
         )}
@@ -304,6 +316,13 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
             </li>
           ))}
         </ul>
+        {!adding && !editing && (
+          <RemoteAccessGuide
+            key={apiBase}
+            connection={connection}
+            onAdded={health.recheck}
+          />
+        )}
         {editable &&
           (adding ? (
             <form className="station-routes__add" onSubmit={submit}>

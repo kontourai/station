@@ -52,6 +52,7 @@ import { resolveDiscussion } from './guest-review-link';
 import './GuestTaskAgent.css';
 
 type Entry = {
+  accepted?: string;
   apiBase: string;
   principalId: string;
   shared: ProjectSharedTaskSummary;
@@ -126,23 +127,26 @@ function GuestAgentEntry({
   children: ReactNode;
 }) {
   const { apiBase, principalId, shared } = entry;
-  const [asking, setAsking] = useState(!!entry.discussion);
+  const [asking, setAsking] = useState(!!entry.discussion || !!entry.accepted);
   const opened = useRef(!!entry.discussion);
   const [lost, setLost] = useState(false);
   const active = useRef<AbortController | null>(null);
   const allowed = enabled && !lost;
   useLayoutEffect(() => {
     if (!allowed) {
+      // The role is still unknown on first mount. Preserve a member link
+      // until the role is known, then close on denial or grant loss.
       if (!entry.checkingRole) setAsking(false);
       return;
     }
+    if (entry.accepted) opened.current = true;
     const controller = new AbortController();
     active.current = controller;
     return () => {
       active.current = null;
       controller.abort();
     };
-  }, [allowed, entry.checkingRole]);
+  }, [allowed, entry.checkingRole, entry.accepted]);
 
   const read: GuestAgentRead = async (signal, run, checksGrant) => {
     const current = active.current;
@@ -392,13 +396,6 @@ function AgentPanel({
     queryFn: ({ signal }) =>
       resolveDiscussion(entry, task, entry.discussion!, answers, read, signal),
   });
-  const location: typeof manual = manual ?? linked.data ?? undefined;
-  const selection = location?.key;
-  const source = answers.find((item) => item.key === selection);
-  const origin = location?.from;
-  const originIndex = origin
-    ? answers.findIndex((item) => item.key === origin.key)
-    : -1;
   const decisions = useQuery({
     ...localQuery,
     queryKey: ['guest-answer-decisions', id],
@@ -410,6 +407,21 @@ function AgentPanel({
       ),
   });
   const review = decisions.isSuccess ? decisions.data : undefined;
+  // The fragment only selects among decisions returned for this account.
+  // Never use it to fetch a result or fall back to a different revision.
+  const acceptedLink =
+    entry.accepted &&
+    review?.accepted.find(
+      ({ reference }) => reference.proposalDigest === entry.accepted,
+    );
+  const location: typeof manual = manual ?? linked.data ?? undefined;
+  const selection =
+    location?.key ?? (acceptedLink ? keyOf(acceptedLink.reference) : undefined);
+  const source = answers.find((item) => item.key === selection);
+  const origin = location?.from;
+  const originIndex = origin
+    ? answers.findIndex((item) => item.key === origin.key)
+    : -1;
   const selected = source?.reference;
   const threadClosed =
     !!selected && closedThreads.includes(selected.conversationId);
@@ -698,6 +710,15 @@ function AgentPanel({
             Retry answers
           </Button>
         )}
+        {entry.accepted &&
+          !manual &&
+          !selected &&
+          publications.isSuccess &&
+          (!answers.length || decisions.isSuccess) && (
+            <p role="status">
+              The accepted answer in this link is unavailable.
+            </p>
+          )}
         {!!answers.length && (
           <div className="guest-agent__row guest-agent__publication">
             <AnswerHistory
@@ -749,6 +770,7 @@ function AgentPanel({
               {review && (
                 <GuestAnswerDecision
                   key={`decision-${selection}`}
+                  shareId={shared.shareId}
                   apiBase={apiBase}
                   principalId={principalId}
                   source={source}

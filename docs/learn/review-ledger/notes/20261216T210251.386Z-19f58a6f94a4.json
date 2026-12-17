@@ -1,0 +1,7 @@
+{
+  "revision": "38c6cbb17d8e5ee26b9eb53658af48b1197ea616",
+
+  "notes": [
+    {"path":"docs/user/appearance.md","note":"Reviewed the Background guidance against visual-css.ts and the Chromium test for photos over light and dark reading surfaces, selection and forced colors. Only teardown of the injected style element changed. The UI typecheck and all 381 focused tests passed with Chromium required.","inputs":["src-ui/src/__tests__/custom-appearance.browser.test.ts"]}
+  ]
+}

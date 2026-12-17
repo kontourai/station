@@ -517,6 +517,12 @@ person and trusted tenant on this Station, and grant no Device or execution
 authority. See [account preferences](../design/settings-architecture.md#account-preferences-and-device-settings)
 and [person notifications](../reference/api.md#person-notifications).
 
+Before loading plugins, the browser reads `GET /api/plugins/safe-mode` with
+the signed-in account and paired Device. This returns only `bootRequested`
+and `canManage`. The [account-bound Device gate](../../src-server/runtime/bootstrap/account-bound-device-gate.ts)
+does not admit personal tokens for this check, plugin inventory, or writes
+to recovery settings. The Device still needs the ordinary read scope.
+
 ### Account-bound collaborator Devices
 
 A collaborator Device uses an explicit second pairing ceremony after account
@@ -825,6 +831,13 @@ computer only** or **HTTPS required**, choose **Sign-in address**. Station opens
 sign-in** in System settings. Select **Show setup** if available. A deployment
 can fix the address in server configuration. Verify that the teammate can
 reach the chosen address before sending a fresh link.
+
+For an accepted answer, **Copy decision link** uses the address open in
+the participating browser. Check that your teammate can reach it. The
+link selects one accepted version within a published Task. It contains
+no invitation or answer text. The recipient still needs a signed-in
+account, a participating browser and access to the shared answer. If
+that version is unavailable, Station leaves the answer closed.
 
 For a Project invitation, choose **Invite people** in the Project header or
 open **Project settings → People and access**. The invitation steps explain

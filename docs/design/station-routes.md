@@ -41,6 +41,26 @@ which addresses exist, how each was found, and which one is in use.
   admission below adds temporary authority for specific alternate HTTPS origins;
   it does not replace the canonical endpoint or copy credentials.
 
+### Guided setup
+
+With either Routes preview enabled, **Settings → Devices → Routes → Set up
+remote access** shows the path from a device to Station. The
+[guide](../../src-ui/src/views/settings/RemoteAccessGuide.tsx) uses a direct
+HTTPS origin for Tailscale Serve, Caddy and a published Cloudflare tunnel.
+The user operates the proxy or tunnel. Cloudflare terminates HTTPS for a
+published web app. The guide never configures ingress, modifies an allowlist
+or shares a credential with an address during the check.
+
+The [host check](../../src-server/runtime/routes/pairing-endpoint-check-route.ts)
+requires permission to create a pairing offer. Only a matching answer for the
+exact submitted origin enables an explicit save on an editable browser profile.
+A changed address discards the answer. A public ID match alone conveys no
+trust. For a self-hosted relay, Computers owns invitations and independent
+Station key approval. A browser with the device preview already enabled can
+also open **Advanced: broker setup** on the [welcome screen](../../src-ui/src/components/GuidedConnect.tsx).
+The Station-wide switch alone cannot enable this before sign-in. Automatic
+switching to a relay remains phase 3.
+
 ## Choosing an invitation route
 
 **Guest sign-in address** uses the same two preview switches as the Routes
@@ -84,11 +104,13 @@ The route's kind is derived from its address, never stored separately:
 | anything else | internet | Internet |
 
 Browser connections rank the selected route first, then priority, then kind.
-For a native profile with host-owned credentials, a host-admitted HTTPS
-alternate has priority -2, ahead of the selected local route's -1; an advertised
-address alone receives no credential authority. A route that answered last
-stays selected, so a phone that moved off the home network does not retry the
-LAN address first on every probe after the first failover.
+The native client normally probes host-approved HTTPS routes (priority -2)
+before the selected route (-1). The desktop probes its own Station's
+canonical loopback address first (-3), including after failover. Installed
+apps need that address for [desktop bundle delivery](../guides/plugins.md#bundle-origins-and-csp).
+If loopback fails, the client can still try approved HTTPS routes. A paired
+profile that happens to use loopback keeps the normal native order. An
+advertisement alone never authorizes credentials.
 
 ## Discovery
 

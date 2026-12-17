@@ -115,6 +115,8 @@ const field = () =>
 function mount({
   reader = principalId,
   discussion,
+  link,
+  decided = false,
   role = 'contributor',
   granted = true,
   historyOnly = false,
@@ -135,6 +137,8 @@ function mount({
 }: {
   reader?: string;
   discussion?: string;
+  link?: string;
+  decided?: boolean;
   role?: string;
   granted?: boolean;
   historyOnly?: boolean;
@@ -251,15 +255,16 @@ function mount({
       }
       return ok({
         canApprove: role === 'admin',
-        accepted: approvals.length
-          ? [
-              {
-                reference,
-                approverId: principalId,
-                acceptedAt: '2026-12-01T12:00:00.000Z',
-              },
-            ]
-          : [],
+        accepted:
+          decided || approvals.length
+            ? [
+                {
+                  reference,
+                  approverId: principalId,
+                  acceptedAt: '2026-12-01T12:00:00.000Z',
+                },
+              ]
+            : [],
       });
     }
     if (path.endsWith('/agent-results/shared') && !granted)
@@ -404,6 +409,7 @@ function mount({
     <QueryClientProvider client={client}>
       <GuestTaskReply
         discussion={discussion}
+        accepted={link}
         apiBase={origin}
         principalId={actor}
         shared={shared}
@@ -622,6 +628,43 @@ test('an admin recovers a lost acceptance response and returns to the verified a
   expect(result.violations).toEqual([]);
   expect(result.auth).toEqual([]);
 });
+
+test('an existing member can copy and reopen a decision without sending content or granting access', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal('navigator', { clipboard: { writeText } });
+  const result = mount({ link: reference.proposalDigest, decided: true });
+  await screen.findByText('Accepted by you');
+  await screen.findByText('Approved', { selector: 'strong' });
+  fireEvent.click(await button('Copy decision link'));
+  await screen.findByText(/Link copied/);
+  expect(writeText).toHaveBeenCalledWith(
+    `${apiBase}/account#project=a&share=${shared.shareId}&accepted=${reference.proposalDigest}`,
+  );
+  expect(result.approvals).toEqual([]);
+  expect(result.commands).toEqual([]);
+  await result.downgrade();
+  await waitFor(() =>
+    expect(screen.queryByText('Copy decision link')).toBeNull(),
+  );
+  expect(screen.queryByRole('region', { name: 'Published answer' })).toBeNull();
+});
+
+test.each([false, true])(
+  'a stale link never reads a different answer (existing decision %s)',
+  async (decided) => {
+    const result = mount({
+      link: decided ? 'e'.repeat(64) : reference.proposalDigest,
+      decided,
+    });
+    await screen.findByText('The accepted answer in this link is unavailable.');
+    expect(
+      result.calls.some((path) => path.endsWith('/session/published')),
+    ).toBe(false);
+    expect(result.approvals).toEqual([]);
+    expect(result.commands).toEqual([]);
+    expect(screen.queryByText('Copy decision link')).toBeNull();
+  },
+);
 
 test('a refinement follows the original model even when another model is first', async () => {
   const result = mount({ availableModels: ['another', modelId] });

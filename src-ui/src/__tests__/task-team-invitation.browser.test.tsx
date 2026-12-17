@@ -54,6 +54,10 @@ test.each([390, 1440])(
         },
         { slug: 'hidden', name: 'Other Project', project: 'private' },
       ];
+      const firstDefinition = `sha256:${'a'.repeat(64)}`;
+      let builderDefinition = firstDefinition;
+      let builderTarget = firstDefinition;
+      let projectVerified = true;
       let suspended = false;
       let denied = false;
       const posts: Record<string, unknown>[] = [];
@@ -64,7 +68,19 @@ test.each([390, 1440])(
         if (path === '/api/agents')
           return denied
             ? route.fulfill({ status: 403, json: { success: false } })
-            : route.fulfill({ json: { success: true, data: agents } });
+            : route.fulfill({
+                json: {
+                  success: true,
+                  data: agents.map((agent) => ({
+                    ...agent,
+                    execution: { credentialProfileRef: 'private-profile' },
+                    definitionFingerprint:
+                      agent.slug === 'builder'
+                        ? builderDefinition
+                        : firstDefinition,
+                  })),
+                },
+              });
         if (
           path === '/api/orchestration/delegations/options' &&
           req.postDataJSON().projectSlug === 'store'
@@ -73,7 +89,14 @@ test.each([390, 1440])(
             json: {
               success: true,
               data: {
+                environment: { kind: 'current', id: 'local', name: 'Local' },
+                project: projectVerified
+                  ? { slug: 'store', slugJoin: 'local' }
+                  : undefined,
                 targets: agents.map(({ slug }) => ({
+                  kind: 'agent',
+                  definitionFingerprint:
+                    slug === 'builder' ? builderTarget : firstDefinition,
                   id: slug,
                   ready: slug !== 'builder' || !suspended,
                 })),
@@ -132,13 +155,30 @@ test.each([390, 1440])(
       expect(await page.getByText('Other Project').count()).toBe(0);
       await button('Save team').click();
       await page.getByText(/Team saved/).waitFor();
+      expect(
+        await page.evaluate(() => JSON.stringify(sessionStorage)),
+      ).not.toMatch(/private-profile|Claude Code|Investigator/);
       await page.keyboard.press('Escape');
+      builderDefinition = `sha256:${'b'.repeat(64)}`;
+      builderTarget = builderDefinition;
       await button('Second Task').click();
+      const builder = page.getByRole('checkbox', { name: /Builder/ });
+      await builder.waitFor();
+      expect(await builder.isChecked()).toBe(false);
+      await page
+        .getByText('Setup changed. Select again to include this agent.')
+        .waitFor();
+      await builder.check();
       await page.getByText('3 of 3 selected agents available.').waitFor();
+      await button('Save team').click();
       await page
         .getByLabel('Expected deliverable')
         .fill('Patch and test results');
       await page.getByLabel('Proposed sign-off').fill('Release manager');
+      const budget = page.getByLabel('Proposed spending limit (USD, optional)');
+      await budget.fill('-10');
+      expect(await button('Review invitation').isDisabled()).toBe(true);
+      await budget.fill('12.50');
       const capture = async (stage: string) => {
         for (const theme of ['light', 'dark']) {
           await page.evaluate(
@@ -166,8 +206,20 @@ test.each([390, 1440])(
       const post = button('Post invitation');
       await review.click();
       await capture('review');
+      await page.getByText(/Proposed spending limit · USD 12.50/).waitFor();
+      builderTarget = firstDefinition;
+      await post.click();
+      await page.getByText('2 of 3 selected agents available.').waitFor();
+      expect(await review.isDisabled()).toBe(true);
+      expect(posts).toHaveLength(0);
+      await page.getByText('Claude Code · Availability unknown').waitFor();
+      builderTarget = builderDefinition;
+      await button('Refresh availability').click();
+      await page.getByText('3 of 3 selected agents available.').waitFor();
+      await review.click();
       suspended = true;
       await post.click();
+      await page.getByText('Claude Code · Unavailable').waitFor();
       await page.getByText('2 of 3 selected agents available.').waitFor();
       expect(await review.isDisabled()).toBe(true);
       expect(posts).toHaveLength(0);
@@ -177,6 +229,15 @@ test.each([390, 1440])(
       await post.click();
       await page.getByText('New engine · Available').waitFor();
       expect(posts).toHaveLength(0);
+      expect(await review.isDisabled()).toBe(true);
+      await page.getByRole('checkbox', { name: /Investigator/ }).check();
+      await review.click();
+      projectVerified = false;
+      await post.click();
+      await page.getByText('Couldn’t check Project agents').waitFor();
+      expect(posts).toHaveLength(0);
+      projectVerified = true;
+      await button('Retry').click();
       await review.click();
       denied = true;
       await post.click();
@@ -194,9 +255,15 @@ test.each([390, 1440])(
           proposalId: expect.any(String),
           occurredAt: expect.any(String),
           expectedTaskCreatedAt: '2026-12-01T00:00:00.000Z',
-          text: 'Team invitation\n• Investigator (investigator)\n• Verifier (verifier)\nDeliverable · Patch and test results\nProposed sign-off · Release manager\nNo work started or spending authorized.',
+          text: 'Team invitation\n• Investigator (investigator)\n• Verifier (verifier)\nDeliverable · Patch and test results\nProposed spending limit · USD 12.50\nProposed sign-off · Release manager\nNo work started or spending authorized.',
         },
       ]);
+      await button('First Task').click();
+      expect(await budget.inputValue()).toBe('');
+      await page.getByRole('checkbox', { name: /Investigator/ }).check();
+      await button('Save team').click();
+      await page.getByText(/Team saved/).waitFor();
+      await page.keyboard.press('Escape');
       agents.splice(1, 1, {
         slug: 'another-builder',
         name: 'Builder',

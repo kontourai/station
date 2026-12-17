@@ -45,6 +45,10 @@
  * the `/messages` route; the reference rule is about what an agent may read.
  */
 
+import {
+  AUTOMATION_CHAT_HELD_CODE,
+  AUTOMATION_CHAT_HELD_READ_MESSAGE,
+} from '@kontourai/station-contracts/automation';
 import type {
   ConversationReadMessage,
   ConversationReadPage,
@@ -61,6 +65,7 @@ import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
 import type { StationControlDispatchScope } from '../../runtime/mcp/station-control-dispatch-scope.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
 import { publicAgentIdFromRuntimeKey } from '../../services/agents/runtime-agent-identity.js';
+import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
 import { boundLabelKeepingTail } from '../../services/orchestration/quoted-text.js';
 import {
   type StationControlDispatchTarget,
@@ -75,6 +80,7 @@ import {
   clipSerialized,
   serializedBytes,
 } from '../../utils/serialized-clip.js';
+import { automationChatHeldFromRequest } from '../automation-chat-held-refusal.js';
 import {
   CONVERSATION_LINEAGE_TOO_LONG_REFUSAL,
   type ConversationLineageReader,
@@ -111,7 +117,8 @@ export type ConversationReadRefusalCode =
   | 'conversation_read_anchor_with_cursor'
   | 'conversation_read_anchor_not_found'
   | 'conversation_read_from_invalid'
-  | 'conversation_read_from_conflict';
+  | 'conversation_read_from_conflict'
+  | typeof AUTOMATION_CHAT_HELD_CODE;
 
 const REFUSALS: Record<
   ConversationReadRefusalCode,
@@ -164,6 +171,10 @@ const REFUSALS: Record<
     status: 400,
     explanation:
       "Pass from: 'end' alone, not with cursor or aroundMessageId: each already says where the page starts.",
+  },
+  [AUTOMATION_CHAT_HELD_CODE]: {
+    status: 403,
+    explanation: AUTOMATION_CHAT_HELD_READ_MESSAGE,
   },
 };
 
@@ -479,7 +490,8 @@ export type ConversationReadAdmission =
       refusal: 'conversation_out_of_scope';
       scope: StationControlRefusal;
     }
-  | { refusal: 'conversation_not_found' };
+  | { refusal: 'conversation_not_found' }
+  | { refusal: typeof AUTOMATION_CHAT_HELD_CODE };
 
 export interface ConversationReferenceReadDeps {
   readProvenance?(
@@ -518,6 +530,15 @@ export interface ConversationReferenceReadDeps {
   isPersonActor(actor: unknown): boolean;
   /** The server's records for a conversation the scope rule reads. */
   scope?: StationControlDispatchScope;
+  /**
+   * #5869: a chat an automation rule started and that is held is read only
+   * by its own Agent and by a person in the app, never by another chat's
+   * Agent, which a scope or a reference would otherwise admit.
+   */
+  automationChatHold?: Pick<
+    AutomationChatHoldReader,
+    'heldFrom' | 'forConversation' | 'peerStationRequest'
+  >;
   logger: Pick<Logger, 'warn'>;
 }
 
@@ -558,6 +579,10 @@ export interface ConversationReferenceReadSources {
   deviceKind(deviceId: string): string | undefined;
   authorityFor(request: Request): SessionReadAuthority;
   scope?: StationControlDispatchScope;
+  automationChatHold?: Pick<
+    AutomationChatHoldReader,
+    'heldFrom' | 'forConversation' | 'peerStationRequest'
+  >;
   logger: Pick<Logger, 'warn'>;
 }
 
@@ -658,6 +683,9 @@ export function conversationReferenceReadDeps(
       return sources.deviceKind(deviceId) === 'device';
     },
     ...(sources.scope ? { scope: sources.scope } : {}),
+    ...(sources.automationChatHold
+      ? { automationChatHold: sources.automationChatHold }
+      : {}),
     logger: sources.logger,
   };
 }
@@ -759,6 +787,10 @@ export function createConversationReadAdmission(
         } else {
           return { refusal: 'conversation_not_found' as const };
         }
+        // Admitted by scope or by a person's reference, so the refusal tells
+        // the caller nothing it could not already find.
+        if (deps.automationChatHold?.heldFrom(conversationId, caller))
+          return { refusal: AUTOMATION_CHAT_HELD_CODE };
       }
     }
 
@@ -839,6 +871,19 @@ export function createConversationReferenceReadRoutes(
         if (access !== 'own' && !(access === 'scope' && targetExists))
           return refuse(c, 'conversation_not_found');
       }
+      // #5869: an Agent request with no caller identity, or one a paired
+      // Station forwarded, cannot show a held chat is its own (one with a
+      // caller was decided in the admission). Asked only once this read
+      // found the conversation, so it tells such a caller nothing more.
+      if (
+        access !== 'own' &&
+        automationChatHeldFromRequest(
+          deps.automationChatHold,
+          c.req.raw,
+          conversationId,
+        )
+      )
+        return refuse(c, AUTOMATION_CHAT_HELD_CODE);
       const messages = read.messages;
       let page: {
         messages: ReadConversationMessage[];

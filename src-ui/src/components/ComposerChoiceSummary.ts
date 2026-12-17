@@ -24,3 +24,13 @@ export const ComposerRunSetupTrigger = createContext<
 export const ComposerTextarea = createContext<
   RefObject<HTMLTextAreaElement | null> | undefined
 >(undefined);
+
+export interface ComposerAutopilotSummary {
+  active: boolean;
+  remaining?: string;
+}
+
+/** Reports active chat Autopilot to the phone whisper strip when hosted inside Run settings. */
+export const ComposerAutopilotStatus = createContext<
+  ((summary: ComposerAutopilotSummary | null) => void) | null
+>(null);
