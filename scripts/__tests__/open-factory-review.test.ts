@@ -40,10 +40,15 @@ const evidence = [{ path: 'focused.log', bytes: 12, sha256: 'd'.repeat(64) }];
 /** A copy of the checked-in definition that a test may change. */
 function definitionCopy() {
   const root = makeTempDir('station-open-factory-');
-  for (const file of [FACTORY, FOREMAN]) {
-    mkdirSync(dirname(join(root, file)), { recursive: true });
-    copyFileSync(join(repoRoot, file), join(root, file));
-  }
+  mkdirSync(dirname(join(root, FOREMAN)), { recursive: true });
+  copyFileSync(
+    new URL('../../factory.yaml', import.meta.url),
+    join(root, FACTORY),
+  );
+  copyFileSync(
+    new URL('../../workers/foreman/worker.md', import.meta.url),
+    join(root, FOREMAN),
+  );
   return root;
 }
 
