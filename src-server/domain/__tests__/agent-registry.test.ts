@@ -127,7 +127,11 @@ process.stdin.resume();
 process.stdin.on('end', () => { release(); process.exit(0); });`,
       lockPath,
     ],
-    { cwd: process.cwd(), stdio: ['pipe', 'pipe', 'inherit'] },
+    {
+      cwd: process.cwd(),
+      stdio: ['pipe', 'pipe', 'inherit'],
+      windowsHide: true,
+    },
   );
   const exited = new Promise<number | null>((resolve) =>
     child.once('exit', (code) => resolve(code)),
