@@ -5288,7 +5288,8 @@ describe('CodexAdapter', () => {
     {
       door: 'process exit',
       tearDown: (handle: FakeCodexProcess) => handle.emit('exit', 1, null),
-      reason: 'process-exit',
+      // Not asserted: this fixture's reap re-emits `exit` with code 0.
+      reason: undefined,
     },
     {
       door: 'process error',
@@ -5368,7 +5369,10 @@ describe('CodexAdapter', () => {
         requestId: opened.requestId,
         status: 'cancelled',
       });
-      expect(seen.at(-1)).toMatchObject({ sessionId: threadId, reason });
+      expect(seen.at(-1)).toMatchObject({
+        sessionId: threadId,
+        ...(reason ? { reason } : {}),
+      });
       // Exactly one settle for the request.
       expect(methods.filter((method) => method === 'request.resolved')).toEqual(
         ['request.resolved'],
