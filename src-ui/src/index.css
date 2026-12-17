@@ -394,7 +394,7 @@
   --color-accent: var(--accent-yellow);
   --color-error: var(--error-text);
   --color-success: var(--success-text);
-  --color-warning: var(--warning-text);
+  --color-warning: var(--k-caution);
 }
 
 /* Must precede [data-theme="light"]: equal specificity, last wins (archive#1062). */
@@ -701,7 +701,7 @@
   --color-accent: var(--accent-yellow);
   --color-error: var(--error-text);
   --color-success: var(--success-text);
-  --color-warning: var(--warning-text);
+  --color-warning: var(--k-caution);
 }
 
 * {
@@ -1888,6 +1888,15 @@ button:hover:where(:not(:disabled)) {
    the bar's clusters exactly as they were when the pane rendered the bar. */
 .chat-dock__pane-toolbar {
   display: contents;
+}
+
+/* While Chat's chunk loads, the bar's title cluster holds the height Chat's
+   header gives it (`.chat-workspace-header`'s minimum in
+   ChatWorkspaceHeader.css, which loads with the chunk), so the bar does not
+   grow when Chat arrives (#5771). ChatDockLoadingHeight.test.tsx measures
+   the two against each other. */
+.chat-dock:has(.chat-pane-loading) .chat-dock__title {
+  min-block-size: 44px;
 }
 
 /* The `dock` host's active panel: the one element between the shell and the

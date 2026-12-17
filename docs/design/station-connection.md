@@ -465,8 +465,11 @@ Use one `describeStationFailure` entry point, composing the established
 provider/domain failures. It returns safe copy, recovery action, retryability,
 authority and delivery disposition. All UI sinks consume the translated result.
 Examples: `Reconnect to <Station>` for target 401;
-`<Station> didn't accept this message.` for target 403;
-`Reconnect to <source>` for source 401.
+`<Station> didn't accept this message.` for a refused (403) chat send;
+`Reconnect to <source>` for source 401. A caller names what a refused request
+was doing: `describeReadFailure` says `<Station> refused this device access.`,
+and `describeWriteFailure` says `<Station> refused to <action>.` (for example
+`create the board`).
 Unknown errors get a useful fixed fallback. Raw `error.message` or `.code` is
 diagnostic data, never UI copy. Preserve domain-specific safe hints and their
 capability gates.

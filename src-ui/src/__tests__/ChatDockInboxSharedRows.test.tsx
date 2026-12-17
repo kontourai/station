@@ -1755,7 +1755,8 @@ it.each([0, 1, 2])(
     expect(
       within(lane).getAllByRole('button', { name: 'Open task One outcome' }),
     ).toHaveLength(1);
-    expect(within(lane).getByText('In progress')).toBeTruthy();
+    // The Tasks board's word: the Task names no run of its own (#5057).
+    expect(within(lane).getByText('Not started')).toBeTruthy();
     if (count)
       expect(
         within(lane).getByRole('button', {

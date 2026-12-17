@@ -10,12 +10,14 @@ import {
   isFirstSendFailure,
   SESSION_STATUS_WORDS,
 } from '@kontourai/station-contracts/session-attention';
-import { taskAwaitsAnswer } from '@kontourai/station-contracts/task-memory';
+import {
+  deriveTaskLane,
+  type TaskLaneDerivation,
+} from '@kontourai/station-contracts/task-lane';
 import type {
   OrchestrationSessionSummary,
   SessionControlMode,
   TaskListRecord,
-  TaskRecord,
 } from '@kontourai/station-sdk';
 import {
   chatBelongsToStation,
@@ -45,6 +47,7 @@ import {
   sessionTitle,
 } from '../../utils/sessionDisplay';
 import { chatWaitsOnUser } from '../../utils/waiting-approvals';
+import { currentExecution } from '../project-page/task-run-session';
 import {
   isPeerDelegationRecord,
   remoteWorkItemId,
@@ -64,8 +67,7 @@ export interface HomeWorkItem {
   kind: 'task' | 'chat' | 'orchestration' | 'remote-session';
   kindLabel:
     | 'Durable Task'
-    | `Task · ${(typeof TASK_STATUS_LABELS)[TaskRecord['status']]}`
-    | typeof TASK_AWAITS_ANSWER_LABEL
+    | `Task · ${string}`
     | 'Direct chat'
     | 'Session'
     | 'Remote session'
@@ -406,7 +408,12 @@ export function buildHomeWorkItems({
   const chatItems =
     suppliedChatItems ??
     buildActiveChatTaskItems({ chats, agents, sessions, resolveModelLabel });
-  const taskItems = tasks.map(buildDurableTaskItem);
+  const sessionsById = new Map(
+    sessions.map((session) => [session.threadId, session]),
+  );
+  const taskItems = tasks.map((task) =>
+    buildDurableTaskItem(task, sessionsById),
+  );
   const orchestrationItems = buildOrchestrationItems(
     sessions,
     agents,
@@ -938,18 +945,6 @@ function isPersistedTaskCorrelation(
   );
 }
 
-const TASK_STATUS_LABELS = {
-  todo: 'To do',
-  ready: 'To do',
-  triage: 'To do',
-  in_progress: 'In progress',
-  blocked: 'Blocked',
-  review: 'In review',
-  verification: 'In review',
-  done: SESSION_STATUS_WORDS.done,
-  canceled: 'Canceled',
-} as const satisfies Record<TaskRecord['status'], string>;
-
 /**
  * #4003: a live Task with an open Task-memory question. Its word is the
  * question's, whatever its status says, because the answer is what a person
@@ -958,36 +953,62 @@ const TASK_STATUS_LABELS = {
 export const TASK_AWAITS_ANSWER_LABEL =
   `Task · ${SESSION_STATUS_WORDS.answer}` as const;
 
-function buildDurableTaskItem(task: TaskListRecord): HomeWorkItem {
+/**
+ * The board's words for a Task that is blocked (`deriveTaskLane`: a run that
+ * is blocked, a watched pull request out of fix attempts, or a person's
+ * mark), which the status ladder gives the lock. `work-status.test.ts` pins
+ * them to the board's derivation.
+ */
+export const TASK_BLOCKED_LABELS: ReadonlySet<string> = new Set([
+  `Task · ${SESSION_STATUS_WORDS.blocked}`,
+  'Task · Fix attempts used',
+  'Task · Marked blocked',
+]);
+
+/**
+ * A durable Task, filed and worded by the Tasks board's own derivation
+ * (#5057), so one Task reads the same on Home and on the board. Home reads no
+ * pull request facts, so only the run and the Task decide the rung; a run the
+ * session list does not hold is unread, exactly as on the board.
+ */
+function buildDurableTaskItem(
+  task: TaskListRecord,
+  sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
+): HomeWorkItem {
+  const sessionId = task.sessionId?.trim();
+  const derivation = deriveTaskLane({
+    task,
+    session: sessionId ? currentExecution(sessionsById, sessionId) : undefined,
+    pullRequests: undefined,
+  });
   return {
     id: task.id,
     kind: 'task',
-    kindLabel: taskAwaitsAnswer(task)
-      ? TASK_AWAITS_ANSWER_LABEL
-      : `Task · ${TASK_STATUS_LABELS[task.status]}`,
+    kindLabel: `Task · ${derivation.word}`,
     title: task.title,
     projectLabel: task.projectId || 'Project unavailable',
     projectSlug: task.projectId || undefined,
     agentLabel: task.agentId || 'Task',
     modelLabel: 'Model unavailable',
     updatedAt: timestamp(task.updatedAt),
-    lifecycleLabel: taskLifecycleLabel(task),
+    lifecycleLabel: taskLifecycleLabel(derivation),
     taskSessionId: task.sessionId,
   };
 }
 
+/** Home's lifecycle for the board's placement of a Task. */
 function taskLifecycleLabel(
-  task: TaskListRecord,
+  derivation: TaskLaneDerivation,
 ): HomeWorkItem['lifecycleLabel'] {
-  // #4003: an open Task-memory question waits on a person as review does.
-  if (
-    ['blocked', 'review', 'verification'].includes(task.status) ||
-    taskAwaitsAnswer(task)
-  )
-    return 'Needs attention';
-  if (task.status === 'in_progress') return 'Running';
-  if (task.status === 'done') return 'Completed';
-  if (task.status === 'canceled') return 'Stopped';
+  const { placement } = derivation;
+  if (placement.kind === 'shelf') {
+    if (placement.shelf === 'done') return 'Completed';
+    if (placement.shelf === 'canceled') return 'Stopped';
+    return 'Ready';
+  }
+  if (derivation.rung === 'failed') return 'Failed';
+  if (placement.lane === 'needs_you') return 'Needs attention';
+  if (placement.lane === 'running') return 'Running';
   return 'Ready';
 }
 

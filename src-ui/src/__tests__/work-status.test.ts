@@ -1,3 +1,4 @@
+import { deriveTaskLane } from '@kontourai/station-contracts/task-lane';
 import type {
   OrchestrationSessionSummary,
   TaskListRecord,
@@ -22,6 +23,7 @@ import {
 } from '../views/home/home-view-model';
 import { buildWorkFacts, type WorkFacts } from '../views/home/work-facts';
 import { type WorkLane, workStatus } from '../views/home/work-status';
+import { currentExecution } from '../views/project-page/task-run-session';
 import { sessionWorkStatus } from '../views/sessions/sessions-lane-model';
 
 /**
@@ -773,12 +775,13 @@ describe('status facts for chat, task and merged rows', () => {
 
   it.each([
     ['todo', 'Task · To do', 'idle', 'idle'],
-    ['ready', 'Task · To do', 'idle', 'idle'],
+    ['ready', 'Task · Not started', 'idle', 'idle'],
     ['triage', 'Task · To do', 'idle', 'idle'],
-    ['in_progress', 'Task · In progress', 'idle', 'idle'],
-    ['review', 'Task · In review', 'needsYou', 'waiting'],
-    ['verification', 'Task · In review', 'needsYou', 'waiting'],
-    ['blocked', 'Task · Blocked', 'needsYou', 'blocked'],
+    // A stored "in progress" with no run is not started (#5057).
+    ['in_progress', 'Task · Not started', 'idle', 'idle'],
+    ['review', 'Task · Marked for review', 'needsYou', 'waiting'],
+    ['verification', 'Task · Marked for review', 'needsYou', 'waiting'],
+    ['blocked', 'Task · Marked blocked', 'needsYou', 'blocked'],
     ['done', 'Task · Done', 'finished', 'done'],
     ['canceled', 'Task · Canceled', 'finished', 'stopped'],
   ] as const)(
@@ -817,7 +820,7 @@ describe('status facts for chat, task and merged rows', () => {
     ['todo', 2, 'Task · Needs input', 'needsYou', 'answer'],
     // The answer is what a person can act on, ahead of the lock.
     ['blocked', 1, 'Task · Needs input', 'needsYou', 'answer'],
-    ['in_progress', 0, 'Task · In progress', 'idle', 'idle'],
+    ['in_progress', 0, 'Task · Not started', 'idle', 'idle'],
     // A finished Task's leftover question asks nobody.
     ['done', 3, 'Task · Done', 'finished', 'done'],
     ['canceled', 1, 'Task · Canceled', 'finished', 'stopped'],
@@ -860,6 +863,176 @@ describe('status facts for chat, task and merged rows', () => {
       }
     },
   );
+
+  // #5057: Home used to file a Task by its stored status while the Tasks
+  // board derived it from the run; one Task read differently on each.
+  describe('Home and the Tasks board agree on a Task', () => {
+    const run = (
+      overrides: Partial<OrchestrationSessionSummary>,
+    ): OrchestrationSessionSummary => ({
+      threadId: 'run-a',
+      provider: 'claude',
+      status: 'ready',
+      controlMode: 'station-owned',
+      answerability: { answerable: true },
+      isLoaded: true,
+      isPersisted: true,
+      eventCount: 4,
+      createdAt: '2026-09-30T09:00:00.000Z',
+      updatedAt: '2026-09-30T10:00:00.000Z',
+      ...overrides,
+    });
+    const taskWith = (
+      status: TaskRecord['status'],
+      sessionId?: string,
+    ): TaskListRecord => ({
+      id: 'task-1',
+      projectId: 'project-alpha',
+      title: 'Plan the release',
+      status,
+      priority: 'normal',
+      description: '',
+      createdBy: 'user',
+      createdAt: '2026-09-30T09:00:00.000Z',
+      updatedAt: '2026-09-30T10:00:00.000Z',
+      ...(sessionId ? { sessionId } : {}),
+    });
+
+    it.each([
+      // A stored "in progress" whose run failed: the board says Failed.
+      [
+        'in_progress',
+        [run({ lifecycleState: 'failed', status: 'error' })],
+        'run-a',
+        'Task · Failed',
+        'needsYou',
+        'failed',
+      ],
+      // A stored "in progress" whose run finished is not Running.
+      [
+        'in_progress',
+        [run({ lifecycleState: 'completed' })],
+        'run-a',
+        'Task · Agent finished',
+        'idle',
+        'idle',
+      ],
+      // A stored "to do" whose run is in flight is Running, not backlog.
+      [
+        'todo',
+        [run({ lifecycleState: 'running', hasActiveTurn: true })],
+        'run-a',
+        'Task · Running',
+        'running',
+        'running',
+      ],
+      // The conversation moved on to a later execution: that run decides.
+      [
+        'in_progress',
+        [
+          run({ lifecycleState: 'failed', currentSessionId: 'run-b' }),
+          run({
+            threadId: 'run-b',
+            lifecycleState: 'running',
+            hasActiveTurn: true,
+          }),
+        ],
+        'run-a',
+        'Task · Running',
+        'running',
+        'running',
+      ],
+      // A run the list does not hold is unread, never Running.
+      [
+        'in_progress',
+        [],
+        'run-missing',
+        'Task · Run status unavailable',
+        'idle',
+        'idle',
+      ],
+      // A run that is blocked wears the lock, as a marked Task does.
+      [
+        'todo',
+        [run({ lifecycleState: 'blocked' })],
+        'run-a',
+        'Task · Blocked',
+        'needsYou',
+        'blocked',
+      ],
+      // A stored "blocked" Task whose run asks for an answer asks for it.
+      [
+        'blocked',
+        [run({ lifecycleState: 'needs_input' })],
+        'run-a',
+        'Task · Waiting on you',
+        'needsYou',
+        'waiting',
+      ],
+    ] as const)(
+      'a %s Task with its run reads as the board does',
+      (status, sessions, sessionId, line, lane, rung) => {
+        const task = taskWith(status, sessionId);
+        const sessionsById = new Map(
+          sessions.map((session) => [session.threadId, session]),
+        );
+        // The board's own derivation, exactly as `useTaskBoardModel` reads it.
+        const board = deriveTaskLane({
+          task,
+          session: currentExecution(sessionsById, sessionId),
+          pullRequests: undefined,
+        });
+        expect(line).toBe(`Task · ${board.word}`);
+        const items = buildHomeWorkItems({
+          chats: {},
+          sessions: [...sessions],
+          tasks: [task],
+          agents: [],
+        });
+        const item = items.find((candidate) => candidate.kind === 'task');
+        if (!item) throw new Error('Home dropped the Task');
+        const facts = buildWorkFacts({
+          items,
+          chats: {},
+          sessions: [...sessions],
+          tasks: [task],
+        }).get(item.id);
+        expect(workStatus(item, NOW)).toMatchObject({ line, lane, rung });
+        expect(workStatus(item, NOW, facts)).toMatchObject({
+          line,
+          lane,
+          rung,
+        });
+      },
+    );
+
+    it('a Task out of fix attempts wears the lock under the board’s word', () => {
+      const task: TaskListRecord = {
+        ...taskWith('blocked'),
+        pullRequestWatchHold: {
+          checks: ['build'],
+          pullRequest: 'kontourai/alpha#42',
+          at: '2026-09-30T10:00:00.000Z',
+        },
+      };
+      const board = deriveTaskLane({
+        task,
+        session: undefined,
+        pullRequests: undefined,
+      });
+      const [item] = buildHomeWorkItems({
+        chats: {},
+        sessions: [],
+        tasks: [task],
+        agents: [],
+      });
+      expect(workStatus(item!, NOW)).toMatchObject({
+        line: `Task · ${board.word}`,
+        lane: 'needsYou',
+        rung: 'blocked',
+      });
+    });
+  });
 
   it('a merged chat+session row reads the more urgent kind, only under the label that won', () => {
     // The chat only knows "waiting"; the session knows it is an approval.
