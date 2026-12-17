@@ -288,6 +288,11 @@ export type LearningReviewSourceSelection =
       turnId: string;
       ratingId: string;
     };
+/** The exact source line in a Task brief, without its Markdown quote marker. */
+export function formatLearningCitation(ref: LearningReviewRevisionRef): string {
+  return `Source: ${ref.authority}, learning ${ref.id}, revision ${ref.revision}`;
+}
+
 /** Only the reviewed wording and attribution cross the owner review boundary. */
 export interface PublishedLessonSummary {
   ref: LearningReviewRevisionRef;

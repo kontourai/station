@@ -467,7 +467,7 @@ Common fields:
 | `operationalEventSubscriptions` | array | no | Versioned durable event observations handled by `serverModule`; Station derives identity, grants, and delivery ownership |
 | `chatChannels` | array | no | Inert channel adapter declarations. See [operational source declarations](#operational-source-declarations). |
 | `automationTriggers` | array | no | Inert Automation source declarations. See [operational source declarations](#operational-source-declarations). |
-| `standingAgentTemplates` | array | no | Inert Standing Agent starter metadata. See [operational source declarations](#operational-source-declarations). |
+| `standingAgentTemplates` | array | no | Inert Orbit agent starter metadata. See [operational source declarations](#operational-source-declarations). |
 | `integrations.required` | string[] | no | Integration IDs required by the plugin |
 | `tools.required` | string[] | no | MCP tool IDs that must be installed |
 | `dependencies` | array | no | Other plugins this plugin depends on |
@@ -650,11 +650,13 @@ and need registry access; a local catalog does not promise a network-free build.
 
 Releases using the default catalog also show **Kontour AI** in
 **Apps → Discover**. This separate source is a [local copy](../../examples/registry/kontour.json)
-of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/d54812faad2c6f4894dd3f3db31ab726d40463e9/distributions/kontour-default/manifest.json).
-Browsing the listings works offline. Installing downloads the selected Git
-tag and may need npm access. Review the preview and grant only the permissions
-you want. The source has no bundled trust exemption. Managed registry limits
-still apply. Disable the source under **Manage sources** to hide its listings.
+of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/6de97c01e7bee83947eb1f0cd6f54dfc10021ae1/distributions/kontour-default/manifest.json).
+Browsing works offline. Desktop and portable server releases include the
+Project Board package for offline installation. Other listings and source
+checkouts use Git tags and may need npm access. Review each installation
+and grant only the permissions you want. The source has no bundled trust
+exemption. Managed registry limits still apply.
+Disable the source under **Manage sources** to hide its listings.
 A configured `registryUrl` replaces both default catalogs.
 
 - [Meeting Notes](https://github.com/kontourai/station-plugins/tree/main/plugins/meeting-notes)
@@ -675,8 +677,18 @@ A configured `registryUrl` replaces both default catalogs.
 - [Knowledge Library](https://github.com/kontourai/station-plugins/tree/main/plugins/knowledge-library)
   adds a read-only Project layout. Filter records in a registered Knowledge
   root and follow links to their sources and the records that cite them.
+- [Project Board](https://github.com/kontourai/station-plugins/tree/main/plugins/project-board)
+  shows Builder tasks in a read-only Project layout. After installation, add
+  it to a Project. Choose a stage or **Needs attention** to find blocked work.
+  The original Board and its saved placements stay available.
 - [Drops](https://github.com/kontourai/drops) helps prepare for timed product
   releases. Checkout stays manual.
+
+To build your own Project view, copy the
+[Project Snapshot starter](https://github.com/kontourai/station-plugins/tree/main/templates/plugin-starter).
+It reads the current Project and its tasks using published SDK hooks.
+[Project Board](https://github.com/kontourai/station-plugins/tree/main/plugins/project-board/src)
+adds stage grouping, filtering and responsive styles in the plugin.
 
 A plugin listing can include a [publisher walkthrough](https://github.com/kontourai/station-plugins/blob/d54812faad2c6f4894dd3f3db31ab726d40463e9/docs/listings.md).
 Choose **How it works** to see the steps and setup without fetching the
@@ -1346,6 +1358,58 @@ error.
 plugin with an Agent, a bundled MCP server called from both the Agent and its
 pane, scheduler jobs and Station browser use, with tests for each part.
 
+### Read a personal account from an app
+
+For a chart or report, offer a read-only MCP resource. The **Connected app
+data** preview lets a trusted pane request one configured JSON document.
+The person signs in with the provider in their browser. Station owns OAuth
+discovery, PKCE, token renewal and account storage. The pane receives the
+report. A resource doesn't need an Agent, a tool grant or a model call.
+
+1. Serve Streamable HTTP with OAuth at a fixed HTTPS endpoint. Declare a
+   fixed resource on the same origin with MIME type `application/json`.
+   Return one UTF-8 text item of at most 8 MiB. Keep aggregations on the
+   service. Give the account only the access that read needs.
+2. Have the operator turn on **Connected app data** in Settings → Advanced →
+   Feature previews. Install the pane on a trusted Station. Every trusted
+   in-process extension shares the signed-in shell's authority. This
+   preview does not establish identity or isolation between those extensions.
+3. Show the destination before **Connect**. The first setup creates and
+   enables a personal source in Customize → Tools. A person can sign in
+   to the existing source. An operator can turn it off there.
+
+```ts
+import { createConnectedAppResource } from '@kontourai/station-sdk/client';
+
+const report = createConnectedAppResource({
+  id: 'release-report',
+  displayName: 'Release report',
+  endpoint: 'https://reports.example.org/mcp',
+  uri: 'https://reports.example.org/releases',
+});
+const state = await report.status();
+if (state.state === 'connected') {
+  const result = await report.read();
+  if (result.state === 'ready') {
+    const reportData: unknown = JSON.parse(result.text);
+    // Validate the report shape before displaying any values.
+  }
+}
+```
+
+Call `connect()` from the Connect button. For `authorize`, open the returned
+HTTPS link in the person's browser, then call `finish(callbackUrl)` with
+the redirected localhost URL. Clear that input immediately. Keep neither
+URL in logs, storage or Chat. Offer **Disconnect** with `disconnect()`.
+See the [SDK states](../reference/sdk.md#connected-app-data) and
+[account setup](connections.md#connect-an-oauth-mcp-server-to-an-agent).
+
+Keep results in memory. Stop refreshing on account loss, switch or unmount.
+Show the last successful read time when the service is unavailable. Check
+the preview off and on, two separate accounts, a changed URI, cancellation
+and disconnect. Older shells and isolated frames may lack this client.
+Provide an offline option there. A pane must not substitute a direct fetch.
+
 ### Server-Side Fetch Proxy
 
 `useServerFetch()` is exported but is not a working production proxy in the
@@ -1648,6 +1712,13 @@ Report package readiness, visible controls and any Chat handoff separately.
 | **Couldn't load extensions** or an older client's **Unsupported layout tab** | Check extension access first, then retry. When several apps break together, check the Station version and asset responses before changing a manifest. |
 | Only one pane is missing | Match the renderer name to a key in the bundle's `components` export, check plugin provenance and confirm the installed version is ready. |
 | The pane opens but Chat does nothing | Check the contributed Agent and model are available. Use the Agent's catalog slug or qualified plugin reference with `useSendToChat`. Confirm a conversation actually opens. |
+
+When all installed apps fail together on the desktop, check the active route
+in the Station menu. The desktop tries its own Station on this computer
+first. An approved HTTPS route can keep the Station reachable during a
+local outage, but it cannot serve local app code. Once the local route
+recovers, reopen the app or choose **Retry**. This also works for legacy
+tabs when the layout names the plugin whose bundle failed.
 
 For a supervised local desktop app, check the authenticated responses from
 `GET /api/plugins/<name>/bundle.js` and `bundle.css` on that Station. Expect
@@ -2264,7 +2335,7 @@ Feature previews**. The Station operator can then read
 `automationTriggers` and `standingAgentTemplates`, with the owning `pluginId`
 on each entry. Use the pair of `pluginId` and local `id` as its identity.
 Discovery reads manifest data only. The operator still configures rules,
-triggers, execution targets, and Standing Agent enrollment through their
+triggers, execution targets, and Orbit enrollment through their
 kernel-owned surfaces.
 
 Custom transport delivery requires an embedding host that supplies

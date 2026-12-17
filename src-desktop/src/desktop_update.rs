@@ -907,7 +907,19 @@ impl<H: UpdateHandle> DesktopUpdater<H> {
     where
         F: FnOnce(&H, &[u8]) -> Result<(), InstallFailure>,
     {
-        let Some((handle, version)) = self.update(Controller::begin_install) else {
+        self.install_selected(None, |handle, bytes, _| install(handle, bytes))
+    }
+
+    fn install_selected<F>(&self, sequence: Option<u64>, install: F) -> bool
+    where
+        F: FnOnce(&H, &[u8], &str) -> Result<(), InstallFailure>,
+    {
+        let Some((handle, version)) = self.update(|controller| {
+            if sequence.is_some_and(|s| controller.sequence != s) {
+                return None;
+            }
+            controller.begin_install()
+        }) else {
             return false;
         };
         let bytes = match self.packages.load(&version) {
@@ -918,7 +930,7 @@ impl<H: UpdateHandle> DesktopUpdater<H> {
                 return false;
             }
         };
-        let result = install(&handle, &bytes);
+        let result = install(&handle, &bytes, &version);
         let installed = result.is_ok();
         self.update(|controller| controller.finish_install(result));
         installed
@@ -1421,11 +1433,30 @@ mod tauri_glue {
     #[tauri::command]
     pub async fn desktop_update_install<R: Runtime>(
         app: AppHandle<R>,
+        window: tauri::WebviewWindow<R>,
         updater: State<'_, AppDesktopUpdater>,
+        update_all: Option<[u64; 2]>,
     ) -> Result<DesktopUpdateState, String> {
+        if update_all.is_some() && (window.label() != "main" || !cfg!(feature = "managed-host")) {
+            return Err("This window cannot update the local server.".into());
+        }
         let updater = updater.inner().clone();
         let installer = updater.clone();
+        #[cfg(feature = "managed-host")]
+        let owner = app.clone();
         let installed = tauri::async_runtime::spawn_blocking(move || {
+            #[cfg(feature = "managed-host")]
+            if let Some([app_sequence, server_sequence]) = update_all {
+                return installer.install_selected(Some(app_sequence), |update, bytes, version| {
+                    crate::managed_update::install_all(&owner, server_sequence, version, || {
+                        update.install(bytes).map_err(install_failure)
+                    })
+                    .map_err(|message| InstallFailure {
+                        message: message.into(),
+                        reason: None,
+                    })?
+                });
+            }
             // `Update::install` verifies the signature of the bytes first.
             installer.install(|update, bytes| update.install(bytes).map_err(install_failure))
         })
@@ -2236,6 +2267,23 @@ mod tests {
                 version: "0.1.12".into()
             }
         );
+    }
+
+    #[test]
+    fn combined_install_rejects_a_stale_app_snapshot_without_consuming_the_package() {
+        let harness = Harness::new(true, None);
+        ready_with_package(&harness, vec![7, 7, 7]);
+        let sequence = harness.updater.snapshot().sequence;
+        assert!(!harness
+            .updater
+            .install_selected(Some(sequence + 1), |_, _, _| panic!("stale selection")));
+        assert!(harness
+            .updater
+            .install_selected(Some(sequence), |_, bytes, version| {
+                assert_eq!(bytes, &[7, 7, 7]);
+                assert_eq!(version, "0.1.12");
+                Ok(())
+            }));
     }
 
     #[test]

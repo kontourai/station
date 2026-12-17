@@ -1,0 +1,7 @@
+{
+  "revision": "1166d842df31aebe025bc9a2e0c1ea37837447b8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked LocalSpeechSTTProvider and the workspace surfaces section. Streaming the existing analyser levels to the call UI leaves model acquisition, media tools, batch transcription and server scheduling unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/providers/voice/LocalSpeechSTTProvider.ts","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

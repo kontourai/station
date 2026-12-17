@@ -12,10 +12,10 @@ import { useId, useState } from 'react';
 import './ops-cockpit.css';
 
 const STANDING_MESSAGES = {
-  loading: 'Loading Standing Agents…',
-  'preview-off': 'Enable Standing Agents in Feature previews.',
-  unauthorized: 'Standing Agents access is unavailable.',
-  unavailable: 'Standing Agents are unavailable on this Station.',
+  loading: 'Loading Orbit…',
+  'preview-off': 'Enable Orbit in Feature previews.',
+  unauthorized: 'Orbit access is unavailable.',
+  unavailable: 'Orbit is unavailable on this Station.',
 };
 
 function StandingAgents() {
@@ -23,7 +23,7 @@ function StandingAgents() {
   const id = useId();
   const inventory = useStandingAgentInventory();
   return (
-    <section aria-label="Standing Agents">
+    <section aria-label="Orbit">
       <button
         type="button"
         className="ops-cockpit-disclosure"
@@ -31,7 +31,7 @@ function StandingAgents() {
         aria-controls={id}
         onClick={() => setExpanded(!expanded)}
       >
-        Standing Agents <span aria-hidden="true">{expanded ? '−' : '+'}</span>
+        Orbit <span aria-hidden="true">{expanded ? '−' : '+'}</span>
       </button>
       <div id={id} hidden={!expanded}>
         <StandingAgentList inventory={inventory} />
@@ -50,10 +50,10 @@ function StandingAgentList({
   return (
     <>
       {inventory.state === 'last-known' && (
-        <p role="status">Last known Standing Agents</p>
+        <p role="status">Last known Orbit</p>
       )}
       {inventory.agents.length === 0 ? (
-        <p>No Standing Agents yet.</p>
+        <p>No agents in Orbit yet.</p>
       ) : (
         <ul className="ops-cockpit-agents">
           {inventory.agents.map((agent) => (

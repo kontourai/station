@@ -2,7 +2,10 @@
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
-import { ComposerActionsMenu } from '../components/chat-dock/ComposerActionsMenu';
+import {
+  ComposerActionsMenu,
+  type ComposerActionsMenuProps,
+} from '../components/chat-dock/ComposerActionsMenu';
 
 beforeAll(() => {
   Object.defineProperty(window, 'matchMedia', {
@@ -20,7 +23,7 @@ beforeAll(() => {
   });
 });
 
-function renderMenu(overrides: Record<string, unknown> = {}) {
+function renderMenu(overrides: Partial<ComposerActionsMenuProps> = {}) {
   const props = {
     triggerRef: { current: null },
     commandLauncherDisabled: false,
@@ -29,7 +32,7 @@ function renderMenu(overrides: Record<string, unknown> = {}) {
     onOpenCommandLauncher: vi.fn(),
     ...overrides,
   };
-  render(<ComposerActionsMenu {...(props as any)} />);
+  render(<ComposerActionsMenu {...props} />);
   return props;
 }
 
@@ -195,6 +198,42 @@ describe('ComposerActionsMenu', () => {
       screen.queryByRole('menuitem', { name: /Open in Coding/ }),
     ).toBeNull();
     expect(screen.getAllByRole('group')).toHaveLength(1);
+  });
+
+  test('the phone draft actions appear once each in Add to message', () => {
+    const onOpenSavedDrafts = vi.fn();
+    renderMenu({
+      hideCommandLauncher: true,
+      onOpenTerminal: vi.fn(),
+      onOpenCodingLayout: vi.fn(),
+      onOpenSavedDrafts,
+      onClearMessage: vi.fn(),
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Composer actions' }));
+    const message = screen.getByRole('group', { name: 'Add to message' });
+    expect(
+      within(message)
+        .getAllByRole('menuitem')
+        .map((row) => row.textContent),
+    ).toEqual(['Saved drafts', 'Clear message']);
+    expect(
+      screen.getAllByRole('menuitem', { name: 'Saved drafts' }),
+    ).toHaveLength(1);
+    expect(
+      screen.getAllByRole('menuitem', { name: 'Clear message' }),
+    ).toHaveLength(1);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Saved drafts' }));
+    expect(onOpenSavedDrafts).toHaveBeenCalledTimes(1);
+  });
+
+  test('hiding the Commands row (where / serves) keeps Delegate', () => {
+    const props = renderMenu({ hideCommandLauncher: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Composer actions' }));
+    expect(
+      screen.queryByRole('menuitem', { name: 'Open command launcher' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Delegate/ }));
+    expect(props.onOpenDelegation).toHaveBeenCalledTimes(1);
   });
 
   test('disables the Commands item while the agent is working', () => {

@@ -1,0 +1,9 @@
+{
+  "revision": "a1e6ecbe5ad0fcb0ce6d26d301751c640fbc1dfc",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked #5869: pending tool calls load their approval controls on demand. The approval choices, content checks, and decision recovery are preserved, and completed MCP results still mount their app through the same transcript row.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked #5869: pending tool calls load their approval controls on demand. The approval choices, content checks, and decision recovery are preserved, and completed MCP results still mount their app through the same transcript row.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]}
+  ]
+}

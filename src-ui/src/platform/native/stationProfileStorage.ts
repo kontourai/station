@@ -1357,7 +1357,16 @@ export class NativeStationProfileStorage
       connection.nativeBrokerRoute
     )
       return connection;
-    const anchor = createAccessEndpoint(binding.exactOrigin);
+    // Desktop serves installed app bundles only through its own loopback
+    // origin. Probe it ahead of admitted HTTPS routes, even after failover.
+    const localDesktop =
+      connection.ownerId !== undefined &&
+      connection.ownerId === this.ownStation?.instanceId &&
+      binding.exactOrigin.startsWith('http://127.0.0.1:');
+    const anchor = createAccessEndpoint(
+      binding.exactOrigin,
+      localDesktop ? { priority: -3 } : undefined,
+    );
     const alternatives =
       binding.expiresAtMs && binding.expiresAtMs > Date.now()
         ? (binding.authorizedOrigins ?? [])

@@ -84,15 +84,15 @@ chat flag records setup progress. The inventory also reports `loading`,
 `preview-off`, `unauthorized`, `unavailable` or `last-known`. After a
 failed refresh, `last-known` includes the previous authorized inventory and
 its timestamp. A warm inventory stays visible during a refresh. The
-**Standing Agents** preview pauses the inventory while off and enables it
+**Orbit** preview pauses the inventory while off and enables it
 when switched on. A server preview refusal or `unauthorized` also pauses
 inventory polling. For an explicit scoped read, use
 `fetchStandingAgentInventory(scope, signal)` and handle transport errors.
 
 The [Ops Cockpit reference](../../examples/ops-cockpit/README.md) shows these
 general read-only hooks in a granted Chat layout. Its **Ops Cockpit** preview
-controls the reference pane's content. The Standing Agents route uses its
-own **Standing Agents** preview and Station access checks.
+controls the reference pane's content. The Orbit route uses its
+own **Orbit** preview and Station access checks.
 
 ## Terminal sessions
 
@@ -519,6 +519,31 @@ disconnects the authenticated caller's selected account and refreshes account an
 integration queries. It does not delete the integration or disconnect other people.
 
 
+### Connected app data
+
+`createConnectedAppResource({id, displayName, endpoint, uri})` from
+`@kontourai/station-sdk/client` captures the current Station selection.
+Construct it on pane mount. Discard it and its data when `isCurrent()`
+becomes false. It requires a host with a current transport policy. Feature
+detect this export for older hosts. See the [plugin example](../guides/plugins.md#read-a-personal-account-from-an-app).
+
+- `status(signal?)` checks local configuration without reading the remote
+  report. `read(signal?)` returns `{state: 'ready', text}` for valid JSON.
+  Both can report `preview-off`, `unsupported`, `forbidden`, `unconfigured`,
+  `disabled`, `mismatch` or `sign-in`. A connected status is `connected`.
+  A rejected operation does not establish a zero count.
+- `connect()` provisions a missing source with operator authority only.
+  It never replaces or re-enables an existing source. It can return a
+  status or `{state: 'authorize', authorizationUrl}`. After approval,
+  `finish(callbackUrl)` completes the existing personal sign-in and
+  returns status. `disconnect()` clears this person's Station credentials.
+  Revoke the upstream grant at the provider when necessary.
+- Use one source per resource. Reads never accept request headers, arbitrary
+  fetch paths or a caller-selected person. In-process apps share the host
+  session. Use this only on a Station whose installed code you trust.
+
+### Integration engine coverage
+
 `IntegrationViewModel.engineCoverage` says, per external engine, whether
 Station applies the untrusted-content permission to its calls to that server
 (`station-gated`), the engine reaches the server itself (`engine-direct`), or
@@ -590,7 +615,15 @@ reader's 404 can mean a refused or absent Task, or an older host. Neither
 reader substitutes an empty or working result for a failure. These exports
 require an SDK version and Station host containing them. See the
 [API](api.md#integration-capability-status-and-task-write-back) for authority,
-probe limits and the current lack of outbound producers.
+probe limits and outbound update requirements.
+
+`reviewTrackerWrite(scope, taskId, input)` reviews one GitHub update on the
+captured Station. Pass `{taskCreatedAt, action, comment}` with an empty
+comment for actions that derive their own text. Show the destination, actor,
+action, content and any blocked reason. Only after confirmation, submit the
+same input with the returned `revision`. A blocked confirmation records a
+skip. Refresh the history after an attempt, including a lost response.
+Never retry a send automatically.
 
 ## Outside-client inventory and review
 
@@ -1193,7 +1226,10 @@ uses these operations behind Task review on each Station. Each operator
 keeps their own credential. A signed invitation authorizes the example to
 release one Plan revision. It gives the recipient no Task room access.
 Importing a reply posts a human message with attribution and a digest.
-Output review and acceptance remain separate operations.
+The source operator can then use the example's separate `decide` call to
+accept or reject that exact import. The example reserves the choice in the
+source journal and posts a human message referencing both digests. Task
+completion, output approval and Git permissions remain separate.
 
 ### Immutable output review
 
@@ -5759,6 +5795,11 @@ content, while retaining the observed HTTP status (usually 200).
   `workChatConversationIds` for authorized Inbox grouping. These canonical
   Conversation IDs are a presentation projection, not a lead assignment or
   permission grant. Servers predating that projection may omit it.
+  If `openQuestionCountUnavailable` is true, keep the Task visible and
+  report incomplete counts. With **Task Inbox actions** on, positive counts
+  come with `openAutomationWaitIds`. Show automation questions only for
+  those wait IDs. Ordinary questions remain separate. Older hosts may omit
+  both fields. Refetch before acting and use the answer route for authority.
   Unscoped Task lists refresh on remount after a mutation or event invalidates
   them, so returning to a Project shows changed Task status. Untouched cached
   lists keep the cache-first mount policy. By default, scoped destination pickers retain
@@ -6063,6 +6104,17 @@ options)` from `@kontourai/station-sdk/client` reads the overlapping paths and
 other Session IDs visible to the current request. Both reads require the
 same preview.
 
+`readSessionAutomationHold(apiBase, threadId, request)` from
+`@kontourai/station-sdk/client` reads `{ held }` for a Session the caller can
+read: whether the chat is held because an automation rule started it or a
+held chat's Agent delegated to it. Ask for any Session, since a continuation
+or a delegate has an ordinary id. A held chat cannot be forked, opened as a
+side chat, resent from an edit, turned into a new chat or Task, added to
+another Task, or shared; show those actions disabled with
+`AUTOMATION_CHAT_HELD_REASON` from `@kontourai/station-contracts/automation`.
+A host from before this read answers 404, which the client returns as not
+held.
+
 ## Feedback analysis
 
 Use `useFeedbackRatingsQuery`, `useFeedbackGuidelinesQuery`, and
@@ -6217,6 +6269,12 @@ storing; `code` is the envelope's machine code. `updateFeaturePreview` (and
 `useUpdateFeaturePreviewMutation`) rejects with a `StationHttpError`, so a
 preview refused before it stored anything carries `persisted: false`.
 
+`fetchFeaturePreviews` and `useFeaturePreviewsQuery` retain enabled entries
+marked `graduated: true` so existing feature consumers keep working after a
+host upgrade. Omit those entries from editable lists and counts. The server
+refuses updates to them. The SDK still filters legacy `transitional: true`
+entries.
+
 The integration, review and workspace pane host-action catalog/preparation
 fetchers (built on `readEnvelopeOrThrow`), plus the scheduler, skills, knowledge,
 secret-binding, conversation, orchestration, plugin, Agent, execution and Task
@@ -6279,6 +6337,21 @@ engines only on `true`.
 While observed in a foreground client, the hook reads a fresh descriptor every
 10 seconds; Station also invalidates it after reconnect and a recorded host
 boot change. A failed read returns `null` rather than assuming support.
+Use `scheduleRehearsal(apiBase, probe, opts?)` to submit a separate one-time
+test. Supply a fresh lowercase UUID as `attempt`, an agent, display name,
+time in milliseconds, `dedicated` for a separate chat and a safe probe prompt.
+This runs the actual agent with its ordinary permissions and may cost a model
+turn and generate a notification. Only offer it for agents whose tools enforce
+safe test behavior. Keep production identifiers out of the prompt. Reuse
+the same attempt and parameters when recovering a lost response on a host
+with create replay. Keep the returned name and job ID.
+`observeRehearsal(apiBase, handle, verify, opts?)` reads that job's automatic
+run. The async `verify` callback must check independent tool evidence tied to
+this attempt. A missing or ambiguous receipt returns `unverified`. An observed
+running attempt returns `pending`, a failed or missed run returns `failed`,
+and only a completed run with positive evidence returns `verified`. This
+does not establish that a device displayed a notification.
+
 Scheduler list, statistics and status results are scoped to the caller.
 Job logs and scheduled run output use each run's recorded target; a retargeted
 job does not transfer its earlier conversation's history to the new target.
@@ -7967,6 +8040,11 @@ operation is unavailable. `useFeaturePreviewsQuery(apiBase, config,
 requestScope)` accepts an optional captured authority scope for protected
 cross-surface reads and partitions its cache by that authority.
 
+A personal save can select a built-in scene or an embedded background
+without enabling Appearance studio. Pass the existing palette, CSS and
+other visual settings to keep them. The host replaces the complete appearance.
+A saved null clears the background even on a home that starts in River valley.
+
 Portable files use the contracts helpers `createCustomAppearanceThemePack`
 and `parseCustomAppearanceThemePack`: `{format:'station-appearance',version:1,
 appearance}` with no owner or proposal metadata. Import validation never
@@ -8289,8 +8367,11 @@ mutation hook and refreshes the Automation lists and Task reads), `listAutomatio
 `disableAutomationSource`, `deleteAutomationSource`, `listAutomationRules`,
 `createAutomationRule`, `updateAutomationRule(apiBase, id, { ...rule,
 expectedFingerprint })`, `enableAutomationRule(apiBase, id,
-expectedFingerprint)`, `disableAutomationRule` and `deleteAutomationRule`.
-Each accepts `ClientRequestOptions`. A rule's `action.projectId` and a grant's
+expectedFingerprint)`, `disableAutomationRule`, `deleteAutomationRule` and
+`resetAutomationPollStream(apiBase, { sourceId, stream })` (#5869: starts a
+stopped `issue` or `pull_request` stream again from now;
+`useResetAutomationPollStream()` is its mutation hook and refreshes the
+Automation lists). Each accepts `ClientRequestOptions`. A rule's `action.projectId` and a grant's
 `projectId` may be a Project's id or slug; the returned rule carries the id.
 
 `listAutomationDeliveries` returns `AutomationDeliveryPage` with `deliveries`
@@ -8376,10 +8457,14 @@ Set `publishToProject: true` on both the standing Task proposal and the
 activation intent for member publication. Omit it on both for operator-only
 guidance. Use `fetchPublishedLessons(apiBase, slug, undefined, options)` to
 list readable revisions. Pass a returned `ref` in place of `undefined` to
-open it. Only `selected` contains wording. A changed Project or substituted
-reference fails the read. `usePublishedLessonsQuery(slug, projectId, authority,
-selected?)` rechecks on mount, focus and every 30 seconds while active,
-clears the result after a failed read and sets zero inactive retention.
+open it. Only `selected` contains the lesson body. A changed Project, duplicate
+lesson ID or selection that differs from the requested reference or the
+returned title and revision fails the read.
+`usePublishedLessonsQuery(slug, projectId, authority, selected?)` rechecks on
+mount, focus and every 30 seconds while active. It clears the result after a
+failed read and sets zero inactive retention. Readers sharing the same
+Station, authority and Project in one query client also drop withdrawn
+revisions and clear their lessons on an access refusal.
 
 `@kontourai/station-sdk/learning-review-query` exposes the corresponding
 Project index, detail, proposal and intent hooks. Query identity includes host

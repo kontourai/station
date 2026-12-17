@@ -1,0 +1,25 @@
+{
+  "path": "docs/decisions/process-supervisor.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Listener custody, generation handoff, rollback and adoption across launch modes.",
+
+  "limits": "Fixture generations do not prove installed OS service upgrades or the planned desktop integration.",
+
+  "sources": [
+    "packages/supervisor/src/generation-manager.ts",
+
+    "packages/supervisor/src/entry-boundary.ts",
+
+    "docs/decisions/desktop-host-lifecycle.md",
+
+    "packages/supervisor/src/__tests__/generation-manager.test.ts",
+
+    "packages/supervisor/src/__tests__/build-root.test.ts"
+  ],
+
+  "checks": []
+}

@@ -1,0 +1,23 @@
+{
+  "revision": "dedd68798dbf4d52760a2be6cb94b2afdab1a0bb",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Task details and room ownership. The marker still reflects the selected Session hold; workspace layout and actions are unchanged. #5869","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the Task details and room ownership. The marker still reflects the selected Session hold; workspace layout and actions are unchanged. #5869","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked the Task details and room ownership. The marker still reflects the selected Session hold; workspace layout and actions are unchanged. #5869","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the Task details and room ownership. The marker still reflects the selected Session hold; workspace layout and actions are unchanged. #5869","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked the Task details and room ownership. The marker still reflects the selected Session hold; workspace layout and actions are unchanged. #5869","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the Task details and room ownership. The marker still reflects the selected Session hold; workspace layout and actions are unchanged. #5869","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the Task details and room ownership. The marker still reflects the selected Session hold; workspace layout and actions are unchanged. #5869","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the Task details and room ownership. The marker still reflects the selected Session hold; workspace layout and actions are unchanged. #5869","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Task details and room ownership. The marker still reflects the selected Session hold; workspace layout and actions are unchanged. #5869","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]}
+  ]
+}

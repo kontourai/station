@@ -4,7 +4,7 @@ import { ToolCallDisplay } from '../components/chat/ToolCallDisplay';
  * @vitest-environment jsdom
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   ChatWorkspacePreviewContext,
@@ -432,6 +432,12 @@ test('a UI milestone remains the same mounted node while an adjacent batch toggl
   expect(screen.getByText('Milestone reached')).toBe(milestone);
 });
 
+async function settleApprovalControls(): Promise<void> {
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
+}
+
 test('a collapsed run still surfaces Allow once under the summary', async () => {
   const onToolApproval = vi.fn();
   renderInline(
@@ -467,11 +473,15 @@ test('a collapsed run still surfaces Allow once under the summary', async () => 
   expect(
     await screen.findByRole('button', { name: /1 file read, 1 file edit/ }),
   ).toBeTruthy();
+  // The approval controls load on demand (#5869): settle every copy before
+  // counting, so a second one could not appear after the count.
+  await settleApprovalControls();
   expect(screen.getAllByRole('button', { name: 'Allow once' })).toHaveLength(1);
   fireEvent.click(
     screen.getByRole('button', { name: /1 file read, 1 file edit/ }),
   );
   expect(await screen.findByText('Edit secrets.env')).toBeTruthy();
+  await settleApprovalControls();
   expect(screen.getAllByRole('button', { name: 'Allow once' })).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: 'Allow once' }));
   expect(onToolApproval).toHaveBeenCalled();

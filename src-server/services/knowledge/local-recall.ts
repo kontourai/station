@@ -4,7 +4,11 @@ import {
   type KnowledgeStoreRoot,
   MARKDOWN_FOLDER_ADAPTER_ID,
 } from '@kontourai/station-contracts/knowledge-store';
-import { rankRootRecords, recallQuery } from './recall-ranking.js';
+import {
+  matchRootRecords,
+  rankMatches,
+  recallQuery,
+} from './recall-ranking.js';
 
 export function isCurrentKnowledgeRecord(record: KitRecord) {
   if (record.status === 'retired') return false;
@@ -36,7 +40,9 @@ export async function localRecall(
   signal: AbortSignal,
 ) {
   const plan = recallQuery(query);
-  const matches: ReturnType<typeof rankRootRecords> = [];
+  const candidates: ReturnType<typeof matchRootRecords> = [];
+  let count = 0;
+  let characters = 0;
   const skippedRoots: string[] = [];
   const incompleteRoots: string[] = [];
   let remaining = 1000;
@@ -80,9 +86,12 @@ export async function localRecall(
     scanLimitReached ||= batch.hasMore;
     if (batch.incomplete) incompleteRoots.push(root.id);
     const current = batch.records.filter(isCurrentKnowledgeRecord);
-    matches.push(...rankRootRecords(root.id, current, plan));
+    count += current.length;
+    for (const record of current) characters += record.body.length;
+    candidates.push(...matchRootRecords(root.id, current, plan));
   }
   signal.throwIfAborted();
+  const matches = rankMatches(candidates, plan, count, characters);
   matches.sort(
     (a, b) =>
       b.hit.score - a.hit.score ||

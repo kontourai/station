@@ -10,14 +10,14 @@ Counts and quoted text under each area's "What is wrong today" were observed on 
 
 | Area | Screens | Numbered changes |
 | --- | --- | --- |
-| [Navigation, Home and Customize](first-release-navigation.md) | 7 | 22 |
+| [Navigation, Home and Customize](first-release-navigation.md) | 7 | 23 |
 | [Station: devices, people and other Stations](first-release-station.md) | 10 | 25 |
 | [First run and connecting a device](first-release-first-run.md) | 13 | 41 |
 | [Customize: engines, providers and knowledge](first-release-customize.md) | 19 | 87 |
 | [Agents, Skills and Tools](first-release-agents-skills-tools.md) | 14 | 54 |
 | [Projects](first-release-projects.md) | 17 | 77 |
-| [Chat: usage, work, setup and actions](first-release-chat.md) | 31 | 89 |
-| [Automations and inbox](first-release-automations-inbox.md) | 12 | 69 |
+| [Chat: usage, work, setup and actions](first-release-chat.md) | 31 | 93 |
+| [Automations and inbox](first-release-automations-inbox.md) | 12 | 70 |
 | [Apps](first-release-apps.md) | 12 | 47 |
 | [Settings, Developer and Usage](first-release-settings.md) | 9 | 44 |
 
@@ -28,7 +28,7 @@ Counts and quoted text under each area's "What is wrong today" were observed on 
 - A quiet sidebar: New chat, Home, Automations, Projects, Apps, then Customize and Settings.
 - **Customize** is a page with six items in three plain groups: Agents and Skills; Engines and Providers; Tools and Knowledge. A dot on its row shows when something inside needs you, and any item can be pinned to the sidebar.
 - The header's Station chip opens one **Station** page for devices with access, people and other Stations.
-- First run is the Home screen itself. The setup wizard, the tour and the "Finish setup" card are gone.
+- After [connecting to Station](../user/getting-started.md), the first visit starts on Home without a wizard, tour or "Finish setup" card.
 
 ### What agents run on
 

@@ -1,12 +1,11 @@
 import type { DesktopUpdateState } from '@kontourai/station-contracts/desktop-update';
 import { useCallback, useEffect, useState } from 'react';
-import {
-  readDesktopUpdateState,
-  subscribeToDesktopUpdateState,
-} from '../../platform/native/desktopUpdate';
 import { describeStationFailure } from '../../utils/stationFailure';
+import type { DesktopUpdateControlView } from './desktopUpdatePresentation';
+import type { DesktopUpdateSnapshot } from './observeDesktopUpdate';
 
 export interface DesktopUpdateRead {
+  control: DesktopUpdateControlView;
   /** Null until the native side answers, and while `enabled` is false. */
   state: DesktopUpdateState | null;
   /** Why the state could not be read; null when it was, or is pending. */
@@ -25,7 +24,7 @@ export interface DesktopUpdateRead {
  * invented state.
  */
 export function useDesktopUpdateState(enabled: boolean): DesktopUpdateRead {
-  const [state, setState] = useState<DesktopUpdateState | null>(null);
+  const [snapshot, setSnapshot] = useState<DesktopUpdateSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((value) => value + 1), []);
@@ -33,36 +32,28 @@ export function useDesktopUpdateState(enabled: boolean): DesktopUpdateRead {
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` re-runs the read on retry.
   useEffect(() => {
     if (!enabled) {
-      setState(null);
+      setSnapshot(null);
       setError(null);
       return;
     }
-    let disposed = false;
-    let unlisten: (() => void) | undefined;
-    let applied = -1;
-    const apply = (next: DesktopUpdateState) => {
-      if (disposed || next.sequence <= applied) return;
-      applied = next.sequence;
-      setState(next);
-    };
+    // The web and mobile sidebars never need the desktop updater.
+    const controller = new AbortController();
+    const { signal } = controller;
     setError(null);
-    void (async () => {
-      const stop = await subscribeToDesktopUpdateState(apply);
-      if (disposed) {
-        stop();
-        return;
-      }
-      unlisten = stop;
-      apply(await readDesktopUpdateState());
-    })().catch((cause: unknown) => {
-      if (disposed) return;
-      setError(describeStationFailure(cause).body);
-    });
-    return () => {
-      disposed = true;
-      unlisten?.();
-    };
+    void import('./observeDesktopUpdate')
+      .then(({ observeDesktopUpdate }) =>
+        observeDesktopUpdate(signal, setSnapshot),
+      )
+      .catch((cause: unknown) => {
+        if (!signal.aborted) setError(describeStationFailure(cause).body);
+      });
+    return () => controller.abort();
   }, [enabled, attempt]);
 
-  return { state, error, retry };
+  return {
+    state: snapshot?.state ?? null,
+    control: snapshot?.control ?? { status: null },
+    error,
+    retry,
+  };
 }

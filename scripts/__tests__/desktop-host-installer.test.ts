@@ -4,23 +4,31 @@ import {
   chmodSync,
   copyFileSync,
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, test } from 'vitest';
 import {
   readAcceptedRelease,
   recordAcceptedRelease,
 } from '../../packages/shared/src/prebuilt-archive.js';
+import { acquireStationHomeRuntimeLease } from '../../packages/shared/src/station-home-lifecycle.js';
+import { readStationHomeRestoreMarker } from '../../packages/shared/src/station-home-restore-marker.js';
+import { ensureStationHomeSchemaSync } from '../../packages/shared/src/station-home-schema.js';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
+import { activateHost } from '../desktop-host/activation.js';
 import { acquireHost, prepareHostUpdate } from '../desktop-host/installer.js';
 import { buildPrebuiltArchive } from './fixtures/prebuilt-archive.js';
 import {
   platformPayload,
   signEnvelope,
 } from './fixtures/release-manifest-v2.js';
+import { bundleLauncherFixtureCli } from './fixtures/service-launcher-harness.js';
 import { buildWindowsArchive } from './fixtures/windows-archive.js';
 
 const temp = trackTempDirs();
@@ -48,6 +56,7 @@ function fixture(
   overrides: Record<string, unknown> = {},
   extraFiles: Record<string, string> = files,
   release = version,
+  cli?: string,
 ) {
   const version = release;
   const root = temp('station-managed-host-');
@@ -63,6 +72,7 @@ function fixture(
       })
     : buildPrebuiltArchive(dir, version, {
         extraFiles,
+        cli,
       });
   const base = `https://github.com/kontourai/station/releases/download/v${version}/`;
   const artifact = {
@@ -351,6 +361,7 @@ describe('desktop host updates', () => {
     release.pair.client = sign({ ...release.client, minClientProtocol: 9999 });
     expect(await prepareHostUpdate(options, { action: 'check' })).toEqual({
       state: 'held',
+      offer: expect.stringMatching(/^[a-f0-9]{64}$/),
       reason: 'app-first',
       message: 'Update the Station app first.',
       current: version,
@@ -403,3 +414,176 @@ describe('desktop host updates', () => {
     await unchanged();
   });
 });
+
+describe.skipIf(process.platform === 'win32')(
+  'desktop host trial with the archive CLI',
+  () => {
+    const next = '0.7.0-nightly.14';
+    async function staged() {
+      const { root, options: current } = fixture(
+        process.platform,
+        {},
+        files,
+        version,
+        await bundleLauncherFixtureCli(),
+      );
+      await acquireHost(current);
+      const options = {
+        ...fixture(process.platform, {}, files, next).options,
+        root,
+      };
+      const found = await prepareHostUpdate(options, { action: 'check' });
+      if (found.state !== 'available') throw new Error('Expected offer');
+      const start = { action: 'begin' as const, offer: found.offer };
+      await prepareHostUpdate(options, { action: 'stage', offer: found.offer });
+      const home = temp('desktop-trial-home-');
+      ensureStationHomeSchemaSync(home);
+      mkdirSync(join(home, 'data'), { recursive: true });
+      const dbPath = join(home, 'data', 'orchestration.sqlite');
+      const db = new DatabaseSync(dbPath);
+      db.exec(
+        "CREATE TABLE facts(value TEXT); INSERT INTO facts VALUES('original')",
+      );
+      db.close();
+      const mutate = () => {
+        const trial = new DatabaseSync(dbPath);
+        trial.exec("UPDATE facts SET value='trial'");
+        trial.close();
+        writeFileSync(join(home, '.station-home-schema.json'), '{"version":3}');
+      };
+      const value = () => {
+        const store = new DatabaseSync(dbPath, { readOnly: true });
+        try {
+          return store.prepare('SELECT value FROM facts').get()?.value;
+        } finally {
+          store.close();
+        }
+      };
+      const begin = async () => {
+        const result = await activateHost(options, home, start);
+        if (!('id' in result)) throw new Error('No trial');
+        return result.id;
+      };
+      return { root, options, home, mutate, value, begin, start };
+    }
+
+    test('a stopped home is required and a changed offer cannot start a trial', async () => {
+      const { root, options, home, begin, start } = await staged();
+      await expect(
+        activateHost(options, home, { ...start, offer: 'a'.repeat(64) }),
+      ).rejects.toThrow(/changed/);
+      const lease = acquireStationHomeRuntimeLease(home);
+      try {
+        await expect(begin()).rejects.toThrow(/inactive|stop every instance/);
+      } finally {
+        lease.release();
+      }
+      expect(readStationHomeRestoreMarker(home).kind).toBe('absent');
+      expect(existsSync(join(root, 'trial.json'))).toBe(false);
+      expect(await acquireHost(options)).toBe(version);
+    });
+    test('commits only the confirmed trial, keeps the previous host and advances the version floor', async () => {
+      const { root, options, home, begin, mutate, value } = await staged();
+      const id = await begin();
+      expect(readStationHomeRestoreMarker(home)).toMatchObject({
+        kind: 'present',
+        marker: { fromRelease: { version }, targetRelease: { version: next } },
+      });
+      expect(readAcceptedRelease(root, 'nightly')).toMatchObject({ version });
+      await expect(acquireHost(options)).rejects.toThrow(/pending/);
+      await expect(
+        activateHost(options, home, { action: 'commit', id: 'stale' }),
+      ).rejects.toThrow(/Stale/);
+      mutate();
+      expect(
+        await activateHost(options, home, { action: 'commit', id }),
+      ).toMatchObject({ state: 'committed', current: next });
+      expect(value()).toBe('trial');
+      expect(readStationHomeRestoreMarker(home).kind).toBe('absent');
+      expect(readAcceptedRelease(root, 'nightly')).toMatchObject({
+        version: next,
+      });
+      expect(existsSync(join(root, 'previous/station/bin/station.mjs'))).toBe(
+        true,
+      );
+      expect(await acquireHost(options)).toBe(next);
+    });
+    test('on interrupted startup restores the home schema and SQLite with the previous verified host', async () => {
+      const { root, options, home, begin, mutate, value } = await staged();
+      await begin();
+      mutate();
+      await expect(
+        activateHost(options, temp('other-home-'), { action: 'recover' }),
+      ).rejects.toThrow(/different/);
+      expect(value()).toBe('trial');
+      expect(
+        await activateHost(options, home, { action: 'recover' }),
+      ).toMatchObject({
+        state: 'rolled-back',
+        current: version,
+        version: next,
+      });
+      expect(value()).toBe('original');
+      expect(
+        JSON.parse(
+          readFileSync(join(home, '.station-home-schema.json'), 'utf8'),
+        ),
+      ).toEqual({ version: 2 });
+      expect(readStationHomeRestoreMarker(home).kind).toBe('absent');
+      expect(await acquireHost(options)).toBe(version);
+      expect(readAcceptedRelease(root, 'nightly')).toMatchObject({ version });
+      expect(await activateHost(options, home, { action: 'recover' })).toEqual({
+        state: 'settled',
+      });
+    });
+    test('recovers a crash between directory renames without losing either signed host', async () => {
+      const { root, options, home, begin, value } = await staged();
+      await begin();
+      const journal = join(root, 'trial.json');
+      const record = JSON.parse(readFileSync(journal, 'utf8'));
+      writeFileSync(journal, JSON.stringify({ ...record, phase: 'prepared' }));
+      renameSync(join(root, 'active'), join(root, 'staged'));
+      expect(
+        await activateHost(options, home, { action: 'recover' }),
+      ).toMatchObject({ state: 'rolled-back', current: version });
+      expect(await acquireHost(options)).toBe(version);
+      expect(value()).toBe('original');
+      expect(
+        await prepareHostUpdate(options, { action: 'check' }),
+      ).toMatchObject({ state: 'staged', version: next });
+    });
+    test('an interrupted commit finishes forward and never restores over accepted data', async () => {
+      const { root, options, home, begin, mutate, value } = await staged();
+      await begin();
+      mutate();
+      const journal = join(root, 'trial.json');
+      const record = JSON.parse(readFileSync(journal, 'utf8'));
+      writeFileSync(journal, JSON.stringify({ ...record, phase: 'committed' }));
+      expect(
+        await activateHost(options, home, { action: 'recover' }),
+      ).toMatchObject({ state: 'committed', current: next });
+      expect(value()).toBe('trial');
+      expect(await acquireHost(options)).toBe(next);
+      expect(readAcceptedRelease(root, 'nightly')).toMatchObject({
+        version: next,
+      });
+    });
+    test('a missing backup keeps recovery closed, including the next boot', async () => {
+      const { root, options, home, begin, mutate } = await staged();
+      const id = await begin();
+      mutate();
+      renameSync(join(root, `.backup-${id}`), join(root, 'missing-backup'));
+      await expect(
+        activateHost(options, home, { action: 'recover' }),
+      ).rejects.toThrow();
+      expect(readStationHomeRestoreMarker(home)).toMatchObject({
+        kind: 'present',
+        marker: { restoreFailed: expect.anything() },
+      });
+      await expect(
+        activateHost(options, home, { action: 'recover' }),
+      ).rejects.toThrow(/needs attention/);
+      await expect(acquireHost(options)).rejects.toThrow(/pending/);
+    });
+  },
+);

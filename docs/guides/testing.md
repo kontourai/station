@@ -2250,12 +2250,19 @@ it again after reload. It visits each registered route, opens a skill by
 touch and keyboard, changes Text size, reloads and resets it. Cleanup
 restores the Station switches. Device settings stay in the temporary browser.
 
+The weekly search journey reads a historical message with Global find off
+and on. It checks the highlighted excerpt, page navigation and focus, then
+returns to the selected result after a desktop-to-phone resize. To run it
+alone, use `npm run test:e2e:product -- --spec=tests/workspace-search-exact-message.spec.ts`.
+
 Run the Settings spec with `--grep='desktop sign-in'` to check the other
 entry point. A fresh desktop browser exchanges a one-time sign-in token,
 opens four Settings destinations by command, changes Text size with the
-keyboard and restores cookies and local storage in a fresh desktop context.
-A direct link must focus the saved choice. This skips the old worker cache.
-The phone case separately reloads in place.
+keyboard and filters Chat settings. Once the service worker controls the
+tab, the test reloads in place without granting notification permission.
+The saved size must return under an active worker. The test also restores
+cookies and local storage in a fresh desktop context and checks that a
+direct link focuses the saved choice.
 
 For a new feature, exercise its own entry, failure, retry, save and return
 in both configurations. A green Settings check only covers that journey.
@@ -2408,8 +2415,8 @@ request cannot count for the next. That the two `*-conversation-resync`
 screens declare `afterAudit` is seen only by reading the spec, like any
 screen's own assertion.
 
-Detected surfaces (`tests/helpers/gallery-app-error-state.ts`): the
-`LazyBoundary` row (`.lazy-boundary__error`), the extension-registry
+The Gallery detects `LazyBoundary` errors in the default layout, sidebar
+rows, and collapsed rail controls. It also detects the extension-registry
 notification (a `toast-card` carrying `EXTENSIONS_UNAVAILABLE_LABEL`), the
 route boundary's chunk failure (an `.error-state` titled with the catalog's
 `route.chunk.title` or `route.chunk.offlineTitle`), and a route still suspended
@@ -3056,7 +3063,12 @@ are literal, not regular expressions. Duplicate, empty or whitespace-padded
 names are rejected. With selectors, every requested name must pass exactly once
 in the selected files; an unmatched, skipped or partially matched selection is
 nonpass even if Vitest exits zero. The wrapper checks Vitest's JSON result and
-prints the verified names. Unfiltered runs retain their existing behavior.
+prints the verified names. Without name selectors each requested file must
+report at least one passing case. A file with only skipped or pending cases
+makes the run incomplete (exit 2), even alongside a passing file. Use a host
+that meets its prerequisites or report the missing evidence. A successful
+run also requires a matching set of file results without duplicates, failures
+or inconsistent pass totals. The temporary JSON report is removed on exit.
 
 Name selection still loads the whole selected module and its setup and imports;
 it does not waive dependency, native or fixture prerequisites. The active

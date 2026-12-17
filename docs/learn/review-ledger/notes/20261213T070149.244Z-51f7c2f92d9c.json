@@ -1,0 +1,7 @@
+{
+  "revision": "0b9fc2007866c745f12bb0fe57ca836d58f1a292",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Adds the rebuild-by-another-Agent case; the citing page's claims about this suite are unchanged.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "af8083540228c1a6838bd9e7d4e2ab1cfabfea20",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Updated mobile reply composer single-row squircle geometry, Autopilot Run Settings hosting, and Project chat header Open in Coding action against implementation.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/ComposerChoice.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx","src-ui/src/components/control-surfaces.css"]}
+  ]
+}

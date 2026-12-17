@@ -3,14 +3,10 @@ status: current
 subject: One coordinator Session per person, woken from delivered attention notifications through the conversation inbox
 decided: 2026-10-28
 evidence:
-  - kind: commit
-    ref: 0d933ad05f7
-  - kind: commit
-    ref: b6a9730da7d
-  - kind: commit
-    ref: 445dbae30c8
-  - kind: commit
-    ref: 97611a72fbd
+  - kind: pr
+    ref: https://github.com/kontourai/station/pull/4292
+  - kind: pr
+    ref: https://github.com/kontourai/station/pull/4784
   - kind: doc
     ref: src-server/services/orchestration/coordinator-session.ts
   - kind: doc

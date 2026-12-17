@@ -1,0 +1,45 @@
+{
+  "path": "examples/related-reports/README.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Report list and preview using a declared plugin mode and target key, opener handles, guards and fallback in direct and frame contexts.",
+
+  "limits": "The local build and focused host tests cover the checkout. CLI installation against a saved target and native frame isolation remain outside this review.",
+
+  "sources": [
+    "examples/related-reports/plugin.json",
+
+    "examples/related-reports/src/index.tsx",
+
+    "station",
+
+    "packages/cli/src/commands/build.ts",
+
+    "packages/cli/src/commands/target-command.ts",
+
+    "packages/cli/src/commands/core-api.ts",
+
+    "packages/cli/src/commands/install.ts",
+
+    "src-ui/src/views/ProjectPage.tsx",
+
+    "packages/sdk/src/related-panes.ts",
+
+    "packages/sdk/src/related-panes-hook.ts",
+
+    "src-ui/src/workspace-panes/relatedPanesHost.ts",
+
+    "src-ui/src/workspace-panes/__tests__/relatedPanesHost.test.tsx",
+
+    "packages/sdk/src/__tests__/related-panes.test.tsx",
+
+    "tests/related-panes.spec.ts",
+
+    "tests/related-panes-frame.spec.ts"
+  ],
+
+  "checks": []
+}
