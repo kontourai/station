@@ -29,8 +29,8 @@ See the [application walkthrough](../learn/walkthroughs.md#connections) for a ca
 
 ## Integration capability status
 
-The status is read from the API. Customize does not show an **Integration status** strip in the first
-release: it is a preview, and the page that will show it is not built.
+The status is read from the API. Customize does not show an **Integration
+status** strip, and the page that will show it is not built.
 
 **Works** requires a computed probe; **Unverified** means the observation did
 not establish that the action will succeed. **Failed** includes the failure;

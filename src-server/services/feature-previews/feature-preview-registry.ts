@@ -195,12 +195,6 @@ export class FeaturePreviewRegistry {
         'Browse, search and personalize your Boards in an app launcher.',
     });
     this.rememberConsumer({
-      id: 'chat-apps',
-      label: 'Chat apps',
-      description:
-        'Show integration capability status and Task write-back history.',
-    });
-    this.rememberConsumer({
       id: 'native-attention-badge',
       label: 'iPhone attention badge',
       description:

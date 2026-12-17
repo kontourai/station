@@ -29,9 +29,6 @@ import {
 vi.mock('../views/task-workspace/TaskRelationships', () => ({
   TaskRelationships: () => null,
 }));
-vi.mock('../views/task-workspace/TaskWriteBackSection', () => ({
-  TaskWriteBackSection: () => <div data-testid="task-write-back-section" />,
-}));
 vi.mock('../views/task-workspace/review/TaskReviewTab', () => ({
   TaskReviewTab: () => (
     <section aria-label="Task review">Review content</section>
@@ -157,8 +154,22 @@ const starterQueryClient = vi.hoisted(() => ({
   setQueryData: vi.fn(),
   invalidateQueries: vi.fn(async () => {}),
 }));
+// #6294: the retired Chat apps preview's Details panel was this view's only
+// write-back reader. The SDK readers stay public; these spies prove the view
+// no longer reaches them.
+const taskWriteBackReads = vi.hoisted(() => ({
+  query: vi.fn(() => ({
+    data: { entries: [] },
+    isLoading: false,
+    error: null,
+    refetch: vi.fn(),
+  })),
+  fetch: vi.fn(async () => ({ entries: [] })),
+}));
 vi.mock('@kontourai/station-sdk', () => ({
   useFeaturePreviewsQuery: () => ({ data: featurePreviews }),
+  useTaskWriteBackQuery: taskWriteBackReads.query,
+  fetchTaskWriteBack: taskWriteBackReads.fetch,
   // #5066: the Task's pull request watch panel; this host does not serve it.
   usePullRequestFeedbackCapability: () => ({ data: false }),
   useTaskPullRequestWatchQuery: () => ({
@@ -3013,20 +3024,37 @@ describe('TaskWorkspaceView', () => {
     ).toBeNull();
   });
 
-  test('mounts write-back history only in Details while the chat apps preview is enabled', () => {
+  test('shows no write-back history and reads none in Details, even with a saved Chat apps choice', () => {
+    // An older host can still list the retired `chat-apps` id as enabled.
     featurePreviews = [{ id: 'chat-apps', enabled: true }];
-    const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
-      openDetails: false,
-    });
-    expect(screen.queryByTestId('task-write-back-section')).toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
-    expect(screen.getByTestId('task-write-back-section')).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
-    expect(screen.queryByTestId('task-write-back-section')).toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
-    featurePreviews = [];
-    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
-    expect(screen.queryByTestId('task-write-back-section')).toBeNull();
+    taskWriteBackReads.query.mockClear();
+    taskWriteBackReads.fetch.mockClear();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    try {
+      render(<TaskWorkspaceView taskId="task-alpha" />, {
+        openDetails: false,
+      });
+      fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+      const details = document.getElementById('task-panel-Details');
+      expect(details?.hidden).toBe(false);
+      expect(
+        within(details as HTMLElement).queryByText(/Written to the issue/i),
+      ).toBeNull();
+      expect(
+        screen.queryByRole('status', { name: 'Loading write-back history' }),
+      ).toBeNull();
+      expect(taskWriteBackReads.query).not.toHaveBeenCalled();
+      expect(taskWriteBackReads.fetch).not.toHaveBeenCalled();
+      expect(
+        fetchSpy.mock.calls.some(([input]) =>
+          String(input instanceof Request ? input.url : input).includes(
+            '/write-back',
+          ),
+        ),
+      ).toBe(false);
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 
   test('reads Task view deep links and browser Back without carrying the view to a different Task', async () => {
