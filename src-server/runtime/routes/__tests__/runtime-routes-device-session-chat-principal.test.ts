@@ -135,8 +135,8 @@ import {
   DevicePairingService,
   type PairingApproval,
 } from '../../../services/ssh/device-pairing-service.js';
-import { STATION_CONTROL_CALLER_TOKEN_HEADER } from '../../../tools/station-control-shared.js';
 import {
+  STATION_CONTROL_CALLER_TOKEN_HEADER,
   STATION_CONTROL_ORIGIN_AGENT_TOOL,
   STATION_CONTROL_ORIGIN_HEADER,
 } from '../../../tools/station-control-shared.js';
