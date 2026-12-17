@@ -991,9 +991,8 @@ describe('#4057 Claude turn events reach the turn-stall watch', () => {
         await service.listSessionReadModel(INTERNAL_SESSION_READ_SCOPE, {
           purpose: 'session-list',
         })
-      ).find(
-        (session) => session.threadId === threadId,
-      )?.turnProgress?.progressSilence;
+      ).find((session) => session.threadId === threadId)?.turnProgress
+        ?.progressSilence;
     const pastWindow = () =>
       new Promise((resolve) => setTimeout(resolve, STALL_WINDOW_MS * 3));
 
@@ -1023,11 +1022,11 @@ describe('#4057 Claude turn events reach the turn-stall watch', () => {
       persisted().find((event) => event.method === 'request.opened'),
     );
     if (opened.method !== 'request.opened') throw new Error('unreachable');
-    expect(opened).toMatchObject(own);
 
     // A person takes longer than the window to answer: not a stall.
     await pastWindow();
     expect(await silence()).toBeUndefined();
+    expect(opened).toMatchObject(own);
 
     await service.dispatch({
       type: 'respondToRequest',

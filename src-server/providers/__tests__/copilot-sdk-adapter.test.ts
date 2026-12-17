@@ -1273,12 +1273,15 @@ describe('Copilot SDK adapter: approvals', () => {
       'acceptForSession',
     );
     await expect(first).resolves.toEqual({ kind: 'approve-once' });
-    await expect(
-      session.ask(write('../outside/x.ts', join(OUTSIDE, 'x.ts'))),
-    ).resolves.toEqual({ kind: 'approve-once' });
+    const repeated = session.ask(
+      write('../outside/x.ts', join(OUTSIDE, 'x.ts')),
+    );
     void session.ask(write('src/b.ts', join(CWD, 'src', 'b.ts')));
     await h.settle();
+    // Only the different write asks; the repeated one is answered.
     expect(opened(h)).toHaveLength(2);
+    expect(opened(h)[1]!.payload.toolInput).toMatchObject({ path: 'src/b.ts' });
+    await expect(repeated).resolves.toEqual({ kind: 'approve-once' });
   });
 
   test('a read granted for the session covers that exact directory only', async () => {
