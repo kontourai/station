@@ -5728,6 +5728,29 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     pointer-events: none;
   }
 
+  /* Mobile Safari zooms the whole page when an editable control below 16px
+     receives focus. This floor belongs in the entry sheet: a page whose own
+     chunk does not load the chat's control-surfaces.css (Knowledge search,
+     Settings) still needs it. control-surfaces.css repeats it for wider
+     coarse-pointer screens, which this sheet's query does not describe.
+     Attribute/not selectors outrank compact component classes. */
+  :root
+    :is(
+      input:not([type]),
+      input[type="text"],
+      input[type="search"],
+      input[type="email"],
+      input[type="password"],
+      input[type="url"],
+      input[type="tel"],
+      input[type="number"],
+      input[type="time"],
+      select:not([multiple])
+    ),
+  textarea:not([readonly]) {
+    font-size: max(var(--st-field-floor), var(--st-heading));
+  }
+
   /* The collapsed chat dock renders as a bottom bar on mobile. At the desktop
      38px the "Chat Dock" label + gear / New chat / send / chevron
      controls are cramped, so give the bar comfortable room on small screens.
