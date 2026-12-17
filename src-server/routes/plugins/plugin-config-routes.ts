@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import type {
   PluginManifest,
   PluginSettingField,
@@ -103,8 +104,9 @@ interface PluginConfigRouteDeps {
  * axes only catch what that declaration missed.
  *
  * `changedKeys`, when given, limits the warnings to the fields this request
- * wrote (#391): a stored value that trips an axis is still withheld from
- * every later event, but it is not re-logged on every unrelated PUT.
+ * changed (#391): a stored value that trips an axis is still withheld from
+ * every later event, but it is not re-logged on every unrelated PUT, even
+ * when the client resends it unchanged.
  */
 export function emittedPluginSettings(
   pluginName: string,
@@ -172,6 +174,26 @@ function scanSettingValue(value: unknown): {
     }
   }
   return { credentialShaped };
+}
+
+/**
+ * The keys a settings PUT actually changed (#391): new, or holding a value
+ * that differs from the stored one. The settings UI sends every stored value
+ * with each edit, so the keys of the body alone would re-warn on every save.
+ */
+function changedSettingKeys(
+  existing: Record<string, unknown>,
+  incoming: Record<string, unknown>,
+): Set<string> {
+  const changed = new Set<string>();
+  for (const [key, value] of Object.entries(incoming)) {
+    if (
+      !Object.hasOwn(existing, key) ||
+      !isDeepStrictEqual(existing[key], value)
+    )
+      changed.add(key);
+  }
+  return changed;
 }
 
 /**
@@ -353,7 +375,7 @@ export function registerPluginConfigRoutes(
           manifest.settings || [],
           nextSettings,
           logger,
-          new Set(Object.keys(incomingSettings)),
+          changedSettingKeys(existingSettings, incomingSettings),
         ),
       });
 

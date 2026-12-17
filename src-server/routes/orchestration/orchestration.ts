@@ -1622,12 +1622,12 @@ const sessionEventPageQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
-/** The most sessions one `GET /sessions/read-model?limit` asks for. */
 /**
  * The de facto "client closed request" status (#5846): a Session group request
  * whose caller went away before Station answered.
  */
 const CLIENT_CLOSED_REQUEST_STATUS: number = 499;
+/** The most sessions one `GET /sessions/read-model?limit` asks for. */
 const SESSION_READ_MODEL_MAX_LIMIT = 1_000;
 
 const sessionEventWindowQuerySchema = z.object({

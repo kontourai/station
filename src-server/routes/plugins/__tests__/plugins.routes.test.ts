@@ -2199,6 +2199,36 @@ describe('Plugin Routes', () => {
       expect(guardWarnings()).toEqual([]);
     });
 
+    test('a full-value save, as the settings UI sends, that changes only displayLabel does not re-warn', async () => {
+      const stored = {
+        displayLabel: 'before',
+        apiKey: 'sk_live_51H8xQ2eZvKYlo2Cabcdefghijkl',
+        connection: { host: 'db.example.com', token: 'AKIAABCDEFGHIJKLMNOP' },
+      };
+      mockOverrides['test-plugin'] = { settings: structuredClone(stored) };
+      // savePluginSetting sends every value it holds plus the one edit.
+      const response = await put({
+        ...structuredClone(stored),
+        displayLabel: 'after',
+      });
+      expect(response.status).toBe(200);
+      expect(emittedSettings()).toEqual({ displayLabel: 'after' });
+      expect(guardWarnings()).toEqual([]);
+      // Changing a guarded value itself still warns.
+      logger.warn.mockClear();
+      expect(
+        (
+          await put({
+            ...stored,
+            displayLabel: 'after',
+            apiKey: 'sk_live_other',
+          })
+        ).status,
+      ).toBe(200);
+      expect(guardWarnings()).toHaveLength(1);
+      expect(guardWarnings()[0]?.[0]).toContain("'apiKey'");
+    });
+
     test('a settings body over the cap is refused before anything is stored', async () => {
       const response = await put({
         displayLabel: 'x'.repeat(PLUGIN_SETTINGS_MAX_BODY_BYTES),
