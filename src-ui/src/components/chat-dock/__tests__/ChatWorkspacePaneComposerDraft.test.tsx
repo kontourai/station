@@ -557,6 +557,13 @@ function RouteScopedChatPane() {
   );
 }
 
+// The phone header can finish loading after the composer is ready.
+async function togglePhoneInbox() {
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Open task switcher' }),
+  );
+}
+
 /** The ambient placement: docked inside the real shell that owns the binding. */
 function renderDockedPane(client?: QueryClient) {
   renderInProviders(
@@ -1048,14 +1055,12 @@ test.each(['header', 'browser'] as const)(
       act(() => window.history.back());
       await flushHistory();
     } else {
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Open task switcher' }),
-      );
+      await togglePhoneInbox();
     }
     const inbox = await screen.findByRole('region', { name: 'Chats' });
     expect(composer.isConnected).toBe(true);
     expect(composer.closest('[hidden]')).not.toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Open task switcher' }));
+    await togglePhoneInbox();
     expect(screen.queryByRole('region', { name: 'Chats' })).toBeNull();
     expect(inbox.isConnected).toBe(true);
     expect(screen.getByRole('textbox', { name: 'Chat composer' })).toBe(
@@ -1084,9 +1089,7 @@ test.each([
     await screen.findByRole('textbox', { name: 'Chat composer' });
     const completeAdmission = sendAdmission.onActiveSessionChange!;
     if (destination === 'inbox') {
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Open task switcher' }),
-      );
+      await togglePhoneInbox();
       await screen.findByRole('region', { name: 'Chats' });
     } else if (destination === 'imported reader') {
       act(() => showSurface!('chat', { session: 'imported-thread' }));
@@ -1198,7 +1201,7 @@ test('Back to Chats on a linked fragment leaves Chats visible through the first 
   expect(window.location.href).toBe(`${linkedUrl}#anything`);
   const fragmentState = window.history.state;
 
-  fireEvent.click(screen.getByRole('button', { name: /^Chats$/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Chats$/ }));
   await screen.findByRole('region', { name: 'Chats' });
   expect(window.location.href).toBe(`${linkedUrl}#anything`);
   expect(window.history.state).toEqual(fragmentState);
@@ -1272,7 +1275,7 @@ test('the phone’s task switcher covers the chat, so it stops counting as viewe
   renderPane('pulse');
   await act(async () => {});
   expect(acknowledgeCalls.at(-1)).toEqual({ id: 'chat-a', visible: true });
-  fireEvent.click(screen.getByRole('button', { name: 'Open task switcher' }));
+  await togglePhoneInbox();
   await act(async () => {});
   expect(acknowledgeCalls.at(-1)).toEqual({ id: 'chat-a', visible: false });
 });
@@ -1960,9 +1963,7 @@ test.each([false, true])(
     await screen.findByRole('region', { name: 'New chat picker' });
     const mounts = pickerMounts.length;
     if (mobile) {
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Open task switcher' }),
-      );
+      await togglePhoneInbox();
       await screen.findByRole('region', { name: 'Chats' });
       expect(pickerProps.at(-1)!.historyActive).toBe(false);
     }
@@ -2118,11 +2119,11 @@ test('the ambient Inbox revokes foreground ownership and clears covered answer s
   const ids = { chatKey: 'chat-a', threadId: 'chat-a' };
   expect(isChatInForeground(ids)).toBe(true);
   expect(selection.toString()).toBe('Ready for review.');
-  fireEvent.click(screen.getByRole('button', { name: 'Open task switcher' }));
+  await togglePhoneInbox();
   await screen.findByRole('region', { name: 'Chats' });
   expect(isChatInForeground(ids)).toBe(false);
   expect(selection.isCollapsed).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Open task switcher' }));
+  await togglePhoneInbox();
   expect(isChatInForeground(ids)).toBe(true);
 });
 
@@ -2133,7 +2134,7 @@ test('the Inbox does not accept a drop for the hidden chat or retain its drag af
   renderDockedPane();
   await act(async () => {});
   expect(dragFileOverPane()).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Open task switcher' }));
+  await togglePhoneInbox();
   await screen.findByRole('region', { name: 'Chats' });
   expect(dragFileOverPane()).toBe(false);
   expect(screen.queryByTestId('chat-pane-file-drop-overlay')).toBeNull();
@@ -2233,7 +2234,7 @@ test('Inbox selects a cold saved chat with its authoritative title', async () =>
     renderDockedPane();
     await act(async () => {});
     act(addSavedConversation);
-    fireEvent.click(screen.getByRole('button', { name: 'Open task switcher' }));
+    await togglePhoneInbox();
     fireEvent.click(
       await screen.findByRole('button', { name: /^Saved conversation\b/ }),
     );
@@ -2366,7 +2367,7 @@ test('a real failed history open stays at Inbox instead of falling back to the i
   renderDockedPane();
   await act(async () => {});
   act(addSavedConversation);
-  fireEvent.click(screen.getByRole('button', { name: 'Open task switcher' }));
+  await togglePhoneInbox();
   const saved = await screen.findByRole('button', {
     name: /^Saved conversation\b/,
   });
@@ -2550,7 +2551,7 @@ test.each(['another-chat', 'new-chat', 'same-loading-chat'] as const)(
     renderDockedPane();
     await act(async () => {});
     act(addSavedConversation);
-    fireEvent.click(screen.getByRole('button', { name: 'Open task switcher' }));
+    await togglePhoneInbox();
     fireEvent.click(
       await screen.findByRole('button', { name: /^Saved conversation\b/ }),
     );
@@ -2568,12 +2569,8 @@ test.each(['another-chat', 'new-chat', 'same-loading-chat'] as const)(
         conversationId: 'saved-conversation',
         projectSlug: 'pulse',
       });
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Open task switcher' }),
-      );
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Open task switcher' }),
-      );
+      await togglePhoneInbox();
+      await togglePhoneInbox();
       act(() => openChatsStore.focus({ sessionId: 'late-saved-tab' }));
     } else if (next === 'another-chat')
       fireEvent.click(
@@ -2912,7 +2909,7 @@ test('a phone draft dismissed from a half sheet restores the half sheet', async 
 test('the phone header hides the chat’s project facts only while a draft is open', async () => {
   dockProbe.mobile = true;
   openForeignChatInPulseBoundDock();
-  await act(async () => {});
+  await screen.findByTestId('mobile-dock-mismatch');
   const mismatch = () =>
     screen.getByTestId('mobile-dock-mismatch').textContent ?? '';
   expect(mismatch()).not.toBe('');
