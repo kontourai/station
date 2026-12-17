@@ -15,6 +15,7 @@ import {
 } from '@kontourai/station-contracts/walkthrough';
 import type { DeploymentAuthenticationService } from '../services/identity/deployment-authentication-service.js';
 import { isOperatorSessionRead } from '../services/identity/operator-sessions.js';
+import type { Logger } from '../utils/logger.js';
 import type { ClientProtocolPolicy } from './client-protocol-admission.js';
 import type { StationOriginPolicy } from './station-browser-origins.js';
 
@@ -363,10 +364,36 @@ export interface RuntimeSecurityAuditRecord {
   /** Leading-slash-free closed-vocabulary label safe for durable logs. */
   routeLabel: string;
   reason: string;
+  /**
+   * On a `route_scope_unmapped` record: whether any route handler serves the
+   * method and path (#2396). `false` is a request for a path nothing serves;
+   * absent means the composition could not tell.
+   */
+  routeMounted?: boolean;
   routeClass: 'public' | 'protected';
   peerClass: RuntimePeerClass;
   transport: 'http';
   timestamp: number;
+}
+
+/**
+ * The production sink for runtime security audit records. An unmapped
+ * request for a path no route serves (a probe, a typo, a stale client) is an
+ * ordinary refusal and logs at debug (#2396); a mounted route missing its
+ * table entry, or one the composition could not place, stays a loud error;
+ * every other refusal is a warning.
+ */
+export function logRuntimeSecurityAudit(
+  logger: Pick<Logger, 'debug' | 'warn' | 'error'>,
+  record: RuntimeSecurityAuditRecord,
+): void {
+  if (record.reason !== 'route_scope_unmapped') {
+    logger.warn('Remote authentication denied', { ...record });
+  } else if (record.routeMounted === false) {
+    logger.debug('Request refused: no route serves this path', { ...record });
+  } else {
+    logger.error('Route missing pairing-scope table entry', { ...record });
+  }
 }
 
 export interface RuntimeHttpSecurityOptions {

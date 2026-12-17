@@ -127,6 +127,7 @@ import {
 } from '@kontourai/station-shared/delegation-files';
 import { type Context, Hono } from 'hono';
 import type { SSEStreamingApi } from 'hono/streaming';
+import type { UnofficialStatusCode } from 'hono/utils/http-status';
 import { z } from 'zod/v3';
 import { CHAT_INPUT_MAX_CHARS } from '../../../src-shared/chat-input-limits.js';
 import { servesSessionInventoryInputRead } from '../../capabilities/station-capability-flags.js';
@@ -1621,6 +1622,11 @@ const sessionEventPageQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
+/**
+ * The de facto "client closed request" status (#5846): a Session group request
+ * whose caller went away before Station answered.
+ */
+const CLIENT_CLOSED_REQUEST_STATUS: number = 499;
 /** The most sessions one `GET /sessions/read-model?limit` asks for. */
 const SESSION_READ_MODEL_MAX_LIMIT = 1_000;
 
@@ -6308,8 +6314,10 @@ export function createOrchestrationRoutes(
         };
         const assertCurrent = () => {
           assertStopCurrent();
+          // #5846: a request the client abandoned (it disconnected, or its
+          // own timeout fired) is not an authority refusal.
           if (request.signal.aborted)
-            throw new CliSessionGroupUnavailable('group_authority_required');
+            throw new CliSessionGroupUnavailable('group_request_aborted');
         };
         assertCurrent();
         groups ??= new CliSessionGroups(
@@ -6337,13 +6345,17 @@ export function createOrchestrationRoutes(
           const { code } = error;
           return c.json(
             { success: false, code },
-            code === 'group_authority_required'
-              ? 403
-              : code === 'group_not_found' || code === 'group_unavailable'
-                ? 404
-                : code === 'group_invalid'
-                  ? 400
-                  : 409,
+            code === 'group_request_aborted'
+              ? // The client closed the request; nobody reads this answer,
+                // but logs and proxies see it as a client close, not a 403.
+                (CLIENT_CLOSED_REQUEST_STATUS as UnofficialStatusCode)
+              : code === 'group_authority_required'
+                ? 403
+                : code === 'group_not_found' || code === 'group_unavailable'
+                  ? 404
+                  : code === 'group_invalid'
+                    ? 400
+                    : 409,
           );
         }
         return c.json({ success: false, code: 'group_unavailable' }, 503);
