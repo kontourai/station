@@ -74,7 +74,7 @@ for Claude.**
   approval requests block the tool call until Station answers
   ([codex-adapter-events.ts:278-376](../../src-server/providers/adapters/codex-adapter-events.ts),
   [codex-adapter-transport.ts:1112-1127](../../src-server/providers/adapters/codex-adapter-transport.ts)).
-  The brief's premise needs one correction. Conduit marks Codex's deprecated
+  One detail is easy to misread: Conduit marks Codex's deprecated
   aggregate `blocking` as `unavailable`, but its per-phase `before-tool`
   decision is `native`, with the limitation "requires a trusted Codex hook
   definition". The profile is also stale as a hook profile: Codex now
