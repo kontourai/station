@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { ciFastStepId, ciFastStepMarker } from './lib/ci-fast-step-marker.mjs';
 import {
   assertVerificationHost,
@@ -397,7 +399,13 @@ export function classifyCiFastCommandResult(result) {
   return result.status;
 }
 
-function run(command, args, { cwd, timeout, env }) {
+function run(command, args, { cwd, timeout, env, prerequisite }) {
+  // #3372: an early ratchet whose script is absent is a broken lane, not a
+  // failed check: refuse it as infrastructure (exit 80) before launching.
+  if (prerequisite !== undefined && !existsSync(resolve(cwd, prerequisite)))
+    throw new CiFastInfrastructureError(
+      `ci:fast prerequisite is missing: ${prerequisite}`,
+    );
   let invocation = { command, args };
   if (command === 'npm') {
     try {
@@ -440,13 +448,18 @@ export function runCiFast({
     selector: true,
   };
   const fixedStep = ([command, args]) => ({ command, args, selector: false });
+  // Each early ratchet is a direct node script that must exist to run.
+  const earlyStep = ([command, args]) => ({
+    ...fixedStep([command, args]),
+    prerequisite: args[0],
+  });
   const steps = [
-    ...FAST_EARLY_COMMANDS.map(fixedStep),
+    ...FAST_EARLY_COMMANDS.map(earlyStep),
     // A statics-only lane has no selector.
     ...(fastScope(env) === 'all' ? [selectorStep] : []),
     ...FAST_STATIC_COMMANDS.map(fixedStep),
   ];
-  for (const { command, args, selector } of steps) {
+  for (const { command, args, selector, prerequisite } of steps) {
     const iterationStartedAt = now();
     const timeout =
       remaining(startedAt, now) - (selector ? FAST_STATIC_RESERVE_MS : 0);
@@ -463,6 +476,7 @@ export function runCiFast({
     const status = execute(command, args, {
       cwd,
       timeout,
+      ...(prerequisite === undefined ? {} : { prerequisite }),
       ...(selector
         ? {
             env: {

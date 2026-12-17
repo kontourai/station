@@ -420,18 +420,26 @@ describe('bounded ci:fast runner', () => {
       ).toHaveLength(1);
     });
 
-    it('through the real launcher, a refusing ratchet stops the lane and an absent one is not a pass', () => {
+    it('through the real launcher, a refusing ratchet stops the lane and an absent one is an infrastructure refusal', () => {
       const root = makeTempDir('station-ci-fast-early-ratchet-');
       mkdirSync(join(root, 'scripts'));
       const run = () => {
         const reports: string[] = [];
-        const status = runCiFast({
-          cwd: root,
-          env: { STATION_CI_FAST_BASE: 'base-sha' },
-          report: (message) => reports.push(message),
+        let stderr = '';
+        const status = runCiFastCli({
+          run: () =>
+            runCiFast({
+              cwd: root,
+              env: { STATION_CI_FAST_BASE: 'base-sha' },
+              report: (message) => reports.push(message),
+            }),
+          error: (message) => {
+            stderr += message;
+          },
         });
         return {
           status,
+          stderr,
           steps: reports.filter((line) =>
             CI_FAST_STEP_MARKER_PATTERN.test(line.trimEnd()),
           ),
@@ -444,15 +452,19 @@ describe('bounded ci:fast runner', () => {
       );
       expect(run()).toEqual({
         status: 1,
+        stderr: '',
         steps: [ciFastStepMarker(...STATE_PRIMITIVES_FAST_COMMAND)],
       });
 
+      // A missing prerequisite is neither a pass nor an ordinary check
+      // failure: the owner refuses it as infrastructure, and nothing after
+      // the early step is launched.
       rmSync(join(root, 'scripts', 'state-primitives-ratchet.mjs'));
-      const absent = run();
-      expect(absent.status).not.toBe(0);
-      expect(absent.steps).toEqual([
-        ciFastStepMarker(...STATE_PRIMITIVES_FAST_COMMAND),
-      ]);
+      expect(run()).toEqual({
+        status: CI_FAST_INFRASTRUCTURE_EXIT_CODE,
+        stderr: `\n${CI_FAST_OWNER_INFRASTRUCTURE_PREFIX}ci:fast prerequisite is missing: scripts/state-primitives-ratchet.mjs\n`,
+        steps: [ciFastStepMarker(...STATE_PRIMITIVES_FAST_COMMAND)],
+      });
     });
 
     it('the real ratchet passes this tree through the fast lane', () => {
