@@ -5,7 +5,7 @@
 
   "state": "source-reviewed",
 
-  "summary": "Settings navigation, preview controls and defaults, device hosts, linked pull request search, installation analytics consent and GitHub automation rule details.",
+  "summary": "Settings navigation, preview controls and defaults, device hosts, linked pull request search, installation analytics consent, local server updates and GitHub automation rule details.",
 
   "limits": "Source and component evidence. No physical foldable, live device host, provider, shared deployment or packaged telemetry sender was used.",
 
@@ -15,6 +15,8 @@
     "src-ui/src/views/settings/settings-catalog.ts",
 
     "src-ui/src/views/settings/FeaturePreviewsSection.tsx",
+
+    "src-ui/src/components/notifications/ToastSettings.tsx",
 
     "src-server/routes/system/feature-previews.ts",
 
@@ -266,6 +268,8 @@
 
     "src-ui/src/components/chat-dock/useConversationWorkState.ts",
 
+    "config/feature-previews/github-task-updates.json",
+
     "src-ui/src/views/settings/InstallationAnalytics.tsx",
 
     "config/feature-previews/installation-analytics.json",
@@ -300,7 +304,9 @@
 
     "src-ui/src/views/standing-agents/__tests__/orbitChatDraft.test.ts",
 
-    "src-ui/src/components/notifications/ToastSettings.tsx"
+    "src-ui/src/views/settings/ConnectedServerUpdates.tsx",
+
+    "src-ui/src/components/updates/ManagedHostUpdate.tsx"
   ],
 
   "checks": [

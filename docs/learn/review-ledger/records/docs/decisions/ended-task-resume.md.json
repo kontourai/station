@@ -1,0 +1,27 @@
+{
+  "path": "docs/decisions/ended-task-resume.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Person-initiated return of an eligible completed tracker Task to ready.",
+
+  "limits": "Local Task fixtures do not prove live GitHub delivery or real worktree recovery.",
+
+  "sources": [
+    "src-server/routes/orchestration/task-resume.ts",
+
+    "src-server/services/projects/task-graph-service.ts",
+
+    "docs/design/ended-task-resume.md",
+
+    "src-server/services/projects/__tests__/task-resume.service.test.ts",
+
+    "src-server/runtime/routes/__tests__/runtime-routes-task-resume.test.ts",
+
+    "src-server/services/projects/__tests__/task-resume-wakes.test.ts"
+  ],
+
+  "checks": []
+}

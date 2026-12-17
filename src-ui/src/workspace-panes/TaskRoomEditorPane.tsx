@@ -56,9 +56,15 @@ export function TaskRoomEditorPane({
   runtime,
   instanceId,
   startInPreview = false,
+  BriefMarkdown = LazyMarkdown,
 }: {
   taskId: string;
   startInPreview?: boolean;
+  BriefMarkdown?: React.ComponentType<{
+    children: string;
+    loadingProjection?: React.ReactNode;
+    softBreaks?: boolean;
+  }>;
   runtime?: WorkspacePaneHostRuntime;
   instanceId?: WorkspacePaneInstanceId;
 }) {
@@ -800,12 +806,12 @@ export function TaskRoomEditorPane({
       {!editing && (
         <div className="task-room-brief-rendered">
           {text ? (
-            <LazyMarkdown
+            <BriefMarkdown
               softBreaks={false}
               loadingProjection={<SkeletonBlock label="Loading brief" />}
             >
               {text}
-            </LazyMarkdown>
+            </BriefMarkdown>
           ) : (
             <p>
               Add a goal and a Done when checklist to give this Task direction.
