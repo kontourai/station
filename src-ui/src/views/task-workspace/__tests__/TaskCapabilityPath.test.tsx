@@ -377,3 +377,17 @@ test('a catalog that no longer grants Agent management stays unavailable even wh
     { method: 'GET', path: '/api/tool-library/catalog?project=alpha' },
   ]);
 });
+
+test('collapsing inspection stops the open catalog from refreshing', async () => {
+  mount();
+  openTools();
+  await screen.findByText('Project documentation');
+  openTools();
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  const reads = calls.length;
+  vi.useFakeTimers();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(5100);
+  });
+  expect(calls).toHaveLength(reads);
+});
