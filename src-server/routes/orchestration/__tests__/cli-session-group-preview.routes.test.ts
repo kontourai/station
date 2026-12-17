@@ -166,6 +166,31 @@ test('revoking the creating credential during body collection refuses the durabl
   expect(f.delegateTask).not.toHaveBeenCalled();
 });
 
+test('#5846: a request the client abandons is refused as aborted, not as an authority failure', async () => {
+  const f = fixture();
+  await f.setPreview(true);
+  const controller = new AbortController();
+  // The credential stays current throughout; only the client goes away, once
+  // the route has started (its first currency check).
+  f.setCurrentCheck(() => {
+    controller.abort();
+  });
+  const response = await f.app.request('/session-groups', {
+    method: 'POST',
+    headers: { 'fixture-credential': 'credential-one' },
+    body: JSON.stringify(f.body),
+    signal: controller.signal,
+  });
+  expect(await response.json()).toEqual({
+    success: false,
+    code: 'group_request_aborted',
+  });
+  expect(response.status).toBe(499);
+  // Refused at the route's first check, before any group storage exists.
+  expect(existsSync(f.root)).toBe(false);
+  expect(f.delegateTask).not.toHaveBeenCalled();
+});
+
 test('group listing pages only the current credential’s retained groups', async () => {
   const f = fixture();
   const list = (suffix = '') =>

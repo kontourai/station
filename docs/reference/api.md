@@ -2241,6 +2241,9 @@ current. Exact group stops require the current provider Session.
 Deferred interrupts and owned cascades use their separate Session owners.
 Missing acceptance or stop evidence remains unconfirmed. Paired callers need
 `orchestration:read` for inspection and `orchestration:operate` for mutations.
+A group request whose caller disconnects or times out before Station answers
+ends with `group_request_aborted` and status 499 (client closed request), not
+the 403 `group_authority_required` a stale or mismatched credential receives.
 
 `POST /api/orchestration/session-groups/:groupId/sync` requires the group's
 owning credential and the `orchestration:operate` pairing scope. Supply
