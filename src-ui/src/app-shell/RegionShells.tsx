@@ -9,6 +9,7 @@ import {
   useEffect,
   useMemo,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { ambientChatPaneFailureContext } from '../components/chat-dock/chatPaneFailureContext';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { SkeletonBlock } from '../components/Skeleton';
@@ -21,6 +22,7 @@ import {
   foldedDockRegion,
   resolveRegionSurface,
 } from '../regions/region-model';
+import { useRegionChromeSlots } from '../workspace-panes/RegionChromeSlots';
 import { loadBuiltinChat } from './builtinViewLoaders';
 import { useLayoutChatPlacement } from './chat-placement';
 import { ShellSurfaceSuspension } from './ShellSurfaceSuspension';
@@ -57,16 +59,26 @@ function renderAmbientChatPane(
 }
 
 /**
- * Chat's loading placeholder, in the dock body's own shell element. A
- * collapsed dock hides `.dock-slot__body` the way it hides the settled
- * chat's body, so while the chunk loads the dock keeps its settled height
- * and a scrolled page does not move when Chat arrives (#5771).
+ * Chat's loading placeholder, sized as the settled pane is (#5771): the
+ * skeleton sits in the dock body's own shell element, which a collapsed dock
+ * hides as it hides the settled chat's body, and the region bar holds the
+ * place Chat's header takes in it, so the bar does not grow when Chat
+ * arrives. Either way a scrolled page does not move when the chunk lands.
  */
 export function ChatPaneLoading() {
+  const slots = useRegionChromeSlots();
   return (
-    <div className="dock-slot__body">
-      <SkeletonBlock count={1} label="Loading Chat" />
-    </div>
+    <>
+      {slots?.leading
+        ? createPortal(
+            <span className="chat-dock__header-reserve" aria-hidden="true" />,
+            slots.leading,
+          )
+        : null}
+      <div className="dock-slot__body">
+        <SkeletonBlock count={1} label="Loading Chat" />
+      </div>
+    </>
   );
 }
 

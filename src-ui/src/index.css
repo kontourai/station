@@ -1890,6 +1890,16 @@ button:hover:where(:not(:disabled)) {
   display: contents;
 }
 
+/* While Chat's chunk loads, the bar holds the place Chat's header takes in it
+   at that header's own minimum height (`.chat-workspace-header` in
+   ChatWorkspaceHeader.css, which loads with the chunk), so the bar does not
+   grow when Chat arrives (#5771). ChatDockLoadingHeight.test.tsx measures
+   the two against each other. */
+.chat-dock__header-reserve {
+  flex: 1 1 auto;
+  min-block-size: 44px;
+}
+
 /* The `dock` host's active panel: the one element between the shell and the
    pane, carrying the strip's `tabpanel` role. It fills the shell below the
    bar the way the pane did as a direct child, and clips like it. */
