@@ -188,7 +188,13 @@
 
     "src-server/security/__tests__/continuity-storage.test.ts",
 
-    "src-server/runtime/bootstrap/__tests__/personal-home-authority-database.test.ts"
+    "src-server/runtime/bootstrap/__tests__/personal-home-authority-database.test.ts",
+
+    "scripts/room-copy-live.mts",
+
+    "scripts/__tests__/room-copy-live.process.test.ts",
+
+    "scripts/room-copy-platforms.mts"
   ],
 
   "checks": [

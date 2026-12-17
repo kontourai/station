@@ -2,6 +2,7 @@ export const INVITATION_STATE_KEY = 'station-pending-project-invitation';
 export interface SharedWorkDestination {
   projectId: string;
   shareId?: string;
+  accepted?: string;
 }
 
 function boundedId(value: unknown): string | undefined {
@@ -15,24 +16,35 @@ export function sharedWorkDestination(
 ): SharedWorkDestination | undefined {
   const projectId = boundedId(fragment.get('project'));
   const shareId = boundedId(fragment.get('share'));
+  const accepted = fragment.get('accepted');
   if (
     !projectId ||
     fragment.getAll('project').length !== 1 ||
+    (accepted !== null &&
+      (!shareId ||
+        !/^[0-9a-f]{64}$/.test(accepted) ||
+        fragment.getAll('accepted').length !== 1)) ||
     (fragment.has('share') &&
       (!shareId || fragment.getAll('share').length !== 1))
   )
     return undefined;
-  return { projectId, shareId };
+  return { projectId, shareId, ...(accepted ? { accepted } : {}) };
 }
 
-export function rememberSharedWork(destination?: SharedWorkDestination) {
+export function sharedWorkPath(destination?: SharedWorkDestination) {
   const fragment = new URLSearchParams();
   if (destination) fragment.set('project', destination.projectId);
   if (destination?.shareId) fragment.set('share', destination.shareId);
+  if (destination?.accepted && destination.shareId)
+    fragment.set('accepted', destination.accepted);
+  return `/account${fragment.size ? `#${fragment}` : ''}`;
+}
+
+export function rememberSharedWork(destination?: SharedWorkDestination) {
   window.history.replaceState(
     window.history.state,
     '',
-    `/account${fragment.size ? `#${fragment}` : ''}`,
+    sharedWorkPath(destination),
   );
 }
 
@@ -50,7 +62,9 @@ export function readAccountEntryContinuation() {
   const memberLink =
     provided === null &&
     window.location.pathname === '/account' &&
-    (fragment.has('project') || fragment.has('share'));
+    (fragment.has('project') ||
+      fragment.has('share') ||
+      fragment.has('accepted'));
   const destination = memberLink ? sharedWorkDestination(fragment) : undefined;
   let invitation: string | undefined;
   let shareId = boundedId(fragment.get('share'));
