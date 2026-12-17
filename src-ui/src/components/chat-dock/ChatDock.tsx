@@ -14,10 +14,7 @@ import {
 } from '../../contexts/AuthorityPersistenceContext';
 import { usePublishConversationOnScreen } from '../../contexts/conversation-on-screen-store';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
-import {
-  type ContinuedConversation,
-  continuedConversationFromChat,
-} from '../../lib/continue-in-project';
+import type { ContinuedConversation } from '../../lib/continue-in-project';
 import { approvalModeLabel } from '../../utils/approvalMode';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
@@ -54,7 +51,6 @@ import type {
 } from './ChildChatNavigationContext';
 import { ChildChatOutlet } from './ChildChatNavigationContext';
 import { inboxRetryable, refreshInboxActionList } from './inboxRetry';
-import { reportDraftStart } from './reportDraftStart';
 import '../chat/TaskShaping.css';
 import './ChatDockDeepLinkOpening.css';
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
@@ -267,6 +263,10 @@ import { pendingMessageCount } from '../chat/pendingMessages';
 import { ShareIntakeController } from '../chat/ShareIntakeController';
 import { requestProjectShell } from '../coding-layout/terminalShellRequest';
 import type { ConversationTranscriptSnapshot } from '../conversation/ConversationBody';
+import {
+  AutomationChatHeldContext,
+  useAutomationChatHold,
+} from '../conversation/ConversationConnectionContext';
 import { chatUsageSource } from '../conversation-stats/chatUsageSource';
 import { LazyBoundary } from '../LazyBoundary';
 import { GLOBAL_CONTEXT } from '../modals/new-chat-modal-utils';
@@ -312,11 +312,12 @@ import {
   actionsForSurface,
   buildChatActions,
   type ChatWorkspaceAction,
+  canPutInOrbit,
+  orbitChatCommands,
 } from './chatHeaderActions';
 import { ambientChatPaneFailureContext } from './chatPaneFailureContext';
 import { claimComposerDraftRequest } from './composerDraftRequest';
 import type { ConversationOpenRecovery } from './conversationOpenController';
-import { conversationRefusalMessage } from './conversationRefusalCopy';
 import { publishDockNewChatDraftOpen } from './dockNewChatDraftPresence';
 import { commitForkOpenBoundary } from './forkOpenBoundary';
 import { mobileChatActionsTrigger } from './mobileChatActionsTrigger';
@@ -1701,7 +1702,27 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const inventoryProjectId = inventoryProjectSlug
     ? projects.find((project) => project.slug === inventoryProjectSlug)?.id
     : undefined;
+  // #5869: a chat an automation rule started, or one its Agent delegated
+  // to, keeps its work here: nothing continues it in another conversation
+  // and nothing copies it elsewhere. Read from this chat's own Station for
+  // the Session on screen, whatever its id (a continuation's is not a
+  // Task's).
+  const automationHeldReason = useAutomationChatHold(
+    hostConversation && activeSession && !activeSession.replay
+      ? (activeOrchestrationSession?.threadId ??
+          activeSession.currentSessionId ??
+          activeSession.id)
+      : undefined,
+    {
+      apiBase,
+      ...(requestAuthority ? { requestScope: requestAuthority } : {}),
+    },
+  );
+  const automationChatHeld = Boolean(automationHeldReason);
   const conversationBoundaryDialogs = useConversationBoundaryDialogs({
+    ...(automationHeldReason
+      ? { successorBlockedReason: automationHeldReason }
+      : {}),
     apiBase,
     activeSession: hostConversation ? activeSession : null,
     allSessions: allSessions.filter((session) => chatBelongsToStation(session)),
@@ -2676,11 +2697,16 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   }, [chatWorkspace, refetchInventory, sideChatsEnabled]);
   const [renameTrigger, setRenameTrigger] = useState<HTMLElement | null>(null);
   const continueInProjectEnabled = previewFlags.has('continue-in-project');
-  const turnIntoTask =
+  // #5869: a new Task from a held chat would carry its content into another
+  // Task; so would saving it to a Project.
+  const turnIntoTaskOffered = Boolean(
     hostConversation &&
-    activeSession &&
-    !activeSession.replay &&
-    !importedSessionId
+      activeSession &&
+      !activeSession.replay &&
+      !importedSessionId,
+  );
+  const turnIntoTask =
+    turnIntoTaskOffered && activeSession && !automationChatHeld
       ? () =>
           activeSession.taskShaping
             ? updateChat(activeSessionId!, { taskShaping: false })
@@ -2717,24 +2743,34 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     inboxRetryableNow
       ? () => inboxRefresh.run()
       : undefined;
-  // "Save to Project…" drafts from this chat without sending a turn.
+  // Both handoffs require the visible transcript and its current Station authority.
+  const currentTranscript = () => {
+    const snapshot = transcriptSnapshotRef.current;
+    if (
+      !activeSession ||
+      !requestAuthority?.isCurrent() ||
+      snapshot?.chatId !== activeSession.id ||
+      snapshot.conversationId !== activeSession.conversationId ||
+      !snapshot.requestScope.isCurrent() ||
+      snapshot.requestScope.apiBase !== requestAuthority.apiBase ||
+      snapshot.requestScope.authorityKey !== requestAuthority.authorityKey
+    ) {
+      showToast('Chat history is unavailable right now.');
+      return;
+    }
+    return snapshot;
+  };
   const saveToProject =
     turnIntoTask && continueInProjectEnabled
-      ? () => {
-          if (!activeSession) return;
-          const snapshot = transcriptSnapshotRef.current;
-          if (
-            !requestAuthority?.isCurrent() ||
-            snapshot?.chatId !== activeSession.id ||
-            snapshot.conversationId !== activeSession.conversationId ||
-            !snapshot.requestScope.isCurrent() ||
-            snapshot.requestScope.apiBase !== requestAuthority.apiBase ||
-            snapshot.requestScope.authorityKey !== requestAuthority.authorityKey
-          ) {
-            showToast('Chat history is unavailable right now.');
-            return;
-          }
-          const conversation = continuedConversationFromChat(
+      ? async () => {
+          if (!activeSession || !requestAuthority) return;
+          const action = await import('../../lib/continue-in-project').catch(
+            () => null,
+          );
+          if (!action) return void showToast("Couldn't load Save to Project.");
+          const snapshot = currentTranscript();
+          if (!snapshot) return;
+          const conversation = action.continuedConversationFromChat(
             { ...activeSession, messages: snapshot.messages },
             sessionDisplayCwd ?? undefined,
           );
@@ -2769,6 +2805,54 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             conversation,
             ownerKey: projectCreationRecoveryIdentity(requestAuthority),
             sourceProjectSlug,
+          });
+        }
+      : undefined;
+
+  // Put in Orbit: only this person's messages leave the chat, for review in
+  // Orbit setup. Nothing is saved or sent until they save there.
+  const putInOrbitEnabled = canPutInOrbit({
+    flags: previewFlags,
+    hostConversation,
+    canMutate: conversationCanMutate,
+    replay: Boolean(activeSession?.replay),
+    imported: Boolean(importedSessionId),
+    conversationId: activeSession?.conversationId,
+  });
+  const putInOrbit =
+    putInOrbitEnabled && activeSession && requestAuthority
+      ? async () => {
+          const snapshot = currentTranscript();
+          if (!snapshot) return;
+          const orbitPath = getPathForView({ type: 'standing-agents' });
+          if (!orbitPath) {
+            showToast('Orbit is unavailable on this Station.');
+            return;
+          }
+          // Navigate in the tap handler. Once the phone sheet unmounts its
+          // history cleanup can otherwise take us back out of Orbit.
+          const returnPath =
+            pathname !== orbitPath
+              ? pathname + window.location.search
+              : undefined;
+          if (returnPath) navigate(orbitPath, { dock: null });
+          const action = await import('../../lib/put-in-orbit').catch(
+            () => null,
+          );
+          if (!action) return void showToast("Couldn't load Orbit.");
+          if (
+            !requestAuthority.isCurrent() ||
+            !snapshot.requestScope.isCurrent()
+          )
+            return;
+          action.offerOrbitChat({
+            apiBase: requestAuthority.apiBase,
+            authorityKey: requestAuthority.authorityKey,
+            chatTitle: activeSession.title ?? '',
+            agentSlug: activeSession.agentSlug,
+            agentName: activeSession.agentName,
+            requests: action.orbitChatRequests(snapshot.messages),
+            returnPath,
           });
         }
       : undefined;
@@ -2910,6 +2994,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const sideChatMenuOffer = sideChatMenuRow({
     previewOn: sideChatsEnabled,
     canFork: conversationCanMutate,
+    ...(automationHeldReason ? { heldReason: automationHeldReason } : {}),
     relation: sideChatRelation.state,
     conversationId: activeSession?.conversationId,
     // What this tab knows now. A reopened chat's rows are read by its
@@ -4719,7 +4804,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         ? activeOrchestrationSession?.threadId
         : undefined,
   });
-  const chatCommands = [...memory.actions, ...coordinatorActions];
+  const chatCommands = [
+    // #5869: Put in Orbit carries this chat's messages out of it.
+    ...orbitChatCommands(
+      putInOrbit,
+      putInOrbitEnabled ? automationHeldReason : undefined,
+    ),
+    ...memory.actions,
+    ...coordinatorActions,
+  ];
   const dockMoreActions: DockMoreAction[] = [
     ...refreshInboxActions,
     ...(turnIntoTask
@@ -4733,7 +4826,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             onSelect: turnIntoTask,
           },
         ]
-      : []),
+      : turnIntoTaskOffered && automationHeldReason
+        ? [
+            {
+              key: 'turn-into-task',
+              group: 'chat' as const,
+              label: 'New Task from this',
+              disabled: true,
+              disabledReason: automationHeldReason,
+              onSelect: () => {},
+            },
+          ]
+        : []),
     ...(saveToProject
       ? [
           {
@@ -4743,7 +4847,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             onSelect: saveToProject,
           },
         ]
-      : []),
+      : turnIntoTaskOffered && continueInProjectEnabled && automationHeldReason
+        ? [
+            {
+              key: 'continue-in-project',
+              group: 'chat' as const,
+              label: 'Save to Project…',
+              disabled: true,
+              disabledReason: automationHeldReason,
+              onSelect: () => {},
+            },
+          ]
+        : []),
     ...panelActions,
     ...(hostConversation &&
     activeSession?.conversationId &&
@@ -4865,6 +4980,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               }
             : undefined,
           saveToProject,
+          ...(automationHeldReason && turnIntoTaskOffered
+            ? {
+                withheld: {
+                  reason: automationHeldReason,
+                  turnIntoTask: true,
+                  saveToProject: continueInProjectEnabled,
+                },
+              }
+            : {}),
           stationTools: addStationTools
             ? { pending: stationToolsPending, onSelect: addStationTools }
             : undefined,
@@ -5134,7 +5258,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     previewActions.unshift({
       key: 'fork',
       label: 'New chat from here',
-      onSelect: () => handleForkFromTurn(latestFork.turn),
+      ...(automationHeldReason
+        ? { disabled: true, disabledReason: automationHeldReason }
+        : {}),
+      onSelect: () => {
+        if (!automationHeldReason) handleForkFromTurn(latestFork.turn);
+      },
     });
   const previewChanges =
     previewChangeCount > 0 &&
@@ -5618,6 +5747,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     } catch (error) {
       if (generation !== forkGenerationRef.current || controller.signal.aborted)
         return;
+      const refusalCopy = await import('./conversationRefusalCopy').catch(
+        () => undefined,
+      );
+      if (generation !== forkGenerationRef.current || controller.signal.aborted)
+        return;
       // A quiet fork (Regenerate / Edit and resend) that failed now shows its
       // dialog, and keeps showing it through a retry from there.
       if (source.quiet) setForkSource({ ...source, quiet: false });
@@ -5625,7 +5759,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         pending: false,
         error:
           error instanceof Error
-            ? conversationRefusalMessage(error)
+            ? (refusalCopy?.conversationRefusalMessage(error) ??
+              userFacingErrorMessage(error))
             : 'Could not create the fork. Try again.',
       });
     } finally {
@@ -5851,6 +5986,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   };
   const startSeveralModels = (
     runSeveralModelStart: typeof import('./severalModelStart').runSeveralModelStart,
+    reportDraftStart: typeof import('./reportDraftStart').reportDraftStart,
     starts: SeveralModelStart[],
     draftText: string,
     another?: StartAnother,
@@ -6404,6 +6540,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               : (activeSession?.title ?? 'Chat')
                     }
                     showMeta={activeComparison !== undefined}
+                    automationHeld={
+                      automationChatHeld &&
+                      !showNewChatModal &&
+                      !showOpeningIdentity
+                    }
                     meta={
                       !showNewChatModal && !showOpeningIdentity && activeSession
                         ? [
@@ -6501,6 +6642,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       showNewChatModal || showOpeningIdentity
                         ? undefined
                         : activeSession?.sentFromApp
+                    }
+                    automationHeldReason={
+                      !showNewChatModal && !showOpeningIdentity
+                        ? automationHeldReason
+                        : undefined
                     }
                     inboxToolsHostRef={setMobileInboxToolsHost}
                     notice={
@@ -6787,6 +6933,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           parentChat={
                             chatWorkspace ? undefined : sideChatParentLink
                           }
+                          automationHeld={automationChatHeld}
                           onClose={removeSession}
                         />
                       ) : null
@@ -7359,196 +7506,203 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                 hidden={showNewChatModal || coveringStaleChat}
                                 inert={showNewChatModal || coveringStaleChat}
                               >
-                                <ChatDockContentArea
-                                  connection={conversationConnection}
-                                  onLatestForkSource={
-                                    chatWorkspace ? setLatestFork : undefined
-                                  }
-                                  transcriptSnapshotRef={
-                                    (continueInProjectEnabled ||
-                                      sideChatsEnabled) &&
-                                    hostConversation
-                                      ? transcriptSnapshotRef
-                                      : undefined
-                                  }
-                                  onNewChat={handleStartNewChatWithMessage}
-                                  onEditPeerChatDraft={(intent) =>
-                                    requestNewChat({
-                                      ...intent,
-                                      selection: intent.selection && {
-                                        ...intent.selection,
-                                        context:
-                                          scopedProjectSlug ??
-                                          intent.selection.context,
-                                      },
-                                    })
-                                  }
-                                  onRetryConversationOpen={
-                                    retryActiveConversationOpen
-                                  }
-                                  activeSession={activeSession}
-                                  workingDirectory={sessionDisplayCwd}
-                                  activeOrchestrationSession={
-                                    activeOrchestrationSession
-                                  }
-                                  activeOrchestrationSessionRead={
-                                    activeOrchestrationSessionRead
-                                  }
-                                  onRetryOrchestrationSessions={() => {
-                                    if (retryRemoteSessionRead)
-                                      void retryRemoteSessionRead();
-                                    else void refetchOrchestrationSessions();
-                                  }}
-                                  activeSessionId={activeSessionId}
-                                  sessions={sessions}
-                                  agents={conversationAgents}
-                                  projects={projects}
-                                  projectScope={
-                                    scopedProjectSlug
-                                      ? {
-                                          slug: scopedProjectSlug,
-                                          name:
-                                            projects.find(
-                                              (project) =>
-                                                project.slug ===
-                                                scopedProjectSlug,
-                                            )?.name ?? scopedProjectSlug,
-                                        }
-                                      : null
-                                  }
-                                  chatFontSize={chatFontSize}
-                                  dockHeight={dockHeight}
-                                  showContextMeter={contextMeterShown}
-                                  showReasoning={showReasoning}
-                                  showToolDetails={showToolDetails}
-                                  modelSupportsAttachments={
-                                    modelSupportsAttachments
-                                  }
-                                  fileAttachmentsSupported={
-                                    fileAttachmentsSupported
-                                  }
-                                  modelProviderLabel={modelProviderLabel}
-                                  modelProviders={modelProviders}
-                                  agentDefaultModelId={
-                                    agentDefaultModelId ?? null
-                                  }
-                                  newChatDefaultModel={
-                                    chatWorkspace && executionProfile
-                                      ? (executionSelection.defaultEffectiveModelForAgent(
-                                          executionProfile,
-                                        ).id ?? undefined)
-                                      : undefined
-                                  }
-                                  agentApprovalModeDefault={
-                                    agentApprovalModeDefault
-                                  }
-                                  stationApprovalModeDefault={
-                                    appConfig?.defaultApprovalMode
-                                  }
-                                  toolPolicyDelivery={toolPolicyDelivery}
-                                  availableModels={effectiveModels}
-                                  stagedAgentChange={stagedComposer}
-                                  modelAgentChoices={modelAgentChoices}
-                                  executionModels={
-                                    !chatWorkspace &&
-                                    stagedAgentChange.enabled &&
-                                    executionProfile?.executionDefault &&
-                                    executionProfile.execution
-                                      ?.agentConnectionId
-                                      ? executionRoutes.filter(
-                                          (route) =>
-                                            route.executionAgentId ===
-                                            currentExecutionAgentId,
-                                        )
-                                      : executionRoutes
-                                  }
-                                  onExecutionModelSelect={
-                                    conversationCanMutate &&
-                                    !stagedAgentChange.previewChecking &&
-                                    !stagedAgentChange.pending
-                                      ? (model) => {
-                                          const textarea =
-                                            chatInput.textareaRef.current;
-                                          conversationBoundaryDialogs.openExecutionHandoff(
-                                            model,
-                                            textarea === document.activeElement
-                                              ? textarea
-                                              : null,
-                                          );
-                                        }
-                                      : undefined
-                                  }
-                                  modelsLoading={modelsLoading}
-                                  chatInput={chatInput}
-                                  onComposerEnabledChange={
-                                    onComposerEnabledChange
-                                  }
-                                  sendQueuedForUploads={
-                                    startSendWaitsForUploads
-                                  }
-                                  secondaryActions={
-                                    secondaryActions &&
-                                    (stagedAgentChange.previewChecking ||
-                                      stagedAgentChange.pending)
-                                      ? {
-                                          ...secondaryActions,
-                                          onOpenHandoff: undefined,
-                                          handoffDisabled: true,
-                                          handoffDisabledReason:
-                                            stagedAgentChange.pending
-                                              ? 'Check the pending Agent change first.'
-                                              : 'Checking Agent change settings…',
-                                        }
-                                      : secondaryActions
-                                  }
-                                  onOpenAgentHandoff={
-                                    handoffDisabledReason ||
-                                    stagedAgentChange.previewChecking ||
-                                    stagedAgentChange.pending
-                                      ? undefined
-                                      : () => {
-                                          const textarea =
-                                            chatInput.textareaRef.current;
-                                          openConversationHandoff(
-                                            textarea === document.activeElement
-                                              ? textarea
-                                              : composerAgentTriggerRef.current,
-                                          );
-                                        }
-                                  }
-                                  agentHandoffTriggerRef={
-                                    composerAgentTriggerRef
-                                  }
-                                  isHistoryOpen={isHistoryOpen}
-                                  sideChatsEnabled={sideChatsEnabled}
-                                  onCloseHistory={closeHistory}
-                                  onToggleStatsPanel={openChatUsage}
-                                  onTitleUpdate={handleTitleUpdate}
-                                  onDeleteSession={removeSession}
-                                  onFocusSession={focusSessionInPane}
-                                  onOpenImportedSession={
-                                    openImportedSessionInPane
-                                  }
-                                  onOpenConversation={openConversationForDock}
-                                  onForkFromTurn={
-                                    hostConversation
-                                      ? handleForkFromTurn
-                                      : undefined
-                                  }
-                                  onResendFromMessage={
-                                    hostConversation
-                                      ? handleResendFromMessage
-                                      : undefined
-                                  }
-                                  onOpenBackgroundTasks={showBackgroundTasks}
-                                  onOpenTurnPatch={
-                                    chatWorkspace &&
-                                    inChatsRoute &&
-                                    !readerCovered
-                                      ? openTurnPatch
-                                      : null
-                                  }
-                                />
+                                <AutomationChatHeldContext.Provider
+                                  value={automationHeldReason}
+                                >
+                                  <ChatDockContentArea
+                                    connection={conversationConnection}
+                                    onLatestForkSource={
+                                      chatWorkspace ? setLatestFork : undefined
+                                    }
+                                    transcriptSnapshotRef={
+                                      (continueInProjectEnabled ||
+                                        sideChatsEnabled ||
+                                        putInOrbitEnabled) &&
+                                      hostConversation
+                                        ? transcriptSnapshotRef
+                                        : undefined
+                                    }
+                                    onNewChat={handleStartNewChatWithMessage}
+                                    onEditPeerChatDraft={(intent) =>
+                                      requestNewChat({
+                                        ...intent,
+                                        selection: intent.selection && {
+                                          ...intent.selection,
+                                          context:
+                                            scopedProjectSlug ??
+                                            intent.selection.context,
+                                        },
+                                      })
+                                    }
+                                    onRetryConversationOpen={
+                                      retryActiveConversationOpen
+                                    }
+                                    activeSession={activeSession}
+                                    workingDirectory={sessionDisplayCwd}
+                                    activeOrchestrationSession={
+                                      activeOrchestrationSession
+                                    }
+                                    activeOrchestrationSessionRead={
+                                      activeOrchestrationSessionRead
+                                    }
+                                    onRetryOrchestrationSessions={() => {
+                                      if (retryRemoteSessionRead)
+                                        void retryRemoteSessionRead();
+                                      else void refetchOrchestrationSessions();
+                                    }}
+                                    activeSessionId={activeSessionId}
+                                    sessions={sessions}
+                                    agents={conversationAgents}
+                                    projects={projects}
+                                    projectScope={
+                                      scopedProjectSlug
+                                        ? {
+                                            slug: scopedProjectSlug,
+                                            name:
+                                              projects.find(
+                                                (project) =>
+                                                  project.slug ===
+                                                  scopedProjectSlug,
+                                              )?.name ?? scopedProjectSlug,
+                                          }
+                                        : null
+                                    }
+                                    chatFontSize={chatFontSize}
+                                    dockHeight={dockHeight}
+                                    showContextMeter={contextMeterShown}
+                                    showReasoning={showReasoning}
+                                    showToolDetails={showToolDetails}
+                                    modelSupportsAttachments={
+                                      modelSupportsAttachments
+                                    }
+                                    fileAttachmentsSupported={
+                                      fileAttachmentsSupported
+                                    }
+                                    modelProviderLabel={modelProviderLabel}
+                                    modelProviders={modelProviders}
+                                    agentDefaultModelId={
+                                      agentDefaultModelId ?? null
+                                    }
+                                    newChatDefaultModel={
+                                      chatWorkspace && executionProfile
+                                        ? (executionSelection.defaultEffectiveModelForAgent(
+                                            executionProfile,
+                                          ).id ?? undefined)
+                                        : undefined
+                                    }
+                                    agentApprovalModeDefault={
+                                      agentApprovalModeDefault
+                                    }
+                                    stationApprovalModeDefault={
+                                      appConfig?.defaultApprovalMode
+                                    }
+                                    toolPolicyDelivery={toolPolicyDelivery}
+                                    availableModels={effectiveModels}
+                                    stagedAgentChange={stagedComposer}
+                                    modelAgentChoices={modelAgentChoices}
+                                    executionModels={
+                                      !chatWorkspace &&
+                                      stagedAgentChange.enabled &&
+                                      executionProfile?.executionDefault &&
+                                      executionProfile.execution
+                                        ?.agentConnectionId
+                                        ? executionRoutes.filter(
+                                            (route) =>
+                                              route.executionAgentId ===
+                                              currentExecutionAgentId,
+                                          )
+                                        : executionRoutes
+                                    }
+                                    onExecutionModelSelect={
+                                      conversationCanMutate &&
+                                      !stagedAgentChange.previewChecking &&
+                                      !stagedAgentChange.pending
+                                        ? (model) => {
+                                            const textarea =
+                                              chatInput.textareaRef.current;
+                                            conversationBoundaryDialogs.openExecutionHandoff(
+                                              model,
+                                              textarea ===
+                                                document.activeElement
+                                                ? textarea
+                                                : null,
+                                            );
+                                          }
+                                        : undefined
+                                    }
+                                    modelsLoading={modelsLoading}
+                                    chatInput={chatInput}
+                                    onComposerEnabledChange={
+                                      onComposerEnabledChange
+                                    }
+                                    sendQueuedForUploads={
+                                      startSendWaitsForUploads
+                                    }
+                                    secondaryActions={
+                                      secondaryActions &&
+                                      (stagedAgentChange.previewChecking ||
+                                        stagedAgentChange.pending)
+                                        ? {
+                                            ...secondaryActions,
+                                            onOpenHandoff: undefined,
+                                            handoffDisabled: true,
+                                            handoffDisabledReason:
+                                              stagedAgentChange.pending
+                                                ? 'Check the pending Agent change first.'
+                                                : 'Checking Agent change settings…',
+                                          }
+                                        : secondaryActions
+                                    }
+                                    onOpenAgentHandoff={
+                                      handoffDisabledReason ||
+                                      stagedAgentChange.previewChecking ||
+                                      stagedAgentChange.pending
+                                        ? undefined
+                                        : () => {
+                                            const textarea =
+                                              chatInput.textareaRef.current;
+                                            openConversationHandoff(
+                                              textarea ===
+                                                document.activeElement
+                                                ? textarea
+                                                : composerAgentTriggerRef.current,
+                                            );
+                                          }
+                                    }
+                                    agentHandoffTriggerRef={
+                                      composerAgentTriggerRef
+                                    }
+                                    isHistoryOpen={isHistoryOpen}
+                                    sideChatsEnabled={sideChatsEnabled}
+                                    onCloseHistory={closeHistory}
+                                    onToggleStatsPanel={openChatUsage}
+                                    onTitleUpdate={handleTitleUpdate}
+                                    onDeleteSession={removeSession}
+                                    onFocusSession={focusSessionInPane}
+                                    onOpenImportedSession={
+                                      openImportedSessionInPane
+                                    }
+                                    onOpenConversation={openConversationForDock}
+                                    onForkFromTurn={
+                                      hostConversation && !automationChatHeld
+                                        ? handleForkFromTurn
+                                        : undefined
+                                    }
+                                    onResendFromMessage={
+                                      hostConversation && !automationChatHeld
+                                        ? handleResendFromMessage
+                                        : undefined
+                                    }
+                                    onOpenBackgroundTasks={showBackgroundTasks}
+                                    onOpenTurnPatch={
+                                      chatWorkspace &&
+                                      inChatsRoute &&
+                                      !readerCovered
+                                        ? openTurnPatch
+                                        : null
+                                    }
+                                  />
+                                </AutomationChatHeldContext.Provider>
                               </div>
                             ) : null}
                           </SplitPaneCompanion>

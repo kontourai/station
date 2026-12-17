@@ -79,6 +79,12 @@ user-facing **Device** noun.
 
 ## Agents and engines
 
+An **Agent** is a reusable configuration for chats, including the engine,
+tools and instructions. **Orbit** gives a recurring responsibility a name,
+a dedicated chat, notes and routines. Several **Orbit agents** can use the
+same **Agent template**. The preview ID, route and API retain
+`standing-agents`. See [Orbit setup](user/settings.md#feature-previews).
+
 An **engine** executes an Agent. Its binding is a property of the Agent, not a
 permanent category:
 
@@ -266,7 +272,7 @@ with two explicit, structurally identical exceptions, both off by default and ne
 
 - **Task** — Station's friendly label for a work item plus its dispatch affordance (the Tasks board on a project's page): create it, assign an agent/skill, and dispatch it into a session. Its statuses (`TaskStatus` in `@kontourai/station-contracts/task-graph`) are aligned to the flow-agents neutral work-item vocabulary — `todo`, `ready`, `in_progress`, `blocked`, `review`, `verification`, `done` — with `triage` (local intake) and `canceled` (a task a user abandons before completion) kept as explicit **Station-local extensions**. Neither has an automatic mapping to a shared status.
 - **Pull request watch** (Task-owned pull requests, #5066) — a Task watching the pull requests kept on it until they land: woken only when CI fails or a reviewer writes, a per-pull-request **fix attempt** budget after which the Task shows **Fix attempts used** under Needs you, **Ready for you** when checks pass and reviews are answered, and refused agent actions (merge, auto-merge, force-push; CI configuration asks a person). A Project setting (**Pull requests**) with a per-Task override; the control that turns it off for one Task is **Stop watching**. See `@kontourai/station-contracts/pull-request-watch`.
-- **Work item** — the provider-neutral unit from `@kontourai/flow-agents`' work-item contract (`schemas/backlog-provider-settings.schema.json`, published by that package — not a file in this repo): a piece of backlog work identified independent of any one tracker (e.g. a GitHub issue). A Station `TaskRecord` may carry `sourceProvider`/`workItemRef` to reference the work item it originated from, without Station reaching into that provider's internals. The [tracker sync handoff](plans/task-tracker-sync-upstream-gaps.md) records the published-contract gaps blocking write-back and ChangeProvider close-out.
+- **Work item** — the provider-neutral unit from `@kontourai/flow-agents`' work-item contract (`schemas/backlog-provider-settings.schema.json`, published by that package — not a file in this repo): a piece of backlog work identified independent of any one tracker (e.g. a GitHub issue). A Station `TaskRecord` may carry `sourceProvider`/`workItemRef` to reference the work item it originated from, without Station reaching into that provider's internals. The [tracker sync handoff](plans/task-tracker-sync-upstream-gaps.md) describes verified issue imports, reviewed changes and ChangeProvider close-out.
 - The direction of travel from the Session Board to a Console board (a work-item-aware view) is governed by epic **#580** — this glossary entry documents the vocabulary alignment (issue **#581**); the board convergence itself is tracked separately under that epic.
 
 ## The three "planes"
@@ -570,7 +576,7 @@ release delivery.
 | What acts in a chat | **agent**, lowercase in running text; the reserved agent is **Station**. Never "the AI" or "your AI" |
 | What runs an agent, in UI copy | **engine** (Claude Code, Codex, OpenCode, **Station's engine**); never "AI app", "agent app", "built-in assistant", "default assistant" or "harness" |
 | When to say **Session** | only where the execution record is the subject (Activity, session detail); a chat in general copy is a **chat** |
-| Casing in running text | **Task** and **Project**, capital first letter; **Station** with an article ("a Station", "this Station"); **Station Assistant** and **Station Control** keep their names |
+| Casing in running text | **Task** and **Project**, capital first letter; **Station** with an article ("a Station", "this Station"); **Station Assistant**, **Station Control** and **Orbit** keep their names |
 | The person who runs a Station | **Station operator** on first use, then "operator"; never "Station owner" or "administrator". Project roles keep their names: Viewer, Contributor, Admin, Owner |
 | The computer running Station | **Station**, or "computer" when the physical machine is meant; not "host", "server" or "machine" where Station or the computer is meant |
 | The phone and device control helper | **device helper**; never "device hub" |

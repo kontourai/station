@@ -1,0 +1,13 @@
+{
+  "revision": "e5b74566944cdf978eb844d576667785fe9cd477",
+
+  "notes": [
+    {"path":"docs/architecture/modules/background-services.md","note":"Rechecked after the main merge: restarting a stopped stream still needs the operator in person and both previews and only a stopped stream; the route now calls main reshaped operator check, then the stream preview check, with the same answers. Pages citing this route need no change (#5869).","inputs":["src-server/routes/operations/automations.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Rechecked after the main merge: restarting a stopped stream still needs the operator in person and both previews and only a stopped stream; the route now calls main reshaped operator check, then the stream preview check, with the same answers. Pages citing this route need no change (#5869).","inputs":["src-server/routes/operations/automations.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Rechecked after the main merge: restarting a stopped stream still needs the operator in person and both previews and only a stopped stream; the route now calls main reshaped operator check, then the stream preview check, with the same answers. Pages citing this route need no change (#5869).","inputs":["src-server/routes/operations/automations.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Rechecked after the main merge: restarting a stopped stream still needs the operator in person and both previews and only a stopped stream; the route now calls main reshaped operator check, then the stream preview check, with the same answers. Pages citing this route need no change (#5869).","inputs":["src-server/routes/operations/automations.ts"]}
+  ]
+}

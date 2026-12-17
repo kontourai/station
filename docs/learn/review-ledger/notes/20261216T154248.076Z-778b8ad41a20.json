@@ -1,0 +1,7 @@
+{
+  "revision": "b08f9d06364df5dbbae7943883e3d629564b18d8",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"After main moved GitHub automations under Settings → Advanced, this change updates its two new item references to match; the scheduler and action runtime hold claims are unchanged (#5869).","inputs":["docs/user/automations.md","src-server/routes/operations/scheduler.ts","src-server/runtime/automation-actions-runtime.ts","src-server/routes/operations/__tests__/automations.routes.test.ts"]}
+  ]
+}

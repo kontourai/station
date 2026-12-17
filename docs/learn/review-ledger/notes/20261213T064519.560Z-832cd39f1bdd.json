@@ -1,0 +1,7 @@
+{
+  "revision": "f603fa911ad47e3882723afd991f9ed22a89cd23",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Round 6b held-chat text checked against the code: job logs refused and scheduled runs left out for another chat's Agent; state and schedule stay listed.","inputs":["docs/reference/api.md"]}
+  ]
+}

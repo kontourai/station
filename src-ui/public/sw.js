@@ -13,7 +13,11 @@ const IMMUTABLE_ASSET = OFFLINE_BUILD && new RegExp(OFFLINE_BUILD.immutable);
 async function anonymousResponse(url) {
   const response = await fetch(url, {
     credentials: 'omit',
-    cache: 'no-cache',
+    cache: IMMUTABLE_ASSET.test(
+      new URL(url, self.location.origin).pathname.slice(1),
+    )
+      ? 'default'
+      : 'no-cache',
     redirect: 'error',
   });
   if (!response.ok || response.type === 'opaque')
@@ -45,14 +49,6 @@ self.addEventListener('install', (event) => {
             } else await cache.put(url, response);
           }),
         );
-        // Best effort, after the required shell: a missing warm chunk never
-        // fails the install, and Save-Data keeps them to first use.
-        if (!self.navigator.connection?.saveData)
-          await Promise.allSettled(
-            OFFLINE_BUILD.warm.map(async (url) =>
-              cache.put(url, await anonymousResponse(url)),
-            ),
-          );
       }
       await self.skipWaiting();
     })(),
@@ -69,6 +65,35 @@ self.addEventListener('activate', (event) =>
     })(),
   ),
 );
+
+// Multiple signed-in tabs can share the same download. Keep capacity for
+// foreground requests and retry missing chunks on a later visit.
+let warming;
+async function warmWorkspace() {
+  const cache = await caches.open(SHELL_CACHE);
+  const urls = OFFLINE_BUILD.warm;
+  for (let i = 0; i < urls.length; i += 4) {
+    await Promise.allSettled(
+      urls.slice(i, i + 4).map(async (url) => {
+        if (!(await cache.match(url)))
+          await cache.put(url, await anonymousResponse(url));
+      }),
+    );
+  }
+}
+
+self.addEventListener('message', (event) => {
+  if (
+    event.data !== 'station:warm-workspace' ||
+    !OFFLINE_BUILD ||
+    self.navigator.connection?.saveData
+  )
+    return;
+  warming ??= warmWorkspace().finally(() => {
+    warming = undefined;
+  });
+  event.waitUntil(warming);
+});
 
 self.addEventListener('fetch', (event) => {
   if (!OFFLINE_BUILD) return;

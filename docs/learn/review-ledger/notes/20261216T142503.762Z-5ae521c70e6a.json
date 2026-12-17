@@ -1,0 +1,43 @@
+{
+  "revision": "2dfbc83c8c80671d31dcaeec6f9d589a80be9f17",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the optional More action and transcript ownership after loading it. The action offers editable text and does not send a composer turn.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Traced the chat menu handoff to the existing page navigation and dirty-state guard. The preview closes the source dock for setup without changing pane registration, placement policy or plugin contracts.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Traced the chat menu handoff to the existing page navigation and dirty-state guard. The preview closes the source dock for setup without changing pane registration, placement policy or plugin contracts.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Traced the chat menu handoff to the existing page navigation and dirty-state guard. The preview closes the source dock for setup without changing pane registration, placement policy or plugin contracts.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"The API reference adds a retry UUID on Orbit creation. Terminal process identifiers, projections and socket sessions are unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the linked preview table. Orbit only adds setup and routine guidance, with no change to tool folding, model selection or repair settings.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Confirmed the Settings table keeps the standing-agents flag and cost disclosure. The new setup instructions leave preview registration and defaults intact.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The optional UUID is limited to local Orbit creation. Existing integrations use the same request and authentication contracts.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked both chat menus. The Orbit command has no key binding and does not change shortcut dispatch or the dock toggles.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"The new preview action uses the existing dock navigation. The plugin controls and chat APIs are unchanged.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Both chat menus use the same Orbit action. Navigation closes the dock while reviewing the draft. Menu placement and responsive rules still apply.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Verified createRequestId against the UUID schema and owner-scoped lookup for a new local chat. Checked incompatible retries, record visibility and older clients, plus agenda, receipt and timezone support.","inputs":["docs/reference/api.md","packages/contracts/src/standing-agents.ts","src-server/routes/orchestration/standing-agents.ts","src-server/services/orchestration/standing-agents-service.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"The Orbit handoff copies user text only. Checked that file retention and the refusal to resend unavailable file inputs still apply.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"The runtime adds a read of owned inbox and turn events for Orbit reports. The local gateway path, authorization and provider routing are unchanged.","inputs":["docs/reference/local-v1-gateway.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/automations.md","note":"The protected routine refusal now points to Orbit. The scheduler still lists the runs and directs edits to Setup. The merged guide retains the automation examples.","inputs":["docs/user/automations.md","src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Verified that Save to Project still checks the current chat and project ownership when selected. Lazy loading preserves the draft and choice of destination.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the shared header and dock actions against setup, opening side chats and turning chats into Tasks. Put in Orbit is conditional and the existing actions keep their names and placement.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/chatHeaderActions.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"The Orbit action is local to the chat menu. Board placement, editing and Open beside chat keep the existing commands.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked chat handoff, the optional create request ID on capable hosts, the routine controls and the one-time run. Confirmed a fresh local home chat, paused schedule and run report in an isolated Station. Kept the Discord disclosure and the merged settings sources.","inputs":["docs/user/settings.md","packages/contracts/src/standing-agents.ts","src-server/routes/orchestration/__tests__/standing-agents.routes.test.ts","src-server/routes/orchestration/standing-agents.ts","src-server/services/orchestration/standing-agents-service.ts","src-ui/src/components/chat-dock/__tests__/put-in-orbit-action.test.ts","src-ui/src/lib/put-in-orbit.ts","src-ui/src/views/standing-agents/OrbitRuns.tsx","src-ui/src/views/standing-agents/OrbitSetup.tsx","src-ui/src/views/standing-agents/PutInOrbit.tsx","src-ui/src/views/standing-agents/StandingAgentInspector.tsx","src-ui/src/views/standing-agents/StandingAgentsView.tsx","src-ui/src/views/standing-agents/__tests__/PutInOrbit.test.tsx"]}
+  ]
+}

@@ -547,7 +547,10 @@ An empty destination reserves one existing transfer grant for five minutes.
 The source checks the portable identity and current peer before accepting
 a review ticket. Only the servers [exchange the key](../../../src-server/runtime/routes/project-room-setup-transport.ts)
 and [persist it outside each home](../../../src-server/runtime/routes/project-room-setup-storage.ts).
-A lost installation reply resumes by operation ID.
+[Private storage](../../../src-server/security/continuity-storage.ts) verifies owner-only
+permissions. Windows checks the account and inheritable access rule on the
+directory, then publishes the flushed key by handle without replacing an
+existing key. A lost installation reply resumes by operation ID.
 
 The [copy worker](../../../src-server/runtime/routes/project-room-copy-runtime.ts)
 runs outside the source Project lock. Ordinary sends commit locally even if
@@ -1376,10 +1379,11 @@ adopts the palette and the [sanitized](../../../src-ui/src/lib/custom-appearance
 CSS, suspends the CSS while a [decision surface](../../../src-ui/src/lib/custom-appearance/decision-surfaces.ts)
 is mounted and caches it for pre-paint; [previews](../../../src-ui/src/lib/custom-appearance/preview.ts)
 run under the [keep bar](../../../src-ui/src/lib/custom-appearance/keep-bar.ts).
-The Appearance studio preview adds typed visual settings through
-[visual-css.ts](../../../src-ui/src/lib/custom-appearance/visual-css.ts), bounded
-embedded raster backgrounds, person-owned saved themes and versioned portable
-JSON packs. The store shares one atomic owner lock while library revisions
+[Backgrounds](../../user/appearance.md#background) use bundled scenes or
+bounded embedded raster images through the protected
+[visual sheet](../../../src-ui/src/lib/custom-appearance/visual-css.ts).
+Appearance studio adds advanced style controls, person-owned saved themes
+and versioned portable JSON packs. The store shares one atomic owner lock while library revisions
 remain independent. The [studio editor](../../../src-ui/src/pages/AppearanceStudio.tsx)
 uses scoped SDK queries and protected previews. The
 [inline card](../../../src-ui/src/components/chat/AppearanceProposalCard.tsx)

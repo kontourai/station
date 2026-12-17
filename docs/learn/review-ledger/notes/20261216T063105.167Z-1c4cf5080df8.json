@@ -1,0 +1,9 @@
+{
+  "revision": "9340f00e844dc8aca6232c5dfe59c337751297c3",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the report response with missing event content. A missing saved reply yields empty reply text while the exact Station message and recorded tool results remain available under the existing access checks.","inputs":["docs/reference/api.md","src-server/services/orchestration/orbit-receipt.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the signed webhook test and report display for unavailable stored reply content. The run can still show tool failures without claiming any assistant reply.","inputs":["docs/user/settings.md","src-server/routes/orchestration/__tests__/standing-agents.routes.test.ts"]}
+  ]
+}

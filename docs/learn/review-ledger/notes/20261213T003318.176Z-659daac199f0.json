@@ -1,0 +1,7 @@
+{
+  "revision": "0a71b682cd0f526c3fa0e02a9aea68db7e905296",
+
+  "notes": [
+    {"path":"docs/reference/metrics.md","note":"Regenerated: the answer-share mint counter's description now lists the not_admitted outcome.","inputs":["docs/reference/metrics.md"]}
+  ]
+}

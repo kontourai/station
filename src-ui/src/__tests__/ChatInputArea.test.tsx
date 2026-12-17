@@ -2643,6 +2643,56 @@ describe('ChatInputArea dock reservation', () => {
     }
   });
 
+  test('measures each edit once after learning the native two-row height', () => {
+    const reads: number[] = [];
+    const measuredTogether = new WeakSet<Element>();
+    const computed = window.getComputedStyle;
+    const styles = vi
+      .spyOn(window, 'getComputedStyle')
+      .mockImplementation((element, pseudo) => {
+        if (element instanceof HTMLTextAreaElement) {
+          const mirror = element.parentElement?.querySelector(
+            'textarea[aria-hidden="true"]',
+          );
+          if (mirror && mirror !== element) measuredTogether.add(mirror);
+        }
+        return computed.call(window, element, pseudo);
+      });
+    const height = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        if (!(this instanceof HTMLTextAreaElement)) return 0;
+        expect(measuredTogether.has(this)).toBe(true);
+        reads.push(this.rows);
+        return this.value.length > 8 ? 90 : this.clientHeight;
+      });
+    const client = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this instanceof HTMLTextAreaElement ? this.rows * 20 : 0;
+      });
+    try {
+      const props = chatInputAreaProps();
+      const view = render(<ChatInputArea {...props} input="a" />);
+      const draft = screen.getByRole('textbox', { name: 'Message' });
+      expect(reads).toEqual([2, 1]);
+      for (const input of ['ab', 'a wrapping draft', 'c']) {
+        reads.length = 0;
+        view.rerender(<ChatInputArea {...props} input={input} />);
+        expect(reads).toEqual([1]);
+        expect(draft.style.height).toBe(input.length > 8 ? '90px' : '40px');
+      }
+      draft.style.fontSize = '22px';
+      reads.length = 0;
+      view.rerender(<ChatInputArea {...props} input="cd" />);
+      expect(reads).toEqual([2, 1]);
+    } finally {
+      styles.mockRestore();
+      client.mockRestore();
+      height.mockRestore();
+    }
+  });
+
   test('a mobile draft rests when the reader scrolls away and expands on focus', async () => {
     const desktop = window.matchMedia(MOBILE_MEDIA_QUERY);
     vi.mocked(window.matchMedia).mockImplementation((media) => ({

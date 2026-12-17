@@ -2,6 +2,12 @@ import { defaultStorage } from '@kontourai/station-connect';
 import { Select } from '@kontourai/ui/react';
 import { useState, useSyncExternalStore } from 'react';
 import { Button } from '../../components/Button';
+import { IconButton } from '../../components/IconButton';
+import {
+  CloseGlyph,
+  PlusGlyph,
+  SettingsGlyph,
+} from '../../components/icons/Glyph';
 import { ErrorState } from '../../components/state';
 import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 
@@ -67,17 +73,14 @@ export function useIssueRefinement(namespace: string | null, project: string) {
     ].join('\n');
   }
   const editor = (
-    <div>
-      <p>
-        The agent will review the issue and recommend a next step. You can edit
-        the draft before sending.
-      </p>
+    <div className="issue-import__refinement">
+      <p>Chat opens an editable draft.</p>
       <details>
-        <summary>Customize how the agent helps</summary>
+        <summary>
+          <SettingsGlyph /> Customize how the agent helps
+        </summary>
         <div className="content-stack">
-          <p>
-            Give the agent options to choose from as the conversation unfolds.
-          </p>
+          <p>The agent picks instructions that fit the conversation.</p>
           {steps.map((step, index) => (
             <div
               className="issue-import__step"
@@ -87,7 +90,7 @@ export function useIssueRefinement(namespace: string | null, project: string) {
                 aria-label={`Instruction ${index + 1}`}
                 className="project-page__task-input"
                 maxLength={maxLength}
-                rows={5}
+                rows={3}
                 value={step}
                 onChange={(event) =>
                   change(
@@ -97,19 +100,20 @@ export function useIssueRefinement(namespace: string | null, project: string) {
                   )
                 }
               />
-              <Button
-                variant="ghost"
+              <IconButton
                 aria-label={`Remove instruction ${index + 1}`}
                 onClick={() => change(steps.filter((_, i) => i !== index))}
               >
-                Remove
-              </Button>
+                <CloseGlyph />
+              </IconButton>
             </div>
           ))}
           <div className="issue-import__filters">
             {steps.length < limit && (
               <AddInstruction add={(text) => change([...steps, text])} />
             )}
+          </div>
+          <div className="issue-import__filters">
             <Button variant="ghost" onClick={() => change(defaults)}>
               Restore defaults
             </Button>
@@ -119,7 +123,7 @@ export function useIssueRefinement(namespace: string | null, project: string) {
             <p role="status">
               {saved === 'saved'
                 ? 'Saved for this Project on this device.'
-                : 'Changes apply to this draft unless you save them on this device.'}
+                : 'Draft only unless saved on this device.'}
             </p>
           )}
           {saved === 'failed' && (
@@ -152,7 +156,9 @@ function AddInstruction({ add }: { add: (text: string) => void }) {
   );
   return (
     <>
-      <Button onClick={() => add('')}>Add instruction</Button>
+      <Button onClick={() => add('')}>
+        <PlusGlyph /> Add instruction
+      </Button>
       {available.length > 0 && (
         <Select
           aria-label="Add saved prompt"

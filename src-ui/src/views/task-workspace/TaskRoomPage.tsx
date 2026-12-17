@@ -24,6 +24,7 @@ import {
   CheckGlyph,
   glyph,
 } from '../../components/icons/Glyph';
+import { LazyTaskMarkdown } from '../../components/LazyTaskMarkdown';
 import { PageFrameActions, usePageHeader } from '../../components/page-frame';
 import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -411,6 +412,7 @@ export function TaskRoomRail({
       ? document.data.text
       : '';
   const source = (text || task.description || '').trim();
+  const PlanMarkdown = task.workItemRef ? LazyTaskMarkdown : LazyMarkdown;
   const { goal, section, checklist, doneSection } = taskPlan(source);
   return (
     <div className="task-room-rail-content">
@@ -419,11 +421,11 @@ export function TaskRoomRail({
         <h3>Goal</h3>
         {goal ? (
           <div className="task-room-goal">
-            <LazyMarkdown
+            <PlanMarkdown
               loadingProjection={<SkeletonBlock label="Loading brief" />}
             >
               {goal}
-            </LazyMarkdown>
+            </PlanMarkdown>
           </div>
         ) : document.isLoading ? (
           <SkeletonBlock label="Loading brief" />
@@ -459,16 +461,16 @@ export function TaskRoomRail({
                   )}
                   {item.done && <CheckGlyph />}
                 </span>
-                <LazyMarkdown>{item.text}</LazyMarkdown>
+                <PlanMarkdown>{item.text}</PlanMarkdown>
               </li>
             ))}
           </ul>
         ) : doneSection ? (
-          <LazyMarkdown
+          <PlanMarkdown
             loadingProjection={<SkeletonBlock label="Loading brief" />}
           >
             {doneSection}
-          </LazyMarkdown>
+          </PlanMarkdown>
         ) : (
           <p>Add a checklist in the plan.</p>
         )}
@@ -477,7 +479,7 @@ export function TaskRoomRail({
         <section key={name}>
           <h3>{name}</h3>
           {section(name) ? (
-            <LazyMarkdown>{section(name)!}</LazyMarkdown>
+            <PlanMarkdown>{section(name)!}</PlanMarkdown>
           ) : (
             <p>None recorded.</p>
           )}

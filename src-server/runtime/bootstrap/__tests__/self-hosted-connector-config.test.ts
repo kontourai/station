@@ -175,6 +175,63 @@ function fakeApplication() {
 }
 
 describe.skipIf(skipOnWindows)('self-hosted connector config', () => {
+  test('a configured quick restart pauses on the live broker and a default shutdown withdraws', async () => {
+    const setup = await validSetup();
+    const service = new SelfHostedBrokerService(
+      join(setup.dir, 'restart.sqlite'),
+    );
+    const config = JSON.parse(readFileSync(setup.configPath, 'utf8'));
+    const { bundle } = JSON.parse(readFileSync(setup.credentialsPath, 'utf8'));
+    service.provision(setup.scope, 60_000, bundle);
+    const app = new Hono();
+    app.route('/broker/v1', createSelfHostedBrokerRoutes(service));
+    const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0 });
+    try {
+      await new Promise<void>((resolve) => server.once('listening', resolve));
+      const address = server.address();
+      if (!address || typeof address === 'string')
+        throw new Error('missing listener');
+      const brokerOrigin = `http://127.0.0.1:${address.port}`;
+      const observeStatus = vi.fn();
+      function create(pauseOnShutdown?: unknown) {
+        writePrivate(
+          setup.configPath,
+          JSON.stringify({ ...config, brokerOrigin, pauseOnShutdown }),
+        );
+        const factory = loadSelfHostedBrokerConnectorConfig({
+          homeDir: setup.home,
+          env: { STATION_BROKER_CONFIG_FILE: setup.configPath },
+          observeStatus,
+        });
+        if (!factory) throw new Error('missing connector');
+        return factory.selfHostedBrokerConnector.create(fakeApplication());
+      }
+      expect(() => create('true')).toThrow('connector_config_invalid');
+      const first = create(true);
+      await first.start();
+      const online = service.status(setup.scope, bundle.routing);
+      expect(online.state).toBe('online');
+      await first.shutdown();
+      expect(observeStatus).toHaveBeenLastCalledWith({
+        state: 'paused',
+        phase: 'pause',
+        reason: 'shutdown_requested',
+      });
+      expect(() => service.status(setup.scope, bundle.routing)).toThrow(
+        'broker_credential_refused',
+      );
+      const second = create();
+      await second.start();
+      expect(service.status(setup.scope, bundle.routing)).toEqual(online);
+      await second.shutdown();
+      expect(() => service.register(setup.scope, bundle.connector)).toThrow(
+        'broker_credential_refused',
+      );
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      service.close();
+    }
+  });
   test('operator CLI issues only exact native prepare metadata through the authenticated live broker', async () => {
     const setup = await validSetup();
     const service = new SelfHostedBrokerService(

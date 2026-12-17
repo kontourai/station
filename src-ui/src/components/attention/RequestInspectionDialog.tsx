@@ -11,6 +11,7 @@ import { userFacingErrorMessage } from '../../utils/errorText';
 import { Button } from '../Button';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { Dialog } from '../Dialog';
+import { LazyBoundary } from '../LazyBoundary';
 import { ResponsiveSurfaceActions } from '../ResponsiveDialogSurface';
 import {
   ErrorState,
@@ -23,6 +24,20 @@ import './RequestInspectionDialog.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
 import { GuardianApprovalReason } from './GuardianApprovalReason';
+
+const loadAutomationRequestMarker = () => import('../AutomationRequestMarker');
+
+export function AutomationRequestMarker(
+  props: Parameters<typeof import('../AutomationRequestMarker').default>[0],
+) {
+  return (
+    <LazyBoundary
+      load={loadAutomationRequestMarker}
+      componentProps={props}
+      pending={null}
+    />
+  );
+}
 
 type CapturedAuthority = NonNullable<
   ReturnType<typeof useHostRequestAuthorityScope>
@@ -385,6 +400,10 @@ export function RequestInspectionDialog({
       }
     >
       <div className="request-inspection-body">
+        <AutomationRequestMarker
+          threadId={reference.threadId}
+          authority={authority}
+        />
         {!current ? (
           <p role="alert">
             Station authorization changed. Close and inspect the request again.

@@ -1,0 +1,7 @@
+{
+  "revision": "04b885551d377c204e118e8f7588c7f8105362e7",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Settings claims unchanged: this change only moves the outside-author check for new item rules into the shared contracts with the same behavior (#5869).","inputs":["docs/user/settings.md","src-server/services/automation/automation-config-validation.ts"]}
+  ]
+}
