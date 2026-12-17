@@ -173,6 +173,12 @@ vi.mock('../components/conversation/useConversationController', () => ({
     streamStatus: undefined,
   }),
 }));
+// Live-status observation settles on its own clock from reads this fixture
+// never answers; the transcript's other props are what this file measures.
+vi.mock('../contexts/work-observation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/work-observation')>()),
+  useWorkObservation: () => undefined,
+}));
 // The person's Open and Settled record; unsupported unless a case settles it.
 const workState = vi.hoisted(() => ({
   current: {
@@ -218,9 +224,11 @@ function renderPanel() {
   );
 }
 
-// Mounting settles over a few commits (the lazy transcript, the scroll
-// controls' element arriving through a ref); measure from a quiet panel.
+// Mounting settles over a few commits: the lazy transcript, then the lazy
+// composer, whose loading placeholder hands the transcript its scroll
+// controls' element until the composer replaces it. Measure from there.
 async function settledTranscriptRenders() {
+  await screen.findByTestId('acp-composer');
   let previous = -1;
   while (previous !== transcriptRenders.count) {
     previous = transcriptRenders.count;
