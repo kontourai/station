@@ -63,7 +63,7 @@ function renderAmbientChatPane(
  * region bar holds the height Chat's header gives it (`.chat-pane-loading`
  * in index.css). Either way a scrolled page does not move when Chat arrives.
  */
-export function ChatPaneLoading() {
+function ChatPaneLoading() {
   return (
     <div className="dock-slot__body chat-pane-loading">
       <SkeletonBlock count={1} label="Loading Chat" />
