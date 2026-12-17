@@ -885,7 +885,7 @@ export const DEVICE_SETTINGS_REGISTRY = [
     scope: 'account',
     descriptor: { kind: 'enum', values: MOTION_PREFERENCES },
     label: 'Motion',
-    help: 'Reduced limits motion. Device limits always apply.',
+    help: 'Station limits animations when you choose Reduced or your device requests less motion.',
     description: 'Interface motion preference.',
     defaultValue: 'system',
   }),
