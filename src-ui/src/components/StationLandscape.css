@@ -36,9 +36,8 @@
 }
 .station-landscape {
   position: absolute;
-  left: 50%;
+  left: 0;
   bottom: 0;
-  transform: translateX(-50%);
   width: 100%;
   height: auto;
   aspect-ratio: 1440 / 400;
@@ -63,12 +62,6 @@
 
 :root:has(.chat-dock.is-collapsed) #root > .workspace-landscape {
   bottom: var(--dock-bottom-clearance);
-}
-
-/* Keep the lookout and sunset in frame on a narrow display. */
-.workspace-landscape .station-landscape,
-.desktop-setup-welcome .station-landscape {
-  width: clamp(100%, 48vh, 118%);
 }
 
 /* The dock covers the page even when its own panes are translucent. */

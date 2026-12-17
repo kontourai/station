@@ -103,7 +103,7 @@ export function MoonlitDunes() {
       />
       <path
         fill="var(--middle)"
-        d="M0 151C263 172 342 295 735 309Q431 318 202 215T0 151Z"
+        d="M0 151C263 172 342 295 735 309Q431 318 202 215Q0 112 0 151Z"
       />
       <g fill="var(--near)">
         <path d="M0 215Q186 256 334 327T693 400H0ZM566 400Q884 363 1150 268T1440 231V400Z" />

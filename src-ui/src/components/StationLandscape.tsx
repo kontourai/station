@@ -122,7 +122,7 @@ function RiverValley({ id }: { id: string }) {
           <use
             key={i}
             href={grove}
-            transform={`translate(${1440 - i * 38} ${195 + i * 7}) scale(-.55 .55)`}
+            transform={`translate(${1433 - i * 38} ${195 + i * 7}) scale(-.55 .55)`}
           />
         ))}
         <path d="M147 218l17-94h6l19 97h-7l-15-85-14 83zM139 124h56v5h-56zm5-29h46v28h-46zm-10 0 33-17 33 17Zm32-18V49h2v28Z" />
@@ -143,11 +143,11 @@ function RiverValley({ id }: { id: string }) {
       </g>
       <g fill="var(--near)">
         <path d="M0 245q124 4 245 63t313 92H0Zm1440 10-152 44-112 48-224 53h488Z" />
-        <use href={grove} transform="translate(4 132) scale(1.85)" />
+        <use href={grove} transform="translate(22 132) scale(1.85)" />
         <use href={grove} transform="translate(124 229) scale(.88)" />
         <use href={grove} transform="translate(213 269) scale(.9)" />
         <use href={grove} transform="translate(309 315) scale(.55)" />
-        <use href={grove} transform="translate(1425 134) scale(-2.25 2.25)" />
+        <use href={grove} transform="translate(1413 134) scale(-2.25 2.25)" />
         <use href={grove} transform="translate(1297 230) scale(-1.45 1.45)" />
         <use href={grove} transform="translate(1192 284) scale(-1.1 1.1)" />
         <use href={grove} transform="translate(1090 330) scale(-.75 .75)" />
