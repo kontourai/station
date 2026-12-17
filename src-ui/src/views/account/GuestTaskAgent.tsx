@@ -127,9 +127,7 @@ function GuestAgentEntry({
   children: ReactNode;
 }) {
   const { apiBase, principalId, shared } = entry;
-  const [asking, setAsking] = useState(
-    !!entry.discussion || !!entry.accepted,
-  );
+  const [asking, setAsking] = useState(!!entry.discussion || !!entry.accepted);
   const opened = useRef(!!entry.discussion);
   const [lost, setLost] = useState(false);
   const active = useRef<AbortController | null>(null);
@@ -418,8 +416,7 @@ function AgentPanel({
     );
   const location: typeof manual = manual ?? linked.data ?? undefined;
   const selection =
-    location?.key ??
-    (acceptedLink ? keyOf(acceptedLink.reference) : undefined);
+    location?.key ?? (acceptedLink ? keyOf(acceptedLink.reference) : undefined);
   const source = answers.find((item) => item.key === selection);
   const origin = location?.from;
   const originIndex = origin
