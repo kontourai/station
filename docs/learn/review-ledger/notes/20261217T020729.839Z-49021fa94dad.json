@@ -1,0 +1,7 @@
+{
+  "revision": "d7326b659f115a65793f547f8575b957ba2033f3",
+
+  "notes": [
+    {"path":"docs/user/appearance.md","note":"Checked the Background instructions against the shared desktop and workspace scenery. The artwork now fits the viewport, retaining the same scene names, theme colors and selection behavior. Gallery layout checks reproduced edge cropping before the fix and passed afterward in both modes across all three scenes. The focused Chromium tests also covered desktop setup and the Appearance picker.","inputs":["docs/user/appearance.md","src-ui/src/components/StationLandscape.css","src-ui/src/components/StationLandscape.tsx","src-ui/src/components/StationScenes.tsx","src-ui/src/components/__tests__/StationLandscape.browser.test.tsx"]}
+  ]
+}

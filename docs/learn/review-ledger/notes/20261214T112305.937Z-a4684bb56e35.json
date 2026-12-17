@@ -1,0 +1,7 @@
+{
+  "revision": "a6e89a1bedceb6f3915233fd220adfd1a2129869",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The collapsed-run test now settles the on-demand approval controls before counting; it still requires exactly one Allow once under the summary and that it answers the call. No claim on the chat composer page changes.","inputs":["src-ui/src/__tests__/ToolCallBatch.test.tsx"]}
+  ]
+}

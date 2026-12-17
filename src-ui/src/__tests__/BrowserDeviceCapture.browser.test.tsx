@@ -318,6 +318,7 @@ async function settle(root: Locator, label: string, record: RecordEvidence) {
   const result = await root.evaluate(async (element) => {
     const focus = document.activeElement;
     const frames: number[] = [];
+    let repeatedTimestamps = 0;
     let deadline: number | undefined;
     const relevant = () =>
       document.getAnimations().filter((animation) => {
@@ -372,13 +373,15 @@ async function settle(root: Locator, label: string, record: RecordEvidence) {
           active();
           finite(initial);
           await Promise.all(initial.map((animation) => animation.finished));
-          for (let index = 0; index < 2; index += 1)
-            await new Promise<void>((done) =>
-              window.requestAnimationFrame((time) => {
-                frames.push(time);
-                done();
-              }),
+          // Chromium can deliver successive callbacks for the same frame time.
+          while (deadline !== undefined && frames.length < 2) {
+            const time = await new Promise<number>((resolveFrame) =>
+              window.requestAnimationFrame(resolveFrame),
             );
+            active();
+            if (time === frames[0]) repeatedTimestamps += 1;
+            else frames.push(time);
+          }
         })(),
         new Promise<never>((_, reject) => {
           deadline = window.setTimeout(
@@ -390,9 +393,9 @@ async function settle(root: Locator, label: string, record: RecordEvidence) {
       active();
       const after = relevant();
       finite(after);
+      if (frames.length !== 2 || !(frames[1]! > frames[0]!))
+        throw new Error('Native RAF timestamps did not advance');
       if (
-        frames.length !== 2 ||
-        frames[1]! <= frames[0]! ||
         after.some(
           (animation) =>
             !initial.includes(animation) ||
@@ -400,12 +403,11 @@ async function settle(root: Locator, label: string, record: RecordEvidence) {
             animation.playState === 'running',
         )
       )
-        throw new Error(
-          'Native animation set or actual RAF settlement changed',
-        );
+        throw new Error('Native animation set changed during settlement');
       return {
         ok: true,
         frames,
+        repeatedTimestamps,
         animations: describe(initial),
         focus: focus.tagName,
       };
@@ -413,6 +415,7 @@ async function settle(root: Locator, label: string, record: RecordEvidence) {
       return {
         ok: false,
         frames,
+        repeatedTimestamps,
         animations: describe(initial),
         error: error instanceof Error ? error.message : String(error),
         connected: element.isConnected,
@@ -423,11 +426,14 @@ async function settle(root: Locator, label: string, record: RecordEvidence) {
       };
     } finally {
       window.clearTimeout(deadline);
+      deadline = undefined;
     }
   });
   record('settlement', { label, ...result });
   if (!result.ok)
-    throw new Error(`Settlement failed (${label}): ${result.error}`);
+    throw new Error(
+      `Settlement failed (${label}): ${result.error} (frames: ${result.frames.join(', ')}, repeated: ${result.repeatedTimestamps})`,
+    );
 }
 
 async function focused(locator: Locator) {

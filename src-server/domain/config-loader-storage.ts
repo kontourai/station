@@ -229,6 +229,7 @@ function withStoredEnvironment(
 }
 
 type IntegrationSaveOptions = {
+  refreshBuiltin?: boolean;
   changedBy?: string;
   personChange?: boolean;
   explicitFields?: readonly (
@@ -316,12 +317,7 @@ export async function saveIntegrationConfig(
           )
         : def,
       current,
-      options.changedBy,
-      options.personChange,
-      options.explicitFields,
-      options.createOnly === true &&
-        def.enabled === false &&
-        def.executionReviewRequired === true,
+      options,
     );
     if (options.moveArguments) {
       const saved = JSON.parse(
@@ -410,7 +406,6 @@ export async function updateIntegrationConfig(
       integrationPath,
       update(effective),
       current,
-      undefined,
     );
   } finally {
     await release();
@@ -826,15 +821,13 @@ async function writeIntegrationConfigLocked(
   integrationPath: string,
   incoming: ToolDef,
   current: ToolDef | undefined,
-  changedBy: string | undefined,
-  personChange?: boolean,
-  explicitFields?: readonly (
-    | 'contentTrust'
-    | 'permissions'
-    | 'trustReadOnlyHints'
-  )[],
-  declareArgumentSecrets = false,
+  options: IntegrationSaveOptions = {},
 ): Promise<ToolDef> {
+  const { changedBy, personChange, explicitFields } = options;
+  const declareArgumentSecrets =
+    options.createOnly === true &&
+    incoming.enabled === false &&
+    incoming.executionReviewRequired === true;
   validateToolServerLaunchShape(incoming);
   rejectRetiredIntegrationCredentialFormat(current, id);
   if (incoming.args?.some((arg) => arg.includes(HIDDEN_ARGUMENT)))
@@ -856,13 +849,18 @@ async function writeIntegrationConfigLocked(
     current || overlay
       ? applyIntegrationTrustOverlay(current ?? incoming, overlay)
       : undefined;
-  const def = withUntrustedContentChange(
-    effectiveCurrent,
-    incoming,
-    changedBy,
-    new Date(),
-    { personChange, explicitFields },
-  );
+  const def = options.refreshBuiltin
+    ? incoming
+    : withUntrustedContentChange(
+        effectiveCurrent,
+        incoming,
+        changedBy,
+        new Date(),
+        {
+          personChange,
+          explicitFields,
+        },
+      );
   assertToolOAuthClientWritable(current, def);
   const persisted = { ...def };
   if (current?.executionReviewRequired)
@@ -936,7 +934,10 @@ async function writeIntegrationConfigLocked(
   if (synthesized && def.enabled === true) delete persisted.enabled;
   // The overlay is the durable person choice. Publish it only after all
   // preparatory credential writes, and before the replaceable definition.
-  writeIntegrationTrustOverlay(projectHomeDir, id, def);
+  // Built-in refreshes migrate legacy choices under this lock above, but
+  // never publish the shipped defaults over a person's saved overlay.
+  if (!options.refreshBuiltin)
+    writeIntegrationTrustOverlay(projectHomeDir, id, def);
   await publishJsonFileWithOwnedLock(integrationPath, persisted);
   ensureIntegrationInstanceIdLocked(projectHomeDir, id);
   // One credential-store publication retains the referenced set while

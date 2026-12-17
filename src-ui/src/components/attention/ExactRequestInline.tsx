@@ -9,7 +9,10 @@ import { Button } from '../Button';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
 import { describeReadFailure, ErrorState, SkeletonBlock } from '../state';
 import { GuardianApprovalReason } from './GuardianApprovalReason';
-import { useExactRequestDecision } from './RequestInspectionDialog';
+import {
+  AutomationRequestMarker,
+  useExactRequestDecision,
+} from './RequestInspectionDialog';
 import { useAttentionDraft } from './useAttentionDraft';
 import './ExactRequestInline.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
@@ -63,18 +66,24 @@ export function ExactRequestInline({
   // A new authority is a new inspection: remount rather than carry a read or
   // an attempt across it.
   return (
-    <ExactRequestDecisionRow
-      // A new authority or a new exact request is a new inspection: remount
-      // rather than carry a read or an attempt latch across it.
-      key={`${authority.authorityKey}|${reference.threadId}|${reference.requestId}|${reference.requestEventId}`}
-      authority={authority}
-      conversationRow={conversationRow}
-      reference={reference}
-      openHref={openHref}
-      onOpen={onOpen}
-      quiet={quiet}
-      open={open}
-    />
+    <>
+      <AutomationRequestMarker
+        threadId={reference.threadId}
+        authority={authority}
+      />
+      <ExactRequestDecisionRow
+        // A new authority or a new exact request is a new inspection: remount
+        // rather than carry a read or an attempt latch across it.
+        key={`${authority.authorityKey}|${reference.threadId}|${reference.requestId}|${reference.requestEventId}`}
+        authority={authority}
+        conversationRow={conversationRow}
+        reference={reference}
+        openHref={openHref}
+        onOpen={onOpen}
+        quiet={quiet}
+        open={open}
+      />
+    </>
   );
 }
 
