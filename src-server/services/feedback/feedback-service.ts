@@ -521,12 +521,11 @@ ${avoid || '(none identified yet)'}
       // The durable epoch this run belongs to: a clear from any process
       // sharing the store supersedes it, like a same-process generation bump.
       const epoch = analysisEpochOf(this.store.read());
-      if ((await this.runMiniAnalysis(generation, epoch)) === 'superseded')
-        return null;
-      if (generation !== this.analysisGeneration) return null;
-      if ((await this.runFullAnalysis(generation, epoch)) === 'superseded')
-        return null;
-      if (generation !== this.analysisGeneration) return null;
+      for (const phase of [this.runMiniAnalysis, this.runFullAnalysis]) {
+        const outcome = await phase.call(this, generation, epoch);
+        if (outcome === 'superseded' || generation !== this.analysisGeneration)
+          return null;
+      }
       this.lastAnalyzedAt = Date.now();
       const summary = this.getSummary();
       feedbackOps.add(1, {
@@ -589,7 +588,10 @@ ${avoid || '(none identified yet)'}
    * this is atomic against in-process writers; against another process, the
    * capture's file identity is re-checked immediately before the atomic
    * write, and a store changed in between is captured again (#203). A store
-   * that keeps changing wins: the analysis publishes nothing.
+   * that keeps changing wins: the analysis publishes nothing. There is no
+   * cross-process lock, so a write another process makes after that check
+   * and before this rename can still be replaced: the window is narrowed to
+   * two synchronous filesystem calls, not closed.
    */
   private publishAnalysis(
     apply: (current: FeedbackStore) => FeedbackStore | undefined,
