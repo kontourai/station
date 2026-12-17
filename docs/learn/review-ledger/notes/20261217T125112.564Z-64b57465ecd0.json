@@ -1,0 +1,7 @@
+{
+  "revision": "207f83cc68fe1c893943dff7b39f759fd2701ea2",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Replaced the Approval: Set by engine chip claim: the shared picker's footer states who decides as visible text for an engine that decides its own approvals (#3290) and offers no mode; the chip and its sheet were removed as unused, so this page no longer cites them.","inputs":["docs/design/chat-composer.md","src-ui/src/components/badges/EngineApprovalDisclosureChip.tsx"]}
+  ]
+}

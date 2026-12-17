@@ -76,8 +76,6 @@
 
     "src-ui/src/components/modals/NewChatModal.tsx",
 
-    "src-ui/src/components/badges/EngineApprovalDisclosureChip.tsx",
-
     "src-ui/src/components/chat/MessageBubble.tsx",
 
     "src-ui/src/components/chat/message-bubble/MessageContent.tsx",
