@@ -449,7 +449,7 @@ conversation picker, or a conversation dragged in from the inbox),
 the message carries a link to it, its id, and a line telling the receiving
 Agent to read it with `read_conversation`. The link is
 `[title](/?surface=chat&session=<id>)`, built by `conversationReferenceUrl` in
-[`@kontourai/station-contracts/surface-deep-link`](../../packages/contracts/src/surface-deep-link.ts);
+[`@kontourai/station-contracts/conversation-reference`](../../packages/contracts/src/conversation-reference.ts);
 the reference rule below matches links with that module's
 `parseConversationReferenceIds`, which also reads the
 `/activity?session=<id>` form in messages sent before chats moved off
