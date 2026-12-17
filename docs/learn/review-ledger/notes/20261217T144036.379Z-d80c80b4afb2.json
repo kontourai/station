@@ -1,0 +1,7 @@
+{
+  "revision": "b66a3dc2c4a11e013637d77ea3e18571cbff7445",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Corrected the toolbar paragraph: on phones the leading + holds Saved drafts and Clear message (More draft options only on wider touch screens), and the phone bar always shows Default differs without its dot. Matches ChatInputArea and control-surfaces.css.","inputs":["docs/design/chat-composer.md"]}
+  ]
+}
