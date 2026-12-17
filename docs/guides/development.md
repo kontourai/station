@@ -1259,6 +1259,48 @@ gh api repos/kontourai/station/rules/branches/main
 - **Do not arm another lane's in-flight PR.** Coordinate with the owning
   session first; green checks do not make its merge yours.
 
+## Review a change with the Open Factory example
+
+Station's [factory.yaml](../../factory.yaml) and
+[foreman](../../workers/foreman/worker.md) describe a change review in
+[Open Factory Spec 0.2.0](https://github.com/warpdotdev/open-factory-spec/blob/b1eb020dfc8de1c475c6bfdc8d2a9b6274370785/SPEC.md).
+After `npm run dependencies:ci`, try the last commit locally.
+
+```bash
+node scripts/open-factory-review.mjs check
+node scripts/open-factory-review.mjs review --base HEAD~1
+```
+
+The [walkthrough](../../scripts/open-factory-review.mjs) prints the scope
+and inspection prompts, lists committed paths that changed since the merge
+base, and pauses at `maintainer_decision` with exit status 2. It shows a
+digest of the diff. Inspect the diff yourself with `git diff HEAD~1...HEAD`.
+For a branch review, use `--base origin/main` instead. Add
+`--evidence path/to/test.log` for each file you want included in the digest.
+
+To try the report stage, repeat the review command with
+`--review-digest <printed-digest>` and one of the following options.
+
+- `--decision approve`
+- `--decision revise --notes "Add a test for a missing file"`
+- `--decision cancel`
+
+The command reports the supplied choice and exits 0 for all three outcomes.
+An invalid definition, unreadable input, ambiguous choice or stale digest
+exits 1. The digest binds the current definition, both commits, the diff and
+each evidence file. Uncommitted code changes are outside the diff.
+
+This optional example checks the [pinned schemas](../../schemas/open-factory/0.2.0/UPSTREAM.md)
+and the specific Station workflow. It requires one inline foreman, the
+scope → inspect → report path, an empty network policy and one unconditional
+gate. The `x-station` extension defines the accepted replies. Other workflow
+shapes, worker overrides, hooks and additional factory resources are unsupported.
+
+The walkthrough runs no agents, authenticates no one and grants no access.
+Treat its output as an exercise. [AGENTS.md](../../AGENTS.md) still governs
+contributors, Flow evaluates evidence, and [GitHub checks and
+reviews](#landing-a-pull-request) still govern merging.
+
 ## Conversation database retention
 
 The retention preview joins the runtime's activity checks with durable

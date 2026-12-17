@@ -198,7 +198,15 @@
 
     "scripts/ui-bundle-delta-report.mjs",
 
-    "patches/modelcontextprotocol-client-2.5.0.patch"
+    "patches/modelcontextprotocol-client-2.5.0.patch",
+
+    "factory.yaml",
+
+    "workers/foreman/worker.md",
+
+    "scripts/open-factory-review.mjs",
+
+    "scripts/__tests__/open-factory-review.test.ts"
   ],
 
   "checks": [

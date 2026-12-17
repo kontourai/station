@@ -1,0 +1,7 @@
+{
+  "revision": "af911b3c4a414a23df7ba2ecf81295801459271f",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Verified that the walkthrough tests copy the same repository definition and worker into isolated directories. The change selector now resolves both files, and the example and path-read boundary suites passed together. The documented commands, stage behavior and approval limits remain accurate.","inputs":["scripts/__tests__/open-factory-review.test.ts"]}
+  ]
+}
