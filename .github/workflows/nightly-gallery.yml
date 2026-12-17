@@ -57,12 +57,12 @@ jobs:
     #
     # Pinned by digest, not by tag: a `vX.Y.Z-noble` tag can be republished, and a
     # rebuilt base image is a different renderer wearing the same name.
-    # Bump this in lockstep with lock-resolved `@playwright/test` (1.65.1).
+    # Bump this in lockstep with lock-resolved `@playwright/test` (1.66.0).
     # Review renderer differences separately; baseline changes need their own
     # reviewed commit.
     runs-on: ubuntu-22.04
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+      image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
       # --ipc=host is Playwright's documented remedy for Chromium crashing on
       # the 64MB /dev/shm a container job gets by default.
       #
