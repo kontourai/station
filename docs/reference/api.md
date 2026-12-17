@@ -3858,6 +3858,11 @@ owner (`personal:owner`: the local operator and devices with owner standing).
 Any other caller, including a visitor device and every person on a hosted
 Station, sees that history as unread until it is rendered.
 
+Running an older Station on a home after an upgrade and then upgrading again
+is not supported for read state (#4820): the second upgrade can move the
+personal owner's history baseline forward, so a file-backed conversation that
+was unread can read as seen without being rendered.
+
 An agent conversation's version is its content version: a monotonic number
 from the event store that moves only when readable transcript content is
 appended (a prompt, assistant text, a tool result, host images, a turn
