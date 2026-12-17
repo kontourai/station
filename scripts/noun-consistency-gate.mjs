@@ -52,6 +52,7 @@
 //      than exhaustive coverage.
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript-api';
 import {
   assertScopeIsHonest,
   describeScope,
@@ -512,9 +513,20 @@ export const ACTIVE_RETIRED_USER_TERMS = Object.freeze(
  * everywhere (the phone header's Station menu row is still labelled
  * Connections, and the developer word "plugin" has a legitimate sense), so the
  * check is scoped to the shell: the destination registry, every file of the
- * sidebar and every file of the Customize page. It reads capitalised names only, in a naming position (`label`,
- * `title`, `name`, `aria-label`, a JSX text node), so an id such as
- * `'registry'` or a route does not trip it.
+ * sidebar and every file of the Customize page.
+ *
+ * It reads the TypeScript syntax tree, not the text (#5817), and compares a
+ * whole whitespace-normalised value against a capitalised name, so an id such
+ * as `'registry'`, a route, a sentence or a comment does not trip it. A name
+ * counts in a naming position: a `label`/`title`/`accessibleLabel`/
+ * `aria-label` property or JSX attribute, written as a literal, a
+ * conditional between literals, or a label factory (any parameters) that
+ * returns one; or a JSX child, as text or a literal expression, unless that
+ * child is paragraph prose (`<p>`, `<blockquote>`, …) outside any control.
+ *
+ * "Models" is not on the list: a provider's detail still has a current
+ * **Models** section (docs/guides/connections.md), so a bare "Models" label
+ * in the Customize page is not a retired destination.
  */
 export const RETIRED_DESTINATION_NAMES = Object.freeze([
   'Connections',
@@ -522,17 +534,225 @@ export const RETIRED_DESTINATION_NAMES = Object.freeze([
   'Plugins',
 ]);
 
-const DESTINATION_NAME_GROUP = RETIRED_DESTINATION_NAMES.join('|');
-const DESTINATION_NAME_PATTERNS = Object.freeze([
-  // `label: () => 'Plugins'`, `title: "Registry"`, `aria-label="Connections"`,
-  // `accessibleLabel={'Plugins'}`.
-  new RegExp(
-    `\\b(?:label|title|name|aria-label|accessibleLabel)\\s*[:=]\\s*\\{?\\s*(?:\\(\\)\\s*=>\\s*)?(['"\`])(?:${DESTINATION_NAME_GROUP})\\1`,
-    'g',
-  ),
-  // `<span>Plugins</span>`.
-  new RegExp(`>\\s*(?:${DESTINATION_NAME_GROUP})\\s*<`, 'g'),
+const RETIRED_DESTINATION_NAME_SET = new Set(RETIRED_DESTINATION_NAMES);
+
+/** Property and JSX attribute names whose value is what a destination,
+ * row, tab or button reads by. `name` is not one: a data object's `name`
+ * is not a label. */
+const DESTINATION_NAMING_KEYS = new Set([
+  'label',
+  'title',
+  'accessibleLabel',
+  'ariaLabel',
+  'aria-label',
 ]);
+
+/** Elements whose own text is paragraph prose, never a control's name. */
+const PROSE_TAGS = new Set(['p', 'blockquote', 'figcaption', 'pre', 'code']);
+const CONTROL_TAGS = new Set(['a', 'button', 'Link', 'NavLink', 'option']);
+const CONTROL_COMPONENT_SUFFIX = /(?:Button|Link|Tab|MenuItem|NavItem)$/;
+const CONTROL_ROLES = new Set([
+  'button',
+  'link',
+  'tab',
+  'menuitem',
+  'menuitemradio',
+  'menuitemcheckbox',
+  'option',
+  'treeitem',
+]);
+
+function normalizeDestinationText(text) {
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+function unwrapExpression(node) {
+  let current = node;
+  while (
+    ts.isParenthesizedExpression(current) ||
+    ts.isAsExpression(current) ||
+    ts.isSatisfiesExpression(current) ||
+    ts.isNonNullExpression(current) ||
+    ts.isTypeAssertionExpression(current)
+  )
+    current = current.expression;
+  return current;
+}
+
+/** The `return` expressions of one function body, not of nested functions. */
+function returnedExpressions(body) {
+  const found = [];
+  const visit = (node) => {
+    if (ts.isFunctionLike(node)) return;
+    if (ts.isReturnStatement(node) && node.expression)
+      found.push(node.expression);
+    ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(body, visit);
+  return found;
+}
+
+/**
+ * The string literals an expression in a naming position can evaluate to:
+ * the literal itself, either branch of a conditional or `??`/`||`, or what
+ * a label factory returns (only where `functions` is allowed).
+ */
+function namingLiterals(node, functions) {
+  const expression = unwrapExpression(node);
+  if (
+    ts.isStringLiteral(expression) ||
+    ts.isNoSubstitutionTemplateLiteral(expression)
+  )
+    return [expression];
+  if (ts.isConditionalExpression(expression))
+    return [
+      ...namingLiterals(expression.whenTrue, functions),
+      ...namingLiterals(expression.whenFalse, functions),
+    ];
+  if (
+    ts.isBinaryExpression(expression) &&
+    (expression.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken ||
+      expression.operatorToken.kind === ts.SyntaxKind.BarBarToken)
+  )
+    return [
+      ...namingLiterals(expression.left, functions),
+      ...namingLiterals(expression.right, functions),
+    ];
+  if (
+    functions &&
+    (ts.isArrowFunction(expression) || ts.isFunctionExpression(expression))
+  ) {
+    if (!ts.isBlock(expression.body))
+      return namingLiterals(expression.body, functions);
+    return returnedExpressions(expression.body).flatMap((returned) =>
+      namingLiterals(returned, functions),
+    );
+  }
+  return [];
+}
+
+function propertyKeyText(name) {
+  if (
+    ts.isIdentifier(name) ||
+    ts.isStringLiteral(name) ||
+    ts.isNoSubstitutionTemplateLiteral(name)
+  )
+    return name.text;
+  return undefined;
+}
+
+function jsxTagText(element) {
+  const opening = ts.isJsxElement(element) ? element.openingElement : element;
+  return opening.tagName.getText();
+}
+
+function jsxRole(element) {
+  const opening = ts.isJsxElement(element) ? element.openingElement : element;
+  for (const attribute of opening.attributes.properties) {
+    if (
+      ts.isJsxAttribute(attribute) &&
+      attribute.name.getText() === 'role' &&
+      attribute.initializer &&
+      ts.isStringLiteral(attribute.initializer)
+    )
+      return attribute.initializer.text;
+  }
+  return undefined;
+}
+
+function isControlElement(element) {
+  const tag = jsxTagText(element);
+  const role = jsxRole(element);
+  return (
+    CONTROL_TAGS.has(tag) ||
+    CONTROL_COMPONENT_SUFFIX.test(tag) ||
+    (role !== undefined && CONTROL_ROLES.has(role))
+  );
+}
+
+/** A JSX child names something unless it is paragraph prose outside any
+ * control. */
+function isNamingChild(child) {
+  const elements = [];
+  for (let node = child.parent; node; node = node.parent) {
+    if (ts.isFunctionLike(node)) break;
+    if (ts.isJsxElement(node)) elements.push(node);
+  }
+  if (elements.some(isControlElement)) return true;
+  const nearest = elements[0];
+  return !(nearest && PROSE_TAGS.has(jsxTagText(nearest)));
+}
+
+/** Each place a shell file names something with a retired destination word. */
+export function scanShellDestinationNames(file, rawContent) {
+  const source = ts.createSourceFile(
+    file,
+    rawContent,
+    ts.ScriptTarget.Latest,
+    true,
+    file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const findings = [];
+  const report = (node, value) => {
+    if (!RETIRED_DESTINATION_NAME_SET.has(normalizeDestinationText(value)))
+      return;
+    findings.push({
+      file,
+      line:
+        source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
+      snippet: normalizeSnippet(node.getText(source)),
+    });
+  };
+  const reportLiterals = (anchor, literals) => {
+    for (const literal of literals) report(anchor, literal.text);
+  };
+  const visit = (node) => {
+    if (
+      ts.isPropertyAssignment(node) &&
+      DESTINATION_NAMING_KEYS.has(propertyKeyText(node.name) ?? '')
+    )
+      reportLiterals(node, namingLiterals(node.initializer, true));
+    else if (
+      ts.isMethodDeclaration(node) &&
+      node.body &&
+      DESTINATION_NAMING_KEYS.has(propertyKeyText(node.name) ?? '')
+    )
+      reportLiterals(
+        node,
+        returnedExpressions(node.body).flatMap((returned) =>
+          namingLiterals(returned, true),
+        ),
+      );
+    else if (
+      ts.isJsxAttribute(node) &&
+      DESTINATION_NAMING_KEYS.has(node.name.getText(source)) &&
+      node.initializer
+    ) {
+      if (ts.isStringLiteral(node.initializer))
+        report(node, node.initializer.text);
+      else if (
+        ts.isJsxExpression(node.initializer) &&
+        node.initializer.expression
+      )
+        reportLiterals(node, namingLiterals(node.initializer.expression, true));
+    } else if (
+      ts.isJsxText(node) &&
+      !node.containsOnlyTriviaWhiteSpaces &&
+      isNamingChild(node)
+    )
+      report(node, node.text);
+    else if (
+      ts.isJsxExpression(node) &&
+      node.expression &&
+      (ts.isJsxElement(node.parent) || ts.isJsxFragment(node.parent)) &&
+      isNamingChild(node)
+    )
+      reportLiterals(node, namingLiterals(node.expression, false));
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return findings;
+}
 
 /**
  * The shell's own files: the destination registry, the Customize page's frame,
@@ -568,21 +788,6 @@ export function listShellDestinationFiles() {
       listTrackedFilesUnder(root, ['.ts', '.tsx']),
     ).filter((file) => !isTestSource(file)),
   ];
-}
-
-/** Each place a shell file names something with a retired destination word. */
-export function scanShellDestinationNames(file, rawContent) {
-  const content = stripComments(rawContent);
-  const findings = [];
-  for (const pattern of DESTINATION_NAME_PATTERNS) {
-    for (const match of content.matchAll(pattern))
-      findings.push({
-        file,
-        line: lineNumberAt(content, match.index),
-        snippet: normalizeSnippet(match[0]),
-      });
-  }
-  return findings;
 }
 
 /**
