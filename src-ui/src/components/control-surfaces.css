@@ -882,7 +882,7 @@
 }
 
 .pull-request-reference-menu__meta {
-  color: var(--text-secondary);
+  color: var(--k-text-muted);
 }
 
 .session-reference-picker__list .file-mention-picker__option {
