@@ -49,6 +49,64 @@ async function readBuildProvenance(page: Page, sourceRevision: string) {
   };
 }
 
+type LayoutShiftRecord = {
+  startTime: number;
+  value: number;
+  hadRecentInput: boolean;
+  sources: { node: string; previous: number[]; current: number[] }[];
+};
+
+/**
+ * Layout Instability API records for the measured phase. `cumulativeShift`
+ * sums every shift, including those within 500 ms of a click or key, because
+ * a navigation's own reflow is exactly what this journey measures; the
+ * `unexpected*` values exclude them as Web Vitals CLS does. The session
+ * window uses CLS's 1 s gap / 5 s cap. These are journey diagnostics, not
+ * field CLS.
+ */
+export function summarizeLayoutShifts(
+  supported: boolean,
+  shifts: LayoutShiftRecord[],
+) {
+  const sum = (entries: LayoutShiftRecord[]) =>
+    entries.reduce((total, entry) => total + entry.value, 0);
+  const unexpected = shifts.filter((entry) => !entry.hadRecentInput);
+  let largestWindow = 0;
+  let windowValue = 0;
+  let windowStart = Number.NEGATIVE_INFINITY;
+  let previous = Number.NEGATIVE_INFINITY;
+  for (const entry of unexpected) {
+    if (
+      entry.startTime - previous > 1000 ||
+      entry.startTime - windowStart > 5000
+    ) {
+      windowValue = 0;
+      windowStart = entry.startTime;
+    }
+    windowValue += entry.value;
+    previous = entry.startTime;
+    largestWindow = Math.max(largestWindow, windowValue);
+  }
+  const bySource = new Map<string, number>();
+  for (const entry of shifts)
+    for (const source of entry.sources)
+      bySource.set(source.node, (bySource.get(source.node) ?? 0) + entry.value);
+  return {
+    supported,
+    scope: 'final-document' as const,
+    shiftCount: shifts.length,
+    cumulativeShift: sum(shifts),
+    unexpectedShiftCount: unexpected.length,
+    unexpectedCumulativeShift: sum(unexpected),
+    largestUnexpectedSessionWindow: largestWindow,
+    topSources: [...bySource.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map(([node, value]) => ({ node, value })),
+    shifts: shifts.slice(0, 200),
+  };
+}
+
 /** Installed before React loads. Profiling is opt-in and changes no product code. */
 export async function installJourneyProfile(page: Page): Promise<void> {
   if (!enabled) return;
@@ -72,6 +130,14 @@ export async function installJourneyProfile(page: Page): Promise<void> {
         processingStart: number;
         processingEnd: number;
         interactionId: number;
+      }[],
+      layoutShiftSupported:
+        PerformanceObserver.supportedEntryTypes.includes('layout-shift'),
+      layoutShifts: [] as {
+        startTime: number;
+        value: number;
+        hadRecentInput: boolean;
+        sources: { node: string; previous: number[]; current: number[] }[];
       }[],
     };
     if (!PerformanceObserver.supportedEntryTypes.includes('longtask'))
@@ -119,6 +185,55 @@ export async function installJourneyProfile(page: Page): Promise<void> {
     inputObserver?.observe(inputOptions);
     Object.defineProperty(state, 'flushInputEvents', {
       value: () => collectInputEvents(inputObserver?.takeRecords() ?? []),
+    });
+    // Layout shift sources name an element by tag, id, test id and classes
+    // only: never its text, so receipts stay content-free like input timing.
+    const describeNode = (node: Node | null | undefined) => {
+      if (!(node instanceof Element)) return node ? node.nodeName : 'unknown';
+      const testId = node.getAttribute('data-testid');
+      return [
+        node.tagName.toLowerCase(),
+        node.id ? `#${node.id}` : '',
+        testId ? `[data-testid=${testId}]` : '',
+        ...[...node.classList].slice(0, 4).map((name) => `.${name}`),
+      ]
+        .join('')
+        .slice(0, 160);
+    };
+    const rect = (value: DOMRectReadOnly) =>
+      [value.x, value.y, value.width, value.height].map(Math.round);
+    const collectLayoutShifts = (entries: PerformanceEntry[]) => {
+      for (const entry of entries) {
+        const shift = entry as PerformanceEntry & {
+          value: number;
+          hadRecentInput: boolean;
+          sources?: readonly {
+            node?: Node | null;
+            previousRect: DOMRectReadOnly;
+            currentRect: DOMRectReadOnly;
+          }[];
+        };
+        state.layoutShifts.push({
+          startTime: shift.startTime,
+          value: shift.value,
+          hadRecentInput: shift.hadRecentInput,
+          sources: (shift.sources ?? []).slice(0, 5).map((source) => ({
+            node: describeNode(source.node),
+            previous: rect(source.previousRect),
+            current: rect(source.currentRect),
+          })),
+        });
+      }
+    };
+    const layoutShiftObserver = state.layoutShiftSupported
+      ? new PerformanceObserver((entries) =>
+          collectLayoutShifts(entries.getEntries()),
+        )
+      : undefined;
+    layoutShiftObserver?.observe({ type: 'layout-shift', buffered: true });
+    Object.defineProperty(state, 'flushLayoutShifts', {
+      value: () =>
+        collectLayoutShifts(layoutShiftObserver?.takeRecords() ?? []),
     });
     (window as any).__stationJourneyProfile = state;
     const existing = (window as any).__REACT_DEVTOOLS_GLOBAL_HOOK__;
@@ -180,6 +295,7 @@ export async function profileJourney(
   workload: Record<string, number>,
   action: () => Promise<void>,
   readEchoMs?: () => number[],
+  readObservations?: () => Record<string, unknown>,
 ): Promise<void> {
   if (!enabled) return action();
   const root = process.cwd();
@@ -191,6 +307,7 @@ export async function profileJourney(
       const state = (window as any).__stationJourneyProfile;
       state?.flushLongTasks();
       state?.flushInputEvents();
+      state?.flushLayoutShifts();
       return {
         ...state,
         snapshotTimeMs: performance.now(),
@@ -253,6 +370,20 @@ export async function profileJourney(
           entry.startTime + entry.duration <= endCounters.snapshotTimeMs,
       );
       const inputDurations = inputEvents.map((entry) => entry.duration);
+      const layoutShifts: {
+        startTime: number;
+        value: number;
+        hadRecentInput: boolean;
+        sources: { node: string; previous: number[]; current: number[] }[];
+      }[] = endCounters.layoutShifts.filter(
+        (entry: { startTime: number }) =>
+          entry.startTime >= phaseStartMs &&
+          entry.startTime <= endCounters.snapshotTimeMs,
+      );
+      const layoutStability = summarizeLayoutShifts(
+        endCounters.layoutShiftSupported,
+        layoutShifts,
+      );
       const metricBefore = Object.fromEntries(
         before.metrics.map((metric) => [metric.name, metric.value]),
       );
@@ -338,6 +469,9 @@ export async function profileJourney(
         })),
         workload,
         ...(passed && readEchoMs ? { composerEchoMs: readEchoMs() } : {}),
+        ...(passed && readObservations
+          ? { observations: readObservations() }
+          : {}),
         elapsedMs,
         inputTiming: {
           supported: endCounters.inputTimingSupported,
@@ -351,6 +485,7 @@ export async function profileJourney(
             inputDurations.length > 0 ? Math.max(...inputDurations) : null,
           events: inputEvents,
         },
+        layoutStability,
         responsiveness: {
           scope: 'final-document',
           phaseStartMs,

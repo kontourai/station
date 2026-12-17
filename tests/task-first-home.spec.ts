@@ -14,6 +14,11 @@ import {
 } from './helpers/journey-profile';
 import { modelPicker } from './helpers/model-picker';
 import {
+  measureNavigationHop,
+  type NavigationHopObservation,
+  summarizeNavigationHops,
+} from './helpers/navigation-hop-probe';
+import {
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
   waitForMockOrchestrationSse,
@@ -3512,3 +3517,230 @@ for (const { viewport, historyAge } of (['recent', 'mixed'] as const).flatMap(
     await expect(refresh).toBeFocused();
   });
 }
+
+const SETTINGS_SECTION_READS_UNAVAILABLE = new Set([
+  '/api/access/tokens',
+  '/api/browser/projects/station/local-targets',
+  '/api/browser/projects/station/settings',
+  '/api/notifications/preferences',
+  '/api/operator/accounts',
+  '/api/pairing/devices',
+  '/api/shares',
+  '/api/system/workload',
+  '/api/terminal/history',
+  '/api/usage-telemetry/delivery-status',
+  '/api/usage-telemetry/outbox',
+]);
+
+/**
+ * Moving between primary destinations through the sidebar, twice: the first
+ * pass loads each destination's code, the second returns to code the browser
+ * already has. Browser Back closes the journey. Each hop's frames record
+ * whether a route placeholder replaced the page, how long the press took to
+ * reach the settled destination, frames without any page heading, the chat
+ * dock disappearing, and layout shift (see `navigation-hop-probe.ts`).
+ */
+test('profiles navigation between primary destinations at 1440px', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const historyUpdatedAt = Date.parse('2026-12-04T12:00:00.000Z');
+  await page.addInitScript((epoch) => {
+    const nativeDate = Date;
+    const now = () => epoch;
+    globalThis.Date = new Proxy(nativeDate, {
+      apply: () => new nativeDate(epoch).toString(),
+      construct: (target, args, newTarget) =>
+        Reflect.construct(target, args.length ? args : [epoch], newTarget),
+      get: (target, property, receiver) =>
+        property === 'now' ? now : Reflect.get(target, property, receiver),
+    });
+  }, historyUpdatedAt);
+  await installJourneyProfile(page);
+  await installMockOrchestrationSse(page);
+  await mockTaskFirstHome(page, { historyCount: 200, historyUpdatedAt });
+  // The destinations' own reads, beyond what Home's fixture models. Routes
+  // registered later take precedence; anything else still reaches the
+  // fixture's unexpected-request audit.
+  await page.route('**/api/**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() !== 'GET') return route.fallback();
+    if (path === '/api/runs') return route.fulfill(json([]));
+    if (path === '/api/plugins/visibility')
+      return route.fulfill(json({ principals: [] }));
+    // Searching Settings mounts every matching section at once. These
+    // sections' own reads are declared unavailable, so they render their
+    // compact failure state: the same partial page on both sides of a
+    // comparison, without modelling each section's contract here.
+    if (SETTINGS_SECTION_READS_UNAVAILABLE.has(path))
+      return route.fulfill({
+        status: 503,
+        json: {
+          success: false,
+          error: 'Not modelled by the navigation fixture',
+        },
+      });
+    if (path === '/api/usage-telemetry/status')
+      return route.fulfill(
+        json({
+          publishers: {},
+          liteInventoryRevision: 'navigation-fixture',
+          liteInventory: {},
+        }),
+      );
+    return route.fallback();
+  });
+  // Automations reads the scheduler outside `/api`; without these the
+  // preview server's HTML fallback fails each read and React Query's retry
+  // delay would be measured as the page's arrival.
+  await page.route('**/scheduler/jobs', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill(json([]))
+      : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route('**/scheduler/status', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill(
+          json({
+            providers: {
+              'built-in': {
+                id: 'built-in',
+                displayName: 'Built-in Scheduler',
+                running: true,
+                healthy: true,
+                lastTickAt: '2026-12-04T11:59:00.000Z',
+              },
+            },
+          }),
+        )
+      : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route('**/scheduler/events', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({
+          contentType: 'text/event-stream',
+          body: ': no scheduler events in this navigation fixture\n\n',
+        })
+      : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.goto('/');
+  const rail = page.getByRole('navigation', { name: 'Primary navigation' });
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Mission Control' }),
+  ).toBeVisible();
+  await expect(rail).toBeVisible();
+  // Like the reply-composer profile, measure on a 4x slower CPU so work a
+  // mid-range machine would feel is not hidden by the runner's.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+
+  const route = [
+    { name: 'Automations', heading: 'Automations', path: '/automations' },
+    { name: 'Customize', heading: 'Customize', path: '/customize' },
+    { name: 'Settings', heading: 'Settings', path: '/settings' },
+    { name: 'Home', heading: 'Mission Control', path: '/' },
+  ];
+  const hops: NavigationHopObservation[] = [];
+  await profileJourney(
+    page,
+    testInfo,
+    'route-navigation',
+    {
+      passes: 2,
+      hopsPerPass: route.length,
+      backHops: 1,
+      sessions: 200,
+      cpuThrottle: 4,
+    },
+    async () => {
+      for (const pass of [1, 2]) {
+        for (const destination of route) {
+          const hop = await measureNavigationHop(
+            page,
+            { name: destination.name, pass, heading: destination.heading },
+            () =>
+              rail
+                .getByRole('button', { name: destination.name, exact: true })
+                .click(),
+          );
+          expect(new URL(page.url()).pathname).toBe(destination.path);
+          await expect(
+            page.getByRole('heading', {
+              level: 1,
+              name: destination.heading,
+            }),
+          ).toBeVisible();
+          hops.push(hop);
+        }
+      }
+      // Back from Home returns to Settings through history.
+      hops.push(
+        await measureNavigationHop(
+          page,
+          { name: 'Back to Settings', pass: 2, heading: 'Settings' },
+          // Browser Back has no in-page press; the probe's clock starts
+          // where the traversal is requested.
+          () =>
+            page.evaluate(() => {
+              window.__stationNavigationHop!.pressAt = performance.now();
+              history.back();
+            }),
+        ),
+      );
+      expect(new URL(page.url()).pathname).toBe('/settings');
+    },
+    undefined,
+    () => summarizeNavigationHops(hops),
+  );
+
+  // Filtering Settings: every key rebuilds the matching sections. Typing and
+  // clearing are separate interactions per key in Event Timing.
+  const filter = page.getByRole('searchbox', { name: 'Filter settings' });
+  await expect(filter).toBeVisible();
+  await profileJourney(
+    page,
+    testInfo,
+    'settings-search',
+    { typedChars: 5, clearedChars: 5, cpuThrottle: 4 },
+    async () => {
+      await filter.click();
+      await filter.pressSequentially('theme', { delay: 60 });
+      await expect(filter).toHaveValue('theme');
+      for (let index = 0; index < 5; index++)
+        await filter.press('Backspace', { delay: 60 });
+      await expect(filter).toHaveValue('');
+      await expect(
+        page.getByRole('heading', { level: 1, name: 'Settings' }),
+      ).toBeVisible();
+    },
+  );
+
+  // The command palette ranks commands, destinations and the 200 chats.
+  await profileJourney(
+    page,
+    testInfo,
+    'palette-typing',
+    { typedChars: 8, clearedChars: 8, sessions: 200, cpuThrottle: 4 },
+    async () => {
+      await page
+        .getByRole('banner')
+        .getByRole('button', { name: 'Search or run a command' })
+        .click();
+      const palette = page.getByRole('dialog', { name: 'Command palette' });
+      const input = palette.getByRole('combobox', {
+        name: 'Search commands, projects and chats',
+        exact: true,
+      });
+      await expect(input).toBeFocused();
+      await input.pressSequentially('settings', { delay: 60 });
+      await expect(input).toHaveValue('settings');
+      await expect(palette.getByRole('option').first()).toBeVisible();
+      for (let index = 0; index < 8; index++)
+        await input.press('Backspace', { delay: 60 });
+      await expect(input).toHaveValue('');
+      await input.press('Escape');
+      await expect(palette).toBeHidden();
+    },
+  );
+});
