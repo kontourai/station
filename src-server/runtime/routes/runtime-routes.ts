@@ -66,6 +66,14 @@ import {
   findCliBinaryAsync,
   resolveAugmentedPath,
 } from '../../providers/auth/cli-auth.js';
+import {
+  automationChatCallerStartsOutside,
+  automationChatHeldFromRequest,
+  automationChatHeldReadRefusal,
+  automationChatHeldStartRefusal,
+  automationChatHoldAppliesToRequest,
+  scheduleRunHeldFromRequest,
+} from '../../routes/automation-chat-held-refusal.js';
 import { createBrowserRoutes } from '../../routes/browser.js';
 import { createBrowserAgentRoutes } from '../../routes/browser-agent.js';
 import { createDeviceAgentRoutes } from '../../routes/device-agent.js';
@@ -346,6 +354,7 @@ import {
   currentRequestReadAuthority,
   runAsStationKnowledgeIndexer,
   runWithoutRequestReadAuthority,
+  runWithRequestHoldFilter,
   runWithRequestReadAuthority,
 } from '../request-read-authority-context.js';
 import { createProjectRoomAccess } from './project-room-access.js';
@@ -780,7 +789,6 @@ import { createNativeDeviceProofSelfReceiptRoutes } from '../../routes/system/na
 import { createSettingsRegistryRoutes } from '../../routes/system/settings-registry.js';
 import { createSystemRoutes } from '../../routes/system/system.js';
 import { resolveThisServerProvenance } from '../../routes/system/system-update-routes.js';
-import { WORKLOAD_BUDGET_SETTINGS_PREVIEW } from '../../routes/system/workload-routes.js';
 import { createTelemetryProducerRoutes } from '../../routes/telemetry-producers.js';
 import { createInboundWebhookRoutes } from '../../routes/webhooks/inbound-webhooks.js';
 import { createWebhookTurnStarter } from '../../routes/webhooks/webhook-turn-starter.js';
@@ -855,6 +863,7 @@ import {
   UnattendedGrantStore,
 } from '../../services/agents/unattended-grant-store.js';
 import { ApprovalRegistry } from '../../services/approvals/approval-registry.js';
+import { createAutomationChatHold } from '../../services/automation/automation-chat-hold.js';
 import {
   projectAutomationEpisode,
   readAutomationTaskProjection,
@@ -1630,6 +1639,13 @@ export interface ConfigureRuntimeRoutesContext {
    */
   taskFollowUps?: TaskFollowUpStoreHolder;
   /**
+   * #5869: filled with the hold read here, so the brief a dispatched
+   * Session receives withholds a held chat's last turn from it.
+   */
+  automationChatHoldForBrief?: {
+    current?: (targetSessionId: string, viewerSessionId: string) => boolean;
+  };
+  /**
    * #4771: the runtime's one worktree output settlement service, read per
    * request (the runtime composes it after routes are configured in some
    * boots). Absent or returning nothing: the routes answer unavailable.
@@ -2089,6 +2105,35 @@ export function configureRuntimeRoutes(
     | Pick<TaskFollowUpWake, 'placementRefusal'>
     | undefined;
   let pullRequestFeedback: ReturnType<typeof composePullRequestFeedbackRuntime>;
+  // #5869: one reader for every route that would copy a chat elsewhere or
+  // give it to another chat's Agent, and for the narrow read that keeps the
+  // chat's menus to what it allows. Composed first, so every route sees it.
+  const automationEventStore = context.orchestrationEventStore;
+  const automationChatHold = automationEventStore
+    ? createAutomationChatHold({
+        conversationForSession: (sessionId) =>
+          automationEventStore.conversationForSession(sessionId),
+        conversationSessions: (conversationId) =>
+          automationEventStore.conversationSessions(conversationId),
+        ruleStartFor: (sessionId) =>
+          automationEventStore.readAutomationRuleSessionStart(sessionId),
+        verifiedOwner: (sessionId) =>
+          automationEventStore.verifiedSessionOwner(sessionId),
+        // A chat begun before rule starts were recorded on the Session asks
+        // the rule's ledger, read per request: it is composed further down.
+        recordingSince: () =>
+          automationEventStore.automationRuleSessionStartsSince(),
+        readProjectTaskRoomExecutionBinding: (sessionId) =>
+          automationEventStore.readProjectTaskRoomExecutionBinding(sessionId),
+        startedByRule: (taskId, sessionId) =>
+          automationLedger.getExisting()?.intentForTask(taskId, sessionId) !==
+          undefined,
+        peerStationRequest: (request) =>
+          resolveInboundDeviceKindForRequest(request, (credential) =>
+            context.environmentSecurityService.identifyDevice(credential),
+          ) === 'delegation',
+      })
+    : undefined;
   // Shared by the operator grant routes, security posture, and diagnostics admission.
   const securityAuditLog = new SecurityAuditLog(
     context.configLoader.getProjectHomeDir(),
@@ -2826,7 +2871,18 @@ export function configureRuntimeRoutes(
     } catch {
       return runWithoutRequestReadAuthority(() => next());
     }
-    return runWithRequestReadAuthority(authority, () => next());
+    // #5869: the same request's hold check, for readers (the conversation
+    // knowledge adapter) that run without the request in hand.
+    const hold = automationChatHold;
+    return runWithRequestReadAuthority(authority, () =>
+      hold
+        ? runWithRequestHoldFilter(
+            (conversationId) =>
+              automationChatHeldFromRequest(hold, c.req.raw, conversationId),
+            () => next(),
+          )
+        : next(),
+    );
   };
   const bindConversationReadAuthority = async (
     c: Parameters<typeof resolveOrchestrationRequestPrincipal>[0],
@@ -3975,7 +4031,21 @@ export function configureRuntimeRoutes(
     workItemObserver,
     ...(context.taskFollowUps ? { followUps: context.taskFollowUps } : {}),
     logger: context.logger,
+    // #5869: a held chat's last turn is not in another Session's brief.
+    ...(automationChatHold
+      ? {
+          heldFrom: (target: string, viewer: string) =>
+            automationChatHold.heldFrom(target, { sessionId: viewer }),
+        }
+      : {}),
   });
+  // With no orchestration store there is no Session to hold, so the binding
+  // says so; left unbound, the brief would withhold every other Session.
+  if (context.automationChatHoldForBrief)
+    context.automationChatHoldForBrief.current = automationChatHold
+      ? (target, viewer) =>
+          automationChatHold.heldFrom(target, { sessionId: viewer })
+      : () => false;
   context.orchestrationService.bindMandatoryTaskContextVerifier(
     (sessionId, digest) =>
       taskBriefSource.assertMandatoryContextCurrent(sessionId, digest),
@@ -4055,9 +4125,13 @@ export function configureRuntimeRoutes(
       },
     }),
   );
+  const hostSettings =
+    !hostedTenantRegistry && !isHostedTenantExecutionRequired();
   context.app.route(
     '/api/feature-previews',
-    createFeaturePreviewRoutes(context.featurePreviews, context.logger),
+    createFeaturePreviewRoutes(context.featurePreviews, context.logger, {
+      hostSettings,
+    }),
   );
   // #2144 slice 5: the agent-facing settings deep-link registry. Its own
   // top-level prefix rather than a leaf under `/config`, so an enumeration
@@ -4228,32 +4302,19 @@ export function configureRuntimeRoutes(
       context.eventBus.emit(SERVER_EVENTS.SERVER_UPDATE_CHANGED, state),
     logger: context.logger,
   });
-  // Host workload budgets belong to the personal host's operator; a hosted
-  // tenant neither reads nor sets them. Bound here, at composition, so the
-  // preview is offered whether or not it is enabled.
-  const workloadOperator =
-    !hostedTenantRegistry && !isHostedTenantExecutionRequired()
-      ? {
-          settingsPreview: context.featurePreviews.bind({
-            id: 'workload-budget-settings',
-            label: WORKLOAD_BUDGET_SETTINGS_PREVIEW.label,
-            description: WORKLOAD_BUDGET_SETTINGS_PREVIEW.description,
-          }),
-        }
-      : undefined;
   context.app.route(
     '/api/system',
     createSystemRoutes(
       {
         ...createRuntimeSystemRouteDeps(context),
-        stationStorage: workloadOperator
+        stationStorage: hostSettings
           ? createStationStorageProbe(
               context.configLoader.getProjectHomeDir(),
               context.featurePreviews.stationFleet,
             )
           : undefined,
         workload: {
-          ...(workloadOperator ? { operator: workloadOperator } : {}),
+          hostSettings,
           resolveCallerSession: (request) =>
             resolveStationControlCallerForRequest(
               request,
@@ -6257,6 +6318,7 @@ export function configureRuntimeRoutes(
       readAuthorityForRequest: conversationReadAuthorityForRequest,
       isRequestPrincipalCurrent,
       projects: context.projectService,
+      ...(automationChatHold ? { automationChatHold } : {}),
     }),
   );
   const sessionInventoryAppRead = createSessionInventoryAppReadModule({
@@ -6860,6 +6922,7 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/tasks',
     createTaskRoutes(context.taskGraphService, {
+      automationChatHold,
       // #5064: reopening on the Project Overview is part of its preview.
       overviewPreview: projectOverviewPreview,
       // Read per request: pull request feedback is composed after these
@@ -9239,6 +9302,15 @@ export function configureRuntimeRoutes(
               sessionId,
               readAuthorityForExecution(userId),
             ),
+          ...(automationChatHold
+            ? {
+                heldFrom: (sessionId: string, coordinator: string) =>
+                  automationChatHold.heldFrom(sessionId, {
+                    sessionId: coordinator,
+                    conversationId: coordinator,
+                  }),
+              }
+            : {}),
           logger: context.logger,
         })
       : undefined;
@@ -9507,6 +9579,7 @@ export function configureRuntimeRoutes(
           checkpointRefStore,
           threadId,
         ),
+      automationChatHold,
       workspaceCollisionWarnings: async (threadId, authority) => {
         requireParallelWorktreePreview();
         const warnings =
@@ -9962,6 +10035,7 @@ export function configureRuntimeRoutes(
         resolvePrincipal: resolveOrchestrationRequestPrincipal,
         resolveAgentDispatchActor,
         hostedTenantRegistry,
+        ...(automationChatHold ? { automationChatHold } : {}),
         continueForegroundMessage: stationServerEntry((input) =>
           continueExecutionTargetMessage(
             {
@@ -9994,6 +10068,7 @@ export function configureRuntimeRoutes(
         resolvePrincipal: resolveOrchestrationRequestPrincipal,
         hostedTenantRegistry,
         workClaims,
+        ...(automationChatHold ? { automationChatHold } : {}),
       }),
     );
     context.app.route(
@@ -13746,6 +13821,7 @@ export function configureRuntimeRoutes(
             conversationId,
             conversationReadAuthorityForContext(c),
           ),
+        ...(automationChatHold ? { automationChatHold } : {}),
       },
     }),
   );
@@ -13766,6 +13842,7 @@ export function configureRuntimeRoutes(
     '/api/shares',
     createAnswerShareRoutes(answerShareService, {
       readAuthorityForRequest: conversationReadAuthorityForRequest,
+      automationChatHold,
     }),
   );
   const reviewWorkspaceDirectory = join(
@@ -14091,6 +14168,15 @@ export function configureRuntimeRoutes(
     '/api/projects/:slug/reviews',
     createReviewEvidenceRoutes(reviewEvidence, {
       readAccess: reviewReadAccess,
+      // #5869: a review starts reviewer Sessions whose receipts any Project
+      // reader lists, so a held automation chat's Agent requests none.
+      heldCallerStartsOutside: (c) =>
+        automationChatCallerStartsOutside(
+          automationChatHold,
+          c.req.raw,
+          undefined,
+        ),
+      heldStartRefusal: automationChatHeldStartRefusal,
       taskContext: async (c, request) => {
         if (isHostedTenantExecutionRequired()) return undefined;
         const authority = stationControlRequestAuthority(c.req.raw);
@@ -15592,6 +15678,10 @@ export function configureRuntimeRoutes(
       readAuthorityForRequest: conversationReadAuthorityForRequest,
       eventOwnerForRequest: agentOwnerIdForRequest,
       readableEventOwnerIds: readableMonitoringOwnerIds,
+      heldFromRequest: (request, sessionId) =>
+        automationChatHeldFromRequest(automationChatHold, request, sessionId),
+      holdAppliesToRequest: (request) =>
+        automationChatHoldAppliesToRequest(automationChatHold, request),
       canReadMonitoringEvent: (event, authority) => {
         const sessionId = monitoringSessionIdentity(event);
         return sessionId
@@ -15770,6 +15860,7 @@ export function configureRuntimeRoutes(
       sideChatsPreview,
       isRequestPrincipalCurrent,
       peerChatPreview,
+      automationChatHold,
     ),
   );
   // The bytes behind a transcript's attachment chips. Separate from
@@ -16075,6 +16166,7 @@ export function configureRuntimeRoutes(
       sessionConversationReader: context.orchestrationService,
       authorityFor: conversationReadAuthorityForRequest,
       scope: stationControlDispatchScope,
+      ...(automationChatHold ? { automationChatHold } : {}),
       logger: context.logger,
     }),
   );
@@ -16088,6 +16180,7 @@ export function configureRuntimeRoutes(
         .find((device) => device.id === deviceId)?.kind,
     authorityFor: conversationReadAuthorityForRequest,
     scope: stationControlDispatchScope,
+    ...(automationChatHold ? { automationChatHold } : {}),
     logger: context.logger,
   });
   context.app.route(
@@ -16556,6 +16649,21 @@ export function configureRuntimeRoutes(
       mayReadAutomationJob: agentSchedule.mayReadAutomationJob,
       mayReadAutomationRun: agentSchedule.mayReadAutomationRun,
       jobOwner: agentSchedule.jobOwner,
+      // #5869: a held automation chat's Agent schedules no work outside it.
+      heldCallerStartsOutside: (c, target) =>
+        automationChatCallerStartsOutside(
+          automationChatHold,
+          c.req.raw,
+          target,
+        ),
+      heldStartRefusal: automationChatHeldStartRefusal,
+      heldConversationFromRequest: (c, conversationId) =>
+        automationChatHeldFromRequest(
+          automationChatHold,
+          c.req.raw,
+          conversationId,
+        ),
+      heldReadRefusal: automationChatHeldReadRefusal,
       ...(scheduledConversationRuns
         ? { admitAutomationTarget: agentSchedule.admitAutomationTarget }
         : {}),
@@ -16614,6 +16722,8 @@ export function configureRuntimeRoutes(
       {
         listDeliveries: (limit) => automationLedger.get().listDeliveries(limit),
         listPolls: () => automationLedger.get().listPolls(),
+        resetStoppedPollStream: (stream) =>
+          automationLedger.get().resetStoppedCreatedPoll(stream),
         preview: automationPreview,
         readAuthorityForRequest,
         ...(isHostedTenantExecutionRequired()
@@ -16690,7 +16800,13 @@ export function configureRuntimeRoutes(
       conversationReadAuthorityForRequest,
       async (c) => {
         const jobs = await schedulerService.listJobs();
-        return agentSchedule.scheduleRunReadFilter(c, jobs);
+        const mayRead = agentSchedule.scheduleRunReadFilter(c, jobs);
+        // #5869: a run that landed in a held automation chat is not given to
+        // another chat's Agent: absent from the list, its read and its
+        // output. A read that throws counts as held.
+        return (run) =>
+          mayRead(run) &&
+          !scheduleRunHeldFromRequest(automationChatHold, c.req.raw, run, jobs);
       },
     ),
   );

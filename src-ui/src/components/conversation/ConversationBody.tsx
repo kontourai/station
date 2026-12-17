@@ -62,6 +62,7 @@ import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStat
 import type { useChatInput } from '../../hooks/useChatInput';
 import { useFeatureSettings } from '../../hooks/useFeatureSettings';
 import { useFollowUpAttachmentsSupport } from '../../hooks/useFollowUpAttachmentsSupport';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { useOverflows } from '../../hooks/useOverflows';
 import { useShareReceiver } from '../../hooks/useShareReceiver';
 import { useSTT } from '../../hooks/useSTT';
@@ -970,7 +971,10 @@ function LiveConversationBody({
   }, [chatInput.textareaRef]);
   const streamCatchingUp = useStreamCatchingUp(apiBase);
   const chatWorkspace = useChatWorkspacePreview().enabled;
+  const isMobile = useIsMobile();
   // Live chat status shares the composer rail; replay keeps its recorded rows.
+  // On phones, Stop lives in the compact composer bar (when empty) or its
+  // whisper strip (when typing) so the status row stays slim.
   const {
     pill: statusPill,
     statusInPill,
@@ -985,7 +989,7 @@ function LiveConversationBody({
     streamStatus,
     turnLive: isTurnStreamLive(activeSession),
     enabled: !activeSession.replay,
-    stopControl: turnInFlight && (
+    stopControl: !isMobile && turnInFlight && (
       <ConversationStopControl
         onCancel={chatInput.handleCancel}
         stopPending={!!activeSession.stopPending}

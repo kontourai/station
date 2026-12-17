@@ -9,6 +9,7 @@ import {
   memo,
   type ReactNode,
   useCallback,
+  useContext,
   useRef,
   useState,
 } from 'react';
@@ -28,6 +29,7 @@ import type { OverflowMenuHandle } from '../ActionOverflowMenu';
 import { Button } from '../Button';
 import { useDockDeliveryPort } from '../chat-dock/useDockDeliveryPort';
 import {
+  AutomationChatHeldContext,
   supportsHostAnswerActions,
   useOptionalConversationConnection,
 } from '../conversation/ConversationConnectionContext';
@@ -87,6 +89,7 @@ import { useSessionRewindAction } from './SessionRewind';
 import { TaskProposalDetails } from './TaskProposalDetails';
 import type { ToolApprovalOutcome } from './ToolCallDisplay';
 import { TranscriptMarker, transcriptMarkerLabel } from './TranscriptMarker';
+import type { WithheldTurnActions } from './TurnActionsMenu';
 import './chat.css';
 import '../control-surfaces.css';
 import { StatusChip } from '../StatusChip';
@@ -323,6 +326,8 @@ function MessageBubbleComponent({
   const isMobile = useIsMobile();
   const connection = useOptionalConversationConnection();
   const hostAnswerActions = supportsHostAnswerActions(connection);
+  const automationChatHeld = useContext(AutomationChatHeldContext);
+  const canExportContent = hostAnswerActions && !automationChatHeld;
   const textContent = typeof msg.content === 'string' ? msg.content : '';
   // The user's own message until the agent has it (`messageDeliveryState`).
   // Hoisted above the early returns below: hooks run unconditionally.
@@ -722,7 +727,7 @@ function MessageBubbleComponent({
   // carry no surrogate action. On desktop it is a row of the bubble's ⋯ menu,
   // like an answer's "Add to Task"; the phone sheet lists it itself.
   const userTaskTarget =
-    hostAnswerActions &&
+    canExportContent &&
     !replaying &&
     msg.role === 'user' &&
     msg.sourceEventId &&
@@ -747,6 +752,22 @@ function MessageBubbleComponent({
     msg.role === 'user' && resendSource && onResendFromMessage && !discardUnsent
       ? () => onResendFromMessage({ ...resendSource, mode: 'edit' })
       : undefined;
+  const userWithheld: WithheldTurnActions | undefined =
+    automationChatHeld && msg.role === 'user'
+      ? {
+          reason: automationChatHeld,
+          addToTask: Boolean(
+            hostAnswerActions &&
+              !replaying &&
+              msg.sourceEventId &&
+              msg.sessionId &&
+              msg.turnId &&
+              !(isMobile && !chatWorkspace),
+          ),
+          editAndResend: Boolean(textContent && resendSource && !discardUnsent),
+          fork: Boolean(textContent && userForkSource),
+        }
+      : undefined;
   const textMenuActions = Boolean(
     textContent &&
       ((userForkSource && onForkFromTurn) ||
@@ -756,7 +777,12 @@ function MessageBubbleComponent({
   );
   const userMessageMenu =
     msg.role === 'user' &&
-    (textMenuActions || menuTaskTarget || rewindToHere) ? (
+    (textMenuActions ||
+      menuTaskTarget ||
+      rewindToHere ||
+      userWithheld?.addToTask ||
+      userWithheld?.editAndResend ||
+      userWithheld?.fork) ? (
       <LazyBoundary
         load={loadUserMessageActionsMenu}
         componentProps={{
@@ -771,6 +797,7 @@ function MessageBubbleComponent({
           onRewindToHere: rewindToHere,
           taskTarget: menuTaskTarget,
           handleRef: userMenuHandle,
+          ...(userWithheld ? { withheld: userWithheld } : {}),
           // The phone already opens a sheet for the row: its actions are
           // listed there, not behind a second ⋯ inside it.
           inline: isMobile && !chatWorkspace,
@@ -959,28 +986,40 @@ function MessageBubbleComponent({
   // The answer's per-turn rows: the desktop footer's ⋯ menu, or on a phone
   // rows of the answer sheet itself, below its summary (#4404 A40).
   const showSignatureActions = chatWorkspace && showReplySignature;
+  const turnWithheld: WithheldTurnActions | undefined =
+    automationChatHeld && isAssistant
+      ? {
+          reason: automationChatHeld,
+          addToTask: Boolean(answerReady),
+          regenerate: Boolean(!rowIsLiveTurn && resendSource),
+          fork: Boolean((!isMobile || showSignatureActions) && turnForkSource),
+        }
+      : undefined;
   const turnActions = (
     <>
       {(answerReady ||
         (!chatWorkspace &&
           ((turnForkSource && onForkFromTurn) || regenerate)) ||
+        turnWithheld?.regenerate ||
+        turnWithheld?.fork ||
         showSignatureActions ||
         msg.provenance !== undefined ||
         reasoningContent !== undefined) && (
         <LazyBoundary
           load={loadTurnActionsMenu}
           componentProps={{
-            taskTarget: answerReady
-              ? {
-                  sessionId: answerSessionId,
-                  followUpMessageId: activeSession.followUpEnabled
-                    ? msg.id
-                    : undefined,
-                  turnId: answerTurnId,
-                  excerpt: textContent,
-                  projectId: activeSession.projectSlug,
-                }
-              : undefined,
+            taskTarget:
+              canExportContent && answerReady
+                ? {
+                    sessionId: answerSessionId,
+                    followUpMessageId: activeSession.followUpEnabled
+                      ? msg.id
+                      : undefined,
+                    turnId: answerTurnId,
+                    excerpt: textContent,
+                    projectId: activeSession.projectSlug,
+                  }
+                : undefined,
             forkSource:
               !isMobile || showSignatureActions ? turnForkSource : undefined,
             onForkFromTurn:
@@ -992,6 +1031,7 @@ function MessageBubbleComponent({
                 : undefined,
             onRegenerate: regenerate,
             customizeSignature: showSignatureActions,
+            ...(turnWithheld ? { withheld: turnWithheld } : {}),
             provenance:
               showSignatureActions || msg.provenance !== undefined
                 ? {
@@ -1005,7 +1045,7 @@ function MessageBubbleComponent({
                     },
                     accountableHuman,
                     shareContent:
-                      hostAnswerActions && msg.provenance !== undefined ? (
+                      canExportContent && msg.provenance !== undefined ? (
                         <LazyBoundary
                           load={loadShareAnswerButton}
                           componentProps={{ provenance: msg.provenance }}
@@ -1480,7 +1520,7 @@ function MessageBubbleComponent({
           {taskProposal &&
             msg.turnId &&
             answerSessionId &&
-            (hostAnswerActions ? (
+            (canExportContent ? (
               <LazyBoundary
                 load={loadTaskProposalCard}
                 shareAcrossMounts
@@ -1509,7 +1549,10 @@ function MessageBubbleComponent({
                 </span>
                 <TaskProposalDetails proposal={taskProposal} />
                 <p className="task-proposal__note">
-                  {connection?.record || !connection?.station?.stationName ? (
+                  {automationChatHeld ? (
+                    automationChatHeld
+                  ) : connection?.record ||
+                    !connection?.station?.stationName ? (
                     'Open the original chat to create this Task.'
                   ) : (
                     <>

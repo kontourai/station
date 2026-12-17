@@ -1,0 +1,7 @@
+{
+  "revision": "6adf891c6501765f70426703c0911c60a3e0725f",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Reviewed stream-reset against packages/cli/src/commands/surfaces.ts and help.ts: arguments, preview and refusal of a stream that has not stopped.","inputs":["docs/reference/cli.md"]}
+  ]
+}

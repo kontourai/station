@@ -2668,7 +2668,7 @@ export const answerSharesMinted = meter.createCounter(
   'station.answer_share.minted',
   {
     description:
-      'Answer-share mint attempts by outcome (minted / answer_not_found)',
+      'Answer-share mint attempts by outcome (minted / answer_not_found / not_admitted)',
   },
 );
 

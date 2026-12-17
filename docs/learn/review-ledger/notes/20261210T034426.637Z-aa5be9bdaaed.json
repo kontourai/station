@@ -1,0 +1,7 @@
+{
+  "revision": "4cdb03360c543c7a229b8e0fb14fea6552e01557",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Checked after tests were added for recorded 403 and 429 answers and for the reset never replaying an item opened before it.","inputs":["src-server/services/automation/__tests__/github-poll.test.ts"]}
+  ]
+}

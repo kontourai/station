@@ -6015,6 +6015,17 @@ options)` from `@kontourai/station-sdk/client` reads the overlapping paths and
 other Session IDs visible to the current request. Both reads require the
 same preview.
 
+`readSessionAutomationHold(apiBase, threadId, request)` from
+`@kontourai/station-sdk/client` reads `{ held }` for a Session the caller can
+read: whether the chat is held because an automation rule started it or a
+held chat's Agent delegated to it. Ask for any Session, since a continuation
+or a delegate has an ordinary id. A held chat cannot be forked, opened as a
+side chat, resent from an edit, turned into a new chat or Task, added to
+another Task, or shared; show those actions disabled with
+`AUTOMATION_CHAT_HELD_REASON` from `@kontourai/station-contracts/automation`.
+A host from before this read answers 404, which the client returns as not
+held.
+
 ## Feedback analysis
 
 Use `useFeedbackRatingsQuery`, `useFeedbackGuidelinesQuery`, and
@@ -6168,6 +6179,12 @@ refusal carries structured facts beside its sentence (a taken project name's
 storing; `code` is the envelope's machine code. `updateFeaturePreview` (and
 `useUpdateFeaturePreviewMutation`) rejects with a `StationHttpError`, so a
 preview refused before it stored anything carries `persisted: false`.
+
+`fetchFeaturePreviews` and `useFeaturePreviewsQuery` retain enabled entries
+marked `graduated: true` so existing feature consumers keep working after a
+host upgrade. Omit those entries from editable lists and counts. The server
+refuses updates to them. The SDK still filters legacy `transitional: true`
+entries.
 
 The integration, review and workspace pane host-action catalog/preparation
 fetchers (built on `readEnvelopeOrThrow`), plus the scheduler, skills, knowledge,
@@ -8307,8 +8324,11 @@ mutation hook and refreshes the Automation lists and Task reads), `listAutomatio
 `disableAutomationSource`, `deleteAutomationSource`, `listAutomationRules`,
 `createAutomationRule`, `updateAutomationRule(apiBase, id, { ...rule,
 expectedFingerprint })`, `enableAutomationRule(apiBase, id,
-expectedFingerprint)`, `disableAutomationRule` and `deleteAutomationRule`.
-Each accepts `ClientRequestOptions`. A rule's `action.projectId` and a grant's
+expectedFingerprint)`, `disableAutomationRule`, `deleteAutomationRule` and
+`resetAutomationPollStream(apiBase, { sourceId, stream })` (#5869: starts a
+stopped `issue` or `pull_request` stream again from now;
+`useResetAutomationPollStream()` is its mutation hook and refreshes the
+Automation lists). Each accepts `ClientRequestOptions`. A rule's `action.projectId` and a grant's
 `projectId` may be a Project's id or slug; the returned rule carries the id.
 
 `listAutomationDeliveries` returns `AutomationDeliveryPage` with `deliveries`

@@ -109,6 +109,10 @@ import {
 } from '../learning-review-runtime.js';
 import { createCanonicalTaskSourceReader } from '../task-source-read-authority.js';
 import {
+  type AutomationChatHoldForBrief,
+  briefWithholds,
+} from './automation-chat-hold-for-brief.js';
+import {
   createNativeDeviceProofRuntime,
   type NativeApplicationConnectorConfiguration,
   type NativeDeviceProofRuntime,
@@ -1412,6 +1416,13 @@ export class StationRuntime {
   private readonly workItemObserver: WorkItemObserver =
     new GitHubWorkItemObserver();
   /** #4508: Task follow-ups; the scheduler's poller writes, briefs read. */
+  /**
+   * #5869: whether a Session is a held automation chat kept from another
+   * Session's Agent. The routes compose the hold after the dispatcher, so
+   * they fill this in; until then every other Session's last turn is
+   * withheld from a dispatch brief (`briefWithholds`).
+   */
+  private readonly automationChatHoldForBrief: AutomationChatHoldForBrief = {};
   private readonly taskFollowUps = new TaskFollowUpStoreHolder(() =>
     taskFollowUpStorePath(this.configLoader.getProjectHomeDir()),
   );
@@ -5571,6 +5582,12 @@ export class StationRuntime {
                   workItemObserver: this.workItemObserver,
                   followUps: this.taskFollowUps,
                   logger: this.logger,
+                  heldFrom: (target, viewer) =>
+                    briefWithholds(
+                      this.automationChatHoldForBrief,
+                      target,
+                      viewer,
+                    ),
                 }),
                 // #4005: an engine-started Task Session runs as the Task's
                 // Agent, resolved through the foreground `/chat` resolver so
@@ -6302,6 +6319,7 @@ export class StationRuntime {
       taskDispatcher: this.taskDispatcher,
       workItemObserver: this.workItemObserver,
       taskFollowUps: this.taskFollowUps,
+      automationChatHoldForBrief: this.automationChatHoldForBrief,
       worktreeOutputSettlements: () => this.worktreeOutputSettlements,
       worktreeProvisioning: this.worktreeProvisioning,
       ptyAdapter: this.ptyAdapter,

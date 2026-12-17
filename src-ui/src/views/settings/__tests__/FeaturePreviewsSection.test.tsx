@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
       label: string;
       description: string;
       enabled: boolean;
+      graduated?: boolean;
     }>,
     refetch: vi.fn(),
   },
@@ -94,6 +95,22 @@ describe('FeaturePreviewsSection', () => {
     ).toBeTruthy();
     const retry = screen.getByRole('button', { name: 'Retry' });
     expect(retry.classList.contains('button--ghost')).toBe(true);
+  });
+
+  test('a catalog containing only graduated capabilities offers no switches', () => {
+    state.query.error = null;
+    state.query.data = [
+      {
+        id: 'workload-budget-settings',
+        label: 'Workload budget settings',
+        description: 'Now in Host options.',
+        enabled: true,
+        graduated: true,
+      },
+    ];
+    render(<FeaturePreviewsSection />);
+    expect(screen.getByText('No previews are currently offered')).toBeTruthy();
+    expect(screen.queryByRole('switch')).toBeNull();
   });
 
   test('renders a server-backed toggle for a runtime-offered preview, inside the settings section shell', () => {

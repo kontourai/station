@@ -1443,7 +1443,16 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    then Reset agent context… last, in the error tone). Open terminal is offered on a
    desktop region host only, and is disabled with its reason as visible row text when
    the chat has no working directory or the dock is bound to another Project (the
-   Terminal pane binds to the dock's Project). Panel toggles (Changed files, Task
+   Terminal pane binds to the dock's Project). In a Project chat, the header also
+   offers a direct **Open in Coding** button (and keeps **Open in Coding** / desktop
+   **Open terminal** in the chat actions menu) so moving to Coding or Terminal stays
+   one tap away without crowding the composer's `+` menu. On phones (`data-phone-compact`),
+   the single-row composer bar folds **Attach files**, **Saved drafts**, **Clear message**,
+   **Reference chat…**, and **Ask about a screen…** into the leading `+` sheet, removing
+   the separate mobile `⋯` draft button. The sheet keeps **Delegate…**, the command
+   launcher, **Continue with…** and **Reset agent context…**, which have no other phone
+   entry point (`/` opens the slash menu, not the launcher). It leaves out **Open in
+   Coding**, which the chat header offers. Panel toggles (Changed files, Task
    context) are not composer actions: they are rows of the dock header's More menu
    and of the phone's Actions sheet.
    With both `side-chats` and `chat-workspace` enabled, the shared chat header
@@ -1479,14 +1488,17 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    holds"). On a phone the meta row scrolls sideways and hides while typing on a
    short screen, so the dock's Actions sheet (⋯) repeats the meter as a
    Usage row naming the share used. It opens the chat’s Usage tab.
-   With the `autopilot-mode` Feature Preview on, the meta row also carries the
-   **Autopilot** chip (`AutopilotPostureControl`), not a strip above the input
-   (2026-12-08). It reads "Autopilot" when off and "Autopilot · 1h left" in the
-   caution ink when on, and its menu (a popover on desktop, a bottom sheet on a
-   phone) arms the chat tree for a chosen duration or stops it, stating the scope
-   and end time. Opening it never arms anything; it hides when managed policy
-   blocks arming and no grant is active. The reply controls wrap when space is tight
-   so each button stays reachable.
+   With the `autopilot-mode` Feature Preview on, desktop composes the
+   **Autopilot** chip (`AutopilotPostureControl`) in the meta row rather than a
+   strip above the input (2026-12-08). It reads "Autopilot" when off and
+   "Autopilot · 1h left" in the caution ink when on, and its menu (a popover on
+   desktop, a bottom sheet on a phone) arms the chat tree for a chosen duration
+   or stops it, stating the scope and end time. Opening it never arms anything;
+   it hides when managed policy blocks arming and no grant is active. On phones,
+   Autopilot lives inside **Run settings** so it does not force the composer bar
+   to wrap onto a second row; when an active grant is running, an amber dot on
+   the compact Agent trigger and a quiet whisper status line (`Autopilot · <time>`)
+   above the bar keep it visible.
 
 ### 3.1 Provider and model picker
 
@@ -1646,13 +1658,17 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
 
 ### Turn activity and follow-up delivery
 
-During a running turn, the Send mode segment sits before Send with an 18 px
-crossing-arrows icon. When steering is available, tapping it switches between
-**Queue** and **Steer** in one step. When steering is unavailable (or the draft
-holds attachments on a host that queues files), the segment opens the reason
-and leaves Queue selected. In the compact composer the split button color
-reflects the current mode. Stop remains with the turn status when that
-status is visible.
+During a running turn on desktop, the Send mode segment sits flush before Send
+with an 18 px crossing-arrows icon and zero inner border radius so the pair reads
+as one split control; while the draft is empty both halves share the same muted
+tinted surface and flip to solid fill together once the draft is ready. When
+steering is available, tapping it switches between **Queue** and **Steer** in one
+step. When steering is unavailable (or the draft holds attachments on a host that
+queues files), the segment opens the reason and leaves Queue selected. On phones,
+an empty draft during a running turn keeps Stop at the trailing edge of the
+single-row bar with no empty split button; once the person types, Send takes the
+trailing slot while Stop and an explicit labelled **Queue** / **Steer** toggle
+move into the slim whisper status row above the bar.
 
 Queue is the initial default. Signed-in users can save Queue or Steer under
 **Settings → Your account preferences → Default send mode**. Toggling the mode

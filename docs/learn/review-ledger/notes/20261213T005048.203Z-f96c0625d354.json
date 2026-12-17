@@ -1,0 +1,27 @@
+{
+  "revision": "1ab613fbbbd3ce54cffff12fa6b60998997099c2",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only import order and formatting changed since the last review of this source.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Only import order and formatting changed since the last review of this source.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Only import order and formatting changed since the last review of this source.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Only import order and formatting changed since the last review of this source.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Only import order and formatting changed since the last review of this source.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Only import order and formatting changed since the last review of this source.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Only import order and formatting changed since the last review of this source.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Only import order and formatting changed since the last review of this source.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only import order and formatting changed since the last review of this source.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Only import order and formatting changed since the last review of this source.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Only import order and formatting changed since the last review of this source.","inputs":["src-server/services/orchestration/event-store.ts"]}
+  ]
+}

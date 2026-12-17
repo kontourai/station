@@ -55,6 +55,7 @@ import {
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import {
   supportsHostAnswerActions,
+  useAutomationChatHeld,
   useOptionalConversationConnection,
 } from '../conversation/ConversationConnectionContext';
 import { WorkOutletContext } from '../conversation/SessionReaderBinding';
@@ -2940,6 +2941,9 @@ function ChatMessageListComponent({
     ],
   );
 
+  // #5869: a held chat has no resend handler, yet its menus list Regenerate
+  // and Edit and resend disabled with the reason, so the source is still read.
+  const automationChatHeld = useAutomationChatHeld();
   const renderDefaultMessage = (
     msg: ChatMessage,
     idx: number,
@@ -3052,7 +3056,7 @@ function ChatMessageListComponent({
             activeSession.id
           }
           firstRow={firstAssistantRows.has(row.index)}
-          canResend={Boolean(onResendFromMessage)}
+          canResend={Boolean(onResendFromMessage) || automationChatHeld}
         >
           {(actions) => renderMessage(row.message, row.index, actions)}
         </TranscriptRowContent>

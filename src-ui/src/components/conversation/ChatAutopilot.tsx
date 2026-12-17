@@ -4,13 +4,17 @@ import {
 } from '@kontourai/station-contracts/autopilot';
 import { authenticatedFetch } from '@kontourai/station-sdk/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import {
   type GrantAuthority,
   grantEndpoint,
   readGrantPayload,
 } from '../../hooks/useGrantAuthority';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import {
+  ComposerAutopilotStatus,
+  ComposerChoiceSummary,
+} from '../ComposerChoiceSummary';
 import { ArrowDownGlyph } from '../icons/Glyph';
 import {
   ResponsiveDialogHeader,
@@ -46,6 +50,10 @@ export default function ChatAutopilot({
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const client = useQueryClient();
+  const choiceSummaryId = useId();
+  const publishChoiceSummary = useContext(ComposerChoiceSummary);
+  const publishAutopilotStatus = useContext(ComposerAutopilotStatus);
+  const inRunPanel = Boolean(publishChoiceSummary);
 
   const postureKey = [
     'autopilot-posture',
@@ -109,17 +117,51 @@ export default function ChatAutopilot({
     },
   });
 
-  if (query.isError || !query.data) return null;
-  const posture = query.data.data;
-  if (!posture.active && query.data.managedBlocked) return null;
+  const posture = query.data?.data;
+  const visible = Boolean(
+    !query.isError &&
+      posture &&
+      (posture.active || !query.data?.managedBlocked),
+  );
+  const remaining =
+    visible && posture?.active
+      ? formatRemaining(posture.expiresAt, Date.now())
+      : undefined;
+
+  useEffect(() => {
+    publishAutopilotStatus?.(
+      visible && posture?.active
+        ? { active: true, remaining }
+        : { active: false },
+    );
+    return () => publishAutopilotStatus?.(null);
+  }, [publishAutopilotStatus, visible, posture?.active, remaining]);
+
+  useEffect(() => {
+    if (!publishChoiceSummary) return;
+    publishChoiceSummary(
+      choiceSummaryId,
+      visible && posture?.active
+        ? `Autopilot: ${remaining ?? 'on'}`
+        : undefined,
+      undefined,
+      Boolean(visible && posture?.active),
+    );
+    return () => publishChoiceSummary(choiceSummaryId, undefined);
+  }, [
+    publishChoiceSummary,
+    choiceSummaryId,
+    visible,
+    posture?.active,
+    remaining,
+  ]);
+
+  if (!visible || !posture) return null;
 
   const close = () => {
     setOpen(false);
     toggle.reset();
   };
-  const remaining = posture.active
-    ? formatRemaining(posture.expiresAt, Date.now())
-    : undefined;
   const scopeLabel = posture.active
     ? posture.scope.kind === 'user'
       ? 'All chats'
@@ -131,7 +173,7 @@ export default function ChatAutopilot({
       <button
         ref={trigger}
         type="button"
-        className="choice-trigger autopilot-chip"
+        className={`choice-trigger autopilot-chip${inRunPanel ? ' autopilot-chip--panel' : ''}`}
         data-active={posture.active || undefined}
         aria-haspopup="dialog"
         aria-expanded={open}
