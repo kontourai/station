@@ -45,7 +45,7 @@
     "zod": "^4.6.6",
     "commander": "^15.1.0",
     "esbuild": "^0.28.2",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript-api": "npm:typescript@5.9.3"
   },
   "dependencies": {
