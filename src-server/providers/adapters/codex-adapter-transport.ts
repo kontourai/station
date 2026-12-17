@@ -891,11 +891,18 @@ export class CodexAdapterTransport {
   /**
    * Every `request.opened` gets a matching `request.resolved` even when the
    * session ends mid-approval (mirrors claude-adapter/acp-adapter,
-   * archive#164/#148). Runs at the deliberate stop and, #776, at all three
-   * unexpected-teardown doors (process exit, process error, stdin error):
-   * the app-server's stdio is gone, so no answer can ever be delivered and a
+   * archive#164/#148). Runs at the deliberate stop, and at the three
+   * unexpected-teardown doors (process exit, process error, stdin error)
+   * through {@link settlePendingApprovalsAtTeardown} (#776): the
+   * app-server's stdio is gone, so no answer can ever be delivered and a
    * still-open approval would otherwise stay pending forever. Station made
-   * no decision, so the status is `cancelled` with no acknowledgement.
+   * no decision here, so the status is `cancelled` with no acknowledgement.
+   *
+   * A door does NOT run this while an approval-settling `turn/interrupt` is
+   * in flight (or once an earlier door deferred to one): that interrupt's
+   * #2316 cancel reply resolves the approvals instead, as `cancelled` with
+   * `acknowledgement: 'engine'`, followed by an immediate `unacknowledged`
+   * delivery (#2880).
    */
   private settlePendingApprovals(
     record: CodexSessionRecord,
