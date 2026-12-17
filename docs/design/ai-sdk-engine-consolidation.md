@@ -1,7 +1,8 @@
 # Design: Consolidate Station's engine on the AI SDK
 
-> **Status: proposal, needs a decision.** Tracking issue: #6634. Nothing
-> here has shipped. The [configuration reference](../reference/config.md)
+> **Status: direction accepted 2026-12-17 (option D, AI SDK only);
+> implementation not started.** Tracking issue: #6634. Nothing here has
+> shipped. The [configuration reference](../reference/config.md)
 > still owns the `runtime` setting (`"voltagent"` default, or `"strands"`).
 > The [runtime types](../../src-server/runtime/types.ts) and the
 > [framework adapters](../../src-server/runtime/frameworks/) own current
@@ -16,7 +17,7 @@
 
 Station's engine runs on one of two agent frameworks, VoltAgent (the default)
 or Strands, and both sit on top of AI SDK model providers. This record
-proposes that Station:
+proposes, and on 2026-12-17 the maintainer accepted, that Station:
 
 1. Own the HTTP application and the storage interface that VoltAgent provides
    today. This is worthwhile whatever engine Station keeps.
@@ -400,6 +401,19 @@ follows slice 1 and is not a reason for the move on its own.
 - Do any external clients or plugins call VoltAgent's route groups beyond
   the plugin SDK and `POST /agents/:slug/chat`? Slice 1's route-hit logging
   answers this.
+- How do the plugin SDK's `/agents/:id/text` and `/agents/:id/stream`, and
+  `POST /agents/:slug/chat`, survive slice 1? *Recommended, not yet
+  confirmed:* keep them as Station-owned compatibility routes with the same
+  request and response shapes, so installed plugins keep working; release an
+  SDK that calls Station's canonical routes; and document a removal version
+  for the old paths.
+- Does the AI SDK engine need a Conduit host adapter? *Recommended, not yet
+  confirmed:* yes, a Station-owned in-process host built with Conduit's
+  `createInProcessHostAdapter` (for example `id: 'station-ai-sdk'`). Station
+  owns that loop, so no framework projection sits underneath, and
+  `@kontourai/conduit` 0.8.0 ships factories only for Strands and VoltAgent
+  among in-process frameworks. Propose an upstream AI SDK factory only if
+  another consumer needs one.
 - Should the seam's stream events follow the AI SDK UI message stream
   protocol on the wire, while staying a Station-owned type inside the runtime?
 - Should the AI SDK engine adopt `ToolLoopAgent`, or call `streamText`
