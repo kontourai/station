@@ -1,0 +1,151 @@
+{
+  "revision": "ed3922bb313bf1723c3d8818541f52068e6fe024",
+
+  "notes": [
+    {"path":"docs/user/appearance.md","note":"Exercised the mounted picker at phone and desktop widths across all six color families in light and dark modes. Traced protected Keep, Plain, uploads, editor disclosures and the saved library. Verified the new home default and an existing choice across store restarts.","inputs":["docs/user/appearance.md","packages/contracts/src/custom-appearance-parse.ts","src-server/routes/me/__tests__/custom-appearance.routes.test.ts","src-server/routes/me/custom-appearance.ts","src-ui/src/__tests__/appearance-studio.browser.test.ts","src-ui/src/__tests__/custom-appearance.browser.test.ts","src-ui/src/components/StationLandscape.css","src-ui/src/components/StationLandscape.tsx","src-ui/src/components/WorkspaceLandscape.tsx","src-ui/src/pages/AppearancePage.tsx","src-ui/src/pages/AppearanceStudio.tsx","src-ui/src/pages/CustomAppearanceSection.tsx","src-ui/src/pages/__tests__/CustomAppearanceSection.test.tsx","src-ui/src/components/StationScenes.tsx","src-ui/src/lib/appearance-scenes.ts","src-server/domain/workspace-background.ts","src-server/services/identity/custom-appearance.ts","src-ui/src/pages/AppearanceStudio.css","src-ui/src/components/chat/AppearanceProposalCard.tsx","src-server/tools/station-control-appearance-tools.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the Appearance studio switch with the live route, store and controls. Default backgrounds and personal uploads are independent of the optional library and advanced style controls.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Followed the protected visual sheet and the scene selection from Appearance through the personal document and lazy workspace layer. Confirmed approvals still suspend visuals and the library keeps a separate revision.","inputs":["docs/architecture/modules/workspace-surfaces.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked mode, theme, flavor, accent and device controls against the reordered page. Backgrounds use the signed-in personal document on this Station. No device or account preference keys changed.","inputs":["docs/design/settings-architecture.md","src-ui/src/pages/AppearancePage.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the shared sky, themed foregrounds, welcome illustration and the protected workspace visual sheet. The browser rendered each of the six color families at both widths and in both modes.","inputs":["docs/guides/theming.md"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed bounded personal PUT, visual parsing, revision conflicts and the disabled preview checks in the write lock. Documented scene names, default selection, existing style preservation and person-only permissions.","inputs":["docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the existing personal and library client calls against the route. The complete appearance remains the save payload. Documented scene selection and clear behavior without Studio.","inputs":["docs/reference/sdk.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Only the human-readable description of the Appearance studio switch changed here. Checked the route references and all four paired-device captures. Handler wiring, activation rules, authentication, permissions, streams, integrations and paired-device screens are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared the fresh-home branch and existing-home migration path. Only a successful initial app config write seeds the optional background file. No config schema, first-run decision, telemetry, plugin, trust or onboarding behavior changed.","inputs":["src-server/domain/config-loader-app.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Compared the fresh-home branch and existing-home migration path. Only a successful initial app config write seeds the optional background file. No config schema, first-run decision, telemetry, plugin, trust or onboarding behavior changed.","inputs":["src-server/domain/config-loader-app.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Compared the fresh-home branch and existing-home migration path. Only a successful initial app config write seeds the optional background file. No config schema, first-run decision, telemetry, plugin, trust or onboarding behavior changed.","inputs":["src-server/domain/config-loader-app.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Compared the fresh-home branch and existing-home migration path. Only a successful initial app config write seeds the optional background file. No config schema, first-run decision, telemetry, plugin, trust or onboarding behavior changed.","inputs":["src-server/domain/config-loader-app.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Compared the fresh-home branch and existing-home migration path. Only a successful initial app config write seeds the optional background file. No config schema, first-run decision, telemetry, plugin, trust or onboarding behavior changed.","inputs":["src-server/domain/config-loader-app.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Compared the fresh-home branch and existing-home migration path. Only a successful initial app config write seeds the optional background file. No config schema, first-run decision, telemetry, plugin, trust or onboarding behavior changed.","inputs":["src-server/domain/config-loader-app.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Compared the fresh-home branch and existing-home migration path. Only a successful initial app config write seeds the optional background file. No config schema, first-run decision, telemetry, plugin, trust or onboarding behavior changed.","inputs":["src-server/domain/config-loader-app.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed client import guidance and the integration guide. The personal background explanation changes no imports, caller scope, library query keys or API method names.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Reviewed client import guidance and the integration guide. The personal background explanation changes no imports, caller scope, library query keys or API method names.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked terminal and integration guide citations. The revised bounds and fields concern only the personal appearance routes. Terminal transport and integration setup are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked terminal and integration guide citations. The revised bounds and fields concern only the personal appearance routes. Terminal transport and integration setup are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the feature preview and agent efficiency guides. Only the Appearance studio row changed. The operator preview mechanism and agent controls are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the feature preview and agent efficiency guides. Only the Appearance studio row changed. The operator preview mechanism and agent controls are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the distribution design against the updated illustration description. Branding inputs and UI token contracts remain unchanged.","inputs":["docs/guides/theming.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped documentation bundle from the updated workspace surface description. The catalog still contains 141 topics and uses the same retrieval and permission checks.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

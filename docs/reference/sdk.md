@@ -7900,6 +7900,11 @@ operation is unavailable. `useFeaturePreviewsQuery(apiBase, config,
 requestScope)` accepts an optional captured authority scope for protected
 cross-surface reads and partitions its cache by that authority.
 
+A personal save can select a built-in scene or an embedded background
+without enabling Appearance studio. Pass the existing palette, CSS and
+other visual settings to keep them. The host replaces the complete appearance.
+A saved null clears the background even on a home that starts in River valley.
+
 Portable files use the contracts helpers `createCustomAppearanceThemePack`
 and `parseCustomAppearanceThemePack`: `{format:'station-appearance',version:1,
 appearance}` with no owner or proposal metadata. Import validation never
