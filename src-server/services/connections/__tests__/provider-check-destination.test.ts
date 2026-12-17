@@ -164,7 +164,8 @@ describe('the provider check over https keeps the typed name for TLS', () => {
     const defaults = getCACertificates('default');
     setDefaultCACertificates([...defaults, cert.toString()]);
     restore.push(() => setDefaultCACertificates(defaults));
-    const seen: Array<{ host?: string; servername?: string | false }> = [];
+    const seen: Array<{ host?: string; servername?: string | false | null }> =
+      [];
     const tls = createHttpsServer({ cert, key }, (request, response) => {
       seen.push({
         host: request.headers.host,
