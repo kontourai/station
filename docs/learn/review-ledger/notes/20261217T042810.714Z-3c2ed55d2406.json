@@ -1,0 +1,7 @@
+{
+  "revision": "1e908ea42f3585f6a4eaabafcf8fc2810cb4eeae",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Corrected the phone + paragraph: the command launcher stays in + because / opens the slash menu, not the launcher, and Cmd/Ctrl+Shift+L is unavailable on a phone. Delegate, Continue with and Reset agent context stay; Open in Coding is in the chat header.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

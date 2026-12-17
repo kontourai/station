@@ -1,0 +1,13 @@
+{
+  "revision": "907cab073bb6a8f989ffd658f629c9e972ef1669",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed both workflows, all-target lock inventory, fresh Cargo homes, registry checksums and RustSec revision binding. The committed gate passed both current locks, rejected the pre-update and #6462 graphs and returned NOT_VERIFIED with an unavailable registry. Hosted schedule execution remains separate.","inputs":["docs/guides/dependency-security.md",".github/workflows/dependency-advisory.yml",".github/workflows/release-advisory.yml","scripts/__tests__/release-advisory-gate.test.ts","scripts/native-advisory-gate.mjs","scripts/__tests__/native-advisory-gate.test.ts"]},
+
+    {"path":"docs/guides/releasing.md","note":"Traced the native job, its policy output and the dependent npm job through release staging, protected publication, manual packages and Stable TestFlight. Actionlint passed. Local scanner results do not establish a hosted publication.","inputs":["docs/guides/releasing.md",".github/workflows/release-advisory.yml","scripts/__tests__/release-advisory-gate.test.ts","scripts/native-advisory-gate.mjs","scripts/__tests__/native-advisory-gate.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the native advisory fixtures against the shared worker policy. They use bounded Git processes and private repositories with no shared output or host lease. They belong in the existing process-heavy group. No scheduling or worker limit changes.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the native advisory fixtures against the shared worker policy. They use bounded Git processes and private repositories with no shared output or host lease. They belong in the existing process-heavy group. No scheduling or worker limit changes.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

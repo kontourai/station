@@ -1,0 +1,13 @@
+{
+  "revision": "5477eb4c8f5154cb1962973416b97ae3563f93bb",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Reviewed the Automations security reference. Browser storage changes how an existing grant resumes. It grants no additional automation permissions or execution authority.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/glossary.md","note":"Rechecked the glossary’s allowed address, device and matching number definitions. The same paired device is revalidated and the address remains code-only.","inputs":["docs/reference/connect.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the preview guide and agent-efficiency links to Settings. This user choice lives under the existing device Station routes preview, with no new host preview, agent permission or server settings.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the preview guide and agent-efficiency links to Settings. This user choice lives under the existing device Station routes preview, with no new host preview, agent permission or server settings.","inputs":["docs/user/settings.md"]}
+  ]
+}

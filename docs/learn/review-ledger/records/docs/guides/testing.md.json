@@ -346,7 +346,11 @@
 
     "tests/helpers/five-stream-typing.ts",
 
-    "tests/helpers/composer-echo.ts"
+    "tests/helpers/composer-echo.ts",
+
+    "scripts/__tests__/vitest-worktree-exclusion.test.ts",
+
+    "scripts/__tests__/run-connected-agent-tests.test.ts"
   ],
 
   "checks": [

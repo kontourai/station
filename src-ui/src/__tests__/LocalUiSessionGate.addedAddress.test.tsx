@@ -15,6 +15,7 @@
  * `GuidedConnect.addedAddress.test.tsx` (which never mounted the gate).
  */
 
+import { webcrypto } from 'node:crypto';
 import {
   ConnectionStore,
   ConnectionsProvider,
@@ -24,10 +25,18 @@ import {
   STATION_COMPAT_MIN_CLIENT_PROTOCOL,
   STATION_COMPAT_PROTOCOL_VERSION,
 } from '@kontourai/station-contracts';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { IDBFactory } from 'fake-indexeddb';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { LocalUiSessionGate } from '../components/LocalUiSessionGate';
+import { deviceSettingsStore } from '../lib/device-settings-store';
 import { resetLocalUiBootstrapForTests } from '../lib/local-ui-bootstrap';
 import { LOCAL_UI_SESSION_HOST_RETRY_TOTAL_DELAY_MS } from '../lib/local-ui-session-retry';
 
@@ -74,6 +83,7 @@ interface IdentityRead {
 function browserStorage() {
   const values = new Map<string, string>();
   return {
+    values,
     get: (key: string) => values.get(key) ?? null,
     set: (key: string, value: string) => values.set(key, value),
     remove: (key: string) => values.delete(key),
@@ -84,9 +94,10 @@ function renderGate(
   storage: ReturnType<typeof browserStorage>,
   apiBase: string,
   children: ReactNode,
+  credentialStorage = storage,
 ) {
   // A reload builds the connection store again from what storage kept.
-  const store = new ConnectionStore({ storage });
+  const store = new ConnectionStore({ storage, credentialStorage });
   return render(
     <ConnectionsProvider store={store}>
       <LocalUiSessionGate apiBase={apiBase}>{children}</LocalUiSessionGate>
@@ -166,6 +177,215 @@ describe('the shell gate for a device connected by its own bearer', () => {
   afterEach(() => {
     resetLocalUiBootstrapForTests();
     vi.unstubAllGlobals();
+  });
+
+  describe('remembering the paired browser on its own HTTPS address', () => {
+    let shared: ReturnType<typeof browserStorage>;
+    let grant: 'device' | 'operator';
+    let refused: boolean;
+    let unavailable: boolean;
+    function newTab() {
+      resetLocalUiBootstrapForTests();
+      identityReads.length = 0;
+      return renderGate(
+        shared,
+        STATION,
+        <div>Private workspace</div>,
+        browserStorage(),
+      );
+    }
+    async function pair() {
+      const tab = newTab();
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Connect with the typed code',
+        }),
+      );
+      await screen.findByRole('heading', { name: /^Connected to / });
+      return tab;
+    }
+    const toggle = async () => {
+      const button = await screen.findByRole('switch', {
+        name: 'Remember this device',
+      });
+      await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
+      return button;
+    };
+    beforeEach(() => {
+      shared = browserStorage();
+      grant = 'device';
+      unavailable = false;
+      refused = false;
+      vi.stubGlobal('location', new URL(STATION));
+      vi.stubGlobal('crypto', webcrypto);
+      vi.stubGlobal('indexedDB', new IDBFactory());
+      vi.stubGlobal('isSecureContext', true);
+      deviceSettingsStore.merge({
+        developerToolsEnabled: true,
+        experimentalStationRoutesEnabled: true,
+      });
+      const fetchStation = globalThis.fetch;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+          if (String(url) !== `${STATION}/api/auth/authority`)
+            return fetchStation(url, init);
+          if (unavailable) return Response.json({}, { status: 503 });
+          if (
+            refused ||
+            new Headers(init?.headers).get('authorization') !==
+              `Bearer ${BEARER}` ||
+            init?.credentials !== 'omit' ||
+            init.redirect !== 'error'
+          )
+            return Response.json({}, { status: 401 });
+          return Response.json({
+            schemaVersion: 'station.authority-observation/v1',
+            environmentId: 'environment-1',
+            principal: { kind: 'human', id: 'human:local:owner' },
+            grant:
+              grant === 'device'
+                ? {
+                    kind: 'device',
+                    deviceId: 'device-1',
+                    grantedScopes: ['orchestration:read'],
+                  }
+                : { kind: 'operator' },
+          });
+        }),
+      );
+    });
+    afterEach(() => {
+      act(() =>
+        deviceSettingsStore.resetMany([
+          'developerToolsEnabled',
+          'experimentalStationRoutesEnabled',
+        ]),
+      );
+    });
+    test('a new tab can resume a remembered device until Station revokes it', async () => {
+      const tab = await pair();
+      fireEvent.click(await toggle());
+      await screen.findByRole('switch', {
+        name: 'Remember this device',
+        checked: true,
+      });
+      expect(JSON.stringify([...shared.values.values()])).not.toContain(BEARER);
+      tab.unmount();
+      for (let i = 0; i < 2; i++) {
+        const next = newTab();
+        await screen.findByText('Private workspace');
+        expect(identityReads).toEqual([
+          {
+            url: `${STATION}/api/system/identity`,
+            authorization: `Bearer ${BEARER}`,
+            credentials: 'omit',
+          },
+        ]);
+        next.unmount();
+      }
+      refused = true;
+      stationKnowsBearer.current = false;
+      const denied = newTab();
+      await screen.findByRole('button', {
+        name: 'Connect with the typed code',
+      });
+      expect(screen.queryByText('Private workspace')).toBeNull();
+      denied.unmount();
+      refused = false;
+      stationKnowsBearer.current = true;
+      newTab();
+      await screen.findByRole('button', {
+        name: 'Connect with the typed code',
+      });
+    });
+    test('a temporary Station outage retries without losing the saved sign-in', async () => {
+      const tab = await pair();
+      fireEvent.click(await toggle());
+      await screen.findByRole('switch', {
+        name: 'Remember this device',
+        checked: true,
+      });
+      tab.unmount();
+      unavailable = true;
+      newTab();
+      await screen.findByRole('heading', {
+        name: 'Reconnecting to this Station',
+      });
+      unavailable = false;
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      await screen.findByText('Private workspace');
+    });
+    test('the 30-day limit does not renew on a new visit', async () => {
+      const clock = vi.spyOn(Date, 'now');
+      try {
+        const tab = await pair();
+        fireEvent.click(await toggle());
+        await screen.findByRole('switch', {
+          name: 'Remember this device',
+          checked: true,
+        });
+        tab.unmount();
+        const now = Date.now();
+        clock.mockReturnValue(now + 29 * 86400000);
+        const next = newTab();
+        await screen.findByText('Private workspace');
+        next.unmount();
+        clock.mockReturnValue(now + 31 * 86400000);
+        newTab();
+        await screen.findByRole('button', {
+          name: 'Connect with the typed code',
+        });
+      } finally {
+        clock.mockRestore();
+      }
+    });
+    test('turning off remember keeps the current tab and forgets new tabs', async () => {
+      const tab = await pair();
+      fireEvent.click(await toggle());
+      fireEvent.click(
+        await screen.findByRole('switch', {
+          name: 'Remember this device',
+          checked: true,
+        }),
+      );
+      await screen.findByRole('switch', {
+        name: 'Remember this device',
+        checked: false,
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Open Station' }));
+      await screen.findByText('Private workspace');
+      tab.unmount();
+      newTab();
+      await screen.findByRole('button', {
+        name: 'Connect with the typed code',
+      });
+    });
+    test('a manual operator credential cannot be remembered', async () => {
+      grant = 'operator';
+      const tab = await pair();
+      fireEvent.click(await toggle());
+      await screen.findByText(/Couldn’t remember this device/);
+      tab.unmount();
+      newTab();
+      await screen.findByRole('button', {
+        name: 'Connect with the typed code',
+      });
+    });
+    test('the disabled preview offers no persistence and never restores a saved device', async () => {
+      const tab = await pair();
+      fireEvent.click(await toggle());
+      await screen.findByRole('switch', {
+        name: 'Remember this device',
+        checked: true,
+      });
+      tab.unmount();
+      deviceSettingsStore.set('developerToolsEnabled', false);
+      await pair();
+      expect(
+        screen.queryByRole('switch', { name: 'Remember this device' }),
+      ).toBeNull();
+    });
   });
 
   test('Open Station mounts the shell on the bearer just issued, and so does the reload after it', async () => {

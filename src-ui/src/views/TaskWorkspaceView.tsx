@@ -36,14 +36,17 @@ import {
   useRef,
   useState,
 } from 'react';
+import { AutomationChatMarker } from '../components/AutomationChatMarker';
 import {
   AutomationStepList,
   TeamRunDetails,
   WhenAutomationSteps,
 } from '../components/AutomationStepList';
+import { useAutomationNewItemsEnabled } from '../components/automationNewItems';
 import { Button } from '../components/Button';
 import { DiffPanel } from '../components/coding-layout/DiffPanel';
 import { FileContentViewer } from '../components/coding-layout/FileContentViewer';
+import { useAutomationChatHold } from '../components/conversation/ConversationConnectionContext';
 import { TrackerBrand, trackerFromUrl } from '../components/icons/TrackerBrand';
 import { LazyTaskMarkdown } from '../components/LazyTaskMarkdown';
 import { usePageHeader } from '../components/page-frame';
@@ -83,12 +86,14 @@ import { WorkspacePaneHostRuntime } from '../workspace-panes/workspacePaneHostRu
 import { PublishedLessons } from './learning-review/PublishedLessons';
 import { IssueTrackerButton } from './project-page/IssueTrackerButton';
 import { TaskPullRequestRollup } from './project-page/TaskPullRequestRollup';
+import { automationApprovalWords } from './settings/automationReasons';
 import {
   observeTaskExperienceAvailability,
   type ResolvedTaskExperience,
   resolveTaskExperiences,
   type TaskExperienceId,
 } from './task-experiences';
+import { automationItemRows } from './task-workspace/AutomationItemDetails';
 import { AutomationStepChoices } from './task-workspace/AutomationStepChoices';
 import { TaskBenchmarkPanel } from './task-workspace/TaskBenchmarkPanel';
 import { TaskCapabilityPath } from './task-workspace/TaskCapabilityPath';
@@ -1002,7 +1007,10 @@ function TaskWorkspaceContent({
         {/* #4511: why an automation started (and stopped) this Task is shown
           outright, not folded into the record details. */}
         {graph.task.automation ? (
-          <AutomationMandateSection automation={graph.task.automation} />
+          <AutomationMandateSection
+            automation={graph.task.automation}
+            sessionId={graph.task.sessionId}
+          />
         ) : null}
         <details className="task-workspace__record-details">
           <summary>Task identity and workspace</summary>
@@ -1547,15 +1555,27 @@ function TaskIdentitySection({ task }: { task: TaskRecord }) {
  */
 function AutomationMandateSection({
   automation,
+  sessionId,
 }: {
   automation: NonNullable<TaskRecord['automation']>;
+  sessionId?: string;
 }) {
   const { mandate } = automation;
+  // #5869: whether the chat is held, read from its own Station.
+  const { apiBase } = useApiBase();
+  const requestScope = useHostRequestAuthorityScope();
+  const heldReason = useAutomationChatHold(sessionId, {
+    apiBase,
+    ...(requestScope ? { requestScope } : {}),
+  });
   const fields = mandate.event.fields;
   const action = mandate.action;
   const team =
     action.kind === 'dispatch-task' ? action.responsibility : undefined;
   const runUrl = fields['run.html_url'];
+  // #5869: a new issue or pull request run shows its item, with the preview on.
+  const newItems = useAutomationNewItemsEnabled();
+  const itemRows = newItems ? automationItemRows(mandate) : undefined;
   return (
     <section
       className="task-workspace__section"
@@ -1577,6 +1597,7 @@ function AutomationMandateSection({
           A person took over this Task’s chat using their own permissions.
         </p>
       ) : null}
+      <AutomationChatMarker held={Boolean(heldReason)} />
       {automation.steps ? (
         <AutomationStepChoices steps={automation.steps} showQuestion />
       ) : null}
@@ -1602,22 +1623,33 @@ function AutomationMandateSection({
         {mandate.retry ? (
           <TaskDetail label="Operator retry" value={String(mandate.retry)} />
         ) : null}
-        <TaskDetail label="Repository" value={fields.repository} />
-        <TaskDetail label="Workflow" value={fields['workflow.path']} />
-        <TaskDetail label="Run" value={fields['run.id']} />
-        <TaskDetail label="Conclusion" value={fields['run.conclusion']} />
-        <div className="task-workspace__detail">
-          <dt>Run link</dt>
-          <dd>
-            {runUrl?.startsWith('https://github.com/') ? (
-              <a href={runUrl} target="_blank" rel="noreferrer">
-                {runUrl}
-              </a>
+        {itemRows ? (
+          itemRows.map((row) =>
+            row.link ? (
+              <TaskDetailLink
+                key={row.label}
+                label={row.label}
+                href={row.href}
+              />
             ) : (
-              unavailable(runUrl)
-            )}
-          </dd>
-        </div>
+              <TaskDetail key={row.label} label={row.label} value={row.value} />
+            ),
+          )
+        ) : (
+          <>
+            <TaskDetail label="Repository" value={fields.repository} />
+            <TaskDetail label="Workflow" value={fields['workflow.path']} />
+            <TaskDetail label="Run" value={fields['run.id']} />
+            <TaskDetail label="Conclusion" value={fields['run.conclusion']} />
+            <TaskDetailLink
+              label="Run link"
+              href={
+                runUrl?.startsWith('https://github.com/') ? runUrl : undefined
+              }
+              shown={runUrl}
+            />
+          </>
+        )}
         <TaskDetail
           label="Action"
           value={`${action.kind} · Agent ${action.agentId}`}
@@ -1627,10 +1659,14 @@ function AutomationMandateSection({
             <TaskDetail
               label="Approval"
               value={
-                // #5869: a run in steps answers in text; it asks for no approval.
-                action.steps
-                  ? 'None: answers in text, no tools'
-                  : (action.approvalMode ?? 'Agent default')
+                // #5869: with new items on, the rule row's words, which read an
+                // omitted mode as ask, the way the runtime does.
+                newItems
+                  ? automationApprovalWords(action)
+                  : // A run in steps answers in text; it asks for no approval.
+                    action.steps
+                    ? 'None: answers in text, no tools'
+                    : (action.approvalMode ?? 'Agent default')
               }
             />
             <TaskDetail
@@ -2094,6 +2130,35 @@ function TaskDetail({ label, value }: { label: string; value?: string }) {
     <div className="task-workspace__detail">
       <dt>{label}</dt>
       <dd>{unavailable(value)}</dd>
+    </div>
+  );
+}
+
+/**
+ * A detail row whose value is a GitHub link; without one, `shown` as plain
+ * text, or "Unavailable".
+ */
+function TaskDetailLink({
+  label,
+  href,
+  shown,
+}: {
+  label: string;
+  href?: string;
+  shown?: string;
+}) {
+  return (
+    <div className="task-workspace__detail">
+      <dt>{label}</dt>
+      <dd>
+        {href ? (
+          <a href={href} target="_blank" rel="noreferrer">
+            {href}
+          </a>
+        ) : (
+          unavailable(shown)
+        )}
+      </dd>
     </div>
   );
 }

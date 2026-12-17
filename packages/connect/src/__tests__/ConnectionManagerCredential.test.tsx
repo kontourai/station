@@ -291,9 +291,7 @@ describe('Connection Manager credential recovery', () => {
       await screen.findByRole('button', { name: 'Request access' }),
     );
 
-    expect(
-      await screen.findByText('Pairing outcome needs review'),
-    ).toBeTruthy();
+    expect(await screen.findByText('Pairing interrupted')).toBeTruthy();
     expect(commitVerifiedPairing).toHaveBeenCalledOnce();
     expect(onClose).not.toHaveBeenCalled();
     expect(store.getActive()?.id).toBe(current.id);
@@ -301,7 +299,7 @@ describe('Connection Manager credential recovery', () => {
     expect(screen.getByRole('button', { name: 'Connect again' })).toBeTruthy();
     // Recovery never sends the user to revoke on the other computer.
     expect(document.body.textContent).toContain(
-      'you do not need to remove anything',
+      'You can leave existing devices in place.',
     );
   });
 

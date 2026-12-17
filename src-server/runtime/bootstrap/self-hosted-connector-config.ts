@@ -352,6 +352,7 @@ export function loadSelfHostedBrokerConnectorConfig(options?: {
     'maxPeerLifetimeMs',
     'maxPeers',
     'nativeClient',
+    'pauseOnShutdown',
     'pionExecutable',
     'privateKeyPath',
     'turn',
@@ -369,6 +370,8 @@ export function loadSelfHostedBrokerConnectorConfig(options?: {
   ];
   if (
     config.version !== SELF_HOSTED_CONNECTOR_CONFIG_VERSION ||
+    (config.pauseOnShutdown !== undefined &&
+      typeof config.pauseOnShutdown !== 'boolean') ||
     !required.every((key) => key in config) ||
     !Object.keys(config).every((key) => allowed.has(key))
   )
@@ -646,6 +649,7 @@ export function loadSelfHostedBrokerConnectorConfig(options?: {
   // only these locals, never mutable inputs.
   const snapshot = Object.freeze({
     brokerOrigin,
+    pauseOnShutdown: config.pauseOnShutdown === true,
     applicationOrigin,
     scope: Object.freeze({
       stationId: scope.stationId as string,
@@ -808,6 +812,7 @@ function factoryCreateRuntime(
       | { source: 'broker' };
     maxPeers: number;
     maxPeerLifetimeMs: number;
+    pauseOnShutdown: boolean;
     nativeClient?:
       | {
           surface?: SelfHostedBrokerNativeClientSurfaceV2;
@@ -852,6 +857,7 @@ function factoryCreateRuntime(
       heartbeatMs: 5_000,
       renewMs: 10_000,
       pollMs: 1_000,
+      pauseOnShutdown: snapshot.pauseOnShutdown,
       maxPeerLifetimeMs: snapshot.maxPeerLifetimeMs,
       maxPeers: snapshot.maxPeers,
       ...(snapshot.nativeClient
