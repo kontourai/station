@@ -92,6 +92,22 @@ Nightly calls skip advisory execution, not their signing, integrity, provenance,
 functional or provider checks. Local tests do not establish completed hosted
 publication or all-artifact acceptance.
 
+### Expired release scans
+
+After approval, the publishing job must have enough time left on both
+[dependency decisions](dependency-security.md#where-the-scan-runs) for its
+full timeout. This also applies to tagged desktop signing, Android and GHCR
+staging, draft assembly, Mac and iOS TestFlight uploads, and the separate
+host pointer. A failed-job rerun cannot reuse scans from a previous attempt.
+
+If admission stops, check both retained receipts, the pinned source and policy,
+and any earlier writes. Reconcile provider build numbers, immutable tags,
+registry versions and signed pointers before retrying. Start a fresh dispatch
+from current main for publication or an authorized repair. For staging, use
+only reviewed workflow definitions and a new candidate if the previous one
+already wrote immutable assets. Never move an existing tag. A new scan cannot
+undo an earlier write or replace the signature and provenance checks.
+
 ## Delivery stages
 
 | Stage | Evidence | Failure consequence |
