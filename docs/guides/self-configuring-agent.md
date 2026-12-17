@@ -1104,10 +1104,17 @@ An agent cannot create an Automation source or rule. It can ask for one
   `grants`. Each grant names a Project id, an Agent slug and
   `["dispatch-task"]`.
 - `propose_automation_rule` proposes a rule on an existing `sourceId`, or on
-  the `sourceProposalId` of a source this chat proposed. It takes a `match`
-  on `github.workflow_run.completed` fields, an optional `episode`, a
-  `dispatch-task` `action` (Project id, Agent slug, instructions, budget) and
-  a `rateLimit`.
+  the `sourceProposalId` of a source this chat proposed. Supply a `name`,
+  a `match`, a `dispatch-task` `action` (Project id, Agent slug, instructions,
+  budget) and a `rateLimit`.
+
+Set `match.type` to `github.workflow_run.completed` for completed workflow
+runs. Only these rules accept an `episode`. With a `github-poll` source and
+[the new item preview](../design/automations.md#new-issues-and-pull-requests),
+you can also propose `github.issue.opened` or `github.pull_request.opened`.
+Include `issue.author_association` or `pull_request.author_association`,
+respectively, in `match.where`. Station checks the preview again when the
+person confirms. The card names the event separately from your conditions.
 
 Station answers with the proposal's id and the description the person will
 see. The person confirms or declines it on a card in this chat; nothing is

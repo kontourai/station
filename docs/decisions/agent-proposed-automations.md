@@ -14,6 +14,8 @@ evidence:
   - kind: doc
     ref: docs/design/automations.md
   - kind: doc
+    ref: src-server/tools/station-control-automation-proposal-tools.ts
+  - kind: doc
     ref: src-server/services/automation/automation-proposals.ts
   - kind: doc
     ref: src-server/services/automation/github-poll.ts
@@ -156,9 +158,12 @@ Station still writes the proposal descriptions. Moving that wording to a
 source type’s `plan()` remains a design goal ([#4832](https://github.com/kontourai/station/issues/4832)).
 
 A [new issue or pull request rule](../design/automations.md#new-issues-and-pull-requests)
-requires the new item preview at proposal and confirmation. The card can
-still describe these rules as workflow runs. It lists the conditions but
-omits the event type. Decline the proposal if the trigger is unclear.
+requires the new item preview at proposal and confirmation. Station takes
+the event from the validated `match.type` and names it on the card. The
+agent’s conditions stay under **Written by the agent**. When the chat or
+agent lists pending proposals saved by an older host, Station corrects the
+workflow wording for poll sources and new item rules. Reading a proposal
+leaves its stored rule, grants and confirmation state unchanged.
 
 ## Limits
 

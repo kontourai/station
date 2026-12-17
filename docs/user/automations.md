@@ -203,9 +203,10 @@ An approved chat-targeted proposal runs in its named chat. A Project proposal ru
 
 A GitHub source or rule proposal is a card that says, in Station's words,
 what it watches, what it opens, which agent it wakes, and with what limits.
-For new issue and pull request rules, **Watches** can still say workflow
-runs. The conditions alone may not identify the trigger. If you cannot
-tell what will start the Task, choose **Decline**.
+On a rule card, check **Watches** for the repository and the event that
+starts the Task. It can be a completed workflow run, a new issue or a new
+pull request. Compare the event with the agent’s **Conditions** before you
+confirm. Choose **Decline** if either differs from what you asked for.
 
 What the agent wrote (its name for it, its conditions, its reason, and the
 complete instructions a rule gives) is shown apart, under **Written by the
@@ -311,7 +312,13 @@ On a personal Station, open **Settings → Advanced → Feature previews**.
 Enable **GitHub automation observations** and **GitHub new issue and pull
 request triggers**. To start Tasks, also enable **GitHub automation Tasks**.
 
-Use a GitHub poll source. For `github.issue.opened`, specify
+Ask your agent to propose a rule on a GitHub poll source. Tell it which
+repository to watch, whose submissions to accept and what the Task should do.
+If the agent proposes both a source and a rule, confirm the source first.
+The source polls only for events its observing or live rules use. Without a
+stored credential, checks for each new item type are at least 15 minutes apart.
+
+For `github.issue.opened`, specify
 `issue.author_association` in the rule’s `match.where`. For
 `github.pull_request.opened`, specify `pull_request.author_association`.
 Choose whose submissions may trigger the rule. If you include people

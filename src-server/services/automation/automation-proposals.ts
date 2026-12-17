@@ -614,12 +614,16 @@ function untrustedPart(
     : {};
 }
 
+function sourceWatches(source: AutomationSourceProposalInput): string {
+  const interval =
+    source.pollIntervalMs ?? AUTOMATION_EXECUTION_LIMITS.defaultPollIntervalMs;
+  return `Station checks ${source.repository} for events its observing or live rules use. These can be completed workflow runs or, with the new item preview, new issues or pull requests. Poll interval: ${minutes(interval)}. This source stores no credential, so issue and pull request checks are each at least 15 minutes apart.`;
+}
+
 function describeSourceProposal(
   source: AutomationSourceProposalInput,
   context: Pick<AutomationProposalPlanContext, 'projectName' | 'untrusted'>,
 ): AutomationProposalDescription {
-  const interval =
-    source.pollIntervalMs ?? AUTOMATION_EXECUTION_LIMITS.defaultPollIntervalMs;
   const grants = source.grants ?? [];
   const pairs = grants.map(
     (grant) =>
@@ -627,7 +631,7 @@ function describeSourceProposal(
   );
   return {
     title: `Watch ${source.repository} on GitHub`,
-    watches: `Completed GitHub Actions workflow runs in ${source.repository}, checked every ${minutes(interval)} with no stored credential.`,
+    watches: sourceWatches(source),
     opens:
       pairs.length > 0
         ? 'Nothing by itself. Rules you add to this source may open Tasks for the agents below.'
@@ -642,24 +646,88 @@ function describeSourceProposal(
   };
 }
 
-/**
- * #5869: a proposal as a surface is handed it. With the `automation-steps`
- * preview off, a proposed rule in steps is described exactly as the same
- * rule without steps: Station's sentences about the steps, the wait and
- * text-only execution are left out. Its stored `rule`, steps included, is
- * returned as stored, so a client that writes the rule back does not lose
- * them. With the preview on, and for any other proposal, nothing changes.
- */
+const RULE_EVENTS = {
+  'github.workflow_run.completed': {
+    title: 'Open a Task when a matching GitHub run arrives',
+    watches: 'Completed GitHub Actions runs',
+    noun: 'run',
+  },
+  'github.issue.opened': {
+    title: 'Start a Task for a new matching GitHub issue',
+    watches: 'New issues',
+    noun: 'issue',
+  },
+  'github.pull_request.opened': {
+    title: 'Start a Task for a new matching GitHub pull request',
+    watches: 'New pull requests',
+    noun: 'pull request',
+  },
+} as const satisfies Record<
+  AutomationRuleProposalInput['match']['type'],
+  { title: string; watches: string; noun: string }
+>;
+
+function ruleActivation(
+  noun: (typeof RULE_EVENTS)[keyof typeof RULE_EVENTS]['noun'],
+) {
+  const previews =
+    noun === 'run'
+      ? 'GitHub automation observations and GitHub automation Tasks'
+      : 'GitHub automation observations, GitHub automation Tasks and GitHub new issue and pull request triggers';
+  return {
+    startsAs: `Created observing: it records what it would have done for each matching ${noun} but never starts a Task.`,
+    ifEnabled: `Live now: matching ${noun}s open Tasks once its source is enabled and ${previews} are on in Feature previews.`,
+  };
+}
+
+// Older descriptions predate item-specific copy. Preserve the original repository,
+// source status and Project label, which may no longer be available at read time.
+function pendingDescription(
+  proposal: AutomationProposal,
+): AutomationProposalDescription {
+  const { description } = proposal;
+  if (proposal.state !== 'open') return description;
+  if (proposal.kind === 'source') {
+    return description.watches.startsWith(
+      'Completed GitHub Actions workflow runs in ',
+    )
+      ? { ...description, watches: sourceWatches(proposal.source) }
+      : description;
+  }
+  const workflow = RULE_EVENTS['github.workflow_run.completed'];
+  const event = RULE_EVENTS[proposal.rule.match.type];
+  if (event === workflow || description.title !== workflow.title)
+    return description;
+  return {
+    ...description,
+    title: event.title,
+    watches: description.watches.replace(
+      /^Completed GitHub Actions runs /,
+      `${event.watches} `,
+    ),
+    opens: description.opens.replace(
+      / for a matching run, at most (\d+) per hour\.$/,
+      ` for a matching ${event.noun}, at most $1 per hour.`,
+    ),
+    ...ruleActivation(event.noun),
+  };
+}
+
+/** Hide step-specific sentences while the preview is off. Keep the stored rule intact. */
 export function automationProposalForSurface<T extends AutomationProposal>(
   proposal: T,
   stepsEnabled: boolean,
 ): T {
-  if (stepsEnabled) return proposal;
+  const current = pendingDescription(proposal);
+  if (stepsEnabled)
+    return current === proposal.description
+      ? proposal
+      : { ...proposal, description: current };
   const {
     opensSteps: _opensSteps,
     authoritySteps: _authoritySteps,
     ...description
-  } = proposal.description;
+  } = current;
   return { ...proposal, description };
 }
 
@@ -669,6 +737,7 @@ function describeRuleProposal(
   context: Pick<AutomationProposalPlanContext, 'projectName' | 'untrusted'>,
 ): AutomationProposalDescription {
   const { action } = rule;
+  const event = RULE_EVENTS[rule.match.type];
   const from = source
     ? `in ${source.repository}, from ${source.pending ? 'the source proposed in this chat, once you confirm it' : 'an existing source'}`
     : 'from its source';
@@ -683,9 +752,9 @@ function describeRuleProposal(
     : undefined;
   const limits = `Each run is limited to ${action.budget.maxTurns} turns, ${action.budget.maxTokens.toLocaleString('en-US')} tokens and ${hours(action.budget.maxWallRuntimeMs)}. It cannot merge, publish, or change automations or grants.`;
   return {
-    title: 'Open a Task when a matching GitHub run arrives',
-    watches: `Completed GitHub Actions runs ${from}, when every condition the agent wrote below matches.`,
-    opens: `A Task in ${projectLabel(context, action.projectId)} for a matching run, at most ${rule.rateLimit.maxStartsPerHour} per hour.${episode}`,
+    title: event.title,
+    watches: `${event.watches} ${from}, when every condition the agent wrote below matches.`,
+    opens: `A Task in ${projectLabel(context, action.projectId)} for a matching ${event.noun}, at most ${rule.rateLimit.maxStartsPerHour} per hour.${episode}`,
     ...(steps ? { opensSteps: steps } : {}),
     wakes: `Agent ${action.agentId} in ${projectLabel(context, action.projectId)}, with the agent's instructions below.`,
     // #5869: a rule in steps states no approval mode and its Agent has
@@ -698,10 +767,7 @@ function describeRuleProposal(
           authoritySteps: `Answers in text and cannot use tools: it has no approval mode and never has full access. ${limits}`,
         }
       : {}),
-    startsAs:
-      'Created observing: it records what it would have done for each matching run but never starts a Task.',
-    ifEnabled:
-      'Live now: matching runs open Tasks once its source is enabled and GitHub automation Tasks are on in Feature previews.',
+    ...ruleActivation(event.noun),
     ...untrustedPart(context),
   };
 }
