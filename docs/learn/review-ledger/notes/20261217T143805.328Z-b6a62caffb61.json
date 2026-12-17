@@ -1,0 +1,9 @@
+{
+  "revision": "7fd920fa2e36d642af7fe803952c83f9dd8d7d43",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the independently loaded ChatDockMobileHeader and the Inbox assertions for navigation, draft retention, selection and foreground ownership. Waiting for the header controls changes test timing only. The module boundaries and Inbox activation behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the independently loaded ChatDockMobileHeader and the Inbox assertions for navigation, draft retention, selection and foreground ownership. Waiting for the header controls changes test timing only. The module boundaries and Inbox activation behavior are unchanged.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}
