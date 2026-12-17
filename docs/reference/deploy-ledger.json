@@ -1,5 +1,39 @@
 [
   {
+    "timestampUtc": "2026-12-17T21:46:44Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261217.50162197277",
+    "sha": "f0731fc17ab58b70c9a71fae7d09e2e28188d2d8",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/50162197277",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261217.50162197277 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "24c7d22170abe9a4ccbc23374bf26a7c2947fcba",
+      "groups": {
+        "feat": [
+          "[#6599](https://github.com/kontourai/station/pull/6599) feat(desktop): coordinate app and local server updates after confirmation",
+          "[#6571](https://github.com/kontourai/station/pull/6571) feat(plugins): let trusted apps read a personal MCP resource",
+          "[#6546](https://github.com/kontourai/station/pull/6546) feat(sharing): verify Task handoffs across reviewers, teams and Stations",
+          "[#6586](https://github.com/kontourai/station/pull/6586) feat(dev): walk through a Station review using Open Factory 0.2.0"
+        ],
+        "fix": [],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#6588](https://github.com/kontourai/station/pull/6588) test(station): verify live room moves between two hosts"
+        ]
+      },
+      "note": null,
+      "commitCount": 5
+    }
+  },
+  {
     "timestampUtc": "2026-12-17T17:58:21Z",
     "channel": "nightly-npm",
     "version": "0.13.0-nightly.20261217.50107332195",
