@@ -172,7 +172,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--k-space-1);
-  min-block-size: 2rem;
+  min-block-size: max(2rem, var(--touch-target-min, 0px));
   cursor: pointer;
 }
 
@@ -194,19 +194,6 @@
   padding-block-end: var(--k-space-1);
 }
 
-.open-factory-run__table th,
-.open-factory-run__table td {
-  padding: var(--k-space-1) var(--k-space-2);
-  border-block-end: var(--k-border-thin) solid var(--k-line);
-  text-align: start;
-  vertical-align: top;
-}
-
-.open-factory-run__table thead th {
-  color: var(--k-text-muted);
-  font-weight: 500;
-}
-
 .open-factory-run__table tbody th {
   font-weight: 500;
 }
@@ -217,40 +204,34 @@
 
 .open-factory-run__folded .disclosure-toggle {
   max-inline-size: 100%;
-  min-block-size: auto;
+  min-block-size: var(--touch-target-min, auto);
 }
 
-@media (max-width: 768px), (pointer: coarse) {
-  .open-factory-run__folded .disclosure-toggle,
-  .open-factory-run__choice {
-    min-block-size: 44px;
-  }
+/* The support matrix stacks: one feature per block, its verdict and note under it. */
+.open-factory-run__table thead {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 
-  /* The support matrix stacks: one feature per block, its verdict and note under it. */
-  .open-factory-run__table thead {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+.open-factory-run__table tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--k-space-1) var(--k-space-2);
+  padding-block: var(--k-space-2);
+  border-block-end: var(--k-border-thin) solid var(--k-line);
+}
 
-  .open-factory-run__table tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: var(--k-space-1) var(--k-space-2);
-    padding-block: var(--k-space-2);
-    border-block-end: var(--k-border-thin) solid var(--k-line);
-  }
+.open-factory-run__table th,
+.open-factory-run__table td {
+  padding: 0;
+  border: 0;
+  text-align: start;
+}
 
-  .open-factory-run__table th,
-  .open-factory-run__table td {
-    padding: 0;
-    border: 0;
-  }
-
-  .open-factory-run__table td:last-child {
-    grid-column: 1 / -1;
-    color: var(--k-text-muted);
-  }
+.open-factory-run__table td:last-child {
+  grid-column: 1 / -1;
+  color: var(--k-text-muted);
 }

@@ -56,7 +56,7 @@ export class OpenFactoryRunRequestError extends Error {
   }
 }
 
-export const PREVIEW_OFF_MESSAGE =
+const PREVIEW_OFF_MESSAGE =
   'Factory runs are off. Turn them on in Settings › Advanced › Feature previews.';
 
 /** Copy for refusals the operator can act on; server diagnostics never become UI copy. */

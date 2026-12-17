@@ -184,7 +184,7 @@ function station(repo: string) {
   };
   const taskGraph = new TaskGraphService(home, {
     resolveProjectWorkspace: async (projectId) =>
-      projectId === PROJECT_ID ? repo : undefined,
+      projectId === 'widget' ? repo : undefined,
   });
   const service = new OpenFactoryRunService({
     homeDir: home,
@@ -350,7 +350,7 @@ describe('Project settings → Factory runs', () => {
     );
     // The limit is on screen before anything can be started.
     expect(screen.getByText('Rehearsal only. No model runs.')).toBeTruthy();
-    await screen.findByText('No rehearsals yet');
+    await screen.findByText('Start your first rehearsal');
     expect(s.calls.map((call) => new URL(call.url).pathname)).toEqual([
       `${OPEN_FACTORY_RUNS_API_PATH}/runs`,
     ]);
@@ -430,10 +430,10 @@ describe('Project settings → Factory runs', () => {
     const launches = runCalls(s, `${OPEN_FACTORY_RUNS_API_PATH}/runs`);
     expect(launches).toHaveLength(2);
     expect(launches[1]?.body).toEqual(launches[0]?.body);
-    expect(s.taskGraph.listTasks(PROJECT_ID)).toHaveLength(1);
+    expect(s.taskGraph.listTasks('widget')).toHaveLength(1);
 
     // Stage facts are shown as records of a host that ran no model.
-    expect(screen.getAllByText('No model ran').length).toBe(2);
+    expect(screen.getAllByText('Model execution disabled').length).toBe(2);
     expect(screen.getByText('Rehearsal · no model ran')).toBeTruthy();
     expect(screen.getByText('Blocked')).toBeTruthy();
 
@@ -445,7 +445,7 @@ describe('Project settings → Factory runs', () => {
     });
     fireEvent.click(record);
     await screen.findByText('Finished');
-    const [task] = s.taskGraph.listTasks(PROJECT_ID);
+    const [task] = s.taskGraph.listTasks('widget');
     expect(task?.status).toBe('done');
     expect(runCalls(s, '/responses')[0]?.body).toMatchObject({
       stage: 'inspect',
@@ -657,7 +657,7 @@ describe('Project settings → Factory runs', () => {
         authority={ui.authority}
       />,
     );
-    await screen.findByText('No rehearsals yet');
+    await screen.findByText('Start your first rehearsal');
     fireEvent.click(screen.getByRole('button', { name: 'New rehearsal' }));
     fireEvent.click(screen.getByRole('button', { name: 'Check blueprint' }));
     await screen.findByText('Can’t rehearse here');
@@ -697,6 +697,7 @@ describe('Task → Factory run', () => {
     ui.flags = new Set(['open-factory-runs']);
     mount(
       <TaskOpenFactoryRunPanel
+        projectId={PROJECT_ID}
         task={{ ...task, title: 'Review changes' }}
         visible
       />,
@@ -720,7 +721,9 @@ describe('Task → Factory run', () => {
     await s.disable();
     const task = s.taskGraph.readTaskView(run.task.id);
     if (!task) throw new Error('Task missing');
-    mount(<TaskOpenFactoryRunPanel task={task} visible />);
+    mount(
+      <TaskOpenFactoryRunPanel projectId={PROJECT_ID} task={task} visible />,
+    );
     await quiet();
     expect(s.calls).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'Show run' }));
@@ -747,6 +750,7 @@ describe('Task → Factory run', () => {
     ui.flags = new Set(['open-factory-runs']);
     const { container } = mount(
       <TaskOpenFactoryRunPanel
+        projectId={PROJECT_ID}
         task={{
           id: 'task-1',
           title: 'Open Factory: Widget',

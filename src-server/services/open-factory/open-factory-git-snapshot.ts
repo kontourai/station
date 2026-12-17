@@ -20,7 +20,7 @@ import { resolve } from 'node:path';
 import { execGit } from '../../utils/git-exec.js';
 
 /** Directories and files the Open Factory 0.2.0 layout names (SPEC §4). */
-export const OPEN_FACTORY_LAYOUT = Object.freeze([
+const OPEN_FACTORY_LAYOUT = Object.freeze([
   'factory.yaml',
   'workers',
   'skills',
@@ -111,7 +111,7 @@ const defaultRunGit: RunGit = (args, options) =>
   });
 
 /** A Factory-relative POSIX path with no `.`/`..`/empty segment or `.git`. */
-export function safeFactoryPath(candidate: string): string | undefined {
+function safeFactoryPath(candidate: string): string | undefined {
   if (
     candidate.length === 0 ||
     candidate.length > 1024 ||

@@ -866,6 +866,7 @@ function TaskWorkspaceContent({
         <TaskRoomRail task={graph.task} onBrief={() => setTab('Plan')} />
         {/* #6584: a Factory rehearsal's status and open gate on its Task */}
         <TaskOpenFactoryRunPanel
+          projectId={projectId}
           key={`${graph.task.id}:${graph.task.createdAt}`}
           task={graph.task}
           visible={tab === 'Overview'}

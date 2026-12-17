@@ -21,12 +21,14 @@ import '../project-settings/OpenFactoryRuns.css';
  */
 export function TaskOpenFactoryRunPanel({
   task,
+  projectId,
   visible,
 }: {
   task: Pick<
     TaskRecord,
     'id' | 'createdBy' | 'createdAt' | 'title' | 'projectId'
   >;
+  projectId: string;
   visible: boolean;
 }) {
   const authority = useHostRequestAuthorityScope();
@@ -39,7 +41,7 @@ export function TaskOpenFactoryRunPanel({
   const show = candidate && !!authority && visible && (previewOn || asked);
   const read = useQuery({
     queryKey: authority
-      ? openFactoryRunKeys.list(authority, task.projectId)
+      ? openFactoryRunKeys.list(authority, projectId)
       : ['open-factory-runs', 'no-authority'],
     enabled: show,
     gcTime: 0,
@@ -49,7 +51,7 @@ export function TaskOpenFactoryRunPanel({
     refetchOnReconnect: false,
     queryFn: ({ signal }) => {
       if (!authority) throw new Error('No Station connection.');
-      return listOpenFactoryRuns(authority, task.projectId, signal);
+      return listOpenFactoryRuns(authority, projectId, signal);
     },
   });
   if (!candidate || !authority || !visible) return null;
@@ -120,7 +122,7 @@ export function TaskOpenFactoryRunPanel({
           <RehearsalLimits />
           <OpenFactoryRunDetail
             authority={authority}
-            projectId={task.projectId}
+            projectId={projectId}
             runId={run.id}
             previewOn={previewOn}
           />

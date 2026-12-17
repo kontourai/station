@@ -7120,7 +7120,7 @@ function factoryRehearsalScreens(): Screen[] {
               section.getByText('Needs your answer', { exact: true }),
             ).toBeVisible();
             await expect(
-              section.getByText('No model ran', { exact: true }),
+              section.getByText('Model execution disabled', { exact: true }),
             ).toHaveCount(2);
             if (mode === 'task')
               await section.getByRole('button', { name: 'Open Task' }).click();
@@ -7131,8 +7131,8 @@ function factoryRehearsalScreens(): Screen[] {
                     name: 'Factory run',
                     exact: true,
                   });
-            const gate = panel.getByText('Answer maintainer_decision', {
-              exact: true,
+            const gate = panel.getByRole('heading', {
+              name: /^Answer maintainer_decision.*inspect · attempt 1$/,
             });
             await expect(gate).toBeVisible();
             await panel.getByRole('radio', { name: /revise/ }).check();

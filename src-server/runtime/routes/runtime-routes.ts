@@ -16402,6 +16402,10 @@ export function configureRuntimeRoutes(
       description:
         "Review and run a supported Open Factory Blueprint from a Project's checkout on Station's read-only review host, with human checkpoints only the operator can answer. No model runs.",
     });
+    // The run routes read and update Tasks outside /api/tasks/*. Bind the
+    // same request authority used by Task reads before resolving access.
+    context.app.use('/api/open-factory-runs/*', bindConversationReadAuthority);
+    context.app.use('/api/open-factory-runs/*', primeRoomRequestPrincipal);
     context.app.route(
       '/api/open-factory-runs',
       createOpenFactoryRunRoutes({

@@ -123,7 +123,7 @@ export function ProjectOpenFactoryRunsSection({
           !runs.isFetching &&
           runs.data.length === 0 && (
             <Empty
-              label="No rehearsals yet"
+              label="Start your first rehearsal"
               description="Start one to walk the blueprint and answer its gates."
             />
           )}

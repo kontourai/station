@@ -73,7 +73,7 @@ function StageOutput({ output }: { output: OpenFactoryStageOutput }) {
         </dd>
       </div>
       <div>
-        <dt>Prompt</dt>
+        <dt>Stage instructions</dt>
         <dd>
           <code title={received.prompt.sha256}>
             {short(received.prompt.sha256)}
@@ -129,7 +129,7 @@ function StageRecords({ run }: { run: OpenFactoryRunView }) {
                 <Tag>
                   {`${attempt.worker} · ${hostLabel(attempt.output?.host.id ?? null)}`}
                 </Tag>
-                {attempt.output && <Tag>No model ran</Tag>}
+                {attempt.output && <Tag>Model execution disabled</Tag>}
               </div>
               {attempt.output && <StageOutput output={attempt.output} />}
             </div>

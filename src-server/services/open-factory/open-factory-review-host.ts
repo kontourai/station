@@ -44,7 +44,7 @@ export const OPEN_FACTORY_HOST_NAME = 'station';
  * what the host does changes; every bound plan then needs a new review.
  */
 export const OPEN_FACTORY_HOST_VERSION = 'open-factory-host/1';
-export const READ_ONLY_REVIEW_HOST_VERSION = '1';
+const READ_ONLY_REVIEW_HOST_VERSION = '1';
 
 export const READ_ONLY_REVIEW_HOST: OpenFactoryStageHostView = Object.freeze({
   id: OPEN_FACTORY_READ_ONLY_REVIEW_ENGINE,

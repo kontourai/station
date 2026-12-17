@@ -147,7 +147,7 @@ export function SupportMatrix() {
   );
 }
 
-export const RUN_STATUS: Record<
+const RUN_STATUS: Record<
   OpenFactoryRunStatus,
   { label: string; tone: SemanticTone }
 > = {
@@ -296,7 +296,7 @@ export function DefinitionFacts({
 
 export function ChangePaths({ change }: { change: OpenFactoryChangeView }) {
   if (change.paths.length === 0)
-    return <p className="open-factory-run__muted">No paths changed.</p>;
+    return <p className="open-factory-run__muted">The paths are unchanged.</p>;
   return (
     <Folded label={`Changed paths (${change.totalPaths})`}>
       <ul className="open-factory-run__plain">
@@ -394,8 +394,8 @@ export function PlanStages({ plan }: { plan: OpenFactoryPlanView }) {
           <Folded
             label={
               stage.prompt.source === 'inline'
-                ? 'Prompt (shown, not carried out)'
-                : `Prompt ${stage.prompt.file} (shown, not carried out)`
+                ? 'Stage instructions (display only)'
+                : `Stage instructions from ${stage.prompt.file} (display only)`
             }
           >
             {stage.prompt.source === 'inline' ? (

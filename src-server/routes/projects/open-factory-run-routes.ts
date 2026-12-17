@@ -39,7 +39,7 @@ import type {
 } from '../../services/open-factory/open-factory-run-service.js';
 import type { Logger } from '../../utils/logger.js';
 
-export const OPEN_FACTORY_RUNS_PREVIEW_LABEL = 'Open Factory runs';
+const OPEN_FACTORY_RUNS_PREVIEW_LABEL = 'Open Factory runs';
 
 export interface OpenFactoryRunRouteDeps {
   service(): Promise<OpenFactoryRunService>;

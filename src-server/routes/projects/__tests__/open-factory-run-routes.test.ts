@@ -201,7 +201,9 @@ function station(
   const taskGraph = new TaskGraphService(home, {
     resolveProjectWorkspace: async (projectId) => {
       options.duringWorkspaceRead?.();
-      return projectId === PROJECT_ID ? projects.folder : undefined;
+      if (projectId !== 'widget')
+        throw new Error('Task lookup requires the Project slug');
+      return projects.folder;
     },
   });
   const gitReader = createOpenFactoryGitReader();
@@ -601,7 +603,7 @@ describe('Open Factory run routes', () => {
     });
     const task = s.taskGraph.readTaskView(run.task.id);
     expect(task).toMatchObject({
-      projectId: PROJECT_ID,
+      projectId: 'widget',
       title: 'Open Factory rehearsal: Widget change review',
       status: 'blocked',
     });
@@ -646,7 +648,7 @@ describe('Open Factory run routes', () => {
       409,
       'open_factory_idempotency_conflict',
     );
-    expect(s.taskGraph.listTasks(PROJECT_ID)).toHaveLength(1);
+    expect(s.taskGraph.listTasks('widget')).toHaveLength(1);
   });
 
   test('only an authorized in-person answer on the open gate moves the run; replays and stale answers do not', async () => {
@@ -1036,7 +1038,7 @@ describe('Open Factory run routes', () => {
     );
   });
 
-  test.each(['principal', 'grant'])(
+  test.each(['principal', 'grant', 'checkout'])(
     'refuses a launch when the %s expires during Task creation',
     async (expires) => {
       let now = Date.now();
@@ -1044,6 +1046,8 @@ describe('Open Factory run routes', () => {
         now: () => new Date(now),
         duringWorkspaceRead: () => {
           if (expires === 'grant') now += 31 * 60 * 1000;
+          else if (expires === 'checkout')
+            t.projects.folder = temp('changed-folder-');
           else t.access.principalCurrent = false;
         },
       });
@@ -1067,6 +1071,8 @@ describe('Open Factory run routes', () => {
       expect(t.taskGraph.listTasks()).toHaveLength(0);
       if (expires === 'grant')
         await refused(response, 409, 'open_factory_grant_unusable');
+      else if (expires === 'checkout')
+        await refused(response, 409, 'open_factory_definition_changed');
       else await refused(response, 403, 'open_factory_operator_required');
     },
   );

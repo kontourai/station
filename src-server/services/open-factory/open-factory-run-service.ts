@@ -196,6 +196,7 @@ function decodeStore(text: string): StoreData {
 
 /** Everything a preview computed, kept server-side for grant and launch. */
 interface Evaluation {
+  checkoutRoot: string;
   preview: OpenFactoryRunPreview;
   bound: BoundRequest;
   plan: OpenFactoryPlan | null;
@@ -502,6 +503,7 @@ export class OpenFactoryRunService {
     const automations = result?.inspection.inventory?.automations ?? [];
     return {
       bound,
+      checkoutRoot: root,
       plan,
       change,
       preview: {
@@ -759,10 +761,26 @@ export class OpenFactoryRunService {
     await actor.assertCurrent();
     const plan = evaluation.plan;
     const planDigest = evaluation.preview.planDigest;
+    // The Task graph resolves its projectId as a slug. Keep the stable id for
+    // grants and run discovery, and check the binding again at the Task write.
+    const slug = evaluation.preview.project.slug;
+    const assertProjectCurrent = () => {
+      const current = this.deps.projects.find(grant.projectId);
+      if (
+        current?.slug !== slug ||
+        current.checkoutRoot !== evaluation.checkoutRoot
+      )
+        refusal(
+          'open_factory_definition_changed',
+          'The Project changed during launch. Preview and grant again.',
+          409,
+        );
+    };
+    assertProjectCurrent();
     // 3. The Task, idempotent on the grant and key.
     const task = await this.deps.tasks.createTaskIdempotent(
       {
-        projectId: grant.projectId,
+        projectId: slug,
         createdBy: 'open-factory',
         title: `Open Factory rehearsal: ${plan.factory.name}`.slice(0, 200),
         description: [
@@ -777,6 +795,7 @@ export class OpenFactoryRunService {
         // TaskGraph resolves the workspace asynchronously. Authorization
         // at the start of that lookup cannot authorize the later write.
         actor.assertLaunchCurrent();
+        assertProjectCurrent();
         this.assertLaunchGrant(
           this.read().grants.find((entry) => entry.id === grant.id),
           actor,
@@ -794,7 +813,8 @@ export class OpenFactoryRunService {
       // the idempotent Task stays unstarted and a retry is refused the same way.
       const current = data.grants.find((entry) => entry.id === grant.id);
       this.assertLaunchGrant(current, actor);
-      if (!actor.mayUseTask(task))
+      assertProjectCurrent();
+      if (task.projectId !== slug || !actor.mayUseTask(task))
         refusal(
           'open_factory_task_not_permitted',
           'Task access required.',
@@ -1127,7 +1147,7 @@ export class OpenFactoryRunService {
     return (
       task !== null &&
       task.createdAt === run.task.createdAt &&
-      task.projectId === run.projectId &&
+      task.projectId === this.deps.projects.find(run.projectId)?.slug &&
       actor.mayUseTask(task)
     );
   }
