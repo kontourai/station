@@ -1586,7 +1586,9 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   says the pick was not applied. A newly recorded decision clears that.
   Other ACP engines, including Antigravity, use Station's approval modes for
   the requests they send while keeping their own tool rules. If the host
-  has no request-mode support, the chip shows **Approval: Set by engine**.
+  has no request-mode support, the Agent & model footer says so as text
+  (for example "Kiro decides which of its actions ask before they run.")
+  and offers no approval mode.
   Signed-in users can set an account-wide approval default for new chats on
   engines with a Station approval knob, including OpenCode and ACP engines
   whose requests Station answers. The precedence is chat choice, Agent default,
