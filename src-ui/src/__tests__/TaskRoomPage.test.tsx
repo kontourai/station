@@ -339,3 +339,17 @@ test('Results retries a failed read in place and preserves the kept content', as
     screen.getByRole('button', { name: 'Kept investigation' }),
   ).toBeTruthy();
 });
+
+test('a linked Task renders the imported plan without loading external images', async () => {
+  mocks.brief =
+    '## Goal\nShip **safely**. ![Image](https://example.org/img.png)\n\n## Done when\n- [ ] Check `logs`';
+  mount(
+    <TaskRoomRail
+      task={{ ...task, workItemRef: 'github:demo/app#1' }}
+      onBrief={vi.fn()}
+    />,
+  );
+  expect((await screen.findByText('safely')).tagName).toBe('STRONG');
+  expect(screen.getByText('logs').tagName).toBe('CODE');
+  expect(document.querySelector('img')).toBeNull();
+});

@@ -42,6 +42,7 @@ import {
   buildLastChosenModelBindingKey,
   trackLastChosenModel,
 } from '../hooks/lastChosenModel';
+import * as speech from '../hooks/useSTT';
 import {
   resetStartChoicesForTests,
   seedHomeStartProjectForTests,
@@ -488,7 +489,7 @@ const projectChip = (root: HTMLElement) =>
   within(formOf(root)).getByRole('button', { name: /^Project:/ });
 
 function HomeWithDockToggle() {
-  const [, update] = useState(false);
+  const [, update] = useState(state.dockOpen);
   return (
     <>
       <button
@@ -504,6 +505,35 @@ function HomeWithDockToggle() {
     </>
   );
 }
+
+test('opening directly into a chat leaves no pending Home mic and closing the dock restores dictation', async () => {
+  state.dockOpen = true;
+  state.activeChat = 'chat-1';
+  const startListening = vi.fn();
+  const mic = vi.spyOn(speech, 'useOptionalSTT').mockReturnValue({
+    supported: true,
+    state: 'idle',
+    transcript: '',
+    startListening,
+    stopListening: vi.fn(),
+    cancelListening: vi.fn(),
+  });
+  try {
+    const { container } = render(<HomeWithDockToggle />);
+    expect(screen.queryByRole('form', { name: 'Start work' })).toBeNull();
+    expect(
+      container.querySelector('.start-composer__tools .skeleton'),
+    ).toBeNull();
+    expect(screen.queryByTestId('voice-orb')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle dock' }));
+    const button = await screen.findByRole('button', { name: 'Speak message' });
+    expect(startListening).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    expect(startListening).toHaveBeenCalledOnce();
+  } finally {
+    mic.mockRestore();
+  }
+});
 
 test('Home yields its start surface to an open dock showing a chat and restores the held draft', () => {
   state.activeChat = 'chat-1';

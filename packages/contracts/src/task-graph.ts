@@ -688,6 +688,8 @@ export interface TaskRecord {
    * it are the item's "new comments". Absent until one of those reads.
    */
   workItemObservedAt?: string;
+  /** Immutable provider issue ID pinned by verified Jira or Linear import. */
+  workItemNativeId?: string;
   /**
    * How `workItemRef` entered the Task (#4003 review F4). `project-board`:
    * the Project offered this ref through its ready queue or a verified

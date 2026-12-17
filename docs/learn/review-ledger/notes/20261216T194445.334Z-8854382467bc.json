@@ -1,0 +1,67 @@
+{
+  "revision": "62c9e14d303112dab81a619066689135cdbd7c1c",
+
+  "notes": [
+    {"path":"docs/guides/browser-workspace.md","note":"Checked phone and desktop navigation in BrowserSessionPane. Reload stays beside Address. On phones the camera opens Capture and the first menu rows navigate through history. Desktop controls and existing access checks are unchanged.","inputs":["docs/guides/browser-workspace.md","src-ui/src/live-surface/LiveSurfaceCanvas.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.css","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"The guide now locates Back, Forward and Capture on phones. This changes no Agent capability, session ownership, replay or approval requirement.","inputs":["docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"The guide now locates Back, Forward and Capture on phones. This changes no Agent capability, session ownership, replay or approval requirement.","inputs":["docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/README.md","note":"Traced both presentations of Back and Forward to the same generation checks and history action. The phone camera still opens Capture and Float remains in the session menu. The host adapter, network access, shortcuts, control lease, tab lifetime and historical design decisions remain unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Traced both presentations of Back and Forward to the same generation checks and history action. The phone camera still opens Capture and Float remains in the session menu. The host adapter, network access, shortcuts, control lease, tab lifetime and historical design decisions remain unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Traced both presentations of Back and Forward to the same generation checks and history action. The phone camera still opens Capture and Float remains in the session menu. The host adapter, network access, shortcuts, control lease, tab lifetime and historical design decisions remain unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Traced both presentations of Back and Forward to the same generation checks and history action. The phone camera still opens Capture and Float remains in the session menu. The host adapter, network access, shortcuts, control lease, tab lifetime and historical design decisions remain unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced both presentations of Back and Forward to the same generation checks and history action. The phone camera still opens Capture and Float remains in the session menu. The host adapter, network access, shortcuts, control lease, tab lifetime and historical design decisions remain unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Traced both presentations of Back and Forward to the same generation checks and history action. The phone camera still opens Capture and Float remains in the session menu. The host adapter, network access, shortcuts, control lease, tab lifetime and historical design decisions remain unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Traced both presentations of Back and Forward to the same generation checks and history action. The phone camera still opens Capture and Float remains in the session menu. The host adapter, network access, shortcuts, control lease, tab lifetime and historical design decisions remain unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Traced both presentations of Back and Forward to the same generation checks and history action. The phone camera still opens Capture and Float remains in the session menu. The host adapter, network access, shortcuts, control lease, tab lifetime and historical design decisions remain unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Traced both presentations of Back and Forward to the same generation checks and history action. The phone camera still opens Capture and Float remains in the session menu. The host adapter, network access, shortcuts, control lease, tab lifetime and historical design decisions remain unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Traced both presentations of Back and Forward to the same generation checks and history action. The phone camera still opens Capture and Float remains in the session menu. The host adapter, network access, shortcuts, control lease, tab lifetime and historical design decisions remain unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Traced both presentations of Back and Forward to the same generation checks and history action. The phone camera still opens Capture and Float remains in the session menu. The host adapter, network access, shortcuts, control lease, tab lifetime and historical design decisions remain unchanged.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The phone address uses the editable type floor. The label and menu placement described in the guide match the phone toolbar. This changes no navigation or replay authority.","inputs":["src-ui/src/workspace-panes/browser-pane/BrowserPane.css"]},
+
+    {"path":"docs/README.md","note":"Checked how frame height and projected aspect determine available width during live assistance in a shallow dock. The existing fit, pointer projection, stream, control lease, viewer capabilities and keyboard commands still apply. The layout adds no transport or host behavior.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked how frame height and projected aspect determine available width during live assistance in a shallow dock. The existing fit, pointer projection, stream, control lease, viewer capabilities and keyboard commands still apply. The layout adds no transport or host behavior.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked how frame height and projected aspect determine available width during live assistance in a shallow dock. The existing fit, pointer projection, stream, control lease, viewer capabilities and keyboard commands still apply. The layout adds no transport or host behavior.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked how frame height and projected aspect determine available width during live assistance in a shallow dock. The existing fit, pointer projection, stream, control lease, viewer capabilities and keyboard commands still apply. The layout adds no transport or host behavior.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked how frame height and projected aspect determine available width during live assistance in a shallow dock. The existing fit, pointer projection, stream, control lease, viewer capabilities and keyboard commands still apply. The layout adds no transport or host behavior.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked how frame height and projected aspect determine available width during live assistance in a shallow dock. The existing fit, pointer projection, stream, control lease, viewer capabilities and keyboard commands still apply. The layout adds no transport or host behavior.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked how frame height and projected aspect determine available width during live assistance in a shallow dock. The existing fit, pointer projection, stream, control lease, viewer capabilities and keyboard commands still apply. The layout adds no transport or host behavior.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked how frame height and projected aspect determine available width during live assistance in a shallow dock. The existing fit, pointer projection, stream, control lease, viewer capabilities and keyboard commands still apply. The layout adds no transport or host behavior.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked how frame height and projected aspect determine available width during live assistance in a shallow dock. The existing fit, pointer projection, stream, control lease, viewer capabilities and keyboard commands still apply. The layout adds no transport or host behavior.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked how frame height and projected aspect determine available width during live assistance in a shallow dock. The existing fit, pointer projection, stream, control lease, viewer capabilities and keyboard commands still apply. The layout adds no transport or host behavior.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked how frame height and projected aspect determine available width during live assistance in a shallow dock. The existing fit, pointer projection, stream, control lease, viewer capabilities and keyboard commands still apply. The layout adds no transport or host behavior.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked how frame height and projected aspect determine available width during live assistance in a shallow dock. The existing fit, pointer projection, stream, control lease, viewer capabilities and keyboard commands still apply. The layout adds no transport or host behavior.","inputs":["src-ui/src/live-surface/LiveSurfaceCanvas.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked the space beside the focused question field and the portrait frame in the shallow dock. The Ask, voice, history and handoff steps stay the same.","inputs":["src-ui/src/components/visual-assistance/LiveConversation.css"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Reviewed live question editing, request text, history, keyboard focus and fitted portrait geometry. Controlled frames and speech exercise the UI and do not certify physical hardware.","inputs":["tests/helpers/live-conversation.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Reviewed the phone hostname, editing and history menu checks against the Browser toolbar. The fixture checks the submitted actions. Browser sharing still waits for explicit consent.","inputs":["tests/browser-pane-standalone.spec.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked desktop picker placement with a fine pointer and the touch dock with service workers blocked so the fixture handles the inventory request. The live conversation keeps the browser project’s actual input mode.","inputs":["tests/device-pane.spec.ts"]}
+  ]
+}

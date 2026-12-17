@@ -1,0 +1,9 @@
+{
+  "revision": "18dff1b043f9890c8c3007837c6eb3a8eed851cd",
+
+  "notes": [
+    {"path":"docs/conformance/station-runtime-conformance.md","note":"Compared the generated report and matrix with the root lockfile and Conduit generator. Only the Strands host version changes from 1.26.0 to 1.28.0. The portable checks still pass with unchanged capability and installation evidence. The generator check and the three focused conformance and hook suites passed.","inputs":["docs/conformance/station-runtime-conformance.md","docs/conformance/station-runtime-conformance.json"]},
+
+    {"path":"docs/design/conduit-runtime-integration.md","note":"Traced the host version to the root lockfile importer and checked the Strands and VoltAgent callers of conformAgentHooks. The generated reports retain the same projection, limits and inert install scope. The guide describes the version source without pinning the old value. The focused tests cover the adapter and Strands hooks. No live model was invoked.","inputs":["docs/design/conduit-runtime-integration.md","docs/conformance/station-runtime-conformance.json"]}
+  ]
+}

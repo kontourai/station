@@ -192,7 +192,19 @@
 
     "src-ui/src/views/settings/MemoryErasurePreview.tsx",
 
-    "src-ui/src/components/KnowledgeSourceSearch.css"
+    "src-ui/src/components/KnowledgeSourceSearch.css",
+
+    "scripts/knowledge-retrieval-public.ts",
+
+    "scripts/__tests__/knowledge-retrieval-bench.test.ts",
+
+    "scripts/fixtures/knowledge-retrieval-field.json",
+
+    "scripts/fixtures/knowledge-retrieval-independent.json",
+
+    "scripts/fixtures/knowledge-retrieval-final.json",
+
+    "scripts/fixtures/knowledge-retrieval-confirmation.json"
   ],
 
   "checks": [

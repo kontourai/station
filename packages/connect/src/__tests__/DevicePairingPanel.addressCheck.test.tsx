@@ -372,10 +372,13 @@ describe('the connect screen’s form (first-run-09 and 10)', () => {
       target: { value: STATION },
     });
     await screen.findByText('This Station can’t accept this page yet');
+    // The card reports the address in an effect after rendering the warning.
+    await waitFor(() =>
+      expect(refused).toHaveBeenLastCalledWith(window.location.origin),
+    );
     expect(
       screen.queryByRole('button', { name: 'Copy this address' }),
     ).toBeNull();
-    expect(refused).toHaveBeenLastCalledWith(window.location.origin);
   });
 
   test('never asks for the name of a device the Station refuses', async () => {
