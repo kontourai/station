@@ -117,4 +117,24 @@ describe('the probes beside the engine lookups', () => {
     expect(probes.fetchStarted).toBe(2);
     expect(probes.fetchPeak).toBe(1);
   });
+
+  test('a look that runs out of time leaves no credential-lookup timer behind', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    const discovery = createStatusDiscoveryCache(deps());
+    const pending = discovery.observeAfter(discovery.scansBegun());
+    // Let the scan start its probes: the budget timer and the credential
+    // lookup's own ceiling are both armed.
+    await vi.advanceTimersByTimeAsync(0);
+    expect(vi.getTimerCount()).toBeGreaterThanOrEqual(2);
+
+    // Fire only the scan's budget timer (armed first, so it fires first).
+    await vi.advanceTimersToNextTimerAsync();
+    await expect(pending).resolves.toEqual({
+      status: 'unobserved',
+      reason: 'timed_out',
+    });
+    // The credential lookup stopped waiting with the budget, so its ceiling
+    // timer no longer runs beside the next scan.
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });
