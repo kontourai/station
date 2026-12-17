@@ -462,7 +462,11 @@
 
     "src-server/services/projects/work-map.ts",
 
-    "packages/contracts/src/installation-analytics.ts"
+    "packages/contracts/src/installation-analytics.ts",
+
+    "packages/contracts/src/__tests__/task-benchmark.test.ts",
+
+    "packages/contracts/src/task-benchmark.ts"
   ],
 
   "checks": [

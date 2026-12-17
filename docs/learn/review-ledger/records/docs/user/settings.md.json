@@ -298,7 +298,15 @@
 
     "src-ui/src/components/chat-dock/__tests__/put-in-orbit-action.test.ts",
 
-    "src-ui/src/views/standing-agents/__tests__/orbitChatDraft.test.ts"
+    "src-ui/src/views/standing-agents/__tests__/orbitChatDraft.test.ts",
+
+    "config/feature-previews/open-factory-benchmarks.json",
+
+    "src-ui/src/views/task-workspace/TaskBenchmarkPanel.css",
+
+    "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
+
+    "src-ui/src/views/task-workspace/__tests__/TaskBenchmarkPanel.test.tsx"
   ],
 
   "checks": [

@@ -762,7 +762,25 @@
 
     "src-server/services/orchestration/orbit-receipt.ts",
 
-    "src-server/services/orchestration/standing-agents-service.ts"
+    "src-server/services/orchestration/standing-agents-service.ts",
+
+    "scripts/cli-mcp-parity.json",
+
+    "src-server/routes/orchestration/__tests__/task-benchmark-routes.test.ts",
+
+    "src-server/routes/orchestration/task-benchmark-routes.ts",
+
+    "src-server/services/benchmarks/__tests__/open-factory-benchmark.test.ts",
+
+    "src-server/services/benchmarks/__tests__/task-benchmark-case.test.ts",
+
+    "src-server/services/benchmarks/__tests__/task-benchmark-source.test.ts",
+
+    "src-server/services/benchmarks/open-factory-benchmark.ts",
+
+    "src-server/services/benchmarks/task-benchmark-case.ts",
+
+    "src-server/services/benchmarks/task-benchmark-source.ts"
   ],
 
   "checks": [
