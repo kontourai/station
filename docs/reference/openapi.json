@@ -801,6 +801,46 @@
         }
       ]
     },
+    "/integrations/{id}/app-resource": {
+      "post": {
+        "operationId": "readConnectedAppResource",
+        "summary": "Check or read the personal JSON resource configured for trusted apps",
+        "tags": [
+          "integrations"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppResource"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Validation or request error"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        }
+      },
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ]
+    },
     "/integrations/{id}/reconnect": {
       "post": {
         "operationId": "reconnectIntegration",
@@ -2002,6 +2042,33 @@
         "additionalProperties": true,
         "$schema": "http://json-schema.org/draft-07/schema#"
       },
+      "AppResource": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "status",
+              "read"
+            ]
+          },
+          "endpoint": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "uri": {
+            "type": "string",
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "action",
+          "endpoint",
+          "uri"
+        ],
+        "additionalProperties": false,
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
       "Integration": {
         "type": "object",
         "properties": {
@@ -2109,6 +2176,11 @@
               }
             },
             "additionalProperties": false
+          },
+          "appResourceUri": {
+            "type": "string",
+            "maxLength": 2048,
+            "format": "uri"
           },
           "credentialOwnership": {
             "type": "object",
@@ -2298,6 +2370,11 @@
               }
             },
             "additionalProperties": false
+          },
+          "appResourceUri": {
+            "type": "string",
+            "maxLength": 2048,
+            "format": "uri"
           },
           "credentialOwnership": {
             "type": "object",
