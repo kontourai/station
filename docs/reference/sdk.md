@@ -5842,6 +5842,10 @@ agentQueries.stats(agentSlug, conversationId)        // GET /agents/:slug/conver
 
 ### Search a registered file source
 
+Knowledge rebuild, migration and search reject with a `StationHttpError`
+whose `code` is `no_embedding_provider` when no usable embedding provider is
+available. Branch on that code, not on the message, which may be reworded.
+
 With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
 `searchKnowledgeIndexWithReport` takes `localRegistrationId` together with one
 ID in `rootIds` for a direct record search. Check that the current Station offers

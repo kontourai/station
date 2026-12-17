@@ -929,6 +929,12 @@ grant; mutation routes enforce their own policy. Account-bound readers may query
 it and receive false for these operator capabilities. Missing or failed reads
 keep management controls unavailable until a successful refresh.
 
+When no usable embedding provider is available, `POST /api/knowledge/index/rebuild`,
+`POST /api/knowledge/migrate` and a `POST /api/knowledge/index/search` that
+needs a model answer 400 with `code: 'no_embedding_provider'`. This includes a
+configured connection that Station can't use. Branch on the code; the `error`
+sentence may be reworded.
+
 ### Scoped recall
 
 With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
