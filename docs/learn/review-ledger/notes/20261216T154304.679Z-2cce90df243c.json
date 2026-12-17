@@ -1,0 +1,17 @@
+{
+  "revision": "60c825d0b757ad4df9aa074df58fd324a0908059",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Traced desktop review from the staged offer through the matching pipe, scoped running-turns read, visible and private counts, and native confirmation. Updated the guide for cancellation, expiry and the separate idle command. The existing archive-service and checkout dialogs retain their own actions.","inputs":["docs/guides/desktop-build.md","src-desktop/src/managed_update.rs","src-ui/src/components/updates/ManagedHostUpdate.tsx","src-ui/src/platform/native/managedUpdate.ts","src-ui/src/views/settings/ServerUpdateStageApply.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the user guidance with Updates and Settings on the verified embedded sidecar. The new choice needs explicit support, a fresh review and a final desktop prompt. Closing cancels even an earlier idle request.","inputs":["docs/user/settings.md","src-ui/src/components/updates/ManagedHostUpdate.tsx","src-ui/src/views/settings/ConnectedServerUpdates.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the separate local server preview, its initial disabled state and opt-in, and the risk of interrupting running turns. Confirmed the new choice does not turn the preview on or change the per-installation policy.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The new restart review instructions apply to the app-managed server. Reviewed the linked agent efficiency and preview guidance. Learning and Agent settings retain their own controls and permissions.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The new restart review instructions apply to the app-managed server. Reviewed the linked agent efficiency and preview guidance. Learning and Agent settings retain their own controls and permissions.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Compared UX-14 and INT-10 with the new explicit restart review in the local update preview. The preview remains off by default and the campaign still requires packaged native evidence.","inputs":["docs/guides/feature-previews.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "f8dc59f21fc6c9abc3bfe75fc2d269201f5d661a",
+
+  "notes": [
+    {"path":"docs/guides/local-speech.md","note":"Checked the call panel, speech providers, analyser and recording tests. Local and Speaches input reuse measured levels. Browser speech exposes speech boundaries only. The minimized controls and transcript review preserve the per-call send choice. No physical microphone qualification.","inputs":["docs/guides/local-speech.md","src-ui/src/components/voice/ChatVoiceCall.tsx","src-ui/src/providers/voice/LocalSpeechSTTProvider.ts","src-ui/src/providers/voice/__tests__/LocalSpeechSTTProvider.test.ts","src-ui/src/providers/voice/voiceActivity.ts"]}
+  ]
+}

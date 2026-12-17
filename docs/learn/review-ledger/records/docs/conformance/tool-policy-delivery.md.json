@@ -122,13 +122,13 @@
 
     "packages/shared/src/tool-server-credential-store.ts",
 
-    "pnpm-lock.yaml#/packages/@anthropic-ai~1claude-agent-sdk@0.3.331",
+    "src-ui/src/utils/approvalModeDescription.ts",
 
     "src-ui/src/components/chat/message-bubble/MessageContent.tsx",
 
     "src-ui/src/components/attention/ExactRequestInline.tsx",
 
-    "src-ui/src/utils/approvalModeDescription.ts"
+    "pnpm-lock.yaml#/packages/@anthropic-ai~1claude-agent-sdk@0.3.345"
   ],
 
   "checks": [

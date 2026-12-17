@@ -129,6 +129,7 @@ import { createProjectMembershipRuntime } from '../../../services/projects/proje
 import { ProjectService } from '../../../services/projects/project-service.js';
 import { RepositoryAcquisitionService } from '../../../services/projects/repository-acquisition-service.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
+import * as trackerAccount from '../../../services/projects/tracker-account.js';
 import { createRuntimeSearch } from '../../../services/search/runtime-search.js';
 import {
   DevicePairingService,
@@ -863,6 +864,52 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       featurePreviews,
     };
   }
+
+  test('tracker reads and account changes use the signed-in operator at the Project routes', async () => {
+    const { app, roomRuntime, featurePreviews, roomHomeDir } = await setup(
+      'operator',
+      true,
+    );
+    searchCleanup.unshift(async () => {
+      await roomRuntime.close();
+    });
+    const key = vi.spyOn(trackerAccount, 'trackerKey').mockResolvedValue({
+      read: async () => null,
+      write: vi.fn(),
+      remove: vi.fn(),
+    });
+    const call = (op: 'account' | 'disconnect') =>
+      app.request(
+        '/api/projects/project-1/work-items/tracker' +
+          (op === 'account' ? '' : '/account'),
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${OPERATOR_SECRET}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ provider: 'linear', op }),
+        },
+        REMOTE_TAILNET_ENV,
+      );
+    expect((await call('account')).status).toBe(404);
+    expect(key).not.toHaveBeenCalled();
+    await featurePreviews.setEnabled('tracker-issues', true);
+    for (const op of ['account', 'disconnect'] as const) {
+      const response = await call(op);
+      expect(response.status, await response.clone().text()).toBe(200);
+      expect(key).toHaveBeenLastCalledWith(
+        JSON.stringify([
+          roomHomeDir,
+          LOCAL_OPERATOR_PRINCIPAL_ID,
+          task.projectId,
+          task.createdAt,
+          'linear',
+        ]),
+      );
+    }
+    expect(key).toHaveBeenCalledTimes(2);
+  });
 
   test('Task answer pins use the same verified device owner as exact answer reads', async () => {
     const { app, roomRuntime, paired, referenceTask } = await setup(

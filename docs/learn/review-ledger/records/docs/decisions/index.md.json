@@ -1,0 +1,21 @@
+{
+  "path": "docs/decisions/index.md",
+
+  "kind": "generated",
+
+  "state": "classified",
+
+  "summary": "Generated navigation for the decision registry.",
+
+  "limits": "Generation checks structure and membership. Each decision has its own review scope.",
+
+  "sources": [
+    "scripts/corpus-decisions.mjs",
+
+    "corpus.json#/decisions",
+
+    "scripts/__tests__/corpus-decisions.test.ts"
+  ],
+
+  "checks": []
+}

@@ -1289,20 +1289,22 @@ function MessageBubbleComponent({
   // the user's bubble keeps its controls beside it.
   const mobileDetails = isAssistant ? (
     <div className="message-meta">
-      {profileAvatar}
-      {inlineCopy}
-      {inlineBranch}
-      {details}
       {replySignature}
-      {time && envelope && (
-        <time
-          className="message-meta__time"
-          dateTime={envelope.observedAt}
-          title={absoluteTime(settledAt)}
-        >
-          {time}
-        </time>
-      )}
+      <div className="message-meta__controls">
+        {profileAvatar}
+        {inlineCopy}
+        {inlineBranch}
+        {details}
+        {time && envelope && (
+          <time
+            className="message-meta__time"
+            dateTime={envelope.observedAt}
+            title={absoluteTime(settledAt)}
+          >
+            {time}
+          </time>
+        )}
+      </div>
     </div>
   ) : inlineCopy || details ? (
     <div className="message-actions">

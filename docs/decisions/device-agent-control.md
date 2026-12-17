@@ -5,10 +5,10 @@ decided: 2026-10-17
 evidence:
   - kind: adr
     ref: docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md
-  - kind: url
-    ref: https://github.com/kontourai/station/blob/main/src-server/services/devices/device-agent-authority.ts
-  - kind: url
-    ref: https://github.com/kontourai/station/blob/main/src-server/services/devices/device-automation.ts
+  - kind: doc
+    ref: src-server/services/devices/device-agent-authority.ts
+  - kind: doc
+    ref: src-server/services/devices/device-automation.ts
 ---
 
 # Agent control of host-qualified device live surfaces

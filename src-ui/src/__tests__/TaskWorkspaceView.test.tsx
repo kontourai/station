@@ -18,19 +18,30 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from 'vitest';
 import { trackTempDirs } from '../../../src-server/__test-utils__/temp-dirs';
 import { PageFrame } from '../components/page-frame';
 import {
   codingDiffProcessFixture as codingDiffFixture,
   THREE_NEW_FILES,
 } from './fixtures/coding-diff-process';
+import { installCodeViewViewport } from './helpers/code-view-viewport';
 
 vi.mock('../views/task-workspace/TaskRelationships', () => ({
   TaskRelationships: () => null,
 }));
 vi.mock('../views/task-workspace/TaskWriteBackSection', () => ({
-  TaskWriteBackSection: () => <div data-testid="task-write-back-section" />,
+  TaskWriteBackSection: ({ canSend }: { canSend?: boolean }) => (
+    <div data-testid="task-write-back-section" data-send={canSend} />
+  ),
 }));
 vi.mock('../views/task-workspace/review/TaskReviewTab', () => ({
   TaskReviewTab: () => (
@@ -2449,13 +2460,7 @@ describe('TaskWorkspaceView', () => {
 
   test('renders route-produced new files in the real shared panel from the Task binding', async () => {
     realDiffFixture = codingDiffFixture(makeDiffTempDir('station-task-patch-'));
-    if (typeof globalThis.ResizeObserver === 'undefined') {
-      globalThis.ResizeObserver = class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      } as unknown as typeof ResizeObserver;
-    }
+    onTestFinished(installCodeViewViewport());
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
@@ -2511,6 +2516,7 @@ describe('TaskWorkspaceView', () => {
       realDiffFixture = codingDiffFixture(
         makeDiffTempDir('station-task-patch-state-'),
       );
+      onTestFinished(installCodeViewViewport());
       const client = new QueryClient({
         defaultOptions: { queries: { retry: false } },
       });
@@ -3011,6 +3017,39 @@ describe('TaskWorkspaceView', () => {
     expect(
       screen.queryByRole('region', { name: 'Capabilities and evidence' }),
     ).toBeNull();
+  });
+
+  test.each([
+    ['github:acme/widgets#42', 'github-task-updates', true],
+    ['linear:acme/ENG-1', 'tracker-issues', false],
+    ['jira:acme.atlassian.net/ENG-1', 'tracker-issues', false],
+  ] as const)('keeps update controls scoped to %s', (ref, preview, github) => {
+    const other = github ? 'tracker-issues' : 'github-task-updates';
+    featurePreviews = [{ id: other, enabled: true }];
+    queryResult = {
+      data: graph({
+        workItemRef: ref,
+        workItemProvenance: 'project-board',
+        workItemNativeId: github ? undefined : 'native-id',
+      }),
+      isLoading: false,
+      refetch: vi.fn(),
+    };
+    useTaskWorkItemQuery.mockReturnValue({ isLoading: true });
+    const view = render(<TaskWorkspaceView taskId="task-alpha" />);
+    expect(screen.queryByTestId('task-write-back-section')).toBeNull();
+    for (const ids of [[preview], [preview, other]]) {
+      featurePreviews = ids.map((id) => ({ id, enabled: true }));
+      view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+      expect(
+        screen.getByTestId('task-write-back-section').getAttribute('data-send'),
+      ).toBe(String(github));
+      fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
+      expect(!!screen.queryByRole('button', { name: 'Review issue' })).toBe(
+        !github,
+      );
+      fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    }
   });
 
   test('mounts write-back history only in Details while the chat apps preview is enabled', () => {

@@ -4,6 +4,11 @@ An automation is work Station runs for you on a schedule: every weekday at
 9:00, every hour, or once at a set time. Open **Automations** in the sidebar
 (it was called Schedule; old `/schedule` links still work).
 
+For a one-time job, the built-in scheduler sets a timer for the scheduled
+time as it approaches. Keep the host running and awake. A busy host, the
+agent and notification delivery can all add delay. The regular minute check
+picks up jobs if the timer is missed.
+
 ## The list
 
 **Next 7 days** shows what runs from now to the end of the sixth day after
@@ -202,6 +207,10 @@ An approved chat-targeted proposal runs in its named chat. A Project proposal ru
 
 A GitHub source or rule proposal is a card that says, in Station's words,
 what it watches, what it opens, which agent it wakes, and with what limits.
+For new issue and pull request rules, **Watches** can still say workflow
+runs. The conditions alone may not identify the trigger. If you cannot
+tell what will start the Task, choose **Decline**.
+
 What the agent wrote (its name for it, its conditions, its reason, and the
 complete instructions a rule gives) is shown apart, under **Written by the
 agent**. Open **Instructions the agent will be given** to read them in full.
@@ -211,7 +220,7 @@ Confirming checks again that the agent's chat could still start that work,
 and refuses if an Agent it names has moved, changed or been removed. **Confirm** creates it, and only the Station operator can confirm.
 A confirmed source starts disabled and a confirmed rule starts observing: it
 records what it would do but starts nothing. Tick **Turn it on now** to
-enable the source, or set the rule live, in the same step. **Not now**
+enable the source, or set the rule live, in the same step. **Decline**
 creates nothing. Proposals are meant to come only from a message you typed
 into Station's chat. Work that an automation, another agent's result, the
 CLI or another Station started is refused. Station works out which message
@@ -221,8 +230,7 @@ continuation create a card. Nothing is created unless you confirm it, so
 read each card before confirming. The fix is tracked in
 [#4882](https://github.com/kontourai/station/issues/4882).
 
-
-When a chat proposes an automation, review the timing, destination and
+When a chat proposes a schedule, review the timing, destination and
 instructions before you create it. **Edit first** opens the form with the
 proposal filled in. You can approve it unchanged or choose **Create edited
 copy** to save your changes and leave the original proposal open. **Not now**
@@ -295,11 +303,28 @@ overnight"): the agent proposes an automation for you to approve.
   shows that it needs one, and its runs have no Station tools until someone
   re-creates it.
 - Start notifications are not sent; the old `notifyStart` setting is ignored.
-- GitHub automation rules currently trigger on completed workflow runs
-  through the GitHub automation feature previews.
+- GitHub rules can match a completed workflow run. Poll sources can also
+  match new issues and pull requests with an additional preview.
 
 See [the decision record](https://github.com/kontourai/station/blob/main/docs/decisions/automations-unify-schedules.md) for
 the rules behind this behaviour.
+
+## Trigger a rule when someone opens an issue or pull request
+
+On a personal Station, open **Settings → Advanced → Feature previews**.
+Enable **GitHub automation observations** and **GitHub new issue and pull
+request triggers**. To start Tasks, also enable **GitHub automation Tasks**.
+
+Use a GitHub poll source. For `github.issue.opened`, specify
+`issue.author_association` in the rule’s `match.where`. For
+`github.pull_request.opened`, specify `pull_request.author_association`.
+Choose whose submissions may trigger the rule. If you include people
+outside the repository’s owners, members and collaborators, keep approval
+mode set to `ask`.
+
+The first poll sets a starting point and skips existing items. Opening a
+draft pull request counts once. Marking it ready, editing it or merging it
+does not trigger another run. These rules do not support an episode policy.
 
 ## Keep a recurring GitHub workflow in one Task
 
