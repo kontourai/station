@@ -1748,10 +1748,12 @@ function ChatInputAreaContent({
           stale={modelsStale}
           runtimeOptions={modelRuntimeOptions}
           defaultForNewChats={newChatDefaultModel}
+          // As before the shared picker: outside the Chat workspace preview
+          // the reset is always offered, so an override the source does not
+          // flag (the same model on another provider) can still be undone.
           reset={
             modelResetOffered &&
-            isOverride &&
-            !currentExecutionAgentId &&
+            (!chatWorkspace || (isOverride && !currentExecutionAgentId)) &&
             onModelReset
               ? {
                   label: `Use ${modelResetSourceLabel(defaultModelSource)}`,

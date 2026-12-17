@@ -1924,6 +1924,22 @@ describe('ChatInputArea', () => {
     expect(onModelReset).toHaveBeenCalledOnce();
   });
 
+  test('offers the reset for an override its source does not flag, such as the same model on another provider', async () => {
+    const onModelReset = vi.fn();
+    renderChatInputArea({
+      modelQuery: '',
+      currentModel: 'shared-model',
+      currentModelSource: 'agent default',
+      currentProviderId: 'bedrock-prod',
+      onModelReset,
+    });
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Use default model' }),
+    );
+    expect(onModelReset).toHaveBeenCalledOnce();
+  });
+
   test('a reset waiting on the turn stays in place, unavailable, with its reason', async () => {
     const onModelReset = vi.fn();
     renderChatInputArea({

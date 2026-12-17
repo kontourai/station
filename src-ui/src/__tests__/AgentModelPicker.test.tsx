@@ -146,6 +146,20 @@ test('puts coding agents ahead of Station Assistant and keeps override routes in
   expect(modelChoiceKey(main)).not.toEqual(modelChoiceKey(remote));
 });
 
+test('a provider section reads as its connection name, not its id', () => {
+  const codex = entries[1]!;
+  expect(
+    agentModelSections({
+      ...codex,
+      models: codex.models.map((model) =>
+        (model.catalogRoute?.providerId ?? model.providerId) === 'cliproxy'
+          ? { ...model, providerName: 'CLIProxy · Team' }
+          : model,
+      ),
+    }).map((section) => section.label),
+  ).toEqual(['local', 'CLIProxy · Team']);
+});
+
 test('tab order follows rail, search, models, options and footer', () => {
   const { onRuntimeOptionChange } = mount();
   const dialog = screen.getByRole('dialog', { name: 'Agent & model' });

@@ -15,9 +15,11 @@ export function agentModelSections(entry: AgentModelEntry) {
     const key = model.executionAgentId
       ? JSON.stringify(['engine', model.executionAgentId])
       : JSON.stringify(['provider', provider]);
+    // A provider section reads as its connection's name ("Bedrock · Prod"),
+    // never the raw connection id the section is keyed by.
     const label = model.executionAgentId
       ? (model.engineName ?? entry.name)
-      : provider;
+      : (model.providerName ?? provider);
     const section = sections.get(key);
     if (section) section.models.push(model);
     else sections.set(key, { key, label, models: [model] });
