@@ -525,21 +525,23 @@ async function registerACPConnectionIdentity(
 /**
  * Puts a connection's record back as it was before this request wrote it,
  * only while the stored record is still the one this request wrote: a peer
- * that changed or removed it since keeps its commit (#5833).
+ * that changed or removed it since keeps its commit (#5833). Answers whether
+ * the record was put back.
  */
 async function takeBackACPRecord(
   ctx: RuntimeContext,
   previous: ACPConnectionConfig,
   written: ACPConnectionConfig,
-): Promise<void> {
+): Promise<boolean> {
   const config = await ctx.configLoader.loadACPConfig();
   const index = config.connections.findIndex(
     (candidate) => candidate.id === written.id,
   );
   if (index === -1 || !isDeepStrictEqual(config.connections[index], written))
-    return;
+    return false;
   config.connections[index] = previous;
   await ctx.configLoader.saveACPConfig(config);
+  return true;
 }
 
 /**
@@ -1652,21 +1654,29 @@ export function createACPRoutes(
                   'ACP connection registration was refused; taking the save back',
                   { id, error: errorMessage(error) },
                 );
-                await takeBackACPRecord(ctx, stored, next).catch(
-                  (restoreError) =>
-                    ctx.logger?.warn?.(
-                      'ACP connection record could not be put back',
-                      { id, error: errorMessage(restoreError) },
-                    ),
-                );
+                const restored = await takeBackACPRecord(
+                  ctx,
+                  stored,
+                  next,
+                ).catch((restoreError) => {
+                  ctx.logger?.warn?.(
+                    'ACP connection record could not be put back',
+                    { id, error: errorMessage(restoreError) },
+                  );
+                  return false;
+                });
                 await takeBackSettings?.().catch((restoreError) =>
                   ctx.logger?.warn?.(
                     'ACP connection settings could not be put back',
                     { id, error: errorMessage(restoreError) },
                   ),
                 );
-                await ctx.acpBridge.removeConnection(id).catch(() => {});
-                await connectNewACPConnection(ctx, stored);
+                // Only a record put back is reconnected as it was; a peer
+                // that changed the record since owns its own reconnect.
+                if (restored) {
+                  await ctx.acpBridge.removeConnection(id).catch(() => {});
+                  await connectNewACPConnection(ctx, stored);
+                }
                 throw error;
               }
               if (registered)
