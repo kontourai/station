@@ -70,7 +70,9 @@
 
     "src-ui/src/components/chat/AppearanceProposalCard.tsx",
 
-    "src-server/tools/station-control-appearance-tools.ts"
+    "src-server/tools/station-control-appearance-tools.ts",
+
+    "src-ui/src/components/__tests__/StationLandscape.browser.test.tsx"
   ],
 
   "checks": [
