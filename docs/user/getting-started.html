@@ -230,7 +230,7 @@ sh -c 'set -eu; file=$(mktemp &quot;${TMPDIR:-/tmp}/station-install.XXXXXX&quot;
 <p>Choose <strong>Graph</strong> to trace the selected item. Follow a parent or subtask to refocus the graph, open a linked conversation, or select a PR to review it when the review pane is available. Tracker and knowledge links find related work. A private follow-up stays with its author when they open the shared room.</p>
 <p>In chat History, <strong>Outline</strong> jumps between nearby user turns. <strong>Timing</strong> shows the selected turn and its recorded tool calls on a common time scale. The offset below each duration is measured from the turn start. Select a call to seek its recorded result, or its start if the result is missing. Unknown durations include calls without a confirmed end. These are replay timestamps, so they can include delivery delays.</p>
 <ul>
-<li>Choose <strong>All work</strong> and group by <strong>Tracker item</strong> to see references alongside ready GitHub issues from the Project's configured board. <strong>Start Task</strong> opens the active Task for that issue in this Project or creates one. If another Project has the open Task, Station tells you and leaves you on the map. If Station can’t copy the description and comments, it warns you and opens the new Task. Follow the issue link there to read the original. Browsing creates no Tasks. A Jira or Linear URL is a reference only. Station does not sync those boards.
+<li>Choose <strong>All work</strong> and group by <strong>Tracker item</strong> to see references alongside ready GitHub issues from the Project's configured board. <strong>Start Task</strong> opens the active Task for that issue in this Project or creates one. If another Project has the open Task, Station tells you and leaves you on the map. If Station can’t copy the description and comments, it warns you and opens the new Task. Follow the issue link there to read the original. Browsing creates no Tasks. A pasted Jira or Linear URL is a reference. To import a verified issue, <a href="#connect-jira-cloud-or-linear">connect the board in Project Tasks</a>.
 </li>
 <li>Choose <strong>Pull requests</strong> and group by repository or PR stack. The map uses local observations. Refresh reads Station again. Open the PR for a current review when status is unavailable or old.
 </li>
@@ -386,7 +386,7 @@ sh -c 'set -eu; file=$(mktemp &quot;${TMPDIR:-/tmp}/station-install.XXXXXX&quot;
 <p>To keep one chat as your personal agent, turn on <strong>Coordinator chat</strong> in Settings → Advanced → Feature previews, then choose <strong>Make this Houston</strong> in the chat's More menu. Home then pins it with <strong>Talk to Houston</strong>, and Station tells it when your work needs you, fails or finishes. See <a href="https://github.com/kontourai/station/blob/main/docs/user/houston.md">Houston</a>.</p>
 <h3 id="bring-an-issue-into-your-backlog">Bring an issue into your backlog</h3>
 <p>On a personal Station, enable <strong>GitHub issue import</strong> in <strong>Settings → Advanced → Feature previews</strong>. Open a local <strong>Project → Tasks → Import issue</strong>. The Station operator can browse open issues from the Project’s GitHub origin using the host’s signed-in GitHub CLI. This works without a GitHub Projects board.</p>
-<p>Search by words, issue number, or a plain GitHub issue URL. Try <code>label:P1</code> or <strong>Assigned to me</strong>. <strong>Save search</strong> keeps the query on this device for this Project and account. Choose a result to review its description.</p>
+<p>Search by words, issue number, or a plain GitHub issue URL. Try <code>label:P1</code> or <strong>Assigned to me</strong>. The <strong>Save search</strong> pin keeps the query on this device for this Project and account. Choose a result to review its description. Issue descriptions and Task proposals render Markdown, including read-only checklists. Remote images stay unloaded. Open the issue number to see the original.</p>
 <ul>
 <li><strong>Add to backlog</strong> creates a Task with the issue link, description excerpt and recent comments. It starts no agent. <strong>Open Task</strong> returns to work already linked to that issue.
 </li>
@@ -396,11 +396,36 @@ sh -c 'set -eu; file=$(mktemp &quot;${TMPDIR:-/tmp}/station-install.XXXXXX&quot;
 </li>
 <li>Review the goal, checklist and first step. If the proposal omits the original issue or names a different one, choose whether to link the original or create without a link. Ask for a correction if the brief itself is wrong. Only <strong>Create Task</strong> accepts a proposal. One open Task can use the issue as its primary source.
 </li>
-<li>To keep a second link, choose <strong>Attach as a reference to an existing Task</strong>. This leaves the Task’s primary issue unchanged.
+<li>To keep a second link, choose <strong>Attach to an existing Task</strong>. This leaves the Task’s primary issue unchanged.
 </li>
 </ul>
-<p>For another tracker, paste a plain HTTPS link without a query or fragment. You can attach it or prepare a draft. Add the issue details yourself. Station does not fetch or sync Linear or Jira through this preview.</p>
+<p>For another tracker, paste a plain HTTPS link without a query or fragment. You can attach it or prepare a draft. Add the issue details yourself. To import the issue itself, <a href="#connect-jira-cloud-or-linear">connect Jira Cloud or Linear</a> and use <strong>Trackers</strong>.</p>
 <p>Import leaves GitHub unchanged. The separate <strong>Task tracker follow-ups</strong> preview can bring new comments and check results into the Task brief. For multiple proposed Tasks, the <a href="settings.html#coordinator-in-general">Project coordinator</a> can also review a list of work with you in <code>#general</code>.</p>
+<h3 id="send-an-update-to-github">Send an update to GitHub</h3>
+<p>On a personal Station, enable <strong>GitHub Task updates</strong> in <strong>Settings → Advanced → Feature previews</strong>. As the operator, open a Task created from a verified GitHub issue and go to <strong>Details → Written to the issue</strong>.</p>
+<ol>
+<li>Choose a comment, Task link, kept pull requests, completed Task summary or status label. A Task link posts a comment linking back to the Station Task. Enter the HTTPS address your team uses to reach Station. The link grants no access.
+</li>
+<li>Select <strong>Review GitHub update</strong>. Check the open issue, the GitHub account and the text. <strong>View source</strong> shows the Markdown behind a post. Anyone who can read the issue can see what you post.
+</li>
+<li>Choose <strong>Send to GitHub</strong> or <strong>Cancel</strong>. Each update needs a new review. Editing the Task alone sends nothing.
+</li>
+</ol>
+<p>Status updates require a matching <code>status:</code> label, such as <code>status:ready</code>. Station leaves unrelated labels alone. <strong>Triage</strong> and <strong>Canceled</strong> stay local. If Station offers <strong>Record skipped update</strong>, you can keep the reason in the history without sending anything. For an unconfirmed update, check the issue before doing anything else. Station blocks another copy.</p>
+<h3 id="connect-jira-cloud-or-linear">Connect Jira Cloud or Linear</h3>
+<ol>
+<li>On a personal Station, enable <strong>Jira and Linear</strong> in <strong>Settings → Advanced → Feature previews</strong>. In a local <strong>Project → Tasks</strong>, select <strong>Trackers</strong>. Choose <strong>Jira</strong> or <strong>Linear</strong>. Set up the account on the host or an owner device with permission to manage access.
+</li>
+<li>For Jira Cloud, enter the site (for example <code>acme.atlassian.net</code>), project key, Atlassian email and an API token for that site. For Linear, enter the workspace slug from the URL, team key and a personal API key. Use <strong>Get a key</strong> for the provider’s settings. Choose <strong>Connect</strong>. Check the name and board before continuing. Each Station owner can connect one board per provider per Project. The host needs an unlocked OS keyring.
+</li>
+<li><strong>Browse</strong>, search title words, or paste a key or canonical link. Review the issue, assignees and destination Project. <strong>Add Task</strong> copies the title and up to 12,000 characters of the description into Station. It opens the existing open Task in this Project if you already imported the issue. Anyone who can read the shared Task can see the imported material.
+</li>
+<li>Leave the connection read-only or open <strong>Trackers → Settings</strong>. Enable reviewed comments to post individual kept GitHub PR links or approve and post a completed Task’s summary. For Task links, supply the HTTPS origin where your team opens Station. Map the current and desired statuses to different workflow states to enable moves. <strong>Save</strong> changes only Station.
+</li>
+<li>Open <strong>Task → Plan → Review issue</strong> and check the issue. Confirm each outgoing change separately. The issue can only move through provider transitions that Station can verify. A completed Task with kept PRs needs all of them verified merged before sharing a result or moving to Done. Check <strong>Details → Written to the issue</strong> for attempts. Retry a refused change from the review. If delivery is uncertain, inspect the issue directly. Station blocks a repeat to avoid duplicate posts.
+</li>
+</ol>
+<p>There is no background polling or automatic write on a Task change. To remove a credential, choose <strong>Disconnect</strong> in the board settings and confirm. This keeps the Task, brief, links and history. Revoke the API key with the provider if it is no longer needed.</p>
 <h3 id="work-with-a-linked-task">Work with a linked Task</h3>
 <p>On a Project's Tasks board, a GitHub issue offers <strong>Start Task</strong>. It copies the issue's description and latest comments into a new Task and links back to the issue; if the issue already has an open Task, Station opens that Task instead.</p>
 <p>After reload, an accepted card offers <strong>Open Task</strong>. The Task description is the Goal sentence. Its shared Task document keeps the complete accepted brief. If saving that document fails after creation, the proposal shows a recovery error: retry <strong>Create Task</strong> to finish saving the same Task.</p>
