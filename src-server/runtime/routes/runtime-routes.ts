@@ -4221,6 +4221,8 @@ export function configureRuntimeRoutes(
       (await context.configLoader.loadAppConfig()).serverUpdateDownloadPolicy,
     reserveIdleRestart: async () =>
       context.orchestrationService.reserveIdleRestart(),
+    reserveRestartReview: async () =>
+      context.orchestrationService.reserveRestartReview(),
     subscribe: (listener) => context.eventBus.subscribe(listener),
     publish: (state) =>
       context.eventBus.emit(SERVER_EVENTS.SERVER_UPDATE_CHANGED, state),
