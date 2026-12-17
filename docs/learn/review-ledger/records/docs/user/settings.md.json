@@ -5,7 +5,7 @@
 
   "state": "source-reviewed",
 
-  "summary": "Settings navigation, preview controls and defaults, device hosts, linked pull request search, installation analytics consent and GitHub automation rule details.",
+  "summary": "Settings navigation, preview controls and defaults, device hosts, linked pull request search, installation analytics consent, local server updates and GitHub automation rule details.",
 
   "limits": "Source and component evidence. No physical foldable, live device host, provider, shared deployment or packaged telemetry sender was used.",
 
@@ -312,7 +312,11 @@
 
     "src-server/routes/orchestration/task-room-shared-http.ts",
 
-    "src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"
+    "src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx",
+
+    "src-ui/src/views/settings/ConnectedServerUpdates.tsx",
+
+    "src-ui/src/components/updates/ManagedHostUpdate.tsx"
   ],
 
   "checks": [

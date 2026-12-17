@@ -122,7 +122,8 @@ export function UpdatesPanel({
   const nativeApp = profile.isDesktop || profile.isMobile;
   const notices = useUpdateNotices();
   const server = useConnectedServerUpdateContext();
-  const builtInServer = server.kind === 'embedded-sidecar';
+  const builtInServer =
+    server.kind === 'embedded-sidecar' && !server.managedHost;
   // An observer of the query the server card (or the developer source
   // disclosure) asks for: it never fetches, so a built-in server's source
   // check still runs only when a developer opens that disclosure.
@@ -206,7 +207,7 @@ export function UpdatesPanel({
       availableNotes:
         desktopPhase?.status === 'available' ? desktopPhase.notes : null,
     });
-  if (!builtInServer)
+  if (server.kind !== 'embedded-sidecar')
     releaseSources.push({
       key: 'server',
       label: 'Server',
