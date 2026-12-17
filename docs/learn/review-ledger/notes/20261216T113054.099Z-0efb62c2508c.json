@@ -1,0 +1,17 @@
+{
+  "revision": "a496e94cf2df5ee9a492a6f2be5d91ba24c8da31",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed Browse all conversations, phone Inbox visibility and the shared composer and transcript owners. The dock now supplies its reader wrapper layout alongside child navigation so saved chats can open before transcript styles load. The same display and hidden rules apply. Placement, connection authority, history selection and Project controls are unchanged.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed Browse all conversations, phone Inbox visibility and the shared composer and transcript owners. The dock now supplies its reader wrapper layout alongside child navigation so saved chats can open before transcript styles load. The same display and hidden rules apply. Placement, connection authority, history selection and Project controls are unchanged.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed Browse all conversations, phone Inbox visibility and the shared composer and transcript owners. The dock now supplies its reader wrapper layout alongside child navigation so saved chats can open before transcript styles load. The same display and hidden rules apply. Placement, connection authority, history selection and Project controls are unchanged.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed Browse all conversations, phone Inbox visibility and the shared composer and transcript owners. The dock now supplies its reader wrapper layout alongside child navigation so saved chats can open before transcript styles load. The same display and hidden rules apply. Placement, connection authority, history selection and Project controls are unchanged.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed Browse all conversations, phone Inbox visibility and the shared composer and transcript owners. The dock now supplies its reader wrapper layout alongside child navigation so saved chats can open before transcript styles load. The same display and hidden rules apply. Placement, connection authority, history selection and Project controls are unchanged.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed Browse all conversations, phone Inbox visibility and the shared composer and transcript owners. The dock now supplies its reader wrapper layout alongside child navigation so saved chats can open before transcript styles load. The same display and hidden rules apply. Placement, connection authority, history selection and Project controls are unchanged.","inputs":["src-ui/src/components/chat/chat.css"]}
+  ]
+}

@@ -47,18 +47,17 @@ The decision is made; its implementation is not finished.
   service, the container, and the archive launcher's service child start.
   Those records name the supervisor as the instance's owner.
   `STATION_DIRECT_LAUNCH=1` keeps the direct start.
-- Not shipped: Desktop as a client. Desktop still ships the Desktop-owned
-  sidecar lifecycle from ADR 0015. `station service run` keeps its own health
-  loop above the supervisor, and the archive launcher keeps its update
-  transaction.
-- The remaining work follows the delivery phases in the
-  [design](../design/process-supervisor.md). No open issue tracks phases 2 to
-  4 yet.
+- Desktop still owns the local sidecar in app-only mode. The
+  [host download preview](../guides/desktop-build.md#app-only-host-download-preview)
+  changes where the host comes from. The [desktop lifecycle decision](desktop-host-lifecycle.md#delivery)
+  tracks service integration and the choice of lifetime. `station service run`
+  keeps its health loop above the supervisor, and the archive launcher keeps
+  its update transaction.
 
 ## Rationale
 
-Every restart path today interrupts running work, and three supervisors (the
-Desktop sidecar loop, `station service run`, and the archive launcher) behave
+The original restart paths interrupted running work. Three supervisors (the
+Desktop sidecar loop, `station service run`, and the archive launcher) behaved
 differently. One supervisor that holds the listeners lets the core server be
 restarted or upgraded while connections wait in the kernel backlog instead of
 being refused, and gives every launch mode the same rollback and crash
