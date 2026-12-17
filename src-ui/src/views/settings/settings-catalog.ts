@@ -1275,8 +1275,9 @@ const SETTINGS_MESSAGES = {
   scopeMixed: 'Exports and imports include this Station and this device.',
   scopeTemporary: 'Available only for this browser session.',
   scopeInformational: 'Status and guidance for this Station.',
-  unavailableMobile:
+  unavailableHaptics:
     'Available on a mobile device with haptic feedback support.',
+  unavailableMobile: 'Available in the mobile app.',
   unavailableDesktop: 'Available in the desktop app.',
   unavailableStatus: 'Unavailable',
   targetUnavailable: 'That Settings target is no longer available.',
@@ -1458,6 +1459,29 @@ export interface SettingsPaletteCommand {
   highlight?: SettingsCatalogId;
 }
 
+export function unavailableSettingsPlatform(
+  entry: SettingsCatalogEntry,
+  profile: { isMobile: boolean; isDesktop: boolean },
+) {
+  if (entry.conditional === 'mobile' && !profile.isMobile) return 'mobile';
+  if (entry.conditional === 'desktop' && !profile.isDesktop) return 'desktop';
+}
+
+export function settingsPlatformMessage(
+  id: string,
+  platform: 'mobile' | 'desktop',
+  locale: IntlLocale,
+) {
+  return formatSettingsMessage(
+    platform === 'desktop'
+      ? 'unavailableDesktop'
+      : id === 'haptic-feedback'
+        ? 'unavailableHaptics'
+        : 'unavailableMobile',
+    locale,
+  );
+}
+
 const CATALOG_BY_ID = new Map<string, SettingsCatalogEntry>(
   SETTINGS_CATALOG.map((entry) => [entry.id, entry]),
 );
@@ -1626,12 +1650,7 @@ export function settingsPaletteCommands(options: {
       (entry.conditional !== 'chat-workspace' ||
         options.chatWorkspaceEnabled === true),
   ).map((entry) => {
-    const unavailable =
-      entry.conditional === 'mobile' && !options.isMobile
-        ? ('mobile' as const)
-        : entry.conditional === 'desktop' && !options.isDesktop
-          ? ('desktop' as const)
-          : undefined;
+    const unavailable = unavailableSettingsPlatform(entry, options);
     return {
       id: `settings:${entry.id}` as SettingsPaletteCommand['id'],
       label: entry.title,

@@ -1079,6 +1079,13 @@ import { ConnectionsProvider } from '@kontourai/station-connect';
 
 Returns the full connections context. Must be called inside `ConnectionsProvider`.
 
+Use `captureRequestAuthority()` to build a query key while rendering. It reads
+the live selection, origin, authority generation, credential state and route
+identity without reading the credential or its dispatch generation. It returns
+`null` when there is no active connection. A request still needs the full
+`captureCredentialEvidence()` at dispatch. Both snapshots support
+`isCredentialEvidenceCurrent()` to reject a superseded selection.
+
 ```ts
 const {
   connections,        // SavedConnection[]

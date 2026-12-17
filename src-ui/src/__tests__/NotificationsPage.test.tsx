@@ -188,6 +188,7 @@ vi.mock('../contexts/ApiBaseContext', () => ({
 const navigate = vi.fn();
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate }),
+  useNavigationActions: () => ({ navigate }),
 }));
 
 import userEvent from '@testing-library/user-event';
@@ -614,8 +615,9 @@ describe('NotificationsPage', () => {
   test.each([
     { inbox: 'empty', key: '{Enter}' },
     { inbox: 'non-empty', key: ' ' },
+    { inbox: 'split', key: '{Enter}' },
   ])(
-    'For you shows an unread mention with a $inbox host inbox, never beside All caught up, and opens it from the keyboard',
+    'an unread mention opens from the keyboard in a $inbox inbox and never appears beside All caught up',
     async ({ inbox, key }) => {
       const id = 'c1000000-0000-4000-8000-000000000001';
       const messageId = 'a1000000-0000-4000-8000-000000000009';
@@ -671,13 +673,26 @@ describe('NotificationsPage', () => {
         .spyOn(navigationStore, 'navigate')
         .mockImplementation(() => {});
       try {
-        renderPage();
-        const forYou = screen.getByRole('region', { name: 'For you' });
-        const row = within(forYou).getByRole('button', {
-          name: /Lin mentioned you in #general, unread/,
-        });
-        expect(screen.queryByText('All caught up')).toBeNull();
-        row.focus();
+        if (inbox === 'split') {
+          snoozePreviews = [{ id: 'notification-inbox', enabled: true }];
+          renderPage();
+          fireEvent.click(
+            screen.getByRole('tab', { name: 'Mentions, needs attention' }),
+          );
+          expect(markPersonRead).not.toHaveBeenCalled();
+          expect(
+            screen.getByText('@Ada the pricing copy is ready.'),
+          ).toBeTruthy();
+          screen.getByRole('button', { name: 'Open in room' }).focus();
+        } else {
+          renderPage();
+          const forYou = screen.getByRole('region', { name: 'For you' });
+          const row = within(forYou).getByRole('button', {
+            name: /Lin mentioned you in #general, unread/,
+          });
+          expect(screen.queryByText('All caught up')).toBeNull();
+          row.focus();
+        }
         await userEvent.keyboard(key);
         await waitFor(() =>
           expect(markPersonRead).toHaveBeenCalledWith(
@@ -686,6 +701,7 @@ describe('NotificationsPage', () => {
         );
         expect(open).toHaveBeenCalledWith(path);
       } finally {
+        snoozePreviews = [];
         open.mockRestore();
       }
     },
@@ -1661,6 +1677,138 @@ describe('NotificationsPage attention count scope', () => {
     attention = { items: [], pendingCount: 0 };
     sessions = [];
     acknowledgeAttentionItem.mockReset();
+  });
+
+  describe('Notification inbox preview', () => {
+    beforeEach(() => {
+      snoozePreviews = [{ id: 'notification-inbox', enabled: true }];
+      attention = {
+        pendingCount: 2,
+        items: [
+          { ...failedItem('one', 'Build failed'), projectSlug: 'store' },
+          { ...failedItem('two', 'Tests failed'), projectSlug: 'web' },
+        ],
+      };
+      notifications = [
+        {
+          id: 'notice',
+          source: 'scheduler',
+          category: 'info',
+          title: 'Release ready',
+          priority: 'normal',
+          status: 'delivered',
+          createdAt: AT,
+          updatedAt: AT,
+          metadata: { projectSlug: 'store' },
+        },
+      ];
+    });
+    afterEach(() => {
+      snoozePreviews = [];
+    });
+
+    test('keeps the selected request on refresh, groups both feeds and restores the original page when disabled', () => {
+      const view = renderPage();
+      expect(
+        screen.getByRole('tab', {
+          name: /^Needs attention\s*2$/,
+          selected: true,
+        }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Release ready' }),
+      ).toBeNull();
+      const detail = () =>
+        within(screen.getByRole('region', { name: 'Notification details' }));
+      expect(detail().getByText('Build failed')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Tests failed' }));
+      attention = {
+        pendingCount: 3,
+        items: [failedItem('new', 'Deploy failed'), ...attention.items],
+      };
+      view.refresh();
+      expect(
+        screen.getAllByRole('button', { name: /failed$/ })[0]?.textContent,
+      ).toContain('Deploy failed');
+      expect(detail().getByText('Tests failed')).toBeTruthy();
+      fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Group by Project' }));
+      fireEvent.click(screen.getByRole('button', { name: 'web' }));
+      expect(screen.queryByRole('button', { name: 'Tests failed' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Build failed' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Release ready' }));
+      expect(detail().getByText('Release ready')).toBeTruthy();
+      snoozePreviews = [];
+      view.refresh();
+      expect(
+        screen.queryByRole('tablist', { name: 'Notification views' }),
+      ).toBeNull();
+      expect(screen.getAllByTestId('attention-item')).toHaveLength(3);
+    });
+
+    test('resolves a pairing link once and keeps a later choice when the target disappears', () => {
+      window.history.replaceState({}, '', '/notifications?pairing=target');
+      const view = renderPage();
+      expect(screen.queryByTestId('attention-item')).toBeNull();
+      const previous = attention;
+      attention = {
+        pendingCount: 3,
+        items: [
+          ...previous.items,
+          {
+            id: 'device-pairing:target',
+            kind: 'device-pairing',
+            title: 'Pair tablet',
+            createdAt: AT,
+            updatedAt: AT,
+            deviceName: 'tablet',
+            viewerCanDecide: true,
+            openHref: '/connections',
+            source: { requestId: 'target' },
+          },
+        ],
+      };
+      view.refresh();
+      expect(screen.getByTestId('attention-item').textContent).toContain(
+        'Pair tablet',
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Tests failed' }));
+      attention = previous;
+      view.refresh();
+      expect(screen.getByTestId('attention-item').textContent).toContain(
+        'Tests failed',
+      );
+    });
+
+    test('a failed activity read keeps attention actionable and a missing link never selects another decision', () => {
+      notificationsError = new TypeError('Failed to fetch');
+      window.history.replaceState({}, '', '/notifications?pairing=gone');
+      const view = renderPage();
+      expect(
+        screen.getByText('That pairing request is no longer available.'),
+      ).toBeTruthy();
+      expect(screen.queryByTestId('attention-item')).toBeNull();
+      expect(screen.getByText("Couldn't load activity")).toBeTruthy();
+      fireEvent.click(screen.getByRole('tab', { name: 'All' }));
+      const search = screen.getByPlaceholderText('Search notifications…');
+      search.focus();
+      fireEvent.change(search, { target: { value: 'unmatched' } });
+      expect(document.activeElement).toBe(search);
+      fireEvent.change(search, { target: { value: '' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Build failed' }));
+      expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+      notificationsError = null;
+      view.refresh();
+      chooseRowAction('Mark done');
+      expect(screen.queryByRole('button', { name: 'Build failed' })).toBeNull();
+      expect(
+        screen.getByRole('tab', { name: /^Needs attention\s*1$/ }),
+      ).toBeTruthy();
+      act(() => {
+        expect(undoLatestAction()).toBe(true);
+      });
+      expect(screen.getByRole('button', { name: 'Build failed' })).toBeTruthy();
+    });
   });
 
   test('unfiltered, the heading renders exactly the bell badge count', () => {

@@ -21,6 +21,7 @@ import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { MemoryDraft } from './MemoryDraft';
+import { MemorySkillDraft } from './MemorySkillDraft';
 import './MemoryReview.css';
 import { StatusChip } from '../../components/StatusChip';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
@@ -136,15 +137,7 @@ function QueueCard({
   return (
     <li className="memory-review__card" aria-label={item.question}>
       <div className="memory-review__card-head">
-        <div className="memory-review__heading">
-          <h4>{item.question}</h4>
-          {!open && !decided && (
-            <span className="memory-review__subject">
-              {item.proposed.property} · {item.proposed.value}
-            </span>
-          )}
-        </div>
-        {!open && !decided ? (
+        {!open && !decided && (
           <Button
             onClick={() => {
               setOpen(true);
@@ -153,17 +146,27 @@ function QueueCard({
           >
             Review
           </Button>
-        ) : decided && item.decision ? (
-          <StatusChip
-            tone={item.decision.outcome === 'reject' ? 'neutral' : 'positive'}
-          >
-            {DECISION_TEXT[item.decision.outcome]}
-          </StatusChip>
-        ) : item.decision?.outcome === 'hold' ? (
-          <StatusChip tone="neutral">Left open</StatusChip>
-        ) : (
-          <StatusChip tone="caution">Needs a decision</StatusChip>
         )}
+        <div className="memory-review__heading">
+          <h4>{item.question}</h4>
+          {!open && !decided && (
+            <span className="memory-review__subject">
+              {item.proposed.property} · {item.proposed.value}
+            </span>
+          )}
+        </div>
+        {(open || decided) &&
+          (decided && item.decision ? (
+            <StatusChip
+              tone={item.decision.outcome === 'reject' ? 'neutral' : 'positive'}
+            >
+              {DECISION_TEXT[item.decision.outcome]}
+            </StatusChip>
+          ) : item.decision?.outcome === 'hold' ? (
+            <StatusChip tone="neutral">Left open</StatusChip>
+          ) : (
+            <StatusChip tone="caution">Needs a decision</StatusChip>
+          ))}
       </div>
       {(open || decided) && (
         <details open={warn}>
@@ -304,6 +307,8 @@ function MemoryReviewPanel({
   scope: ReviewScope;
   onFailure: (error: unknown) => void;
 }) {
+  const cache = useQueryClient();
+  const [skill, setSkill] = useState<MemoryQueueItem | null>(null);
   const [draft, setDraft] = useState<MemoryRecallEntry | null | undefined>(
     undefined,
   );
@@ -403,6 +408,7 @@ function MemoryReviewPanel({
   const decidedItems = queue.data?.items.filter(
     (item) => item.status === 'decided',
   );
+  const routines = decidedItems?.filter((item) => item.canDraftSkill) ?? [];
   return (
     <section aria-label="Review memory" className="memory-review">
       <div className="memory-review__card-head">
@@ -411,6 +417,20 @@ function MemoryReviewPanel({
           <Button onClick={() => setDraft(null)}>Add memory</Button>
         )}
       </div>
+      {skill && (
+        <MemorySkillDraft
+          item={skill}
+          client={client}
+          isCurrent={scope.isCurrent}
+          onFailure={onFailure}
+          onStale={(latest) => {
+            setSkill(null);
+            setLastNote('This routine has changed.');
+            cache.setQueryData(['memory', 'queue', ...scopeKey], latest);
+          }}
+          onClose={() => setSkill(null)}
+        />
+      )}
       {draft !== undefined && (
         <MemoryDraft
           client={client}
@@ -446,7 +466,7 @@ function MemoryReviewPanel({
               }
             />
           )}
-          {queue.data && pending?.length === 0 && (
+          {queue.data && pending?.length === 0 && routines.length === 0 && (
             <Empty label="Nothing is waiting for you" />
           )}
           {pending && pending.length > 0 && (
@@ -485,6 +505,17 @@ function MemoryReviewPanel({
                 : `${queue.data.recallableWithoutReview} more memories didn’t need checking. Confirm them in search to add them to new chats.`}
             </p>
           )}
+          {routines.map((item) => (
+            <div key={item.itemId} className="memory-review__card-head">
+              <div className="memory-review__heading">
+                <span className="memory-review__subject">Repeated routine</span>
+                <div className="memory-review__routine">
+                  {item.proposed.value}
+                </div>
+              </div>
+              <Button onClick={() => setSkill(item)}>Draft skill</Button>
+            </div>
+          ))}
           {decidedItems && decidedItems.length > 0 && (
             <details className="memory-review__decided">
               <summary>Decided ({decidedItems.length})</summary>

@@ -135,6 +135,12 @@ export class FeaturePreviewRegistry {
         'Talk in a chat, listen to replies and manage speech services. Speech services may send audio or text off this device.',
     });
     this.rememberConsumer({
+      id: 'notification-inbox',
+      label: 'Notification inbox',
+      description:
+        'Review requests beside the list, see mentions and group notifications by Project.',
+    });
+    this.rememberConsumer({
       id: 'task-inbox-actions',
       label: 'Task Inbox actions',
       description:
@@ -168,7 +174,7 @@ export class FeaturePreviewRegistry {
       id: 'ops-cockpit',
       label: 'Ops Cockpit',
       description:
-        'Show work lanes and Standing Agents in the installed Ops Cockpit reference layout.',
+        'Show work lanes and Orbit in the installed Ops Cockpit reference layout.',
     });
     this.chatWorkspace = this.bind({
       id: 'chat-workspace',

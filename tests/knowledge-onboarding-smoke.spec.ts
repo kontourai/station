@@ -278,6 +278,17 @@ test.describe
         });
         const check = section.getByRole('button', { name: 'Check folder' });
         await expect(path).toBeFocused();
+        await section
+          .getByText('Copy from GitHub, Notion or another source')
+          .click();
+        await section
+          .getByLabel('Copy from', { exact: true })
+          .selectOption('drive');
+        await expect(section.getByText('GOOGLE_DRIVE_TOKEN')).toBeVisible();
+        await expect(
+          section.getByText(/station knowledge snapshot drive/),
+        ).toBeVisible();
+        await expect(connect).toBeDisabled();
         await path.fill(vaultDir);
         await path.press('Escape');
         await check.click();
@@ -368,6 +379,32 @@ test.describe
             });
           }
         }
+        await page.goto('/customize/knowledge');
+        const panel = page.getByRole('region', { name: 'Search sources' });
+        const all = panel.getByRole('searchbox', {
+          name: 'Search all sources',
+        });
+        await all.fill('PINE-463');
+        await all.press('Enter');
+        await expect(
+          panel.getByText('welcome.md', { exact: true }),
+        ).toBeVisible();
+        await expect(panel.locator('mark')).toHaveText('PINE-463');
+        await panel
+          .getByLabel('Knowledge source')
+          .selectOption({ label: 'Personal · Personal knowledge store' });
+        const personal = panel.getByRole('searchbox', {
+          name: 'Search this source',
+        });
+        await expect(personal).toHaveValue('PINE-463');
+        await expect(
+          panel.getByText('welcome.md', { exact: true }),
+        ).toHaveCount(0);
+        await personal.press('Enter');
+        await expect(
+          panel.getByText(/Nothing in this source matches/),
+        ).toBeVisible();
+        await page.goto('/settings?view=knowledge');
         await folder.getByRole('button', { name: 'Disconnect' }).click();
         const dialog = page.getByRole('dialog', { name: 'Disconnect folder?' });
         await dialog.getByRole('button', { name: 'Cancel' }).click();

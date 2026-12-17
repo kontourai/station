@@ -1,0 +1,11 @@
+{
+  "revision": "aa5d1253c119fd73416acd75a5a0f8e3ae4eba8b",
+
+  "notes": [
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the controller database and SQLite sidecars against the Windows owner migration. Only an unprotected file with one link, the account's full-control rule, a verified private parent and a matching Administrators default owner may change ownership. Station verifies the protected result before use.","inputs":["docs/guides/home-transfer-controller.md","packages/shared/src/windows-file-security.ts","src-server/runtime/routes/__tests__/project-room-setup-storage.test.ts","src-server/security/continuity-storage.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Traced room enrollment and witness storage through the continuity reader and retained parent. The Windows owner check stays local to private file handling. The paired writer, checkpoint and promotion protocol are unchanged.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-server/security/continuity-storage.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the lifecycle journal and Windows log paths. Their handle access and owner checks remain unchanged. Only continuity files can adopt the process user's ownership from the exact Administrators token default. The hosted persistence restriction still applies.","inputs":["docs/guides/deployment.md","packages/shared/src/windows-file-security.ts"]}
+  ]
+}
