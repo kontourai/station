@@ -134,6 +134,10 @@
           ],
           [
             "Seatbelt profile under the real kernel",
+            "a Station root that is a link keeps its installs readable through the link and its data hidden (#4807)"
+          ],
+          [
+            "Seatbelt profile under the real kernel",
             "a hidden file cannot be hard-linked or cloned into the workspace"
           ],
           [

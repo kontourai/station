@@ -857,6 +857,62 @@ describe.skipIf(!probe.ok)(
       }
     });
 
+    test('a Station root that is a link keeps its installs readable through the link and its data hidden (#4807)', async () => {
+      // The installer names its install root through the root as named, so a
+      // linked root's installs must run from the named path.
+      const realRoot = join(root, 'real-station-root');
+      const linkedRoot = join(root, 'linked-station-root');
+      mkdirSync(join(realRoot, 'installs', 'stable'), { recursive: true });
+      writeFileSync(
+        join(realRoot, 'installs', 'stable', 'engine.js'),
+        'installed through link\n',
+      );
+      writeFileSync(join(realRoot, 'instances.json'), 'fixture-root-secret\n');
+      rmSync(linkedRoot, { force: true });
+      symlinkSync(realRoot, linkedRoot);
+      const launch = await prepareConfinedClaudeLaunch({
+        workspace: canonicalPath(worktree),
+        configDir: join(stationHome, 'confined-homes', 'claude'),
+        stationHome,
+        home,
+        stationRoot: linkedRoot,
+      });
+      try {
+        const profile = seatbeltProfile(launch.grants);
+        const cat = (path: string) =>
+          spawnSync(SANDBOX_EXEC, ['-p', profile, '/bin/cat', path], {
+            encoding: 'utf8',
+            windowsHide: true,
+          });
+        for (const installed of [
+          join(linkedRoot, 'installs', 'stable', 'engine.js'),
+          join(realRoot, 'installs', 'stable', 'engine.js'),
+        ]) {
+          const read = cat(installed);
+          expect(read.status, installed).toBe(0);
+          expect(read.stdout, installed).toBe('installed through link\n');
+        }
+        for (const secret of [
+          join(linkedRoot, 'instances.json'),
+          join(realRoot, 'instances.json'),
+        ]) {
+          const read = cat(secret);
+          expect(read.status, secret).not.toBe(0);
+          expect(read.stdout, secret).not.toContain('fixture-root-secret');
+        }
+        // The link's own metadata is readable, not the root's listing.
+        const listing = spawnSync(
+          SANDBOX_EXEC,
+          ['-p', profile, '/bin/ls', `${linkedRoot}/`],
+          { encoding: 'utf8', windowsHide: true },
+        );
+        expect(listing.stdout).not.toContain('instances.json');
+      } finally {
+        launch.cleanup();
+        rmSync(linkedRoot, { force: true });
+      }
+    });
+
     test('a hidden file cannot be hard-linked or cloned into the workspace', async () => {
       const secret = join(home, '.ssh', 'id_ed25519');
       const hard = await confined(
