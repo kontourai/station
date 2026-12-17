@@ -481,14 +481,16 @@ no test runs the deferred serializers. An exporter package that cannot load now
 fails inside VoltAgent's existing processor setup, which drops VoltOps export
 quietly, as it already did for an exporter that could not be constructed.
 
-The stream finish tests pin Core 2.11.0 and AI SDK 6.0.336. The installed
+The stream finish tests pin Core 2.11.0 and AI SDK 6.0.346. The installed
 CommonJS and ESM entry points for `ai` and `ai/test` matched the registry
-archive verified against the lockfile. Compared with 6.0.330, the SDK changed
-UI stream tool error handling, tool header redaction and UI message validation.
-The normal text finish callback sequence is unchanged. When either version
-changes, review the source delta and run all eight format and flush strategy
-cases on the new pair. Retain the held processor, callback order, consumer
-EOF and cleanup assertions. These cases cover normal text completion only.
+archive verified against the lockfile. Between 6.0.336 and 6.0.346, only the
+version constant changed in the `ai` entry points. The `ai/test` entry points
+were byte-identical.
+
+When either version changes, review the source delta and run all eight
+combinations of module format and flush strategy on the new pair. Retain the
+held processor, callback order, consumer EOF and cleanup assertions. These
+cases cover normal text completion only.
 
 The lifecycle allowlist still owns the stronger
 exact-hook and artifact proofs; a successful raw pnpm install is not their

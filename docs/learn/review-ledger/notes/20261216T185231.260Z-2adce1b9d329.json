@@ -1,0 +1,7 @@
+{
+  "revision": "6b271fdbd5fc8d71dfe9a914d51a6611ca1d3cd0",
+
+  "notes": [
+    {"path":"docs/user/appearance.md","note":"The visual stylesheet now emits the photo rules in the same form as its other selectors. Chromium parsed all nine fit and dimming combinations identically before and after. This preserves the documented personal background behavior.","inputs":["docs/user/appearance.md","src-ui/src/lib/custom-appearance/visual-css.ts"]}
+  ]
+}

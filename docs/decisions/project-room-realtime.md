@@ -25,12 +25,9 @@ bursts, bound slow-reader buffers, and preserve reconnect reconciliation and
 current authorization checks. A transport switch must not change durable
 history or grant access.
 
-For a future many-channel chat experience with frequent typing, presence and
-subscription changes, an authenticated multiplexed WebSocket is the preferred
-candidate. Shared multiplexed SSE remains an alternative for mostly passive
-subscriptions. This is a provisional architectural preference, not a measured
-performance result. A WebSocket implementation is not required for the current
-single mounted Project Room.
+The original proposal favored an authenticated multiplexed WebSocket for
+many active channels. The implementation uses shared SSE for those channels,
+including typing and presence. The reasons for that choice follow.
 
 ## Delivered: one multiplexed SSE stream per Project (#4798)
 

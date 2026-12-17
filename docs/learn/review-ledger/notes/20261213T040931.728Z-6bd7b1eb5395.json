@@ -1,0 +1,11 @@
+{
+  "revision": "3509852f6d5ee613b5fe23ee1aed4aa8789b2e4b",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"One product journey added, automation-chat-held-visual, run in the shared-instance-exclusive phase; the manifest rules these pages describe are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"One product journey added, automation-chat-held-visual, run in the shared-instance-exclusive phase; the manifest rules these pages describe are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"One product journey added, automation-chat-held-visual, run in the shared-instance-exclusive phase; the manifest rules these pages describe are unchanged.","inputs":["tests/e2e-manifest.mjs"]}
+  ]
+}

@@ -230,8 +230,8 @@ fn verified_host_path(root: &Path) -> Result<PathBuf> {
 // Held for the lifetime of an installed app. A second process must not
 // mistake a live trial for a crash and restore a home under a running host.
 #[derive(Debug)]
-struct InstalledHost {
-    root: PathBuf,
+pub(super) struct InstalledHost {
+    pub(super) root: PathBuf,
     channel: String,
     _lock: File,
 }
@@ -278,7 +278,7 @@ impl InstalledHost {
         })
     }
 
-    fn invoke(&self, online: bool, args: &[&std::ffi::OsStr]) -> Result<Vec<u8>> {
+    pub(super) fn invoke(&self, online: bool, args: &[&std::ffi::OsStr]) -> Result<Vec<u8>> {
         let tmp = self
             .root
             .join(format!(".bootstrap-{}", uuid::Uuid::new_v4()));
@@ -346,7 +346,7 @@ impl InstalledHost {
         verified_host_path(&self.root)
     }
 
-    fn resume(&self, home: &Path) -> Result<PathBuf> {
+    pub(super) fn resume(&self, home: &Path) -> Result<PathBuf> {
         if entry_exists(&self.root, "trial.json")? {
             self.invoke(false, &["recover".as_ref(), home.as_os_str()])
                 .map_err(|_| RECOVERY)?;
@@ -611,6 +611,7 @@ pub(super) fn start(
                 match result {
                     Err(reason) => refuse(&main, reason),
                     Ok((host, path)) => {
+                        main.manage(super::managed_update::Updates::new(&host.root, online));
                         main.manage(host);
                         if let Err(error) = finish(&main, path) {
                             log::error!("Local Station startup failed: {error}");

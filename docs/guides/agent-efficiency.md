@@ -35,7 +35,9 @@ read the retained source before selecting a validation procedure.
 
 The [Task brief owner](../../src-server/services/projects/task-brief-source.ts)
 serves new dispatches and `get_task_brief`. With Task answer handoff enabled,
-it also supplies the first turn after an engine handoff. It shares one 16K-character bound
+it also supplies the first turn after an engine handoff. In another Session's brief,
+a chat an automation rule started keeps its line and state but not its last
+request or outcome. It shares one 16K-character bound
 across Task state, reviewed Project rules, guidance and source pointers. Scoped
 repository rules without a known relevant path stay lazy pointers. Omission
 counts and exact reviewed revisions remain visible. A smaller brief alone does

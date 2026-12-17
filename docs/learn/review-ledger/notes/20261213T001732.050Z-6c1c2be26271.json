@@ -1,0 +1,19 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Only the answer-share mint counter's description gains the not_admitted outcome; no claim here names it.","inputs":["src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only the answer-share mint counter's description gains the not_admitted outcome; no claim here names it.","inputs":["src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Only the answer-share mint counter's description gains the not_admitted outcome; no claim here names it.","inputs":["src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Only the answer-share mint counter's description gains the not_admitted outcome; no claim here names it.","inputs":["src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Only the answer-share mint counter's description gains the not_admitted outcome; no claim here names it.","inputs":["src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Only the answer-share mint counter's description gains the not_admitted outcome; no claim here names it.","inputs":["src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/reference/metrics.md","note":"Only the answer-share mint counter's description gains the not_admitted outcome; no claim here names it.","inputs":["src-server/telemetry/metrics.ts"]}
+  ]
+}

@@ -59,15 +59,32 @@ const surfaces = () => page.evaluate(READ_APP_ERROR_SURFACES);
 const LAZY_BOUNDARY_MODULE = '../../src-ui/src/components/LazyBoundary';
 const ERROR_STATE_MODULE = '@kontourai/station-sdk/error-state';
 let lazyRow = '';
+let lazySidebarFailures = '';
 // RouteViewBoundary's chunk failure: the shared ErrorState with the catalog's
 // title (the boundary itself needs the shell's providers to render).
 const routeChunk: Record<string, string> = {};
 beforeAll(async () => {
-  const { LazyBoundaryError } = await import(LAZY_BOUNDARY_MODULE);
+  const { LazyBoundaryError, LazyBoundaryPlacementProvider } = await import(
+    LAZY_BOUNDARY_MODULE
+  );
   lazyRow = renderToStaticMarkup(
     createElement(LazyBoundaryError, { onRetry: () => {} }),
   );
   expect(lazyRow).toContain('lazy-boundary__error');
+  lazySidebarFailures = (['row', 'rail'] as const)
+    .map((placement) =>
+      renderToStaticMarkup(
+        createElement(
+          LazyBoundaryPlacementProvider,
+          { value: placement },
+          createElement(LazyBoundaryError, {
+            onRetry: () => {},
+            surface: { id: 'sidebar-apps', label: 'apps' },
+          }),
+        ),
+      ),
+    )
+    .join('');
   const { ErrorState } = await import(ERROR_STATE_MODULE);
   for (const key of ['route.chunk.title', 'route.chunk.offlineTitle'] as const)
     routeChunk[key] = renderToStaticMarkup(
@@ -98,6 +115,13 @@ describe('app error surfaces', { timeout: 60_000 }, () => {
       'lazy-boundary-row': 2,
       'extension-registry-toast': 1,
     });
+  });
+
+  it('names sidebar lazy failures without treating the Projects read failure as a lazy boundary', async () => {
+    await open(
+      `${lazySidebarFailures}<button class="sidebar__projects-failed-rail">Retry</button>`,
+    );
+    expect(await surfaces()).toEqual({ 'lazy-boundary-row': 2 });
   });
 
   it("names the route boundary's chunk failure, online or offline, and no other error state", async () => {

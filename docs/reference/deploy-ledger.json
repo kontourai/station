@@ -1,5 +1,41 @@
 [
   {
+    "timestampUtc": "2026-12-17T03:26:06Z",
+    "channel": "nightly-npm",
+    "version": "0.13.0-nightly.20261217.49962521657",
+    "sha": "d3352e502910499d286e1079ab835c1b3589990e",
+    "artifactBuiltAt": null,
+    "workflowRunUrl": "https://github.com/kontourai/station/actions/runs/49962521657",
+    "artifacts": [
+      "npm:@kontourai/station-cli@0.13.0-nightly.20261217.49962521657 (dist-tag nightly; artifactBuiltAt unknown)"
+    ],
+    "gateResult": "Nightly exact gates success; npm registry gitHead equals source SHA",
+    "notes": [
+      "artifactBuiltAt is null: npm package has no native artifact manifest"
+    ],
+    "changelog": {
+      "previousSha": "c902ded4f1998a5b1997b6f2845d1987cf45bf0f",
+      "groups": {
+        "feat": [
+          "[#6548](https://github.com/kontourai/station/pull/6548) feat(orbit): give recurring work a dedicated chat, run reports and a schedule",
+          "[#6541](https://github.com/kontourai/station/pull/6541) feat(station): support native Windows room copies, moves and transfer controllers"
+        ],
+        "fix": [
+          "[#6567](https://github.com/kontourai/station/pull/6567) fix(desktop): keep local apps on the supervised Station route",
+          "[#6560](https://github.com/kontourai/station/pull/6560) fix(search): show matching messages first and keep your place when you return",
+          "[#6561](https://github.com/kontourai/station/pull/6561) fix(native): update enrollment HPKE and retire withdrawn Rust packages"
+        ],
+        "ci": [],
+        "docs": [],
+        "other": [
+          "[#6563](https://github.com/kontourai/station/pull/6563) perf: reduce chat storage reads and fresh-launch server memory"
+        ]
+      },
+      "note": null,
+      "commitCount": 6
+    }
+  },
+  {
     "timestampUtc": "2026-12-16T22:13:04Z",
     "channel": "nightly-npm",
     "version": "0.13.0-nightly.20261216.49914741743",

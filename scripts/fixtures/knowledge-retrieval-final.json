@@ -1,0 +1,352 @@
+{
+  "documents": {
+    "harbor-brief.md": "# Harbor / dry run\nJune 11, 2026 · ferry kiosk\n\nShow the mock boarding pass from `pass-sample.svg`. Once the scanner beeps, kill Wi-Fi for 90 seconds. Jules wants a recording of what the waiting passengers see. Leave the staff screen out of frame.",
+    "harbor-review.md": "# Harbor / launch review\nJune 18, 2026 · ferry kiosk\n\nScanner passed the salt spray check. Gate agents must carry the green paper manifest for the first two sailings. Before opening the ropes, ring the dispatch desk on extension 441. Jules is updating the training reel.",
+    "haven-brief.md": "# Haven / dry run\nJune 11, 2026 · marina lockers\n\nThe badge scanner needs the foil shim on the inside of the door. Jules can borrow a guest pass from kiosk staff. Keep the network on this time. Our fallback is a sheet of six scratch codes in the blue envelope.",
+    "juniper-ios.md": "# Juniper · iOS handoff\n- Upload `journey-small.json` alongside the simulator recording.\n- On an empty route, center the map over the last saved stop.\n- Go through Nia for a signing certificate. She checks the request queue at noon.",
+    "juniper-web.md": "# Juniper · web handoff\nNo stops yet? Show a map of the whole county. The browser replays load from `journeys-small.json`, plural. Nia spotted an export bug in Safari. Wait for the legend to finish drawing before taking the snapshot.",
+    "juniper-print.md": "# Juniper · paper maps\nThe print shop is waiting for an updated legend. Use 80 gsm uncoated stock for pocket guides. Export the route as CMYK with 3 mm bleed. Mail proofs to Nia at the county office, not the studio.",
+    "cedro-mayo.md": "# Cedro · taller de mayo\nRecoger los kits de sensores en la biblioteca del barrio. El sábado nos prestan el patio hasta las 14:30. Para devolver las llaves, buscar a Marta en el puesto de flores. Hay dos cajas de pilas bajo la mesa.",
+    "cedro-junio.md": "# Cedro · taller de junio\nPasamos del patio de la biblioteca al aula de música por el calor. Los kits de sensores se quedan en casa de Marta la noche anterior. Cada pareja trae un frasco de vidrio con tapa para la prueba de humedad.",
+    "cedar-kit.md": "# Cedar / field kit\nA school in Oakland lent us the moisture probes. Every Friday, rinse them with distilled water and log the drift in `cedar-check.csv`. If a reading slips more than 4 points, tape a yellow dot on the handle for repair.",
+    "parcel-east.md": "# Dispatch · East Annex\nCarrier pickup moved to 16:20 on Thursdays. Put returns in cage E-07 by the freight lift. If a shipping label is smudged, print a replacement from the orange terminal. The driver no longer takes loose tubes.",
+    "parcel-west.md": "# Dispatch · West Annex\nReturns now go on rack W-70 opposite the freight lift. The driver signs the blue ledger at 16:20 on Tuesdays. Stack mailing tubes in a canvas sling and fasten both buckles before loading.",
+    "parcel-east-overnight.md": "# East Annex · overnight deliveries\nAfter 19:00 the freight lift is locked. Leave inbound cartons in the glass vestibule. Photograph each seal and send the pictures to the duty porter. Morning staff will sign the blue ledger.",
+    "violet-test.md": "# Violet · sandbox\nTest invoices start with VI-T. For a retry simulation, point the receipt worker at port 7319 and submit the same order twice. Check the replay log in `invoice-trace.ndjson` before clearing the queue.",
+    "violet-live.md": "# Violet · production\nInvoices have a VI-P prefix. On duplicate receipts, pause the mailer and compare the two delivery IDs first. Send finance an extract from `invoice-traces.ndjson`. Restart only after the shift lead acknowledges the incident.",
+    "viola-test.md": "# Viola · sandbox\nReceipt printers for the recital hall use port 7391. The spooler ignores a second copy of the same ticket for 45 seconds. Test with a balcony seat first because the aisle code has four digits.",
+    "loft-herbs.md": "# Keeping the loft alive\nBasil on the fire escape gets a mug of water before breakfast, unless it rained overnight. Mint stays in the kitchen sink while I'm gone. The spare watering can is behind the laundry hamper.",
+    "patio-herbs.md": "# Dad's patio\nBasil is in a self-watering pot. Fill the reservoir on Sunday evenings. Keep mint in shade after lunch. If the hose drips, there's a rubber washer taped under the bird feeder.",
+    "loft-cats.md": "# Loft / cat sitter\nPip takes half a tablet hidden in a spoonful of pumpkin at dinner. Puck only gets the dry food in the green bowl. Hang the key on the brass hook by the laundry hamper before you go.",
+    "porch-cats.md": "# Dad's cats\nPico eats on the patio after the birds have gone. Put a teaspoon of warm water on the dry food. Pip visits on weekends and gets a separate bowl on the porch to keep the peace.",
+    "atelier-lundi.md": "# Atelier des Pins · lundi\nPour le cours de reliure, laisser tremper le lin quinze minutes. La colle de riz est dans le petit frigo près de la presse. Léa récupère les cahiers cousus à 18 h, même les jours de pluie.",
+    "atelier-jeudi.md": "# Atelier des Pins · jeudi\nLa presse sert au cours de gravure. Poser les tirages sur la grille du haut pour le séchage. Léa garde les tabliers propres dans le casier 24. Rapportez les rouleaux au lavabo avant de partir.",
+    "atelier-expo.md": "# Atelier des Pins · exposition\nVernissage le 9 octobre 2026. Pour accrocher les gravures, prendre les pinces en laiton chez Léa. Les carnets reliés restent sous verre. Deux bénévoles à l'entrée dès 17 h.",
+    "orion-a2.md": "# Orion / A2 · winter survey\nThe north ridge recorder runs on four lithium cells. Swap the card at dawn and label the envelope with the ridge code and moon phase. Wind noise peaks around 03:00. Keep the felt cover on.",
+    "orion-a12.md": "# Orion / A12 · winter survey\nThe south ridge recorder gets power from the solar pack. Slip a silica pouch inside the case at every card change. Upload clips longer than 30 seconds to the owl folder for Sam to annotate.",
+    "orion-summer.md": "# Orion / A2 · summer survey\nWe moved the north ridge recorder to the creek for frog season. Aim the microphone upstream and keep it a handspan above the reeds. Sam wants a ten-second quiet sample at the end of each visit.",
+    "river-out.md": "# 川辺合宿・往路\n8月21日、青葉駅の東口に8時15分集合。川辺までのバス代は現金で払う。楽器は最後列に置いて、譜面台だけは各自で持つ。雨なら駅の売店前で待ち合わせ。",
+    "river-back.md": "# 川辺合宿・復路\n8月23日は宿の裏庭に15時集合。帰りのバスは青葉駅の西口に着く。忘れ物は翌朝、音楽室の赤い箱に入れる。楽器の積み込みは田中さんが担当。",
+    "river-practice.md": "# 川辺合宿・練習メモ\n朝は宿の裏庭で音出し。雨の日は食堂を使う。合奏の録音は田中さんのタブレットに保存する。夜は21時以降、楽器を鳴らさないこと。",
+    "ledger-march.md": "# 映月书店 · 三月盘点\n会员预订的画册放在柜台下层，贴蓝色标签。寄售的旧书按作者姓氏排列。月底把破损清单发给小吴，附件命名为 `loss-03.xlsx`。",
+    "ledger-april.md": "# 映月书店 · 四月盘点\n会员预订的画册改放到楼梯旁的木柜。寄售的旧书仍按作者姓氏排列。小吴要先看退货照片，之后再核对清单。周三关店前把照片传到共享相册。",
+    "reading-april.md": "# 映月书店 · 四月读书会\n周三关店后在二楼举行。小吴负责借投影仪，阿琴准备花茶。预订的签名本在活动结束后凭票领取。合影前请把木柜旁的灯打开。",
+    "north-wheel.md": "# Nordrad · Lastenrad 17\nMontags vor der ersten Fahrt den Luftdruck prüfen. Das Ladegerät liegt in der grauen Kiste neben der Werkbank. Bei Regen die gelbe Plane über die Transportbox ziehen. Schlüssel bei Ben abgeben.",
+    "north-wheels.md": "# Nordrad · Lastenrad 71\nDer Ersatzakku steht im Regal über der Werkbank. Nach jeder Marktfahrt den Sand aus der Transportbox fegen. Den Schlüssel am Abend in den Briefkasten der Werkstatt werfen.",
+    "market-route.md": "# Nordrad · Samstagsmarkt\nBen übernimmt die erste Schicht am Obststand. Das Lastenrad vor 7 Uhr am Brunnen abstellen. Für die zweite Lieferung die Zufahrt durch den Park nehmen, weil der Haupteingang dann gesperrt ist.",
+    "atlas-transfer.md": "# Atlas · digitization\nScan folded charts at 600 dpi. For the index, keep the handwritten shelf mark in column F. Flag unreadable dates with a single question mark. Send `atlas-index.tsv` to the archivist on the last working day of each month.",
+    "atlas-access.md": "# Atlas · reading room\nVisitors request folded charts with the shelf mark on a pink slip. Seat groups of three or more at the long oak table. Return the magnifiers to the felt tray after each session. Photography is fine without flash.",
+    "atlas-public.md": "# Atlas · public catalog\nThe search box accepts a shelf mark with or without spaces. Omit private donors' initials from the public download. Build the mobile preview from `atlas-index-lite.tsv` so the chart thumbnails stay under budget.",
+    "atlas-move.md": "# Atlas · reading room move\nOn 2026-11-04, move the folded charts in flat gray crates. Photograph the shelf marks before packing. The oak table goes out through the courtyard. Rina has the key for the side gate."
+  },
+  "cases": [
+    [
+      "river-back.md",
+      "Which exit at Aoba station will the bus drop us at after music camp?",
+      "西口"
+    ],
+    [
+      "harbor-review.md",
+      "What are the ferry gate agents supposed to have on hand for the first two trips?",
+      "the green paper manifest"
+    ],
+    ["river-back.md", "8月23日に宿を出る前は何時に集まる？", "15時集合"],
+    [
+      "atlas-move.md",
+      "When are we packing up and moving the Atlas charts?",
+      "2026-11-04"
+    ],
+    [
+      "juniper-web.md",
+      "What needs to finish before the Safari snapshot in the workflow that uses journeys-small.json?",
+      "Wait for the legend to finish drawing"
+    ],
+    [
+      "atlas-access.md",
+      "Where do we seat a party of four coming to look at the charts?",
+      "at the long oak table"
+    ],
+    [null, "四月读书会选的是哪本书？", null],
+    [
+      "orion-summer.md",
+      "Which way should the mic face at the new frog recording site?",
+      "upstream"
+    ],
+    [
+      "market-route.md",
+      "Wie komme ich mit der zweiten Fuhre zum Samstagsmarkt?",
+      "die Zufahrt durch den Park"
+    ],
+    [
+      "porch-cats.md",
+      "What do I add to Pico’s meal at Dad’s?",
+      "a teaspoon of warm water"
+    ],
+    [
+      "juniper-ios.md",
+      "What should someone on an iPhone see on the Juniper map if their route has no stops?",
+      "center the map over the last saved stop"
+    ],
+    [
+      "cedro-junio.md",
+      "What container should each pair bring to the June Cedro workshop?",
+      "un frasco de vidrio con tapa"
+    ],
+    [
+      "atlas-move.md",
+      "Which route do we take to get the big reading room table out during the move?",
+      "through the courtyard"
+    ],
+    [
+      null,
+      "¿Cuántas parejas se inscribieron en el taller de junio de Cedro?",
+      null
+    ],
+    [
+      "atelier-expo.md",
+      "Quelle est la date de la soirée d’ouverture aux Pins ?",
+      "9 octobre 2026"
+    ],
+    [
+      "harbor-brief.md",
+      "Which SVG was the team going to scan on June 11 for Harbor?",
+      "pass-sample.svg"
+    ],
+    [
+      null,
+      "What sample rate does Sam prefer for the summer frog recordings?",
+      null
+    ],
+    [
+      null,
+      "Which company handles the Thursday pickups from the East Annex?",
+      null
+    ],
+    [
+      "cedro-mayo.md",
+      "¿A quién le doy las llaves después del taller de mayo?",
+      "Marta en el puesto de flores"
+    ],
+    [
+      "parcel-west.md",
+      "How do we bundle the tubes for the West Annex driver?",
+      "in a canvas sling and fasten both buckles"
+    ],
+    [
+      "atlas-transfer.md",
+      "What do we enter in the Atlas index when the date on a chart is illegible?",
+      "a single question mark"
+    ],
+    [
+      "harbor-brief.md",
+      "How long did we plan to take the ferry kiosk offline during rehearsal?",
+      "90 seconds"
+    ],
+    [
+      "parcel-east-overnight.md",
+      "Who gets the seal photos from late deliveries on the east side?",
+      "the duty porter"
+    ],
+    [
+      "atlas-transfer.md",
+      "Which column in our digitization spreadsheet gets the original handwritten reference?",
+      "column F"
+    ],
+    [
+      "juniper-web.md",
+      "Which data file feeds the Juniper replay in a browser?",
+      "journeys-small.json"
+    ],
+    [
+      "cedar-kit.md",
+      "How do we mark a borrowed field probe that needs fixing?",
+      "tape a yellow dot on the handle"
+    ],
+    [
+      null,
+      "What did Jules decide to do about the glare on the ferry kiosk screen?",
+      null
+    ],
+    [null, "Who approved the Atlas policy on visitor photography?", null],
+    [
+      null,
+      "Which room will house the folded charts after the November move?",
+      null
+    ],
+    ["ledger-april.md", "四月查退货时，最迟什么时候上传照片？", "周三关店前"],
+    [
+      "atelier-jeudi.md",
+      "Dans quel casier sont rangés les tabliers pour la gravure ?",
+      "casier 24"
+    ],
+    [
+      "atlas-public.md",
+      "What information do we strip out of the downloadable Atlas catalog for privacy?",
+      "private donors' initials"
+    ],
+    ["ledger-april.md", "四月盘点后，会员订好的画册去哪儿找？", "楼梯旁的木柜"],
+    [
+      "harbor-review.md",
+      "What number do I dial before letting people through the ropes at Harbor?",
+      "441"
+    ],
+    [
+      "cedro-junio.md",
+      "¿Dónde será el taller de Cedro que cambiamos por el calor?",
+      "aula de música"
+    ],
+    [null, "What’s the name of the vet who prescribed Pip’s tablets?", null],
+    [null, "What is the weight limit for the West Annex freight lift?", null],
+    [
+      "violet-live.md",
+      "Whose acknowledgment are we waiting for before turning the live Violet mailer back on?",
+      "the shift lead"
+    ],
+    [null, "Combien coûte le cours du jeudi à l’Atelier des Pins ?", null],
+    [
+      "viola-test.md",
+      "How long does the hall printer suppress a duplicate ticket in testing?",
+      "45 seconds"
+    ],
+    [
+      "violet-live.md",
+      "Which file should finance get an excerpt from if real customers receive repeat receipts?",
+      "invoice-traces.ndjson"
+    ],
+    [
+      "loft-cats.md",
+      "What should the sitter mix Pip’s medicine into at the loft?",
+      "a spoonful of pumpkin"
+    ],
+    [null, "Wie hoch ist der empfohlene Reifendruck für Lastenrad 17?", null],
+    [
+      "haven-brief.md",
+      "Where does the shim go for the marina badge reader?",
+      "on the inside of the door"
+    ],
+    [
+      "juniper-print.md",
+      "How much extra margin should I include on the Juniper route artwork for the printer?",
+      "3 mm bleed"
+    ],
+    [
+      "patio-herbs.md",
+      "Where did Dad leave the spare part for a leaky garden hose?",
+      "under the bird feeder"
+    ],
+    [
+      "orion-a2.md",
+      "What needs to be written on the memory card envelope for Orion A2 in winter?",
+      "the ridge code and moon phase"
+    ],
+    [
+      "atelier-jeudi.md",
+      "Where should I put the fresh prints to dry after the Thursday class?",
+      "sur la grille du haut"
+    ],
+    [
+      "parcel-east.md",
+      "Where am I taking daytime returns on the east side now?",
+      "cage E-07 by the freight lift"
+    ],
+    [
+      "parcel-east-overnight.md",
+      "Which spot is used for boxes arriving at the East Annex after the lift closes?",
+      "the glass vestibule"
+    ],
+    [
+      null,
+      "Which minimum version of Safari are we supporting for the Juniper export?",
+      null
+    ],
+    [
+      "orion-a12.md",
+      "Which Orion recordings from A12 need to go to Sam for owl review?",
+      "clips longer than 30 seconds"
+    ],
+    [
+      "atelier-lundi.md",
+      "Combien de temps faut-il faire tremper le lin avant la reliure ?",
+      "quinze minutes"
+    ],
+    [
+      null,
+      "How many days of invoice replay logs do we retain in Violet production?",
+      null
+    ],
+    [
+      "reading-april.md",
+      "Who is arranging the projector for the April book club?",
+      "小吴负责借投影仪"
+    ],
+    ["river-out.md", "合宿に行く朝、雨が降ったらどこに集まる？", "駅の売店前"],
+    [
+      "river-practice.md",
+      "川辺合宿で合奏を録ったデータはどこに残す？",
+      "田中さんのタブレット"
+    ],
+    [null, "How much water does the reservoir on Dad’s basil pot hold?", null],
+    [
+      "north-wheels.md",
+      "Where should I leave the key to cargo bike 71 at the end of the day?",
+      "in den Briefkasten der Werkstatt"
+    ],
+    [
+      "violet-test.md",
+      "Which port do I use to simulate a retry in Violet?",
+      "7319"
+    ],
+    [null, "合宿の帰りのバスは青葉駅に何時に着く？", null],
+    [
+      "haven-brief.md",
+      "Where did we stash the backup codes for the lockers?",
+      "in the blue envelope"
+    ],
+    [
+      "juniper-ios.md",
+      "When does Nia look at Juniper signing requests?",
+      "at noon"
+    ],
+    [
+      "river-practice.md",
+      "When do we have to stop playing instruments at the riverside camp each night?",
+      "21時"
+    ],
+    [null, "How many locker doors will the Haven pilot cover?", null],
+    [
+      "patio-herbs.md",
+      "When do I top up the basil pot at Dad’s?",
+      "Sunday evenings"
+    ],
+    [
+      "orion-a12.md",
+      "What keeps moisture out of the south ridge recorder case when we swap cards?",
+      "a silica pouch"
+    ],
+    [
+      null,
+      "Which brand of paper rolls does the recital hall use for tickets?",
+      null
+    ],
+    [
+      "ledger-march.md",
+      "三月书店盘点时，发给小吴的破损记录用什么文件名？",
+      "loss-03.xlsx"
+    ],
+    [
+      "loft-herbs.md",
+      "When can I skip the usual morning watering of the basil at my place?",
+      "unless it rained overnight"
+    ],
+    [
+      "north-wheel.md",
+      "Wo finde ich das Ladegerät für Rad 17?",
+      "in der grauen Kiste neben der Werkbank"
+    ],
+    [
+      null,
+      "Who picks up the Oakland school’s probes at the end of the loan?",
+      null
+    ]
+  ]
+}

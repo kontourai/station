@@ -1,0 +1,7 @@
+{
+  "revision": "21347767d217952cd772d84b6c92d3f2b0e71a70",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Traced the date ordering adjustment in rankMatches through localRecall. Complete matches for latest and earliest now compare by date before source links, while higher literal and exact ID tiers keep precedence. This implements the existing Knowledge guide description of dates among equally strong matches.","inputs":["docs/guides/knowledge.md","src-server/services/knowledge/recall-ranking.ts"]}
+  ]
+}

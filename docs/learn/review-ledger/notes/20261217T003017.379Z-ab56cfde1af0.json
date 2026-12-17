@@ -1,0 +1,9 @@
+{
+  "revision": "b3c66043e3b8d796d301189c10d49c65388352ee",
+
+  "notes": [
+    {"path":"docs/design/first-release.md","note":"Compared the merged Settings design with the first-release overview and execution plan. The November 21 counts describe the original review. The budget row now places the editor in Host options for owners using Developer tools, without a separate preview. The screen list and plan still match.","inputs":["docs/design/first-release-settings.md"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"Compared the merged Settings design with the first-release overview and execution plan. The November 21 counts describe the original review. The budget row now places the editor in Host options for owners using Developer tools, without a separate preview. The screen list and plan still match.","inputs":["docs/design/first-release-settings.md"]}
+  ]
+}
