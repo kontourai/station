@@ -248,7 +248,9 @@ describe('fleet consumer probes through StationRuntime.fleetRouting', () => {
     // for the probe, and exactly one bounded completion upgrades the
     // candidate on a later resolution.
     await registry.setEnabled(PREVIEW_ID, true);
-    expect(savedChoice(home)).toMatchObject({ [PREVIEW_ID]: { enabled: true } });
+    expect(savedChoice(home)).toMatchObject({
+      [PREVIEW_ID]: { enabled: true },
+    });
     const firstOn = await resolve(runtime);
     expect(firstOn.candidates[0]!.evidence.probe).toBeNull();
     await vi.waitFor(async () => {
@@ -262,7 +264,9 @@ describe('fleet consumer probes through StationRuntime.fleetRouting', () => {
     // OFF again: the cached pass is no longer applied, routing continues on
     // the peer's claim, and no further completion is sent.
     await registry.setEnabled(PREVIEW_ID, false);
-    expect(savedChoice(home)).toMatchObject({ [PREVIEW_ID]: { enabled: false } });
+    expect(savedChoice(home)).toMatchObject({
+      [PREVIEW_ID]: { enabled: false },
+    });
     const offAgain = await resolve(runtime);
     expect(offAgain.candidates).toHaveLength(1);
     expect(offAgain.candidates[0]!.evidence.probe).toBeNull();
@@ -272,7 +276,10 @@ describe('fleet consumer probes through StationRuntime.fleetRouting', () => {
     expect(peer.completions()).toBe(1);
 
     // The explicit off choice survives a restart of the preview state.
-    const restarted = runtimeFor(home, new FeaturePreviewRegistry(home, logger));
+    const restarted = runtimeFor(
+      home,
+      new FeaturePreviewRegistry(home, logger),
+    );
     const afterRestart = await resolve(restarted);
     expect(afterRestart.candidates[0]!.evidence.probe).toBeNull();
     expect(peer.completions()).toBe(1);
@@ -312,8 +319,13 @@ describe('fleet consumer probes through StationRuntime.fleetRouting', () => {
     // memory, so the restarted runtime probes once more; that proves the
     // persisted choice, not a remembered verdict, selected the probe.
     await registry.setEnabled(PREVIEW_ID, true);
-    const restarted = runtimeFor(home, new FeaturePreviewRegistry(home, logger));
-    expect(savedChoice(home)).toMatchObject({ [PREVIEW_ID]: { enabled: true } });
+    const restarted = runtimeFor(
+      home,
+      new FeaturePreviewRegistry(home, logger),
+    );
+    expect(savedChoice(home)).toMatchObject({
+      [PREVIEW_ID]: { enabled: true },
+    });
     await resolve(restarted);
     await vi.waitFor(() => expect(peer.completions()).toBe(2));
   });

@@ -320,10 +320,7 @@ describe('fleet candidates join the Dispatch plan', () => {
     const wired = config(resolution()) as never as {
       fleetRouting: { resolveCandidates: () => Promise<unknown> };
     };
-    const resolveCandidates = vi.spyOn(
-      wired.fleetRouting,
-      'resolveCandidates',
-    );
+    const resolveCandidates = vi.spyOn(wired.fleetRouting, 'resolveCandidates');
     await createConfiguredDispatchModel(
       {
         ...(spec as object),

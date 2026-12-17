@@ -216,9 +216,7 @@ describe('the probe runs a real bounded completion over the fleet path', () => {
         new Promise((_resolve, reject) => {
           signal = init?.signal ?? undefined;
           signal?.addEventListener('abort', () =>
-            reject(
-              Object.assign(new Error('aborted'), { name: 'AbortError' }),
-            ),
+            reject(Object.assign(new Error('aborted'), { name: 'AbortError' })),
           );
         })) as unknown as typeof fetch,
     });
