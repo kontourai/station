@@ -3154,8 +3154,9 @@ See `docs/reference/verification-receipts.md` for the field-by-field table.
 
 `ci:fast` is bounded diagnostic feedback, not completion evidence: it has a
 fifteen-minute coordinator deadline, uses `STATION_CI_FAST_BASE` (default
-`origin/main`) in its request identity, runs the affected selection before a
-fixed bounded static invariant set. A selector exit 3 is reported as a
+`origin/main`) in its request identity, runs a cheap early ratchet
+(state-primitives) before the affected selection, then a fixed bounded
+static invariant set. A selector exit 3 is reported as a
 diagnostic defer after those invariants, never completion evidence; the
 separately phase-attested `full-regression` gate remains required. Its
 20-unit scheduler reservation overlaps the 80-unit full test phase, so

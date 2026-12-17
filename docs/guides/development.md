@@ -1336,8 +1336,8 @@ replaces a deleted file or a file replaces the parent directory of a deleted
 child. Readiness keeps those deletions in scope for boundary checks and
 continues scanning new or modified files for content rules.
 
-`npm run ci:fast` runs affected tests
-against `STATION_CI_FAST_BASE` first, then fixed runtime, lockfile, workflow,
+`npm run ci:fast` runs the state-primitives ratchet first, then affected
+tests against `STATION_CI_FAST_BASE`, then fixed runtime, lockfile, workflow,
 evidence-check registration, generated-output, documentation,
 verification-policy, lint, governance and typecheck invariants. It is not
 the full static/build chain or full Vitest corpus.
