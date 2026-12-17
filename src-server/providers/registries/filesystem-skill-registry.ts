@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { cp, lstat, readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import type {
   InstallResult,
   RegistryItem,
@@ -27,9 +27,18 @@ import {
  */
 function defaultSkillRoots() {
   const home = homedir();
+  // #3467: the engines' own config dirs, resolved as the engines resolve them
+  // (`CODEX_HOME`, `CLAUDE_CONFIG_DIR`). A Station whose engines are pointed
+  // elsewhere (an e2e run, a second profile) must not list the skills in the
+  // person's real home.
+  const codexHome = process.env.CODEX_HOME?.trim() || join(home, '.codex');
+  const claudeConfigDir = process.env.CLAUDE_CONFIG_DIR?.trim();
+  const claudeConfig = claudeConfigDir
+    ? resolve(claudeConfigDir)
+    : join(home, '.claude');
   return [
-    join(home, '.codex', 'skills'),
-    join(home, '.claude', '.agents', 'skills'),
+    join(codexHome, 'skills'),
+    join(claudeConfig, '.agents', 'skills'),
     join(appHomeProfileDir('codex'), 'skills'),
     join(appHomeProfileDir('claude'), 'skills'),
   ];

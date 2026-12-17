@@ -1,0 +1,9 @@
+{
+  "revision": "a86700fe86213a6ecced6b79217c3514be3d71f8",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Comment-only change: agent-registry.test.ts (already classified) now also holds the real home-schema lock in a child. Classification groups and policy unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Comment-only change: agent-registry.test.ts (already classified) now also holds the real home-schema lock in a child. Classification groups and policy unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}
