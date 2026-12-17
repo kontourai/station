@@ -1146,9 +1146,12 @@ test("a pasted image the new chat's engine cannot see keeps the message for the 
   // The chat's own intake answers for its engine, and the first send waits
   // for the person instead of going out without the file.
   await expect(messageComposer.getByText('cannot see images')).toBeVisible();
-  await expect(page.locator('.chat-input__agent-name')).toHaveText(
-    'Hypothetical text-only runtime',
-  );
+  // The reply trigger names the chat's Agent (#6559).
+  await expect(
+    page
+      .locator('.chat-input .chat-controls-row')
+      .getByRole('button', { name: /^Agent & model:/ }),
+  ).toHaveAccessibleName(/Hypothetical text-only runtime/);
   await expect(messageComposer.getByRole('textbox')).toHaveValue(
     'look at this screenshot',
   );

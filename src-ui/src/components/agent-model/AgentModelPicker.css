@@ -643,3 +643,20 @@
     transform: translateY(var(--k-space-1));
   }
 }
+
+/* Between the compact sheet (below 560px) and desktop, a phone-width or
+   touch dock still uses the wider picker layout; its controls keep the
+   44px touch target the rest of the composer keeps there. */
+@media (max-width: 768px), (pointer: coarse) {
+  .agent-model-picker:not([data-compact])
+    :is(
+      .agent-model-picker__footer .choice-trigger,
+      .agent-model-picker__summary-toggle,
+      .agent-model-picker__option:not(.model-runtime-choices),
+      .agent-model-picker__option.model-runtime-choices > label,
+      .agent-model-picker__autopilot-slot .choice-trigger,
+      .agent-model-picker__search
+    ) {
+    min-block-size: var(--touch-target-min, 44px);
+  }
+}

@@ -236,6 +236,13 @@ function draftChatExecution(agentSlug: string) {
  * journey itself is exercised by 'the New chat draft starts the chat with the
  * chosen Agent only on Send'.
  */
+/** The reply composer's Agent & model trigger, which names the chat's model. */
+function replyModelTrigger(page: Page) {
+  return page
+    .locator('.chat-input .chat-controls-row')
+    .getByRole('button', { name: /^Agent & model:/ });
+}
+
 async function openComposer(
   page: Page,
   projectScoped = false,
@@ -2734,12 +2741,8 @@ test('switches between mobile tasks and restores the exact active chat context',
     .filter({ hasText: 'Needs you' })
     .click();
   await expect(textarea).toHaveValue('return to this draft');
-  await expect(
-    await runSetupControl(page, (panel) =>
-      panel.locator('.chat-input__model-name'),
-    ),
-  ).toHaveText('Model Selected');
-  await closeRunSetup(page);
+  // The reply trigger names the chat's model (#6559).
+  await expect(replyModelTrigger(page)).toHaveAccessibleName(/Model Selected/);
 
   await switcher.click();
   await page.evaluate(() => (window as any).__setChatViewport(480, 120));
@@ -2792,13 +2795,8 @@ test('switches between mobile tasks and restores the exact active chat context',
     .getByRole('menuitem', { name: 'Back to chat', exact: true })
     .click();
   await expect(menu).toBeHidden();
-  await expect(
-    await runSetupControl(page, (panel) =>
-      panel.locator('.chat-input__model-name'),
-    ),
-  ).toHaveText('Model Selected');
+  await expect(replyModelTrigger(page)).toHaveAccessibleName(/Model Selected/);
 
-  await closeRunSetup(page);
   await page.setViewportSize({ width: 320, height: 568 });
   await page.evaluate(() => (window as any).__setChatViewport(568, 0));
   await expect(switcher).toBeVisible();
@@ -4330,9 +4328,10 @@ test.describe('landscape iPhone (touch, so the phone chrome applies)', () => {
       );
       await textarea.fill('Landscape draft');
       const composer = page.locator('.chat-input');
+      // The reply trigger opens Agent & model directly (#6559).
       const trigger = composer
         .locator('.chat-controls-row')
-        .getByTestId('run-setup-trigger');
+        .getByRole('button', { name: /^Agent & model:/ });
       await expect(trigger).toBeVisible();
       await expect(composer.locator('.chat-input__meta')).toBeHidden();
       await expect(composer.locator('.chat-input__meta')).toHaveCSS(
@@ -4344,13 +4343,10 @@ test.describe('landscape iPhone (touch, so the phone chrome applies)', () => {
         path: testInfo.outputPath(`landscape-typing-${theme}.png`),
       });
       await trigger.click();
-      await expect(
-        page.getByRole('dialog', {
-          name: 'Run settings',
-          exact: true,
-        }),
-      ).toBeVisible();
-      await closeRunSetup(page);
+      const picker = modelPicker(page);
+      await expect(picker).toBeVisible();
+      await picker.press('Escape');
+      await expect(picker).toBeHidden();
       await expect(textarea).toHaveValue('Landscape draft');
     });
   }
@@ -4373,9 +4369,10 @@ test.describe('landscape iPhone (touch, so the phone chrome applies)', () => {
       await expect(pill).toBeVisible();
       await expect(pill).toContainText('Reconnecting');
       const composer = page.locator('.chat-input');
+      // The reply trigger opens Agent & model directly (#6559).
       const trigger = composer
         .locator('.chat-controls-row')
-        .getByTestId('run-setup-trigger');
+        .getByRole('button', { name: /^Agent & model:/ });
       await expect(trigger).toBeVisible();
       const send = composer.getByRole('button', { name: 'Send', exact: true });
       const triggerBox = (await trigger.boundingBox())!;
@@ -4391,13 +4388,10 @@ test.describe('landscape iPhone (touch, so the phone chrome applies)', () => {
         path: testInfo.outputPath(`landscape-pill-${theme}.png`),
       });
       await trigger.click();
-      await expect(
-        page.getByRole('dialog', {
-          name: 'Run settings',
-          exact: true,
-        }),
-      ).toBeVisible();
-      await closeRunSetup(page);
+      const picker = modelPicker(page);
+      await expect(picker).toBeVisible();
+      await picker.press('Escape');
+      await expect(picker).toBeHidden();
       await expect(textarea).toHaveValue(
         'Keep connection status visible while typing',
       );
@@ -4671,15 +4665,13 @@ for (const viewport of [
     await expect(settings).toBeHidden();
     await expandMobileDock(page);
     await expect(page.locator('.chat-dock')).toHaveClass(/is-maximized/);
-    const selectedModel = await runSetupControl(page, (panel) =>
-      panel.locator('.chat-input__model-name'),
+    // The reply trigger names the model and says it is the agent's default.
+    await expect(replyModelTrigger(page)).toHaveAccessibleName(
+      /Selected Test Model/,
     );
-    await expect(selectedModel).toHaveText('Selected Test Model');
-    await expect(
-      await runSetupControl(page, (panel) =>
-        panel.locator('.chat-input__model-btn'),
-      ),
-    ).toHaveAttribute('aria-label', /agent default/);
+    await expect(replyModelTrigger(page)).toHaveAccessibleDescription(
+      /agent default/i,
+    );
     const selectedModelLabel = 'Selected Test Model';
     const activeChatParam = new URL(page.url()).searchParams.get('chat');
     await expect(page.locator('.chat-dock__mobile-title-text')).toHaveText(
@@ -4698,7 +4690,6 @@ for (const viewport of [
           ),
       );
       await expect(textarea).toBeEnabled();
-      await closeRunSetup(page);
       await textarea.fill('one\ntwo\nthree\nfour\nfive\nsix\nseven\neight');
       await textarea.focus();
       const openHeight = Math.round(
@@ -4778,9 +4769,9 @@ for (const viewport of [
       await expect(page.locator('.chat-dock__mobile-title-text')).toHaveText(
         'New chat',
       );
-      await expect(
-        page.locator('#chat-dock').getByTestId('run-setup-trigger'),
-      ).toHaveAccessibleName(new RegExp(selectedModelLabel));
+      await expect(replyModelTrigger(page)).toHaveAccessibleName(
+        new RegExp(selectedModelLabel),
+      );
       // With the keyboard still up the dock can be exactly as tall as the
       // status line plus the composer (149px at 320x568): the transcript has
       // no room and steps aside, so only its presence is asserted here. Its
@@ -4890,15 +4881,14 @@ for (const viewport of [
       page.getByRole('dialog', { name: 'Saved drafts' }),
     ).toBeHidden();
 
-    const modelButton = await runSetupControl(page, (panel) =>
-      panel.locator('.chat-input__model-btn'),
-    );
+    // The reply trigger opens Agent & model directly (#6559); on a phone it
+    // shows the marks and names the model.
+    const modelButton = replyModelTrigger(page);
     await expect(modelButton).toBeVisible();
-    await expect(modelButton.locator('.chat-input__model-name')).toHaveText(
-      'Selected Test Model',
-    );
-    await expect(modelButton.locator('.composer-choice__icon')).toBeVisible();
-    await expect(modelButton.locator('.choice-caret')).toBeVisible();
+    await expect(modelButton).toHaveAccessibleName(/Selected Test Model/);
+    await expect(
+      modelButton.locator('.agent-model-trigger__marks'),
+    ).toBeVisible();
     const modelBox = await modelButton.boundingBox();
     expect(modelBox!.x + modelBox!.width).toBeLessThanOrEqual(viewport.width);
     expect(
@@ -4928,17 +4918,7 @@ for (const viewport of [
     });
     const reconnectBox = await reconnectStatus.boundingBox();
     const composerBox = await page.locator('.chat-input').boundingBox();
-    await closeRunSetup(page);
-    await expect(
-      page.getByRole('dialog', {
-        name: 'Run settings',
-        exact: true,
-      }),
-    ).toBeHidden();
-    const railControlBox = await page
-      .locator('.chat-input')
-      .getByTestId('run-setup-trigger')
-      .boundingBox();
+    const railControlBox = await modelButton.boundingBox();
     expect(reconnectBox).not.toBeNull();
     expect(composerBox).not.toBeNull();
     expect(railControlBox).not.toBeNull();
@@ -4992,22 +4972,16 @@ for (const viewport of [
         join(evidenceRoot, screenshotName),
       );
     }
-    const agentButton = await runSetupControl(page, (panel) =>
-      panel.locator('.chat-input__agent-btn'),
-    );
-    await expect(agentButton).toBeVisible();
-    await expect(agentButton).toHaveAccessibleName(
-      'Agent: Claude. Can’t change Agent yet. Send a message first.',
-    );
-    await expect(agentButton).toHaveAttribute('aria-disabled', 'true');
-    await expect(agentButton.locator('.chat-input__agent-name')).toHaveText(
-      'Claude',
-    );
-    await expect(agentButton.locator('.choice-caret')).toHaveCount(1);
+    // The picker opens on this chat's Agent.
+    await modelButton.click();
+    const picker = modelPicker(page);
     await expect(
-      agentButton.locator('..').getByLabel('Engine details', { exact: true }),
-    ).toBeVisible();
-    await closeRunSetup(page);
+      picker
+        .getByRole('navigation', { name: 'Agents' })
+        .getByRole('button', { name: 'Claude', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await picker.press('Escape');
+    await expect(picker).toBeHidden();
 
     // Attach and Delegate are composer actions in `+`; the Commands row is
     // left out because `/` opens commands. The dock's Chat actions menu owns
@@ -5373,15 +5347,26 @@ const OPAQUE_SHEETS = [
     panel: '.chat-dock__mobile-overflow-panel',
   },
   {
-    name: 'approval-mode sheet',
+    name: 'Agent & model picker',
     open: async (page: Page) =>
-      (
-        await runSetupControl(page, (panel) =>
-          panel.locator('.chat-input__approval-chip'),
-        )
-      )
-        .first()
+      page
+        .locator('.chat-input .chat-controls-row')
+        .getByRole('button', { name: /^Agent & model:/ })
         .click(),
+    panel: '.agent-model-picker',
+  },
+  {
+    // Approvals open from the picker's footer (#6559).
+    name: 'approval-mode sheet',
+    open: async (page: Page) => {
+      await page
+        .locator('.chat-input .chat-controls-row')
+        .getByRole('button', { name: /^Agent & model:/ })
+        .click();
+      await modelPicker(page)
+        .getByRole('button', { name: /^Approval mode:/ })
+        .click();
+    },
     panel: '.composer-mode-sheet',
   },
   {
@@ -5482,9 +5467,10 @@ test('mobile model provider filters keep a non-overlapping horizontal rail (#226
   const activeComposer = textarea.locator(
     'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " chat-input ")][1]',
   );
-  const modelButton = await runSetupControl(activeComposer, (panel) =>
-    panel.locator('.chat-input__model-btn'),
-  );
+  // The reply trigger opens the shared Agent & model picker (#6559).
+  const modelButton = activeComposer
+    .locator('.chat-controls-row')
+    .getByRole('button', { name: /^Agent & model:/ });
   const modelButtonBox = await modelButton.boundingBox();
   expect(modelButtonBox).not.toBeNull();
   expect(modelButtonBox!.y).toBeGreaterThanOrEqual(0);
@@ -5500,56 +5486,41 @@ test('mobile model provider filters keep a non-overlapping horizontal rail (#226
   expect(modelHit).toBe(true);
   await modelButton.click();
 
+  // #2266: the filters (now the Agent rail) never overlap the models they
+  // filter, even in a short phone sheet.
   const picker = modelPicker(page);
-  const providerRail = picker.getByRole('navigation', {
-    name: 'Model collections',
+  const agentRail = picker.getByRole('navigation', { name: 'Agents' });
+  const models = picker.getByRole('region', { name: 'Models', exact: true });
+  const sonnet = models.getByRole('button', {
+    name: 'Claude Sonnet',
+    exact: true,
   });
-  const firstModel = picker
-    .getByRole('group', { name: 'Models', exact: true })
-    .getByRole('button')
-    .first();
-  await expect(providerRail).toBeVisible();
-  await expect(firstModel).toBeVisible();
-
-  const providerButtons = providerRail.getByRole('button');
-  const lastProvider = providerButtons.last();
-  const firstModelBox = await firstModel.boundingBox();
-  const lastProviderBox = await lastProvider.boundingBox();
-  expect(firstModelBox).not.toBeNull();
-  expect(lastProviderBox).not.toBeNull();
-  expect(lastProviderBox!.y + lastProviderBox!.height).toBeLessThanOrEqual(
-    firstModelBox!.y,
-  );
-
-  const railOverflow = await providerRail.evaluate((element) => ({
-    clientWidth: element.clientWidth,
-    scrollWidth: element.scrollWidth,
-    overflowX: getComputedStyle(element).overflowX,
-  }));
-  expect(railOverflow.scrollWidth).toBeGreaterThan(railOverflow.clientWidth);
-  expect(railOverflow.overflowX).toBe('auto');
-  await providerRail
-    .getByRole('button', { name: 'Bedrock Production', exact: true })
-    .click();
+  await expect(agentRail).toBeVisible();
+  await expect(sonnet).toBeVisible();
+  const railBox = (await agentRail.boundingBox())!;
+  const modelsBox = (await models.boundingBox())!;
+  expect(railBox.x + railBox.width).toBeLessThanOrEqual(modelsBox.x + 0.5);
+  for (const button of await agentRail.getByRole('button').all()) {
+    const box = (await button.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(modelsBox.x + 0.5);
+  }
   const remembered = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === '/api/me/preferences' &&
       response.request().method() === 'PATCH',
   );
-  await picker
-    .locator('.session-model-picker__models')
-    .getByText('Claude Sonnet', { exact: true })
-    .click();
+  await sonnet.click();
   const preferenceReply = await remembered;
   expect(preferenceReply.status()).toBe(200);
   expect(preferenceReply.request().postDataJSON()).toEqual({
     modelPickerPreferences: rememberedModel,
   });
+  // A pointer pick on the chat's own route keeps the picker open
+  // (docs/design/chat-composer.md); the chosen row is current.
+  await expect(sonnet).toHaveAttribute('aria-current', 'true');
+  await picker.press('Escape');
   await expect(picker).toBeHidden();
-  await closeRunSetup(page);
-  await expect(
-    page.locator('#chat-dock').getByTestId('run-setup-trigger'),
-  ).toHaveAccessibleName(/Claude Sonnet/);
+  await expect(modelButton).toHaveAccessibleName(/Claude Sonnet/);
 });
 
 for (const theme of ['dark', 'light'] as const) {
@@ -5604,7 +5575,12 @@ for (const theme of ['dark', 'light'] as const) {
 
       await page.keyboard.press('Escape');
       await expect(panel, sheet.name).toBeHidden();
-      await closeRunSetup(page);
+      // The approval sheet returns to the picker it opened from.
+      const picker = modelPicker(page);
+      if (await picker.isVisible()) {
+        await page.keyboard.press('Escape');
+        await expect(picker).toBeHidden();
+      }
     }
   });
 }
@@ -5681,18 +5657,18 @@ for (const theme of ['dark', 'light'] as const) {
       `${theme} theme is actually applied`,
     ).toBe(theme === 'light' ? '#f5f4ef' : '#0a0e13');
 
-    const trigger = (
-      await runSetupControl(page, (panel) =>
-        panel.locator('.chat-input__model-btn'),
-      )
-    ).first();
+    // The reply trigger opens the shared Agent & model picker (#6559).
+    const trigger = page
+      .locator('.chat-input .chat-controls-row')
+      .getByRole('button', { name: /^Agent & model:/ });
     await expect(trigger).toBeEnabled();
     await trigger.click();
 
-    const panel = page.locator(
-      '.chat-input__model-popover-panel .session-model-picker',
-    );
+    const panel = page.locator('.agent-model-picker');
     await expect(panel, 'model picker').toBeVisible();
+    await expect(
+      panel.getByRole('button', { name: 'Claude Sonnet', exact: true }),
+    ).toBeVisible();
     await expect
       .poll(async () => panel.evaluate((el) => getComputedStyle(el).opacity), {
         message: 'model picker settles at full opacity',
@@ -5704,38 +5680,15 @@ for (const theme of ['dark', 'light'] as const) {
       `model picker background-color=${surface.color} (${theme})`,
     ).toBe(1);
 
-    // The model popover's opt-out is otherwise unguarded: the wrapper's reset
-    // block reads like dead CSS (`border: 0` on a wrapper with no border), and
-    // deleting it would stack the shell's surface behind a picker whose rect is
-    // pixel-identical — a second ring landing straight on the picker's own
-    // border, with every other assertion still green.
-    const wrapperLocator = page.locator('.chat-input__model-popover-panel');
-    const wrapperPaint = await backgroundPaint(wrapperLocator);
-    expect(
-      wrapperPaint.alpha,
-      `opt-out wrapper stays unpainted (got ${wrapperPaint.color})`,
-    ).toBe(0);
-    expect(
-      await wrapperLocator.evaluate(
-        (el) => getComputedStyle(el).borderTopWidth,
-      ),
-      'opt-out wrapper draws no ring',
-    ).toBe('0px');
-
     await panel.screenshot({
       path: testInfo.outputPath(`station-model-picker-390-${theme}.png`),
       animations: 'disabled',
     });
     await page.keyboard.press('Escape');
     await expect(panel, 'model picker').toBeHidden();
-    await closeRunSetup(page);
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await (
-      await runSetupControl(page, (setup) =>
-        setup.locator('.chat-input__model-btn'),
-      )
-    ).click();
+    await trigger.click();
     await expect(panel, 'desktop model picker').toBeVisible();
     await panel.screenshot({
       path: testInfo.outputPath(`station-model-picker-1440-${theme}.png`),
@@ -5926,28 +5879,38 @@ for (const width of [320, 390, 600]) {
     await openComposer(page);
     const composer = page.locator('.chat-input');
     const rail = composer.locator('.chat-controls-row');
-    await expect(rail.getByTestId('run-setup-trigger')).toBeVisible();
-    const controls = await runSetupControl(composer, (panel) =>
-      panel.locator(
-        '.chat-input__agent-btn, .chat-input__model-btn, .chat-input__approval-chip',
-      ),
+    // The reply trigger opens Agent & model directly (#6559): its Agent rail,
+    // the selected model and Approvals stay inside the picker at touch size.
+    const trigger = composerModelTrigger(
+      composer,
+      'Agent & model: Claude, Selected Test Model',
     );
-    await expect(controls).toHaveCount(3);
-    const railBox = await page
-      .getByRole('dialog', { name: 'Run settings', exact: true })
-      .boundingBox();
-    expect(railBox).not.toBeNull();
-    for (const control of await controls.all()) {
+    await expect(trigger).toBeVisible();
+    await trigger.click();
+    const picker = modelPicker(page);
+    await expect(picker).toBeVisible();
+    const controls = [
+      picker.getByRole('navigation', { name: 'Agents' }).getByRole('button', {
+        name: 'Claude',
+        exact: true,
+      }),
+      picker.getByRole('button', { name: 'Selected Test Model', exact: true }),
+      picker.getByRole('button', { name: /^Approval mode:/ }),
+    ];
+    const railBox = (await picker.boundingBox())!;
+    for (const control of controls) {
       await expect(control).toBeVisible();
       const box = (await control.boundingBox())!;
-      expect(box.width).toBeGreaterThanOrEqual(44);
-      expect(box.height).toBeGreaterThanOrEqual(44);
-      expect(box.x).toBeGreaterThanOrEqual(railBox!.x - 1);
+      const name = String(await control.getAttribute('aria-label'));
+      expect(box.width, name).toBeGreaterThanOrEqual(44);
+      expect(box.height, name).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(railBox.x - 1);
       expect(box.x + box.width).toBeLessThanOrEqual(
-        railBox!.x + railBox!.width + 1,
+        railBox.x + railBox.width + 1,
       );
     }
-    await closeRunSetup(page);
+    await picker.press('Escape');
+    await expect(picker).toBeHidden();
     expect(
       await rail.evaluate(
         (element) => element.scrollWidth <= element.clientWidth + 1,
