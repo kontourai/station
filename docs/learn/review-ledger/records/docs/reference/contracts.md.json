@@ -252,6 +252,8 @@
 
     "packages/contracts/src/project.ts",
 
+    "packages/contracts/src/knowledge-memory.ts",
+
     "packages/contracts/src/knowledge-store.ts",
 
     "packages/contracts/src/engine-sign-in.ts",
@@ -459,6 +461,8 @@
     "packages/contracts/src/__tests__/work-follow-up.test.ts",
 
     "src-server/services/projects/work-map.ts",
+
+    "packages/contracts/src/task-write-back.ts",
 
     "packages/contracts/src/installation-analytics.ts"
   ],

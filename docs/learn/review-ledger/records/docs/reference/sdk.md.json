@@ -318,6 +318,8 @@
 
     "src-server/routes/agents/invoke.ts",
 
+    "src-server/routes/knowledge/knowledge-index-routes.ts",
+
     "src-server/routes/knowledge/knowledge-source-routes.ts",
 
     "src-server/routes/operations/feedback.ts",
@@ -949,6 +951,10 @@
     "packages/sdk/src/__tests__/peerCredentials.test.ts",
 
     "packages/sdk/src/__tests__/resourcePosture.test.ts",
+
+    "packages/sdk/src/query-domains/taskWriteBack.ts",
+
+    "packages/sdk/src/__tests__/taskWriteBack.test.ts",
 
     "packages/sdk/src/__tests__/task-room-work-recovery.test.ts"
   ],

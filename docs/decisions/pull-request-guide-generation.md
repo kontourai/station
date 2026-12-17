@@ -3,10 +3,14 @@ status: current
 subject: Generate shared pull request guides without model execution tools
 decided: 2026-10-17
 evidence:
-  - kind: commit
-    ref: 86921a734ad
+  - kind: pr
+    ref: https://github.com/kontourai/station/pull/3785
   - kind: doc
     ref: docs/user/pull-request-guides.md
+  - kind: doc
+    ref: src-server/services/pull-requests/pull-request-review-guide.ts
+  - kind: doc
+    ref: src-server/services/pull-requests/__tests__/pull-request-review-guide.test.ts
 ---
 
 # Pull request guide generation
@@ -67,11 +71,11 @@ before publishing it so every admitted write remains within the read limit.
 ## Structured generation and excerpt bounds
 
 Station's framework interface takes the schema in `structuredOutputSchema`.
-VoltAgent 2.10 requires the schema as its second argument and generation options
-as its third; the adapter translates the interface and refuses a missing schema.
-Strands 1.19 requires Zod, so its adapter converts AI SDK wrappers through their
-JSON Schema representation. Registered-agent invoke uses the raw VoltAgent API;
-global invoke uses Station's wrapper interface.
+The VoltAgent adapter passes the schema as the second argument and generation
+options as the third. It refuses a missing schema. The Strands adapter converts
+AI SDK wrappers to Zod through their JSON Schema representation.
+Registered-agent invoke uses the raw VoltAgent API. Global invoke uses
+Station's wrapper interface.
 
 Restoring this adapter means configured approval guardians begin receiving model
 verdicts: valid allow/deny/defer decisions now reach the existing policy. Previously

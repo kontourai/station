@@ -542,6 +542,15 @@ async function main() {
     ) {
       stdoutBrokenPipe = true;
     }
+    if (
+      !supervisorLink &&
+      !stdoutBrokenPipe &&
+      process.env.STATION_DESKTOP_UPDATE_BOOT
+    ) {
+      runtime.connectDesktopRestart(
+        () => void gracefulShutdown?.('supervisor_drain'),
+      );
+    }
     // Cover both an earlier async EPIPE and a synchronous handshake refusal.
     if (stdoutBrokenPipe) void gracefulShutdown('stdout_epipe', 1);
     // The supervisor's readiness, sent once every listener has settled. The

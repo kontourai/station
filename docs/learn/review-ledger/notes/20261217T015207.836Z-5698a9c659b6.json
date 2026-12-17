@@ -1,0 +1,7 @@
+{
+  "revision": "ff610a78d7dc21be891d3d6ac0be0d48e05f839b",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the + groups (Delegate…, Continue with another agent…, Reset agent context…): the phone composer now keeps them, so the guide holds on phones too.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

@@ -1,4 +1,5 @@
 import {
+  type ComponentProps,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -10,13 +11,18 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { dismissOnEscape } from '../../hooks/useMenuFocus';
 import { useSTT } from '../../hooks/useSTT';
 import { useTTS } from '../../hooks/useTTS';
+import type { CallInputOptions } from '../../providers/voice/voiceActivity';
 import { claimAudio, releaseAudio } from '../../providers/voice/voicePlayback';
 import type { ChatMessage } from '../../types';
 import { sanitizeChatInput } from '../../utils/sanitizeChatInput';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
+import { IconButton } from '../IconButton';
 import { InlineLink } from '../InlineLink';
+import { AgentIcon } from '../icons/AgentIcon';
+import { ArrowDownGlyph, ExpandGlyph, glyph } from '../icons/Glyph';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
+import { CallActivity, CallMeter } from './CallActivity';
 import { useCallKeys } from './useCallKeys';
 import { useCallPosition } from './useCallPosition';
 import './ChatVoiceCall.css';
@@ -24,8 +30,7 @@ import './ChatVoiceCall.css';
 type AcceptedTurn = { sessionId: string; turnId: string };
 
 interface CallProps {
-  agent: string;
-  agentSlug?: string;
+  agent: ComponentProps<typeof AgentIcon>['agent'];
   busy: boolean;
   blocked: boolean;
   messages: readonly ChatMessage[];
@@ -44,6 +49,9 @@ type Phase =
   | 'waiting'
   | 'speaking'
   | 'paused';
+const HangUpGlyph = glyph(
+  'M1 9C4 5 12 5 15 9v2l-3.5.5L11 9a10 10 0 0 0-6 0l-.5 2.5L1 11Z',
+);
 let endPrevious: (() => void) | undefined;
 
 export default function ChatVoiceCall(props: CallProps) {
@@ -67,7 +75,6 @@ export default function ChatVoiceCall(props: CallProps) {
 
 function CallPanel({
   agent,
-  agentSlug,
   busy,
   blocked,
   messages,
@@ -78,8 +85,9 @@ function CallPanel({
   const { activeSTT, activeTTS } = useVoiceProviderContext();
   const token = useRef(Symbol('voice-call')).current;
   const stt = useSTT(token);
-  const tts = useTTS(agentSlug, token);
+  const tts = useTTS(agent.slug, token);
   const [phase, setPhase] = useState<Phase>('setup');
+  const [meter] = useState(() => new CallMeter());
   const [auto, setAuto] = useState(false);
   const [text, setText] = useState('');
   const [notice, setNotice] = useState('');
@@ -165,7 +173,12 @@ function CallPanel({
     seenListening.current = false;
     setPhase('listening');
     try {
-      stt.startListening({ continuous: false });
+      meter.report(false);
+      const options: CallInputOptions = {
+        continuous: false,
+        onActivity: meter.report,
+      };
+      stt.startListening(options);
     } catch {
       pause('The microphone could not start. Check the input service.');
     }
@@ -301,20 +314,45 @@ function CallPanel({
     return () => clearTimeout(timer);
   }, [phase, busy, tts.speaking]);
 
+  const state =
+    phase === 'listening' && stt.state === 'transcribing'
+      ? 'transcribing'
+      : phase;
   const label = {
     setup: 'Voice conversation',
-    listening: stt.state === 'transcribing' ? 'Transcribing' : 'Listening',
+    listening: 'Listening',
+    transcribing: 'Transcribing',
     review: 'Review message',
     sending: 'Sending',
     waiting: 'Waiting for reply',
     speaking: 'Speaking',
     paused: 'Muted',
-  }[phase];
-  const title = `Voice with ${agent}`;
+  }[state];
+  const title = `Voice with ${agent.name}`;
   const hangup = (
-    <Button onClick={close}>
-      {started !== undefined ? 'End call' : 'Cancel'}
-    </Button>
+    <IconButton
+      aria-label="End call"
+      className="chat-voice-call__end"
+      onClick={close}
+    >
+      <HangUpGlyph />
+    </IconButton>
+  );
+  const signal = <CallActivity state={state} meter={meter} compact={compact} />;
+  const identity = (
+    <div
+      className="chat-voice-call__identity"
+      {...(mobile || compact ? {} : position.handle)}
+    >
+      <AgentIcon agent={agent} size={compact ? 28 : 40} />
+      <div className="chat-voice-call__name">
+        <strong title={agent.name}>{agent.name}</strong>
+        <div className="chat-voice-call__status">
+          <span role="status">{label}</span>
+          {compact && signal}
+        </div>
+      </div>
+    </div>
   );
   const mute = (
     <Button title="Mute (Ctrl or Command + Shift + M)" onClick={() => pause()}>
@@ -322,7 +360,7 @@ function CallPanel({
     </Button>
   );
   const resume = (
-    <Button disabled={!allowed} onClick={listen}>
+    <Button variant="primary" disabled={!allowed} onClick={listen}>
       Resume
     </Button>
   );
@@ -335,19 +373,21 @@ function CallPanel({
           aria-label={title}
           className="chat-voice-call chat-voice-call--compact"
           data-phone={mobile || undefined}
+          data-state={state}
           onKeyDown={(event) => dismissOnEscape(event, close)}
         >
           <div className="chat-voice-call__row">
-            <strong>{agent}</strong>
-            <span role="status">{label}</span>
-            <Button onClick={() => setCompact(false)}>Expand</Button>
+            {identity}
+            <IconButton aria-label="Expand" onClick={() => setCompact(false)}>
+              <ExpandGlyph />
+            </IconButton>
+            <ActionRow
+              overflowLabel="More call controls"
+              primary={hangup}
+              secondary={canMute ? mute : phase === 'paused' ? resume : null}
+            />
           </div>
           {notice && <p role="status">{notice}</p>}
-          <ActionRow
-            overflowLabel="More call controls"
-            primary={hangup}
-            secondary={canMute ? mute : phase === 'paused' ? resume : null}
-          />
         </section>
       </div>
     );
@@ -356,6 +396,7 @@ function CallPanel({
       layer="popover"
       ariaLabel={title}
       panelClassName="chat-voice-call"
+      panelAttributes={{ 'data-state': state }}
       overlayClassName="chat-voice-overlay"
       panelStyle={mobile ? undefined : position.style}
       panelRef={panel}
@@ -365,32 +406,29 @@ function CallPanel({
       onClose={close}
     >
       <div className="chat-voice-call__row">
-        <strong
-          className="chat-voice-call__handle"
-          {...(mobile ? {} : position.handle)}
-        >
-          {agent}
-        </strong>
-        {started !== undefined && phase !== 'review' && (
-          <Button
-            onClick={() => {
-              position.reset();
-              setCompact(true);
-            }}
-          >
-            Minimize
-          </Button>
-        )}
-        {hangup}
-      </div>
-      <div className="chat-voice-call__row">
-        <span role="status">{label}</span>
-        {started !== undefined && (
-          <span>
-            {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}
-          </span>
+        {identity}
+        {started === undefined ? (
+          <Button onClick={close}>Cancel</Button>
+        ) : (
+          <>
+            <span className="chat-voice-call__time">
+              {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')}
+            </span>
+            {phase !== 'review' && (
+              <IconButton
+                aria-label="Minimize"
+                onClick={() => {
+                  position.reset();
+                  setCompact(true);
+                }}
+              >
+                <ArrowDownGlyph />
+              </IconButton>
+            )}
+          </>
         )}
       </div>
+      {signal}
       {phase === 'setup' && (
         <>
           <p>
@@ -413,9 +451,18 @@ function CallPanel({
           </InlineLink>
         </>
       )}
-      {phase === 'review' && <p>{text}</p>}
-      {phase === 'listening' && !compact && stt.transcript && (
-        <p>{stt.transcript}</p>
+      {phase === 'review' && (
+        <section
+          className="chat-voice-call__words"
+          aria-label="Transcript"
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users must be able to scroll the full transcript before sending.
+          tabIndex={0}
+        >
+          {text}
+        </section>
+      )}
+      {phase === 'listening' && stt.transcript && (
+        <p className="chat-voice-call__words">{stt.transcript}</p>
       )}
       {notice && <p role="status">{notice}</p>}
       {!allowed && ['paused', 'setup', 'review'].includes(phase) && (
@@ -427,42 +474,47 @@ function CallPanel({
               : 'Choose available input and playback services in Voice settings.'}
         </p>
       )}
-      <ActionRow
-        overflowLabel="More voice actions"
-        primaryFirst
-        primary={
-          phase === 'setup' ? (
-            <Button variant="primary" disabled={!allowed} onClick={listen}>
-              Start call
-            </Button>
-          ) : phase === 'listening' && stt.state === 'listening' ? (
-            <Button variant="primary" onClick={() => stt.stopListening()}>
-              Done speaking
-            </Button>
-          ) : phase === 'review' ? (
-            <Button
-              variant="primary"
-              disabled={!allowed}
-              onClick={() => void submit(text)}
-            >
-              Send message
-            </Button>
-          ) : phase === 'paused' ? (
-            resume
-          ) : phase === 'speaking' ? (
-            <Button onClick={listen}>Interrupt</Button>
-          ) : null
-        }
-        secondary={
-          phase === 'review' ? (
-            <Button disabled={!allowed} onClick={listen}>
-              Try again
-            </Button>
-          ) : canMute ? (
-            mute
-          ) : null
-        }
-      />
+      <div className="chat-voice-call__controls">
+        <ActionRow
+          overflowLabel="More voice actions"
+          primaryFirst
+          primary={
+            phase === 'setup' ? (
+              <Button variant="primary" disabled={!allowed} onClick={listen}>
+                Start call
+              </Button>
+            ) : phase === 'listening' && stt.state === 'listening' ? (
+              <Button variant="primary" onClick={() => stt.stopListening()}>
+                Done speaking
+              </Button>
+            ) : phase === 'review' ? (
+              <Button
+                variant="primary"
+                disabled={!allowed}
+                onClick={() => void submit(text)}
+              >
+                Send message
+              </Button>
+            ) : phase === 'paused' ? (
+              resume
+            ) : phase === 'speaking' ? (
+              <Button variant="primary" onClick={listen}>
+                Interrupt
+              </Button>
+            ) : null
+          }
+          secondary={
+            phase === 'review' ? (
+              <Button disabled={!allowed} onClick={listen}>
+                Try again
+              </Button>
+            ) : canMute ? (
+              mute
+            ) : null
+          }
+        />
+        {started !== undefined && hangup}
+      </div>
     </ResponsiveDialogSurface>
   );
 }

@@ -66,8 +66,24 @@ const TRANSITIONAL_PREVIEWS = [
 export function createFeaturePreviewRoutes(
   previews: FeaturePreviewRegistry,
   logger: Logger,
+  { hostSettings = false }: { hostSettings?: boolean } = {},
 ) {
   const app = new Hono();
+  // Clients that already filter "transitional" still need this entry to
+  // open the editor. Hosted Stations have no workload settings routes.
+  const compatibilityEntries = hostSettings
+    ? [
+        ...TRANSITIONAL_PREVIEWS,
+        {
+          id: 'workload-budget-settings',
+          label: 'Workload budget settings',
+          description:
+            'Now part of Host options. This switch can no longer be changed.',
+          enabled: true,
+          graduated: true,
+        },
+      ]
+    : TRANSITIONAL_PREVIEWS;
   previews.bind({
     id: 'hidden-warnings',
     label: 'Hide warnings until they change',
@@ -105,7 +121,7 @@ export function createFeaturePreviewRoutes(
     try {
       return c.json({
         success: true,
-        data: [...previews.list(), ...TRANSITIONAL_PREVIEWS],
+        data: [...previews.list(), ...compatibilityEntries],
       });
     } catch (error) {
       logger.error('Failed to load feature previews', { error });

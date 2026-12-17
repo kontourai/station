@@ -434,13 +434,19 @@ export async function fetchPublishedLessons(
     published,
   );
   const ref = view.selected?.ref;
+  const listed = ref && view.lessons.find((item) => item.ref.id === ref.id);
   if (
     view.projectId !== options.projectId ||
+    new Set(view.lessons.map((item) => item.ref.id)).size !==
+      view.lessons.length ||
     (ref &&
       (ref.id !== selected?.id ||
         ref.revision !== selected.revision ||
         ref.authority !== selected.authority ||
-        ref.kind !== selected.kind))
+        ref.kind !== selected.kind ||
+        listed?.ref.revision !== ref.revision ||
+        listed.ref.authority !== ref.authority ||
+        listed.title !== view.selected?.title))
   )
     throw new StationHttpError(
       409,

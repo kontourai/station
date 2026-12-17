@@ -29,6 +29,12 @@ const CUSTOMIZE_ICON = sidebarIcon(
 
 const DESTINATION_ICONS: Readonly<Record<DestinationIconId, ReactNode>> = {
   chats: <MessageGlyph />,
+  orbit: sidebarIcon(
+    <g transform="rotate(-28 12 12)">
+      <circle cx="12" cy="12" r="7" />
+      <ellipse cx="12" cy="12" rx="12" ry="4" />
+    </g>,
+  ),
   agents: sidebarIcon(
     <>
       <circle cx="12" cy="8" r="4" />

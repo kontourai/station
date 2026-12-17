@@ -37,10 +37,16 @@ not establish that the action will succeed. **Failed** includes the failure;
 **Not configured** and **Not available yet** identify different next steps.
 The GitHub check sees the host's `gh` sign-in. It cannot verify repository
 permissions. Changing a Task does not update or close the GitHub issue.
-Discord gateway state and webhook configuration do not prove delivery. Slack,
-Linear and Jira actions are unavailable. Station cannot yet connect your
-Linear or Jira account to a Project. A pasted URL gives Station no access
-to the linked tracker. Status alone grants no permissions. See the [API reference](../reference/api.md#integration-capability-status-and-task-write-back).
+With **GitHub Task updates** enabled, the operator can
+[review an update](../user/getting-started.md#send-an-update-to-github)
+from a linked Task. The account and issue are checked again before sending.
+
+Discord gateway state and webhook configuration do not prove delivery.
+Slack is unavailable. With [Jira and Linear](../user/getting-started.md#connect-jira-cloud-or-linear)
+enabled, the Station-wide probe reports **Unverified**. Select the provider
+in **Project → Tasks → Trackers** to verify your login and board. Check
+the destination and each proposed action on the linked Task. A pasted URL
+gives Station no access to the linked tracker. Status alone grants no permissions. See the [API reference](../reference/api.md#integration-capability-status-and-task-write-back).
 
 ## S3 source profiles
 
@@ -3033,7 +3039,7 @@ Each relationship has one clear home:
   person's account. Save definition changes before managing the account.
   These controls expose the existing remote manual OAuth flow; they do not add
   hosted, unattended or membership-revocation support to personal credentials.
-- **Knowledge** shows the search model and index status, links to each Project and **Your knowledge**, and lists index storage under **Advanced**. Turn on [Scoped recall](knowledge.md#scoped-recall-preview) to search a source or add a personal note here.
+- **Knowledge** shows the search model and index status, links to each Project and **Your knowledge**, and lists index storage under **Advanced**. Turn on [Scoped recall](knowledge.md#scoped-recall-preview) to search across file sources, look up Tasks and messages, or add a personal note here.
 - When an agent tool depends on a disconnected tool server, **Repair
   connection** opens that exact server. Station does not label the tool
   available or ask the user to add it first.

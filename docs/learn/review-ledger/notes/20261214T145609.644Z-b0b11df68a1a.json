@@ -1,0 +1,7 @@
+{
+  "revision": "c663b1427808a6c12632ee849b5f00426e5cbb4c",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Rechecked after main rewrote the steps section: two to four steps, unique step IDs, one to four choices with at least one continue, maxTurns at least the step count and no approvalMode still match the contracts and validation. This change touches only new item streams and the automation chat hold in those sources, and the page still describes both as built (#5869).","inputs":["docs/user/automations.md","src-server/routes/operations/automations.ts","packages/contracts/src/automation.ts","src-server/services/automation/automation-config-validation.ts","packages/cli/src/commands/surfaces.ts"]}
+  ]
+}

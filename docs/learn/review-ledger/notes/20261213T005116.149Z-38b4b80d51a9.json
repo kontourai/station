@@ -1,0 +1,11 @@
+{
+  "revision": "1ab613fbbbd3ce54cffff12fa6b60998997099c2",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Only import order and formatting changed since the last review of this source.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Only import order and formatting changed since the last review of this source.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Only import order and formatting changed since the last review of this source.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]}
+  ]
+}

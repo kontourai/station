@@ -48,6 +48,7 @@ import {
   listSchedulerProviders,
   previewSchedule,
   reconnectIntegration,
+  resetAutomationPollStream,
   retryAutomationEpisode,
   runIndependentReview,
   runJob,
@@ -78,6 +79,7 @@ import {
   runKnowledgeReindex,
   runKnowledgeSearch,
 } from './knowledge.js';
+import { runKnowledgeSnapshot } from './knowledge-snapshot.js';
 import { runSetupBundleCommand } from './setup-bundle.js';
 import { runWalkthroughCommand } from './walkthrough.js';
 
@@ -960,6 +962,16 @@ async function runAutomationCommand(args: string[]) {
       );
       return;
     }
+    case surface['reset-stream'].cli: {
+      const sourceId = requirePositional(parsed, 1, 'source id');
+      const stream = requirePositional(parsed, 2, 'stream');
+      if (stream !== 'issue' && stream !== 'pull_request')
+        throw new Error('The stream must be issue or pull_request.');
+      announceMutationTarget(parsed);
+      await resetAutomationPollStream(apiBase, { sourceId, stream });
+      printFetched({ reset: { sourceId, stream } });
+      return;
+    }
     case surface['list-sources'].cli:
       printFetched(await listAutomationSources(apiBase));
       return;
@@ -1134,6 +1146,9 @@ async function runKnowledgeCommand(args: string[]) {
   const action = requirePositional(parsed, 0, 'knowledge action');
 
   switch (action) {
+    case 'snapshot':
+      await runKnowledgeSnapshot(apiBase, parsed);
+      return;
     case 'reindex':
       await runKnowledgeReindex(apiBase, parsed);
       return;
@@ -1278,7 +1293,7 @@ async function runKnowledgeCommand(args: string[]) {
     }
     default:
       throw new Error(
-        "Unknown knowledge action. Use 'reindex', 'migrate', 'status', 'search', 'namespaces', 'docs', or 'documents'.",
+        "Unknown knowledge action. Use 'reindex', 'migrate', 'status', 'search', 'snapshot', 'namespaces', 'docs', or 'documents'.",
       );
   }
 }

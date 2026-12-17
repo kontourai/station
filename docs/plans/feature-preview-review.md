@@ -1,0 +1,261 @@
+# Feature Preview review for January 2027
+
+This is the December 16, 2026 assessment of the 123 Station-wide previews at
+[`f62fef8f4e`](https://github.com/kontourai/station/tree/f62fef8f4e3742b2ad135b0965c161d5a5ed6413/config/feature-previews).
+[Issue #6294](https://github.com/kontourai/station/issues/6294) tracks decisions.
+Use the [current records](../../config/feature-previews/) for deadlines and
+promotion criteria. A build can offer fewer previews. Device experiments and
+the desktop installer have separate controls.
+
+## How to work through the list
+
+1. Start with the 14 reviews due January 8. Work by product area and check
+   the next two weeks of deadlines at each weekly review. Keep **Chat workspace**
+   independently switchable.
+2. Follow the [preview lifecycle](../guides/feature-previews.md#lifecycle-review-by-and-outcomes).
+   For each candidate, record the disabled test by name, compare the actual
+   operation off, on and off again on an isolated Station, and inspect fixes
+   since introduction. Check the individual stability window. Exercise access
+   loss, recovery, resource use and older clients where applicable.
+3. Land small changes that remove the switch and its plumbing. Verify the
+   supported workflow with defaults and with the remaining previews enabled.
+   Record any missing evidence and a dated extension before the deadline.
+   Count additions as well as retirements each week.
+
+**Qualify** means gather evidence for ordinary supported behavior.
+**Setting** means keep a meaningful choice or consent step with the feature
+once it qualifies. Prefer an existing control where one already exists.
+**Combine** requires checking all switch combinations and preserving existing
+choices and access. **Review removal** requires a migration for existing users.
+**Hold** keeps the experiment independent until the named gaps are resolved.
+
+Rows marked “Live” describe individual checks on disposable local Stations.
+Some runs included work in progress on the budget editor. They establish
+the listed behavior only and do not qualify an exact release build.
+The CLI checks used a scripted provider and the image check used seeded
+provider events. These checks do not establish physical-device behavior,
+paid-provider compatibility or Linux memory enforcement. Other observations
+come from code, tests and change history. The tables record the original
+recommendations.
+
+## First retirement on December 16
+
+This change moves **Workload budget settings** to Host options for owners
+who enable Developer tools. It retires one of the 123 switches. It leaves
+existing limits and cleanup warnings in place. Opening the editor uses the
+existing status read and starts no workloads.
+
+- At the reviewed revision, the disabled cases were “renders nothing while
+  its Feature Preview is off” and “the settings write is refused, with nothing
+  written, while its preview is off”. The live comparison is in the
+  [host settings table](#host-and-integration-settings).
+- No editor or save-path fix landed in the preceding 30 days. #4763 changed
+  error reporting on November 10. #5106 added cleanup notices. The later
+  monitor and prompt changes in #5743 and #6387 did not change editing.
+- After retirement, the old toggle returned 404. The editor read the saved
+  limits, accepted new values and rejected invalid ones. Tests cover an older
+  client reading the catalog, an older host with the preview off, hosted
+  deployments without these routes and cleanup notices with Developer tools off.
+- On a local Station, the owner saved 768 MiB per engine and 1024 MiB total,
+  reloaded and cleared both. The editor fit at 390 and 1440 pixels in light
+  and dark themes. With all 121 offered Station previews and nine device
+  previews enabled together, the editor remained visible, its old switch was
+  absent and Chat workspace was still listed. The check restored the choices.
+
+## Content trust settings stay in preview
+
+The December 16 review moved the January 8 deadline to **January 22**.
+On an isolated Station, switching the editor off hid the controls and
+switching it back on showed the saved policy. Restarting twice reproduced
+a reset to trusted on Station Docs. A custom server kept the policy.
+
+Built-in definitions now refresh without replacing the person's trust
+choices. With the switch off, two restarts preserved Untrusted, the Deny
+default, the read-only hint choice and the original history entry for
+Station Docs, Station Control and Station Knowledge. The second restart
+left all three definition files untouched. The fix cannot recover choices
+already lost to a previous reset.
+
+Before promotion, verify actual tool approvals on supported engines, check
+restricted accounts and allow 30 days without a relevant fix after this
+one lands. The disabled cases in [IntegrationsView.test.tsx](../../src-ui/src/__tests__/IntegrationsView.test.tsx)
+check that an ordinary save omits trust fields while the preview is off,
+unavailable or loading.
+
+## Plugin recovery inventory stays in preview
+
+The command `station plugin recovery-backups` failed to authenticate even
+when the operator supplied a credential. It now uses the CLI's credential
+resolver. The December 16 review moved the deadline to **January 22**.
+
+In a second drill, the operator used a sample retained backup to restore one
+plugin manifest from version 2 to version 1 with Station stopped. After
+restart, the installed plugin list showed version 1. Before and after the
+restore, the CLI and the API listed the same backup while the preview was on
+and omitted a backup belonging to another home. The API denied a paired
+reader in every state and denied the operator when the preview was off.
+
+The sample used the production ownership and retention markers. It did not
+exercise a failed install and rollback. Check that path with a real retained
+backup, preserve newer grants and verify 30 days without a further fix
+after the CLI change lands. The disabled route test is “recovery inventory
+is available to the operator and refuses other callers” in
+[plugin-person-approval.routes.test.ts](../../src-server/routes/plugins/__tests__/plugin-person-approval.routes.test.ts).
+
+## Next stability checks
+
+These disabled cases passed in the December 16 focused run. Before retiring
+either preview, check for newer fixes and finish the checks in its row.
+
+- **December 18, images from the host.** “preview off: nothing is read or
+  stored, and the agent is not told” and “turning the preview off between
+  settle and publish publishes nothing” in
+  [orchestration-host-images.test.ts](../../src-server/services/orchestration/__tests__/orchestration-host-images.test.ts).
+- **December 19, CLI Session reads.** “off, the preview refuses both leaves
+  with its typed answer” in
+  [project activity](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts)
+  and “off, the preview refuses with its typed answer and waits for nothing”
+  in [Session control](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts).
+
+## Chat, interface and devices
+
+| Preview | Due in January | Proposal | Evidence or risk | Next check |
+| --- | --- | --- | --- | --- |
+| `attention-snooze` | 8 | Hold | Live API gave 404 for both writes off and 200 on. A seeded failure woke on expiry, stayed snoozed across restart, and resurfaced on a newer failure. | Check account isolation, phone actions and failures across successor Sessions after #6376. |
+| `chat-host-images` | 8 | Qualify | Live API with seeded events produced 0, 1, 0 copies off/on/off. Operator and paired reads returned identical bytes, revoked and anonymous 401. Temporary folder fixes landed Nov 18. | Recheck stability from Dec 18 and preserve the operator opt-out, file restrictions and old client rendering. |
+| `chat-workspace` | 8 | Hold | Handoffs, review and mobile navigation are still changing. | Keep an independent switch. Compare partial history, first unread, handoffs and patch review on desktop and phone. |
+| `local-speech` | 8 | Setting | Live checks covered all four speech and walkthrough combinations. Only speech let an empty upload reach validation. Tool download refused without consent. | Validate dictation with Walkthroughs off, denied microphone access and cancellation. |
+| `walkthroughs` | 8 | Setting | The live Project list returned 200 only with Walkthroughs on. Media tool status worked with either switch and downloads required consent. | Verify import and Task recording with dictation off, cancellation and cleanup. |
+| `chat-server-log-approval` | 11 | Setting | Session-scoped access to private server logs needs owner consent. | Check single-query and session grants, grant expiry and restart revocation. |
+| `desktop-nearby` | 11 | Setting | Foreground local-network discovery may prompt for OS access. | Verify denied permission and scan shutdown on Windows and macOS, retaining manual pairing. |
+| `device-access-chat-approval` | 12 | Setting | Approval installs a tool and enables agent control of local devices. | Check operator-only approval, expiry, denial, installation failure and revocation. |
+| `conversation-retention` | 13 | Setting | Moving event history into SQLite changes storage and compaction work. | Verify interrupted archive, retrieval and recovery after restart and measure disk use. |
+| `browser-experience` | 15 | Qualify | Pane shortcuts and placement use existing Browser and Device controls. | Test keyboard, touch, permission loss and tab recovery while recording stays off. |
+| `chat-apps` | 15 | Hold | Task Details checks this flag for write-back history. The advertised Tools status gate was not found in that path. | Trace Customize status reads on and off, then reconcile the label and the real consumer. |
+| `context-compaction` | 15 | Setting | Threshold compaction can spend credits and omit live tool and approval state. | Verify consent, unknown capacity, recovery and the actual token cost. |
+| `conversation-resolution` | 15 | Hold | Explicit settlement changes grouping and switches chat snoozes between sync and local state. | Exercise two devices, Task auto-close, reopening and off/on state preservation. |
+| `prompt-links` | 19 | Qualify | A link pre-fills a draft and requires an explicit Start. | Verify invalid links, unauthorized Projects, existing drafts and no automatic send. |
+| `global-find` | 20 | Qualify | The command palette switches between Project and cross-Project search. | Verify keyboard focus, search scope and access removal for Tasks and messages. |
+| `apps-library` | 22 | Qualify | The personal launcher uses existing Board permissions. | Verify finding and editing an owned layout as a member and confirm inaccessible layouts stay hidden. |
+| `browser-artifacts` | 22 | Setting | Recording and network capture can expose page content and use temporary disk. | Require explicit capture, then verify redaction, cancellation and cleanup. |
+| `context-cache-inspector` | 22 | Qualify | The usage panel reads per-provider cache and prompt estimates. | Check unknown measurements, restricted accounts and render cost with folding both on and off. |
+| `context-tool-folding` | 22 | Hold | Folding alters later model inputs while the inspector only exposes measurements. | Compare follow-up turn correctness and prompt size with original results still available. |
+| `device-developer-loop` | 22 | Hold | App logs and clips can contain private data and clips also require Walkthroughs. | Test independent gates, device changes, recording cleanup and restricted users. |
+| `inline-browser-activity` | 22 | Combine | Inline and pane placement share a Browser session and permission checks. | Fold into Browser experience only after testing all switch combinations, focus and session continuity. |
+| `paired-station-chats` | 22 | Hold | The selected Station supplies permissions, history and provider credits. | Exercise lost pairing, reconnection, approvals and retained unsent drafts. |
+| `pane-apps` | 22 | Combine | Pane and layout installation both produce personal Boards in Apps. | Review with Apps library and verify duplicate adds, edited Boards and plugin uninstall. |
+| `side-chats` | 22 | Hold | The first reply re-reads parent context and the menu depends on Chat workspace. | Test both workspace layouts, parent access loss, long history cost and return navigation. |
+| `chat-station-tools` | 23 | Setting | Adding tools changes a shared Agent across chats. | Check ownership, failed tool connection, new chats and explicit removal across engines. |
+| `html-reply-choices` | 23 | Qualify | Choices fill a draft. Board and Task actions retain separate permissions. | Verify no automatic send, malformed replies, expired access and failed saves. |
+| `hidden-warnings` | 24 | Qualify | Dismissals are scoped to a person, Station and device until a warning changes. | Check changed warnings return and dismissals do not cross accounts. |
+| `send-and-start-another` | 24 | Qualify | The dock retains draft text until Station accepts the first send. | Check failure recovery, duplicate sends and preserved setup without enabling several-model execution. |
+| `settings-overview` | 24 | Qualify | The overview reads saved Station access and controls preview filters. | Check member read-only behavior, offline Stations, direct links and initial request cost. |
+| `conversation-mcp` | 26 | Setting | Local MCP grants chat reads and optional control to a paired client. | Verify read-only denial, two clients, live withdrawal and device revocation. |
+| `navigation-history` | 26 | Qualify | History is scoped to a tab and Station and has platform-specific shortcuts. | Check Back and Forward across dialogs and Station changes with both shortcut families. |
+| `adaptive-skill-questions` | 27 | Hold | Guided and Alongside change answer review for grouped questions. | Compare corrections and sending on touch and desktop against the standard form. |
+| `device-lab` | 27 | Hold | Reservations can incur charges and disabled cleanup must remain available. | Verify account isolation, cost ceilings, cancellation and restart recovery. |
+| `draft-references` | 27 | Hold | Selections can enter Task memory and launch isolated work. | Exercise draft review, access loss, restart and cancellation before saving. |
+| `linux-tray-actions` | 28 | Hold | Tray clicks and tooltips depend on desktop support. | Check actual GNOME and KDE tray actions and pending requests. |
+| `native-attention-badge` | 28 | Setting | A badge can reveal inbox activity on the device home screen. | Verify account switches, Undo, permission denial and disable clearing on supported hardware. |
+| `native-project-browser` | 28 | Hold | Native browser profiles differ by platform and account. | Use packaged apps to verify cookie isolation, deletion and child window resizing. |
+| `station-voice` | 28 | Hold | Provider delivery can send audio or text remotely and use chat allowances. | Test cancellation, provider changes and per-call consent before automatic sending. |
+| `appearance-studio` | 29 | Hold | Portable themes include images and approved changes persist when disabled. | Check imports, rollback and the plain approval surface after reload. |
+| `notification-inbox` | 29 | Hold | The new list and detail view changes grouping and request selection. | Compare exact request selection, completion and Undo on phone and desktop. |
+| `visual-assistance` | 29 | Hold | Screen sharing can send private pictures to a paid model. | Test consent, pause, handoff and exact destination chat across form factors. |
+
+## Projects, Tasks and automation
+
+| Preview | Due in January | Proposal | Evidence or risk | Next check |
+| --- | --- | --- | --- | --- |
+| `coordinator-picture` | 8 | Combine | Home displays notes tied to a designated coordinator and rechecks access to their sources. | Check #5063, revocation and expiry before grouping notes under Coordinator chat. |
+| `github-automation-observations` | 8 | Setting | Source polling uses GitHub requests and retains private delivery history. | Measure idle cost and ensure in-flight results are discarded on disable, with actions off. |
+| `task-review` | 8 | Hold | The gate covers both feedback and independent code review, which may launch reviewers. | Complete the shared review journey and verify approval, delivery cost and recovery with interrupted reviews. |
+| `pull-request-workspace` | 10 | Qualify | The pane adds search, side-by-side review and linking. #6422 changed check navigation. | Check phone and desktop layouts with feedback disabled and confirm old linked PRs reopen. |
+| `task-resume` | 12 | Qualify | Live missing-Task probe returned 404 off and 403 on, also after restart. It did not exercise an eligible Task. | Verify the 14-day boundary, refusal of canceled Tasks and operator-only access. |
+| `github-automation-actions` | 15 | Setting | Starting durable Tasks spends credits beyond the permission to observe a source. | Keep execution grants separate and verify that disabling dispatch stops matching rules. |
+| `isolated-github-repairs` | 15 | Setting | Docker repair runs and draft publication require distinct permissions. | Validate independent publication consent and audit, cleanup and cancellation after disablement. |
+| `project-sharing-setting` | 15 | Qualify | Live operator read and update were refused off. On, the control exposed disabled sharing, rejected an unoffered origin and kept sharing disabled after restart. | Verify supervised apply and rollback, environment overrides and member refusal before removing the extra switch. |
+| `project-supervision` | 15 | Setting | Supervision requires Coordinator chat and can queue paid turns for Task checkpoints. | Keep a separate opt-in under Coordinator chat and verify wake limits and replay deduplication. |
+| `stale-project-checkout` | 15 | Qualify | Live Git comparison returned typed 404 off, 200 at 51 commits behind on and after restart, then 404 off. Local refs stayed unchanged. | Review #6258’s December 12 upstream pinning and warning changes, then verify shared-member refusal and older clients. |
+| `task-collaboration` | 15 | Hold | The switch now includes audience review, member identities, Agent profiles and invitations. | Verify two-device sharing, loss of membership and private Task visibility with the preview off. |
+| `task-answer-handoff` | 20 | Qualify | The optional inclusion control changes the brief future agents receive and retains prior selections. | Check size limits, selective inclusion and persistence with the control off. |
+| `automation-steps` | 22 | Hold | Stepped rules spend tokens and stop waiting runs when disabled. | Exercise a paused question across restart, budget exhaustion and disablement. |
+| `continue-unattended-after-restart` | 22 | Setting | Restart continuation can initiate paid Task and delegated turns without a person present. | Verify a single replay under capacity pressure, excluding completed work and private chats. |
+| `coordinator-session` | 22 | Setting | A designated chat can wake automatically and act with the owner’s permissions. | Confirm disabled delivery, cost visibility and restart behavior with a queued wake. |
+| `milestone-feed` | 22 | Qualify | Live feed returned 404 off, 200 on and after restart, then 404 off. The CLI exited 1, 0 and 1 and accepted its cursor on an empty Project. | Check real event pagination, duplicate handling and refusal for members and agents. |
+| `parallel-worktree` | 22 | Hold | The gate combines overlap detection, diff viewing and Undo, which edits the checkout. | Check conflicting edits and recovery, including line comments with Chat workspace on and off. |
+| `pull-request-agent-feedback` | 22 | Setting | Polling and agent messages can run repeatedly for watched pull requests. | Verify per-Project consent, idle polling cost, stop limits and revocation on active watches. |
+| `repository-auth-details` | 22 | Qualify | Live metadata request returned 404 off and 200 with unknown sign-in for an isolated account on, including after restart. | Verify an actual signed-in account, scope redaction, member refusal and no credential refresh. |
+| `settle-when-done` | 22 | Setting | Automatic settlement requires Open and Settled inbox and changes user state when the last PR merges. | Move to inbox preferences and verify reopening, busy chats and no backfill of disabled merges. |
+| `task-capabilities` | 22 | Combine | Task Overview links existing views but its inspector performs scoped catalog reads only when opened. | Retain the explicit inspection action and verify equivalent scoped access in Project tools before retiring the duplicate UI. |
+| `task-tracker-follow-ups` | 22 | Setting | The poller reads GitHub repeatedly and can wake the lead agent on member feedback or failed checks. | Confirm bot and self-comment filtering, actor identification and no polling after disablement. |
+| `several-model-start` | 23 | Hold | Each model starts a separate billable chat and requires an independent worktree receipt. | Validate partial starts, cleanup and accurate spend disclosure when one model fails. |
+| `standing-agents` | 23 | Hold | New standing agents retain chats, memory and routines that can initiate paid work. | Check paused defaults, consent and suppression of new routine turns after disablement. |
+| `github-automation-new-items` | 24 | Combine | Issue and pull request polling depends on GitHub automation observations and adds API calls. | Offer triggers inside source setup and check that no new polling or execution begins without opt-in. |
+| `kept-worktree-sizes` | 24 | Hold | The size scanner reads up to one million entries or one minute per worktree. | Measure large and missing folders, partial results, cache reuse and shutdown under #6049. |
+| `ops-cockpit` | 25 | Review removal | Only the installed example pane checks this ID. Older plugin builds explicitly require a positive catalog entry. | Use installation as opt-in after qualifying the pane, preserve old builds and keep Standing Agents checks. |
+| `github-issue-import` | 26 | Hold | The December 12 import uses the host GitHub identity and can stage an interview. | Check both import paths for duplicate Tasks and no tracker writes, then review stability. |
+| `shared-task-agents` | 26 | Hold | The new shared answer path sends a Brief and selected answers to a local model. | Verify two-member edits, revocation and no duplicate delivery after restart. |
+| `start-workspace-choice` | 26 | Hold | The December 12 choice allows a chat to share files with an existing checkout. | Verify concurrent edits, empty repositories, failed worktree creation and the two composer entry points. |
+| `work-follow-up` | 27 | Hold | The December 13 Work map combines private follow-ups, graph navigation and scheduled notices. | Check owner isolation, notice recovery and replay of incomplete or overlapping calls. |
+| `task-inbox-actions` | 28 | Hold | The December 14 Chats controls depend on Task review for threads and keep reviewed failures on the device. | Check question, snooze and repeated failures across desktop, phone and multiple Stations. |
+| `continue-in-project` | 29 | Qualify | Save to Project and Setup recommendations share this UI gate. #5195 added partial-save recovery. | Retry a partial save with Chat workspace on and off and prove no duplicate Task. |
+| `project-coordination` | 29 | Setting | The gate controls brief injection and memory indexing, with prompt cost on each engine. | Separate explicit Project instructions from memory and verify existing Projects and token impact. |
+| `project-library` | 29 | Qualify | Live list and upload returned 404 off. Enabling allowed upload, rejected a hidden path and preserved content through restart and off/on until deleted. | Check member and Session tool boundaries, retained uploads and deletion with multiple Projects. |
+| `project-overview` | 29 | Qualify | The Task grouping surface also reads GitHub queue state and activates notification choices. | Verify cached queue reads and muted Projects under realistic Task volume. |
+| `project-pause-archive` | 29 | Qualify | Live empty Project refused Pause and Archive off, allowed both on and retained Archive through restart. Resume and Unarchive worked off. | Check interruption and scheduled work across restart before graduating Archive separately from Pause. |
+| `project-room-coordinator` | 29 | Setting | The room coordinator can route messages and start paid Tasks for shared Projects. | Verify per-Project limits and consent when membership changes between proposal and start. |
+| `project-schedules` | 29 | Setting | Project schedules start paid Tasks and the preview currently holds all schedules while off. | Preserve disabled schedules on upgrade and verify Run now and failed Task links. |
+| `pull-request-head-review` | 29 | Setting | Reviewing new heads needs feedback enabled and starts additional paid reviewers. | Retain explicit per-PR consent and test concurrent pushes, daily caps and restart. |
+| `staged-agent-changes` | 29 | Hold | Staging changes engine and context on the next send while accepted turns continue. | Check failed sends, canceled changes and pending handoffs across engine combinations. |
+
+## Engines, infrastructure and usage
+
+| Preview | Due in January | Proposal | Evidence or risk | Next check |
+| --- | --- | --- | --- | --- |
+| `fleet-consumer-probes` | 8 | Setting | A model probe can spend a completion on a contributing Station. | Exercise remote acceptance, refusal and timeout. Prove disabled routing sends no probe and preserve explicit consent. |
+| `plugin-recovery-inventory` | 8 | Qualify | Live backup listing returned 403/200/403 off/on/off. The enabled operator saw instructions and an empty inventory. | Recover a real retained backup using the instructions, then compare member and operator views before and after disabling. |
+| `session-cli-reads` | 8 | Qualify | Live CLI off/on/off exits were 1/0/1 for activity, digest and idle wait. Scripted turns verified timeout 5, cursor resume 0 and failure 3. #5294 fixed output on November 19. | Recheck stability on December 19 or later. Verify Project visibility and decide if CLI output should carry the API’s waitingOnPerson field. |
+| `session-goals` | 8 | Hold | Live goal reads returned 404/200/404. The Station engine correctly reported unsupported. Codex and Muse have different operations. | Test Codex paused edits, pause and clear on both supported engines, and access with Chat workspace off. Check #6277 inspector changes. |
+| `dynamic-route-publications` | 10 | Hold | Discovering a route and saving an approval origin are distinct from publishing a new listener. | Check legacy addresses, changed and removed origins, and physical-device pairing before combining controls. |
+| `external-session-history` | 11 | Setting | Browsing touches provider stores and import retains older conversations locally. | Exercise a selective import twice, permission loss and disabled browsing. Preserve per-source consent. |
+| `delegation-grants` | 13 | Setting | Named grants transfer checkout, network or host access to child agents. | Require explicit grants, prove revocation for running and newly spawned children, and preserve audit access. |
+| `storage-report` | 13 | Hold | Live Diagnostics returned 404/200/404 with a populated report. The daily sampler and Station Control tool are separate entry points. | Verify no scan or saved sample when disabled, including at restart, and test the direct Station Control refusal and disk cost. |
+| `learning-lifecycle-review` | 15 | Hold | An owner decision changes future Task guidance on personal POSIX hosts. | Trace approval, published guidance, retirement and rollback across a fresh Task. Check unsupported hosts. |
+| `member-passkeys` | 15 | Setting | Changing the sign-in hostname can orphan passkeys and switching off disables login with saved keys. | Verify enrollment, recovery after hostname changes and fallback login on real platforms. |
+| `reviewed-usage-tariffs` | 15 | Setting | Live local-grant reads returned 404/200/404, with no configuration saved. A separate bearer credential received 403. Runtime pricing capture uses this API configuration. | Verify reviewed capture and frozen historical snapshots. Check operator use before considering removal. |
+| `autopilot-mode` | 22 | Setting | Arming removes routine prompts across a chat tree or operator chats. Turning the preview on alone is not consent. | Verify expiry, restart, revocation and policy denials. Keep arming explicit and time limited. |
+| `codex-bound-browser-device-tools` | 22 | Setting | Bound sessions can access private screens. #6379 fixed pending approvals after a bound call ended on December 13. | Verify approval cleanup and stale bindings on browser and device. Keep opt-in and recheck stability on January 12 or later. |
+| `durable-station-agent` | 22 | Hold | Journaling stores model and tool steps locally and can increase turn latency. | Compare latency and disk use, then interrupt a turn and check replay, uncertain requests and pending approvals. |
+| `opencode-native-engine` | 22 | Hold | The local server and ACP paths depend on version, effort settings and session history. | Compare policy and resume across supported versions, verify idle shutdown and test fallback. |
+| `private-memory` | 22 | Hold | Disabling hides retained personal records and the documented flow lacks full erasure. | Verify erasure, owner isolation, restoration and the contents of new engine prompts before expanding availability. |
+| `provider-failover` | 22 | Setting | An ordered fallback can transmit a prompt to another provider and incur charges. | Keep routing consent explicit and check eligible refusals, uncertain outcomes and a disabled fallback. |
+| `host-reachability` | 23 | Setting | Making a host reachable can create a Tailscale Serve listener visible to its tailnet. | Prove publish and undo with an occupied port, a managed host and another application sharing Serve. |
+| `local-v1-gateway` | 23 | Setting | Loopback inference needs a scoped credential and can spend provider credits. | Verify revocation, spending controls and loopback-only behavior. Keep an explicit enable setting. |
+| `lsp-code-intelligence` | 23 | Setting | Read-only navigation still launches host processes selected by the operator. | Test process cleanup, unsupported workspace handling, resource caps and disabling during a request. |
+| `plugin-agent-engine-choice` | 23 | Qualify | Registry installs and updates gained engine selection in #6092. Choices must survive changes to existing Agents. | Check source and registry installs, updates adding Agents, and a Station with no configured engine. Review recent fixes. |
+| `setup-bundles` | 23 | Hold | Imports can overwrite existing setup when requested and must leave schedules disabled. | Round-trip selected settings between isolated Stations and verify conflicts, invalid input and schedule state. |
+| `engine-launch-settings` | 24 | Setting | The program change requires command authority. Saved programs stay effective if the preview is disabled. | Verify operator changes, broken-program recovery, hidden secrets and direct CLI refusals. Keep choices in Engine settings. |
+| `lan-listener` | 24 | Setting | Accept connections from Wi-Fi already needs a second opt-in and exposes a local HTTP listener. | Exercise network changes, policy refusal and listener shutdown. Keep Wi-Fi sharing off by default. |
+| `permissions-preview` | 24 | Qualify | This read-only explanation uses saved permissions and starts no chat. | Compare the displayed mode and source with the next chat across Agent, Project and engine overrides. Review the December 14 changes in #6345. |
+| `station-fleet-dashboard` | 24 | Hold | The Station page combines local and remote resource data with different permissions. | Compare desktop and mobile after disconnection, reconnect and role changes. Check local disk visibility and the stability window. |
+| `usage-by-agent` | 24 | Combine | Across all four live combinations only Usage by agent determined agent rollup access. Daily rollups stayed available. The UI also requires Usage views. | Check saved Agent tabs and older clients. Preserve direct API access or graduate the grouping independently before removing its switch. |
+| `usage-status-capsule` | 24 | Setting | The header can refresh opted-in provider allowances independently of local usage charts. | Check zero reads when hidden, visibility changes and provider failures. Keep header display and provider consent independent. |
+| `usage-views` | 24 | Qualify | Monitoring selects the new board separately from agent grouping. The board had fixes on December 12 in #6283 and #6333. | Verify saved views, legacy fallback and per-provider rollup cost. Recheck the 30-day window no earlier than January 11. |
+| `peer-delegation-recovery` | 25 | Hold | Accepted attempts can deliver after switching off, and waking the caller may incur charges. | Restart both peers around acceptance, revoke the grant and verify a result is delivered at most once. |
+| `plugin-operational-contributions` | 25 | Hold | External chat delivery depends on a host adapter. Operator binding and stop controls remain incomplete. | Verify consent, identity mapping, and stopping new sends before enabling delivery. Review catalog discovery separately. |
+| `scoped-recall` | 25 | Hold | Knowledge tools can search personal or Project stores over several agent channels. | Prove scope isolation, revocation and disabled behavior per channel, including cited local results without embeddings. |
+| `security-posture` | 27 | Hold | Every operator read verifies the full audit log. Audit writes and revocation are independent. | Measure large-log cost and verify role restrictions and disabled reads on Windows and POSIX. |
+| `installation-analytics` | 28 | Hold | Separate consent covers a persistent identifier on supported official builds. | Verify consent, withdrawal, deletion, bounded retries and receiver expiry with a packaged build. |
+| `plugin-tool-gateway` | 28 | Hold | Approved tool calls can run plugin code or contact external services. | Verify Codex and OpenCode discovery and invocation, stale calls after revocation and 30 days without a relevant fix. |
+| `cli-session-groups` | 29 | Hold | Starting groups can spend credits and leaves individual Sessions running after disable. | Test partial starts, interruption, restart and control of existing Tasks with the gate off. |
+| `codex-tool-families` | 29 | Qualify | Only compatible Codex header-token sessions use the family index. Bound browser and device channels bypass it. | Compare discovery and resume across Codex versions and both transports. Keep the legacy catalog for older engines. |
+| `copilot-sdk-engine` | 29 | Setting | The SDK invokes an installed Copilot CLI with its own sign-in and request allowance. | Qualify sign-in, approval, restart and disabling with open requests. Keep engine choice explicit. |
+| `remote-task-engines` | 29 | Setting | Cloud tasks transfer code and prompts beyond the local sandbox and can incur vendor charges. | Preserve per-vendor consent. Verify policy, credential removal, polling shutdown and the effect of Stop for each engine. |
+
+## Host and integration settings
+
+| Preview | Due in January | Proposal | Evidence or risk | Next check |
+| --- | --- | --- | --- | --- |
+| `integration-content-trust` | 8 | Qualify | The preview controls the editor. Saved trust policy applies independently of the switch. | Compare saved policy, editing, recovery and access with the editor off and on. Preserve enforcement and the existing approval defaults. |
+| `workload-budget-settings` | 8 | Qualify | Live operator saves returned 404, 200 and 404 off/on/off. Invalid limits returned 400. A paired device could read both limits but could not change them (403). Both survived restart. | Check the retired switch on mixed host and client versions. Keep cleanup warnings visible with Developer tools off. |

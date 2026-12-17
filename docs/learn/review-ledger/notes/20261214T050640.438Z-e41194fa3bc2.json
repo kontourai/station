@@ -1,0 +1,7 @@
+{
+  "revision": "dedd68798dbf4d52760a2be6cb94b2afdab1a0bb",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked single and grouped approval sheet rendering; the lazy hold marker uses the same captured held state. #5869","inputs":["src-ui/src/components/chat/ApprovalSheetProvider.tsx"]}
+  ]
+}

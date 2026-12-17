@@ -34,11 +34,15 @@ import { InfoTip } from '../InfoTip';
 import { AgentIcon } from '../icons/AgentIcon';
 import { ArrowDownGlyph, CloseGlyph, LockGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
+import { LazyBoundary } from '../LazyBoundary';
 import { Skeleton } from '../state';
-import { VoiceOrb } from '../voice/VoiceOrb';
 import { StartApprovalSummary } from './StartApprovalSummary';
 import { PENDING_START_DRAFT_REASON } from './startChatSelection';
 import './StartComposer.css';
+
+const loadVoiceOrb = () =>
+  import('../voice/VoiceOrb').then(({ VoiceOrb }) => ({ default: VoiceOrb }));
+const pendingMic = <Skeleton variant="circle" width="44px" height="44px" />;
 
 export function RemovableStartChip({
   label,
@@ -418,7 +422,7 @@ export function StartComposer({
   note?: ReactNode;
   /** Attach, paste or drop files for the first message. */
   files?: StartComposerFiles;
-  voice?: StartComposerVoice;
+  voice?: StartComposerVoice | 'pending';
   /** Feedback and setup that belong to this draft. */
   children?: ReactNode;
 }) {
@@ -729,7 +733,7 @@ export function StartComposer({
             {fileError}
           </p>
         )}
-        {voice?.state === 'error' && voice.error && (
+        {voice !== 'pending' && voice?.state === 'error' && voice.error && (
           <p className="start-composer__alert" role="alert">
             {voice.error}
           </p>
@@ -753,15 +757,16 @@ export function StartComposer({
                   disabledReason={pendingReasonId}
                 />
               )}
-              {voice && (
-                <VoiceOrb
-                  state={voice.state}
-                  supported={voice.supported}
-                  unsupportedReason={voice.unsupportedReason}
-                  onStart={voice.onStart}
-                  onStop={voice.onStop}
-                />
-              )}
+              {voice === 'pending'
+                ? pendingMic
+                : voice && (
+                    <LazyBoundary
+                      load={loadVoiceOrb}
+                      shareAcrossMounts
+                      pending={pendingMic}
+                      componentProps={voice}
+                    />
+                  )}
               {!promptReadOnly &&
                 overflowActions &&
                 overflowActions.length > 0 && (

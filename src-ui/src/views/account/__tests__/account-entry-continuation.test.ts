@@ -4,6 +4,7 @@ import {
   clearAccountEntryContinuation,
   INVITATION_STATE_KEY,
   readAccountEntryContinuation,
+  rememberSharedWork,
 } from '../account-entry-continuation';
 
 afterEach(() => {
@@ -67,7 +68,24 @@ describe('account entry continuation', () => {
     expect(readAccountEntryContinuation()).toEqual(selected);
   });
 
+  test('returns to the exact accepted publication without a query or invitation token', () => {
+    const destination = {
+      projectId: 'project/one',
+      shareId: 'second',
+      accepted: 'a'.repeat(64),
+    };
+    rememberSharedWork(destination);
+    expect(window.location.search).toBe('');
+    expect(readAccountEntryContinuation().destination).toEqual(destination);
+    expect(sessionStorage.getItem(INVITATION_STATE_KEY)).toBeNull();
+    rememberSharedWork({ projectId: 'project/one', shareId: 'third' });
+    expect(window.location.hash).not.toContain('accepted');
+  });
   test.each([
+    'accepted=orphan',
+    `project=one&accepted=${'a'.repeat(64)}`,
+    'project=one&share=a&accepted=invalid',
+    `project=one&share=a&accepted=${'a'.repeat(64)}&accepted=${'b'.repeat(64)}`,
     'share=orphan',
     'project=one&project=two',
     'project=one&share=',

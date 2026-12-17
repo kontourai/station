@@ -1,0 +1,7 @@
+{
+  "revision": "04b885551d377c204e118e8f7588c7f8105362e7",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Rechecked after main added issue-import acceptance: the task proposal answers and the held-chat refusal (shapingSource naming a held chat answers 403 automation_chat_held) both match the code; this change only adds the hold check and the rule session start records in the event store (#5869).","inputs":["docs/reference/api.md","src-server/routes/orchestration/__tests__/task-proposal-acceptance.test.ts","src-server/services/orchestration/event-store.ts"]}
+  ]
+}

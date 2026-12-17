@@ -742,13 +742,35 @@
 
     "src-server/services/server-update/server-update-coordinator.ts",
 
+    "src-server/routes/knowledge/knowledge-index-routes.ts",
+
+    "src-server/knowledge-store/chat-memory-intent.ts",
+
+    "src-server/knowledge-store/memory-review.ts",
+
     "src-server/runtime/routes/project-room-continuity.ts",
 
     "src-server/routes/environments/__tests__/peer-conversation-handoff.routes.test.ts",
 
     "src-server/capabilities/__tests__/consumed-capability-flags.test.ts",
 
-    "src-server/services/installation-analytics.ts"
+    "src-server/routes/orchestration/task-write-back.ts",
+
+    "src-server/services/work-item-providers/tracker-delivery.ts",
+
+    "src-server/services/work-item-providers/github-delivery.ts",
+
+    "src-server/services/work-item-providers/__tests__/github-delivery.test.ts",
+
+    "src-server/services/installation-analytics.ts",
+
+    "packages/contracts/src/standing-agents.ts",
+
+    "src-server/routes/orchestration/standing-agents.ts",
+
+    "src-server/services/orchestration/orbit-receipt.ts",
+
+    "src-server/services/orchestration/standing-agents-service.ts"
   ],
 
   "checks": [

@@ -1009,7 +1009,7 @@ test.each(['header', 'browser'] as const)(
       await flushHistory();
     } else {
       fireEvent.click(
-        screen.getByRole('button', { name: 'Open task switcher' }),
+        await screen.findByRole('button', { name: 'Open task switcher' }),
       );
     }
     const inbox = await screen.findByRole('region', { name: 'Chats' });
@@ -1045,7 +1045,7 @@ test.each([
     const completeAdmission = sendAdmission.onActiveSessionChange!;
     if (destination === 'inbox') {
       fireEvent.click(
-        screen.getByRole('button', { name: 'Open task switcher' }),
+        await screen.findByRole('button', { name: 'Open task switcher' }),
       );
       await screen.findByRole('region', { name: 'Chats' });
     } else if (destination === 'imported reader') {
@@ -2078,7 +2078,9 @@ test('the ambient Inbox revokes foreground ownership and clears covered answer s
   const ids = { chatKey: 'chat-a', threadId: 'chat-a' };
   expect(isChatInForeground(ids)).toBe(true);
   expect(selection.toString()).toBe('Ready for review.');
-  fireEvent.click(screen.getByRole('button', { name: 'Open task switcher' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Open task switcher' }),
+  );
   await screen.findByRole('region', { name: 'Chats' });
   expect(isChatInForeground(ids)).toBe(false);
   expect(selection.isCollapsed).toBe(true);

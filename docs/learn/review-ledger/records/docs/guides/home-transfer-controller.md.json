@@ -180,7 +180,21 @@
 
     "src-ui/src/views/project-page/RoomStandbySetup.tsx",
 
-    "src-ui/src/views/project-page/RoomStandbySetup.test.tsx"
+    "src-ui/src/views/project-page/RoomStandbySetup.test.tsx",
+
+    "src-server/security/continuity-storage.ts",
+
+    "packages/shared/src/windows-file-security.ts",
+
+    "src-server/security/__tests__/continuity-storage.test.ts",
+
+    "src-server/runtime/bootstrap/__tests__/personal-home-authority-database.test.ts",
+
+    "scripts/room-copy-live.mts",
+
+    "scripts/__tests__/room-copy-live.process.test.ts",
+
+    "scripts/room-copy-platforms.mts"
   ],
 
   "checks": [

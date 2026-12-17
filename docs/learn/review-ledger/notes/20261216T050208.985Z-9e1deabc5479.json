@@ -1,0 +1,25 @@
+{
+  "revision": "96a49b0f8201fd664ab2ad735987c38947ad34a9",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Traced the invitation deadline from code creation through confirmation and delivery. Reviewed the device-list restriction and temporary failure remedies against the current client.","inputs":["docs/reference/connect.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the deadline beside the matching number, the visible-page reminder and expired code reset. The same proof, confirmation, CLI options and expiry checks govern every path.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the deadline beside the matching number, the visible-page reminder and expired code reset. The same proof, confirmation, CLI options and expiry checks govern every path.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the deadline beside the matching number, the visible-page reminder and expired code reset. The same proof, confirmation, CLI options and expiry checks govern every path.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the deadline beside the matching number, the visible-page reminder and expired code reset. The same proof, confirmation, CLI options and expiry checks govern every path.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The panel test exercises expiration while the requester is away, clearing the old code without another request. Access decisions and grants stay under the same authority.","inputs":["packages/connect/src/__tests__/DevicePairingPanel.test.tsx"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"A denied inventory read has its own restricted state. Allowed addresses, requests, role checks and approval routes remain independent. Loading failures retain a retry.","inputs":["src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"A denied inventory read has its own restricted state. Allowed addresses, requests, role checks and approval routes remain independent. Loading failures retain a retry.","inputs":["src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Validated the reader distinction for a refused list and a transient error, including previously loaded device data. Management grants, operator controls and the approved-device workflow remain unchanged.","inputs":["src-ui/src/views/station/__tests__/StationDevices.test.tsx"]},
+
+    {"path":"docs/glossary.md","note":"The code starts a request and the matching number confirms it. Both approval and delivery must complete within the original invitation deadline. The glossary distinction remains accurate.","inputs":["docs/reference/connect.md"]}
+  ]
+}

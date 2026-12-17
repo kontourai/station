@@ -93,6 +93,12 @@ export const CODE_HEALTH_VERDICT = Object.freeze({
 /** The verification ladder, cheapest first; `command` is null off-host. */
 export const LANE_LADDER = Object.freeze([
   Object.freeze({
+    stage:
+      'While editing — compare source with the branch base (the pre-commit hook checks the index)',
+    command: 'npm run check:implementation',
+    detail: null,
+  }),
+  Object.freeze({
     stage: 'Tests — derive the focused selection (do not guess)',
     command: 'npm run test:changed -- --base=origin/main --explain',
     detail: null,

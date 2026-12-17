@@ -399,7 +399,7 @@ describe('#2494: the Claude adapter confines a full-access workspace start with 
     });
     const handshake = deferred<unknown>();
     const query = startingQuery(handshake.promise);
-    // Use the real SDK to construct the CLI argv, stopping only at the actual spawn.
+    // Let the real SDK write its launch configuration to the fake engine.
     const sdk = await vi.importActual<
       typeof import('@anthropic-ai/claude-agent-sdk')
     >('@anthropic-ai/claude-agent-sdk');
@@ -420,13 +420,24 @@ describe('#2494: the Claude adapter confines a full-access workspace start with 
       agent: { slug: 'oauth-agent', toolServers: [def] },
     });
     await vi.waitFor(() =>
-      expect(FakeClaudeChild.newest?.spawnArgs.args).toContain('--mcp-config'),
+      expect(query.initializationResult).toHaveBeenCalled(),
     );
     const child = FakeClaudeChild.newest!;
     expect(child.spawnArgs.command).toBe('/usr/bin/sandbox-exec');
-    const args = child.spawnArgs.args;
-    const config = JSON.parse(args[args.indexOf('--mcp-config') + 1]!);
-    const url = config.mcpServers.remote.url;
+    // The SDK sends MCP servers in the first control request over stdin.
+    let stdin = '';
+    await vi.waitFor(() => {
+      stdin += child.stdin.read() ?? '';
+      expect(stdin).toContain('\n');
+    });
+    expect(stdin).not.toContain('remote-bearer-canary');
+    const frame = JSON.parse(stdin.split('\n', 1)[0]!);
+    expect(frame).toMatchObject({
+      type: 'control_request',
+      request: { subtype: 'initialize' },
+    });
+    const url = frame.request.mcpServers.remote.url;
+    expect(JSON.stringify(child.spawnArgs)).not.toContain(url);
     expect(url).toContain('/mcp/oauth-proxy/remote/confined-proxy?token=');
     expect(JSON.stringify(child.spawnArgs)).not.toContain(
       'remote-bearer-canary',
