@@ -1,0 +1,9 @@
+{
+  "revision": "8153b6405efa152b74614006b5c32a64d8ba35f6",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Re-checked after the #6083 follow-up: one card answers a request key, so a card superseded by a later opening that reuses the request ID no longer answers for it; removing a card's entry deletes the request-key mapping only while it names that card; and a dismissal sends respondToRequest decline bound to the card's request event (expectedRequestEventId), as an action does. Searched this document for claims about approval card dismissal, clearing and request-ID reuse; none contradict the change, so no prose change.","inputs":["src-server/services/approvals/approval-inbox.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Re-checked after the #6083 follow-up: one card answers a request key, so a card superseded by a later opening that reuses the request ID no longer answers for it; removing a card's entry deletes the request-key mapping only while it names that card; and a dismissal sends respondToRequest decline bound to the card's request event (expectedRequestEventId), as an action does. Searched this document for claims about approval card dismissal, clearing and request-ID reuse; none contradict the change, so no prose change.","inputs":["src-server/services/approvals/approval-inbox.ts"]}
+  ]
+}
