@@ -3528,6 +3528,16 @@ function taskBenchmarkScreens(enabled = true): Screen[] {
           await panel
             .getByRole('button', { name: 'Create benchmark case' })
             .click();
+          if (form === 'mobile') {
+            const disclosures = panel.locator('summary');
+            await expect(disclosures).toHaveCount(3);
+            for (const disclosure of await disclosures.all()) {
+              await expect(disclosure).toBeVisible();
+              expect(
+                (await disclosure.boundingBox())!.height,
+              ).toBeGreaterThanOrEqual(44);
+            }
+          }
           const criteria = panel.getByLabel(/Success criteria/);
           await expect(criteria).toBeEmpty();
           await criteria.fill('Retrying a payment creates exactly one charge.');
@@ -3538,13 +3548,22 @@ function taskBenchmarkScreens(enabled = true): Screen[] {
           ).toBeVisible();
           const files = [];
           for (const name of ['suite.yaml', 'prevent-duplicate-charges.yaml']) {
-            const downloaded = page.waitForEvent('download');
-            await preview
-              .getByRole('button', { name: `Download ${name}` })
-              .click();
-            const file = await downloaded;
-            expect(file.suggestedFilename()).toBe(name);
-            const buffer = readFileSync(await file.path());
+            // Bound both the browser event and the write to disk. A stalled
+            // download should identify this file and leave time for cleanup.
+            const buffer = await test.step(
+              `Download ${name}`,
+              async () => {
+                const [file] = await Promise.all([
+                  page.waitForEvent('download', { timeout: 10_000 }),
+                  preview
+                    .getByRole('button', { name: `Download ${name}` })
+                    .click(),
+                ]);
+                expect(file.suggestedFilename()).toBe(name);
+                return readFileSync(await file.path());
+              },
+              { timeout: 15_000 },
+            );
             expect(buffer.toString()).toBe(
               await preview
                 .locator('figure')
@@ -3555,9 +3574,14 @@ function taskBenchmarkScreens(enabled = true): Screen[] {
             files.push({ name, mimeType: 'application/yaml', buffer });
           }
           await panel.getByText('Check benchmark files').click();
-          await panel
-            .getByLabel('Benchmark files', { exact: true })
-            .setInputFiles(files);
+          const upload = panel.getByLabel('Benchmark files', { exact: true });
+          if (form === 'mobile') {
+            await expect(upload).toBeVisible();
+            expect((await upload.boundingBox())!.height).toBeGreaterThanOrEqual(
+              44,
+            );
+          }
+          await upload.setInputFiles(files);
           const result = panel.getByTestId('task-benchmark-inspection');
           await expect(result.getByText('Readable')).toBeVisible();
           await expect(
@@ -9814,7 +9838,7 @@ const SCREENS: Screen[] = [
             expect(
               await composer.evaluate((el) => el.scrollWidth <= el.clientWidth),
             ).toBe(true);
-            if (width === 412 && names === 'long') {
+            if (width === 1440 && names === 'long') {
               // Read glyph geometry through every clipping ancestor. textContent
               // alone includes the Agent and separator even when neither paints.
               const firstVisibleGlyph = await trigger
@@ -9858,17 +9882,20 @@ const SCREENS: Screen[] = [
               expect(firstVisibleGlyph).not.toBeNull();
               expect(firstVisibleGlyph).not.toBe('·');
             }
-            if (width === 320)
+            if (width <= 412) {
               await expect(
-                trigger.locator('.chat-input__chip-stack'),
+                trigger.locator('.composer-run-control__agent-mark'),
+              ).toBeVisible();
+              await expect(
+                trigger.locator('.composer-choice__value'),
               ).toBeHidden();
+            }
             if (width === 320 && names === 'short') {
-              await composer
-                .getByRole('button', {
-                  name: 'More draft options',
-                  exact: true,
-                })
-                .click();
+              const actions = composer.getByRole('button', {
+                name: 'Composer actions',
+                exact: true,
+              });
+              await actions.click();
               await page
                 .getByRole('menuitem', { name: 'Saved drafts', exact: true })
                 .click();
@@ -9883,12 +9910,8 @@ const SCREENS: Screen[] = [
                   exact: true,
                 })
                 .click();
-              await composer
-                .getByRole('button', {
-                  name: 'More draft options',
-                  exact: true,
-                })
-                .click();
+              await expect(drafts).toBeHidden();
+              await actions.click();
               await page
                 .getByRole('menuitem', { name: 'Clear message', exact: true })
                 .click();
@@ -10009,7 +10032,9 @@ const SCREENS: Screen[] = [
         async (page) => {
           const draft = await openGalleryNewChatDraft(page);
           const trigger = draft.getByTestId('run-setup-trigger');
-          await expect(trigger).toContainText('⚠');
+          const warning = trigger.locator('.composer-run-control__safety svg');
+          await expect(warning).toBeVisible();
+          await expect(warning).toBeInViewport();
           await expect(trigger).toHaveAccessibleName(/Full access/);
           await expect(trigger).toBeInViewport();
           const model = trigger.locator('.composer-run-control__model');

@@ -196,7 +196,8 @@ function downloadFile(file: TaskBenchmarkFile) {
   document.body.append(anchor);
   anchor.click();
   anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  // The browser may still be opening the blob after the click task ends.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /**
