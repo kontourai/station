@@ -136,6 +136,10 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   // (test data, excluded from source pins) to serve a real HTTPS handshake.
   // Its tailscale-serve-exposure import selects it for changes (#6048).
   'src-server/services/connections/__tests__/tailscale-serve-exposure.test.ts',
+  // #5891: reads the same logical.test certificate and key to prove the
+  // provider check keeps the typed name for TLS; its import of
+  // provider-check-destination.ts selects it for source changes.
+  'src-server/services/connections/__tests__/provider-check-destination.test.ts',
   // Reads identity/config files created in isolated Station temp homes, never
   // repository source. Direct telemetry imports own changed-test selection.
   'src-server/__tests__/telemetry.test.ts',
