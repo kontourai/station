@@ -310,19 +310,6 @@
   font-size: 0.9em;
 }
 
-.session-reference-picker__list {
-  position: static;
-  width: 100%;
-  max-height: min(320px, 42vh);
-  margin-top: var(--space-3);
-  box-shadow: none;
-}
-
-.session-reference-picker__drag-passthrough
-  .session-reference-picker__drag-source {
-  pointer-events: auto;
-}
-
 /* The dock's own wait rows (the long-load sentence with Start new chat, the
    stale-busy check) sit beside the transcript, not in it, so they do not get
    its gutter: on a phone the sentence ran into the screen edge. Same inset as
