@@ -869,6 +869,35 @@ function LiveConversationBody({
   // server's own refusal still stands.
   const callerAccess = conversationAccessFor(activeSession, station);
   const callerMayContinue = callerAccess?.continue !== false;
+  // The composer's `#` menu: this host's own chat in a Project, while the
+  // Pull request references preview is on. Absent, `#` stays text.
+  const pullRequestReferences = useMemo(
+    () =>
+      visibilityFlags.has('pull-request-references') &&
+      callerMayContinue &&
+      !activeSession.replay &&
+      (!station || station.routeKind === 'host') &&
+      activeSession.projectSlug &&
+      activeSession.conversationId &&
+      mentionRequestScope
+        ? {
+            projectSlug: activeSession.projectSlug,
+            sessionId: activeSession.id,
+            conversationId: activeSession.conversationId,
+            requestScope: mentionRequestScope,
+          }
+        : undefined,
+    [
+      visibilityFlags,
+      callerMayContinue,
+      activeSession.replay,
+      station,
+      activeSession.projectSlug,
+      activeSession.id,
+      activeSession.conversationId,
+      mentionRequestScope,
+    ],
+  );
   const [visualTarget, setVisualTarget] = useState<string>();
   const visualScope =
     visibilityFlags.has('visual-assistance') &&
@@ -3493,6 +3522,7 @@ function LiveConversationBody({
             mentionProjectSlug={activeSession.projectSlug}
             mentionRequestScope={mentionRequestScope}
             mentionAuthority={mentionAuthority}
+            pullRequestReferences={pullRequestReferences}
             attachments={queueEditing ? [] : chatInput.attachments}
             textareaRef={chatInput.textareaRef}
             onEnabledChange={onComposerEnabledChange}

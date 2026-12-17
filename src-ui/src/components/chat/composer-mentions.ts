@@ -23,15 +23,146 @@ export interface ComposerSessionReference {
   displayEnd: number;
 }
 
-export type ComposerToken = ComposerMention | ComposerSessionReference;
+/**
+ * A pull request picked from the `#` menu. Its label is the number, shown in
+ * the draft as `#123`; the send expands it to a link to `url`.
+ */
+export interface ComposerPullRequestReference {
+  label: string;
+  provider: string;
+  host: string;
+  repository: { owner: string; name: string };
+  /** The forge's page, `http(s)` only; absent when it was not reported. */
+  url?: string;
+  title: string;
+  canonicalStart: number;
+  canonicalEnd: number;
+  displayStart: number;
+  displayEnd: number;
+}
+
+export type ComposerToken =
+  | ComposerMention
+  | ComposerSessionReference
+  | ComposerPullRequestReference;
+
+type PullRequestReferenceIdentity = Omit<
+  ComposerPullRequestReference,
+  'canonicalStart' | 'canonicalEnd' | 'displayStart' | 'displayEnd'
+>;
 
 type MentionIdentity = Omit<
   ComposerMention,
   'canonicalStart' | 'canonicalEnd' | 'displayStart' | 'displayEnd'
 >;
-const COMPOSER_TOKEN = /@\[(m|r):([^\]]{1,49152})\]/gu;
+const COMPOSER_TOKEN = /@\[(m|r|p):([^\]]{1,49152})\]/gu;
 const MAX_MENTIONS = 64;
 const MAX_SESSION_REFERENCES = 8;
+export const MAX_PULL_REQUEST_REFERENCES = 16;
+const MAX_PULL_REQUEST_TITLE_CHARS = 300;
+const MAX_URL_CHARS = 2048;
+/** Every encoded token begins with one of these. */
+export const COMPOSER_TOKEN_PREFIXES = ['@[m:', '@[r:', '@[p:'] as const;
+
+export function hasComposerTokens(value: string): boolean {
+  return COMPOSER_TOKEN_PREFIXES.some((prefix) => value.includes(prefix));
+}
+
+export function isPullRequestReferenceToken(
+  token: ComposerToken,
+): token is ComposerPullRequestReference {
+  return 'repository' in token;
+}
+
+/** What the draft shows for a token: `#123` for a pull request, else `@label`. */
+export function composerTokenDisplay(token: ComposerToken): string {
+  return `${isPullRequestReferenceToken(token) ? '#' : '@'}${token.label.replaceAll(/\s/gu, ' ')}`;
+}
+
+function safeHttpUrl(value: string): string | undefined {
+  if (!value || value.length > MAX_URL_CHARS) return undefined;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:'
+      ? url.href
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function validPullRequestIdentity(
+  identity: PullRequestReferenceIdentity,
+): boolean {
+  return (
+    /^[1-9]\d{0,9}$/u.test(identity.label) &&
+    !!identity.provider &&
+    !!identity.host &&
+    !!identity.repository.owner &&
+    !!identity.repository.name &&
+    [
+      identity.provider,
+      identity.host,
+      identity.repository.owner,
+      identity.repository.name,
+    ].every((part) => part.length <= 255)
+  );
+}
+
+function decodePullRequestFields(
+  fields: string[],
+): PullRequestReferenceIdentity | null {
+  try {
+    if (fields.length !== 7) return null;
+    const [label, provider, host, owner, name, url, title] = fields.map(
+      (field) => decodeURIComponent(field),
+    );
+    const safeUrl = url ? safeHttpUrl(url) : undefined;
+    if (url && !safeUrl) return null;
+    const identity: PullRequestReferenceIdentity = {
+      label,
+      provider,
+      host,
+      repository: { owner, name },
+      ...(safeUrl ? { url: safeUrl } : {}),
+      title: title.slice(0, MAX_PULL_REQUEST_TITLE_CHARS),
+    };
+    return validPullRequestIdentity(identity) ? identity : null;
+  } catch {
+    return null;
+  }
+}
+
+export function pullRequestReferenceToken(input: {
+  ref: string;
+  provider: string;
+  host: string;
+  repository: { owner: string; name: string };
+  url?: string;
+  title?: string;
+}): string {
+  const url = input.url ? safeHttpUrl(input.url) : undefined;
+  const identity: PullRequestReferenceIdentity = {
+    label: input.ref,
+    provider: input.provider,
+    host: input.host,
+    repository: input.repository,
+    title: (input.title ?? '').slice(0, MAX_PULL_REQUEST_TITLE_CHARS),
+  };
+  if (!validPullRequestIdentity(identity))
+    throw new Error('Pull request reference requires bounded identity');
+  return `@[p:${[
+    identity.label,
+    identity.provider,
+    identity.host,
+    identity.repository.owner,
+    identity.repository.name,
+    url ?? '',
+    identity.title,
+  ]
+    .map(strictEncode)
+    .join('|')}]`;
+}
 const MAX_LABEL_CHARS = 512;
 const MAX_PATH_CHARS = 4096;
 const MAX_SCOPE_CHARS = 4096;
@@ -96,10 +227,11 @@ export function mentionToken(input: MentionIdentity): string {
 }
 
 export function parseComposerTokens(value: string): ComposerToken[] {
-  if (!value.includes('@[m:') && !value.includes('@[r:')) return [];
+  if (!hasComposerTokens(value)) return [];
   const tokens: ComposerToken[] = [];
   let mentionCount = 0;
   let referenceCount = 0;
+  let pullRequestCount = 0;
   let hiddenBefore = 0;
   for (const match of value.matchAll(COMPOSER_TOKEN)) {
     if (match.index === undefined) continue;
@@ -110,10 +242,17 @@ export function parseComposerTokens(value: string): ComposerToken[] {
           ComposerSessionReference,
           'canonicalStart' | 'canonicalEnd' | 'displayStart' | 'displayEnd'
         >
+      | PullRequestReferenceIdentity
       | null = null;
     if (match[1] === 'm' && mentionCount < MAX_MENTIONS) {
       identity = decodeMentionFields(fields);
       if (identity) mentionCount += 1;
+    } else if (
+      match[1] === 'p' &&
+      pullRequestCount < MAX_PULL_REQUEST_REFERENCES
+    ) {
+      identity = decodePullRequestFields(fields);
+      if (identity) pullRequestCount += 1;
     } else if (match[1] === 'r' && referenceCount < MAX_SESSION_REFERENCES) {
       try {
         if (fields.length !== 4) continue;
@@ -154,6 +293,12 @@ export function parseComposerMentions(value: string): ComposerMention[] {
   return parseComposerTokens(value).filter(
     (token): token is ComposerMention => 'path' in token,
   );
+}
+
+export function parseComposerPullRequestReferences(
+  value: string,
+): ComposerPullRequestReference[] {
+  return parseComposerTokens(value).filter(isPullRequestReferenceToken);
 }
 
 export function parseComposerSessionReferences(
@@ -210,12 +355,12 @@ export function composerDisplayValue(
   value: string,
   tokens = parseComposerTokens(value),
 ): string {
-  if (!value.includes('@[m:') && !value.includes('@[r:')) return value;
+  if (!hasComposerTokens(value)) return value;
   let cursor = 0;
   let result = '';
   for (const token of tokens) {
     result += value.slice(cursor, token.canonicalStart);
-    result += `@${token.label.replaceAll(/\s/gu, ' ')}`;
+    result += composerTokenDisplay(token);
     cursor = token.canonicalEnd;
   }
   return result + value.slice(cursor);
@@ -249,12 +394,9 @@ export function reconcileComposerDisplay(
   previous: string,
   nextDisplay: string,
 ): string {
-  if (!previous.includes('@[m:') && !previous.includes('@[r:'))
-    return nextDisplay;
+  if (!hasComposerTokens(previous)) return nextDisplay;
   const tokens = parseComposerTokens(previous);
-  const visibleLabels = tokens.map(
-    (token) => `@${token.label.replaceAll(/\s/gu, ' ')}`,
-  );
+  const visibleLabels = tokens.map(composerTokenDisplay);
   const duplicateLabels = new Set(
     visibleLabels.filter(
       (label, index) => visibleLabels.indexOf(label) !== index,
@@ -302,6 +444,10 @@ export function composerMentionWireLength(
       1 -
       (mention.canonicalEnd - mention.canonicalStart);
   }
+  for (const reference of tokens.filter(isPullRequestReferenceToken))
+    length +=
+      pullRequestReferenceMarkdown(reference).length -
+      (reference.canonicalEnd - reference.canonicalStart);
   const references = tokens.filter(
     (token): token is ComposerSessionReference => 'conversationId' in token,
   );
@@ -358,6 +504,64 @@ export function mentionQueryAt(
   return trigger?.kind === 'mention'
     ? { start: trigger.range.start, query: trigger.query }
     : null;
+}
+
+/**
+ * The `#` query the caret is in, in display offsets. A `#123` that is already
+ * a chosen pull request is not a query.
+ */
+export function pullRequestQueryAt(
+  value: string,
+  cursor: number,
+): { start: number; query: string } | null {
+  const tokens = parseComposerTokens(value);
+  const trigger = detectComposerTrigger(
+    composerDisplayValue(value, tokens),
+    cursor,
+  );
+  if (trigger?.kind !== 'pr') return null;
+  const { start } = trigger.range;
+  if (
+    tokens.some(
+      (token) => start >= token.displayStart && start < token.displayEnd,
+    )
+  )
+    return null;
+  return { start, query: trigger.query };
+}
+
+/**
+ * How a pull request reference is sent: a Markdown link to the forge page,
+ * or `owner/name#123` as text when the forge reported no page.
+ */
+export function pullRequestReferenceMarkdown(
+  reference: Pick<ComposerPullRequestReference, 'label' | 'repository' | 'url'>,
+): string {
+  return reference.url
+    ? `[#${reference.label}](${reference.url.replaceAll(')', '%29').replaceAll(' ', '%20')})`
+    : `${reference.repository.owner}/${reference.repository.name}#${reference.label}`;
+}
+
+/**
+ * Replace the `#query` between two display offsets with a pull request
+ * reference and a space. Unchanged when the draft holds the most a message
+ * may carry.
+ */
+export function insertComposerPullRequestReference(
+  value: string,
+  displayStart: number,
+  displayEnd: number,
+  reference: Parameters<typeof pullRequestReferenceToken>[0],
+): string {
+  const tokens = parseComposerTokens(value);
+  if (
+    tokens.filter(isPullRequestReferenceToken).length >=
+    MAX_PULL_REQUEST_REFERENCES
+  )
+    return value;
+  const start = displayToCanonical(displayStart, false, tokens);
+  const end = displayToCanonical(displayEnd, true, tokens);
+  return `${value.slice(0, start)}${pullRequestReferenceToken(reference)} ${value.slice(end)}`;
 }
 
 export function insertComposerMention(

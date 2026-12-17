@@ -92,8 +92,10 @@ import {
   composerDisplayValue,
   composerMentionWireLength,
   insertComposerMention,
+  insertComposerPullRequestReference,
   mentionQueryAt,
   parseComposerTokens,
+  pullRequestQueryAt,
   reconcileComposerDisplay,
   sessionReferenceBlockReason,
 } from './composer-mentions';
@@ -102,6 +104,10 @@ import {
   draggedConversationReference,
   endConversationReferenceDrag,
 } from './conversationReferenceDrag';
+import type {
+  PullRequestReferenceChoice,
+  PullRequestReferenceTarget,
+} from './PullRequestReferenceMenu';
 import {
   UnconfirmedDiscardConfirm,
   useUnconfirmedDiscardDisclosure,
@@ -133,6 +139,16 @@ const AcpSessionModeChip = React.lazy(() =>
 const FileMentionAutocomplete = React.lazy(() =>
   import('./FileMentionAutocomplete').then((module) => ({
     default: module.FileMentionAutocomplete,
+  })),
+);
+const PullRequestReferenceMenu = React.lazy(() =>
+  import('./PullRequestReferenceMenu').then((module) => ({
+    default: module.PullRequestReferenceMenu,
+  })),
+);
+const PullRequestLinkOffer = React.lazy(() =>
+  import('./PullRequestLinkOffer').then((module) => ({
+    default: module.PullRequestLinkOffer,
   })),
 );
 const SessionReferencePicker = React.lazy(() =>
@@ -220,6 +236,11 @@ interface ChatInputAreaProps {
     isCurrent: () => boolean;
   };
   mentionAuthority?: string | null;
+  /**
+   * The chat a `#` pull request menu lists for. Present only when the Pull
+   * request references preview is on for this Station; absent, `#` is text.
+   */
+  pullRequestReferences?: PullRequestReferenceTarget;
   attachments: FileAttachment[];
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   onEnabledChange?: (element: HTMLTextAreaElement | null) => void;
@@ -738,6 +759,7 @@ export function ChatInputArea({
   mentionProjectSlug,
   mentionRequestScope,
   mentionAuthority,
+  pullRequestReferences,
   hasQuotedContext = false,
   draftText,
   editingQueue = false,
@@ -1108,6 +1130,14 @@ export function ChatInputArea({
     ((key: 'ArrowDown' | 'ArrowUp' | 'Enter') => boolean) | null
   >(null);
   const mentionGeneration = useRef(0);
+  const [pullRequestQuery, setPullRequestQuery] = useState<{
+    start: number;
+    end: number;
+    query: string;
+  } | null>(null);
+  const [pullRequestLinkOffer, setPullRequestLinkOffer] = useState<
+    PullRequestReferenceChoice['reference'] | null
+  >(null);
   // The command and `/model` lists take their keys from this textarea, which
   // names the highlighted row through aria-activedescendant.
   const menuListboxId = React.useId();
@@ -1132,6 +1162,8 @@ export function ChatInputArea({
   useEffect(() => {
     mentionGeneration.current += 1;
     setMentionQuery(null);
+    setPullRequestQuery(null);
+    setPullRequestLinkOffer(null);
     draggedSessionReference.current = null;
     setSessionReferencesOpen(false);
   }, [
@@ -1140,6 +1172,8 @@ export function ChatInputArea({
     mentionAuthority,
     mentionRequestScope?.apiBase,
     mentionRequestScope?.authorityKey,
+    pullRequestReferences?.conversationId,
+    pullRequestReferences?.requestScope.authorityKey,
   ]);
   const engineId = parseEngineId(acpApproval?.engineId ?? executionEngineId);
   const sessionEngineId =
@@ -1271,6 +1305,46 @@ export function ChatInputArea({
   const mentionAutocompleteOpen = Boolean(
     mentionQuery && mentionAutocompleteAvailable,
   );
+  const pullRequestTarget = childReply ? undefined : pullRequestReferences;
+  const syncPullRequestQuery = (value: string, cursor: number) => {
+    const trigger = pullRequestTarget
+      ? pullRequestQueryAt(value, cursor)
+      : null;
+    setPullRequestQuery(trigger ? { ...trigger, end: cursor } : null);
+  };
+  const pullRequestMenuOpen = Boolean(
+    !startPending && pullRequestQuery && pullRequestTarget,
+  );
+  const selectPullRequest = (choice: PullRequestReferenceChoice) => {
+    if (!pullRequestQuery) return;
+    const generation = mentionGeneration.current;
+    const { reference } = choice;
+    const next = insertComposerPullRequestReference(
+      input,
+      pullRequestQuery.start,
+      pullRequestQuery.end,
+      {
+        ref: reference.ref,
+        provider: reference.provider,
+        host: reference.host,
+        repository: reference.repository,
+        url: reference.url,
+        title: reference.title,
+      },
+    );
+    onInputChange(next);
+    updateFromInput?.(next);
+    setPullRequestQuery(null);
+    setPullRequestLinkOffer(choice.linked ? null : reference);
+    requestAnimationFrame(() => {
+      if (mentionGeneration.current !== generation) return;
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+      textarea.focus();
+      const cursor = pullRequestQuery.start + reference.ref.length + 2;
+      textarea.setSelectionRange(cursor, cursor);
+    });
+  };
   const modelArgumentMenuOpen =
     !startPending &&
     !childReply &&
@@ -1280,7 +1354,8 @@ export function ChatInputArea({
   // conversation still opening) opens no selector.
   const commandMenuOpen =
     !startPending && !childReply && commandQuery !== null && !disabled;
-  const menuListboxOpen = modelArgumentMenuOpen || commandMenuOpen;
+  const menuListboxOpen =
+    modelArgumentMenuOpen || commandMenuOpen || pullRequestMenuOpen;
   const activeListboxId = mentionAutocompleteOpen
     ? mentionListboxId
     : menuListboxOpen
@@ -1296,6 +1371,7 @@ export function ChatInputArea({
     lastSyncedCaret.current = { value, caret };
     if (!modelPickerOpen) updateFromInput?.(value, caret);
     syncMentionQuery(value, caret);
+    syncPullRequestQuery(value, caret);
   };
   const selectCommand = (command: SlashCommand) => {
     // The menu opens only for the message's first word. With more text after
@@ -1889,6 +1965,16 @@ export function ChatInputArea({
         {composerNotice && (
           <p className="chat-input__composer-notice">{composerNotice}</p>
         )}
+        {pullRequestLinkOffer && pullRequestTarget && (
+          <React.Suspense fallback={null}>
+            <PullRequestLinkOffer
+              key={`${pullRequestLinkOffer.repository.owner}/${pullRequestLinkOffer.repository.name}#${pullRequestLinkOffer.ref}`}
+              target={pullRequestTarget}
+              reference={pullRequestLinkOffer}
+              onDone={() => setPullRequestLinkOffer(null)}
+            />
+          </React.Suspense>
+        )}
         <div className="chat-input__activity" ref={activityRef}>
           {activity}
           {phoneCompact &&
@@ -2131,6 +2217,19 @@ export function ChatInputArea({
                 />
               </React.Suspense>
             )}
+          {pullRequestMenuOpen && pullRequestQuery && pullRequestTarget && (
+            <React.Suspense fallback={null}>
+              <PullRequestReferenceMenu
+                target={pullRequestTarget}
+                query={pullRequestQuery.query}
+                listboxId={menuListboxId}
+                keyboardController={menuKeyboardController}
+                onActiveDescendantChange={setMenuActiveDescendant}
+                anchorRef={textareaRef}
+                onSelect={selectPullRequest}
+              />
+            </React.Suspense>
+          )}
           {modelArgumentMenuOpen && modelQuery !== null && (
             <React.Suspense fallback={null}>
               <ModelSelectorAutocomplete
@@ -2239,6 +2338,7 @@ export function ChatInputArea({
               // The file picker is portaled out of the composer, so it no
               // longer hides with it; close it like the other pickers.
               setMentionQuery(null);
+              setPullRequestQuery(null);
             }}
             onChange={(e) => {
               if (startPending) return;
@@ -2250,6 +2350,7 @@ export function ChatInputArea({
               lastSyncedCaret.current = { value: next, caret };
               updateFromInput?.(next, caret);
               syncMentionQuery(next, caret);
+              syncPullRequestQuery(next, caret);
             }}
             onSelect={(e) => {
               // Moving the caret (arrows, a click, a tap) re-reads the triggers,
@@ -2445,11 +2546,13 @@ export function ChatInputArea({
                 e.key === 'Escape' &&
                 (commandQuery !== null ||
                   modelQuery !== null ||
-                  mentionQuery !== null)
+                  mentionQuery !== null ||
+                  pullRequestQuery !== null)
               ) {
                 e.preventDefault();
                 closeAll?.();
                 setMentionQuery(null);
+                setPullRequestQuery(null);
                 return;
               }
 

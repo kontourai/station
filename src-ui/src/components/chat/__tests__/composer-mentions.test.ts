@@ -6,11 +6,16 @@ import {
   composerMentionWireLength,
   durableMentionAuthority,
   insertComposerMention,
+  insertComposerPullRequestReference,
+  MAX_PULL_REQUEST_REFERENCES,
   mentionQueryAt,
   mentionToken,
   parseComposerMentions,
+  parseComposerPullRequestReferences,
   parseComposerSessionReferences,
   parseComposerTokens,
+  pullRequestQueryAt,
+  pullRequestReferenceToken,
   reconcileComposerDisplay,
   sessionReferenceBlockReason,
   sessionReferenceToken,
@@ -370,5 +375,94 @@ describe('composer file mentions', () => {
       composerDisplayValue(both).replace('@index.ts ', ''),
     );
     expect(parseComposerMentions(edited)).toEqual([]);
+  });
+});
+
+describe('composer pull request references', () => {
+  const reference = {
+    ref: '12',
+    provider: 'github',
+    host: 'github.com',
+    repository: { owner: 'kontourai', name: 'station' },
+    url: 'https://github.com/kontourai/station/pull/12',
+    title: 'Fix (the) | login]',
+  };
+
+  test('replaces the # query, shows #number and keeps the caret math of other tokens', () => {
+    const file = mentionToken({
+      label: 'a.ts',
+      path: 'a.ts',
+      workspace: '/repo',
+      authority: 'authority',
+      type: 'file',
+    });
+    const draft = `${file} see #1 now`;
+    const display = composerDisplayValue(draft);
+    expect(display).toBe('@a.ts see #1 now');
+    const query = pullRequestQueryAt(draft, '@a.ts see #1'.length);
+    expect(query).toEqual({ start: '@a.ts see '.length, query: '1' });
+    const next = insertComposerPullRequestReference(
+      draft,
+      query!.start,
+      '@a.ts see #1'.length,
+      reference,
+    );
+    expect(composerDisplayValue(next)).toBe('@a.ts see #12  now');
+    expect(parseComposerPullRequestReferences(next)).toMatchObject([
+      {
+        label: '12',
+        title: 'Fix (the) | login]',
+        url: 'https://github.com/kontourai/station/pull/12',
+        displayStart: '@a.ts see '.length,
+        displayEnd: '@a.ts see #12'.length,
+      },
+    ]);
+    // A chosen #12 is a chip, not a new query.
+    expect(pullRequestQueryAt(next, '@a.ts see #12'.length)).toBeNull();
+    expect(pullRequestQueryAt('a#b', 3)).toBeNull();
+    expect(mentionQueryAt(next, '@a.ts see #12'.length)).toBeNull();
+  });
+
+  test('survives display edits around it and goes when its text is deleted', () => {
+    const draft = `${pullRequestReferenceToken(reference)} ok`;
+    const kept = reconcileComposerDisplay(draft, 'Hi #12 ok!');
+    expect(parseComposerPullRequestReferences(kept)).toHaveLength(1);
+    expect(composerDisplayValue(kept)).toBe('Hi #12 ok!');
+    expect(
+      parseComposerPullRequestReferences(
+        reconcileComposerDisplay(draft, '#1 ok'),
+      ),
+    ).toEqual([]);
+  });
+
+  test('sends a link and counts its expanded length against the limit', () => {
+    const draft = `See ${pullRequestReferenceToken(reference)}`;
+    const sent = expandComposerMentions(draft, null, 'authority');
+    expect(sent).toEqual({
+      text: 'See [#12](https://github.com/kontourai/station/pull/12)',
+    });
+    expect(composerMentionWireLength(draft)).toBe(sent.text!.length);
+  });
+
+  test('refuses unsafe or unbounded identity and caps references per message', () => {
+    expect(() =>
+      pullRequestReferenceToken({ ...reference, ref: '0' }),
+    ).toThrow();
+    expect(
+      parseComposerPullRequestReferences(
+        pullRequestReferenceToken({ ...reference, url: 'javascript:alert(1)' }),
+      )[0]?.url,
+    ).toBeUndefined();
+    let draft = '';
+    for (let index = 0; index < MAX_PULL_REQUEST_REFERENCES + 1; index++)
+      draft = insertComposerPullRequestReference(
+        `${draft}#`,
+        composerDisplayValue(draft).length,
+        composerDisplayValue(draft).length + 1,
+        { ...reference, ref: String(index + 1) },
+      );
+    expect(parseComposerPullRequestReferences(draft)).toHaveLength(
+      MAX_PULL_REQUEST_REFERENCES,
+    );
   });
 });

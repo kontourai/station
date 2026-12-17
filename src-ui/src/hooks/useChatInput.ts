@@ -548,7 +548,11 @@ export function useChatInput({
         text?: string;
         error?: string;
       };
-      if (canonicalDraft.includes('@[m:') || canonicalDraft.includes('@[r:')) {
+      if (
+        canonicalDraft.includes('@[m:') ||
+        canonicalDraft.includes('@[r:') ||
+        canonicalDraft.includes('@[p:')
+      ) {
         const { expandComposerMentions } = await import(
           '../components/chat/composer-mention-wire'
         );

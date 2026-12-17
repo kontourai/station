@@ -881,6 +881,10 @@
   color: var(--text-secondary);
 }
 
+.pull-request-reference-menu__meta {
+  color: var(--text-secondary);
+}
+
 .session-reference-picker__list .file-mention-picker__option {
   min-height: 44px;
 }
