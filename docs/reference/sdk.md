@@ -1713,6 +1713,10 @@ Returns the navigation a plugin may read and drive: `pathname`,
 `isDockMaximized`, plus `navigate`, `setProject`, `setLayout`, `setLayoutTab`,
 `setConversation`, `setActiveChat` and `setDockState`.
 
+For a personal Board, `navigate('/boards/my-board', { tab: 'review' })`
+selects the matching declared tab, even if that Board is already open. A missing
+or unrecognized tab opens the first tab. Project layouts use `setLayoutTab`.
+
 #### `useDockState(): { isOpen: boolean; setOpen: (v: boolean) => void; toggle: () => void }`
 
 Convenience wrapper around `useNavigation()` for controlling the chat dock.

@@ -14,7 +14,10 @@ export function desktopPlugin(
   return {
     async assetUrl(asset: 'bundle.js' | 'bundle.css') {
       const url = await desktopPluginBundleUrl(apiBase, name, asset);
-      if (!url) throw new Error('Unsupported Desktop plugin origin.');
+      if (!url)
+        throw new Error(
+          'This desktop app cannot load plugins from that address.',
+        );
       return url;
     },
     activate(plugin: PluginBundleExports) {
