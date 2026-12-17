@@ -148,8 +148,11 @@ Layout, Basis, Settle) are not listed, because they keep legitimate uses the
 gate cannot tell apart. The shell is the exception for three of them: the
 destination registry, the Customize frame and every file of the sidebar and the
 Customize page may not name a destination, row, tab or button Connections,
-Registry or Plugins (a capitalised label, title, name, `aria-label` or text
-node; ids and routes are not read).
+Registry or Plugins. The check reads the syntax tree and compares a whole,
+whitespace-normalised, capitalised value: a `label`, `title`,
+`accessibleLabel` or `aria-label` written as a literal, a conditional or a
+label factory, and JSX text or a literal JSX child. Paragraph prose outside a
+control, a data object's `name`, ids, routes and comments are not read.
 
 The gate reads only `.tsx` files under `src-ui/src` and
 `packages/sdk/src/components`, plus the two settings registries in
