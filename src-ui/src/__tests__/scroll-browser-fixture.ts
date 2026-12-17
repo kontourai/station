@@ -4,6 +4,11 @@ import { build, type Plugin } from 'esbuild';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
 
+/** Let Playwright finish finite animations and suspend infinite ones during capture. */
+export function captureSettledScreenshot(page: Page, path: string) {
+  return page.screenshot({ path, animations: 'disabled' });
+}
+
 /** Mount production React owners in Chromium without the app's API startup. */
 export async function scrollBrowserFixture(
   contents: string,

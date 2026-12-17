@@ -2,7 +2,10 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
-import { scrollBrowserFixture } from './scroll-browser-fixture';
+import {
+  captureSettledScreenshot,
+  scrollBrowserFixture,
+} from './scroll-browser-fixture';
 
 // The production picker, opened from a real trigger, with the account state
 // that shows the "save as default" checkbox.
@@ -51,9 +54,7 @@ test('approval picker notes line up with its menu rows at phone and desktop widt
         await page.setViewportSize({ width, height: 900 });
         const sheet = page.getByRole('dialog', { name: 'Approval mode' });
         await sheet.getByText('Applies when the chat starts').waitFor();
-        await page.evaluate(() =>
-          Promise.all(document.getAnimations().map((a) => a.finished)),
-        );
+        await captureSettledScreenshot(page, `${out}/${width}-${theme}.png`);
         const edges = await sheet.evaluate((root) => {
           // Where text starts: the content box of each element.
           const contentLeft = (el: Element) =>
@@ -73,7 +74,6 @@ test('approval picker notes line up with its menu rows at phone and desktop widt
             save: find('Save as my Codex default').getBoundingClientRect().left,
           };
         });
-        await page.screenshot({ path: `${out}/${width}-${theme}.png` });
         for (const note of ['source', 'applies', 'save'] as const)
           expect(
             Math.abs(edges[note] - edges.row),

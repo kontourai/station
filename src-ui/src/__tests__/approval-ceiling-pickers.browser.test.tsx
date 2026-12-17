@@ -3,7 +3,10 @@ import { resolve } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
-import { scrollBrowserFixture } from './scroll-browser-fixture';
+import {
+  captureSettledScreenshot,
+  scrollBrowserFixture,
+} from './scroll-browser-fixture';
 
 // #4518 fix round: the production start chip (with its open picker), the ACP
 // session mode sheet and the Agent's default picker under a managed approval
@@ -85,10 +88,10 @@ async function eachViewport(
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await check(`${width}px ${theme}`);
-      await page.screenshot({
-        path: `${out}/${name}-${width}-${theme}.png`,
-        animations: 'disabled',
-      });
+      await captureSettledScreenshot(
+        page,
+        `${out}/${name}-${width}-${theme}.png`,
+      );
     }
   }
 }
