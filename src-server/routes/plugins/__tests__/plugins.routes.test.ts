@@ -39,7 +39,11 @@ vi.mock('../../../telemetry/metrics.js', () => ({
 // Credential-shaped fixtures for the settings broadcast guard (#391). They are
 // synthetic and assembled at runtime so the secret scan does not read them as
 // committed credentials; .gitleaksignore pins their original locations.
-const STRIPE_SHAPED_FIXTURE = ['sk', 'live', '51H8xQ2eZvKYlo2Cabcdefghijkl'].join('_');
+const STRIPE_SHAPED_FIXTURE = [
+  'sk',
+  'live',
+  '51H8xQ2eZvKYlo2Cabcdefghijkl',
+].join('_');
 const AWS_SHAPED_FIXTURE = ['AK', 'IA', 'ABCDEFGHIJKLMNOP'].join('');
 
 const replacePluginProviders = vi.hoisted(() => vi.fn());
