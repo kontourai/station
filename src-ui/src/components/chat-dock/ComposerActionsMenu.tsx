@@ -246,7 +246,9 @@ export function ComposerActionsMenu({
         </span>
       </button>,
     );
-  if (projectActionsAvailable && !hideCommandLauncher)
+  // Delegate has no `/` equivalent, so hiding the Commands row (where `/`
+  // already serves) never hides it.
+  if (projectActionsAvailable)
     workRows.push(
       <button
         key="delegate"

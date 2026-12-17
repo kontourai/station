@@ -1438,8 +1438,10 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    one tap away without crowding the composer's `+` menu. On phones (`data-phone-compact`),
    the single-row composer bar folds **Attach files**, **Saved drafts**, **Clear message**,
    **Reference chat…**, and **Ask about a screen…** into the leading `+` sheet, removing
-   the separate mobile `⋯` draft button and keeping session-management actions in the chat
-   header. Panel toggles (Changed files, Task
+   the separate mobile `⋯` draft button. The sheet keeps **Delegate…**, **Continue with…**
+   and **Reset agent context…**, which have no other phone entry point. It leaves out the
+   Commands row, because `/` opens commands, and **Open in Coding**, which the chat
+   header offers. Panel toggles (Changed files, Task
    context) are not composer actions: they are rows of the dock header's More menu
    and of the phone's Actions sheet.
    With both `side-chats` and `chat-workspace` enabled, the shared chat header

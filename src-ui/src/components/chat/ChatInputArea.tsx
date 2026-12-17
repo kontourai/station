@@ -1853,8 +1853,6 @@ export function ChatInputArea({
               <ComposerActionsMenu
                 {...secondaryActions}
                 hideCommandLauncher
-                onOpenHandoff={undefined}
-                onOpenContextReset={undefined}
                 onOpenCodingLayout={undefined}
                 attachAction={
                   phoneAttachInMenu

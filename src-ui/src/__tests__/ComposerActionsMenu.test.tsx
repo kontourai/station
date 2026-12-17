@@ -222,6 +222,16 @@ describe('ComposerActionsMenu', () => {
     expect(props.onOpenSavedDrafts).toHaveBeenCalledTimes(1);
   });
 
+  test('hiding the Commands row (where / serves) keeps Delegate', () => {
+    const props = renderMenu({ hideCommandLauncher: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Composer actions' }));
+    expect(
+      screen.queryByRole('menuitem', { name: 'Open command launcher' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Delegate/ }));
+    expect(props.onOpenDelegation).toHaveBeenCalledTimes(1);
+  });
+
   test('disables the Commands item while the agent is working', () => {
     renderMenu({ commandLauncherDisabled: true });
     fireEvent.click(screen.getByRole('button', { name: 'Composer actions' }));
