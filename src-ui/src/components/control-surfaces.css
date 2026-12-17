@@ -2170,6 +2170,8 @@
     color-mix(in srgb, currentColor 28%, transparent);
   border-start-start-radius: var(--k-radius-control);
   border-end-start-radius: var(--k-radius-control);
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
   background: var(--k-panel-raised);
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
@@ -2208,7 +2210,11 @@
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
   .chat-input
     .chat-controls-row:has([data-follow-up-mode])
-    .composer-run-control__label {
+    .composer-run-control
+    > span:has(> .composer-run-control__label),
+  .chat-input[data-phone-compact]
+    .composer-run-control
+    > span:has(> .composer-run-control__label) {
     display: none;
   }
 
@@ -2586,6 +2592,8 @@
   .chat-input__activity:not(
     :has(
       .chat-status-pill__island[data-active],
+      .chat-input__whisper-controls,
+      .chat-input__autopilot-whisper,
       .chat-scroll-to-bottom,
       .agent-schedule-notes,
       .chat-check-backs
@@ -2600,6 +2608,8 @@
     .chat-input__activity:not(
       :has(
         .chat-status-pill__island[data-active],
+        .chat-input__whisper-controls,
+        .chat-input__autopilot-whisper,
         .agent-schedule-notes,
         .chat-check-backs
       )
@@ -2684,6 +2694,7 @@ div.chat-input
     > .choice-trigger.composer-run-control
   ) {
   flex: 0 1 auto;
+  justify-content: flex-start;
   min-width: 44px;
   max-width: 100%;
   overflow: visible;
@@ -2697,6 +2708,8 @@ div.chat-input
     .chat-input__next-turn-notice,
     .chat-input__composer-notice,
     .chat-status-pill,
+    .chat-input__whisper-controls,
+    .chat-input__autopilot-whisper,
     .agent-schedule-notes,
     .chat-check-backs,
     .chat-scroll-to-bottom
@@ -2715,6 +2728,8 @@ div.chat-input
     :has(
       .chat-input__next-turn-notice,
       .chat-input__composer-notice,
+      .chat-input__whisper-controls,
+      .chat-input__autopilot-whisper,
       .agent-schedule-notes,
       .chat-check-backs,
       .chat-scroll-to-bottom
@@ -2749,16 +2764,228 @@ div.chat-input
   width: 44px;
   min-width: 44px;
   padding-inline: 0;
+}
+
+.chat-input [data-follow-up-mode] .chat-input__send-btn--active,
+.chat-input [data-follow-up-mode] .chat-input__send-mode--active {
   background: var(--follow-up-fill);
   color: var(--follow-up-ink);
 }
 
-.chat-input [data-follow-up-mode] .chat-input__send-btn:not(:disabled):hover,
-.chat-input [data-follow-up-mode] .chat-input__send-mode:not(:disabled):hover {
+.chat-input [data-follow-up-mode] .chat-input__send-btn--inactive,
+.chat-input
+  [data-follow-up-mode]
+  .chat-input__send-mode:not(.chat-input__send-mode--active) {
+  background: color-mix(
+    in srgb,
+    var(--follow-up-fill) 12%,
+    var(--k-panel-raised)
+  );
+  color: var(--follow-up-fill);
+}
+
+.chat-input [data-follow-up-mode] .chat-input__send-btn--inactive {
+  opacity: 1;
+}
+
+.chat-input
+  [data-follow-up-mode]
+  .chat-input__send-btn--active:not(:disabled):hover,
+.chat-input
+  [data-follow-up-mode]
+  .chat-input__send-mode--active:not(:disabled):hover {
   background: color-mix(in srgb, var(--follow-up-fill) 85%, var(--k-text));
 }
 
 .chat-input__send-glyph {
   width: 18px;
   height: 18px;
+}
+
+/* Compact phone composer */
+.chat-input[data-phone-compact] .chat-input__capsule {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0;
+  padding: var(--k-space-1);
+  border-radius: var(--st-radius-card);
+}
+
+.chat-input[data-phone-compact]
+  .chat-input__capsule:has(
+    .composer-attachments,
+    .chat-input__attachment-error,
+    .chat-input__attachment-notice,
+    .chat-input__send-failure,
+    .composer-mentions
+  ) {
+  grid-template-columns: auto minmax(0, 1fr);
+  row-gap: var(--k-space-1);
+}
+
+.chat-input[data-phone-compact]
+  .chat-input__capsule:has(
+    .composer-attachments,
+    .chat-input__attachment-error,
+    .chat-input__attachment-notice,
+    .chat-input__send-failure,
+    .composer-mentions
+  )
+  > .chat-input__textarea-wrapper {
+  grid-column: 1 / -1;
+  order: -1;
+}
+
+.chat-input[data-phone-compact]
+  .chat-input__capsule:has(
+    .composer-attachments,
+    .chat-input__attachment-error,
+    .chat-input__attachment-notice,
+    .chat-input__send-failure,
+    .composer-mentions
+  )
+  > .chat-controls-row {
+  justify-content: flex-end;
+}
+
+.chat-input__phone-leading {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.chat-input__phone-leading > button,
+.chat-input__phone-leading .attachment-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: calc(var(--st-radius-card) - var(--k-space-1));
+  color: var(--k-text-muted);
+  font-size: var(--k-text-lg);
+}
+
+.chat-input[data-phone-compact] .chat-input__textarea-wrapper {
+  width: auto;
+  min-width: 0;
+  max-height: 100%;
+}
+
+.chat-input[data-phone-compact] .chat-input__textarea-wrapper > textarea {
+  min-height: var(--touch-target-min, 44px);
+  padding-inline: var(--k-space-1);
+  line-height: 1.4;
+  padding-block: max(
+    var(--k-space-1),
+    (var(--touch-target-min, 44px) - 1lh) /
+    2
+  );
+}
+
+.chat-input[data-phone-compact] .composer-run-control .composer-choice__value {
+  display: none;
+}
+
+.chat-input[data-phone-compact] .composer-run-control {
+  gap: var(--k-space-1);
+  padding-inline: var(--k-space-1);
+  min-width: 44px;
+  border-radius: calc(var(--st-radius-card) - var(--k-space-1));
+}
+
+.chat-input[data-phone-compact] .chat-input__send-group .chat-input__send-btn,
+.chat-input[data-phone-compact] .chat-input__send-group .chat-input__stop-btn {
+  border-radius: calc(var(--st-radius-card) - var(--k-space-1));
+}
+
+.chat-input[data-phone-compact] .chat-controls-row {
+  gap: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.chat-input[data-phone-compact] .chat-controls-row__spacer {
+  display: none;
+}
+
+.chat-input[data-phone-compact] .chat-input__activity {
+  justify-content: flex-start;
+  width: 100%;
+  gap: var(--k-space-1);
+  padding-inline: 0;
+}
+
+.chat-input[data-phone-compact] .chat-status-pill__island[data-active] {
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.chat-input[data-phone-compact] .chat-status-pill {
+  padding-inline: 0;
+}
+
+.chat-input[data-phone-compact]
+  .chat-status-pill__island[data-active]:has([data-tone="attention"]) {
+  padding: var(--k-space-1);
+  border-color: var(--k-caution);
+  background: var(--k-panel);
+}
+
+.chat-input__autopilot-whisper {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  color: var(--st-warning-ink);
+  font-size: var(--k-text-sm);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.chat-input__autopilot-whisper::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.chat-input__whisper-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  margin-inline-start: auto;
+  pointer-events: auto;
+}
+
+/* Inset the visible pills while keeping the full touch target. */
+.chat-input
+  .chat-input__whisper-controls
+  :is(.chat-input__stop-btn, .chat-input__send-mode--whisper) {
+  min-width: var(--touch-target-min, 44px);
+  min-height: var(--touch-target-min, 44px);
+  margin-inline: 0;
+  border: 0 solid transparent;
+  border-block-width: var(--k-space-1);
+  border-radius: var(--st-radius-pill);
+  background: color-mix(in srgb, currentColor 12%, var(--k-panel)) padding-box;
+}
+
+.chat-input .chat-input__whisper-controls .chat-input__stop-btn {
+  color: var(--st-danger-ink);
+}
+
+.chat-input .chat-input__whisper-controls .chat-input__send-mode--whisper {
+  width: auto;
+  padding-inline: var(--k-space-3);
+  color: var(--follow-up-fill);
+}
+
+.chat-input
+  .chat-input__whisper-controls
+  .chat-input__send-mode--whisper
+  .chat-input__mode-label {
+  display: inline;
 }

@@ -1,0 +1,7 @@
+{
+  "revision": "fceae25383b0ea7a8b9c093dc58caad82d8bed91",
+
+  "notes": [
+    {"path":"docs/guides/visual-assistance.md","note":"Spec change only asserts the launcher row in the phone +; + → Ask about a screen unchanged.","inputs":["docs/guides/visual-assistance.md","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}
