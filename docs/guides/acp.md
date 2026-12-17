@@ -1304,7 +1304,7 @@ engine capability matrix.
 
 When Station applies a mode (a pick, or an Agent or Station default at start), OpenCode runs with `OPENCODE_CONFIG_CONTENT` carrying rules for its agents ([launch configuration](../../src-server/services/acp/opencode-approval-launch.ts)), in one of two floors:
 
-- **Ask, Auto, and full access confined to Auto.** `bash`, `edit`, `webfetch`, `websearch`, `codesearch`, `external_directory` (any path outside the project) and every MCP tool ask before they run. Reads are left to OpenCode's defaults and your own rules; OpenCode asks before reading a `.env` file. `task` is denied, so no subagent starts: OpenCode never forwards a child session's permission request over ACP (a child that asked would wait forever), so a subagent can run only where nothing it does can ask.
+- **Ask and Auto.** `bash`, `edit`, `webfetch`, `websearch`, `codesearch`, `external_directory` (any path outside the project) and every MCP tool ask before they run. Reads are left to OpenCode's defaults and your own rules; OpenCode asks before reading a `.env` file. `task` is denied, so no subagent starts: OpenCode never forwards a child session's permission request over ACP (a child that asked would wait forever), so a subagent can run only where nothing it does can ask.
 - **Full access in a `host` session.** Everything is allowed, so nothing asks. `task` may start OpenCode's built-in `general` and `explore` subagents, whose rules are restated so they cannot ask either: `general` allows everything except `question` (a question asks a person) and any subagent but `explore`, `explore` keeps its read-only limits with each tool it has allowed, and `external_directory` is allowed on the parent because a child inherits that rule. Your own subagents stay denied, because their rules could ask.
 - In both, `plan` keeps edits denied (except a plan file under `.opencode/plans/`), and only the built-in `explore` subagent is open to it under full access, as OpenCode's own `plan` allows.
 - In both, `default_agent` is pinned to `build`, and a governed session runs only `build` or `plan`. Your own primary agents (and a project's `default_agent`) keep their own rules, so the Mode picker offers only `build` and `plan` while Station governs (once OpenCode reports running a Station mode; before that it lists every agent), the server refuses the others, and refuses to take over a chat that is running one, naming the agent. Pick Default to use them on OpenCode's own settings.
@@ -1364,9 +1364,11 @@ Station reads the binary's `--version` to tell the two apart
 
 - **Approval rules.** Station's confined-mode check reads 1.x's
   `opencode debug agent <name>`. 2.x has no such subcommand; its `debug agents`
-  lists configured rules but not saved approvals. Ask, Auto, and Never ask
-  confined to Auto therefore remain refused over ACP. **Never ask in a host
-  session is supported on 2.x**, on start, takeover, and resume. Station sends
+  lists configured rules but omits saved approvals. Station therefore refuses
+  Ask and Auto over ACP on 2.x. A workspace start with Never ask fails before
+  transport selection because neither ACP nor native OpenCode provides a
+  workspace sandbox. **Never ask in a host session is supported on 2.x** on
+  start, takeover, and resume. Station sends
   no 1.x launch overlay and answers the permission requests OpenCode makes;
   OpenCode's own denies still apply, and rules or saved approvals may let an
   action run without asking. Default keeps OpenCode's own settings.
@@ -1387,8 +1389,8 @@ Station reads the binary's `--version` to tell the two apart
   on each permission OpenCode asks for, as over ACP. That path does not
   need `debug agent`, so it is where #4435 is resolved. 1.x, an unverified 2.x,
   and every chat while the preview is off still run over ACP. A 2.x chat that
-  falls back to ACP supports host Never ask; confined modes retain the refusal
-  above. Without a Station mode, OpenCode's own approvals apply. The design,
+  falls back to ACP supports host Never ask. Station still refuses Ask and
+  Auto over ACP on 2.x. Without a Station mode, OpenCode's own approvals apply. The design,
   fallback rules and limits are in
   [the OpenCode native transport decision](../decisions/opencode-native-transport.md).
   #4435 stays open until this ships.
