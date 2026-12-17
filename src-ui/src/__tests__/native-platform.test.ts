@@ -584,36 +584,40 @@ describe('native platform boundary', () => {
     expect(nativeErrors).toEqual(['share-too-large']);
   });
 
-  test('reads and validates a full bundled-server status snapshot', async () => {
-    // This is the exact camel-cased shape emitted by Rust's
-    // `BundledServerStatus` writer (`#[serde(rename_all = "camelCase")]`),
-    // including nullable fields serialized as `null` rather than omitted.
-    const running = {
-      phase: 'running',
-      attempt: 0,
-      maxAttempts: 5,
-      apiBase: 'http://127.0.0.1:3142',
-      port: 3142,
-      lastExitCode: null,
-      nextRetryInMs: null,
-      logPath: '/home/user/.station/station-server.log',
-      errorLogPath: null,
-      desktopLogPath: null,
-      ownership: 'sidecar',
-      canRunInBackground: true,
-      failClosed: false,
-      message: 'Station is running.',
-      detail: null,
-    } as const;
-    const adapter = new TauriNativePlatformAdapter({
-      invoke: async <T>() => running as T,
-      listen: async () => () => undefined,
-    });
-    await expect(adapter.getBundledServerStatus()).resolves.toEqual({
-      status: 'ok',
-      value: running,
-    });
-  });
+  test.each([true, false, 'true', 1, undefined])(
+    'only a literal true identifies a managed server (received %j)',
+    async (managedHost) => {
+      // This is the exact camel-cased shape emitted by Rust's
+      // `BundledServerStatus` writer (`#[serde(rename_all = "camelCase")]`),
+      // including nullable fields serialized as `null` rather than omitted.
+      const running = {
+        phase: 'running',
+        attempt: 0,
+        maxAttempts: 5,
+        apiBase: 'http://127.0.0.1:3142',
+        port: 3142,
+        lastExitCode: null,
+        nextRetryInMs: null,
+        logPath: '/home/user/.station/station-server.log',
+        errorLogPath: null,
+        desktopLogPath: null,
+        ownership: 'sidecar',
+        canRunInBackground: true,
+        failClosed: false,
+        message: 'Station is running.',
+        detail: null,
+      } as const;
+      const adapter = new TauriNativePlatformAdapter({
+        invoke: async <T>() => ({ ...running, managedHost }) as T,
+        listen: async () => () => undefined,
+      });
+      await expect(adapter.getBundledServerStatus()).resolves.toStrictEqual({
+        status: 'ok',
+        value:
+          managedHost === true ? { ...running, managedHost: true } : running,
+      });
+    },
+  );
 
   test('accepts nullable bundled-server fields and a present detail tail', async () => {
     const failed = {
