@@ -29,8 +29,8 @@ export async function primeNativeNotifications(): Promise<boolean> {
  * backgrounded, so this is not background delivery there; that needs push
  * (archive#917, see docs/design/notification-delivery.md).
  *
- * Returns whether the OS accepted it, so callers can decide whether an
- * in-app fallback is still needed rather than assuming delivery.
+ * Returns whether the local notification API accepted the request. System
+ * settings can still prevent a banner from appearing.
  */
 export async function notifyNatively(input: {
   title: string;
@@ -38,8 +38,7 @@ export async function notifyNatively(input: {
 }): Promise<boolean> {
   if (!(await primeNativeNotifications())) return false;
   try {
-    await notifier?.notify(input);
-    return true;
+    return (await notifier?.notify(input)) ?? false;
   } catch {
     // A refused or unavailable notifier must never break the surface that
     // asked for it — the in-app attention list is still there.

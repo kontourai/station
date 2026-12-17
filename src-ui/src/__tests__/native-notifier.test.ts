@@ -21,6 +21,7 @@ vi.mock('@tauri-apps/plugin-notification', () => ({
 }));
 
 import { createNativeNotifier } from '../platform/native/notifier';
+import { notifyNatively } from '../platform/native/notify';
 
 beforeEach(() => {
   sendNotification.mockReset();
@@ -33,7 +34,9 @@ describe('native notifier', () => {
     isPermissionGranted.mockResolvedValue(true);
     const notifier = createNativeNotifier();
     await notifier.ensurePermission();
-    await notifier.notify({ title: 'A device is asking to pair' });
+    expect(await notifier.notify({ title: 'A device is asking to pair' })).toBe(
+      true,
+    );
     expect(sendNotification).toHaveBeenCalledWith({
       title: 'A device is asking to pair',
       body: undefined,
@@ -81,15 +84,15 @@ describe('native notifier', () => {
     await expect(notifier.ensurePermission()).resolves.toBe(false);
   });
 
-  it('swallows a failed post so in-app delivery is undisturbed', async () => {
+  it('returns false to the caller when posting fails and recovers on the next request', async () => {
     // The toast has already been shown by the time this runs; an OS failure
     // must not become a user-visible error.
     isPermissionGranted.mockResolvedValue(true);
-    sendNotification.mockImplementation(() => {
+    sendNotification.mockImplementationOnce(() => {
       throw new Error('OS refused');
     });
-    const notifier = createNativeNotifier();
-    await notifier.ensurePermission();
-    await expect(notifier.notify({ title: 'x' })).resolves.toBeUndefined();
+    await expect(notifyNatively({ title: 'x' })).resolves.toBe(false);
+    await expect(notifyNatively({ title: 'x' })).resolves.toBe(true);
+    expect(sendNotification).toHaveBeenCalledTimes(2);
   });
 });

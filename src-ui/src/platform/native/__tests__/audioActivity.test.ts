@@ -14,7 +14,7 @@ vi.mock('../notify', () => ({
   primeNativeNotifications: vi.fn(),
 }));
 const invoke = vi.mocked(invokeTauri);
-const token = '982de20f-85fc-4563-882f-31bbc44766e9';
+const token = crypto.randomUUID();
 afterEach(() => {
   vi.resetAllMocks();
   vi.useRealTimers();

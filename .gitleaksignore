@@ -186,3 +186,6 @@ edbdf00d787d5dfa2fbf63d242d32b19a9ad0d26:src-ui/src/__tests__/fixtures/transcrip
 # one Automation test. The fixture now generates the value for each run.
 c07ebaa2338bc9d05a5619522f12c69069fb21b2:src-server/security/__tests__/agent-schedule-authority.routes.test.ts:generic-api-key:1387
 c07ebaa2338bc9d05a5619522f12c69069fb21b2:src-server/security/__tests__/agent-schedule-authority.routes.test.ts:generic-api-key:1394
+# Synthetic session UUID in the original activity test. The fixture now uses
+# crypto.randomUUID(). Only the historical occurrence is exempt.
+60370f1176814d02eb6f6b4cc808bbedaa5e9217:src-ui/src/platform/native/__tests__/audioActivity.test.ts:generic-api-key:17
