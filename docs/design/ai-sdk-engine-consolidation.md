@@ -310,14 +310,14 @@ stay only for adapter internals.
 
 | Obligation | Detail |
 | --- | --- |
-| Framework HTTP contracts | Plugin SDK `sendMessage` and `streamMessage` rely on `/agents/:id/text` and `/agents/:id/stream`, `docs/reference/api.md` documents `POST /agents/:slug/chat` as a compatibility route, and `GET /` serves the landing page. Reimplement what must stay as Station routes, or deprecate with a migration path to `/agents/:slug/invoke` and `/api/agents/:slug/chat`. Needs a [documentation audit](../../.agents/skills/documentation-audit/SKILL.md). |
+| Framework HTTP contracts | Plugin SDK `sendMessage` and `streamMessage` rely on `/agents/:id/text` and `/agents/:id/stream`, `docs/reference/api.md` documents `POST /agents/:slug/chat` as a compatibility route, and `GET /` serves the landing page. No compatibility routes are kept ([§9](#9-open-questions)): repoint the SDK at Station's own routes (`/agents/:slug/invoke`, `/api/agents/:slug/chat`), remove the VoltAgent paths, and serve `GET /` from Station. Needs a [documentation audit](../../.agents/skills/documentation-audit/SKILL.md). |
 | Persisting messages mid-stream | VoltAgent's `Memory` does this today. The AI SDK engine must write messages as steps finish, or rely on the agent-runtime journal, which would need an AI SDK engine registration beside its VoltAgent and Strands ones. |
 | Trace store | Replace VoltAgent's local trace store with the AI SDK's `experimental_telemetry` OpenTelemetry spans and a Station-owned store, or retire the observability routes that read it. |
 | Loop behavior | Reproduce step limits, tool denial and approval, prepare-messages composition, usage and cost accounting, and structured output with tools. |
 | Runtime and workspace cleanup | Replace `@voltagent/core`'s `Agent`, `Tool` and `Memory` types in non-adapter runtime modules, update `packages/agent-runtime`'s exact peers, and remove `@voltagent/logger`, `@voltagent/cli`, the three pnpm patches and `pnpm-workspace.yaml` overrides. |
 | Settings migration | Homes with `runtime: "voltagent"` or `runtime: "strands"` saved need a migration. Give `maxSteps`, `defaultMaxTurns`, `topP` handling and tool-filter matching a single definition. |
 | Tests | 39 test and fixture files import `@voltagent/*` (plus `scripts/__tests__/dependency-availability.test.ts` via `require.resolve`); Strands tests cover its adapter separately. Framework-neutral cases move into the seam-level parity matrix ([§5.2](#52-keep-a-station-owned-seam)) before VoltAgent is removed, so the same tests prove parity before and after. |
-| Conduit | The Conduit adapter projects only `'strands' | 'voltagent'`; it needs an AI SDK host or a Station-owned one. |
+| Conduit | The Conduit adapter projects only `'strands' | 'voltagent'`. The AI SDK engine needs an AI SDK host profile, recommended to live in `@kontourai/conduit` itself ([§9](#9-open-questions)). |
 | Upgrade ownership | Station absorbs AI SDK majors directly instead of waiting for a framework. |
 
 What Station gives up from Strands: native `BedrockModel` calls (Station's
@@ -334,9 +334,10 @@ Each slice lands separately, and each can stop the plan.
    `createVoltAgentApp`, decouple HTTP server startup/shutdown from
    `new VoltAgent(...)`, and replace the `HonoServerConfig['configureApp']`
    type derivation with a Station-owned app type. First confirm, with route-hit
-   logging, which VoltAgent route groups receive traffic. Reimplement or
-   deprecate `/agents/:id/text`, `/agents/:id/stream`, `POST /agents/:slug/chat`
-   and `GET /`, decide the fate of `/observability/*` (removing
+   logging, which VoltAgent route groups receive traffic. Repoint the plugin
+   SDK's `sendMessage` and `streamMessage` at Station-owned routes, remove
+   `/agents/:id/text`, `/agents/:id/stream` and `POST /agents/:slug/chat`
+   without compatibility routes, serve `GET /` from Station, decide the fate of `/observability/*` (removing
    `@voltagent/server-hono` removes VoltAgent's observability routes here), and
    drop unused groups and their pairing-scope rows. *Exit:* no
    `@voltagent/server-hono` import in production code; the route coverage
@@ -402,18 +403,24 @@ follows slice 1 and is not a reason for the move on its own.
   the plugin SDK and `POST /agents/:slug/chat`? Slice 1's route-hit logging
   answers this.
 - How do the plugin SDK's `/agents/:id/text` and `/agents/:id/stream`, and
-  `POST /agents/:slug/chat`, survive slice 1? *Recommended, not yet
-  confirmed:* keep them as Station-owned compatibility routes with the same
-  request and response shapes, so installed plugins keep working; release an
-  SDK that calls Station's canonical routes; and document a removal version
-  for the old paths.
-- Does the AI SDK engine need a Conduit host adapter? *Recommended, not yet
-  confirmed:* yes, a Station-owned in-process host built with Conduit's
-  `createInProcessHostAdapter` (for example `id: 'station-ai-sdk'`). Station
-  owns that loop, so no framework projection sits underneath, and
-  `@kontourai/conduit` 0.8.0 ships factories only for Strands and VoltAgent
-  among in-process frameworks. Propose an upstream AI SDK factory only if
-  another consumer needs one.
+  `POST /agents/:slug/chat`, survive slice 1? *Decided 2026-12-17:* they
+  don't. A search of Station and of every other `kontourai` repository found
+  no caller outside the SDK itself (only the archive), and legacy plugin
+  support is not a goal. Slice 1 repoints `sendMessage` and `streamMessage`
+  at Station-owned routes in a breaking SDK release (the SDK is 0.x) and
+  removes the three paths with `@voltagent/server-hono`.
+- Where does the AI SDK engine's Conduit host profile live? *Recommended, not
+  yet confirmed:* in `@kontourai/conduit`, as `aiSdkCapabilities` and
+  `createAiSdkAdapter` beside `createStrandsAdapter` and
+  `createVoltAgentAdapter`, ideally with an optional `@kontourai/conduit/ai-sdk`
+  binding (like `/pi`) that maps lifecycle phases onto the AI SDK loop:
+  `prepareStep` for before-model and context injection, a tool wrapper or
+  `needsApproval` for before-tool and blocking, `onStepFinish` for after-tool,
+  and `stopWhen` for stop. Conduit is a reusable primitive that Station
+  dogfoods, and the AI SDK is a common substrate for future projects, so the
+  profile belongs there. Station keeps wrapping it with its narrower
+  capabilities through `createInProcessHostAdapter`, as it does for Strands
+  and VoltAgent today. The Conduit release must ship before slice 4.
 - Should the seam's stream events follow the AI SDK UI message stream
   protocol on the wire, while staying a Station-owned type inside the runtime?
 - Should the AI SDK engine adopt `ToolLoopAgent`, or call `streamText`
