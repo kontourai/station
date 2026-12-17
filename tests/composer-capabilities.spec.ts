@@ -842,10 +842,45 @@ for (const [label, viewport] of [
     await expect(stop).toBeVisible();
     await evidence(page, testInfo, `running-turn-empty-${label}.png`);
     if (label === 'phone') {
-      // The compact Queue/Steer control remains visible during the turn.
+      // An empty phone draft has nothing to queue: Stop holds the bar's
+      // trailing slot and no Queue/Steer control shows (#6559).
+      const bar = page.locator('.chat-input__capsule');
+      await expect(
+        bar.getByRole('button', { name: 'Stop the current turn' }),
+      ).toBeVisible();
       await expect(
         page.getByRole('button', { name: 'Queue for next turn', exact: true }),
-      ).toBeDisabled();
+      ).toHaveCount(0);
+      // Typing moves Stop into the whisper strip above the bar, beside the
+      // Queue pill, and Send takes the bar's trailing slot.
+      await textarea.fill('a follow-up');
+      const whisper = page.locator('.chat-input__whisper-controls');
+      await expect(
+        whisper.getByRole('button', { name: 'Stop the current turn' }),
+      ).toBeVisible();
+      await expect(
+        whisper.getByRole('button', {
+          name: 'Send mode: Queue',
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        bar.getByRole('button', { name: 'Queue for next turn', exact: true }),
+      ).toBeVisible();
+      const barBox = (await bar.boundingBox())!;
+      for (const control of [
+        whisper.getByRole('button', { name: 'Stop the current turn' }),
+        whisper.getByRole('button', {
+          name: 'Send mode: Queue',
+          exact: true,
+        }),
+      ]) {
+        const box = (await control.boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.y + box.height).toBeLessThanOrEqual(barBox.y + 1);
+      }
+      await evidence(page, testInfo, `${label}-stop-after-typing.png`);
+      return;
     }
 
     const before = (await stop.boundingBox())!;
@@ -944,21 +979,13 @@ for (const [label, viewport] of [
 
     const stopBefore = (await stop.boundingBox())!;
     if (label === 'phone') {
-      const activity = page.getByRole('region', {
-        name: 'Conversation status',
-        exact: true,
-      });
+      // An empty phone draft keeps Stop in the bar's trailing slot (#6559).
       await expect(
-        activity.getByRole('button', {
+        page.locator('.chat-input__capsule').getByRole('button', {
           name: 'Stop the current turn',
           exact: true,
         }),
       ).toBeVisible();
-      const rowBox = (await page.locator('.chat-controls-row').boundingBox())!;
-      expect(
-        stopBefore.y + stopBefore.height,
-        'Stop stays above the send controls',
-      ).toBeLessThanOrEqual(rowBox.y);
       expect(
         stopBefore.height,
         'Stop remains a phone touch target',
@@ -972,8 +999,18 @@ for (const [label, viewport] of [
         exact: true,
       }),
     ).toBeVisible();
-    const stopAfter = await stop.boundingBox();
-    expect(stopAfter!.x).toBeCloseTo(stopBefore!.x, 0);
+    if (label === 'phone') {
+      // Typing moves Stop into the whisper strip, above the bar.
+      await expect(
+        page.locator('.chat-input__whisper-controls').getByRole('button', {
+          name: 'Stop the current turn',
+          exact: true,
+        }),
+      ).toBeVisible();
+    } else {
+      const stopAfter = await stop.boundingBox();
+      expect(stopAfter!.x).toBeCloseTo(stopBefore!.x, 0);
+    }
     await expect(
       page.getByRole('button', { name: 'Send mode: Queue' }),
     ).toBeVisible();
@@ -1033,9 +1070,18 @@ for (const [label, viewport] of [
 
     // Attach is not disabled by the running turn; a file joins the draft and
     // the composer says why it waits, with the way out beside it.
-    const attach = page
+    let attach = page
       .locator('.chat-controls-row')
       .getByRole('button', { name: 'Attach files' });
+    if (label === 'phone') {
+      // The phone bar folds Attach into its leading `+` (#6559).
+      await page
+        .getByRole('button', { name: 'Composer actions', exact: true })
+        .click();
+      attach = page
+        .getByRole('menu', { name: 'Composer actions' })
+        .getByRole('menuitem', { name: /^Attach files/ });
+    }
     await expect(attach).toBeEnabled();
     await attachThroughPicker(page, attach, NOTES);
     const reason = messageComposer.getByText(

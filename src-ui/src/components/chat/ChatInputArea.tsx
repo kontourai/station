@@ -1968,8 +1968,6 @@ function ChatInputAreaContent({
                   projectActionsAvailable: false,
                 })}
                 hideCommandLauncher
-                onOpenHandoff={undefined}
-                onOpenContextReset={undefined}
                 onOpenCodingLayout={undefined}
                 attachAction={
                   phoneAttachInMenu

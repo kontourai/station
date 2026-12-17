@@ -1605,7 +1605,11 @@ test.describe('Visual assistance', () => {
         const draft = await openComposer(page, true);
         await draft.fill('Review the release notes');
         const composer = page.locator('.chat-input').filter({ has: draft });
-        const attach = composer.getByRole('button', { name: 'Attach files' });
+        // The phone bar's Attach lives in its leading `+` (#6559); `+` is
+        // the point the answer guides to.
+        const attach = composer.getByRole('button', {
+          name: 'Composer actions',
+        });
         await expect(attach).toBeEnabled();
         const screenshot = await composer.screenshot({
           path: testInfo.outputPath('composer.png'),
@@ -1625,7 +1629,7 @@ test.describe('Visual assistance', () => {
           return route.fulfill(
             json({
               success: true,
-              response: `Select the paperclip below the message.\nPOINT ${x} ${y}`,
+              response: `Select + before the message.\nPOINT ${x} ${y}`,
             }),
           );
         });
@@ -1684,7 +1688,12 @@ test.describe('Visual assistance', () => {
         const picture = dialog.getByRole('button', {
           name: 'Mark a point on the last picture',
         });
-        await picture.click({ position: { x: 35, y: 50 } });
+        // The picture is a capture of the one-row phone bar, so it is short:
+        // mark a point at its vertical middle rather than a fixed offset.
+        const pictureBox = (await picture.boundingBox())!;
+        await picture.click({
+          position: { x: 35, y: Math.round(pictureBox.height / 2) },
+        });
         await dialog
           .getByRole('button', { name: 'Guide', exact: true })
           .click();
@@ -1701,7 +1710,7 @@ test.describe('Visual assistance', () => {
         expect(questions).toHaveLength(0);
         await dialog.getByRole('button', { name: 'Show me' }).click();
         await expect(
-          dialog.getByText('Select the paperclip below the message.'),
+          dialog.getByText('Select + before the message.'),
         ).toBeVisible();
         await expect(dialog.getByLabel('Guide target')).toBeVisible();
         expect(questions).toEqual([
@@ -1771,9 +1780,11 @@ test('keeps mobile attachment selection reviewable without moving the draft', as
   await closeRunSetup(page);
   await textarea.fill('Review the attached notes');
 
+  // The phone bar folds Attach into its leading `+` (#6559): `+` is the
+  // touch target, and its Attach files row opens the picker.
   const attach = page
     .locator('#chat-dock')
-    .getByRole('button', { name: 'Attach files' });
+    .getByRole('button', { name: 'Composer actions' });
   await expect(attach).toBeVisible();
   const attachBox = await attach.boundingBox();
   expect(attachBox?.width ?? 0).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
@@ -1820,6 +1831,10 @@ test('keeps mobile attachment selection reviewable without moving the draft', as
   // the strip is where they are reviewed, so there is no panel to open.
   const chooser = page.waitForEvent('filechooser');
   await attach.click();
+  await page
+    .getByRole('menu', { name: 'Composer actions' })
+    .getByRole('menuitem', { name: /^Attach files/ })
+    .click();
   await chooser;
   await expect(page.locator('.attachment-menu')).toHaveCount(0);
 
@@ -4835,25 +4850,35 @@ for (const viewport of [
       ),
     ).toBe(false);
 
-    // Row 1: the textarea owns (almost) the full composer width instead of
-    // being squeezed by a right-hand controls column.
-    const inputBox = await page.locator('.chat-input').boundingBox();
-    const textareaBox = await textarea.boundingBox();
-    expect(inputBox).not.toBeNull();
-    expect(textareaBox).not.toBeNull();
-    expect(textareaBox!.width).toBeGreaterThanOrEqual(inputBox!.width * 0.9);
-
-    const drafts = page.getByRole('button', {
-      name: 'More draft options',
-      exact: true,
-    });
-    await expect(drafts).toBeVisible();
-    const draftsBox = await drafts.boundingBox();
-    expect(draftsBox!.y).toBeGreaterThanOrEqual(
-      textareaBox!.y + textareaBox!.height,
+    // One row (#6559): `+`, the draft and the trailing controls share the
+    // bar, and every control stays inside the viewport (the reported bug
+    // clipped the model/approval/context chips off the right edge).
+    const bar = page.locator('.chat-input__capsule');
+    const barBox = (await bar.boundingBox())!;
+    const textareaBox = (await textarea.boundingBox())!;
+    const plus = bar.getByRole('button', { name: 'Composer actions' });
+    const plusBox = (await plus.boundingBox())!;
+    const controls = page.locator('.chat-controls-row');
+    const controlsBox = (await controls.boundingBox())!;
+    for (const box of [plusBox, textareaBox, controlsBox]) {
+      expect(box.y).toBeGreaterThanOrEqual(barBox.y - 1);
+      expect(box.y + box.height).toBeLessThanOrEqual(
+        barBox.y + barBox.height + 1,
+      );
+    }
+    expect(plusBox.x + plusBox.width).toBeLessThanOrEqual(textareaBox.x + 1);
+    expect(textareaBox.x + textareaBox.width).toBeLessThanOrEqual(
+      controlsBox.x + 1,
     );
-    expect(draftsBox!.x + draftsBox!.width).toBeLessThanOrEqual(viewport.width);
-    await drafts.click();
+    expect(barBox.x).toBeGreaterThanOrEqual(0);
+    expect(barBox.x + barBox.width).toBeLessThanOrEqual(viewport.width);
+    expect(textareaBox.width).toBeGreaterThan(100);
+
+    // Saved drafts is a `+` row; there is no separate draft-options button.
+    await expect(
+      page.getByRole('button', { name: 'More draft options', exact: true }),
+    ).toHaveCount(0);
+    await plus.click();
     await page
       .getByRole('menuitem', { name: 'Saved drafts', exact: true })
       .click();
@@ -4865,21 +4890,6 @@ for (const viewport of [
       page.getByRole('dialog', { name: 'Saved drafts' }),
     ).toBeHidden();
 
-    // Row 2: the controls strip sits below the textarea and every visible
-    // control stays fully inside the viewport (the reported bug clipped the
-    // model/approval/context chips off the right edge).
-    const controls = page.locator('.chat-controls-row');
-    const controlsBox = await controls.boundingBox();
-    expect(controlsBox).not.toBeNull();
-    // The capsule's rounded paint box overlaps the action row by at most its
-    // 8px inner gutter; the controls themselves must still own their centers.
-    expect(controlsBox!.y).toBeGreaterThanOrEqual(
-      textareaBox!.y + textareaBox!.height - 8,
-    );
-    expect(controlsBox!.x).toBeGreaterThanOrEqual(0);
-    expect(controlsBox!.x + controlsBox!.width).toBeLessThanOrEqual(
-      viewport.width,
-    );
     const modelButton = await runSetupControl(page, (panel) =>
       panel.locator('.chat-input__model-btn'),
     );
@@ -4998,14 +5008,10 @@ for (const viewport of [
       agentButton.locator('..').getByLabel('Engine details', { exact: true }),
     ).toBeVisible();
     await closeRunSetup(page);
-    const attach = page
-      .locator('#chat-dock')
-      .getByRole('button', { name: 'Attach files' });
-    const attachBox = await attach.boundingBox();
-    expect(attachBox!.x + attachBox!.width).toBeLessThanOrEqual(viewport.width);
 
-    // Delegate and the command launcher are composer actions. The dock's
-    // Chat actions menu owns the work panels.
+    // Attach and Delegate are composer actions in `+`; the Commands row is
+    // left out because `/` opens commands. The dock's Chat actions menu owns
+    // the work panels.
     const actionsMenuTrigger = page.getByRole('button', {
       name: 'Composer actions',
     });
@@ -5019,14 +5025,15 @@ for (const viewport of [
     const menu = page.getByRole('menu', { name: 'Composer actions' });
     await expect(menu).toBeVisible();
 
-    const delegateItem = menu.getByRole('menuitem', { name: 'Delegate' });
-    const commandsItem = menu.getByRole('menuitem', {
-      name: 'Open command launcher',
-    });
+    const delegateItem = menu.getByRole('menuitem', { name: /^Delegate/ });
     await expect(delegateItem).toBeVisible();
     await expect(delegateItem).toBeEnabled();
-    await expect(commandsItem).toBeVisible();
-    await expect(commandsItem).toBeEnabled();
+    await expect(
+      menu.getByRole('menuitem', { name: /^Attach files/ }),
+    ).toBeEnabled();
+    await expect(
+      menu.getByRole('menuitem', { name: 'Open command launcher' }),
+    ).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
     await page
@@ -7083,13 +7090,26 @@ for (const width of [320, 390, 1280]) {
       await expect(send).toHaveCSS('opacity', '1');
       expect((await backgroundPaint(send)).alpha).toBe(1);
       await expect.poll(() => contrastRatio(send)).toBeGreaterThanOrEqual(4.5);
-      const drafts = page.locator('.chat-controls-row').getByRole('button', {
-        name: width < 768 ? 'More draft options' : 'Drafts',
-        exact: true,
-      });
+      // Phones reach the draft actions from the bar's leading `+`, beside
+      // the draft (#6559); wider composers keep Drafts below it.
+      const drafts =
+        width < 768
+          ? page
+              .locator('.chat-input__capsule')
+              .getByRole('button', { name: 'Composer actions', exact: true })
+          : page
+              .locator('.chat-controls-row')
+              .getByRole('button', { name: 'Drafts', exact: true });
       const inputBox = (await textarea.boundingBox())!;
       const draftsBox = (await drafts.boundingBox())!;
-      expect(draftsBox.y).toBeGreaterThanOrEqual(inputBox.y + inputBox.height);
+      if (width < 768)
+        expect(draftsBox.x + draftsBox.width).toBeLessThanOrEqual(
+          inputBox.x + 1,
+        );
+      else
+        expect(draftsBox.y).toBeGreaterThanOrEqual(
+          inputBox.y + inputBox.height,
+        );
 
       const activeComposer = textarea.locator(
         'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " chat-input ")][1]',
