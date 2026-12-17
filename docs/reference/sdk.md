@@ -590,7 +590,15 @@ reader's 404 can mean a refused or absent Task, or an older host. Neither
 reader substitutes an empty or working result for a failure. These exports
 require an SDK version and Station host containing them. See the
 [API](api.md#integration-capability-status-and-task-write-back) for authority,
-probe limits and the current lack of outbound producers.
+probe limits and outbound update requirements.
+
+`reviewTrackerWrite(scope, taskId, input)` reviews one GitHub update on the
+captured Station. Pass `{taskCreatedAt, action, comment}` with an empty
+comment for actions that derive their own text. Show the destination, actor,
+action, content and any blocked reason. Only after confirmation, submit the
+same input with the returned `revision`. A blocked confirmation records a
+skip. Refresh the history after an attempt, including a lost response.
+Never retry a send automatically.
 
 ## Outside-client inventory and review
 

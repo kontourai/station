@@ -39,7 +39,9 @@ vi.mock('../views/task-workspace/TaskRelationships', () => ({
   TaskRelationships: () => null,
 }));
 vi.mock('../views/task-workspace/TaskWriteBackSection', () => ({
-  TaskWriteBackSection: () => <div data-testid="task-write-back-section" />,
+  TaskWriteBackSection: ({ canSend }: { canSend?: boolean }) => (
+    <div data-testid="task-write-back-section" data-send={canSend} />
+  ),
 }));
 vi.mock('../views/task-workspace/review/TaskReviewTab', () => ({
   TaskReviewTab: () => (
@@ -3015,6 +3017,39 @@ describe('TaskWorkspaceView', () => {
     expect(
       screen.queryByRole('region', { name: 'Capabilities and evidence' }),
     ).toBeNull();
+  });
+
+  test.each([
+    ['github:acme/widgets#42', 'github-task-updates', true],
+    ['linear:acme/ENG-1', 'tracker-issues', false],
+    ['jira:acme.atlassian.net/ENG-1', 'tracker-issues', false],
+  ] as const)('keeps update controls scoped to %s', (ref, preview, github) => {
+    const other = github ? 'tracker-issues' : 'github-task-updates';
+    featurePreviews = [{ id: other, enabled: true }];
+    queryResult = {
+      data: graph({
+        workItemRef: ref,
+        workItemProvenance: 'project-board',
+        workItemNativeId: github ? undefined : 'native-id',
+      }),
+      isLoading: false,
+      refetch: vi.fn(),
+    };
+    useTaskWorkItemQuery.mockReturnValue({ isLoading: true });
+    const view = render(<TaskWorkspaceView taskId="task-alpha" />);
+    expect(screen.queryByTestId('task-write-back-section')).toBeNull();
+    for (const ids of [[preview], [preview, other]]) {
+      featurePreviews = ids.map((id) => ({ id, enabled: true }));
+      view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+      expect(
+        screen.getByTestId('task-write-back-section').getAttribute('data-send'),
+      ).toBe(String(github));
+      fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
+      expect(!!screen.queryByRole('button', { name: 'Review issue' })).toBe(
+        !github,
+      );
+      fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    }
   });
 
   test('mounts write-back history only in Details while the chat apps preview is enabled', () => {

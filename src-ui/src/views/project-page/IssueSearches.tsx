@@ -1,7 +1,8 @@
 import { defaultStorage } from '@kontourai/station-connect';
 import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
-import { Button } from '../../components/Button';
+import { IconButton } from '../../components/IconButton';
+import { PinGlyph } from '../../components/icons/Glyph';
 import { ErrorState } from '../../components/state';
 
 function readSearches(key: string): string[] {
@@ -45,38 +46,37 @@ export function IssueSearches({
     if (ok) setSaved(next);
   }
   if (!saved.length && !query) return null;
+  const label = active
+    ? 'Remove search'
+    : saved.length >= 12
+      ? '12 searches saved'
+      : 'Save search';
   return (
     <>
-      <div className="issue-import__filters">
-        {saved.length > 0 && (
-          <Select
-            aria-label="Saved searches"
-            value={active ? query : ''}
-            onChange={(event) => onSelect(event.target.value)}
-          >
-            <option value="">Saved searches</option>
-            {saved.map((entry) => (
-              <option key={entry} value={entry}>
-                {entry}
-              </option>
-            ))}
-          </Select>
-        )}
-        {query && (
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={!active && saved.length >= 12}
-            onClick={toggle}
-          >
-            {active
-              ? 'Remove search'
-              : saved.length >= 12
-                ? '12 searches saved'
-                : 'Save search'}
-          </Button>
-        )}
-      </div>
+      {saved.length > 0 && (
+        <Select
+          aria-label="Saved searches"
+          value={active ? query : ''}
+          onChange={(event) => onSelect(event.target.value)}
+        >
+          <option value="">Saved</option>
+          {saved.map((entry) => (
+            <option key={entry} value={entry}>
+              {entry}
+            </option>
+          ))}
+        </Select>
+      )}
+      {query && (
+        <IconButton
+          aria-label={label}
+          active={active}
+          disabled={!active && saved.length >= 12}
+          onClick={toggle}
+        >
+          <PinGlyph />
+        </IconButton>
+      )}
       {failed && (
         <ErrorState
           variant="compact"
