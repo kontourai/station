@@ -210,7 +210,8 @@ in `operator-passkey-enrollment.test.ts`:
   credential; another browser gets the same answer as for an unknown id.
 - Each registration challenge is single-use (taken before verification, so a
   failed attempt burns it), expires within two minutes, and belongs to one
-  confirmed request. One confirmation enrolls one passkey.
+  confirmed request. One confirmation enrolls at most two passkeys, both
+  within five minutes of the confirmation (D5).
 - The expected origin and RP ID come from the selected approval origin, never from the
   request. User verification is required, attestation is `none`, and a
   cross-origin (framed) ceremony is refused. Every state-changing route also
