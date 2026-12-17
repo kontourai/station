@@ -50,7 +50,6 @@ vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
     new Set(state.publicationPreview ? ['dynamic-route-publications'] : []),
 }));
 
-import { NavigationProvider } from '../../../contexts/NavigationContext';
 import { StationRoutesSection } from '../StationRoutesSection';
 
 function endpoint(
@@ -106,9 +105,7 @@ function renderPanel(connection: SavedConnection) {
   });
   return render(
     <QueryClientProvider client={client}>
-      <NavigationProvider>
-        <StationRoutesSection />
-      </NavigationProvider>
+      <StationRoutesSection />
     </QueryClientProvider>,
   );
 }
