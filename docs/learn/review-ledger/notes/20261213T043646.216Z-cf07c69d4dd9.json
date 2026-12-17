@@ -1,0 +1,7 @@
+{
+  "revision": "8b0c7796adffda5d1ce48a3d9b5cd85ed89045de",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"AutomationChatHold's comment names outside Agents; AUTOMATION_CHAT_HELD_REASON's sentence changed, not its name.","inputs":["docs/reference/contracts.md","packages/contracts/src/automation.ts"]}
+  ]
+}

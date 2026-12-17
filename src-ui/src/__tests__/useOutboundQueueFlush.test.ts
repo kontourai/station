@@ -148,6 +148,47 @@ describe('useOutboundQueueFlush', () => {
     );
   });
 
+  it('skips per-chat authority reads for empty queues but checks a new held message', async () => {
+    const station = target('stream');
+    const current = vi.spyOn(station, 'isCurrent');
+    activeChatsStore.updateChat('session-1', {
+      stationBinding: station.binding,
+    });
+    const synced = vi
+      .spyOn(outboundDispatch, 'syncHeld')
+      .mockResolvedValue(undefined);
+    try {
+      const view = renderHook(() =>
+        useOutboundQueueFlush(station.targetApiBase, station),
+      );
+      await waitFor(() => expect(synced).toHaveBeenCalled());
+      current.mockClear();
+      act(() => {
+        for (let i = 0; i < 20; i++) {
+          activeChatsStore.updateChat('session-1', {
+            input: String(i),
+            streamingMessage: { role: 'assistant', content: String(i) },
+          });
+        }
+      });
+      expect(current).not.toHaveBeenCalled();
+      current.mockReturnValue(false);
+      synced.mockClear();
+      act(() =>
+        activeChatsStore.updateChat('session-1', {
+          queuedMessages: ['held'],
+          queuedMessageMetadata: [{ id: 'held-key', mode: 'queue' }],
+        }),
+      );
+      expect(current).toHaveBeenCalled();
+      view.unmount();
+      await Promise.resolve();
+      expect(synced).not.toHaveBeenCalled();
+    } finally {
+      synced.mockRestore();
+    }
+  });
+
   it('syncs only B’s held intents without allowing A to adopt or erase them', async () => {
     let stored: unknown;
     _setOutboundQueueStorage({

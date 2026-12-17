@@ -1,0 +1,9 @@
+{
+  "revision": "f603fa911ad47e3882723afd991f9ed22a89cd23",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The suite's stub store now lists a conversation's Sessions for the held-chat read; the citing pages' claims about this suite are unchanged.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-authority.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The suite's stub store now lists a conversation's Sessions for the held-chat read; the citing pages' claims about this suite are unchanged.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-authority.test.ts"]}
+  ]
+}

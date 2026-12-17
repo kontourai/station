@@ -26,13 +26,18 @@ import { attentionWord } from '../../views/home/work-status';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
-import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
+import {
+  useAutomationChatHeld,
+  useOptionalConversationConnection,
+} from '../conversation/ConversationConnectionContext';
 import { Dialog } from '../Dialog';
 import { ArrowDownGlyph } from '../icons/Glyph';
+import { LazyAutomationChatMarker } from '../LazyAutomationChatMarker';
 import { LazyBoundary } from '../LazyBoundary';
 import {
   REVEAL_APPROVAL_EVENT,
   type RevealApprovalDetail,
+  type RevealApprovalEventDetail,
 } from '../status/approvalReveal';
 import {
   ApprovalSheetContext,
@@ -112,6 +117,7 @@ export function ApprovalSheetProvider({
   onSettledElsewhere?: (request: PendingApprovalRequest) => void;
 }) {
   const mobile = useIsMobile();
+  const automationChatHeld = useAutomationChatHeld();
   const target = useOptionalConversationConnection();
   const authorityKey = target?.requestScope?.authorityKey;
   useSyncExternalStore(
@@ -238,8 +244,9 @@ export function ApprovalSheetProvider({
   );
   useEffect(() => {
     const reveal = (event: Event) => {
-      const detail = (event as CustomEvent<RevealApprovalDetail>).detail;
-      if (detail?.requestId) show(detail);
+      const detail = (event as CustomEvent<RevealApprovalEventDetail>).detail;
+      if (detail?.requestId && !detail.presentedInSheet && show(detail))
+        detail.presentedInSheet = true;
     };
     window.addEventListener(REVEAL_APPROVAL_EVENT, reveal);
     return () => window.removeEventListener(REVEAL_APPROVAL_EVENT, reveal);
@@ -599,6 +606,8 @@ export function ApprovalSheetProvider({
               onDismiss={dismiss}
               actions={bulkActions}
             >
+              {/* #5869: a held chat's approvals say so where they are answered. */}
+              <LazyAutomationChatMarker held={automationChatHeld} />
               {rows}
               {reviewInPlace &&
                 bulkActions &&
@@ -623,6 +632,8 @@ export function ApprovalSheetProvider({
               closeLabel="Close approvals"
               footer={bulkActions}
             >
+              {/* #5869: a held chat's approvals say so where they are answered. */}
+              <LazyAutomationChatMarker held={automationChatHeld} />
               {rows}
             </Dialog>
           )}

@@ -1,0 +1,229 @@
+{
+  "revision": "ea0246275867c2216ca3816ae69219ad79898860",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"The held automation chat section now says the hold applies to every chat an automation rule started, with no mark condition, and that ruleStarted and held are both true for such a chat. Checked against automation-chat-hold.ts, its wiring in runtime-routes.ts, and the read, send and continue refusals in orchestration.ts.","inputs":["docs/reference/api.md","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/automations.md","note":"The held chat design now keys only on the rule having started the chat, and says the rule is deliberately strict while the new item triggers are a preview, with no release control yet. The section on marking a run's conversation at start is unchanged and still matches the runtime. Checked against automation-chat-hold.ts and the AutomationChatHold contract comment.","inputs":["docs/design/automations.md","packages/contracts/src/automation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The automation contract entry still names AUTOMATION_CHAT_HELD_MESSAGE and AUTOMATION_CHAT_HELD_READ_MESSAGE correctly; the AutomationChatHold comment now says held is true for every chat a rule started, which the reference does not restate.","inputs":["docs/reference/contracts.md","packages/contracts/src/automation.ts","scripts/__tests__/provider-failure-inventory.test.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Only the automation chat hold's wiring changed: it no longer reads the untrusted mark store. Pages citing other parts of the runtime routes still hold.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Only the held chat refusals on the session reads, the answer basis read and the continue route changed. Pages citing other parts of the orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only the held chat note's component name and a comment changed. Pages citing the Task workspace still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Only the held chat note's component name and a comment changed. Pages citing the Task workspace still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Only the held chat note's component name and a comment changed. Pages citing the Task workspace still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only the held chat note's component name and a comment changed. Pages citing the Task workspace still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Only the held chat note's component name and a comment changed. Pages citing the Task workspace still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Only the held chat note's component name and a comment changed. Pages citing the Task workspace still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Only the held chat note's component name and a comment changed. Pages citing the Task workspace still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Only the held chat note's component name and a comment changed. Pages citing the Task workspace still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Only the held chat note's component name and a comment changed. Pages citing the Task workspace still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only a comment about the automation hold changed. Pages citing the chat dock still hold.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Only a comment about the automation hold changed. Pages citing the chat dock still hold.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Only a comment about the automation hold changed. Pages citing the chat dock still hold.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Only a comment about the automation hold changed. Pages citing the chat dock still hold.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Only a comment about the automation hold changed. Pages citing the chat dock still hold.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Only a comment about the automation hold changed. Pages citing the chat dock still hold.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Only a comment about the automation hold changed. Pages citing the chat dock still hold.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only a comment about the automation hold changed. Pages citing the chat dock still hold.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Only a comment about the automation hold changed. Pages citing the chat dock still hold.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Only the held chat note's component name changed; approval prompts still show it. Pages citing tool call display still hold.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Only the held chat note's component name changed; approval prompts still show it. Pages citing tool call display still hold.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Only the held chat note's component name changed; the approval sheet still shows it. Pages citing the approval sheet still hold.","inputs":["src-ui/src/components/chat/ApprovalSheetProvider.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only the held chat note's component name changed. Pages and captures of the request inspection dialog still hold; the note appears only for a chat a rule started.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Only the held chat note's component name changed. Pages and captures of the request inspection dialog still hold; the note appears only for a chat a rule started.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Only the held chat note's component name changed. Pages and captures of the request inspection dialog still hold; the note appears only for a chat a rule started.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Only the held chat note's component name changed. Pages and captures of the request inspection dialog still hold; the note appears only for a chat a rule started.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only the held chat note's component name changed. Pages and captures of the request inspection dialog still hold; the note appears only for a chat a rule started.","inputs":["src-ui/src/components/attention/RequestInspectionDialog.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only the new item triggers preview read moved here from the Task detail. Pages citing the Project Tasks section still hold.","inputs":["src-ui/src/views/project-page/ProjectTasksSection.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Only the held chat note's expected text changed. Pages citing these tests still hold.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only the held chat note's expected text changed. Pages citing these tests still hold.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Only the held chat case changed to a chat a rule started. Pages citing these tests still hold.","inputs":["src-server/routes/share/__tests__/answer-share-routes.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the automation delivery reason wording changed. Pages citing this inventory still hold.","inputs":["scripts/__tests__/provider-failure-inventory.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only the automation delivery reason wording changed. Pages citing this inventory still hold.","inputs":["scripts/__tests__/provider-failure-inventory.test.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Only comments on the automation chat hold and the outside author fields changed. Pages citing the automation contract still hold.","inputs":["packages/contracts/src/automation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only comments on the automation chat hold and the outside author fields changed. Pages citing the automation contract still hold.","inputs":["packages/contracts/src/automation.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Only the held automation chat section changed. Pages citing other parts of the API reference still hold.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the held automation chat section changed. Pages citing other parts of the API reference still hold.","inputs":["docs/reference/api.md"]}
+  ]
+}

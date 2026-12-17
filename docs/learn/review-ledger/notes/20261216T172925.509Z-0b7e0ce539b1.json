@@ -1,0 +1,7 @@
+{
+  "revision": "af8083540228c1a6838bd9e7d4e2ab1cfabfea20",
+
+  "notes": [
+    {"path":"docs/guides/visual-assistance.md","note":"Reviewed ComposerActionsMenu change (consolidating phone Attach files, Saved drafts, and Clear message while keeping Ask about a screen and Reference chat intact); visual-assistance claims remain accurate.","inputs":["src-ui/src/components/chat-dock/ComposerActionsMenu.tsx"]}
+  ]
+}

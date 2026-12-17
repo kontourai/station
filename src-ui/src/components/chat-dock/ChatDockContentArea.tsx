@@ -10,6 +10,7 @@ import type {
   ForkTurnSource,
   MessageResendRequest,
 } from '../chat/fork-turn-source';
+import { useAutomationChatHeld } from '../conversation/ConversationConnectionContext';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { SkillExperienceWorkspace } from '../skill-experiences/SkillExperienceWorkspace';
 import { SkeletonList } from '../state';
@@ -191,6 +192,7 @@ function ChatDockContentAreaImpl({
   onRetryConversationOpen,
   onOpenBackgroundTasks,
 }: ChatDockContentAreaProps) {
+  const automationChatHeld = useAutomationChatHeld();
   const bodyRef = useRef<HTMLDivElement>(null);
   const fold = useFoldSplit(bodyRef);
   const laptop =
@@ -322,7 +324,10 @@ function ChatDockContentAreaImpl({
               agentHandoffTriggerRef={agentHandoffTriggerRef}
               setShowStatsPanel={onToggleStatsPanel}
               onOpenBackgroundTasks={onOpenBackgroundTasks}
-              onNewChat={onNewChat}
+              // #5869: a new chat from a held chat's message would carry its
+              // content out of the one conversation the rule's approval
+              // covers.
+              onNewChat={automationChatHeld ? undefined : onNewChat}
               onRetryConversationOpen={onRetryConversationOpen}
               onForkFromTurn={onForkFromTurn}
               onResendFromMessage={onResendFromMessage}

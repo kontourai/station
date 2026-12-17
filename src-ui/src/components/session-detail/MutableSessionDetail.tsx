@@ -42,7 +42,10 @@ import {
 import { Button } from '../Button';
 import { DelegationLauncher } from '../chat-dock/DelegationLauncher';
 import { ConversationBody } from '../conversation/ConversationBody';
-import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
+import {
+  useAutomationChatHold,
+  useOptionalConversationConnection,
+} from '../conversation/ConversationConnectionContext';
 import { WorkflowStatusLineList } from '../flow/WorkflowStatusLine';
 import { LazyBoundary } from '../LazyBoundary';
 import { SkeletonBlock } from '../state';
@@ -322,11 +325,28 @@ export function MutableSessionDetail({
     Number.isFinite(createdAtMs) ? relativeTime(createdAtMs, Date.now()) : null,
   ];
 
+  // #5869: a held chat's content stays in it, so its record lists New Task
+  // disabled, with the reason.
+  const automationChatHeld = useAutomationChatHold(
+    session.threadId,
+    connection,
+  );
   const parentTaskId = session.delegation?.taskId ?? threadId;
   const delegationProjectSlug =
     session.delegation?.projectSlug ?? session.projectSlug;
   const menuActions = [
-    ...(chatOpenTarget
+    ...(chatOpenTarget && automationChatHeld
+      ? [
+          {
+            key: 'turn-into-task',
+            label: 'New Task from this',
+            disabled: true,
+            disabledReason: automationChatHeld,
+            onSelect: () => {},
+          },
+        ]
+      : []),
+    ...(chatOpenTarget && !automationChatHeld
       ? [
           {
             key: 'turn-into-task',

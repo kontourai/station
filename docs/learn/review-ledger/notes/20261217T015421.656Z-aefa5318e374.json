@@ -1,0 +1,7 @@
+{
+  "revision": "ff610a78d7dc21be891d3d6ac0be0d48e05f839b",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Rows citing mobile-chat-composer still describe what it covers; this change migrates its phone selectors to the one-row bar (+ for Attach and Saved drafts, Stop in the bar then the whisper strip) without changing the covered journeys.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

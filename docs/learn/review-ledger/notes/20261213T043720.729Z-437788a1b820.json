@@ -1,0 +1,9 @@
+{
+  "revision": "8b0c7796adffda5d1ce48a3d9b5cd85ed89045de",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"The shared reason sentence now reads true for a delegate, and the hold comment names outside Agents.","inputs":["packages/contracts/src/automation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The shared reason sentence now reads true for a delegate, and the hold comment names outside Agents.","inputs":["packages/contracts/src/automation.ts"]}
+  ]
+}

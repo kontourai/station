@@ -1,0 +1,80 @@
+name: "Main: Room copy across operating systems"
+
+# The Windows PR floor exercises native enrollment and transfer. After merge,
+# pass signed synthetic requests to separate runners. No Station home, secret
+# or service crosses jobs. Rerun all jobs to create a fresh set of artifacts.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/room-copy-platforms.yml
+      - scripts/room-copy-platforms.mts
+      - src-server/runtime/routes/project-room-*.ts
+      - src-server/services/projects/project-room-*.ts
+      - src-server/security/continuity-storage.ts
+      - src-server/utils/private-sqlite.ts
+      - packages/shared/src/windows-file-security.ts
+
+permissions: { contents: read }
+
+concurrency:
+  group: room-copy-platforms-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  produce:
+    name: Send from ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, platform: win32 }
+          - { os: macos-15, platform: darwin }
+          - { os: ubuntu-22.04, platform: linux }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Setup pinned pnpm
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with: { install: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, package-manager-cache: false }
+      - run: npm run dependencies:ci
+      - run: node --import tsx scripts/room-copy-platforms.mts produce room-wire
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: room-wire-${{ github.run_attempt }}-${{ matrix.platform }}
+          path: room-wire/${{ matrix.platform }}.json
+          if-no-files-found: error
+          retention-days: 1
+
+  receive:
+    name: Receive on ${{ matrix.os }}
+    needs: produce
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, sources: 'win32 darwin linux' }
+          - { os: macos-15, sources: win32 }
+          - { os: ubuntu-22.04, sources: win32 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Setup pinned pnpm
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with: { install: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, package-manager-cache: false }
+      - run: npm run dependencies:ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: room-wire-${{ github.run_attempt }}-*
+          merge-multiple: true
+          path: room-wire
+      - run: node --import tsx scripts/room-copy-platforms.mts receive room-wire ${{ matrix.sources }}

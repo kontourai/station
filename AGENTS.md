@@ -4,19 +4,20 @@
 
 - GitHub owns live work state. Check `git status -sb` against `origin/main`.
 - Work only in a sibling worktree (`../station-worktrees/<lane>`), never the primary checkout or a nested worktree. Preserve intentional changes; never use `git stash`; after review begins, integrate upstream with `git merge origin/main`, not rebase.
-- In a fresh environment, match `.nvmrc` and `packageManager` before `dependencies:ci`, and unshallow history before trusting local docs-freshness results. If it hands you a single checkout and branch, work there; without `gh`, arm auto-merge through the GitHub connector.
+- Match `.nvmrc` and `packageManager` before `dependencies:ci`. Unshallow before checking docs freshness. Use a sole provided checkout and branch. Without `gh`, use the GitHub connector for auto-merge.
 - Use an isolated Station home, instance name, and non-default ports. Ports 3141 and 3000 belong to the user.
 - At handoff, mint a single-use `station open --print` sign-in link. Never give a bare `localhost` URL. See [development](docs/guides/development.md).
-- Run `npm run dependencies:ci` to arm hooks; managed installs use pinned pnpm and `npm run` is the script interface, so never run raw npm installs. Before editing, run `npm run gate:for -- <paths...>`, then `npm run test:focused -- <file...>`, not ad-hoc `npx vitest`.
+- Arm Git hooks with `npm run dependencies:ci` (pinned pnpm, never raw npm installs). Check Codex setup with `npm run doctor:hooks`.
+- Before editing run `npm run gate:for -- <paths...>` and find the existing owner. After each coherent edit run [`npm run check:implementation`](docs/guides/code-quality.md#during-implementation), then `npm run test:focused -- <file...>`. Avoid ad-hoc `npx vitest`.
 - Never `git push --no-verify`: no required CI check re-runs the pre-push gates. The transfer gate uses `STATION_TRANSFER_BASELINE_ROOT`; slow captures use `STATION_TRANSFER_CAPTURE_TIMEOUT_MS` ([testing](docs/guides/testing.md#pre-push-orchestration-transfer-gate)).
-- Use focused evidence and normal hooks. Hosted CI owns broad integration and full typechecking. A selector explanation, deferred selection (`test:changed` exit 3), or rerun is not completion evidence. Run local `ci:fast` only for a specific failure or explicit request, never `full:regression` merely because `main` moved. Never background a full `typecheck` or `ci:fast` to poll its sentinel. [Verification](docs/guides/development.md#verification) owns lane selection and exact-SHA receipts; focused evidence, hosted qualification, and Nightly usability remain distinct.
+- Use focused evidence and normal hooks. Hosted CI owns broad integration and full typechecking. Explanations, deferrals (`test:changed` exit 3) and reruns cannot prove completion. Run local `ci:fast` only for a specific failure or explicit request, never `full:regression` merely because `main` moved. Never background a full `typecheck` or `ci:fast` to poll its sentinel. [Verification](docs/guides/development.md#verification) owns lane selection and exact-SHA receipts; focused evidence, hosted qualification, and Nightly usability remain distinct.
 - Diagnose the failure rather than rerun-to-green. Red is a signal to diagnose, not a request to rerun until green. For identical digests, join or reuse the existing lease.
 - A new Station Control tool or `station` CLI action needs a counterpart or exemption in `scripts/cli-mcp-parity.json` ([parity](docs/guides/development.md#cli-and-station-control-parity)).
 - If an explicit submission handoff is active, freeze the worktree. Never use shell background or relaunch loops, and do not edit or remove a worktree with a live handoff.
 
 ## Landing a pull request
 
-Check PR overlap. Open a draft and batch related edits. For startup changes, measure Cold Home and leave headroom. Check conflicts, then mark ready once. Arm auto-merge (`gh pr merge <n> --repo kontourai/station --auto`) without a method flag and confirm once. Never merge by hand or arm another lane's PR. Only `MERGED` is done. Watch with host PR tooling or report armed with its link. Never busy-poll. Report blockers. After dequeue, check the first failure on the composed candidate against its base. Avoid main-only refreshes. See [landing](docs/guides/development.md#landing-a-pull-request) for confirmation, attribution and base freshness. The ruleset owns checks, strategy and batching.
+Check overlap. Batch edits in a draft. For startup changes, measure Cold Home and leave headroom. Check conflicts, then mark ready once. Arm auto-merge (`gh pr merge <n> --repo kontourai/station --auto`) without a method flag and confirm once. Never merge by hand or arm another lane's PR. Only `MERGED` is done. Watch with host PR tooling or report armed with its link. Never busy-poll. Report blockers. After dequeue, check the first failure on the composed candidate against its base. Avoid main-only refreshes. See [landing](docs/guides/development.md#landing-a-pull-request) for confirmation, attribution and base freshness. The ruleset owns checks, strategy and batching.
 
 ## Test evidence
 
@@ -26,7 +27,7 @@ Tests must reach the behavior their names claim and fail when it breaks. Helper 
 
 `archive#NNNN` is [kontourai/station-archive](https://github.com/kontourai/station-archive), the pre-2026-08-28 history. Here, #27–#601 re-file archive issues under new numbers (see the [map](docs/migration/issue-number-map.json)), so low numbers exist in both repos.
 
-A bare `#NNNN` means this repo, except pre-reset text in areas the sweep skipped (notably `packages/cli`, `packages/sdk`, `packages/connect`, `scripts`, `docs/adr`). When unsure, check both repos. Write `#NNNN` for this repo, `archive#NNNN` for the archive.
+Use `#NNNN` here and `archive#NNNN` there. Check both for ambiguous pre-reset references in `packages/cli`, `packages/sdk`, `packages/connect`, `scripts` or `docs/adr`.
 
 ## Read only the route you need
 

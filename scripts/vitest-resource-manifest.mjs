@@ -818,6 +818,10 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // the refusal path's exit STATUS is proven, not just the pure validator;
   // the corpus check additionally drives one `git log` against origin/main.
   'scripts/__tests__/commit-message-gate.test.ts',
+  // Real Git index and hook, and the pinned guidance probe with an isolated
+  // Codex home. Bounded, single-shot CLI processes.
+  'scripts/__tests__/implementation-check.test.ts',
+  'scripts/__tests__/agent-hook-doctor.test.ts',
   // station#625: same shape again — the CodeQL SARIF policy gate runs as
   // bounded single-shot node children so its blocked/stale-baseline refusal
   // paths' EXIT STATUS and printed verdicts are proven, not just the pure
@@ -1236,6 +1240,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/proof-repo-guardrails-fail-closed.test.ts',
   'scripts/__tests__/release-workflow.test.ts',
   'scripts/__tests__/release-advisory-gate.test.ts',
+  // Bounded Git calls on isolated candidate, policy and database fixtures.
+  'scripts/__tests__/native-advisory-gate.test.ts',
   // #2783: runs release-artifacts.mjs assemble and validate as real child
   // processes with release.yml's arguments. Single-shot spawns, no wall-clock
   // assertion.
@@ -1743,6 +1749,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/services/ssh/__tests__/openssh-reachability.process.test.ts',
   'src-server/services/orchestration/__tests__/planned-home-transfer-store.process.test.ts',
   'src-server/services/projects/__tests__/project-room-writer.process.test.ts',
+  // Windows uses icacls to widen access on isolated controller and room fixtures.
+  'src-server/runtime/bootstrap/__tests__/personal-home-authority-database.test.ts',
+  'src-server/runtime/routes/__tests__/project-room-setup-storage.test.ts',
   // Real source process crash and paired loopback standby promotion.
   'src-server/runtime/routes/__tests__/project-room-continuity.process.test.ts',
   'src-server/services/ssh/__tests__/openssh-launch-bootstrap.test.ts',

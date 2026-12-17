@@ -3,7 +3,6 @@ import type {
   WorkloadScopeCleanupStatus,
 } from '@kontourai/station-contracts/system-status';
 import {
-  useFeaturePreviewsQuery,
   useUpdateWorkloadBudgetSettingsMutation,
   useWorkloadBudgetsQuery,
   type WorkloadBudgetStatus,
@@ -16,9 +15,6 @@ import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { formatDateTime } from '../../utils/relativeTime';
 import { describeStationFailure } from '../../utils/stationFailure';
-
-/** The Feature Preview that offers this editor (server-bound id). */
-export const WORKLOAD_BUDGET_SETTINGS_PREVIEW_ID = 'workload-budget-settings';
 
 const MIB = 1024 * 1024;
 const mib = (bytes: number) => Math.round(bytes / MIB);
@@ -97,11 +93,6 @@ function AbandonedWorkloads({
   );
 }
 
-/**
- * Abandoned workloads while the budget editor's preview is off (the read is
- * not behind it). Loading and an unsupported host show nothing; a failed
- * read offers a retry.
- */
 function WorkloadCleanupNotice() {
   const status = useWorkloadBudgetsQuery();
   if (
@@ -121,21 +112,12 @@ function WorkloadCleanupNotice() {
   return <AbandonedWorkloads cleanup={status.data?.cleanup} />;
 }
 
-/**
- * Host options: the per-engine and total memory budgets for engine
- * workloads, rendered only while the `workload-budget-settings` Feature
- * Preview is enabled (the server refuses the write while it is off). Engine
- * workloads Station couldn't stop show either way.
- */
-export function WorkloadBudgetSettings() {
-  const previews = useFeaturePreviewsQuery();
-  const enabled =
-    previews.data?.some(
-      (preview) =>
-        preview.id === WORKLOAD_BUDGET_SETTINGS_PREVIEW_ID && preview.enabled,
-    ) === true;
-  if (!enabled) return <WorkloadCleanupNotice />;
-  return <WorkloadBudgetEditor />;
+export function WorkloadBudgetSettings({
+  showEditor,
+}: {
+  showEditor: boolean;
+}) {
+  return showEditor ? <WorkloadBudgetEditor /> : <WorkloadCleanupNotice />;
 }
 
 function WorkloadBudgetEditor() {

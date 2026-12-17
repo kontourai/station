@@ -32,7 +32,7 @@
 .turn-footer__unavailable-note {
   display: block;
   padding: 8px 10px;
-  color: var(--text-tertiary);
+  color: var(--k-text-muted);
   font-size: var(--k-text-sm);
 }
 
@@ -57,4 +57,23 @@
   justify-content: flex-start;
   color: inherit;
   font: inherit;
+}
+
+/* #5869: a row the chat's Station refuses for an automation chat. It stays
+   in the menu, disabled; the menu shows its reason once, above the group. */
+.turn-footer__withheld-item {
+  display: block;
+  width: 100%;
+  padding: var(--k-space-2) var(--k-space-3);
+  text-align: left;
+  color: var(--k-text-muted);
+  cursor: default;
+}
+
+/* The one reason line above a menu's withheld rows. */
+.turn-footer__withheld-reason {
+  margin: 0;
+  padding: var(--k-space-2) var(--k-space-3) 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
 }

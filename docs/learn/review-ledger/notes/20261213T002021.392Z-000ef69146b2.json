@@ -1,0 +1,9 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/design/answer-share-permalinks.md","note":"The held-chat refusal now comes after the hosted check and the caller's read; the sharing page says a held chat offers no share.","inputs":["src-server/routes/share/answer-share-routes.ts"]},
+
+    {"path":"docs/user/sharing-answers.md","note":"The held-chat refusal now comes after the hosted check and the caller's read; the sharing page says a held chat offers no share.","inputs":["src-server/routes/share/answer-share-routes.ts"]}
+  ]
+}
