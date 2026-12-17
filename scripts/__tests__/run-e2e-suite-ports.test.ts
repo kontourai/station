@@ -2065,6 +2065,7 @@ describe('suiteStationE2EEnv', () => {
       const inherited = {
         CLAUDE_CONFIG_DIR: '/host/claude',
         CODEX_HOME: '/host/codex',
+        GROK_HOME: '/host/grok',
         STATION_E2E_SYSTEM_STATUS_READY: 'inherited-ready',
         STATION_E2E_MUSE_PROVIDER: 'inherited-muse',
       };
@@ -2082,9 +2083,13 @@ describe('suiteStationE2EEnv', () => {
       expect(env.CODEX_HOME).toBe(
         retainsHostAuthentication ? inherited.CODEX_HOME : roots.codex,
       );
+      expect(env.GROK_HOME).toBe(
+        retainsHostAuthentication ? inherited.GROK_HOME : roots.grok,
+      );
       expect(e2eProviderConfigEnv('smoke-live', roots, {})).toMatchObject({
         CLAUDE_CONFIG_DIR: undefined,
         CODEX_HOME: undefined,
+        GROK_HOME: undefined,
       });
     },
   );

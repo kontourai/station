@@ -2413,6 +2413,9 @@ export function e2eProviderConfigEnv(
     CODEX_HOME: retainHostAuthentication
       ? inheritedEnv.CODEX_HOME
       : roots.codex,
+    // #3467: the Grok session source prefers STATION_EXTERNAL_GROK_SOURCE_ROOT,
+    // but GROK_HOME is isolated too so nothing falls back to the real home.
+    GROK_HOME: retainHostAuthentication ? inheritedEnv.GROK_HOME : roots.grok,
   };
 }
 
@@ -2967,6 +2970,7 @@ async function main() {
               ...establishedUserPlaywrightEnv(suite),
               CLAUDE_CONFIG_DIR: claudeConfigDir,
               CODEX_HOME: codexConfigDir,
+              GROK_HOME: grokHomeDir,
               ...(humanOnly
                 ? e2eProviderConfigEnv(
                     suite,
