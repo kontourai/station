@@ -1,7 +1,11 @@
 import {
+  type MutableRefObject,
   type ReactNode,
   type RefObject,
+  useCallback,
   useEffect,
+  useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -20,6 +24,15 @@ export interface AutocompleteItem {
   isActive?: boolean;
 }
 
+export type AutocompleteKey = 'ArrowDown' | 'ArrowUp' | 'Enter' | 'Tab';
+
+/**
+ * The input that owns the list forwards its navigation keys here and stops the
+ * key when this answers true. The list never listens on the window, so a key
+ * meant for another control or for an IME composition is never taken.
+ */
+export type AutocompleteKeyboardController = (key: AutocompleteKey) => boolean;
+
 interface AutocompleteSelectorProps {
   items: AutocompleteItem[];
   onSelect: (item: AutocompleteItem) => void;
@@ -28,6 +41,46 @@ interface AutocompleteSelectorProps {
   maxHeight?: string;
   anchorRef?: RefObject<HTMLElement | null>;
   renderIcon?: (item: AutocompleteItem) => ReactNode;
+  /** The listbox's id, for the owning input's `aria-controls`. */
+  listboxId?: string;
+  keyboardController?: MutableRefObject<AutocompleteKeyboardController | null>;
+  /** The highlighted option's id, for the owning input's `aria-activedescendant`. */
+  onActiveDescendantChange?: (id: string | undefined) => void;
+  /**
+   * The highlight returns to the first row when this changes (a new query).
+   * Otherwise it stays on the same item while the list refreshes around it.
+   */
+  resetKey?: unknown;
+}
+
+function firstEnabledIndex(items: readonly AutocompleteItem[]): number {
+  return items.findIndex((item) => !item.disabled);
+}
+
+function resolveActiveIndex(
+  items: readonly AutocompleteItem[],
+  highlightedId: string | null,
+): number {
+  if (highlightedId !== null) {
+    const index = items.findIndex(
+      (item) => item.id === highlightedId && !item.disabled,
+    );
+    if (index !== -1) return index;
+  }
+  return firstEnabledIndex(items);
+}
+
+/** Scroll the list, never the page, so the highlighted row is visible. */
+export function scrollOptionIntoView(
+  container: HTMLElement | null,
+  option: HTMLElement | null | undefined,
+) {
+  if (!container || !option) return;
+  const top = option.offsetTop;
+  const bottom = top + option.offsetHeight;
+  if (top < container.scrollTop) container.scrollTop = top;
+  else if (bottom > container.scrollTop + container.clientHeight)
+    container.scrollTop = bottom - container.clientHeight;
 }
 
 export function AutocompleteSelector({
@@ -38,76 +91,91 @@ export function AutocompleteSelector({
   maxHeight,
   anchorRef,
   renderIcon,
+  listboxId: providedListboxId,
+  keyboardController,
+  onActiveDescendantChange,
+  resetKey,
 }: AutocompleteSelectorProps) {
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const selectedIndexRef = useRef(0);
-  const itemsRef = useRef<AutocompleteItem[]>([]);
+  const generatedListboxId = useId();
+  const listboxId = providedListboxId ?? generatedListboxId;
+  const [highlight, setHighlight] = useState<{
+    resetKey: unknown;
+    id: string | null;
+  }>({ resetKey, id: null });
+  const highlightedId = Object.is(highlight.resetKey, resetKey)
+    ? highlight.id
+    : null;
+  const activeIndex = resolveActiveIndex(items, highlightedId);
+  const activeIndexRef = useRef(activeIndex);
+  const itemsRef = useRef(items);
+  const resetKeyRef = useRef(resetKey);
+  const onSelectRef = useRef(onSelect);
   const containerRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Map<number, HTMLDivElement>>(new Map());
 
-  selectedIndexRef.current = selectedIndex;
+  activeIndexRef.current = activeIndex;
   itemsRef.current = items;
+  resetKeyRef.current = resetKey;
+  onSelectRef.current = onSelect;
 
-  // Reset selection when items change
-  useEffect(() => {
-    setSelectedIndex(items.findIndex((item) => !item.disabled));
-  }, [items]);
+  const highlightIndex = useCallback((index: number) => {
+    const item = itemsRef.current[index];
+    if (!item || item.disabled) return;
+    activeIndexRef.current = index;
+    setHighlight({ resetKey: resetKeyRef.current, id: item.id });
+  }, []);
 
-  // Scroll selected item into view
-  useEffect(() => {
-    const selectedElement = itemRefs.current.get(selectedIndex);
-    if (selectedElement && containerRef.current) {
-      const container = containerRef.current;
-      const elementTop = selectedElement.offsetTop;
-      const elementBottom = elementTop + selectedElement.offsetHeight;
-      const containerScrollTop = container.scrollTop;
-      const containerHeight = container.clientHeight;
-
-      // Scroll up if element is above visible area
-      if (elementTop < containerScrollTop) {
-        container.scrollTop = elementTop;
-      }
-      // Scroll down if element is below visible area
-      else if (elementBottom > containerScrollTop + containerHeight) {
-        container.scrollTop = elementBottom - containerHeight;
-      }
-    }
-  }, [selectedIndex]);
-
-  // Keyboard navigation
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        e.stopPropagation();
-        setSelectedIndex((prev) => {
-          for (let next = prev + 1; next < itemsRef.current.length; next++) {
-            if (!itemsRef.current[next].disabled) return next;
+  const handleKey = useCallback<AutocompleteKeyboardController>(
+    (key) => {
+      const list = itemsRef.current;
+      if (key === 'ArrowDown' || key === 'ArrowUp') {
+        const step = key === 'ArrowDown' ? 1 : -1;
+        for (
+          let next = activeIndexRef.current + step;
+          next >= 0 && next < list.length;
+          next += step
+        ) {
+          if (!list[next].disabled) {
+            highlightIndex(next);
+            break;
           }
-          return prev;
-        });
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        e.stopPropagation();
-        setSelectedIndex((prev) => {
-          for (let next = prev - 1; next >= 0; next--) {
-            if (!itemsRef.current[next].disabled) return next;
-          }
-          return prev;
-        });
-      } else if (e.key === 'Enter' || e.key === 'Tab') {
-        const item = itemsRef.current[selectedIndexRef.current];
-        if (item && !item.disabled) {
-          e.preventDefault();
-          e.stopPropagation();
-          onSelect(item);
         }
+        // The list owns the arrows while it is open, even at either end.
+        return true;
       }
-    };
+      const item = list[activeIndexRef.current];
+      if (!item || item.disabled) return false;
+      onSelectRef.current(item);
+      return true;
+    },
+    [highlightIndex],
+  );
 
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [onSelect]);
+  useLayoutEffect(() => {
+    if (!keyboardController) return;
+    keyboardController.current = handleKey;
+    return () => {
+      if (keyboardController.current === handleKey)
+        keyboardController.current = null;
+    };
+  }, [keyboardController, handleKey]);
+
+  const activeOptionId =
+    activeIndex === -1 ? undefined : `${listboxId}-option-${activeIndex}`;
+  useEffect(() => {
+    onActiveDescendantChange?.(activeOptionId);
+  }, [activeOptionId, onActiveDescendantChange]);
+  useEffect(
+    () => () => onActiveDescendantChange?.(undefined),
+    [onActiveDescendantChange],
+  );
+
+  useEffect(() => {
+    scrollOptionIntoView(
+      containerRef.current,
+      itemRefs.current.get(activeIndex),
+    );
+  }, [activeIndex]);
 
   if (items.length === 0) {
     return (
@@ -117,6 +185,7 @@ export function AutocompleteSelector({
         focusOnOpen={false}
         dismissOnOutsidePress={false}
         panelRef={containerRef}
+        id={listboxId}
         role="listbox"
         label="Suggestions"
         style={{
@@ -147,6 +216,7 @@ export function AutocompleteSelector({
       onClose={onClose}
       focusOnOpen={false}
       dismissOnOutsidePress={false}
+      id={listboxId}
       role="listbox"
       label="Suggestions"
       panelRef={containerRef}
@@ -168,9 +238,10 @@ export function AutocompleteSelector({
       {items.map((item, idx) => (
         <div
           key={item.id}
+          id={`${listboxId}-option-${idx}`}
           role="option"
           tabIndex={-1}
-          aria-selected={idx === selectedIndex}
+          aria-selected={idx === activeIndex}
           aria-disabled={item.disabled || undefined}
           ref={(el) => {
             if (el) itemRefs.current.set(idx, el);
@@ -181,20 +252,19 @@ export function AutocompleteSelector({
             if (!item.disabled) onSelect(item);
           }}
           onMouseEnter={() => {
-            if (!item.disabled) setSelectedIndex(idx);
+            highlightIndex(idx);
           }}
           style={{
             padding: '10px 12px',
             cursor: item.disabled ? 'not-allowed' : 'pointer',
             opacity: item.disabled ? 0.6 : 1,
-            background:
-              idx === selectedIndex ? 'var(--bg-hover)' : 'transparent',
+            background: idx === activeIndex ? 'var(--bg-hover)' : 'transparent',
             borderBottom:
               idx < items.length - 1
                 ? '1px solid var(--border-primary)'
                 : 'none',
             borderLeft:
-              idx === selectedIndex
+              idx === activeIndex
                 ? '3px solid var(--accent-primary, #0066cc)'
                 : '3px solid transparent',
             display: 'flex',

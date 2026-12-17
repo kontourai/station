@@ -1,3 +1,5 @@
+import { detectComposerTrigger } from '../../lib/composerTrigger';
+
 export interface ComposerMention {
   label: string;
   path: string;
@@ -349,13 +351,12 @@ export function mentionQueryAt(
   value: string,
   cursor: number,
 ): { start: number; query: string } | null {
-  const before = composerDisplayValue(value, parseComposerTokens(value)).slice(
-    0,
+  const trigger = detectComposerTrigger(
+    composerDisplayValue(value, parseComposerTokens(value)),
     cursor,
   );
-  const match = before.match(/(?:^|\s)@([^\s@]*)$/u);
-  return match
-    ? { start: cursor - match[1].length - 1, query: match[1] }
+  return trigger?.kind === 'mention'
+    ? { start: trigger.range.start, query: trigger.query }
     : null;
 }
 

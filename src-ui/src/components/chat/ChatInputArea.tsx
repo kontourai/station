@@ -52,6 +52,10 @@ import {
   type SelectableModel,
 } from '../../utils/modelCapabilities';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
+import type {
+  AutocompleteKey,
+  AutocompleteKeyboardController,
+} from '../AutocompleteSelector';
 import { Button } from '../Button';
 import { ApprovalModeChip } from '../badges/ApprovalModeChip';
 import { EngineApprovalDisclosureChip } from '../badges/EngineApprovalDisclosureChip';
@@ -432,7 +436,8 @@ interface ChatInputAreaProps {
     attachments: FileAttachment[],
     quotes?: readonly DraftQuote[],
   ) => void;
-  updateFromInput: (value: string) => void;
+  /** `cursor` is the caret in the displayed draft; omitted, the draft's end. */
+  updateFromInput: (value: string, cursor?: number) => void;
   closeAll: () => void;
   // Voice mode (optional — omit to hide the mic button)
   voiceCall?: React.ReactNode;
@@ -1103,6 +1108,16 @@ export function ChatInputArea({
     ((key: 'ArrowDown' | 'ArrowUp' | 'Enter') => boolean) | null
   >(null);
   const mentionGeneration = useRef(0);
+  // The command and `/model` lists take their keys from this textarea, which
+  // names the highlighted row through aria-activedescendant.
+  const menuListboxId = React.useId();
+  const [menuActiveDescendant, setMenuActiveDescendant] = useState<
+    string | undefined
+  >();
+  const menuKeyboardController = useRef<AutocompleteKeyboardController | null>(
+    null,
+  );
+  const lastSyncedCaret = useRef<{ value: string; caret: number } | null>(null);
   const isComposing = useRef(false);
   // Anchors the model picker popover to its trigger on desktop (archive#999).
   const modelButtonRef = useRef<HTMLButtonElement>(null);
@@ -1256,6 +1271,51 @@ export function ChatInputArea({
   const mentionAutocompleteOpen = Boolean(
     mentionQuery && mentionAutocompleteAvailable,
   );
+  const modelArgumentMenuOpen =
+    !startPending &&
+    !childReply &&
+    modelQuery !== null &&
+    input.startsWith('/model ');
+  // A command runs on select, so a draft-only composer (busy wait,
+  // conversation still opening) opens no selector.
+  const commandMenuOpen =
+    !startPending && !childReply && commandQuery !== null && !disabled;
+  const menuListboxOpen = modelArgumentMenuOpen || commandMenuOpen;
+  const activeListboxId = mentionAutocompleteOpen
+    ? mentionListboxId
+    : menuListboxOpen
+      ? menuListboxId
+      : undefined;
+  const activeDescendant = mentionAutocompleteOpen
+    ? mentionActiveDescendant
+    : menuListboxOpen
+      ? menuActiveDescendant
+      : undefined;
+  /** Re-read the triggers at the caret: the menus follow it, not the draft's end. */
+  const syncTriggersAtCaret = (value: string, caret: number) => {
+    lastSyncedCaret.current = { value, caret };
+    if (!modelPickerOpen) updateFromInput?.(value, caret);
+    syncMentionQuery(value, caret);
+  };
+  const selectCommand = (command: SlashCommand) => {
+    // The menu opens only for the message's first word. With more text after
+    // it, choosing a command edits that word; running it would drop the text.
+    const rest = input.slice(input.match(/^\S*/u)?.[0].length ?? 0);
+    if (!rest.trim()) {
+      void onCommandSelect?.(command);
+      return;
+    }
+    const next = `${command.cmd}${rest}`;
+    onInputChange(next);
+    onCommandClose?.();
+    const caret = command.cmd.length + 1;
+    requestAnimationFrame(() => {
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+      textarea.focus();
+      textarea.setSelectionRange(caret, caret);
+    });
+  };
 
   const queuedRetryText = queuedRetryNotice?.text;
   // The queued notice's Discard opens the shared confirmation first; it
@@ -2071,47 +2131,45 @@ export function ChatInputArea({
                 />
               </React.Suspense>
             )}
-          {!startPending &&
-            !childReply &&
-            modelQuery !== null &&
-            input.startsWith('/model ') && (
-              <React.Suspense fallback={null}>
-                <ModelSelectorAutocomplete
-                  query={modelQuery}
-                  models={(pickerModels ?? availableModels)
-                    .filter(
-                      (model) =>
-                        (!chatWorkspace && !agentLabel) ||
-                        model.executionAgentId === currentExecutionAgentId,
-                    )
-                    .map((m) => ({
-                      ...m,
-                      originalId: m.originalId || m.id,
-                    }))}
-                  currentModel={currentModel}
-                  agentDefaultModel={agentDefaultModel}
-                  anchorRef={textareaRef}
-                  onSelect={onModelSelect}
-                  onClose={onModelClose}
-                />
-              </React.Suspense>
-            )}
-          {/* A command runs on select, so a draft-only composer (busy wait,
-              conversation still opening) opens no selector. */}
-          {!startPending &&
-            !childReply &&
-            commandQuery !== null &&
-            !disabled && (
-              <React.Suspense fallback={null}>
-                <SlashCommandSelector
-                  query={commandQuery}
-                  commands={slashCommands}
-                  anchorRef={textareaRef}
-                  onSelect={onCommandSelect}
-                  onClose={onCommandClose}
-                />
-              </React.Suspense>
-            )}
+          {modelArgumentMenuOpen && modelQuery !== null && (
+            <React.Suspense fallback={null}>
+              <ModelSelectorAutocomplete
+                query={modelQuery}
+                listboxId={menuListboxId}
+                keyboardController={menuKeyboardController}
+                onActiveDescendantChange={setMenuActiveDescendant}
+                models={(pickerModels ?? availableModels)
+                  .filter(
+                    (model) =>
+                      (!chatWorkspace && !agentLabel) ||
+                      model.executionAgentId === currentExecutionAgentId,
+                  )
+                  .map((m) => ({
+                    ...m,
+                    originalId: m.originalId || m.id,
+                  }))}
+                currentModel={currentModel}
+                agentDefaultModel={agentDefaultModel}
+                anchorRef={textareaRef}
+                onSelect={onModelSelect}
+                onClose={onModelClose}
+              />
+            </React.Suspense>
+          )}
+          {commandMenuOpen && commandQuery !== null && (
+            <React.Suspense fallback={null}>
+              <SlashCommandSelector
+                query={commandQuery}
+                commands={slashCommands}
+                anchorRef={textareaRef}
+                listboxId={menuListboxId}
+                keyboardController={menuKeyboardController}
+                onActiveDescendantChange={setMenuActiveDescendant}
+                onSelect={selectCommand}
+                onClose={onCommandClose}
+              />
+            </React.Suspense>
+          )}
           {queueEditTargetRef && (
             <div
               ref={queueEditTargetRef}
@@ -2137,15 +2195,15 @@ export function ChatInputArea({
             // sending is refused, so it cannot be the field's name (#4403).
             aria-label="Message"
             aria-autocomplete={
-              mentionAutocompleteAvailable ? 'list' : undefined
+              mentionAutocompleteAvailable || !childReply ? 'list' : undefined
             }
-            aria-haspopup={mentionAutocompleteAvailable ? 'listbox' : undefined}
-            aria-controls={
-              mentionAutocompleteOpen ? mentionListboxId : undefined
+            aria-haspopup={
+              mentionAutocompleteAvailable || !childReply
+                ? 'listbox'
+                : undefined
             }
-            aria-activedescendant={
-              mentionAutocompleteOpen ? mentionActiveDescendant : undefined
-            }
+            aria-controls={activeListboxId}
+            aria-activedescendant={activeDescendant}
             placeholder={placeholder}
             value={displayInput}
             disabled={textareaDisabled}
@@ -2168,7 +2226,7 @@ export function ChatInputArea({
                   textarea.value !== focusedValue
                 )
                   return;
-                syncMentionQuery(
+                syncTriggersAtCaret(
                   input,
                   textarea.selectionStart ?? focusedValue.length,
                 );
@@ -2188,11 +2246,22 @@ export function ChatInputArea({
                 ? e.target.value
                 : reconcileComposerDisplay(input, e.target.value);
               onInputChange(next);
-              updateFromInput?.(next);
-              syncMentionQuery(
-                next,
-                e.target.selectionStart ?? e.target.value.length,
-              );
+              const caret = e.target.selectionStart ?? e.target.value.length;
+              lastSyncedCaret.current = { value: next, caret };
+              updateFromInput?.(next, caret);
+              syncMentionQuery(next, caret);
+            }}
+            onSelect={(e) => {
+              // Moving the caret (arrows, a click, a tap) re-reads the triggers,
+              // so a menu never acts on a word the caret has left.
+              if (startPending || isComposing.current) return;
+              const textarea = e.currentTarget;
+              if (textarea.selectionStart !== textarea.selectionEnd) return;
+              const caret = textarea.selectionStart;
+              const last = lastSyncedCaret.current;
+              if (last && last.value === input && last.caret === caret) return;
+              if (document.activeElement !== textarea) return;
+              syncTriggersAtCaret(input, caret);
             }}
             onPaste={(event) => {
               if (startPending) {
@@ -2303,6 +2372,21 @@ export function ChatInputArea({
                     e.key as 'ArrowDown' | 'ArrowUp' | 'Enter',
                   ) ?? false;
                 if (handled || e.key !== 'Enter') {
+                  e.preventDefault();
+                  return;
+                }
+              }
+
+              if (
+                menuListboxOpen &&
+                (e.key === 'ArrowDown' ||
+                  e.key === 'ArrowUp' ||
+                  ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey))
+              ) {
+                const handled =
+                  menuKeyboardController.current?.(e.key as AutocompleteKey) ??
+                  false;
+                if (handled) {
                   e.preventDefault();
                   return;
                 }

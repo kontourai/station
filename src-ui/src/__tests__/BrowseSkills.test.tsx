@@ -21,6 +21,7 @@ const catalogue = [
   {
     id: 'catalog.available',
     displayName: 'Check release',
+    description: 'Verify the version tag before shipping',
     catalogSourceName: 'Release fixtures',
     installed: false,
     catalog: {
@@ -168,4 +169,33 @@ test('Remove asks first and Cancel leaves the skill installed', async () => {
     }),
   );
   await waitFor(() => expect(writes).toEqual([{ method: 'DELETE' }]));
+});
+
+test('search puts the best name match first and still finds a skill by its description', async () => {
+  mount();
+  await screen.findByRole('button', { name: 'Check release' });
+  const search = screen.getByPlaceholderText('Search published skills…');
+  const listed = () =>
+    screen
+      .queryAllByRole('button', { name: /^(Check release|Review notes)$/ })
+      .map((button) => button.textContent?.trim());
+
+  // `re` starts "Review" and starts a word in "Check release"; the name
+  // that begins with it comes first, against the catalogue order.
+  fireEvent.change(search, { target: { value: 're' } });
+  await waitFor(() =>
+    expect(listed()).toEqual([
+      expect.stringContaining('Review notes'),
+      expect.stringContaining('Check release'),
+    ]),
+  );
+  fireEvent.change(search, { target: { value: 'notes' } });
+  await waitFor(() =>
+    expect(listed()).toEqual([expect.stringContaining('Review notes')]),
+  );
+  // Only the description says it.
+  fireEvent.change(search, { target: { value: 'shipping' } });
+  await waitFor(() =>
+    expect(listed()).toEqual([expect.stringContaining('Check release')]),
+  );
 });
