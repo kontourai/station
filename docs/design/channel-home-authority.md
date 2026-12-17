@@ -117,8 +117,9 @@ opens the verified target. Execution admission remains separate.
 ## Personal controller decision preparation
 
 One personal Station process can compose the pairing service with an external
-SQLite decision store. Before starting that controller, create an owner-only
-POSIX directory outside its Station home and set:
+SQLite decision store. Use an owner-only directory outside its Station home.
+Follow [Windows private storage](../guides/home-transfer-controller.md#windows-private-storage)
+on a native Windows server. On macOS or Linux, set up the controller as follows.
 
 ```bash
 mkdir -m 700 /private/controller-state

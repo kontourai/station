@@ -22,7 +22,13 @@
 
     "src-server/routes/plugins/registry.ts",
 
-    "src-server/services/plugins/plugin-install-consent.ts"
+    "src-server/services/plugins/plugin-install-consent.ts",
+
+    "examples/registry/kontour.json",
+
+    "examples/registry/optional-packages.json",
+
+    "scripts/lib/optional-plugin-packages.mjs"
   ],
 
   "checks": [

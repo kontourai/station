@@ -1,0 +1,276 @@
+{
+  "documents": {
+    "renewals.md": "# West End library\nTo renew my reader card bring a utility bill from the last 60 days. A digital copy on my phone is fine.\n- Renewal desk closes at 5 on weekdays.\n- I can keep the old barcode.",
+    "borrow-wheels.md": "Bike library induction, Saturday\nThey lend the cargo bikes for three days at a time. Leave a £40 deposit on a card. Helmets are included but you'll need to bring your own lights.",
+    "photos.md": "## Maple Primary / picture day\nThe class portrait is Tuesday even if it's raining. Send the order envelope back to Ms Shah by Friday. For individual retakes email the photographer directly.",
+    "winter-music.md": "# Maple Primary winter concert\nSam is singing with the choir and needs black trousers and a plain green top. Choir kids go in through the kitchen door at 5:30. The auditorium opens to families at six.",
+    "nori.md": "Nori's dental check · Dr Wu\n- Cracked tooth looks stable, no surgery for now.\n- Stop giving her antler chews.\n- Bring her in again in early October, sooner if she stops eating.",
+    "petsitter.md": "For anyone watching Miso while we're away:\n\nKeep the balcony door shut. His thyroid pill goes in a spoonful of tuna at breakfast. If he spits it out, use the pill pockets in the blue tin.",
+    "food-share.md": "# Community pantry shifts\nEvery second Wednesday I collect the unsold loaves from Finch Bakery at 6 pm. The pantry key lives in the green lockbox behind the noticeboard. Jo handles produce.",
+    "allotment.md": "Plot 16 update\nPeas failed on the sunny side again. Next season put the trellis along the north fence. I owe Jo two bags of compost for the raised beds.",
+    "picnic.md": "## Ruiz reunion at Cedar Lake\nBooked the Heron shelter by the small playground. No glass bottles at the lake. Aunt Pilar is doing dessert, so we'll bring the fruit and a cooler.",
+    "rail.md": "Cedar Lake weekend — train notes\nChange at Bell Junction. There's only a nine-minute connection on the way out. Seat reservations are in the RailGo app under Dad's account.",
+    "curbside.md": "# Bin rota\nThe truck comes before sunrise on Monday, so wheel everything out on Sunday night. Recycling goes out on even weeks. Food scraps go out every week.",
+    "payday.md": "Freelancers / monthly close\nHours need approval by noon on the 23rd. I export the signed timesheets as one PDF and send it to Anika in payroll. Payment lands on the last working day.",
+    "pager.md": "## Support handover\nEach Thursday at 15:00 UTC, the outgoing primary posts open incidents in #ops-bridge. Confirm the next person can receive a page before switching the rotation.",
+    "archive.md": "Home archive routine\nFirst Saturday of the month: plug in the silver drive and run the family photo backup. Restore one random album to the laptop to make sure the copy works.",
+    "expenses.md": "# Travel reimbursements\nFor client visits, scan receipts into Tripbox within five business days of returning. Mileage needs a map screenshot with the route. Finance asks for originals only above €250.",
+    "flat.md": "Flat 3B\nStanding order for rent leaves on the 28th. The landlord wants the reference to read B3-RIVERA. The water charge is separate and comes quarterly.",
+    "atlas.md": "Atlas rollout / decision from planning\nWe'll invite the Oslo team first. Hold the wider release until there are two consecutive days without a sync failure. Tanya owns the announcement.",
+    "keyboard.md": "## Atlas accessibility pass\nFocus disappears when the share dialog closes. Return focus to the Share button after dismissal. Mira is writing the keyboard navigation regression test.",
+    "sync-log.md": "# Atlas mobile sync\nAT-317 happens after editing a title in airplane mode. The draft is saved locally but the list keeps showing the old title. Pull down to refresh as a workaround.",
+    "kickoff.md": "Kestrel kickoff notes\nFirst milestone is a clickable prototype of the returns flow. We decided to skip refunds in foreign currencies for this round. Demo with warehouse staff on May 8.",
+    "interviews.md": "## Kestrel research\nFive shop owners volunteered for remote interviews. Luis will send out consent forms. Offer each participant a $35 grocery voucher after the call, including those who leave early.",
+    "identity.md": "# Finch Bakery / branding\nClient picked the round wheat stamp for the logo. Drop the tagline on anything narrower than 45 mm. Supply the printer with an outlined SVG and a one-colour PDF.",
+    "counter.md": "Finch Bakery menu board\nMove the allergy notice next to the prices. The owner wants chalk lettering for seasonal specials so staff can update them between print runs. Keep breakfast items above the fold.",
+    "survey.md": "Trail map, field visit\nThe boardwalk beyond Juniper Falls is closed. Mark the detour via the old quarry track. Ask Nell for a GPS trace before redrawing the bend near the river.",
+    "runner.md": "## Build queue, CI-482\nLinux runners started timing out during dependency download. The mirror had an expired certificate. Pointed the pool back at the primary registry while Infra renews it.",
+    "events.md": "Receiver integration\nFor invoice.paid deliveries, deduplicate on event_uuid. Retries have a new delivery identifier every time. Store processed event IDs for seven days.",
+    "staging.md": "Staging gateway / TLS\nCertificates renew automatically, but the proxy only reads them on startup. Our post-renewal hook now runs systemctl reload caddy. Verified with the staging hostname this morning.",
+    "session.md": "# Login bug AUTH-82\nA user returning from checkout lost their session on Safari. The cookie path had been scoped to /shop. Changed it to / and added a browser test.",
+    "lab.md": "Bench inventory\nThe USB logic analyser is tagged LAB-208 and lives in drawer C4. Its short ribbon cable has a broken clip. Use the longer cable from the pouch instead.",
+    "labels.md": "Shipping label printer — LAB-280\nIf it skips every other label, run gap calibration with the lid closed. We use the 62 mm rolls for parcel labels. Spare rolls are under the packing table.",
+    "query.md": "Orders report, slow query\nEXPLAIN showed a full table scan for every branch. Adding idx_orders_store_day on (store_id, business_day) cut the nightly report from 11 minutes to 43 seconds.",
+    "cache.md": "# Redis cache tuning\nThe pricing service was holding stale exchange rates for an hour. Set FX_QUOTE_TTL to 180 seconds. Catalogue entries still have a one-hour lifetime.",
+    "dough.md": "Rosemary focaccia / second try\n500 g strong flour, 400 g water. Leave the dough in the fridge overnight. Oil the tray generously and bake at 230°C for 22 minutes on the lowest rack.",
+    "brunch.md": "Saturday pancakes\nFor one batch use 180 g flour and 250 ml buttermilk. No buttermilk? Stir a tablespoon of lemon juice into ordinary milk and let it sit for ten minutes.",
+    "reading.md": "# October book circle\nWe're reading The Left Hand of Darkness. Meet in the upstairs room at Huxley's, not the usual pub. Bea will bring questions about the journey across the ice.",
+    "funding.md": "Arts council microgrant\nThe application needs a budget and two letters of support. Submit everything by 17 September at 4 pm. No need for an audited financial statement at this level.",
+    "parcel.md": "Return for order R-7154\nThe boots were too narrow. Drop the parcel at Pine Street Post Office by April 12. The clerk can print the label from the QR code in my email.",
+    "shelves.md": "Hallway shelves\nMeasure again before cutting the oak. The recess is 86 cm wide at the top and 84.5 cm near the floor. Use the smaller measurement for the bottom shelf.",
+    "billing.md": "# StreamNest annual plan\nI disabled automatic renewal. Access lasts until 6 November. The family profiles will be retained for 90 days after expiry if we sign up again.",
+    "screening.md": "Community cinema night\nThe venue has a projector but no sound system. Borrow the powered speakers from Dev. Doors at 7, short films at 7:30. All proceeds go to the food pantry.",
+    "kyoto.md": "# 京都旅行のメモ\n朝の混雑を避けるため、清水寺には午前7時に着く予定。大きな荷物は京都駅の八条口にあるロッカーに預ける。帰りにお土産を買う。",
+    "tea.md": "京都の茶道体験\n予約は土曜日の午後2時から。開始10分前に町家の玄関で集合。白い靴下を持参すること。着物は現地で借りられる。",
+    "swim.md": "## 周末游泳课\n小雨的游泳课改到周日上午九点半，地点还是市体育馆。记得带泳帽和毛巾。家长可以在二楼看台等候。",
+    "piano.md": "小雨的钢琴课\n陈老师下周要出差，周三的课挪到周五晚上七点。每天练习十五分钟音阶，月底再选比赛曲目。",
+    "moving.md": "이사 준비\n이삿짐센터는 아침 여덟 시에 온다. 엘리베이터 사용 신청은 관리사무소에 사흘 전까지 해야 한다. 화분은 내 차로 옮기기로 했다.",
+    "clay.md": "Taller de cerámica\nLas piezas esmaltadas se pueden recoger a partir del jueves en la recepción del centro cultural. Llevar el recibo del curso y una caja para el transporte.",
+    "bike.md": "Révision du vélo de Léa\nLe mécanicien a remplacé la chaîne et réglé les freins. Il conseille de changer le pneu arrière avant la randonnée de juin. La facture est dans le sac de selle.",
+    "choir.md": "# Chorprobe im Mai\nWegen der Renovierung treffen wir uns mittwochs im Gemeindesaal neben der Post. Die Probe beginnt wie gewohnt um 19 Uhr. Bitte eigene Notenständer mitbringen."
+  },
+  "cases": [
+    [
+      "renewals.md",
+      "What proof of address will the West End library accept?",
+      "a utility bill from the last 60 days"
+    ],
+    ["borrow-wheels.md", "cargo bike deposit amount", "£40"],
+    ["photos.md", "Who gets the school photo order form?", "Ms Shah"],
+    [
+      "winter-music.md",
+      "Where should Sam enter for the concert?",
+      "through the kitchen door"
+    ],
+    ["nori.md", "What did the vet say to stop giving Nori?", "antler chews"],
+    [
+      "petsitter.md",
+      "How do I get Miso to take his medication in the morning?",
+      "in a spoonful of tuna at breakfast"
+    ],
+    [
+      "food-share.md",
+      "where's the key for the community pantry",
+      "in the green lockbox behind the noticeboard"
+    ],
+    [
+      "allotment.md",
+      "Where am I moving the pea supports next year?",
+      "along the north fence"
+    ],
+    [
+      "picnic.md",
+      "Which shelter did we reserve for the family gathering?",
+      "Heron shelter"
+    ],
+    ["rail.md", "Cedar Lake train transfer station", "Bell Junction"],
+    [
+      "curbside.md",
+      "Is recycling collected on odd weeks or even ones?",
+      "even weeks"
+    ],
+    [
+      "payday.md",
+      "When do freelance timesheets have to be approved?",
+      "by noon on the 23rd"
+    ],
+    [
+      "pager.md",
+      "Where do I post unresolved incidents when I go off call?",
+      "#ops-bridge"
+    ],
+    [
+      "archive.md",
+      "How do we check that the photo backups can be recovered?",
+      "Restore one random album to the laptop"
+    ],
+    [
+      "expenses.md",
+      "What do I attach when claiming mileage?",
+      "a map screenshot with the route"
+    ],
+    ["flat.md", "rent payment reference", "B3-RIVERA"],
+    ["atlas.md", "Who gets early access to Atlas?", "the Oslo team"],
+    [
+      "keyboard.md",
+      "After closing the Atlas share popup, which control should have focus?",
+      "the Share button"
+    ],
+    ["sync-log.md", "AT-317 workaround", "Pull down to refresh"],
+    [
+      "kickoff.md",
+      "What are we showing warehouse employees in the first Kestrel demo?",
+      "a clickable prototype of the returns flow"
+    ],
+    [
+      "interviews.md",
+      "How much are we paying shop owners for the Kestrel interviews?",
+      "a $35 grocery voucher"
+    ],
+    ["identity.md", "Which logo did Finch pick?", "the round wheat stamp"],
+    [
+      "counter.md",
+      "How will the bakery staff change the specials without reprinting the menu?",
+      "chalk lettering"
+    ],
+    [
+      "survey.md",
+      "Juniper Falls boardwalk alternate route",
+      "via the old quarry track"
+    ],
+    [
+      "runner.md",
+      "What caused the CI-482 timeouts?",
+      "The mirror had an expired certificate."
+    ],
+    [
+      "events.md",
+      "Which field stays the same across invoice.paid retries for deduplication?",
+      "event_uuid"
+    ],
+    [
+      "staging.md",
+      "What command runs when the staging certificate is renewed?",
+      "systemctl reload caddy"
+    ],
+    ["session.md", "AUTH-82 previous cookie path", "/shop"],
+    ["lab.md", "Where's the logic analyser stored?", "drawer C4"],
+    [
+      "labels.md",
+      "LAB-280 skips labels, what should I try?",
+      "run gap calibration with the lid closed"
+    ],
+    [
+      "query.md",
+      "Which columns are in idx_orders_store_day?",
+      "(store_id, business_day)"
+    ],
+    ["cache.md", "new FX_QUOTE_TTL value", "180 seconds"],
+    ["dough.md", "How hot should the oven be for rosemary focaccia?", "230°C"],
+    [
+      "brunch.md",
+      "How much lemon juice do I use to make a buttermilk substitute?",
+      "a tablespoon"
+    ],
+    [
+      "reading.md",
+      "Where is book club meeting in October?",
+      "the upstairs room at Huxley's"
+    ],
+    [
+      "funding.md",
+      "arts microgrant submission deadline",
+      "17 September at 4 pm"
+    ],
+    ["parcel.md", "R-7154 return drop-off location", "Pine Street Post Office"],
+    [
+      "shelves.md",
+      "Width of the alcove near the floor for the hall shelving?",
+      "84.5 cm"
+    ],
+    ["billing.md", "When will I lose access to StreamNest?", "6 November"],
+    [
+      "screening.md",
+      "Who can lend us audio equipment for the film night?",
+      "Dev"
+    ],
+    [
+      "kyoto.md",
+      "京都でスーツケースをどこに預ける予定？",
+      "京都駅の八条口にあるロッカー"
+    ],
+    ["tea.md", "茶道体験に持っていくものは？", "白い靴下"],
+    ["swim.md", "小雨现在每周什么时候去游泳？", "周日上午九点半"],
+    ["piano.md", "钢琴老师出差，下周改成几点上课？", "周五晚上七点"],
+    [
+      "moving.md",
+      "이사할 때 엘리베이터는 언제까지 신청해야 해?",
+      "사흘 전까지"
+    ],
+    [
+      "clay.md",
+      "¿Desde qué día puedo pasar a buscar la cerámica?",
+      "a partir del jueves"
+    ],
+    [
+      "bike.md",
+      "Que faut-il remplacer sur le vélo de Léa avant la randonnée de juin ?",
+      "le pneu arrière"
+    ],
+    [
+      "choir.md",
+      "Wo proben wir im Mai mit dem Chor?",
+      "im Gemeindesaal neben der Post"
+    ],
+    [
+      "borrow-wheels.md",
+      "What do I have to supply myself when borrowing a bike?",
+      "your own lights"
+    ],
+    [
+      "food-share.md",
+      "bread pickup schedule at Finch",
+      "Every second Wednesday I collect the unsold loaves from Finch Bakery at 6 pm"
+    ],
+    [
+      "atlas.md",
+      "How long does Atlas sync need to stay reliable before wider rollout?",
+      "two consecutive days"
+    ],
+    [
+      "kickoff.md",
+      "Which refunds are out of scope for Kestrel this time?",
+      "refunds in foreign currencies"
+    ],
+    [
+      "events.md",
+      "retention period for processed invoice events",
+      "seven days"
+    ],
+    [
+      "choir.md",
+      "Was sollen wir zur Chorprobe selbst mitbringen?",
+      "eigene Notenständer"
+    ],
+    ["", "How much is a West End library late fee?", ""],
+    ["", "Who is taking the Maple Primary class photos?", ""],
+    ["", "When is Miso's next dental checkup?", ""],
+    ["", "How many bags of compost do I owe Jo for plot 42?", ""],
+    ["", "Which platform does the Cedar Lake train leave from?", ""],
+    ["", "When does the city collect garden waste?", ""],
+    ["", "How much is the monthly rent for flat 3B?", ""],
+    ["", "Who is leading the Atlas interviews with shop owners?", ""],
+    ["", "Kestrel mobile sync workaround", ""],
+    ["", "What typeface did Finch Bakery choose for its logo?", ""],
+    ["", "CI-483 root cause", ""],
+    ["", "How long do we retain processed shipment.dispatched events?", ""],
+    ["", "What caused the Firefox login issue in AUTH-28?", ""],
+    ["", "Where do we keep the LAB-209 multimeter?", ""],
+    ["", "How long should I bake the sourdough baguettes?", ""],
+    ["", "R-7514 return deadline", ""],
+    ["", "京都のホテルのチェックインは何時？", ""],
+    ["", "小雨的游泳教练姓什么？", ""],
+    ["", "¿Cuánto cuesta el taller de cerámica?", ""],
+    ["", "Que coûte la révision du vélo de Léa ?", ""]
+  ]
+}

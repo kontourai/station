@@ -30,16 +30,22 @@ import type {
   OutboundStationIdentity,
 } from '../lib/outboundQueue';
 import {
+  noteCurrentStation,
+  OUTBOUND_DEFER_RETRY_MS,
+  OutboundLookupPausedError,
+  outboundDispatch,
   outboundStationKey,
   outboundTurnKey,
   rowBelongsToStation,
 } from '../lib/outboundQueue';
+import { reportOutboundQueueUnavailable } from '../lib/outboundQueueReporting';
 import { checkServerHealth, probeServerConnection } from '../lib/serverHealth';
 import { describeStationFailure } from '../utils/stationFailure';
 import {
   getStreamConnectionState,
   subscribeStreamConnectionState,
 } from './orchestration/streamConnectionState';
+import { projectOutboundQueueEntries } from './outboundQueueProjection';
 import { useSendMessage } from './useActiveChatSessions';
 
 /**
@@ -53,6 +59,7 @@ function heldOutboundIntents(
 ): HeldOutboundIntent[] {
   const intents: HeldOutboundIntent[] = [];
   for (const [chatKey, chat] of Object.entries(chats)) {
+    if (!chat.queuedMessages.length && !chat.pendingQueueDispatch) continue;
     if (!chat.agentSlug || !chatBelongsToStation(chat, connection)) continue;
     const base = {
       sessionId: chatKey,
@@ -316,13 +323,13 @@ export function useOutboundQueueFlush(
       }
       supervisor.flushing = true;
       supervisor.changedWhileFlushing = false;
-      void import('../lib/outboundQueue')
-        .then(async ({ outboundDispatch, OutboundLookupPausedError }) => {
+      void import('../lib/deliveryLookup')
+        .then(async (delivery) => {
           const {
             lookupTurnDelivery,
             IN_FLIGHT_FIRST_CHECK_MS,
             DELIVERY_CHECK_MAX_INTERVAL_MS,
-          } = await import('../lib/deliveryLookup');
+          } = delivery;
           if (!current()) return;
           // Sends a closed or crashed app left `invoking`: ask Station what
           // became of each key before anything is sent. Not-received rows
@@ -518,19 +525,13 @@ export function useOutboundQueueFlush(
             { blockedSessionIds, station },
           );
           if (outcome === 'unavailable') {
-            const { reportOutboundQueueUnavailable } = await import(
-              '../lib/outboundQueueReporting'
-            );
             reportOutboundQueueUnavailable(
               'persistent queue settlement could not be confirmed.',
               connection,
             );
           }
         })
-        .catch(async (error) => {
-          const { reportOutboundQueueUnavailable } = await import(
-            '../lib/outboundQueueReporting'
-          );
+        .catch((error) => {
           reportOutboundQueueUnavailable(
             describeStationFailure(error).body,
             connection,
@@ -552,8 +553,8 @@ export function useOutboundQueueFlush(
           // was not there when the pass asked Station about released sends,
           // and its own notice started no pass. Ask about it now rather than
           // at the next unrelated trigger.
-          void import('../lib/outboundQueue')
-            .then(({ outboundDispatch }) => outboundDispatch.snapshot())
+          void outboundDispatch
+            .snapshot()
             .then((rows) => {
               const released = rows.filter(
                 (row) =>
@@ -591,146 +592,138 @@ export function useOutboundQueueFlush(
     let deferredRetry:
       | { at: number; timer: ReturnType<typeof setTimeout> }
       | undefined;
-    void Promise.all([
-      import('../lib/outboundQueue'),
-      import('./outboundQueueProjection'),
-      import('../lib/outboundQueueReporting'),
-    ]).then(
-      ([
-        { outboundDispatch, OUTBOUND_DEFER_RETRY_MS },
-        { projectOutboundQueueEntries },
-        reporter,
-      ]) => {
-        if (!active) return;
-        // Keys the last projection showed held back by an earlier row.
-        let lastBlocked = new Set<string>();
-        const refreshProjection = () => {
-          projection = projection.then(async () => {
-            try {
-              const entries = (await outboundDispatch.open()).filter((entry) =>
-                rowBelongsToStation(entry, stationRef.current),
-              );
-              // Keys finished with in any window: a discarded message's
-              // bubble goes here too, a started one stops reading unanswered.
-              const retired = await outboundDispatch
-                .retiredKeys(stationRef.current, { partitioned: true })
-                .catch(() => undefined);
-              if (!active) return;
-              projectOutboundQueueEntries(
-                entries.filter(
-                  (entry) =>
-                    !entry.inboxSteerHead ||
-                    (!!namespace &&
-                      entry.station?.authorityNamespace ===
-                        stationRef.current.authorityNamespace),
-                ),
-                retired,
-                connection,
-              );
-              if (connection)
-                await activeChatsStore.recoverLegacyImports(connection);
-              // "Sending" holds only while the window sending it runs, and a
-              // window that closes or crashes says nothing; the same goes for
-              // a copy another window holds. While any row depends on a
-              // window still running, look again now and then; nothing is
-              // scheduled once none does.
-              if (
-                ownerRecheck === undefined &&
-                entries.some(
-                  (entry) =>
-                    entry.sendUnderWay ||
-                    (entry.heldBy && !entry.heldHere && !entry.holderGone),
-                )
+    // These modules are already loaded by OutboundQueueFlushMount. Defer
+    // subscription past effect cleanup without re-importing them on remount.
+    queueMicrotask(() => {
+      if (!active) return;
+      // Keys the last projection showed held back by an earlier row.
+      let lastBlocked = new Set<string>();
+      const refreshProjection = () => {
+        projection = projection.then(async () => {
+          try {
+            const entries = (await outboundDispatch.open()).filter((entry) =>
+              rowBelongsToStation(entry, stationRef.current),
+            );
+            // Keys finished with in any window: a discarded message's
+            // bubble goes here too, a started one stops reading unanswered.
+            const retired = await outboundDispatch
+              .retiredKeys(stationRef.current, { partitioned: true })
+              .catch(() => undefined);
+            if (!active) return;
+            projectOutboundQueueEntries(
+              entries.filter(
+                (entry) =>
+                  !entry.inboxSteerHead ||
+                  (!!namespace &&
+                    entry.station?.authorityNamespace ===
+                      stationRef.current.authorityNamespace),
+              ),
+              retired,
+              connection,
+            );
+            if (connection)
+              await activeChatsStore.recoverLegacyImports(connection);
+            // "Sending" holds only while the window sending it runs, and a
+            // window that closes or crashes says nothing; the same goes for
+            // a copy another window holds. While any row depends on a
+            // window still running, look again now and then; nothing is
+            // scheduled once none does.
+            if (
+              ownerRecheck === undefined &&
+              entries.some(
+                (entry) =>
+                  entry.sendUnderWay ||
+                  (entry.heldBy && !entry.heldHere && !entry.holderGone),
               )
-                ownerRecheck = setTimeout(() => {
-                  ownerRecheck = undefined;
-                  if (active) refreshProjection();
-                }, OWNER_RECHECK_MS);
-              // Another window's change can free a row here: the send that
-              // held it back settled there (that window may then close and
-              // never send it). Only that transition starts a pass, so a
-              // row this window cannot send yet (a turn still running) is
-              // not retried on every notice from every window.
-              const blocked = keysBlockedByEarlierRows(entries);
-              const freed = [...lastBlocked].filter(
-                (key) => !blocked.has(key) && sendableHere(key),
-              );
-              lastBlocked = blocked;
-              // A row deferred moments ago is skipped by every pass until its
-              // wait ends (OUTBOUND_DEFER_RETRY_MS); one retry then, so a
-              // trigger that came too soon (a turn ending) never strands it.
-              // One timer, for the earliest wait; when it fires it reads the
-              // queue again, which arms it for the next row still waiting (a
-              // pass that claims nothing announces no change to do that).
-              const retryAt = Math.min(
-                ...entries
-                  .filter(
-                    (entry) =>
-                      entry.status === 'pending' &&
-                      !entry.heldBy &&
-                      entry.deferredAt !== undefined &&
-                      entry.deferredAt + OUTBOUND_DEFER_RETRY_MS > Date.now(),
-                  )
-                  .map((entry) => entry.deferredAt! + OUTBOUND_DEFER_RETRY_MS),
-              );
-              if (
-                Number.isFinite(retryAt) &&
-                (!deferredRetry || retryAt < deferredRetry.at)
-              ) {
-                if (deferredRetry) clearTimeout(deferredRetry.timer);
-                deferredRetry = {
-                  at: retryAt,
-                  timer: setTimeout(
-                    () => {
-                      deferredRetry = undefined;
-                      if (!active) return;
-                      refreshProjection();
-                      if (status === 'connected') triggerFlush(true);
-                    },
-                    retryAt - Date.now() + 10,
-                  ),
-                };
-              }
-              if (freed.length > 0 && status === 'connected')
-                triggerFlush(false, 'send-only');
-            } catch (error) {
-              if (!active) return;
-              reporter.reportOutboundQueueUnavailable(
-                describeStationFailure(error).body,
-                connection,
-              );
+            )
+              ownerRecheck = setTimeout(() => {
+                ownerRecheck = undefined;
+                if (active) refreshProjection();
+              }, OWNER_RECHECK_MS);
+            // Another window's change can free a row here: the send that
+            // held it back settled there (that window may then close and
+            // never send it). Only that transition starts a pass, so a
+            // row this window cannot send yet (a turn still running) is
+            // not retried on every notice from every window.
+            const blocked = keysBlockedByEarlierRows(entries);
+            const freed = [...lastBlocked].filter(
+              (key) => !blocked.has(key) && sendableHere(key),
+            );
+            lastBlocked = blocked;
+            // A row deferred moments ago is skipped by every pass until its
+            // wait ends (OUTBOUND_DEFER_RETRY_MS); one retry then, so a
+            // trigger that came too soon (a turn ending) never strands it.
+            // One timer, for the earliest wait; when it fires it reads the
+            // queue again, which arms it for the next row still waiting (a
+            // pass that claims nothing announces no change to do that).
+            const retryAt = Math.min(
+              ...entries
+                .filter(
+                  (entry) =>
+                    entry.status === 'pending' &&
+                    !entry.heldBy &&
+                    entry.deferredAt !== undefined &&
+                    entry.deferredAt + OUTBOUND_DEFER_RETRY_MS > Date.now(),
+                )
+                .map((entry) => entry.deferredAt! + OUTBOUND_DEFER_RETRY_MS),
+            );
+            if (
+              Number.isFinite(retryAt) &&
+              (!deferredRetry || retryAt < deferredRetry.at)
+            ) {
+              if (deferredRetry) clearTimeout(deferredRetry.timer);
+              deferredRetry = {
+                at: retryAt,
+                timer: setTimeout(
+                  () => {
+                    deferredRetry = undefined;
+                    if (!active) return;
+                    refreshProjection();
+                    if (status === 'connected') triggerFlush(true);
+                  },
+                  retryAt - Date.now() + 10,
+                ),
+              };
             }
-          });
-        };
-        const handleQueueChanged = () => {
-          refreshProjection();
-          if (status === 'connected') queueMicrotask(triggerFlush);
-        };
+            if (freed.length > 0 && status === 'connected')
+              triggerFlush(false, 'send-only');
+          } catch (error) {
+            if (!active) return;
+            reportOutboundQueueUnavailable(
+              describeStationFailure(error).body,
+              connection,
+            );
+          }
+        });
+      };
+      const handleQueueChanged = () => {
         refreshProjection();
-        const stops = [
-          outboundDispatch.subscribe(handleQueueChanged),
-          // Another window's change (a Discard there, a send it settled)
-          // reaches this one only through the queue's cross-window channel.
-          // It refreshes what this window shows; a row it frees is sent by a
-          // send-only pass (see refreshProjection).
-          outboundDispatch.subscribeRemoteChange(() => refreshProjection()),
-        ];
-        if (typeof document !== 'undefined') {
-          // A hidden window can miss a message on that channel; coming back
-          // into view is when its bubbles are about to be read again.
-          const onVisibility = () => {
-            if (document.visibilityState === 'visible') refreshProjection();
-          };
-          document.addEventListener('visibilitychange', onVisibility);
-          stops.push(() =>
-            document.removeEventListener('visibilitychange', onVisibility),
-          );
-        }
-        unsubscribe = () => {
-          for (const stop of stops) stop();
+        if (status === 'connected') queueMicrotask(triggerFlush);
+      };
+      refreshProjection();
+      const stops = [
+        outboundDispatch.subscribe(handleQueueChanged),
+        // Another window's change (a Discard there, a send it settled)
+        // reaches this one only through the queue's cross-window channel.
+        // It refreshes what this window shows; a row it frees is sent by a
+        // send-only pass (see refreshProjection).
+        outboundDispatch.subscribeRemoteChange(() => refreshProjection()),
+      ];
+      if (typeof document !== 'undefined') {
+        // A hidden window can miss a message on that channel; coming back
+        // into view is when its bubbles are about to be read again.
+        const onVisibility = () => {
+          if (document.visibilityState === 'visible') refreshProjection();
         };
-      },
-    );
+        document.addEventListener('visibilitychange', onVisibility);
+        stops.push(() =>
+          document.removeEventListener('visibilitychange', onVisibility),
+        );
+      }
+      unsubscribe = () => {
+        for (const stop of stops) stop();
+      };
+    });
     return () => {
       active = false;
       if (ownerRecheck) clearTimeout(ownerRecheck);
@@ -752,7 +745,6 @@ export function useOutboundQueueFlush(
             ([, chat]) =>
               // Sendable now: open for writing and no turn running (the end
               // of a turn is what lets a message held back by it go).
-              chatBelongsToStation(chat, connection) &&
               conversationCanMutate(chat) &&
               !isTurnInFlight(chat) &&
               chat.outboundQueuedTurns?.some(
@@ -765,7 +757,8 @@ export function useOutboundQueueFlush(
                 (turn) =>
                   (turn.status === 'pending' || turn.status === 'invoking') &&
                   !turn.heldElsewhere,
-              ),
+              ) &&
+              chatBelongsToStation(chat, connection),
           )
           .map(([sessionId]) => sessionId),
       );
@@ -785,30 +778,12 @@ export function useOutboundQueueFlush(
   // talks to now. Learning which Station that is can make rows sendable.
   useEffect(() => {
     if (connection && connection.routeKind !== 'host') return;
-    const scope = reconcileScope;
-    void import('../lib/outboundQueue').then(({ noteCurrentStation }) => {
-      if (scope !== reconcileScopeRef.current) return;
-      noteCurrentStation(
-        connection
-          ? outboundStationIdentity(connection)
-          : {
-              host: true,
-              apiBase,
-              ...(environmentId ? { environmentId } : {}),
-              ...(namespace && authorityStatus === 'verified'
-                ? { authorityNamespace: namespace }
-                : {}),
-            },
-      );
+    const station = stationRef.current;
+    queueMicrotask(() => {
+      if (reconcileScope === reconcileScopeRef.current)
+        noteCurrentStation(station);
     });
-  }, [
-    apiBase,
-    environmentId,
-    namespace,
-    authorityStatus,
-    reconcileScope,
-    connection,
-  ]);
+  }, [reconcileScope, connection]);
 
   // Held follow-ups live in the tab's session storage; their durable copy is
   // kept in the outbox, so closing the app does not lose them. One write at a
@@ -819,7 +794,7 @@ export function useOutboundQueueFlush(
     let writing = false;
     let again = false;
     const sync = () => {
-      if (disposed || (connection && !connection.isCurrent())) return;
+      if (disposed) return;
       const intents = heldOutboundIntents(
         activeChatsStore.getSnapshot(),
         connection,
@@ -827,14 +802,15 @@ export function useOutboundQueueFlush(
       const signature = JSON.stringify(
         intents.map((intent) => [intent.clientTurnId, intent.content]),
       );
-      if (signature === written) return;
+      if (signature === written || (connection && !connection.isCurrent()))
+        return;
       if (writing) {
         again = true;
         return;
       }
       writing = true;
-      void import('../lib/outboundQueue')
-        .then(({ outboundDispatch }) =>
+      void Promise.resolve()
+        .then(() =>
           outboundDispatch.syncHeld(
             intents.map((intent) => ({
               ...intent,
