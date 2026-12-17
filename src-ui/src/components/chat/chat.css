@@ -10,7 +10,10 @@
   isolation: isolate;
 }
 
-#chat-dock .chat-message-anchor[data-history-entry] > .message-row {
+/* History is shown, not arriving: wherever a transcript renders (the dock,
+   the chat workspace pane, a child's transcript), a row the conversation
+   already had stays still when it mounts or scrolls back into view. */
+.chat-message-anchor[data-history-entry] > .message-row {
   animation-name: none;
 }
 

@@ -24,9 +24,14 @@ hard-coded durations/easings and `transition: all` are rejected by
 | Status arrival | A status that appears or changes state lands with a small overshoot (the chat status pill, a lifecycle chip). One shot; transform and opacity only. | `--motion-base` or `--motion-slow`, `--ease-spring` |
 
 Inbox rows follow the finger without a transition while swiping. After release,
-the row snaps open or closed with the shared entrance/exit tokens. Newly mounted
-rows, including an inbox dismissal restored with Undo, have a short opacity and
-position entrance; revealed action icons have one bounded arrival. These effects
+the row snaps open or closed with the shared entrance/exit tokens. A row that
+arrives in a list that already drew rows, including an inbox dismissal restored
+with Undo, has a short opacity and position entrance
+([RowArrival](../../src-ui/src/components/inbox-row/RowArrival.tsx)); a list's
+first rows open with their panel, route or Home and do not replay it. Chat
+history is the same: a transcript row the conversation already had
+(`data-history-entry`) stays still on every surface that renders it, and only
+an arriving turn enters. Revealed action icons have one bounded arrival. These effects
 communicate placement, not command success. No stagger delays or repeated motion
 are added, and reduced motion keeps the final row and action states visible.
 Needs you stays still in Home, Inbox and the chat pill. Working uses the same
