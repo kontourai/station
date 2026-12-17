@@ -4,17 +4,21 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { _setApiBase } from '../api';
-import { createConnectedAppResource } from '../client/connected-app-resource';
+import { createConnectedAppResource } from '../client';
 import {
+  StationRequestAuthorityError,
   StationRequestTimeoutError,
   setClientCredentialResolver,
   setClientRawEgressPolicyResolver,
 } from '../client/http';
 import {
   useDisconnectIntegrationAccountMutation,
+  useDiscoverIntegrationEventsMutation,
   useFinishIntegrationOAuthMutation,
   useIntegrationAccountQuery,
+  usePollIntegrationEventsMutation,
   useStartIntegrationOAuthMutation,
+  useStreamIntegrationEventsMutation,
 } from '../query-domains/catalog';
 
 afterEach(() => {
@@ -142,6 +146,78 @@ test('a retained account action cannot dispatch under a different authority at t
   expect(fetch).not.toHaveBeenCalled();
   hook.unmount();
   client.clear();
+});
+
+test('integration event actions keep their Station scope and skip a cancelled stream', async () => {
+  const requestScope = {
+    apiBase: 'https://home.example',
+    authorityKey: 'alice',
+  };
+  let active = requestScope;
+  setClientCredentialResolver(() => ({
+    origin: requestScope.apiBase,
+    requestAuthority: { ...active, isCurrent: () => true },
+  }));
+  const catalog = { supported: true, events: [] };
+  const page = { ...catalog, cursor: 'next', hasMore: false, truncated: false };
+  const ended = { type: 'ended', reason: 'complete' };
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ success: true, data: catalog }))
+    .mockResolvedValueOnce(Response.json({ success: true, data: page }))
+    .mockResolvedValueOnce(
+      new Response(`data: ${JSON.stringify(ended)}\n\n`, {
+        headers: { 'Content-Type': 'text/event-stream' },
+      }),
+    );
+  vi.stubGlobal('fetch', fetch);
+  const client = new QueryClient();
+  const hook = renderHook(
+    () => ({
+      discover: useDiscoverIntegrationEventsMutation(),
+      poll: usePollIntegrationEventsMutation(),
+      stream: useStreamIntegrationEventsMutation(),
+    }),
+    {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  );
+  const source = { id: 'reports', requestScope };
+  const input = { name: 'change', cursor: null };
+  const receive = vi.fn();
+  const controller = new AbortController();
+  const stream = { ...source, input, receive, signal: controller.signal };
+  try {
+    await act(async () => {
+      await expect(
+        hook.result.current.discover.mutateAsync(source),
+      ).resolves.toEqual(catalog);
+      await expect(
+        hook.result.current.poll.mutateAsync({ ...source, input }),
+      ).resolves.toEqual(page);
+      await hook.result.current.stream.mutateAsync(stream);
+      controller.abort();
+      await expect(
+        hook.result.current.stream.mutateAsync(stream),
+      ).rejects.toMatchObject({ name: 'AbortError' });
+      active = { ...requestScope, authorityKey: 'bob' };
+      await expect(
+        hook.result.current.poll.mutateAsync({ ...source, input }),
+      ).rejects.toBeInstanceOf(StationRequestAuthorityError);
+    });
+    expect(receive).toHaveBeenCalledExactlyOnceWith(ended);
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual(
+      ['discover', 'poll', 'stream'].map(
+        (action) =>
+          `${requestScope.apiBase}/integrations/reports/events/${action}`,
+      ),
+    );
+  } finally {
+    hook.unmount();
+    client.clear();
+  }
 });
 
 function connectedReport(isCurrent = () => true) {
