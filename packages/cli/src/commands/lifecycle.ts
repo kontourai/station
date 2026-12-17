@@ -129,6 +129,7 @@ import {
 import {
   assertWindowsPrivateDirectory,
   openWindowsPrivateFile,
+  verifyWindowsPrivateTree,
 } from '@kontourai/station-shared/windows-file-security';
 import {
   buildWindowsPrivateFileReadCommand,
@@ -1976,12 +1977,13 @@ function validateInstanceStateDirectory(directory: string): void {
 }
 
 function ensureInstanceStateDirectory(directory: string): void {
-  const existed = existsSync(directory);
-  mkdirSync(directory, { mode: 0o700, recursive: true });
-  if (process.platform === 'win32' && !existed) {
-    hardenWindowsPathsTrusted(runWindowsTrustCommand, [
-      { kind: 'directory', path: directory },
-    ]);
+  if (process.platform !== 'win32') {
+    mkdirSync(directory, { mode: 0o700, recursive: true });
+  } else if (!existsSync(directory)) {
+    // Service readiness can observe the directory immediately. Give the leaf
+    // its final DACL at creation, before any other process can open it.
+    mkdirSync(dirname(directory), { recursive: true });
+    verifyWindowsPrivateTree(directory, true);
   }
   validateInstanceStateDirectory(directory);
 }
