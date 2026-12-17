@@ -1,5 +1,8 @@
 import { _getApiBase, _resolveAgent, getPluginHeaders } from './api-core';
+import { buildChatHttpError } from './client/chat-http-error-response';
+import { buildConversationTurnPayload } from './client/chat-turn-payload';
 import { rethrowDeadline } from './client/request-deadline';
+import type { ChatAttachmentInput } from './query-domains/chatRuntimeTypes';
 import { telemetry } from './telemetry';
 
 function isJsonRecord(value: unknown): value is Record<string, unknown> {
@@ -168,21 +171,70 @@ async function readArrayResponse(
   return value;
 }
 
+/**
+ * Options for {@link sendMessage}. `POST /agents/:slug/invoke` runs one
+ * Station-engine turn with no conversation, so it takes only a model.
+ */
 export interface SendMessageOptions {
   model?: string;
-  conversationId?: string;
-  userId?: string;
-  attachments?: Array<{
-    type: string;
-    content: string;
-    mimeType?: string;
-  }>;
 }
 
-export interface StreamMessageOptions extends SendMessageOptions {
-  onChunk?: (chunk: string) => void;
-  onComplete?: () => void;
+/** What `POST /agents/:slug/invoke` returned for {@link sendMessage}. */
+export interface SendMessageResult {
+  /** The Agent's reply text. */
+  text: string;
+  /** The native invocation record; older servers omit it. */
+  runId?: string;
+}
+
+/**
+ * Options for {@link streamMessage}, mapped onto the
+ * `POST /api/agents/:slug/chat` request.
+ */
+export interface StreamMessageOptions {
+  model?: string;
+  /** Continue this conversation; omit it to start a new one. */
+  conversationId?: string;
+  /** The conversation owner the route records; defaults to the signed-in user. */
+  userId?: string;
+  /** Files sent as file parts of the user message. */
+  attachments?: ChatAttachmentInput[];
+  /** Each reply text delta, in order. */
+  onChunk?: (text: string) => void;
+  /** Called once Station ended the turn, with the same value the call resolves to. */
+  onComplete?: (result: StreamMessageResult) => void;
+  /** Called once with the error the call rejects with. */
   onError?: (error: Error) => void;
+}
+
+/** What {@link streamMessage} observed on the chat stream. */
+export interface StreamMessageResult {
+  /** Every text delta, joined. */
+  text: string;
+  /** The conversation the turn ran in; set for a new conversation. */
+  conversationId?: string;
+  /** The turn key Station assigned (`X-Station-Client-Turn-Id`). */
+  clientTurnId?: string;
+  finishReason?: string;
+}
+
+/**
+ * The chat stream failed after Station accepted the request: an `error`
+ * frame, a malformed frame, or a body that ended before `[DONE]`.
+ */
+export class StreamMessageError extends Error {
+  readonly code?: string;
+  readonly statusCode?: number;
+
+  constructor(
+    message: string,
+    details: { code?: string; statusCode?: number } = {},
+  ) {
+    super(message);
+    this.name = 'StreamMessageError';
+    this.code = details.code;
+    this.statusCode = details.statusCode;
+  }
 }
 
 export interface InvokeOptions {
@@ -214,33 +266,40 @@ export async function sendMessage(
   agentSlug: string,
   content: string,
   options: SendMessageOptions = {},
-): Promise<any> {
+): Promise<SendMessageResult> {
   const start = performance.now();
+  let requestSubmitted = false;
   try {
     const apiBase = await _getApiBase();
     const resolvedAgent = _resolveAgent(agentSlug);
+    requestSubmitted = true;
     const response = await fetch(
-      `${apiBase}/agents/${encodeURIComponent(resolvedAgent)}/text`,
+      `${apiBase}/agents/${encodeURIComponent(resolvedAgent)}/invoke`,
       {
         method: 'POST',
         headers: getPluginHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           input: content,
-          options: {
-            model: options.model,
-            conversationId: options.conversationId,
-            userId: options.userId,
-          },
-          attachments: options.attachments,
+          ...(options.model ? { model: options.model } : {}),
         }),
       },
     );
 
-    if (!response.ok) {
-      throw new Error(`Failed to send message: ${response.statusText}`);
+    const envelope = await requireInvokeResponse(
+      response,
+      `Failed to send message: ${response.statusText}`,
+    );
+    if (!isJsonRecord(envelope) || typeof envelope.response !== 'string') {
+      throw receivedInvokeResponseError(
+        'Failed to send message: invalid response',
+      );
     }
-
-    const result = await response.json();
+    const result: SendMessageResult = {
+      text: envelope.response,
+      ...(typeof envelope.runId === 'string' && envelope.runId.length > 0
+        ? { runId: envelope.runId }
+        : {}),
+    };
     telemetry.track('sdk.sendMessage', {
       duration_ms: Math.round(performance.now() - start),
       status: 'ok',
@@ -251,85 +310,194 @@ export async function sendMessage(
       duration_ms: Math.round(performance.now() - start),
       status: 'error',
     });
+    if (
+      err instanceof NativeInvocationIndeterminateError ||
+      isReceivedInvokeResponseError(err)
+    )
+      throw err;
+    // Same boundary as invokeAgent: once fetch was entered, a lost response
+    // cannot prove the provider did not start.
+    if (requestSubmitted) {
+      throw new NativeInvocationIndeterminateError(
+        'The invocation response was unavailable. The provider may have started; do not retry automatically.',
+      );
+    }
     throw err;
   }
+}
+
+/** One `data:` frame of the chat stream that this helper reads. */
+type ChatStreamFrame = {
+  type?: unknown;
+  text?: unknown;
+  conversationId?: unknown;
+  finishReason?: unknown;
+  errorText?: unknown;
+  code?: unknown;
+  statusCode?: unknown;
+};
+
+function readChatStreamFrame(data: string): ChatStreamFrame {
+  let value: unknown;
+  try {
+    value = JSON.parse(data);
+  } catch {
+    throw new StreamMessageError('The message stream sent a malformed frame.');
+  }
+  if (!isJsonRecord(value)) {
+    throw new StreamMessageError('The message stream sent a malformed frame.');
+  }
+  return value;
 }
 
 export async function streamMessage(
   agentSlug: string,
   content: string,
   options: StreamMessageOptions = {},
-): Promise<void> {
+): Promise<StreamMessageResult> {
   const start = performance.now();
   try {
     const apiBase = await _getApiBase();
     const resolvedAgent = _resolveAgent(agentSlug);
     const response = await fetch(
-      `${apiBase}/agents/${encodeURIComponent(resolvedAgent)}/stream`,
+      `${apiBase}/api/agents/${encodeURIComponent(resolvedAgent)}/chat`,
       {
         method: 'POST',
         headers: getPluginHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({
-          input: content,
-          options: {
-            model: options.model,
+        body: JSON.stringify(
+          buildConversationTurnPayload({
+            content,
+            attachments: options.attachments,
             conversationId: options.conversationId,
-            userId: options.userId,
-          },
-          attachments: options.attachments,
-        }),
+            model: options.model,
+            ...(options.userId
+              ? { chatOptions: { userId: options.userId } }
+              : {}),
+          }),
+        ),
       },
     );
 
-    if (!response.ok) {
-      const error = new Error(
-        `Failed to stream message: ${response.statusText}`,
-      );
-      options.onError?.(error);
-      throw error;
-    }
+    if (!response.ok) throw await buildChatHttpError(response);
 
     const reader = response.body?.getReader();
     if (!reader) {
-      throw new Error('Response body is not readable');
+      throw new StreamMessageError('The message stream has no body.');
     }
 
+    const clientTurnId =
+      response.headers.get('X-Station-Client-Turn-Id') ?? undefined;
+    let conversationId = options.conversationId;
+    let finishReason: string | undefined;
+    let text = '';
+    let finished = false;
+    let ended = false;
+    // Station follows an `error` frame with `[DONE]`; reading on to it lets
+    // the route settle its turn instead of seeing the connection dropped.
+    let turnError: StreamMessageError | undefined;
     const decoder = new TextDecoder();
+    let buffer = '';
 
     try {
-      while (true) {
+      while (!finished) {
         const { done, value } = await reader.read();
-
         if (done) {
-          options.onComplete?.();
+          ended = true;
           break;
         }
-
-        const chunk = decoder.decode(value, { stream: true });
-        options.onChunk?.(chunk);
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() ?? '';
+        for (const line of lines) {
+          // Keepalive and turn-key comments are not `data:` frames.
+          if (!line.startsWith('data: ')) continue;
+          const data = line.slice(6);
+          if (data === '[DONE]') {
+            finished = true;
+            break;
+          }
+          const frame = readChatStreamFrame(data);
+          if (
+            frame.type === 'text-delta' &&
+            typeof frame.text === 'string' &&
+            !turnError
+          ) {
+            text += frame.text;
+            options.onChunk?.(frame.text);
+          } else if (
+            (frame.type === 'conversation-started' ||
+              frame.type === 'conversation') &&
+            typeof frame.conversationId === 'string'
+          ) {
+            conversationId = frame.conversationId;
+          } else if (
+            frame.type === 'finish' &&
+            typeof frame.finishReason === 'string'
+          ) {
+            finishReason = frame.finishReason;
+          } else if (frame.type === 'error' && !turnError) {
+            turnError = new StreamMessageError(
+              typeof frame.errorText === 'string' && frame.errorText
+                ? frame.errorText
+                : 'The agent turn failed.',
+              {
+                ...(typeof frame.code === 'string' ? { code: frame.code } : {}),
+                ...(typeof frame.statusCode === 'number'
+                  ? { statusCode: frame.statusCode }
+                  : {}),
+              },
+            );
+          }
+        }
       }
-    } catch (error) {
-      options.onError?.(error as Error);
-      throw error;
+    } finally {
+      if (!finished && !ended) await reader.cancel().catch(() => undefined);
+      reader.releaseLock();
+    }
+    if (turnError) throw turnError;
+    if (!finished) {
+      throw new StreamMessageError(
+        'The message stream ended before Station finished the turn.',
+      );
     }
 
+    const result: StreamMessageResult = {
+      text,
+      ...(conversationId ? { conversationId } : {}),
+      ...(clientTurnId ? { clientTurnId } : {}),
+      ...(finishReason ? { finishReason } : {}),
+    };
     telemetry.track('sdk.streamMessage', {
       duration_ms: Math.round(performance.now() - start),
       status: 'ok',
     });
+    options.onComplete?.(result);
+    return result;
   } catch (err) {
     telemetry.track('sdk.streamMessage', {
       duration_ms: Math.round(performance.now() - start),
       status: 'error',
     });
-    throw err;
+    const error = err instanceof Error ? err : new Error(String(err));
+    options.onError?.(error);
+    throw error;
   }
 }
 
 export async function invokeAgent(
   agentSlug: string,
   content: string,
-  options: SendMessageOptions & { schema?: any } = {},
+  options: {
+    model?: string;
+    conversationId?: string;
+    userId?: string;
+    attachments?: Array<{
+      type: string;
+      content: string;
+      mimeType?: string;
+    }>;
+    schema?: any;
+  } = {},
 ): Promise<any> {
   const start = performance.now();
   let requestSubmitted = false;
