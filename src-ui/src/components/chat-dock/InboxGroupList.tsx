@@ -13,6 +13,7 @@ import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { useChatRowDetails } from '../inbox-row/ChatRowDetails';
+import { RowArrivalScope } from '../inbox-row/RowArrival';
 import { rowProjectMarks } from '../inbox-row/row-project-marks';
 import { WorkGroupLabel } from '../inbox-row/WorkGroupLabel';
 import { WorkItemFamily } from '../inbox-row/WorkItemFamily';
@@ -508,7 +509,7 @@ export function InboxGroupList({
     ? visibleGroups.find((group) => !isGroupExpanded(group))
     : undefined;
   return (
-    <>
+    <RowArrivalScope>
       {resolutionState.taskInboxScope &&
         workFacts &&
         Array.from(workFacts.values()).some(
@@ -673,6 +674,6 @@ export function InboxGroupList({
           </section>
         );
       })}
-    </>
+    </RowArrivalScope>
   );
 }

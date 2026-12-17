@@ -21,12 +21,29 @@
   --font-mono: var(
     --st-font-mono,
     "JetBrains Mono",
+    "JetBrains Mono Fallback",
     "SF Mono",
     "Fira Code",
     "Cascadia Code",
     monospace
   );
+}
 
+/* The kit's family tokens with the metric-matched fallbacks from fonts.css
+   second, so the kit faces swap in without moving anything. Otherwise the
+   kit's own stacks, restated: `html:root` outranks the kit's later `:root`
+   declaration, and a person's font choice (inline on the root) outranks
+   both. */
+html:root {
+  --k-font-ui:
+    "Hanken Grotesk", "Hanken Grotesk Fallback", ui-sans-serif, system-ui,
+    -apple-system, "Segoe UI", sans-serif;
+  --k-font-mono:
+    "IBM Plex Mono", "IBM Plex Mono Fallback", ui-monospace, SFMono-Regular,
+    Menlo, monospace;
+}
+
+:root {
   /* Type sizes are the --st-* roles below (set per density and text size
      further down), so a size changes in one place. The old --text-* names
      are retired: read the role. Controls and labels are at least 12px at

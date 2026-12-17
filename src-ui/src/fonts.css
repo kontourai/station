@@ -93,6 +93,85 @@
   line-gap-override: 0%;
 }
 
+/* The kit's own faces (@kontourai/ui/fonts.css) swap in on the same boot:
+ * Hanken Grotesk for --k-font-ui (every shell Button, kit control, badge and
+ * page title) and IBM Plex Mono for --k-font-mono. Without a matched fallback
+ * each swap re-measured every control and slid the toolbar and sidebar.
+ * Station's tokens.css puts these faces second in the kit stacks.
+ * Fitted in Chromium against Arial per weight (Arial regular for 400/500,
+ * Arial Bold for 600/700): size-adjust minimizes the squared relative width
+ * error over 38 shell control labels, and Hanken's ascent/descent of
+ * 1.000/0.303 em with no line gap are divided by that size-adjust. */
+@font-face {
+  font-family: "Hanken Grotesk Fallback";
+  src: local("Arial");
+  font-style: normal;
+  font-weight: 400;
+  size-adjust: 99.7742%;
+  ascent-override: 100.2263%;
+  descent-override: 30.3686%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Hanken Grotesk Fallback";
+  src: local("Arial");
+  font-style: normal;
+  font-weight: 500;
+  size-adjust: 100.3159%;
+  ascent-override: 99.6851%;
+  descent-override: 30.2046%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Hanken Grotesk Fallback";
+  src: local("Arial Bold");
+  font-style: normal;
+  font-weight: 600;
+  size-adjust: 93.9105%;
+  ascent-override: 106.4844%;
+  descent-override: 32.2648%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Hanken Grotesk Fallback";
+  src: local("Arial Bold");
+  font-style: normal;
+  font-weight: 700;
+  size-adjust: 94.4165%;
+  ascent-override: 105.9137%;
+  descent-override: 32.0918%;
+  line-gap-override: 0%;
+}
+
+/* The monospace faces share a 0.6 em advance, so one size-adjust per family
+ * matches Menlo's 0.602 em (Courier New's 0.600 em is within 0.2%). Vertical
+ * overrides are IBM Plex Mono's 1.025/0.275 em and JetBrains Mono's
+ * 1.020/0.300 em, divided by that size-adjust. */
+@font-face {
+  font-family: "IBM Plex Mono Fallback";
+  src: local("Menlo"), local("Courier New");
+  font-style: normal;
+  font-weight: 400 600;
+  size-adjust: 99.6594%;
+  ascent-override: 102.8503%;
+  descent-override: 27.594%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "JetBrains Mono Fallback";
+  src: local("Menlo"), local("Courier New");
+  font-style: normal;
+  font-weight: 400 600;
+  size-adjust: 99.6579%;
+  ascent-override: 102.3502%;
+  descent-override: 30.103%;
+  line-gap-override: 0%;
+}
+
 /* DM Sans · latin */
 @font-face {
   font-family: "DM Sans";

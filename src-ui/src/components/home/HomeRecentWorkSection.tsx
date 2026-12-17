@@ -24,6 +24,7 @@ import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { ReturnGlyph } from '../icons/Glyph';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
+import { RowArrivalScope } from '../inbox-row/RowArrival';
 import { WorkGroupLabel } from '../inbox-row/WorkGroupLabel';
 import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import {
@@ -223,7 +224,9 @@ export function HomeRecentWorkSection(props: HomeRecentWorkSectionProps) {
               onRefresh={props.onRetry}
             />
           )}
-          <HomeWorkContent {...props} controller={controller} />
+          <RowArrivalScope>
+            <HomeWorkContent {...props} controller={controller} />
+          </RowArrivalScope>
         </ListRefreshPull>
       </div>
     </section>

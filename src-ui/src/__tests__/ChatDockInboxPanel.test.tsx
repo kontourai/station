@@ -1163,6 +1163,30 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
     expect(panel.inert).toBe(false);
   });
 
+  it('lets only a row that arrives after the list drew rows enter', () => {
+    const { rerender, props } = renderPanel();
+    const arriving = () =>
+      Array.from(
+        document.querySelectorAll('.inbox-row--arriving'),
+        (row) => row.textContent ?? '',
+      );
+    // The list opens with its rows shown: none replays an entrance.
+    expect(document.querySelectorAll('.inbox-row').length).toBeGreaterThan(0);
+    expect(arriving()).toEqual([]);
+
+    const newcomer = item('newcomer', 'Running', NOW - 30_000);
+    rerender(
+      <ChatDockInboxPanel
+        {...props}
+        items={[newcomer, ...items]}
+        openChatSessionIds={[newcomer, ...items].map((entry) => entry.id)}
+      />,
+    );
+    const entered = arriving();
+    expect(entered).toHaveLength(1);
+    expect(entered[0]).toContain('newcomer title');
+  });
+
   describe('resync', () => {
     it('offers retry when the first load of chats fails', () => {
       const retry = vi.fn();

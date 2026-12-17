@@ -1,5 +1,11 @@
 /** Code-block chrome, imported by the asynchronous markdown renderer. */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { copyToClipboard } from '../../lib/clipboard';
 import { triggerHaptic } from '../../platform/native/haptics';
@@ -24,7 +30,9 @@ export function CodeBlockFrame({
   const isMobile = useIsMobile();
   const [wrapChoice, setWrapChoice] = useState<boolean | null>(null);
   const wrapped = wrapChoice ?? isMobile;
-  useEffect(() => {
+  // Measured before paint: a tall block's second bar is there in its first
+  // frame, not added under it a frame later.
+  useLayoutEffect(() => {
     const body = bodyRef.current;
     if (!body) return;
     const viewport = body.closest<HTMLElement>('.chat-messages');
