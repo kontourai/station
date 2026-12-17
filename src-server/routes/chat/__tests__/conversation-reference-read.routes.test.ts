@@ -8,6 +8,8 @@
 import type { ConversationMessage } from '@kontourai/station-shared/conversation-message';
 import { Hono } from 'hono';
 import { describe, expect, test } from 'vitest';
+import { expandComposerMentions } from '../../../../src-ui/src/components/chat/composer-mention-wire';
+import { sessionReferenceToken } from '../../../../src-ui/src/components/chat/composer-mentions';
 import {
   bindStationControlRequestAuthority,
   type StationControlRequestAuthority,
@@ -261,6 +263,45 @@ describe('read_conversation admission', () => {
     expect(await read('/api/conversations/S1/read')).toMatchObject({
       status: 200,
       body: { data: { conversationId: 'C1', access: 'reference' } },
+    });
+  });
+
+  test('#5900: a reference the composer writes today admits the conversation', async () => {
+    // The composer's own token and wire expansion, so this fails if either
+    // the composer's address or the server's rule changes alone.
+    const authority = 'station-authority';
+    const expanded = expandComposerMentions(
+      `Compare with ${sessionReferenceToken({
+        label: 'Earlier',
+        conversationId: 'S1',
+        authority,
+      })}`,
+      '/workspace',
+      authority,
+    );
+    expect(expanded.error).toBeUndefined();
+    const prompt = expanded.text as string;
+    expect(prompt).toContain('](/?surface=chat&session=S1)');
+    const read = app(AGENT, [
+      { thread: 'caller', prompt, actor: { kind: 'operator' } },
+    ]);
+    expect(await read('/api/conversations/C1/read')).toMatchObject({
+      status: 200,
+      body: { data: { conversationId: 'C1', access: 'reference' } },
+    });
+  });
+
+  test('#5900: an agent-written reference in the composer form still admits nothing', async () => {
+    const read = app(AGENT, [
+      {
+        thread: 'caller',
+        prompt: 'See [Earlier](/?surface=chat&session=S1).',
+        actor: { kind: 'internal' },
+      },
+    ]);
+    expect(await read('/api/conversations/C1/read')).toMatchObject({
+      status: 403,
+      body: { code: 'conversation_out_of_scope' },
     });
   });
 
