@@ -1506,6 +1506,94 @@ describe('ChatInputArea', () => {
     },
   );
 
+  test('the phone bar keeps one + for message actions while the conversation withholds its own', async () => {
+    vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+      media: query,
+      onchange: null,
+    }));
+    try {
+      // A chat that is opening or resolving passes no `secondaryActions`.
+      renderChatInputArea({ input: 'draft', secondaryActions: undefined });
+      expect(
+        (
+          screen.getByRole('textbox', {
+            name: 'Message',
+          }) as HTMLTextAreaElement
+        ).placeholder,
+      ).toBe('Type a message…');
+      expect(
+        screen.queryByRole('button', { name: 'More draft options' }),
+      ).toBeNull();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Composer actions' }),
+      );
+      const menu = await screen.findByRole('menu', {
+        name: 'Composer actions',
+      });
+      expect(
+        within(menu).getByRole('menuitem', { name: /^Attach files/ }),
+      ).toBeTruthy();
+      expect(
+        within(menu).getByRole('menuitem', { name: 'Saved drafts' }),
+      ).toBeTruthy();
+      expect(
+        within(menu).getByRole('menuitem', { name: 'Clear message' }),
+      ).toBeTruthy();
+      // Conversation actions stay out until the conversation offers them.
+      expect(
+        within(menu).queryByRole('menuitem', { name: 'Delegate' }),
+      ).toBeNull();
+      // The bar's own Attach button is folded into `+`, not shown beside it.
+      expect(screen.queryByRole('button', { name: 'Attach files' })).toBeNull();
+
+      // The bar's transient hints stay to one line too, so opening a chat
+      // does not grow and shrink the empty bar as its hint changes.
+      cleanup();
+      renderChatInputArea({
+        disabled: true,
+        loadingConversation: true,
+        allowDraftWhileDisabled: true,
+      });
+      expect(
+        (
+          screen.getByRole('textbox', {
+            name: 'Message',
+          }) as HTMLTextAreaElement
+        ).placeholder,
+      ).toBe('Start typing…');
+      cleanup();
+      renderChatInputArea({
+        disabled: true,
+        allowDraftWhileDisabled: true,
+        turnInFlight: true,
+      });
+      expect(
+        (
+          screen.getByRole('textbox', {
+            name: 'Message',
+          }) as HTMLTextAreaElement
+        ).placeholder,
+      ).toBe('Draft a follow-up…');
+    } finally {
+      vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+        media: query,
+        onchange: null,
+      }));
+    }
+  });
+
   test('vertical arrows retain multiline draft editing instead of recalling message history', () => {
     const props = renderChatInputArea({ input: 'first line\nsecond line' });
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'ArrowUp' });

@@ -841,6 +841,7 @@ function ChatInputAreaContent({
   const [autopilotSummary, setAutopilotSummary] =
     useState<ComposerAutopilotSummary | null>(null);
   const attachPickerOpen = useRef<(() => void) | null>(null);
+  const phoneActionsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const modelReturnDraft = useRef<HTMLTextAreaElement | null>(null);
   const [pendingModel, setPendingModel] = useState<AgentModelChoice>();
   const [requestedEngineMode, setRequestedEngineMode] = useState<{
@@ -909,11 +910,13 @@ function ChatInputAreaContent({
     Boolean(onCancel) &&
     !stopInActivity;
   const startPending = sendQueuedForUploads === 'start';
+  // The phone bar's `+` always holds Attach and the draft actions. While a
+  // chat opens or resolves, the conversation withholds its own actions
+  // (handoff, delegation); `+` then offers only the message ones instead of
+  // falling back to separate Attach and overflow buttons, which reflowed
+  // the bar on every send.
   const phoneAttachInMenu =
-    phoneCompact &&
-    !startPending &&
-    Boolean(secondaryActions) &&
-    (!childReply || modelSupportsAttachments);
+    phoneCompact && !startPending && (!childReply || modelSupportsAttachments);
   const attachDisabled =
     disabled ||
     startPending ||
@@ -1170,7 +1173,11 @@ function ChatInputAreaContent({
       ? { projectSlug: mentionProjectSlug, workingDir: workingDirectory }
       : null;
   // A composer whose sending the server refused invites no typing: its
-  // reason, under the draft, says why.
+  // reason, under the draft, says why. The phone bar's draft is about half
+  // the screen wide, so its hints stay to one line: a wrapped placeholder
+  // grows the empty bar by a line each time the hint changes (an opening
+  // chat flips between hints while its first turn starts). Send's disabled
+  // state still says a draft waits; `/` still opens commands.
   const placeholder =
     (childReply ? 'Type a message…' : undefined) ??
     submitAction?.placeholder ??
@@ -1180,11 +1187,15 @@ function ChatInputAreaContent({
         ? 'This conversation continues from its original workspace — start a new chat to work here'
         : loadingConversation
           ? allowDraftWhileDisabled
-            ? 'Start typing. You can send once this chat opens…'
+            ? phoneCompact
+              ? 'Start typing…'
+              : 'Start typing. You can send once this chat opens…'
             : 'Loading chat…'
           : allowDraftWhileDisabled
             ? turnInFlight
-              ? 'Draft a follow-up while this turn finishes…'
+              ? phoneCompact
+                ? 'Draft a follow-up…'
+                : 'Draft a follow-up while this turn finishes…'
               : 'Waiting on this chat — check again above to send…'
             : turnInFlight
               ? followUpPresentation
@@ -1194,9 +1205,11 @@ function ChatInputAreaContent({
                     ? 'Steer this turn…'
                     : 'Send at a safe boundary…'
                   : 'Queue a follow-up…'
-              : mentionLocation && mentionRequestScope
-                ? 'Type a message — @ files, / for commands…'
-                : 'Type a message — / for commands…');
+              : phoneCompact
+                ? 'Type a message…'
+                : mentionLocation && mentionRequestScope
+                  ? 'Type a message — @ files, / for commands…'
+                  : 'Type a message — / for commands…');
   const modelPickerOpen =
     modelQuery !== null &&
     (Boolean(pendingModel) || !input.startsWith('/model '));
@@ -1263,6 +1276,9 @@ function ChatInputAreaContent({
     void layoutReservationRef;
     // Value changes are a resize trigger even though the measurement reads DOM.
     void input;
+    // An empty draft is as tall as its hint: a long opening hint that wraps
+    // must not leave its height behind once the resting hint replaces it.
+    void placeholder;
     // So are the rows around the draft: they change what the composer needs.
     void attachments.length;
     void attachmentStages.length;
@@ -1299,6 +1315,7 @@ function ChatInputAreaContent({
     dockHeight,
     input,
     layoutReservationRef,
+    placeholder,
     sendBlockedReason,
     sendFailureNotice,
     queuedRetryText,
@@ -1940,9 +1957,16 @@ function ChatInputAreaContent({
                 />
               </React.Suspense>
             )}
-            {!startPending && secondaryActions && (
+            {!startPending && (
               <ComposerActionsMenu
-                {...secondaryActions}
+                {...(secondaryActions ?? {
+                  triggerRef: phoneActionsTriggerRef,
+                  commandLauncherDisabled: true,
+                  commandLauncherShortcut: '',
+                  onOpenDelegation: () => {},
+                  onOpenCommandLauncher: () => {},
+                  projectActionsAvailable: false,
+                })}
                 hideCommandLauncher
                 onOpenHandoff={undefined}
                 onOpenContextReset={undefined}
@@ -2570,29 +2594,27 @@ function ChatInputAreaContent({
               />
             </React.Suspense>
           )}
-          {!startPending &&
-            (isMobile || coarsePointer) &&
-            !(phoneCompact && secondaryActions) && (
-              <ActionOverflowMenu
-                label="More draft options"
-                actions={[
-                  {
-                    key: 'drafts',
-                    label: 'Saved drafts',
-                    onSelect: () => setPortableDraftsOpen(true),
-                  },
-                  ...(input
-                    ? [
-                        {
-                          key: 'clear',
-                          label: 'Clear message',
-                          onSelect: onClearInput,
-                        },
-                      ]
-                    : []),
-                ]}
-              />
-            )}
+          {!startPending && (isMobile || coarsePointer) && !phoneCompact && (
+            <ActionOverflowMenu
+              label="More draft options"
+              actions={[
+                {
+                  key: 'drafts',
+                  label: 'Saved drafts',
+                  onSelect: () => setPortableDraftsOpen(true),
+                },
+                ...(input
+                  ? [
+                      {
+                        key: 'clear',
+                        label: 'Clear message',
+                        onSelect: onClearInput,
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          )}
           {!startPending && input && !isMobile && !coarsePointer && (
             <ComposerIconAction
               label="Clear message"

@@ -17,7 +17,13 @@
 ## Agent & model in the composer toolbar
 
 On phones, replies put draft actions in `+` and keep the Agent mark beside
-the draft. The field grows as text wraps and scrolls internally once it reaches
+the draft. `+` stays the only leading control while a chat opens or resolves.
+Then it offers Attach, Saved drafts and Clear message only, because the
+conversation's own actions are not yet available. The bar sits inset from the
+screen edges. An empty draft shows Mic; typing replaces it with Send, and no
+empty Send slot remains. Hints stay to one line (**Type a message…**,
+**Start typing…**, **Draft a follow-up…**), so the empty bar keeps one height as
+the hint changes. The field grows as text wraps and scrolls internally once it reaches
 30% of the available height, bounded between 88px and 160px. During a turn,
 typing moves Stop above the draft beside Queue or Steer and makes room for Send.
 The next-turn destination and conversation status stay above the box.
