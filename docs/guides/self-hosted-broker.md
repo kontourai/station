@@ -43,6 +43,28 @@ registration and observe a subsequent lease renewal. A reachable broker or
 Station HTTP health response does not establish either: Station's normal broker
 connector is optional and can fail while its ordinary listener remains healthy.
 
+### Check the connector
+
+On the broker host, use the private **init** file for that Station.
+
+```sh
+npm run broker:self-hosted -- inspect /absolute/private-init-config.json
+```
+
+`inspect` opens an existing v7 or v8 database read-only. It checks the exact
+routing owner and prints the state, routing generation, revision, last
+registration and deadline (Unix milliseconds). It does not print keys, run a
+migration or extend the lease. Use `serve` from the same build for migrations.
+
+| State | What to do |
+| --- | --- |
+| `awaiting_registration` | Start the connector before the initial deadline. |
+| `online` | Check for renewal and test the actual device connection. |
+| `offline` | The last heartbeat is at least 30 seconds old. Check connector logs before expiry. |
+| `paused` | Restart the same connector before the displayed deadline. |
+| `initial_lease_expired` | The first registration missed the window. Prepare the connector before provisioning again. |
+| `expired` or `withdrawn` | Provision a higher routing generation with a new private bundle and issue fresh invitations. |
+
 An exact same-generation `init` retry is idempotent and **does not refresh the
 lease expiry**. Registration and renewal require an already-current lease, so
 repeating `init` cannot recover a generation whose initial lease expired before
@@ -50,15 +72,10 @@ registration. Do not raise its TTL, edit SQLite, rotate endpoint trust, or
 silently resurrect an expired scope to make startup pass. Preserve the failed
 scope and its diagnostic evidence.
 
-The operator recovery gap is tracked as a relay operational risk under [#1963](https://github.com/kontourai/station/issues/1963):
-build/startup work exceeding the initial window can strand an otherwise exact
-credential bundle. A future explicit operator recovery flow should show the
-expired scope/current generation, require a deliberate newer routing generation
-and separately staged private bundle, invalidate old routing authority, and
-require new targeted invitations and exact surface approvals. Station signing
-trust, account identity, Device grants, and Project membership remain independent.
-This is a proposal; no automatic recovery or new recovery command is implemented.
-
+[Startup recovery](https://github.com/kontourai/station/issues/3118) still
+requires a deliberate generation change. Stage a separate private bundle and
+issue fresh invitations and exact surface approvals. Station signing trust,
+account identity, Device grants and Project membership remain independent.
 
 One broker database can hold multiple independently scoped Stations. Run `init`
 once for each Station, using a separate owner-only init file and a separate
@@ -550,8 +567,11 @@ account sign-in or shared Project access; installed qualification is described i
 The broker route tests establish HTTP, proof and SQLite behavior; they do not
 establish an installed native shell or public broker deployment.
 
-The broker database currently writes schema v7 and accepts the known v1–v6
-schemas for additive migration. Native invitation and grant metadata lives in
+The broker database currently writes schema v8 and accepts the known v1–v7
+schemas for additive migration. Stop older broker processes and back up the
+database before upgrading. Older builds refuse v8. Schema v8 adds a pause
+record per paused Station with its routing generation and original deadline.
+Native invitation and grant metadata lives in
 separate v3 tables, connection offers in v4, consumed request proofs in v5,
 and grant-renewal receipts in v6. Schema v7 adds a separate bounded invitation-request replay table; it does not reinterpret grant IDs as invitation IDs. Existing browser v1 wire records, Origin
 checks, owner tables, and signaling behavior are unchanged. A native surface is
@@ -735,6 +755,7 @@ connector's configured Origin and credential. The request body is capped at
 | --- | --- | --- |
 | `/leases/register` | Connector | Returns registration time, current lease revision and expiry |
 | `/leases/renew` | Connector | `expectedRevision`; returns next revision and expiry |
+| `/leases/pause` | Connector | `expectedRevision` suspends routing until registration within the original lease |
 | `/leases/withdraw` | Connector | Retires this routing generation and pending offers |
 | `/stations/status` | Routing | Returns presence, routing generation and lease expiry |
 | `/grants/redeem` | Browser invitation and allowed Origin | Consumes the one-use invitation and returns its separate browser routing grant; no credential headers or cookies |
@@ -846,9 +867,31 @@ account proofs. It is not inferred from the broker or browser Origin. Existing
 origin policy, Device grants and account-provider configuration must separately
 admit the browser. No CORS, membership or authentication permission is added by
 the connector. `maxPeers` and `maxPeerLifetimeMs` are independently optional with
-the defaults shown; heartbeat, renewal and offer polling use 5s, 10s and 1s.
+the defaults shown. Heartbeat and renewal run independently at 5s and 10s.
+Offer polling waits 1s between rounds, then 3s after five empty rounds across
+all enabled lanes. Activity restores the 1s interval. The first request after
+an idle period can wait up to two additional seconds.
 At `maxPeers` live browser peers the connector leaves further browser offers
 unanswered until a peer ends; reaching the limit does not fail the connector.
+
+### Quick connector restarts
+
+By default, a clean shutdown withdraws the routing generation, including
+grants and invitations. To keep them for a short planned restart, first
+upgrade the broker, then set `"pauseOnShutdown": true` in the private Station
+connector file. Stop Station and confirm `paused` with `inspect`. Start the same
+connector before `expiresAt`. Confirm `online` and a subsequent renewal.
+
+Pause requires a registered connector and its current lease revision. It
+stops admission, retires pending offers and preserves replay records. The
+connector still closes peers. The next authenticated registration for that
+generation consumes the pause and restores only the original deadline.
+Invitations, grants and revocations keep their own limits. Explicit withdrawal
+or a newer generation clears the pause. A missed deadline still requires
+reprovisioning. A failed pause is reported without a destructive fallback.
+A connector failure or incomplete startup still attempts withdrawal.
+
+### Native client configuration
 
 An operator may additionally opt in one exact native v2 client surface by adding
 this field to the connector file:
@@ -885,9 +928,11 @@ Station starts its local application service while the optional connector
 registers. Transient registration failures retry with capped backoff and report
 `reconnecting`; a permanent broker refusal reports `failed` without making the
 local Station unavailable. Invalid private connector configuration still fails
-startup before listeners open. Shutdown cancels registration, attempts
-withdrawal, and joins peer cleanup before releasing the home lease. A changed
-signing key retires already admitted peers; client trust approval remains an
+startup before listeners open. Shutdown cancels registration and joins peer
+cleanup before releasing the home lease. It attempts withdrawal by default.
+The [quick restart option](#quick-connector-restarts) requests a pause after
+a successful startup and clean stop. A changed signing key retires already
+admitted peers; client trust approval remains an
 independent operation. Withdrawn routing credentials require deliberate
 reprovisioning as described above.
 

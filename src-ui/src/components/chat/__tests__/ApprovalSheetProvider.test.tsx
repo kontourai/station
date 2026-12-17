@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
 import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import { ENGINE_APPROVAL_DECISIONS } from '@kontourai/station-contracts/provider';
@@ -33,6 +34,7 @@ import { forgetSettledRequests } from '../../../hooks/orchestration/heldDuringCa
 import type { PendingApprovalRequest } from '../../../hooks/orchestration/pendingRequestRows';
 import { unansweredApprovalRequests } from '../../../hooks/orchestration/pendingRequestRows';
 import { AttentionCard } from '../../attention/AttentionCard';
+import { AutomationChatHeldContext } from '../../conversation/ConversationConnectionContext';
 import { REVEAL_APPROVAL_EVENT } from '../../status/approvalReveal';
 import { ApprovalSheetProvider } from '../ApprovalSheetProvider';
 import { ToolCallDisplay } from '../ToolCallDisplay';
@@ -124,10 +126,10 @@ describe('the conversation approval sheet', () => {
     );
     expect(screen.queryByRole('dialog')).toBeNull();
     if (action === 'deny' || action === 'once') {
-      fireEvent.click(screen.getByRole('button', { name: label }));
+      fireEvent.click(await screen.findByRole('button', { name: label }));
     } else {
       fireEvent.click(
-        screen.getByRole('button', { name: 'Allow for this session' }),
+        await screen.findByRole('button', { name: 'Allow for this session' }),
       );
       fireEvent.click(await screen.findByRole('menuitem', { name: label }));
     }
@@ -157,7 +159,7 @@ describe('the conversation approval sheet', () => {
     );
     const mounted = render(tree([first, second]));
     fireEvent.click(
-      screen.getByRole('button', { name: '1 of 2 · Review all' }),
+      await screen.findByRole('button', { name: '1 of 2 · Review all' }),
     );
     await screen.findByRole('dialog');
     mounted.rerender(tree([first, second, arrival]));
@@ -229,7 +231,7 @@ describe('the conversation approval sheet', () => {
       </QueryClientProvider>,
     );
     fireEvent.click(
-      screen.getByRole('button', { name: '1 of 2 · Review all' }),
+      await screen.findByRole('button', { name: '1 of 2 · Review all' }),
     );
     const sheet = within(
       await screen.findByRole('dialog', { name: 'Approvals (2)' }),
@@ -299,7 +301,7 @@ describe('the conversation approval sheet', () => {
           />
         </ApprovalSheetProvider>,
       );
-      fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Deny' }));
       await act(async () => {
         fireEvent.click(
           screen.getByRole('button', { name: '1 of 3 · Review all' }),
@@ -362,7 +364,7 @@ describe('the conversation approval sheet', () => {
         </ApprovalSheetProvider>,
       );
       fireEvent.click(
-        screen.getByRole('button', { name: '1 of 2 · Review all' }),
+        await screen.findByRole('button', { name: '1 of 2 · Review all' }),
       );
       const sheet = within(await screen.findByRole('dialog'));
       fireEvent.click(sheet.getByRole('button', { name: 'For this session' }));
@@ -403,7 +405,15 @@ describe('the conversation approval sheet', () => {
       within(sheet).getByText(/^echo group-second\s+printf done$/),
     ).toBeTruthy();
     fireEvent.click(
-      within(sheet).getAllByRole('button', { name: 'Allow once' })[1],
+      (
+        await waitFor(() => {
+          const buttons = within(sheet).getAllByRole('button', {
+            name: 'Allow once',
+          });
+          expect(buttons).toHaveLength(2);
+          return buttons;
+        })
+      )[1],
     );
     await waitFor(() =>
       expect(approve).toHaveBeenCalledWith(requests[1], 'once'),
@@ -440,7 +450,15 @@ describe('the conversation approval sheet', () => {
       name: 'Needs approval (2)',
     });
     fireEvent.click(
-      within(sheet).getAllByRole('button', { name: 'Allow once' })[0],
+      (
+        await waitFor(() => {
+          const buttons = within(sheet).getAllByRole('button', {
+            name: 'Allow once',
+          });
+          expect(buttons).toHaveLength(2);
+          return buttons;
+        })
+      )[0],
     );
     await waitFor(() => expect(settledElsewhere).toHaveBeenCalledWith(stale));
     const updated = await screen.findByRole('dialog', {
@@ -476,7 +494,7 @@ describe('the conversation approval sheet', () => {
     mounted.unmount();
     const remounted = render(tree([first]));
     expect(screen.queryByRole('dialog')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Answer' }));
     const reopened = await screen.findByRole('dialog');
     fireEvent.click(
       within(reopened).getByRole('button', { name: 'Close and answer later' }),
@@ -530,7 +548,9 @@ describe('the conversation approval sheet', () => {
       </ApprovalSheetProvider>,
     );
     const sheet = await screen.findByRole('dialog');
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Allow once' }));
+    fireEvent.click(
+      await within(sheet).findByRole('button', { name: 'Allow once' }),
+    );
     await waitFor(() => expect(approve).toHaveBeenCalledTimes(1));
     fireEvent.click(
       within(sheet).getByRole('button', { name: 'Close and answer later' }),
@@ -593,7 +613,7 @@ describe('the conversation approval sheet', () => {
       );
       const sheet = await screen.findByRole('dialog');
       fireEvent.click(
-        within(sheet).getByRole('button', { name: 'Allow once' }),
+        await within(sheet).findByRole('button', { name: 'Allow once' }),
       );
       await within(sheet).findByText(/Delivery is not confirmed/);
       fireEvent.click(
@@ -670,7 +690,7 @@ describe('the conversation approval sheet', () => {
         </ApprovalSheetProvider>,
       );
       fireEvent.click(
-        screen.getByRole('button', { name: '1 of 3 · Review all' }),
+        await screen.findByRole('button', { name: '1 of 3 · Review all' }),
       );
       const sheet = await screen.findByRole('dialog', {
         name: 'Approvals (3)',
@@ -1048,11 +1068,15 @@ describe('the conversation approval sheet', () => {
         </ApprovalSheetProvider>,
       );
       const sheet = await screen.findByRole('dialog');
-      const button = within(sheet).queryByRole('button', { name: label });
-      if (button) fireEvent.click(button);
-      else {
+      if (action === 'deny' || action === 'once') {
         fireEvent.click(
-          within(sheet).getByRole('button', { name: 'Allow for this session' }),
+          await within(sheet).findByRole('button', { name: label }),
+        );
+      } else {
+        fireEvent.click(
+          await within(sheet).findByRole('button', {
+            name: 'Allow for this session',
+          }),
         );
         fireEvent.click(await screen.findByRole('menuitem', { name: label }));
       }
@@ -1070,7 +1094,7 @@ describe('the conversation approval sheet', () => {
         </ApprovalSheetProvider>,
       );
       const sheet = await screen.findByRole('dialog');
-      const trigger = within(sheet).getByRole('button', {
+      const trigger = await within(sheet).findByRole('button', {
         name: 'Allow for this session',
       });
       fireEvent.click(trigger);
@@ -1095,7 +1119,9 @@ describe('the conversation approval sheet', () => {
       );
       const sheet = await screen.findByRole('dialog');
       fireEvent.click(
-        within(sheet).getByRole('button', { name: 'Allow for this session' }),
+        await within(sheet).findByRole('button', {
+          name: 'Allow for this session',
+        }),
       );
       const items = await screen.findAllByRole('menuitem');
       expect(items.map((item) => item.textContent)).toEqual([WHOLE]);
@@ -1117,7 +1143,9 @@ describe('the conversation approval sheet', () => {
       </ApprovalSheetProvider>,
     );
     const sheet = await screen.findByRole('dialog');
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Allow once' }));
+    fireEvent.click(
+      await within(sheet).findByRole('button', { name: 'Allow once' }),
+    );
     const error = await within(sheet).findByRole('alert');
     expect(error.textContent).toContain(
       'Could not reach Station. Check the connection, then try again.',
@@ -1136,6 +1164,47 @@ describe('the conversation approval sheet', () => {
         .getByRole('button', { name: 'Deny' })
         .hasAttribute('disabled'),
     ).toBe(false);
+  });
+});
+
+// #5869: on a phone, a chat an automation rule started says so
+// inside the sheet where its approvals are answered, once.
+describe('the approval sheet in a held chat', () => {
+  const renderSheet = (held: boolean, ids: string[]) =>
+    render(
+      <AutomationChatHeldContext.Provider
+        value={held ? AUTOMATION_CHAT_HELD_REASON : undefined}
+      >
+        <ApprovalSheetProvider
+          requests={ids.map(request)}
+          onApprove={vi.fn(async () => 'answered' as const)}
+        >
+          <span>Conversation</span>
+        </ApprovalSheetProvider>
+      </AutomationChatHeldContext.Provider>,
+    );
+
+  test.each([
+    ['one request', ['held-single']],
+    ['several requests', ['held-first', 'held-second']],
+  ])('with %s, the sheet shows the marker once', async (_label, ids) => {
+    renderSheet(true, ids);
+    const sheet = await screen.findByRole('dialog');
+    await within(sheet).findAllByTestId('automation-chat-marker');
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    const markers = within(sheet).getAllByTestId('automation-chat-marker');
+    expect(markers).toHaveLength(1);
+    expect(markers[0]?.textContent).toBe(
+      'Automation chatThis chat is part of an automation rule’s run, so its work stays here.',
+    );
+  });
+
+  test('a chat that is not held shows none in the sheet', async () => {
+    renderSheet(false, ['plain-first', 'plain-second']);
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).queryByTestId('automation-chat-marker')).toBeNull();
   });
 });
 
@@ -1367,10 +1436,15 @@ test.each(
           </ApprovalSheetProvider>,
         );
         const sheet = within(await screen.findByRole('dialog'));
-        if (unknown)
-          expect(sheet.getAllByRole('link', { name: 'Open' })).toHaveLength(
-            count,
+        if (unknown) {
+          await waitFor(() =>
+            expect(sheet.getAllByRole('link', { name: 'Open' })).toHaveLength(
+              count,
+            ),
           );
+        } else if (!bulk) {
+          await sheet.findAllByRole('button', { name: /^(Allow once|Deny)$/ });
+        }
         const menu = sheet.queryByRole('button', {
           name: bulk
             ? 'More ways to allow every request'

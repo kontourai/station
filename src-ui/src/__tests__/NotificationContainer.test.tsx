@@ -14,6 +14,7 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import { flushSync } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 /**
@@ -627,6 +628,129 @@ describe('NotificationContainer', () => {
     expect(document.activeElement?.textContent).toBe('Allow once');
     expect(pill.getAttribute('aria-expanded')).toBe('false');
   });
+
+  test.each([
+    'at the deadline',
+    'never',
+    'rejects',
+    'focus moves',
+    'omitted',
+    'trigger removed',
+  ] as const)(
+    'reveals a visible approval whose controls arrive %s',
+    async (scenario) => {
+      notifications = [
+        {
+          id: 'approval-lazy',
+          message: 'Pending request',
+          type: 'tool-approval',
+          sessionId: 'thread-7',
+          approvalRequestId: 'lazy',
+          timestamp: Date.now(),
+          dismissed: false,
+          actions: [],
+        },
+      ];
+      const scroll = vi.fn();
+      if (scenario === 'rejects') {
+        scroll.mockImplementationOnce(() => {
+          throw new Error('Reveal failed');
+        });
+      }
+      const decide = vi.fn();
+      const tree = (ready: boolean) => (
+        <>
+          <button type="button">Other control</button>
+          <div
+            data-approval-id="lazy"
+            data-approval-thread="thread-7"
+            ref={(card) => {
+              if (!card) return;
+              card.getBoundingClientRect = () => new DOMRect(0, 0, 300, 40);
+              card.scrollIntoView = scroll;
+            }}
+          >
+            {ready ? (
+              <div className="approval-decision-row">
+                <button type="button" onClick={decide}>
+                  Inline allow
+                </button>
+              </div>
+            ) : scenario === 'omitted' ? (
+              <span hidden data-approval-controls="omitted" />
+            ) : (
+              <div role="status" aria-label="Loading approval controls" />
+            )}
+          </div>
+          <NotificationContainer />
+        </>
+      );
+      const initialNotifications = notifications;
+      const view = render(tree(false));
+      const pill = screen.getByRole('button', { name: '1 pending approval' });
+      vi.useFakeTimers({
+        toFake: ['performance', 'setTimeout', 'clearTimeout'],
+      });
+      try {
+        if (scenario === 'at the deadline') {
+          // Commit exactly at the deadline, ahead of the reveal's final check.
+          setTimeout(() => flushSync(() => view.rerender(tree(true))), 450);
+        }
+        pill.focus();
+        fireEvent.click(pill);
+        expect(pill.getAttribute('aria-expanded')).toBe('false');
+        if (scenario === 'rejects') view.rerender(tree(true));
+        if (scenario === 'trigger removed') {
+          notifications = [];
+          view.rerender(tree(false));
+          expect(pill.isConnected).toBe(false);
+          // A replacement appears before React flushes the old reveal's update.
+          setTimeout(() => {
+            notifications = initialNotifications;
+            flushSync(() => view.rerender(tree(false)));
+          }, 451);
+        }
+        if (scenario === 'focus moves') {
+          screen.getByRole('button', { name: 'Other control' }).focus();
+          view.rerender(tree(true));
+        }
+        await act(() => vi.advanceTimersByTimeAsync(500));
+        if (scenario === 'rejects') {
+          expect(pill.getAttribute('aria-expanded')).toBe('true');
+          fireEvent.click(pill);
+          fireEvent.click(pill);
+          await act(async () => {});
+        }
+        if (scenario === 'omitted') expect(scroll).toHaveBeenCalledOnce();
+        if (scenario === 'trigger removed') {
+          expect(
+            screen
+              .getByRole('button', { name: '1 pending approval' })
+              .getAttribute('aria-expanded'),
+          ).toBe('false');
+        }
+        if (scenario === 'at the deadline' || scenario === 'rejects') {
+          expect(document.activeElement).toBe(
+            screen.getByRole('button', {
+              name: 'Inline allow',
+            }),
+          );
+        } else if (scenario === 'focus moves') {
+          expect(document.activeElement).toBe(
+            screen.getByRole('button', {
+              name: 'Other control',
+            }),
+          );
+        }
+        expect(pill.getAttribute('aria-expanded')).toBe(
+          String(scenario === 'never'),
+        );
+        expect(decide).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   test('the pill opens the queue when no card for the request is on screen', () => {
     notifications = [

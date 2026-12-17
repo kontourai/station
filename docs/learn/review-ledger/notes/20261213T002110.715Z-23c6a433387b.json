@@ -1,0 +1,9 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"The conversation routes take the hold after main's new principal check; fork behavior is unchanged from what the pages say.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The conversation routes take the hold after main's new principal check; fork behavior is unchanged from what the pages say.","inputs":["src-server/routes/chat/conversations.ts"]}
+  ]
+}

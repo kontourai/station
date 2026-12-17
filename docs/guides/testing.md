@@ -2415,8 +2415,8 @@ request cannot count for the next. That the two `*-conversation-resync`
 screens declare `afterAudit` is seen only by reading the spec, like any
 screen's own assertion.
 
-Detected surfaces (`tests/helpers/gallery-app-error-state.ts`): the
-`LazyBoundary` row (`.lazy-boundary__error`), the extension-registry
+The Gallery detects `LazyBoundary` errors in the default layout, sidebar
+rows, and collapsed rail controls. It also detects the extension-registry
 notification (a `toast-card` carrying `EXTENSIONS_UNAVAILABLE_LABEL`), the
 route boundary's chunk failure (an `.error-state` titled with the catalog's
 `route.chunk.title` or `route.chunk.offlineTitle`), and a route still suspended
@@ -3063,7 +3063,12 @@ are literal, not regular expressions. Duplicate, empty or whitespace-padded
 names are rejected. With selectors, every requested name must pass exactly once
 in the selected files; an unmatched, skipped or partially matched selection is
 nonpass even if Vitest exits zero. The wrapper checks Vitest's JSON result and
-prints the verified names. Unfiltered runs retain their existing behavior.
+prints the verified names. Without name selectors each requested file must
+report at least one passing case. A file with only skipped or pending cases
+makes the run incomplete (exit 2), even alongside a passing file. Use a host
+that meets its prerequisites or report the missing evidence. A successful
+run also requires a matching set of file results without duplicates, failures
+or inconsistent pass totals. The temporary JSON report is removed on exit.
 
 Name selection still loads the whole selected module and its setup and imports;
 it does not waive dependency, native or fixture prerequisites. The active

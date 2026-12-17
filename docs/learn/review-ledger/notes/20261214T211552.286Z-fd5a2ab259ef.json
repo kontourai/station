@@ -1,0 +1,7 @@
+{
+  "revision": "1a47f92d0df1ca2f26bddd7edc8c4549920fdbee",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the handoff section and the automation chat hold section: a held chat handoff answers 403 automation_chat_held once the caller read is confirmed and sends nothing to the peer, as the test asserts. The handoff limits and answers are unchanged (#5869).","inputs":["src-server/routes/environments/__tests__/peer-conversation-handoff.routes.test.ts"]}
+  ]
+}

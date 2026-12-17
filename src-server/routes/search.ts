@@ -4,6 +4,7 @@ import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { z } from 'zod/v3';
+import type { AutomationChatHoldReader } from '../services/automation/automation-chat-hold.js';
 import {
   localProjectIdFor,
   projectSlugFor,
@@ -12,6 +13,10 @@ import type { LinkedPullRequestSearchSource } from '../services/search/linked-pu
 import type { RuntimeSearch } from '../services/search/runtime-search.js';
 import { MAX_TASK_PROJECT_REFS } from '../services/search/task-search-protocol.js';
 import { unifiedSearchReads } from '../telemetry/metrics.js';
+import {
+  automationChatHeldFromRequest,
+  automationChatHeldReadRefusal,
+} from './automation-chat-held-refusal.js';
 import { getBody, validate } from './schemas/schemas.js';
 
 const id = z.string().min(1).max(256);
@@ -122,8 +127,30 @@ export function createSearchRoutes(
     readableProjects: (request: Request) => Promise<readonly ReadableProject[]>;
     usesOperatorProjectRules: (request: Request) => Promise<boolean>;
     linkedPullRequests?: () => LinkedPullRequestSearchSource | undefined;
+    /**
+     * #5869: another chat's Agent gets no hit from a chat an automation rule
+     * started that is held: the row is left out, since its snippet, title
+     * and message anchor all come from that chat. A person sees it as before.
+     */
+    automationChatHold?: Pick<
+      AutomationChatHoldReader,
+      'heldFrom' | 'forConversation' | 'peerStationRequest'
+    >;
   },
 ) {
+  const heldFrom = (request: Request, sessionId: string | undefined) =>
+    sessionId !== undefined &&
+    automationChatHeldFromRequest(
+      options.automationChatHold,
+      request,
+      sessionId,
+    );
+  const hitSession = (hit: {
+    scope?: { sessionId?: string };
+    openIntent: { kind: string; sessionId?: string };
+  }) =>
+    hit.scope?.sessionId ??
+    ('sessionId' in hit.openIntent ? hit.openIntent.sessionId : undefined);
   const app = new Hono();
   app.use('*', async (c, next) => {
     c.header('Cache-Control', 'private, no-store');
@@ -149,10 +176,11 @@ export function createSearchRoutes(
     async (c) => {
       if (!search || !options.isRequestPrincipalCurrent(c.req.raw))
         return c.json({ success: false, error: 'Search unavailable' }, 503);
-      const result = await search.readMessagePage(
-        getBody(c),
-        context(c.req.raw),
-      );
+      const body = getBody(c);
+      const result = await search.readMessagePage(body, context(c.req.raw));
+      // Decided after the owner-scoped read, so it says nothing more.
+      if (result.state === 'available' && heldFrom(c.req.raw, body.sessionId))
+        return automationChatHeldReadRefusal(c);
       unifiedSearchReads.add(1, {
         operation: 'read-message',
         outcome: result.state,
@@ -240,6 +268,16 @@ export function createSearchRoutes(
             { success: false, error: 'Invalid search request' },
             400,
           );
+        if (options.automationChatHold && 'results' in result)
+          return c.json({
+            success: true,
+            data: {
+              ...result,
+              results: result.results.filter(
+                (hit) => !heldFrom(raw, hitSession(hit)),
+              ),
+            },
+          });
         return c.json({ success: true, data: result });
       } catch {
         return searchUnavailable(c);

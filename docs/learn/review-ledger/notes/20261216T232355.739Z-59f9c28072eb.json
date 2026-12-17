@@ -1,0 +1,7 @@
+{
+  "revision": "e8d63e172ab0a2e5fc334addde6933cb882c69be",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Added Put in Orbit to the held chat list: shown unavailable with the reason and held back only in the app, matching the new menu gate (#5869).","inputs":["docs/user/automations.md"]}
+  ]
+}

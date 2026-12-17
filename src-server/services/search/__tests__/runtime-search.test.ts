@@ -18,6 +18,7 @@ import { readJson } from '../../../__test-utils__/read-json.js';
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
 import { createSearchRoutes } from '../../../routes/search.js';
 import { requiredPairingScope } from '../../../security/pairing-route-scopes.js';
+import { createAutomationChatHold } from '../../automation/automation-chat-hold.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import { OrchestrationService } from '../../orchestration/orchestration-service.js';
@@ -32,6 +33,9 @@ afterEach(async () => {
 async function fixture(
   hosted = false,
   options: {
+    automationChatHold?: Parameters<
+      typeof createSearchRoutes
+    >[1]['automationChatHold'];
     logger?: Parameters<typeof createRuntimeSearch>[0]['logger'];
     memberCatalog?: {
       readable: { id: string; slug: string }[];
@@ -85,6 +89,9 @@ async function fixture(
   const app = new Hono().route(
     '/api/search',
     createSearchRoutes(search, {
+      ...(options.automationChatHold
+        ? { automationChatHold: options.automationChatHold }
+        : {}),
       linkedPullRequests: () =>
         options.snapshots
           ? { history: store, orchestration, snapshots: options.snapshots }
@@ -642,6 +649,38 @@ describe('runtime search HTTP composition', () => {
     expect(await (await open(hiddenTask.id)).text()).toBe(
       await (await open('missing')).text(),
     );
+  });
+
+  test('project search omits held messages for a paired Station and keeps them visible to a person', async () => {
+    let peer = true;
+    const f = await fixture(false, {
+      automationChatHold: createAutomationChatHold({
+        conversationForSession: () => undefined,
+        conversationSessions: () => [],
+        ruleStartFor: (sessionId) =>
+          sessionId === 'held' ? { taskId: 'rule-task' } : undefined,
+        peerStationRequest: () => peer,
+      }),
+    });
+    f.message('held', 'alpha');
+    f.message('ordinary', 'alpha');
+    f.message('elsewhere', 'other');
+    const sessions = async () => {
+      const response = await f.request({
+        ...query,
+        filters: { projectId: 'project-alpha', kinds: ['message'] },
+      });
+      expect(response.status).toBe(200);
+      const { data } = await readJson<{ data: UnifiedSearchResponse }>(
+        response,
+      );
+      expect(data.state).toBe('complete');
+      return data.results.map((hit) => hit.scope?.sessionId).sort();
+    };
+
+    expect(await sessions()).toEqual(['ordinary']);
+    peer = false;
+    expect(await sessions()).toEqual(['held', 'ordinary']);
   });
 
   test('an unknown projectId answers 400 project_not_found', async () => {

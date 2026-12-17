@@ -576,7 +576,9 @@ tenant execution isolation, compute/plugin authority, native client behavior,
 public TLS/TURN or NAT reachability, a hosted service, or real two-human use.
 Those exits remain separate, and `lab:collaboration --check=all` remains incomplete.
 
-The additional `--station-ui` mode drives the actual Station SPA through
+The additional `--station-ui` mode enables Developer tools and the Station
+routes preview in the isolated browser, opens **Advanced: broker setup** on
+the welcome screen and drives the actual Station SPA through
 operator key-report approval, invitation acceptance, TURN setup, Connect,
 fresh account login, operator Device approval, invitation redemption, and
 in-app Project navigation. It serves the UI on the lab-owned HTTPS client

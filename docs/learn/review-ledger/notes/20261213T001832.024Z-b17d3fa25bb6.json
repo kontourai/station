@@ -1,0 +1,11 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"A held chat's message menus list Fork, Regenerate, Edit and resend and Add to Task disabled with the reason; the page's claims are unaffected.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"A held chat's message menus list Fork, Regenerate, Edit and resend and Add to Task disabled with the reason; the page's claims are unaffected.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"A held chat's message menus list Fork, Regenerate, Edit and resend and Add to Task disabled with the reason; the page's claims are unaffected.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]}
+  ]
+}

@@ -40,7 +40,11 @@
 
     "package.json#/packageManager",
 
-    "scripts/agent-instructions-manifest.mjs"
+    "scripts/agent-instructions-manifest.mjs",
+
+    "scripts/implementation-check.mjs",
+
+    "scripts/agent-hook-doctor.mjs"
   ],
 
   "checks": [

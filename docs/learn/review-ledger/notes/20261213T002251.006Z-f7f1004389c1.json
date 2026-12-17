@@ -1,0 +1,7 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/design/answer-share-permalinks.md","note":"The share tests assert the new refusal order and admission argument.","inputs":["src-server/routes/share/__tests__/answer-share-routes.test.ts"]}
+  ]
+}

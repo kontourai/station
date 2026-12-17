@@ -1,0 +1,9 @@
+{
+  "revision": "6c26b448de2dcd994a1acc2f998ba35a4c26c2fe",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"wait_session and interrupt_session follow the automation chat hold; the self-configuring guide says so.","inputs":["src-server/routes/orchestration/session-agent-control.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"wait_session and interrupt_session follow the automation chat hold; the self-configuring guide says so.","inputs":["src-server/routes/orchestration/session-agent-control.ts"]}
+  ]
+}

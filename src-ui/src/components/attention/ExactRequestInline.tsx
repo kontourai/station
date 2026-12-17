@@ -24,6 +24,7 @@ import {
 import { GuardianApprovalReason } from './GuardianApprovalReason';
 import { InboxOpenChat } from './InboxOpenChat';
 import {
+  AutomationRequestMarker,
   type ExactRequestDecision,
   useExactRequestDecision,
 } from './RequestInspectionDialog';
@@ -70,21 +71,27 @@ export function ExactRequestInline({
       </p>
     );
   return (
-    <ExactRequestDecisionRow
-      key={JSON.stringify([
-        authority.authorityKey,
-        reference.threadId,
-        reference.requestId,
-        reference.requestEventId,
-      ])}
-      authority={authority}
-      conversationRow={conversationRow}
-      reference={reference}
-      openHref={openHref}
-      onOpen={onOpen}
-      onConfirmed={onConfirmed}
-      instanceKey={instanceKey}
-    />
+    <>
+      <AutomationRequestMarker
+        threadId={reference.threadId}
+        authority={authority}
+      />
+      <ExactRequestDecisionRow
+        key={JSON.stringify([
+          authority.authorityKey,
+          reference.threadId,
+          reference.requestId,
+          reference.requestEventId,
+        ])}
+        authority={authority}
+        conversationRow={conversationRow}
+        reference={reference}
+        openHref={openHref}
+        onOpen={onOpen}
+        onConfirmed={onConfirmed}
+        instanceKey={instanceKey}
+      />
+    </>
   );
 }
 

@@ -1,0 +1,7 @@
+{
+  "revision": "759f633fb1103716f5429e25577afb189ea76529",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the More menu claims: Turn into Task, New Task from this and Save to Project are still offered as described. The change only lists them disabled, with the hold reason, in a chat an automation rule started (#5869), which the automations page covers.","inputs":["src-ui/src/components/chat-dock/chatHeaderActions.ts"]}
+  ]
+}

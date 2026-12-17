@@ -1,0 +1,7 @@
+{
+  "revision": "04b885551d377c204e118e8f7588c7f8105362e7",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Rechecked the issue import and New Task from this sections after main changed them; this change only disables Dispatch, with the reason, on a Task an automation rule started, behind the new item triggers preview (#5869), which the automations page covers.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/ProjectTasksSection.test.tsx"]}
+  ]
+}

@@ -547,6 +547,8 @@ export function NotificationContainer({
   const approvalQueueTriggerRef = useRef<HTMLButtonElement>(null);
   const [queue, setQueue] = useState<'closed' | 'unclaimed' | 'all'>('closed');
   const approvalQueueOpen = queue !== 'closed';
+  const revealingApproval = useRef<AbortController>(undefined);
+  useEffect(() => () => revealingApproval.current?.abort(), []);
   /**
    * archive#1259. This popover is the one surface in the app whose own action
    * removes the control it has to hand focus back to: approving or denying the
@@ -742,23 +744,34 @@ export function NotificationContainer({
             aria-label={approvalCountLabel}
             aria-expanded={approvalQueueOpen}
             aria-controls="notification-approval-panel"
-            onClick={() => {
+            onClick={async (event) => {
               if (approvalQueueOpen) {
                 closeApprovalQueue();
                 return;
               }
-              // One request whose own card is on screen: go there rather than
-              // open a second copy of the same decision. More than one, or a
-              // card that is not actually rendered: the queue lists them all.
+              if (revealingApproval.current) return;
+              const trigger = event.currentTarget;
               const only = approvals.length === 1 ? approvals[0] : undefined;
-              if (
-                only?.approvalRequestId &&
-                focusRenderedApprovalCard({
-                  requestId: only.approvalRequestId,
-                  threadId: only.sessionId,
-                })
-              )
-                return;
+              if (only?.approvalRequestId) {
+                const controller = new AbortController();
+                revealingApproval.current = controller;
+                try {
+                  const reveal = focusRenderedApprovalCard(
+                    {
+                      requestId: only.approvalRequestId,
+                      threadId: only.sessionId,
+                    },
+                    document,
+                    controller.signal,
+                  );
+                  if (reveal && (await reveal) !== false) return;
+                } catch {
+                  // A failed card reveal falls back to the approval queue.
+                } finally {
+                  revealingApproval.current = undefined;
+                }
+                if (controller.signal.aborted || !trigger.isConnected) return;
+              }
               returnFocusRef.current = captureReturnFocus(
                 approvalQueueTriggerRef.current,
               );

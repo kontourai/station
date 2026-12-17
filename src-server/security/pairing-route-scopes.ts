@@ -5296,6 +5296,13 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/orchestration/sessions' },
     { method: 'GET', path: '/api/orchestration/sessions/:threadId' },
     { method: 'GET', path: '/api/orchestration/sessions/:threadId/goal' },
+    // #5869: whether the chat is held (an automation rule started it, or a
+    // held chat's Agent delegated to it), read with Session read authority.
+    // One boolean about a Session the caller can already read.
+    {
+      method: 'GET',
+      path: '/api/orchestration/sessions/:threadId/automation-hold',
+    },
     // #4771: the Session's one worktree output record, read with Session
     // read authority; it names the Session's own repository, worktree path
     // and branch, which the Session's own events already disclose.
@@ -6048,8 +6055,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/system/voice-port' },
     // Workload memory budgets of this Station's own host: the budgets, their
     // sources and host memory (read tier), and the operator's saved budgets
-    // (the family's operate tier, like the feature-preview switch; the write
-    // is also behind its Feature Preview). The session read answers only for
+    // (operate tier). The session read answers only for
     // the verified station-control caller's own session.
     { method: 'GET', path: '/api/system/workload' },
     { method: 'PUT', path: '/api/system/workload/settings' },

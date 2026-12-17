@@ -4,6 +4,8 @@ import { test as base, expect, type Page, type Route } from '@playwright/test';
 const MANAGED_POLICY_STATUS_PATH = '/api/settings/managed-policy';
 const SESSION_CONTINUITY_PATH =
   /^\/api\/orchestration\/sessions\/[^/]+\/continuity$/;
+const AUTOMATION_HOLD_PATH =
+  /^\/api\/orchestration\/sessions\/[^/]+\/automation-hold$/;
 
 const unexpected = new WeakMap<Page, Set<string>>();
 
@@ -52,6 +54,20 @@ export async function rejectUnexpectedFixtureRequest(
         success: true,
         data: { live: false, rewind: 'none', fork: 'none' },
       }),
+    });
+    return;
+  }
+  // Every open chat asks its Station whether an automation rule holds it
+  // (#5869). A fixture models no rule's start, so the route's answer is
+  // "not held"; journeys that show a held chat route it themselves.
+  if (
+    route.request().method() === 'GET' &&
+    AUTOMATION_HOLD_PATH.test(url.pathname)
+  ) {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: { held: false } }),
     });
     return;
   }

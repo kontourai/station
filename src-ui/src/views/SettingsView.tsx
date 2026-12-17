@@ -314,6 +314,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     previews.data?.some(
       ({ id, enabled }) => id === 'settings-overview' && enabled,
     ) === true;
+  // Older hosts always report workload status but refuse writes while the
+  // former preview is off. Drop this check when those hosts age out.
+  const budgetEditorAvailable =
+    previews.data?.every(
+      ({ id, enabled }) => id !== 'workload-budget-settings' || enabled,
+    ) === true;
   const stationAccess = settingsStationAccess(observation);
   const stationReadOnly = stationAccess !== 'Owner';
   const StationFields = stationReadOnly ? 'fieldset' : 'section';
@@ -1466,10 +1472,13 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 projectOverride={projectOverride}
               />
               <TerminalHistoryUsage />
-              {/* The budget editor is behind the
-            workload-budget-settings Feature Preview; workloads Station
-            couldn't stop show either way. */}
-              <WorkloadBudgetSettings />
+              <WorkloadBudgetSettings
+                showEditor={
+                  developerToolsEnabled &&
+                  !stationReadOnly &&
+                  budgetEditorAvailable
+                }
+              />
             </EnvironmentStatus>
           )}
 

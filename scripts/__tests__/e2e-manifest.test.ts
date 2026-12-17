@@ -233,6 +233,8 @@ describe('e2e manifest', () => {
     expect(new Set(classified).size).toBe(classified.length);
     expect(new Set(classified)).toEqual(new Set(productSpecs));
     expect(PRODUCT_E2E_EXECUTION_PROFILE.sharedInstanceExclusive).toEqual([
+      // Writes the held automation chat captures to disk.
+      'tests/automation-chat-held-visual.spec.ts',
       // Own paired Stations, peer grants and source preview state.
       'tests/station-connection-chat.spec.ts',
       // Pairs two disposable Stations and owns the handoff's peer grants.
