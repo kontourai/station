@@ -956,7 +956,11 @@
 
     "packages/sdk/src/__tests__/taskWriteBack.test.ts",
 
-    "packages/sdk/src/__tests__/task-room-work-recovery.test.ts"
+    "packages/sdk/src/__tests__/task-room-work-recovery.test.ts",
+
+    "packages/sdk/src/audioActivity.ts",
+
+    "src-ui/src/core/desktopPluginActivation.ts"
   ],
 
   "checks": [
