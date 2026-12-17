@@ -34,7 +34,7 @@ function commandSearchFields(command: SlashCommand): SearchField[] {
 }
 
 /** The commands a query finds, best match first. */
-export function rankSlashCommands<T extends SlashCommand>(
+function rankSlashCommands<T extends SlashCommand>(
   commands: readonly T[],
   query: string,
 ): T[] {

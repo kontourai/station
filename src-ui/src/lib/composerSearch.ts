@@ -173,7 +173,7 @@ function compareFieldMatches(
 }
 
 /** The best match among an item's fields, or null when none matches. */
-export function bestFieldMatch(
+function bestFieldMatch(
   fields: readonly SearchField[],
   needle: string,
 ): { match: SearchMatch; fieldRank: number } | null {
