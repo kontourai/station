@@ -784,6 +784,20 @@
 
     "src-server/services/orchestration/standing-agents-service.ts",
 
+    "packages/contracts/src/project-shared-task.ts",
+
+    "src-server/routes/projects/shared-task-presence.ts",
+
+    "src-server/services/projects/shared-task-presence.ts",
+
+    "src-server/routes/projects/__tests__/shared-task-presence.test.ts",
+
+    "src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts",
+
+    "packages/contracts/src/task-review.ts",
+
+    "packages/sdk/src/client/shared-answer-review.ts",
+
     "scripts/cli-mcp-parity.json",
 
     "src-server/routes/orchestration/__tests__/task-benchmark-routes.test.ts",

@@ -37,7 +37,9 @@ import { SkeletonBlock } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { PublishedAnswer } from './GuestAgentAnswers';
 import { GuestAnswerDecision } from './GuestAnswerDecision';
+import { GuestAnswerReview, useAnswerReviewDraft } from './GuestAnswerReview';
 import { GuestPendingRequests } from './GuestPendingRequests';
+import type { ReviewRequest } from './GuestReviewSelection';
 import {
   GuestAccountRequired,
   requireGuestAccount,
@@ -256,7 +258,7 @@ const states: Record<SharedWorkState, string> = {
   placed: 'Request processed',
   refused: 'Request declined',
   withdrawn: 'Request withdrawn',
-  unconfirmed: 'Checking progress',
+  unconfirmed: 'Awaiting confirmation',
 };
 type Pending = {
   intent: SharedAgentRequest;
@@ -288,14 +290,20 @@ function AgentPanel({
     taskCreatedAt: shared.task.createdAt,
   };
   const [draft, setDraft] = useState('');
-  const [model, setModel] = useState<string>();
+  const [closedThreads, setClosedThreads] = useState<readonly string[]>([]);
+  const editor = useAnswerReviewDraft();
+  const root = useRef<HTMLElement>(null);
   const [chosen, setSelection] = useState<string>();
   const [refine, setRefine] = useState<string>();
   const [pending, setPending] = useState<Pending>();
+  const [returnedFeedback, setReturnedFeedback] = useState<{
+    answer: string;
+    request: ReviewRequest;
+  }>();
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
-  const fieldId = useId();
   const field = useRef<HTMLTextAreaElement>(null);
+  const fieldId = useId();
   const [notice, setNotice] = useState('');
   const { DiscardModal } = useUnsavedGuard(!!draft.trim());
   const models = offer.agents.flatMap((agent) =>
@@ -307,12 +315,11 @@ function AgentPanel({
       ]),
       agentId: agent.agentId,
       modelId,
+      expectedDefinitionFingerprint: agent.definitionFingerprint,
     })),
   );
-  const selectedModel =
-    model === undefined
-      ? models[0]
-      : models.find((option) => option.key === model);
+  const [model, setModel] = useState(() => models[0]?.key);
+  const selectedModel = models.find((option) => option.key === model);
   const brief = offer.context!;
   const publications = useQuery({
     ...localQuery,
@@ -360,16 +367,18 @@ function AgentPanel({
       ({ reference }) => reference.proposalDigest === entry.accepted,
     );
   const selection = chosen ?? (linked ? keyOf(linked.reference) : undefined);
-  const choose = (key: string) => {
-    if (key !== selection) {
-      setSelection(key);
-      if (!draft.trim()) setRefine(undefined);
-    }
-  };
   const source = answers.find(
     ({ reference }) => keyOf(reference) === selection,
   );
   const selected = source?.reference;
+  const threadClosed =
+    !!selected && closedThreads.includes(selected.conversationId);
+  const versions = answers.filter(
+    ({ reference }) =>
+      reference.conversationId === selected?.conversationId &&
+      reference.originSessionId === selected?.originSessionId,
+  );
+  const revision = versions.findIndex((item) => item.reference === selected);
   const originalModel =
     source &&
     models.find(
@@ -388,6 +397,7 @@ function AgentPanel({
   const refining =
     refine &&
     refine === selection &&
+    !threadClosed &&
     selected &&
     answer.isSuccess &&
     originalModel &&
@@ -425,11 +435,19 @@ function AgentPanel({
         : undefined;
   const locked = busy || (!!pending && !terminal(state));
 
+  function selectAnswer(key: string) {
+    if (key === selection) return;
+    editor.change({ kind: 'comment' }, () => {
+      setSelection(key);
+      if (!draft.trim()) setRefine(undefined);
+    });
+  }
+
   async function dispatch(
     intent: SharedAgentRequest,
     action: 'send' | 'withdraw',
   ) {
-    if (sending.current) return;
+    if (sending.current) return false;
     sending.current = true;
     setBusy(true);
     setNotice('');
@@ -445,25 +463,43 @@ function AgentPanel({
         // A local preflight failure cannot resolve a previous lost reply.
         if (
           action === 'send' &&
-          (response.reason === 'context' || response.reason === 'capacity')
+          (response.reason === 'context' ||
+            response.reason === 'capacity' ||
+            response.reason === 'thread' ||
+            response.reason === 'definition')
         ) {
           if (pending?.intent.operationId === intent.operationId) {
-            setDraft(intent.prompt);
             const [answer] = intent.context.results;
-            if (answer) {
-              const key = keyOf(answer);
-              setSelection(key);
-              setRefine(key);
+            if (intent.review) {
+              if (answer)
+                setReturnedFeedback({
+                  answer: keyOf(answer),
+                  request: { prompt: intent.prompt, review: intent.review },
+                });
+            } else {
+              setDraft(intent.prompt);
+              if (answer) {
+                const key = keyOf(answer);
+                setSelection(key);
+                setRefine(key);
+              }
             }
           }
           setPending(undefined);
-          setNotice(
-            response.reason === 'context'
-              ? 'Review the latest Brief and answers before sending again.'
-              : 'Request limit reached. Try a shorter question or ask the host.',
-          );
+          if (response.reason === 'thread' && intent.target.kind === 'thread') {
+            const { conversationId } = intent.target.thread;
+            setClosedThreads((previous) => [...previous, conversationId]);
+          } else if (response.reason === 'definition') {
+            setModel('');
+          } else {
+            setNotice(
+              response.reason === 'context'
+                ? 'Review the latest Brief and answers before sending again.'
+                : 'Request limit reached. Try a shorter question or ask the host.',
+            );
+          }
           recheck();
-          return;
+          return false;
         }
         setNotice(
           action === 'withdraw'
@@ -472,9 +508,9 @@ function AgentPanel({
         );
         recheck();
         if (pending) void status.refetch();
-        return;
+        return false;
       }
-      if (action === 'send') {
+      if (action === 'send' && !intent.review) {
         setDraft('');
         setRefine(undefined);
       }
@@ -490,39 +526,52 @@ function AgentPanel({
       sending.current = false;
       setBusy(false);
     }
+    return true;
   }
 
-  function send() {
-    if (!selectedModel || !draft.trim() || locked || (refine && !refining))
-      return;
+  async function send(request?: ReviewRequest) {
+    const chosen = request ? originalModel : selectedModel;
+    const prompt = request?.prompt ?? draft.trim();
+    const answerRef = request ? selected : refining;
+    if (
+      !chosen ||
+      !prompt ||
+      locked ||
+      (request
+        ? !answerRef || !answer.isSuccess || threadClosed
+        : refine && !refining)
+    )
+      return false;
     const intent: SharedAgentRequest = {
       version: TASK_ROOM_SHARED_WORK_VERSION,
       operationId: randomCorrelationId(),
       expectedActorId: principalId,
       taskCreatedAt: task.taskCreatedAt,
-      agentId: selectedModel.agentId,
-      modelId: selectedModel.modelId,
-      prompt: draft.trim(),
+      agentId: chosen.agentId,
+      modelId: chosen.modelId,
+      expectedDefinitionFingerprint: chosen.expectedDefinitionFingerprint,
+      prompt,
+      ...(request ? { review: request.review } : {}),
       context: {
         version: TASK_ROOM_SHARED_CONTEXT_VERSION,
         brief: {
           documentRevision: brief.documentRevision,
           digest: brief.digest,
         },
-        results: refining ? [refining] : [],
+        results: answerRef ? [answerRef] : [],
       },
-      target: refining
+      target: answerRef
         ? {
             kind: 'thread',
             thread: {
               ...task,
-              conversationId: refining.conversationId,
-              originSessionId: refining.originSessionId,
+              conversationId: answerRef.conversationId,
+              originSessionId: answerRef.originSessionId,
             },
           }
         : { kind: 'new-thread' },
     };
-    void dispatch(intent, 'send');
+    return dispatch(intent, 'send');
   }
 
   return (
@@ -530,7 +579,7 @@ function AgentPanel({
       <section className="guest-agent" hidden={!open} aria-label="Task agent">
         <div className="guest-agent__row">
           <StatusChip>Text only · This Station</StatusChip>
-          {models.length === 1 ? (
+          {models.length === 1 && selectedModel ? (
             <span>
               {models[0].agentId} · {models[0].modelId}
             </span>
@@ -539,7 +588,10 @@ function AgentPanel({
               aria-label="Agent and model"
               disabled={locked || !!refine}
               value={selectedModel?.key ?? ''}
-              onChange={(event) => setModel(event.target.value)}
+              onChange={(event) => {
+                setModel(event.target.value);
+                setNotice('');
+              }}
             >
               {!selectedModel && (
                 <option value="">Choose an agent and model</option>
@@ -553,7 +605,7 @@ function AgentPanel({
           )}
         </div>
         <details>
-          <summary>Task brief · Answers visible to contributors</summary>
+          <summary>Task brief · Shared with contributors</summary>
           <strong>{brief.title}</strong>
           {brief.description && <p>{brief.description}</p>}
           <pre>{brief.text}</pre>
@@ -580,8 +632,9 @@ function AgentPanel({
                 <Button
                   key={key}
                   aria-pressed={selection === key}
+                  disabled={editor.busy}
                   variant={selection === key ? 'secondary' : 'ghost'}
-                  onClick={() => choose(key)}
+                  onClick={() => selectAnswer(key)}
                 >
                   Answer {index + 1} ·{' '}
                   {requesterId === principalId ? 'You' : 'Teammate'}
@@ -602,7 +655,12 @@ function AgentPanel({
           );
           if (index < 0 || key === selection) return null;
           return (
-            <Button key={key} variant="ghost" onClick={() => choose(key)}>
+            <Button
+              key={key}
+              variant="ghost"
+              disabled={editor.busy}
+              onClick={() => selectAnswer(key)}
+            >
               Open accepted answer {index + 1}
             </Button>
           );
@@ -611,10 +669,15 @@ function AgentPanel({
           source &&
           (answer.isSuccess ? (
             <>
-              <PublishedAnswer key={selection} text={answer.data} />
+              <PublishedAnswer
+                key={selection}
+                text={answer.data}
+                root={root}
+                revision={versions.length > 1 ? revision : undefined}
+              />
               {review && (
                 <GuestAnswerDecision
-                  key={selection}
+                  key={`decision-${selection}`}
                   shareId={shared.shareId}
                   apiBase={apiBase}
                   principalId={principalId}
@@ -636,22 +699,67 @@ function AgentPanel({
                   }}
                 />
               )}
-              {originalModel ? (
-                <Button
-                  variant="ghost"
-                  tone="link"
-                  disabled={locked || (!!refine && !refining)}
-                  onClick={() => {
-                    if (!refining) setModel(originalModel.key);
-                    setRefine(refining ? undefined : selection);
-                    field.current?.focus();
-                  }}
-                >
-                  {refining ? 'Detach answer' : 'Refine'}
-                </Button>
-              ) : (
-                <p role="status">The original agent or model is unavailable.</p>
-              )}
+              <GuestAnswerReview
+                key={`review-${selection}`}
+                apiBase={apiBase}
+                principalId={principalId}
+                task={task}
+                reference={selected}
+                open={open}
+                read={read}
+                root={root}
+                text={answer.data}
+                editor={editor}
+                agent={
+                  originalModel && {
+                    ...originalModel,
+                    brief,
+                    locked,
+                    threadClosed,
+                    send,
+                    recovery:
+                      returnedFeedback && returnedFeedback.answer === selection
+                        ? {
+                            request: returnedFeedback.request,
+                            clear: () => setReturnedFeedback(undefined),
+                          }
+                        : undefined,
+                  }
+                }
+                locate={({ reference, agentId, requesterId }) => {
+                  const key = keyOf(reference);
+                  const index = answers.findIndex(
+                    (item) =>
+                      item.agentId === agentId &&
+                      item.requesterId === requesterId &&
+                      keyOf(item.reference) === key,
+                  );
+                  return index < 0
+                    ? undefined
+                    : { number: index + 1, open: () => selectAnswer(key) };
+                }}
+              >
+                {threadClosed ? (
+                  <p role="status">This answer can no longer be refined.</p>
+                ) : originalModel ? (
+                  <Button
+                    variant="ghost"
+                    tone="link"
+                    disabled={locked || (!!refine && !refining)}
+                    onClick={() => {
+                      if (!refining) setModel(originalModel.key);
+                      setRefine(refining ? undefined : selection);
+                      field.current?.focus();
+                    }}
+                  >
+                    {refining ? 'Detach answer' : 'Refine'}
+                  </Button>
+                ) : (
+                  <p role="status">
+                    The original agent or model is unavailable.
+                  </p>
+                )}
+              </GuestAnswerReview>
             </>
           ) : answer.isError ? (
             <Button onClick={() => void answer.refetch()}>Retry answer</Button>
@@ -660,7 +768,11 @@ function AgentPanel({
           ))}
         {refine && !refining && (
           <div className="guest-agent__row guest-agent__actions">
-            <p role="status">Return to the attached answer or detach it.</p>
+            <p role="status">
+              {threadClosed && refine === selection
+                ? 'Detach to ask a new question.'
+                : 'Return to the attached answer or detach it.'}
+            </p>
             <Button onClick={() => setRefine(undefined)}>Detach</Button>
           </div>
         )}
@@ -731,6 +843,7 @@ function AgentPanel({
         {busy && <p role="status">Sending…</p>}
         {notice && <p role="status">{notice}</p>}
       </section>
+      <editor.DiscardModal />
       <DiscardModal />
     </>
   );

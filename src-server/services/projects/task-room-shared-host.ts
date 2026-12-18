@@ -18,6 +18,7 @@ interface Host
     | 'owners'
     | 'access'
     | 'readBrief'
+    | 'review'
   > {
   previews: FeaturePreviewRegistry;
   room: ProjectTaskRoomRuntime;
@@ -25,7 +26,6 @@ interface Host
   task(id: string): { projectId: string; createdAt: string } | null;
   nudge(id: string): void;
   personalHost(): boolean;
-  reviewEnabled(): boolean;
 }
 
 export function createSharedTaskHost(ports: Host) {
@@ -50,14 +50,19 @@ export function createSharedTaskHost(ports: Host) {
   function scope() {
     const epoch = generation();
     const reviewEpoch = previews.generation('task-review');
+    const reviewCurrent = () =>
+      previews.generation('task-review') === reviewEpoch &&
+      ports.review?.current() === true;
     const active = () => generation() === epoch && enabled();
     const sources: Omit<Owners, 'bridge'> = {
       ...ports,
+      review: ports.review && {
+        module: ports.review.module,
+        current: reviewCurrent,
+      },
       decisions: {
         store: events.taskReviewStore(),
-        current: () =>
-          previews.generation('task-review') === reviewEpoch &&
-          ports.reviewEnabled(),
+        current: reviewCurrent,
       },
       localModels: installedSharedOllamaModels,
       enabled: active,

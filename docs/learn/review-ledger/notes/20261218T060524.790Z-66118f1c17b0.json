@@ -1,0 +1,11 @@
+{
+  "revision": "bd5bacc6339767ee4156396e926ccd83c030afb3",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"#6653 type-only change: stream handlers and the injected approval/elicitation events are typed by Station's IStreamChunk union; casts removed, no event, field, counter or SSE frame changed (stream-event-union.test.ts drives every variant and pass-through type through the real /chat pipeline). Checked the citing pages' monitoring counters, reasoning/thinking handling and SSE claims; all still hold.","inputs":["src-server/runtime/streaming/handlers/ReasoningHandler.ts"]},
+
+    {"path":"packages/agent-runtime/CONTEXT.md","note":"#6653 type-only change: stream handlers and the injected approval/elicitation events are typed by Station's IStreamChunk union; casts removed, no event, field, counter or SSE frame changed (stream-event-union.test.ts drives every variant and pass-through type through the real /chat pipeline). Checked the citing pages' monitoring counters, reasoning/thinking handling and SSE claims; all still hold.","inputs":["src-server/runtime/streaming/handlers/ReasoningHandler.ts"]},
+
+    {"path":"packages/agent-runtime/README.md","note":"#6653 type-only change: stream handlers and the injected approval/elicitation events are typed by Station's IStreamChunk union; casts removed, no event, field, counter or SSE frame changed (stream-event-union.test.ts drives every variant and pass-through type through the real /chat pipeline). Checked the citing pages' monitoring counters, reasoning/thinking handling and SSE claims; all still hold.","inputs":["src-server/runtime/streaming/handlers/ReasoningHandler.ts"]}
+  ]
+}
