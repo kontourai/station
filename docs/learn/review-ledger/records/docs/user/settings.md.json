@@ -16,6 +16,8 @@
 
     "src-ui/src/views/settings/FeaturePreviewsSection.tsx",
 
+    "src-ui/src/components/notifications/ToastSettings.tsx",
+
     "src-server/routes/system/feature-previews.ts",
 
     "src-server/services/feature-previews/feature-preview-registry.ts",

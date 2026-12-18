@@ -32,7 +32,13 @@
 
     "src-server/routes/operations/__tests__/automations.routes.test.ts",
 
-    "src-server/services/automation/__tests__/github-poll.test.ts"
+    "src-server/services/automation/__tests__/github-poll.test.ts",
+
+    "src-server/routes/operations/automation-operator-proof.ts",
+
+    "src-server/runtime/automation-actions-runtime.ts",
+
+    "src-server/services/automation/__tests__/automation-actions-runtime.test.ts"
   ],
 
   "checks": []

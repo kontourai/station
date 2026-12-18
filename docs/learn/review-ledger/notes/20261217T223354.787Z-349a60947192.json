@@ -1,0 +1,7 @@
+{
+  "revision": "f1b587b741f101c7601ede8ea1b6da4b39ef93d6",
+
+  "notes": [
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Traced the extracted reviewer check from the answer route to the waiting step and its assigned principal. Reviewed the runtime tests for stale sessions, agent requests, wrong reviewers and redelivery. Both proposal actions check conversation access and reject agents. Confirm separately checks current operator authority before creation. Team assignment grants no configuration rights. This review used source and local fixtures only.","inputs":["docs/decisions/agent-proposed-automations.md","src-server/routes/operations/automations.ts","src-server/routes/operations/automation-operator-proof.ts","src-server/runtime/automation-actions-runtime.ts","src-server/services/automation/__tests__/automation-actions-runtime.test.ts"]}
+  ]
+}

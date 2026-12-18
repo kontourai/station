@@ -10,6 +10,14 @@
   "limits": "Browser fixtures cover selected interactions. Visual safety across every theme and client requires separate review.",
 
   "sources": [
+    "src-server/domain/workspace-background.ts",
+
+    "src-server/services/identity/custom-appearance.ts",
+
+    "src-server/routes/me/__tests__/custom-appearance.routes.test.ts",
+
+    "src-ui/src/lib/custom-appearance/visual-css.ts",
+
     "packages/contracts/src/custom-appearance.ts",
 
     "src-ui/src/lib/custom-appearance/controller.ts",

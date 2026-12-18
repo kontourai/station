@@ -1,0 +1,7 @@
+{
+  "revision": "502ba9fa07e26df8c06e5bef30934b5f60e3410a",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Edited Integration capability status so it no longer calls the strip a preview: chat-apps was its last named preview and #5862 had already removed the Customize strip. The API route and Repository sign-in details consumer are unchanged; anchors resolve (docs:links:check).","inputs":["docs/guides/connections.md"]}
+  ]
+}

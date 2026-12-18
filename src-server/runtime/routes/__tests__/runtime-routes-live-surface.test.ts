@@ -417,6 +417,115 @@ describe('live surface routes in the runtime composition', () => {
     }
   });
 
+  test('the composed Browser experience switch gates operator zoom off, on and off again, and turning it off mid-operation interrupts control', async () => {
+    const h = await setup();
+    const sessionId = 'bs_00000000-0000-4000-8000-000000000002';
+    const browserService = h.result.browserService!;
+    const registry = browserService.registry;
+    const view = {
+      browserSessionId: sessionId,
+      projectId: 'alpha',
+      principalKey: 'operator',
+      state: 'live',
+      generation: 1,
+    };
+    vi.spyOn(registry, 'getSession').mockReturnValue(view as never);
+    vi.spyOn(browserService, 'surfaceIdFor').mockReturnValue(SURFACE);
+    let turnOffDuringZoom = false;
+    const setZoom = vi
+      .spyOn(registry, 'setZoom')
+      .mockImplementation(async (_id, factor, options) => {
+        if (turnOffDuringZoom) {
+          await h.featurePreviews.setEnabled('browser-experience', false);
+          options?.guard?.();
+        }
+        return { ...view, zoomFactor: factor } as never;
+      });
+    h.result.liveSurfaceRegistry!.register(
+      new SyntheticLiveSurfaceProducer(SURFACE),
+      {
+        authorize: (principal, _surface, action, context) =>
+          authorizeBrowserSurfaceAction(
+            h.result.browserProjectAuthorizer!,
+            view,
+            principal,
+            action,
+            context,
+          ),
+      },
+    );
+    const operator = {
+      Authorization: `Bearer ${OPERATOR_SECRET}`,
+      'Content-Type': 'application/json',
+    };
+    const zoom = () =>
+      h.app.request(
+        `/api/browser/sessions/${sessionId}/zoom`,
+        {
+          method: 'POST',
+          headers: operator,
+          body: JSON.stringify({ factor: 1.25, generation: 1 }),
+        },
+        LOOPBACK,
+      );
+    const access = async () => {
+      const response = await h.app.request(
+        '/api/browser/projects/alpha/access',
+        { headers: operator },
+        LOOPBACK,
+      );
+      expect(response.status, JSON.stringify(h.errors.mock.calls)).toBe(200);
+      return ((await response.json()) as { data: Record<string, unknown> })
+        .data;
+    };
+    const expectDisabled = async () => {
+      const refused = await zoom();
+      expect(refused.status).toBe(404);
+      expect(await refused.json()).toMatchObject({
+        code: 'feature_preview_disabled',
+        previewId: 'browser-experience',
+      });
+      expect(await access()).toMatchObject({
+        role: 'operator',
+        experiencePreviewEnabled: false,
+      });
+    };
+    try {
+      // Off by default: refused before any effect.
+      await expectDisabled();
+      expect(setZoom).not.toHaveBeenCalled();
+
+      // On: the same caller reaches the registry under human control.
+      await h.featurePreviews.setEnabled('browser-experience', true);
+      expect(await access()).toMatchObject({ experiencePreviewEnabled: true });
+      const allowed = await zoom();
+      expect(allowed.status, JSON.stringify(h.errors.mock.calls)).toBe(200);
+      expect(await allowed.json()).toMatchObject({
+        success: true,
+        data: { browserSessionId: sessionId },
+      });
+      expect(setZoom).toHaveBeenCalledTimes(1);
+      expect(setZoom.mock.calls[0]?.[1]).toBe(1.25);
+
+      // Access loss mid-operation: the guard fails closed.
+      turnOffDuringZoom = true;
+      const interrupted = await zoom();
+      expect(interrupted.status).toBe(409);
+      expect(await interrupted.json()).toMatchObject({
+        code: 'control-interrupted',
+      });
+      turnOffDuringZoom = false;
+      expect(setZoom).toHaveBeenCalledTimes(2);
+
+      // Off again: refused before any effect, with no further registry call.
+      await expectDisabled();
+      expect(setZoom).toHaveBeenCalledTimes(2);
+    } finally {
+      await h.result.liveSurfaceRegistry!.dispose();
+      await browserService.shutdown();
+    }
+  });
+
   test('a human operator and a paired device are admitted; each is told who it is', async () => {
     const { app, result, device } = await setup();
     const registry = result.liveSurfaceRegistry!;
