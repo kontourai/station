@@ -1,0 +1,9 @@
+{
+  "revision": "4cbf7a48807f1b30cb2731e816cae472fa301331",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the three plan hashes against the public contract. Node computes SHA-256 directly with its default hexadecimal output, preserving the prompt, file and launch digest formats and stale-plan refusals.","inputs":["src-server/services/benchmarks/task-benchmark-replay-plan.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the operator instructions and shared history labels, the two judgment actions, and the overflow action for clearing a saved verdict. These changes do not alter the reviewed prompt or response identity.","inputs":["src-ui/src/views/task-workspace/TaskBenchmarkReplay.tsx"]}
+  ]
+}

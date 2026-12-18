@@ -1,0 +1,17 @@
+{
+  "revision": "8458dfb75df068f0400011f445b661b422d9be85",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Traced the compact phone reply from ChatInputArea through AgentModelChip and the shared picker. Verified multiline growth, scrolling and shrinkage in Chromium and checked the distinction between replies and Start.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/composer-sizing.browser.test.tsx","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the narrow rail, single footer and expandable effort controls against AgentModelPicker, the phone chat controls and the sizing and picker fixtures. Long labels can wrap, and the draft retains a separate column.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/composer-sizing.browser.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the phone layout and picker integration against the chat and responsive guidance. Draft entry, attachment, approval, session and keyboard paths keep their existing authorities. Phone model selection opens the shared sheet directly.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the phone layout and picker integration against the chat and responsive guidance. Draft entry, attachment, approval, session and keyboard paths keep their existing authorities. Phone model selection opens the shared sheet directly.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the responsive and chat guidance against the updated direct model selection, touch target and draft reservation scenarios. The phone flow no longer opens a separate Run settings step.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the responsive and chat guidance against the updated direct model selection, touch target and draft reservation scenarios. The phone flow no longer opens a separate Run settings step.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]}
+  ]
+}

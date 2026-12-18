@@ -474,22 +474,18 @@ shows the [start composer](../design/chat-composer.md) directly. The composer
 offers setup if no Agent is ready. Phones open the Chats list first.
 The mobile bar uses the same conversation-plus glyph to open a full-screen
 draft. Both forms retain a 44px minimum target and an accessible name.
-New-chat and running-chat controls share
-[ComposerRunControl](../../src-ui/src/components/ComposerRunControl.tsx): one
-Agent/model trigger opens Agent & model, containing the existing
-[ComposerChoice](../../src-ui/src/components/ComposerChoice.tsx) controls (plus
-Autopilot on phones so the reply bar stays a single row). Long
-trigger labels truncate; the sheet owns the full choices. On desktop a picker
-opened from Agent & model takes the panel's place (`yieldToChildPopover` on
-`ResponsiveDialogSurface`) and is clamped inside the composer column
-(`data-popover-boundary`); phones keep stacked sheets. In a reply on phones,
-a compact single-row squircle bar places `+` (attach, saved drafts, clear, and
-context actions) on the left, the expandable input in the middle, and the
-compact Agent mark, mic (while empty), and Stop/Send on the right; a slim
-whisper row above the bar holds live turn status, active Autopilot time, and
-the labelled Queue/Steer + Stop controls while typing. Project chat headers
-also keep a direct **Open in Coding** button so moving to Coding and Terminal
-stays one tap away. Targets remain at least 44px; picker menus are edge
+In a reply, [AgentModelChip](../../src-ui/src/components/agent-model/AgentModelChip.tsx)
+opens the Agent & model picker directly. A wide composer shows the agent rail,
+model list and options side by side. Narrow composers and phones keep the
+vertical agent rail beside the searchable model list with a single footer for
+run options, Autopilot and approvals. The Effort pill shows the current setting
+and expands inline to edit effort and speed or check the context window.
+Controls wrap when labels need more room. New chats use [ComposerRunControl](../../src-ui/src/components/ComposerRunControl.tsx).
+On phones, replies put attachments and draft actions in `+`, with the Agent
+mark and Mic beside the text; Send takes Mic's place once there is a draft, and
+Stop shows during a turn. The bar sits a small inset in from the screen edges. During a turn, typing moves Stop beside
+Queue or Steer above the draft. Project chat headers offer Coding when available.
+Attach, mic and Start share the new-chat action row. Targets remain at least 44px; picker menus are edge
 sheets on phones with their own
 scrolling list. Creation controls remain outside the scrolling lists. The mobile Chats list presents
 Input/Approval compactly and keeps reasons readable in full through details;

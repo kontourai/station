@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/tidy-saved-station-actions.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for the saved Station list in the connect package: one Switch or Retry action when a saved Station is expanded, with the destination address above its controls.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. @kontourai/station-connect is private, so this note produces no version or changelog entry under the current changesets configuration.",
+
+  "sources": [],
+
+  "checks": []
+}

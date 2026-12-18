@@ -1,0 +1,7 @@
+{
+  "revision": "b3c8b59eb0afef10174a2cf3026be8f8b505ef43",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Updated AgentModelPicker compact layout docs for vertical left Agent rail, searchable model list, and collapsible bottom Effort/context/Autopilot summary pill strip.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

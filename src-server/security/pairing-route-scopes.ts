@@ -989,6 +989,17 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit',
   },
+  // #6584: Open Factory runs read a Project checkout's Git objects, create a
+  // Task and record human gate answers. Access management is necessary,
+  // never sufficient: every leaf also requires the operator in person and
+  // not an agent, and run leaves require current Task authority.
+  {
+    id: '/api/open-factory-runs:operator',
+    method: '*',
+    prefix: '/api/open-factory-runs',
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
   // Epic #3439: Automation reads return bounded projections — hashed
   // transport keys, outcome codes, ids and secret-free sources, never a
   // payload or secret. The shared ledger is operator management.
@@ -2168,6 +2179,14 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     id: '/acp/registry/recheck:operate',
     method: 'POST',
     prefix: '/acp/registry/recheck',
+    exact: true,
+    scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
+    origin: 'explicit',
+  },
+  {
+    id: '/api/orchestration/sessions/:threadId/engine-mode:operate',
+    method: 'POST',
+    prefix: '/api/orchestration/sessions/:threadId/engine-mode',
     exact: true,
     scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
     origin: 'explicit',
@@ -4503,6 +4522,37 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     {
       method: 'POST',
       path: '/api/tasks/:taskId/benchmark/open-factory/inspect',
+    },
+    // #6583 replaying that case on local models, behind its own preview.
+    // The engine list and the run list use the family read tier; planning,
+    // starting, stopping and judging are POSTs and take operate. Starting
+    // runs engines in new worktrees, so the handlers also require the
+    // operator in person and not an agent, current access that may dispatch
+    // this Task and both benchmark Feature Previews; no station-control tool
+    // names them.
+    {
+      method: 'GET',
+      path: '/api/tasks/:taskId/benchmark/open-factory/replay/engines',
+    },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/benchmark/open-factory/replay/plan',
+    },
+    {
+      method: 'GET',
+      path: '/api/tasks/:taskId/benchmark/open-factory/replay/runs',
+    },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/benchmark/open-factory/replay/runs',
+    },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/benchmark/open-factory/replay/runs/:runId/cancel',
+    },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/benchmark/open-factory/replay/runs/:runId/arms/:index/verdict',
     },
     // Task review exposes Task content and personal comments: sensitive to the
     // exact room/Project authority. Reads use read standing; append-only person

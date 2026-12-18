@@ -1,0 +1,23 @@
+{
+  "revision": "b3c8b59eb0afef10174a2cf3026be8f8b505ef43",
+
+  "notes": [
+    {"path":"docs/guides/browser-workspace.md","note":"Checked useChatInput merge reconciliation with origin/main; browser workspace claims remain unchanged.","inputs":["docs/guides/browser-workspace.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked ChatDock merge reconciliation with origin/main; keyboard shortcut claims remain unchanged.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked docs/ui/responsive-action-surfaces.txt AgentModelPicker coverage note update; theming claims remain unchanged.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked ConversationBody, useChatInput, and mobile-chat-composer.spec.ts merge reconciliation; visual assistance claims remain unchanged.","inputs":["docs/guides/visual-assistance.md","src-ui/src/components/conversation/ConversationBody.tsx","tests/mobile-chat-composer.spec.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked docs/ui/responsive-action-surfaces.txt AgentModelPicker coverage note update; backend patterns remain unchanged.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked docs/ui/responsive-action-surfaces.txt AgentModelPicker coverage note update; frontend patterns remain unchanged.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Checked runtime-routes.ts merge reconciliation from #6405 onto origin/main; gateway reference remains accurate.","inputs":["docs/reference/local-v1-gateway.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked ConversationStationHandoff and shared AgentModelPicker reconciliation; getting-started walkthrough remains accurate.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ConversationStationHandoff.tsx","src-ui/src/__tests__/ConversationStationHandoff.test.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Checked ConversationBody merge reconciliation with origin/main; HTML replies guide remains unchanged.","inputs":["docs/user/html-replies.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

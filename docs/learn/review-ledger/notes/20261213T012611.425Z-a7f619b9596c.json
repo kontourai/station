@@ -1,0 +1,13 @@
+{
+  "revision": "78ac217399248a3668fb0a6d62773c0983840e54",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the Agent and model inventory entry against the committed Chromium fixture for phone options navigation and the 44px option action. The entry names the fixture coverage. It does not claim that a browser run passed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the Agent and model inventory entry against the committed Chromium fixture for phone options navigation and the 44px option action. The entry names the fixture coverage. It does not claim that a browser run passed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the Agent and model inventory entry against the committed Chromium fixture for phone options navigation and the 44px option action. The entry names the fixture coverage. It does not claim that a browser run passed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the Agent and model inventory entry against the committed Chromium fixture for phone options navigation and the 44px option action. The entry names the fixture coverage. It does not claim that a browser run passed.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

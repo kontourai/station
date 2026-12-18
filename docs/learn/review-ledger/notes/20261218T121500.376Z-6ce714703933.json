@@ -1,0 +1,7 @@
+{
+  "revision": "ffb1401cb8dc64d2247f18fae3cbeb9452a3a604",
+
+  "notes": [
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Switching journey drives Agent & model instead of the retired run setup panel; qualification steps unchanged","inputs":["tests/daily-driver-switching.spec.ts"]}
+  ]
+}

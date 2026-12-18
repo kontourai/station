@@ -48,6 +48,7 @@ import { DiffPanel } from '../components/coding-layout/DiffPanel';
 import { FileContentViewer } from '../components/coding-layout/FileContentViewer';
 import { useAutomationChatHold } from '../components/conversation/ConversationConnectionContext';
 import { TrackerBrand, trackerFromUrl } from '../components/icons/TrackerBrand';
+import { LazyBoundary } from '../components/LazyBoundary';
 import { LazyTaskMarkdown } from '../components/LazyTaskMarkdown';
 import { usePageHeader } from '../components/page-frame';
 import {
@@ -95,7 +96,6 @@ import {
 } from './task-experiences';
 import { automationItemRows } from './task-workspace/AutomationItemDetails';
 import { AutomationStepChoices } from './task-workspace/AutomationStepChoices';
-import { TaskBenchmarkPanel } from './task-workspace/TaskBenchmarkPanel';
 import { TaskCapabilityPath } from './task-workspace/TaskCapabilityPath';
 import { TaskLearningPanel } from './task-workspace/TaskLearningPanel';
 import { TaskMemoryPanel } from './task-workspace/TaskMemoryPanel';
@@ -131,6 +131,19 @@ const TASK_VIEWS = {
 } as const;
 
 type ReferenceKind = 'artifact' | 'receipt' | 'file' | 'external';
+
+const LazyTaskBenchmarkPanel = lazy(() =>
+  import('./task-workspace/TaskBenchmarkPanel').then(
+    ({ TaskBenchmarkPanel }) => ({
+      default: TaskBenchmarkPanel,
+    }),
+  ),
+);
+
+const loadFactoryRunPanel = () =>
+  import('./task-workspace/TaskOpenFactoryRunPanel').then((module) => ({
+    default: module.TaskOpenFactoryRunPanel,
+  }));
 
 const LazyTaskBasisWorkspacePane = lazy(() =>
   import('../workspace-panes/BasisWorkspacePane').then(
@@ -873,7 +886,12 @@ function TaskWorkspaceContent({
             authority={supervisionAuthority ?? undefined}
           />
         ) : null}
-        <TaskBenchmarkPanel task={graph.task} />
+        {graph.task.status === 'done' &&
+        flags.has('open-factory-benchmarks') ? (
+          <Suspense fallback={<SkeletonBlock label="Loading benchmark case" />}>
+            <LazyTaskBenchmarkPanel task={graph.task} />
+          </Suspense>
+        ) : null}
       </div>
       <div
         className="task-room-panel task-overview"
@@ -904,6 +922,20 @@ function TaskWorkspaceContent({
           </WhenAutomationSteps>
         ) : null}
         <TaskRoomRail task={graph.task} onBrief={() => setTab('Plan')} />
+        {/* Keep cancellation available on rehearsal Tasks even with the preview off. */}
+        {graph.task.createdBy === 'open-factory' && (
+          <LazyBoundary
+            key={`${graph.task.id}:${graph.task.createdAt}`}
+            load={loadFactoryRunPanel}
+            surface={{ id: 'task-factory-run', label: 'the factory run' }}
+            pending={<SkeletonBlock label="Loading factory run" />}
+            componentProps={{
+              projectId,
+              task: graph.task,
+              visible: tab === 'Overview',
+            }}
+          />
+        )}
         {tab === 'Overview' && (
           <TaskCapabilityPath
             taskId={graph.task.id}

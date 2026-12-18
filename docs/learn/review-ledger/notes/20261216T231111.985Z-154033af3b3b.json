@@ -1,0 +1,7 @@
+{
+  "revision": "d36c4ba2178641c1ee0b0326f66572eb1967353b",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Phone and desktop captures now target the shared agent and model dialog. The viewport bounds and responsive layout requirements are unchanged.","inputs":["src-ui/src/__tests__/ChatDockHeader.identityGeometry.test.tsx"]}
+  ]
+}

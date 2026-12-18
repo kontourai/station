@@ -279,6 +279,9 @@ with the same hostname as a discovered app origin; missing or ambiguous mappings
 leave approval HTTPS unavailable, without guessing or falling back to HTTP.
 An origin discovered as an app mapping cannot also be configured for approval.
 With the preview off, the legacy environment/HTTP behavior remains in effect.
+The local operator can still clear a saved origin while the preview is off
+(**Reset Station settings** does this); it then falls back to the environment
+value instead of returning when the preview is turned back on.
 Saving an origin neither provisions HTTPS nor grants access. See the
 [deployment HTTPS guide](../guides/deployment.md#reaching-the-consent-origin-over-https)
 for the operator-owned mapping and exact-origin requirements.

@@ -175,7 +175,9 @@ not sent across hostnames and a mismatch fails closed as `unauthenticated`. The 
 HTTPS origin is refused and the origin is not an `ALLOWED_ORIGINS` entry.
 Malformed legacy environment configuration still fails startup; malformed
 persisted-origin changes are rejected by the configuration mutation API rather
-than requiring a restart. With the preview enabled, existing review transactions
+than requiring a restart. The operator can clear a persisted origin with the
+preview off, so a value removed then does not take effect again when the
+preview is re-enabled; clearing restores the legacy fallback. With the preview enabled, existing review transactions
 stay pinned to their selected origin and cannot move to a new publication;
 unavailable or mismatched publication refuses review. Follow-up, out of scope
 here: the consent cookie is not `Secure`;
@@ -2722,7 +2724,8 @@ machine", and the difference is the residue, stated without softening:
   can grant access through the existing API. When the personal Station preview
   is on, the owner can approve one query or grant subsequent reads in the same
   session from the active chat. Chat-approved reads always use redacted output.
-  Station clears the in-memory grant when the session ends or resets.
+  Station clears the in-memory grant when the session ends or resets, and
+  turning the preview off clears every such grant and cancels open cards.
   Caller-less and weaker-assurance channels cannot use either path.
   Scrubbing the token from PTY/engine env closes the cheaper path that used
   to turn `printenv` into an ephemeral `home-possession` principal.

@@ -516,14 +516,13 @@ async function openDefaultAgentSession(
     .fill(options.firstMessage);
   await draft.getByRole('button', { name: 'Start', exact: true }).click();
   await expect(page.getByRole('region', { name: 'New chat' })).toHaveCount(0);
-  // The dock now holds the chat the draft started, bound to the same identity.
+  // The dock now holds the chat the draft started, bound to the same identity;
+  // its reply trigger names it (#6559).
   await expect(
-    await runSetupControl(page, (panel) =>
-      panel.getByRole('button', {
-        name: 'Agent & model: Station, Ollama, Llama3.2',
-        exact: true,
-      }),
-    ),
+    page.locator('.chat-input .chat-controls-row').getByRole('button', {
+      name: 'Agent & model: Station, Ollama, Llama3.2',
+      exact: true,
+    }),
   ).toBeVisible({ timeout: 10_000 });
   await waitForMockOrchestrationSse(page);
   if (options.answerWith) {

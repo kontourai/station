@@ -192,6 +192,9 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
     const context = deepStub({
       eventBus,
       featurePreviews: {
+        // configureRuntimeRoutes subscribes to preview changes at setup.
+        subscribe: () => () => {},
+        generation: () => 0,
         bind: bindPreview,
         taskInboxActions: bindPreview({ id: 'task-inbox-actions' }),
       },

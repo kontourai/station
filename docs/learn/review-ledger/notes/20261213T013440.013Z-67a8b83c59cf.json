@@ -1,0 +1,21 @@
+{
+  "revision": "ce9288c4411e307f0bd4d7096bd40543357424c4",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked Agent engine mark identity against the reply label helper and the observed session engine. A shared engine mark is shown once. Model and effort retain their separate visible text and their full accessible name.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Agent engine mark identity against the reply label helper and the observed session engine. A shared engine mark is shown once. Model and effort retain their separate visible text and their full accessible name.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the Agent mark identity forwarded by the canonical AgentIcon resolver. It controls duplicate marks in the reply chip and does not authorize any action.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the Agent mark identity forwarded by the canonical AgentIcon resolver. It controls duplicate marks in the reply chip and does not authorize any action.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the Agent mark identity forwarded by the canonical AgentIcon resolver. It controls duplicate marks in the reply chip and does not authorize any action.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the Agent mark identity forwarded by the canonical AgentIcon resolver. It controls duplicate marks in the reply chip and does not authorize any action.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the Agent mark identity forwarded by the canonical AgentIcon resolver. It controls duplicate marks in the reply chip and does not authorize any action.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the updated model and effort assertions against the direct picker trigger and Speed fields. The accessible name keeps Agent, model and reported effort together.","inputs":["src-ui/src/__tests__/ChatInputArea.test.tsx"]}
+  ]
+}

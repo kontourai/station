@@ -1,0 +1,7 @@
+{
+  "revision": "d48a133841c88871353050440898d2f0587e4f5b",
+
+  "notes": [
+    {"path":"docs/design/extensibility-audit.md","note":"Added ./client/session-engine-mode to scoped chat data and raised the entry point count to 93","inputs":["docs/design/extensibility-audit.md"]}
+  ]
+}
