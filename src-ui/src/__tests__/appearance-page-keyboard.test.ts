@@ -44,8 +44,10 @@ import { KeyboardShortcutsProvider } from './src-ui/src/contexts/KeyboardShortcu
 import { bindColorThemeToSettings } from './src-ui/src/lib/color-theme-apply';
 import { deviceSettingsStore } from './src-ui/src/lib/device-settings-store';
 import { AppearancePage } from './src-ui/src/pages/AppearancePage';
+import { prefersMotionTransitions } from './src-ui/src/lib/reduced-motion';
 bindColorThemeToSettings(document.documentElement, deviceSettingsStore);
 window.store = deviceSettingsStore;
+window.prefersMotionTransitions = prefersMotionTransitions;
 createRoot(document.getElementById('root')).render(
   createElement(QueryClientProvider, { client: new QueryClient() },
     createElement(ConnectionsProvider, { seedDefault: false },
@@ -632,6 +634,49 @@ describe.skipIf(!chromiumAvailable)('Appearance page keyboard', () => {
       await motion.getByRole('radio', { name: 'Reduced' }).isChecked(),
     ).toBe(true);
     expect(await rootAttribute(page, 'data-motion')).toBe('reduce');
+    await page.close();
+  });
+
+  test('page and component transitions are an opt-in that reduced motion switches off', async () => {
+    const page = await open();
+    const transitions = page.getByRole('switch', {
+      name: 'Page and component transitions',
+    });
+    const optedIn = () =>
+      page.evaluate(() =>
+        (
+          window as unknown as { prefersMotionTransitions: () => boolean }
+        ).prefersMotionTransitions(),
+      );
+    // Off by default: nothing on the root, and script-driven motion agrees.
+    expect(await transitions.isChecked()).toBe(false);
+    expect(await rootAttribute(page, 'data-motion-transitions')).toBeNull();
+    await transitions.focus();
+    await page.keyboard.press('Space');
+    expect(await transitions.isChecked()).toBe(true);
+    expect(await rootAttribute(page, 'data-motion-transitions')).toBe('on');
+    expect(await optedIn()).toBe(true);
+    // Station's own Reduced choice disables the opt-in without forgetting it.
+    await page
+      .getByRole('radiogroup', { name: 'Motion' })
+      .getByRole('radio', { name: 'Reduced' })
+      .check();
+    expect(await transitions.isDisabled()).toBe(true);
+    expect(await transitions.isChecked()).toBe(false);
+    expect(await optedIn()).toBe(false);
+    expect(await rootAttribute(page, 'data-motion-transitions')).toBe('on');
+    await page
+      .getByRole('radiogroup', { name: 'Motion' })
+      .getByRole('radio', { name: 'System' })
+      .check();
+    expect(await transitions.isChecked()).toBe(true);
+    // So does the device's reduced-motion request, live.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect.poll(() => transitions.isDisabled()).toBe(true);
+    expect(await optedIn()).toBe(false);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect.poll(() => transitions.isDisabled()).toBe(false);
+    expect(await optedIn()).toBe(true);
     await page.close();
   });
 

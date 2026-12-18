@@ -5,7 +5,8 @@
  * scale on it, with Comfortable also the default when the attribute is absent.
  * `data-motion="reduce"` collapses motion as the device's
  * `prefers-reduced-motion: reduce` does; `system` sets nothing, so the device
- * decides.
+ * decides. `data-motion-transitions="on"` is the opt-in for page and
+ * component transitions; it does nothing while motion is reduced.
  *
  * Mirrored, without imports, in `public/startup-theme.js`, which stamps both
  * before first paint. `bindColorThemeToSettings` (lib/color-theme-apply.ts)
@@ -18,6 +19,13 @@ import type {
 
 export const DENSITY_ATTRIBUTE = 'data-density';
 export const MOTION_ATTRIBUTE = 'data-motion';
+/**
+ * Present (`on`) when the person opted into page and component transitions.
+ * Styles gate on it together with the absence of reduced motion — see
+ * `prefersMotionTransitions` (lib/reduced-motion.ts) and the
+ * `motion-transitions.css` contract — so the attribute alone never animates.
+ */
+export const MOTION_TRANSITIONS_ATTRIBUTE = 'data-motion-transitions';
 
 /** Anything but an explicit `compact` (including a newer client's value) is Comfortable. */
 export function resolveDensity(value: unknown): DensityPreference {
@@ -41,5 +49,17 @@ export function applyMotion(root: HTMLElement, value: unknown): void {
       root.setAttribute(MOTION_ATTRIBUTE, 'reduce');
   } else if (root.hasAttribute(MOTION_ATTRIBUTE)) {
     root.removeAttribute(MOTION_ATTRIBUTE);
+  }
+}
+
+export function applyMotionTransitions(
+  root: HTMLElement,
+  value: unknown,
+): void {
+  if (value === true) {
+    if (root.getAttribute(MOTION_TRANSITIONS_ATTRIBUTE) !== 'on')
+      root.setAttribute(MOTION_TRANSITIONS_ATTRIBUTE, 'on');
+  } else if (root.hasAttribute(MOTION_TRANSITIONS_ATTRIBUTE)) {
+    root.removeAttribute(MOTION_TRANSITIONS_ATTRIBUTE);
   }
 }

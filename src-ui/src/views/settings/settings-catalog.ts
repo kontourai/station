@@ -1083,6 +1083,9 @@ const SETTINGS_CATALOG_SOURCE = [
       'density',
       'dark mode',
       'light mode',
+      'motion',
+      'animation',
+      'transitions',
     ],
   },
   {

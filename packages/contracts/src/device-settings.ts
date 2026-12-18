@@ -402,6 +402,15 @@ export interface DeviceSettings {
   density: DensityPreference;
   /** Whether motion follows the device or is reduced; see {@link MotionPreference}. */
   motion: MotionPreference;
+  /**
+   * Opt-in page and component transitions: routes cross-fade and slide, and
+   * dialogs, sheets, menus and panels animate in and out. Off by default, and
+   * inert while motion is reduced by the device or by {@link motion}, so it
+   * never overrides an accessibility setting. A separate key rather than a
+   * third {@link MotionPreference} value: a server that knows `motion`
+   * refuses a value it does not know, while it passes an unknown key through.
+   */
+  motionTransitions: boolean;
   /** Interface text size in percent of the type scale; see {@link TEXT_SIZE_DEFAULT}. */
   textSize: number;
   /**
@@ -891,6 +900,16 @@ export const DEVICE_SETTINGS_REGISTRY = [
     help: 'System follows this device’s reduced-motion setting; Reduced keeps animations to a minimum.',
     description: 'Interface motion: follow the device, or always reduce.',
     defaultValue: 'system',
+  }),
+  defineDeviceSetting({
+    key: 'motionTransitions',
+    scope: 'account',
+    descriptor: { kind: 'boolean' },
+    label: 'Page and component transitions',
+    help: 'Pages glide into place and dialogs, menus and panels animate in and out, unless motion is reduced.',
+    description:
+      'Opt-in page and component transitions; inert while motion is reduced.',
+    defaultValue: false,
   }),
   // Per device, not per account: a size and an installed font belong to the
   // screen they were chosen on, and nothing about them is stored on a Station.
@@ -1598,6 +1617,7 @@ export const PREFERENCE_DEVICE_KEYS = [
   'colorThemeAccent',
   'density',
   'motion',
+  'motionTransitions',
   'textSize',
   'interfaceFont',
   'codeFont',

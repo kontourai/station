@@ -27,6 +27,22 @@ export function prefersReducedMotion(): boolean {
 }
 
 /**
+ * True when the person opted into page and component transitions in
+ * Appearance (`data-motion-transitions="on"`, lib/display-preferences.ts) and
+ * motion is not reduced — by the device or by their own Reduced choice. Reduced
+ * motion always wins, so the opt-in can never override an accessibility
+ * setting. Read at call time, like `prefersReducedMotion`.
+ */
+export function prefersMotionTransitions(): boolean {
+  if (
+    typeof document === 'undefined' ||
+    document.documentElement?.getAttribute('data-motion-transitions') !== 'on'
+  )
+    return false;
+  return !prefersReducedMotion();
+}
+
+/**
  * A motion token (`--motion-fast`, `--motion-base`, …) read from `style` in
  * milliseconds, for animations driven from script that must last exactly as
  * long as the CSS ones. Tokens are authored in seconds or milliseconds, and

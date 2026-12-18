@@ -12,6 +12,7 @@ import { PageRow } from '../components/PageRow';
 import { PageSection } from '../components/PageSection';
 import { SegmentedChoice } from '../components/SegmentedChoice';
 import { TextSizeControl } from '../components/TextSizeControl';
+import { Toggle } from '../components/Toggle';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import {
   useDeviceSettings,
@@ -217,6 +218,22 @@ const MOTION_OPTIONS: readonly { value: MotionPreference; label: string }[] = [
   { value: 'reduce', label: 'Reduced' },
 ];
 
+const DEVICE_REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+
+function subscribeDeviceReducedMotion(onChange: () => void): () => void {
+  if (typeof window.matchMedia !== 'function') return () => {};
+  const query = window.matchMedia(DEVICE_REDUCED_MOTION);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+
+function readDeviceReducedMotion(): boolean {
+  return (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia(DEVICE_REDUCED_MOTION).matches
+  );
+}
+
 const APPLIED_ATTRIBUTES = [
   COLOR_THEME_ATTRIBUTE,
   COLOR_THEME_FLAVOR_ATTRIBUTE,
@@ -293,6 +310,13 @@ export function AppearancePage() {
     reveal();
   }, []);
   const settings = useDeviceSettings();
+  const deviceReducesMotion = useSyncExternalStore(
+    subscribeDeviceReducedMotion,
+    readDeviceReducedMotion,
+    () => false,
+  );
+  const motionReduced =
+    resolveMotion(settings.motion) === 'reduce' || deviceReducesMotion;
   const { setDeviceSetting, setDeviceSettings } = useDeviceSettingsActions();
   const { locale } = useLocale();
   const appearanceScope = useHostRequestAuthorityScope();
@@ -586,6 +610,24 @@ export function AppearancePage() {
               options={MOTION_OPTIONS}
               value={resolveMotion(settings.motion)}
               onChange={(next) => setDeviceSetting('motion', next)}
+            />
+          }
+        />
+        <PageRow
+          title="Page and component transitions"
+          description={
+            motionReduced
+              ? 'Off while motion is reduced.'
+              : 'Pages glide into place; dialogs, menus and panels animate in and out.'
+          }
+          control={
+            <Toggle
+              checked={settings.motionTransitions === true && !motionReduced}
+              disabled={motionReduced}
+              onChange={(checked) =>
+                setDeviceSetting('motionTransitions', checked)
+              }
+              label="Page and component transitions"
             />
           }
         />

@@ -37,6 +37,7 @@ const fields = {
   colorThemeAccent: colorThemeId.nullable(),
   density: z.enum(DENSITY_PREFERENCES),
   motion: z.enum(MOTION_PREFERENCES),
+  motionTransitions: z.boolean(),
   diffStyle: z.enum(['unified', 'split']),
   diffWrap: z.boolean(),
   chatShowReasoning: z.boolean(),
@@ -69,9 +70,9 @@ const fields = {
  * before color themes never opens: that server parses its document strictly,
  * so one unknown key there would fail every account preference after a
  * downgrade or with a shared home (docs/guides/release-rings.md,
- * release-channel-ports.md). A server that knows the sibling but not density
- * or motion keeps them (its values pass through) and leaves them out of its
- * view.
+ * release-channel-ports.md). A server that knows the sibling but not density,
+ * motion or motionTransitions keeps them (its values pass through) and leaves
+ * them out of its view.
  */
 const APPEARANCE_KEYS = [
   'colorTheme',
@@ -79,6 +80,7 @@ const APPEARANCE_KEYS = [
   'colorThemeAccent',
   'density',
   'motion',
+  'motionTransitions',
 ] as const;
 type AppearanceKey = (typeof APPEARANCE_KEYS)[number];
 const isAppearanceKey = (key: string): key is AppearanceKey =>
@@ -89,6 +91,7 @@ const {
   colorThemeAccent,
   density,
   motion,
+  motionTransitions,
   ...mainFields
 } = fields;
 const appearanceFields = {
@@ -97,6 +100,7 @@ const appearanceFields = {
   colorThemeAccent,
   density,
   motion,
+  motionTransitions,
 };
 /**
  * Known keys are validated; unknown ones (written by a newer server) pass
@@ -173,6 +177,7 @@ const patchSchema = z
     colorThemeAccent: fields.colorThemeAccent.nullable().optional(),
     density: fields.density.nullable().optional(),
     motion: fields.motion.nullable().optional(),
+    motionTransitions: fields.motionTransitions.nullable().optional(),
     diffStyle: fields.diffStyle.nullable().optional(),
     diffWrap: fields.diffWrap.nullable().optional(),
     chatShowReasoning: fields.chatShowReasoning.nullable().optional(),
