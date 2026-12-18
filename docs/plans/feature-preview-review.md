@@ -17,8 +17,7 @@ Two of the original 14 reviews remain due **January 8, 2027**.
 Workload budget settings graduated in #6579. Ten other reviews moved to
 **January 22**. Content trust and plugin recovery moved in #6579. Attention
 snoozes, GitHub automation observations, local speech, CLI Session reads,
-Session goals and Task review moved in #6601. Walkthroughs and Coordinator
-notes moved with their fixes below, and host images moved to **February 5**. Each record gives its own reason.
+Session goals and Task review moved in #6601. Walkthroughs moved with its fix below. Each record gives its own reason.
 
 The [December 16 inventory](https://github.com/kontourai/station/tree/f62fef8f4e3742b2ad135b0965c161d5a5ed6413/config/feature-previews)
 had 123 records. [The inventory after #6601](https://github.com/kontourai/station/tree/04d552f5b4d235028342475a19a27f72161acb5e/config/feature-previews)
@@ -29,6 +28,19 @@ Retiring **Chat apps** in #6601 preserved Task history and its
 [read API](../reference/api.md#integration-capability-status-and-task-write-back).
 The **GitHub Task updates** and **Jira and Linear** previews control which
 linked Tasks show history. A saved Chat apps choice alone cannot show it.
+
+## December 18 owner decisions
+
+After the December 17 fixes, the owner decided on December 18, 2026 to retire
+three previews without waiting out their 30-day windows, and to turn a fourth
+into an ordinary setting. Each section below records what changed.
+
+| Preview | Decision |
+| --- | --- |
+| `chat-host-images` | Graduated into a Station setting, on by default. A saved off choice stays off. |
+| `coordinator-picture` | Graduated into Coordinator chat. Removing a coordinator keeps the person's notes. |
+| `external-session-history` | Graduated into a setting, off by default, with consent for each engine. |
+| `device-access-chat-approval` | Stays in preview. The chat card now reports the tool install. |
 
 ## How to work through the list
 
@@ -248,45 +260,52 @@ cover the three feedback combinations and no job log read once turned off. The
 the original design at 390 and 1440 pixels in both themes. A live on and off
 comparison is still owed. Older clients fall back to the original design.
 
-## Coordinator notes stay in preview
+## Coordinator notes graduated into Coordinator chat
 
 The December 17 review found two defects. Deleting a conversation removed its
 designation but kept every person's note about it, and notes for work still
-in flight never expire. Unreadable notes also kept their places, so thirty of
+in flight never expired. Unreadable notes also kept their places, so thirty of
 them filled the picture for good. Deleting a conversation now removes its
 notes, and a full picture drops the oldest note its person can no longer read.
 A note the person still sees on Home is never dropped, even when the
-coordinator's narrower scope cannot read it. The
-[next review](../../config/feature-previews/coordinator-picture.json) moves
-from January 8 to January 22, alongside Coordinator chat.
+coordinator's narrower scope cannot read it.
+
+On December 18, 2026 the owner retired the separate switch and waived the rest
+of its window. Coordinator chat now gates the notes alone: with it on they are
+always available, and with it off nothing is read or written. A saved notes
+switch is ignored. Removing a coordinator, rather than replacing it, keeps the
+person's notes. Nobody reads them until the next designation, which shows them
+again, as the [personal coordinator decision](../decisions/personal-coordinator-session.md)
+records. Personal Stations keep an enabled, graduated `coordinator-picture`
+catalog entry for older Home pages, and it cannot be switched.
 
 The [route tests](../../src-server/routes/orchestration/__tests__/coordinator.routes.test.ts)
-cover a removed or replaced coordinator, eviction and the refusal when every
-note is still visible. The [mounted routes](../../src-server/runtime/routes/__tests__/runtime-routes-coordinator-preview.test.ts)
-cover turning the notes off mid-session and expiry across a restart.
-Combining with Coordinator chat should keep the chat usable without notes,
-keep notes while either switch is off and keep `DELETE /coordinator`
-available. First decide whether removing the coordinator should keep its
-notes, which come back on the next designation, and record a live on and off
-comparison.
+cover removing and then designating a coordinator again, eviction and the
+refusal when every note is still visible. The [mounted routes](../../src-server/runtime/routes/__tests__/runtime-routes-coordinator-preview.test.ts)
+cover notes following Coordinator chat alone, the ignored saved switch and
+expiry across a restart. No live on and off comparison was recorded before
+the owner's decision.
 
-## Host images wait for a setting
+## Host images graduated into a setting
 
 No host image fix landed after #4755 on November 18, so the original window
 closed December 18. The December 17 review then found that a chat on another
 Station showed or hid its stored images by this client's own choice, though
-the copies come from that Station. It now reads that Station's catalog. The
-[next review](../../config/feature-previews/chat-host-images.json) moves from
-January 8 to February 5. The earliest graduation date is January 17.
+the copies come from that Station. It now reads that Station's catalog.
 
-This is the only preview on by default, and operators who turned it off have
-that choice saved. Removing the switch would turn copying back on for them, so
-graduation needs an ordinary setting that inherits the saved choice. Older
-clients show stored images only while the catalog lists this preview as
-enabled, so the host must keep serving an enabled entry marked graduated. A
-transitional entry is dropped by the SDK, as the
+On December 18, 2026 the owner graduated the preview into **Chat images from
+the host** under **Settings → Agent runs**, on by default, and waived the rest
+of the window after the cross-Station fix. Only the operator can change it. A
+home whose operator had turned the preview off keeps it off, and every other
+home has it on, as [visual replies](../user/html-replies.md#images-saved-on-the-host)
+describes. Older clients show stored images only while the catalog lists this
+preview as enabled, so the host serves a graduated entry that follows the
+setting. A transitional entry is dropped by the SDK, as the
 [catalog tests](../../src-ui/src/components/chat/__tests__/host-images-catalog.test.tsx)
-show. Which files are admitted stays unchanged.
+show. A chat on another Station still reads that Station's entry, whether it
+has graduated or still offers the preview. Which files are admitted is
+unchanged. The [runtime test](../../src-server/runtime/bootstrap/__tests__/station-runtime-feature-previews.test.ts)
+covers the saved choice through upgrade, restart and reset.
 
 ## Dynamic route publications stays in preview
 
@@ -306,44 +325,54 @@ and off comparison are still owed. Combining it with other network previews
 must keep discovery, the saved origin and listener publication separate, and
 keep the per-request origin check.
 
-## External session history becomes a setting
+## External session history graduated into a setting
 
 The December 17 review found that a canceled, refused or failed first import
 still kept start records naming the provider, session, working folder and
 owner, though no conversation was saved. Station Control and conversation
 search use those records to find candidates. A request that would create the
 conversation now saves it whole or not at all. Records left by earlier
-canceled imports on existing homes are not removed. The
-[next review](../../config/feature-previews/external-session-history.json)
-moves from January 11 to January 22.
+canceled imports on existing homes are not removed.
+
+On December 18, 2026 the owner approved replacing the switch with an ordinary
+setting, off by default, with consent for each engine. **Host options** now has
+one switch and a choice per engine. A request is refused unless both the
+switch and that engine's consent are on, checked on every request and before
+each import write. A home whose preview was on keeps working, with the engines
+it could already reach consented. Listing ACP sessions still also needs
+`STATION_EXTERNAL_ACP_SESSIONS=1`, because that variable controls the
+capability probe that background follow uses. Refusals keep the
+`feature_preview_disabled` code, and personal Stations keep a graduated
+catalog entry that follows the switch. Hosted Stations still mount none of
+these routes. See the [session API](../reference/session-api.md).
 
 The [lifecycle tests](../../src-server/routes/__tests__/external-session-history.lifecycle.test.ts)
-use fixture transcript stores with the real routes. They cover the preview off,
-turning it off between and during requests, importing twice and after a
-restart without duplicates, a source becoming unreadable before or between
-pages, and imports surviving the preview being turned off. Consent is the
-switch, owner standing on every request and one chosen conversation at a time;
-there is no per-provider consent store. Replace the switch with an ordinary
-setting that stays off by default, and keep hosted Stations without these
-routes.
+use fixture transcript stores with the real routes. They cover the switch off,
+one engine consented and another refused, consent withdrawn between requests
+and during an import, the migration, refused changes by a non-owner or an
+agent, importing twice and after a restart without duplicates, and imports
+surviving withdrawn consent.
 
-## Device access chat approval becomes a setting
+## Device access chat approval reports its install
 
 The December 17 review found no defect, so its January 12 review stands. The
 last fix on the approval path landed November 28, so it can qualify from
 December 28. The [route tests](../../src-server/routes/__tests__/device-agent.routes.test.ts)
-now cover a Station agent with operator credentials being refused a decision,
+cover a Station agent with operator credentials being refused a decision,
 a pending request refused once the preview is off, and an install failure
 followed by revocation. Every control call rereads Agent access, so turning it
 off refuses the next action in an open session.
 
-The operator approves every request, so the switch adds no consent. It lets
-the operator stop agents asking at all, which is worth keeping as an ordinary
-setting that stays off by default. A failed install leaves Agent access on,
-which the device control decision documents, but the chat card still says
-**Device access approved**. Decide whether the card should report the install
-failure, which needs a new proposal state, before the setting replaces the
-switch. A live on and off comparison is still owed.
+A failed install leaves Agent access on, which the device control decision
+documents. On December 18, 2026 the owner asked the chat card to say so. An
+approved request now carries an optional install outcome, read from the
+toolchain each time, and the card shows the install in progress, the installed
+version, or the failure with its reason and a **Retry** that only reinstalls
+the tool. Older clients ignore the field and show a plain approval, as
+[browser and devices](../reference/browser-and-devices.md) describes. The
+[card tests](../../src-ui/src/components/chat/__tests__/DeviceAccessProposalCard.test.tsx)
+cover each state. The switch should still become an ordinary setting that
+stays off by default, and a live on and off comparison is still owed.
 
 ## Task resume stays in preview
 
