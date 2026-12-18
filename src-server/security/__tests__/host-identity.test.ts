@@ -6,9 +6,7 @@ import {
 import {
   chmodSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
-  realpathSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -16,9 +14,9 @@ import {
 } from 'node:fs';
 import { createServer, request, type Server } from 'node:https';
 import type { AddressInfo } from 'node:net';
-import { tmpdir, userInfo } from 'node:os';
-import { join } from 'node:path';
+import { userInfo } from 'node:os';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import {
   HOST_LISTENER_CERTIFICATE_LIFETIME_MS,
   HostIdentityError,
@@ -28,15 +26,14 @@ import {
 
 const posixIt = process.platform === 'win32' ? it.skip : it;
 
+const makeTempDir = trackTempDirs();
 let home: string;
 let otherHome: string;
 const servers: Server[] = [];
 
 beforeEach(() => {
-  home = realpathSync(mkdtempSync(join(tmpdir(), 'station-host-identity-')));
-  otherHome = realpathSync(
-    mkdtempSync(join(tmpdir(), 'station-host-identity-other-')),
-  );
+  home = makeTempDir('station-host-identity-');
+  otherHome = makeTempDir('station-host-identity-other-');
 });
 afterEach(async () => {
   await Promise.all(
@@ -48,8 +45,6 @@ afterEach(async () => {
         }),
     ),
   );
-  rmSync(home, { recursive: true, force: true });
-  rmSync(otherHome, { recursive: true, force: true });
 });
 
 /** A real TLS server presenting a listener certificate of `identityHome`. */

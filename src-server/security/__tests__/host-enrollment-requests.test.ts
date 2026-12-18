@@ -10,15 +10,12 @@ import {
   existsSync,
   linkSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
-  realpathSync,
   rmSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   type HostEnrollmentTranscript,
@@ -27,7 +24,8 @@ import {
   hostEnrollmentRequestMessage,
   hostEnrollmentRequestsDirectory,
 } from '@kontourai/station-shared/host-enrollment';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import {
   type HostEnrollmentRequestInput,
   HostEnrollmentRequests,
@@ -36,13 +34,14 @@ import {
 const posixIt = process.platform === 'win32' ? it.skip : it;
 const ENVIRONMENT = 'env-test';
 
+const makeTempDir = trackTempDirs();
 let home: string;
 let now: number;
 let pin: string;
 let requests: HostEnrollmentRequests;
 
 beforeEach(() => {
-  home = realpathSync(mkdtempSync(join(tmpdir(), 'station-enrollment-')));
+  home = makeTempDir('station-enrollment-');
   now = Date.parse('2026-12-18T12:00:00Z');
   pin = 'pin-one';
   requests = new HostEnrollmentRequests({
@@ -53,7 +52,6 @@ beforeEach(() => {
   });
   requests.prepare();
 });
-afterEach(() => rmSync(home, { recursive: true, force: true }));
 
 interface Client {
   id: string;

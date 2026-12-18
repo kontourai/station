@@ -69,9 +69,7 @@ export function formatReadinessHandshake(
     event: 'listening',
     port,
     host,
-    ...(pinnedHost
-      ? { tlsPort: pinnedHost.tlsPort, pin: pinnedHost.pin }
-      : {}),
+    ...(pinnedHost ? { tlsPort: pinnedHost.tlsPort, pin: pinnedHost.pin } : {}),
   };
   return `${JSON.stringify(payload)}\n`;
 }
