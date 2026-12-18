@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/worktree-cleanup-follow-ups.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for reporting that Session cleanup kept a Project worktree for its submodule repositories and for finer discard inspection states, including Git locks.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility.",
+
+  "sources": [],
+
+  "checks": []
+}

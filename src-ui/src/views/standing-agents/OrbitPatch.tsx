@@ -1,4 +1,14 @@
+import {
+  ORBIT_PATCHES,
+  type StandingAgentRecord,
+} from '@kontourai/station-contracts/standing-agents';
 import { type KeyboardEvent, type ReactNode, useId } from 'react';
+
+export function patchVariant(agent: Pick<StandingAgentRecord, 'id' | 'patch'>) {
+  return agent.patch
+    ? ORBIT_PATCHES.indexOf(agent.patch)
+    : agent.id.charCodeAt(0) % ORBIT_PATCHES.length;
+}
 
 export type OrbitRunTrigger = 'manual' | 'schedule' | 'webhook' | 'unknown';
 

@@ -1,6 +1,7 @@
 import {
   MISSING_TOOL_SERVER_ARGUMENT_VALUE,
   TOOL_SERVER_ARGUMENTS_UNVERIFIED,
+  UNSAVED_TOOL_SERVER_SECURE_FIELD,
 } from '@kontourai/station-contracts/tool-server-arguments';
 
 const FALLBACK_TOOL_SERVER_REASON =
@@ -22,6 +23,7 @@ const STATION_OWNED_TOOL_SERVER_REASONS = new Set([
   'transport_error: Tool server transport failed',
   'transport_error: ' + MISSING_TOOL_SERVER_ARGUMENT_VALUE,
   'transport_error: ' + TOOL_SERVER_ARGUMENTS_UNVERIFIED,
+  'transport_error: ' + UNSAVED_TOOL_SERVER_SECURE_FIELD,
   'network_error: Tool server could not be reached',
   'authentication_error: Tool server authentication failed',
   FALLBACK_TOOL_SERVER_REASON,

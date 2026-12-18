@@ -1,0 +1,41 @@
+{
+  "path": "docs/design/shared-task-channels.md",
+
+  "kind": "design",
+
+  "state": "classified",
+
+  "summary": "Owner-directed target experience for shared Task channels (program #3034): the journey from backlog item to accepted result, handoff to a second person, room navigation, channel interaction, sharing and acceptance. The parts it states as already available were checked against the Task workspace, Task room conversation, shared Task host, coordinator proposal routes and publication service. docs/plans/shared-work-delivery.md owns delivery tracks and docs/design/task-room-agent-requests.md owns the implemented request contract.",
+
+  "limits": "Source inspection only; no tests or browser journeys were run. The document is a target, not a release claim, and the second-person handoff, people and Agent profiles, Inbox routing, reviewed lessons, independent Station and public sharing sections are proposals. Phone layout and multi-identity behavior were not exercised.",
+
+  "sources": [
+    "src-ui/src/views/TaskWorkspaceView.tsx",
+
+    "src-ui/src/views/task-workspace/TaskRoomPage.tsx",
+
+    "src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx",
+
+    "src-ui/src/views/account/GuestAnswerDecision.tsx",
+
+    "src-ui/src/views/account/account-entry-continuation.ts",
+
+    "src-server/services/projects/task-room-shared-host.ts",
+
+    "src-server/services/projects/project-shared-task-service.ts",
+
+    "src-server/routes/projects/project-room-routes.ts",
+
+    "src-server/capabilities/station-capability-flags.ts",
+
+    "src-server/services/feature-previews/feature-preview-registry.ts",
+
+    "docs/reference/api.md",
+
+    "docs/user/settings.md",
+
+    "docs/architecture/module-map.md"
+  ],
+
+  "checks": []
+}

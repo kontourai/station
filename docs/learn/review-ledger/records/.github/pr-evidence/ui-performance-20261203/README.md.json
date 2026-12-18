@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/ui-performance-20261203/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Bounded visual evidence for #5823 and a dependent stylesheet change: baseline and candidate contact sheets of the Help menu and the active-row Actions button, and a fault view of the portaled composer reset, at 390 and 1440 pixels in both themes. Added on 2026-12-03 by commit b5f9104be2 (PR #5834, fix(ui): defer conversation styles without cold-control regressions).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says the desktop sheets were inspected downscaled only and that the set does not establish final-head coverage, device behavior or any speed improvement.",
+
+  "sources": [],
+
+  "checks": []
+}
