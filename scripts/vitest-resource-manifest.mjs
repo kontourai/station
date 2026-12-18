@@ -151,6 +151,9 @@ export const COORDINATOR_EXCLUSIVE_VITEST_FILES = Object.freeze([
 // has measured — and the branch that reds is then whichever one happened to
 // add the next spawn, not the design that made the deadline fragile.
 export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
+  // The benchmark route fixture creates a real repository with distinct base and final commits.
+  'src-server/routes/orchestration/__tests__/task-benchmark-routes.test.ts',
+  'src-server/services/benchmarks/__tests__/task-benchmark-source.test.ts',
   'src-server/routes/agents/__tests__/tools.intake.process.test.ts',
   // The real report subprocess reads fixture databases while the writer is live.
   'src-server/services/infra/__tests__/storage-report.test.ts',

@@ -4492,6 +4492,23 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // No station-control tool names either route.
     { method: 'POST', path: '/api/tasks/from-work-item' },
     { method: 'GET', path: '/api/tasks/:taskId/work-item' },
+    // #6583 a done Task as an Open Factory benchmark case. All three answer
+    // renderings and parse results only: nothing is written, started or sent
+    // to a provider. The draft read uses the family read tier; the export
+    // and file check are POSTs and take operate, so a read-tier device cannot
+    // carry Task content out as files. The handlers also require the
+    // operator in person and not an agent, current Task read access and the
+    // `open-factory-benchmarks` Feature Preview; no station-control tool
+    // names them.
+    { method: 'GET', path: '/api/tasks/:taskId/benchmark/open-factory' },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/benchmark/open-factory/export',
+    },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/benchmark/open-factory/inspect',
+    },
     // Task review exposes Task content and personal comments: sensitive to the
     // exact room/Project authority. Reads use read standing; append-only person
     // comments and transitions use operate standing. Send starts an agent turn

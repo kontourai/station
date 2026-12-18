@@ -96,6 +96,7 @@ import {
 } from './task-experiences';
 import { automationItemRows } from './task-workspace/AutomationItemDetails';
 import { AutomationStepChoices } from './task-workspace/AutomationStepChoices';
+import { TaskBenchmarkPanel } from './task-workspace/TaskBenchmarkPanel';
 import { TaskCapabilityPath } from './task-workspace/TaskCapabilityPath';
 import { TaskLearningPanel } from './task-workspace/TaskLearningPanel';
 import { TaskMemoryPanel } from './task-workspace/TaskMemoryPanel';
@@ -878,6 +879,7 @@ function TaskWorkspaceContent({
             authority={supervisionAuthority ?? undefined}
           />
         ) : null}
+        <TaskBenchmarkPanel task={graph.task} />
       </div>
       <div
         className="task-room-panel task-overview"
