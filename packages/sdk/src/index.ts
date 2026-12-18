@@ -198,6 +198,7 @@ export {
   invokeAgent,
   invokeWithRunReceipt,
   NativeInvocationIndeterminateError,
+  StreamMessageError,
   scanKnowledgeDirectory,
   searchKnowledge,
   sendMessage,
@@ -206,7 +207,13 @@ export {
   updateKnowledgeNamespace,
   uploadKnowledge,
 } from './api';
-export type { InvokeRunReceipt } from './api-agent-runtime';
+export type {
+  InvokeRunReceipt,
+  SendMessageOptions,
+  SendMessageResult,
+  StreamMessageOptions,
+  StreamMessageResult,
+} from './api-agent-runtime';
 export { hasCapability } from './capability';
 export type {
   ClientRawEgressPolicy,

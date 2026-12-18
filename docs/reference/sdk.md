@@ -3452,52 +3452,84 @@ Import this exceptional-path API from
 prevents the parser and transport from joining the initial application bundle
 through the root SDK barrel.
 
-### `sendMessage(agentSlug, content, options?): Promise<any>`
+### `sendMessage(agentSlug, content, options?): Promise<SendMessageResult>`
 
-Posts to the framework's `/agents/:id/text` route and returns its JSON response.
-This is not the canonical orchestration chat/Session API and does not dispatch
-an arbitrary external-engine Agent. Use the bound chat actions or the
+Posts `{ input, model? }` to Station's `POST /agents/:slug/invoke` and resolves
+with the Agent's reply. The route runs one turn of an active Station-engine
+Agent without a conversation or Dock entry, so the only option is `model`. To
+continue a conversation or send attachments, use `streamMessage`. This is not
+the canonical orchestration chat/Session API and does not dispatch an
+arbitrary external-engine Agent. Use the bound chat actions or the
 [Session API](./session-api.md) for that workflow. Request authorization,
 available runtime Agents and provider configuration still apply.
 
 ```ts
 interface SendMessageOptions {
   model?: string;
-  conversationId?: string;
-  userId?: string;
-  attachments?: Array<{ type: string; content: string; mimeType?: string }>;
+}
+
+interface SendMessageResult {
+  text: string;
+  runId?: string; // the native invocation record; older servers omit it
 }
 ```
 
 ```ts
-const result = await sendMessage('my-agent', 'Hello', { conversationId: 'abc' });
+const { text } = await sendMessage('my-agent', 'Hello');
 ```
 
-### `streamMessage(agentSlug, content, options?): Promise<void>`
+A refusal, such as 404 for an unknown Agent, rejects with the route's `error`
+text. A received response with no reply text rejects as an invalid response.
+Like `invokeAgent`, a 409 uncertainty envelope, or a response lost after the
+request was sent, rejects with `NativeInvocationIndeterminateError`. Work may
+have started, so do not retry automatically.
 
-Posts to the framework's `/agents/:id/stream` route. `onChunk` receives decoded
-transport chunks, including SSE framing; the helper does not parse them into
-message text or canonical Session events. Transport chunk boundaries are not
-event boundaries. `onComplete` means the response body ended, not that a
-canonical turn-completion receipt was observed.
+### `streamMessage(agentSlug, content, options?): Promise<StreamMessageResult>`
+
+Posts one user turn to Station's `POST /api/agents/:slug/chat`, the same route
+and request body as `streamConversationTurn`. It reads the route's server-sent
+events and resolves once Station sends `[DONE]`. `model`, `conversationId` and
+`userId` travel in the request's `options`. `attachments` (`{ data, type }`,
+where `data` is a URL or data URL and `type` its media type) become file parts
+of the user message.
 
 ```ts
-interface StreamMessageOptions extends SendMessageOptions {
-  onChunk?: (chunk: string) => void;
-  onComplete?: () => void;
+interface StreamMessageOptions {
+  model?: string;
+  conversationId?: string; // omit to start a new conversation
+  userId?: string; // the conversation owner; defaults to the signed-in user
+  attachments?: ChatAttachmentInput[];
+  onChunk?: (text: string) => void;
+  onComplete?: (result: StreamMessageResult) => void;
   onError?: (error: Error) => void;
 }
+
+interface StreamMessageResult {
+  text: string; // every text delta, joined
+  conversationId?: string;
+  clientTurnId?: string; // from the X-Station-Client-Turn-Id header
+  finishReason?: string;
+}
 ```
 
 ```ts
-await streamMessage('my-agent', 'Explain this', {
-  onChunk: (chunk) => rawStreamParser.feed(chunk),
-  onComplete: () => rawStreamParser.end(),
+const { text, conversationId } = await streamMessage('my-agent', 'Explain this', {
+  onChunk: (delta) => output.append(delta),
 });
+await streamMessage('my-agent', 'And then?', { conversationId });
 ```
 
-`rawStreamParser` is caller-supplied and must understand the framework's event
-format. For Station's user-facing chat, prefer its canonical Session stream.
+`onChunk` receives each reply text delta, in order. Other frames, such as
+reasoning, tool and approval frames, are not surfaced. A turn that waits for a
+tool approval waits for the person to answer it in Station. `onComplete`
+receives the value the call resolves to. `onError` receives the error the call
+rejects with, once. A refused request rejects with `ChatHttpError` (status,
+`serverMessage`, `code`, and `outcome: 'indeterminate'` for a turn that may
+already have run). An `error` frame, a malformed frame, or a body that ends
+before `[DONE]` rejects with `StreamMessageError` (`code` and `statusCode` when
+the frame carried them). After an `error` frame the helper reads on to
+`[DONE]`, so the route can settle the turn. For Station's user-facing chat,
+prefer its canonical Session stream.
 
 ### `invokeAgent(agentSlug, content, options?): Promise<any>`
 
