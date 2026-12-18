@@ -91,8 +91,11 @@ engine’s own `/stats` command to that engine. Reported costs and estimates
 have separate labels. Turn off **Show estimated costs** in Settings to see
 only reported costs.
 
-Type `/` in the chat composer to inspect available commands. Quote text that
-must be one argument:
+Type `/` at the start of a message to inspect available commands. The list
+puts the closest name or alias first, then commands whose description has a
+word starting with what you typed. Arrow keys move through it and Enter or Tab
+chooses. With text after the command word, choosing a command replaces the
+word and keeps the rest of the message. Quote text that must be one argument:
 
 ```text
 /summarize "This is a long piece of text"
@@ -197,11 +200,20 @@ owns file loading/watching. MCP prompts are listed and run by the
 [prompt service](../../src-server/services/plugins/mcp-prompts.ts). The
 [MCP prompt runner](../../src-ui/src/slashCommands/mcpPrompt.ts) loads when
 the dispatcher matches an offered prompt.
+The [command menu](../../src-ui/src/components/chat/SlashCommandSelector.tsx)
+ranks offered commands with the shared
+[composer search](../../src-ui/src/components/AutocompleteSelector.tsx); the
+[autocomplete state](../../src-ui/src/hooks/useAutocompleteState.ts) opens it
+only for a `/` that begins the message, using the
+[trigger detector](../../src-ui/src/lib/composerTrigger.ts).
 
 Existing [catalog tests](../../src-ui/src/__tests__/useSlashCommands.test.ts) and
 [skill-handler tests](../../src-ui/src/__tests__/useSlashCommandHandler.skills.test.tsx)
-exercise synthetic chat state and bodies. They do not establish that a live
-engine supports a particular slash command. The
+exercise synthetic chat state and bodies. The
+[ranking tests](../../src-ui/src/__tests__/SlashCommandSelector.ranking.test.tsx)
+and [composer tests](../../src-ui/src/__tests__/ChatInputArea.test.tsx) cover
+menu order, start-only opening and keyboard selection in jsdom. They do not
+establish that a live engine supports a particular slash command. The
 [MCP prompt route tests](../../src-server/routes/agents/__tests__/mcp-prompts.routes.test.ts)
 run a fixture MCP server's prompt through the real route and `MCPService`;
 the [prompt handler tests](../../src-ui/src/__tests__/useSlashCommandHandler.mcpPrompts.test.tsx)

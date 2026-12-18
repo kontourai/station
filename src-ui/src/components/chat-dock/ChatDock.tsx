@@ -256,7 +256,7 @@ import {
   useDockCompanion,
 } from '../chat/ChatInteractionContexts';
 import type { ChatTurnPatchTarget } from '../chat/ChatTurnPatchContext';
-import { durableMentionAuthority } from '../chat/composer-mentions';
+import { durableMentionAuthority } from '../chat/composer-mention-authority';
 import { publishReferenceableConversations } from '../chat/conversationReferenceDrag';
 import type {
   ForkTurnSource,
