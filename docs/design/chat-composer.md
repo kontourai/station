@@ -134,7 +134,28 @@ the dock is maximized. Slash commands, `/model` and `@` file results all open
 through one anchored popup outside the composer, so no composer clipping can cut
 them off. The `@` list closes when the input loses focus (pressing inside the
 list does not take focus) and reopens when focus returns with the caret in an
-`@` query. Child transcripts use the chat pane. Its title becomes an ancestor breadcrumb while the dock controls stay visible. Back, Escape and system Back return to the parent; each child keeps its own reader. Engine tool results join their recorded call IDs in the shared tool rows. Live child-work state refreshes the reader and stops polling when the child settles.
+`@` query.
+
+These menus follow the caret, read by the
+[trigger detector](../../src-ui/src/lib/composerTrigger.ts). `@` opens for the
+word at the caret anywhere in the draft, including after an opening bracket or
+quote, but not inside a word such as an email address. `/` opens only for the
+message's first word, because a command runs as the whole message; with text
+after that word, choosing a command replaces the word and keeps the text.
+`#` is detected for pull request references but opens no menu yet. Moving the
+caret out of the word closes its list, and a word longer than 256 characters
+is treated as pasted text. One
+[ranking rule](../../src-ui/src/components/AutocompleteSelector.tsx) orders commands and
+the `/model` list: whole name, name prefix, a word
+in the name, anywhere in the name, letters in order from a word start, then
+description words. Aliases count as names; ties keep a fixed order. `@` files
+keep the order the Station's workspace index ranks them in. The lists
+take Arrow keys, Enter and Tab from the textarea (Enter that ends an IME
+composition stays with the IME), name the highlighted row through
+`aria-activedescendant`, keep it on the same item while results refresh and
+scroll it into view. A pointer press selects without moving focus.
+
+Child transcripts use the chat pane. Its title becomes an ancestor breadcrumb while the dock controls stay visible. Back, Escape and system Back return to the parent; each child keeps its own reader. Engine tool results join their recorded call IDs in the shared tool rows. Live child-work state refreshes the reader and stops polling when the child settles.
 A child reader names its parent above the transcript. A running engine child
 with a reported steer target can receive text in its own bottom composer when
 the operator can continue its parent conversation. The child's reported model
