@@ -139,7 +139,11 @@ holds those notifications until the browser has captured the outgoing page,
 then applies them in one `flushSync`. The URL and the store's own state still
 change synchronously, and `renderedLocationPathname()` keeps App rendering the
 departing pathname until then. A replaced entry passes no hop, so a redirect
-never animates. [Motion](../../design/motion.md#expressive-page-transitions) owns
+never animates. The seam itself is small and on the startup path; the held
+state and the transition are
+[`route-view-transition-start.ts`](../../../src-ui/src/app-shell/route-view-transition-start.ts),
+which the Expressive chunk installs once someone chooses Expressive, so
+until then nothing is held. [Motion](../../design/motion.md#expressive-page-transitions) owns
 the visual contract and the reasons for not using React's `<ViewTransition>`;
 `tests/route-view-transitions.spec.ts` covers it in Chromium only.
 

@@ -18,7 +18,7 @@ import type {
   DensityPreference,
   MotionPreference,
 } from '@kontourai/station-contracts/device-settings';
-import { loadComponentMotionStyles } from './component-motion';
+import { loadComponentMotion } from './component-motion';
 
 export const DENSITY_ATTRIBUTE = 'data-density';
 export const MOTION_ATTRIBUTE = 'data-motion';
@@ -40,8 +40,8 @@ export function applyDensity(root: HTMLElement, value: unknown): void {
 
 export function applyMotion(root: HTMLElement, value: unknown): void {
   const motion = resolveMotion(value);
-  // The transitions sheet is fetched only for someone who chooses Expressive.
-  if (motion === 'expressive') loadComponentMotionStyles();
+  // The transitions are fetched only for someone who chooses Expressive.
+  if (motion === 'expressive') loadComponentMotion();
   if (motion === 'system') root.removeAttribute(MOTION_ATTRIBUTE);
   else if (root.getAttribute(MOTION_ATTRIBUTE) !== motion)
     root.setAttribute(MOTION_ATTRIBUTE, motion);

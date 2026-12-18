@@ -13,7 +13,7 @@ vi.mock('../styles/component-motion.css', () => {
   return {};
 });
 
-const settle = () => new Promise((done) => setTimeout(done, 0));
+const settle = () => vi.dynamicImportSettled();
 
 test('the component motion sheet loads once the person chooses Expressive, and not before', async () => {
   const root = document.documentElement;

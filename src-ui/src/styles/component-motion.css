@@ -1,5 +1,5 @@
 /* Component transitions for Expressive motion (Appearance > Layout and
-   motion > Motion). Loaded by `loadComponentMotionStyles`
+   motion > Motion). Loaded by `loadComponentMotion`
    (lib/component-motion.ts) only after someone chooses Expressive, so nothing
    here reaches the entry stylesheet. Every rule sits behind
    `data-motion="expressive"` AND the device allowing motion (the media

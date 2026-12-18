@@ -59,8 +59,12 @@ Appearance → Layout and motion → **Motion** offers System (the default),
 Reduced and Expressive to everyone. Choosing Expressive sets
 `data-motion="expressive"` on the root, and the applier
 ([display-preferences.ts](../../src-ui/src/lib/display-preferences.ts)) fetches
-[component-motion.css](../../src-ui/src/styles/component-motion.css) once. No
-one else downloads that sheet, and the entry stylesheet carries none of it.
+one chunk ([expressive-motion.ts](../../src-ui/src/lib/expressive-motion.ts))
+once: [component-motion.css](../../src-ui/src/styles/component-motion.css), the
+closing copy and the page transitions. It does so on start for a person who
+chose Expressive earlier, and the moment someone chooses it. No one else
+downloads that chunk, and neither the entry stylesheet nor the startup scripts
+carry any of it.
 Every rule in it requires `data-motion="expressive"` inside
 `prefers-reduced-motion: no-preference`, so a device asking for reduced motion
 always wins, and Reduced, being a different Motion value, never matches.
@@ -81,7 +85,9 @@ With Expressive motion:
   inbox preview, the alert spring takes its place.
 - A closing dialog, sheet, popover, palette or menu fades out. The exit plays
   on a copy (`playExitGhost` in
-  [component-motion.ts](../../src-ui/src/lib/component-motion.ts)). The real
+  [component-motion-exit.ts](../../src-ui/src/lib/component-motion-exit.ts),
+  which [component-motion.ts](../../src-ui/src/lib/component-motion.ts)
+  forwards to once the chunk has loaded). The real
   surface still unmounts in the same commit, so focus return, history and
   focus-trap release happen at the same moment as under System. The
   copy is `inert`, `aria-hidden` and takes no pointer input. It drops ids,
@@ -238,6 +244,10 @@ the skeleton enters through the ordinary entrance, and a page that arrives
 inside the transition skips it. A replaced entry (a redirect), a same-surface
 change, an open phone drawer, a hidden document and a browser without the API
 navigate without a transition. Under System or Reduced nothing is held.
+The held state and the transition itself are
+[route-view-transition-start.ts](../../src-ui/src/app-shell/route-view-transition-start.ts),
+in the Expressive chunk; until it has loaded, every route change applies at
+once.
 
 The screenshot bucket exercises reduced motion on desktop navigation,
 Schedule loading and modal states, a notification, and the mobile chat dock at
