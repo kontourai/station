@@ -1251,7 +1251,10 @@ A `spawn-wrapper` `os-profile` provider for Claude only. Mechanism `seatbelt`.
     temp directory. The engine still reads them. Names that only share the
     prefix (`.claude.json`, `.codex-notes`) stay writable.
   - Every path is symlink-resolved before it enters the profile (`/tmp` is
-    `/private/tmp`). A path SBPL cannot spell (a quote, a backslash, a
+    `/private/tmp`). Each hidden path also enters as named (its directory
+    resolved, its own name not), and a Station root that is a link also
+    enters as named, for its own metadata and its `installs` tree
+    ([#4807](https://github.com/kontourai/station/issues/4807)). A path SBPL cannot spell (a quote, a backslash, a
     control character) is refused.
 - **Breadth.** The record carries the kinds of the write grants
   (`writeGrants`). A required start whose grants reach past the workspace,
