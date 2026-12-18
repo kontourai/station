@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import {
   appendFileSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -477,6 +479,29 @@ describe('project checkout freshness', () => {
     });
   });
 
+  test('an upstream naming an annotated tag reports the commit it compared, not the tag object', async () => {
+    const { checkout, land } = fixture();
+    land(2);
+    git(checkout, ['fetch', '-q']);
+    git(checkout, ['tag', '-a', 'release', '-m', 'release', 'origin/main']);
+    const commit = git(checkout, ['rev-parse', 'origin/main']);
+    // The fixture would not prove the peel if the tag were lightweight.
+    expect(git(checkout, ['rev-parse', 'refs/tags/release'])).not.toBe(commit);
+    git(checkout, ['config', 'branch.main.remote', '.']);
+    git(checkout, ['config', 'branch.main.merge', 'refs/tags/release']);
+    const result = await createProjectCheckoutFreshnessReader().read(
+      checkout,
+      THRESHOLDS,
+    );
+    expect(result).toMatchObject({
+      status: 'not-stale',
+      upstreamCommit: commit,
+      behind: 2,
+      ahead: 0,
+    });
+    expect(result).not.toHaveProperty('upstreamFetchedAt');
+  });
+
   test('an upstream a refspec maps outside refs/remotes is still read', async () => {
     const { checkout, land } = fixture();
     git(checkout, [
@@ -707,6 +732,45 @@ describe('project checkout freshness', () => {
       THRESHOLDS,
     );
     expect(result).toMatchObject({ status: 'stale', behind: 4, ahead: 1 });
+  });
+
+  test('a read leaves every ref, reflog, fetch record and index byte as it was', async () => {
+    const { checkout, land } = fixture();
+    land(4);
+    git(checkout, ['commit', '-q', '--allow-empty', '-m', 'local']);
+    git(checkout, ['fetch', '-q']);
+    // Every entry under the checkout, `.git` included: path, kind, size,
+    // modification time and content.
+    const snapshot = () =>
+      readdirSync(checkout, { recursive: true, withFileTypes: true })
+        .map((entry) => {
+          const path = join(entry.parentPath, entry.name);
+          const stats = statSync(path, { bigint: true });
+          return [
+            relative(checkout, path),
+            entry.isDirectory() ? 'dir' : 'file',
+            String(stats.size),
+            String(stats.mtimeNs),
+            entry.isFile()
+              ? createHash('sha256').update(readFileSync(path)).digest('hex')
+              : '',
+          ].join(' ');
+        })
+        .sort();
+    const refs = () =>
+      git(checkout, ['for-each-ref', '--format=%(refname) %(objectname)']);
+    const before = { files: snapshot(), refs: refs() };
+    expect(
+      before.files.some((row) => row.startsWith(join('.git', 'FETCH_HEAD'))),
+    ).toBe(true);
+    const reader = createProjectCheckoutFreshnessReader({ ttlMs: 0 });
+    await expect(reader.read(checkout, THRESHOLDS)).resolves.toMatchObject({
+      status: 'stale',
+      behind: 4,
+      ahead: 1,
+    });
+    await reader.read(checkout, THRESHOLDS);
+    expect({ files: snapshot(), refs: refs() }).toEqual(before);
   });
 
   test('a branch with no upstream is unknown, not an error', async () => {
