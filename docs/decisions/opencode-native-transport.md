@@ -256,21 +256,28 @@ is a warning and the feed that just reconnected stays open.
 
 ## Governance
 
-Ruling R1 now covers confined approval modes on OpenCode 2.x over ACP.
-Station's ACP approval check reads 1.x's `debug agent <name>`, and 2.x keeps
-saved approvals that check cannot see. The version comes from the binary a
-launch would run: the managed policy's `acp` pin when set, otherwise the
-connection command. Ask, Auto, and confined Never ask are refused with
-`acp_approval_governance_refused`. Host Never ask is supported: it answers the
-asks OpenCode makes, without claiming to force every action to ask. Without a
-Station mode, OpenCode's own approvals apply. No 2.x launch overlay is built.
+Station checks confinement before choosing a transport or leasing a process.
+Neither native OpenCode nor ACP provides a workspace sandbox. A Full access
+(Never ask) workspace start or resume therefore fails with
+`confinement_mechanism_unavailable`. Switching transports cannot bypass this
+check. The Auto cap still applies to later turns when a running session loses
+host access.
+
+Ruling R1 covers Ask and Auto on OpenCode 2.x over ACP. Station's approval
+check reads 1.x's `debug agent <name>`, and 2.x keeps saved approvals that
+check cannot see. Station checks the version of the binary the managed `acp`
+pin or connection command would launch. It refuses Ask and Auto with
+`acp_approval_governance_refused`. With host Never ask, Station answers the
+asks OpenCode makes and leaves OpenCode's own denies and saved approvals in
+force. Without a Station mode, OpenCode's own approvals apply. Station builds
+no 1.x launch overlay for 2.x.
 
 Natively ([rules](../../src-server/services/acp/opencode-approval-native.ts)):
 
 - **Full access in a `host` session** sends no Station session rules. The
   agent's own rules decide, OpenCode asks only where they say ask, and Station
   answers `once`.
-- **Ask, Auto, and full access confined to Auto** send `ask` rules for
+- **Ask and Auto** send `ask` rules for
   `shell`, `edit`, `webfetch`, `websearch`, `external_directory`, `*_*` (MCP
   tools) and `subagent`. OpenCode appends a session's rules after the agent's
   and lets the last match win, so these asks reach Station even for actions the
@@ -430,11 +437,6 @@ Natively ([rules](../../src-server/services/acp/opencode-approval-native.ts)):
   saved allow would let a governed action run without asking. A governed
   session runs only `build` or `plan`.
 
-On ACP, OpenCode 2.x supports host Never ask without a 1.x launch overlay.
-Station answers the asks OpenCode makes and leaves its own denies and saved
-approvals in force. Ask, Auto, and Never ask confined to Auto retain R1's
-refusal because ACP does not expose the saved approvals needed to verify them.
-
 ## Managed policy (R5′)
 
 `opencode` is not a managed-policy engine id. OpenCode, on either transport and
@@ -524,7 +526,7 @@ features:
   ACP layer builds a title for its permission request, which the native ask
   does not carry, so an approval guardian sees the tool's name and input only.
 - **OpenCode 1.x** stays ACP-only. **2.x over ACP** supports host Never ask;
-  confined approval modes retain R1's refusal.
+  R1 still blocks Ask and Auto.
 - **CI coverage of the real binary**:
   [`opencode-native.process.test.ts`](../../src-server/providers/__tests__/opencode-native.process.test.ts)
   drives a real 2.x server. It is skipped, with the reason in its title, unless

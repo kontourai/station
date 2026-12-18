@@ -1,0 +1,7 @@
+{
+  "revision": "86882957527866cebdca6b4e5fd3777cf53653b2",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Edited for #6294: /chat SSE now documents the aborted finish frame before [DONE] for a stream Station aborted itself, and that the Station engine records such a turn (or a relayed stream with neither finish nor [DONE]) as aborted. Verified against chat-primary-stream.ts, station-agent-adapter.ts and their tests; the rest of the /chat and wait contract is unchanged.","inputs":["docs/reference/api.md","src-server/routes/chat/chat-primary-stream.ts"]}
+  ]
+}

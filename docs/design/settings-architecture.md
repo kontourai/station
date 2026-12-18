@@ -139,17 +139,22 @@ that cache is not a device setting and yields once the account answers or
 the page gets a definite "no person" (signed out, a refused credential; not
 while a session or relay account is still being checked).
 
-**Appearance → Display → Answer width** offers Narrow, Wide (default)
+**Appearance → Layout and motion → Answer width** offers Narrow, Wide (default)
 and Full. Narrow retains the stored value `comfortable`. This preference
 changes assistant answers only. Phone answers use the available width.
 The shared device-setting key `chatAnswerWidth` supplies the legacy/default
 value and participates in account preferences.
 
-**Display** also offers Mode, Density (Comfortable by default or Compact
-for smaller text and tighter spacing) and Motion (System by default or
-Reduced). The device-setting keys `density` and `motion` are account
+**Display** offers Mode. Under **Layout and motion**, Density defaults to
+Comfortable. Compact uses smaller text and tighter spacing. Motion defaults
+to System and also offers Reduced. The Notification inbox preview adds
+Expressive.
+The device-setting keys `density` and `motion` are account
 preferences like the mode, kept in the account's appearance sibling file and
 cached with it for first paint ([theming](../guides/theming.md#density-and-motion)).
+The API uses `motion: "expressive"`. The appearance file stores this choice as
+`expressiveMotion: true` and omits `motion` so older servers can still read the
+file. An explicit System or Reduced choice from an older server wins.
 
 **Appearance → Text** offers Text size (90%, 100%, 110% or 125%), Interface font
 and Code font. Settings → Appearance offers the same Text size control

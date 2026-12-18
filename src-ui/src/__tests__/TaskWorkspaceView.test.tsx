@@ -3176,18 +3176,32 @@ describe('TaskWorkspaceView', () => {
     }
   });
 
-  test('mounts write-back history only in Details while the chat apps preview is enabled', () => {
+  test('a saved Chat apps choice cannot open tracker history on its own', () => {
     featurePreviews = [{ id: 'chat-apps', enabled: true }];
     const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
       openDetails: false,
     });
-    expect(screen.queryByTestId('task-write-back-section')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    expect(screen.queryByTestId('task-write-back-section')).toBeNull();
+    queryResult = {
+      data: graph({
+        workItemRef: 'github:acme/widgets#42',
+        workItemProvenance: 'project-board',
+      }),
+      isLoading: false,
+      refetch: vi.fn(),
+    };
+    useTaskWorkItemQuery.mockReturnValue({ isLoading: true });
+    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+    expect(screen.queryByTestId('task-write-back-section')).toBeNull();
+    featurePreviews = [{ id: 'github-task-updates', enabled: true }];
+    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
     expect(screen.getByTestId('task-write-back-section')).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }));
     expect(screen.queryByTestId('task-write-back-section')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
-    featurePreviews = [];
+    expect(screen.getByTestId('task-write-back-section')).toBeTruthy();
+    featurePreviews = [{ id: 'chat-apps', enabled: true }];
     view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
     expect(screen.queryByTestId('task-write-back-section')).toBeNull();
   });

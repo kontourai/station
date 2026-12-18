@@ -112,13 +112,11 @@ Overview; selecting a work chat opens that conversation. A conversation linked
 to multiple Tasks stays separate. Running counts reflect actual chats, so an
 in-progress Task alone does not add another running item.
 
-With the **Chat apps** Feature Preview enabled, open **Details → Written to
-the issue** to load the Task's recorded outbound attempts. Each entry names its
-target, time, outcome and any failure; retry links connect it to the original
-attempt. An empty history means no writes were recorded by this seam, not that
-no external writes happened. Task-bound chat delivery and tracker status
-producers are still pending; external `gh` commands and existing unbound PR
-actions do not populate this history.
+Open **Details → Written to the issue** on a Task created from a verified
+GitHub issue with **GitHub Task updates** enabled, or on a Task imported
+with **Jira and Linear**. Each recorded attempt shows its target, time,
+outcome and any failure. Retry links point to the original attempt.
+External `gh` commands and unrelated pull request actions leave no entry here.
 
 If the workspace is not ready, Station keeps the relevant Customize action
 visible. Run `station doctor` for a local diagnosis.
@@ -128,15 +126,23 @@ visible. Run `station doctor` for a local diagnosis.
 Enable **Task collaboration** in **Settings → Advanced → Feature previews**.
 Open **Conversation → Invite team** in a Task you can read and write. Select
 the square avatar to [inspect a Project Agent](agent-configuration.md#shared-projects).
-Choose up to 12 Agents. **Save team** keeps their IDs for other Tasks in this
-Project in the same tab. Clear the selection and choose **Remove saved team**
-to forget it. Each invitation has its own deliverable and proposed sign-off.
+Choose up to 12 Agents. **Save team** keeps their IDs and setup fingerprints
+for other Tasks in this Project in the same tab. If an Agent's definition or
+engine changes, inspect the Agent and select it again or remove it. **Refresh
+availability** rechecks an unavailable Agent. Clear the selection and choose
+**Remove saved team** to forget it.
+
+Enter the expected deliverable and proposed sign-off. You can include a
+proposed spending limit in US dollars. These details apply to this invitation
+alone. The limit is a suggestion for readers. Station does not enforce it.
 
 Choose **Review invitation** to see the exact message. **Post invitation**
 shares it with everyone who can read this Task conversation, including future
 readers. It grants no access, approves no spending and starts no work. Station
-checks every selected Agent again. If a member becomes unavailable, wait or
-explicitly remove that member and review the remaining team.
+[checks every selected Agent](../../src-ui/src/workspace-panes/task-team-members.ts)
+again against the Project catalog and current execution options. If a member
+becomes unavailable, wait or explicitly remove that member and review the
+remaining team.
 
 Use **Ask an agent** separately to request work. The invitation does not
 deliver the brief to an Agent, assign the Task or record acceptance.

@@ -16,6 +16,8 @@
 
     "src-ui/src/views/settings/FeaturePreviewsSection.tsx",
 
+    "src-ui/src/components/notifications/ToastSettings.tsx",
+
     "src-server/routes/system/feature-previews.ts",
 
     "src-server/services/feature-previews/feature-preview-registry.ts",
@@ -25,6 +27,10 @@
     "config/feature-previews/linux-tray-actions.json",
 
     "config/feature-previews/native-project-browser.json",
+
+    "config/feature-previews/plugin-updates.json",
+
+    "src-ui/src/views/plugin-management/PluginUpdates.tsx",
 
     "docs/user/html-replies.md",
 
@@ -310,7 +316,13 @@
 
     "src-ui/src/views/settings/ConnectedServerUpdates.tsx",
 
-    "src-ui/src/components/updates/ManagedHostUpdate.tsx"
+    "src-ui/src/components/updates/ManagedHostUpdate.tsx",
+
+    "src-ui/src/components/updates/UpdateAll.tsx",
+
+    "src-ui/src/components/desktop-update/DesktopUpdateRestartDialog.tsx",
+
+    "src-ui/src/views/settings/coreUpdatePresentation.tsx"
   ],
 
   "checks": [

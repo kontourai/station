@@ -438,7 +438,17 @@
 
     "src-ui/src/pages/notificationRows.ts",
 
-    "src-ui/src/components/notifications/PersonMentionsSection.tsx"
+    "src-ui/src/components/notifications/ToastSettings.tsx",
+
+    "src-ui/src/components/notifications/toast-plan.ts",
+
+    "tests/notifications-attention.spec.ts",
+
+    "src-ui/src/components/notifications/PersonMentionsSection.tsx",
+
+    "src-ui/src/components/chat-dock/InboxTaskRow.tsx",
+
+    "src-ui/src/components/chat-dock/InboxDetailsActions.tsx"
   ],
 
   "checks": [

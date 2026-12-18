@@ -1,4 +1,10 @@
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { engineId } from '@kontourai/station-contracts/agent-identity';
@@ -203,15 +209,15 @@ describe('chat-host-images through OrchestrationService', () => {
     });
     const turnId = `turn-${adapter.turns.length}`;
     const at = () => new Date().toISOString();
-    const base = { provider: 'codex' as const, threadId, turnId };
+    const eventContext = { provider: 'codex' as const, threadId, turnId };
     adapter.events.push({
-      ...base,
+      ...eventContext,
       eventId: `${threadId}-start`,
       createdAt: at(),
       method: 'turn.started',
     });
     adapter.events.push({
-      ...base,
+      ...eventContext,
       eventId: `${threadId}-delta`,
       createdAt: at(),
       method: 'content.text-delta',
@@ -219,7 +225,7 @@ describe('chat-host-images through OrchestrationService', () => {
       delta: typeof markdown === 'function' ? markdown() : markdown,
     });
     adapter.events.push({
-      ...base,
+      ...eventContext,
       eventId: `${threadId}-done`,
       createdAt: at(),
       method: 'turn.completed',
@@ -489,6 +495,190 @@ describe('chat-host-images through OrchestrationService', () => {
     );
     expect(
       store.latestEventByMethod('thread-forged', 'content.host-images'),
+    ).toBeUndefined();
+  });
+
+  test('one picture named by two chats is stored once, survives access loss for nobody, and goes with the last chat bound to it', async () => {
+    await previews.setEnabled(CHAT_HOST_IMAGES_PREVIEW_ID, true);
+    const path = join(workspace, 'comparison.png');
+    // The same bytes under another name: content addressing keeps one copy.
+    const copy = join(workspace, 'copy.png');
+    writeFileSync(copy, FIXTURE);
+    await replyTurn('thread-one', `![a](${path})`);
+    await replyTurn('thread-two', `![b](${copy}) and again ![a](${path})`);
+    const refOf = (threadId: string) => {
+      const stored = store.latestEventByMethod(
+        threadId,
+        'content.host-images',
+      )?.payload;
+      if (stored?.method !== 'content.host-images')
+        throw new Error(`no host images event on ${threadId}`);
+      return stored;
+    };
+    const ref = refOf('thread-one').attachments?.[0].blobRef as string;
+    const second = refOf('thread-two');
+    // Both paths of the second reply point at the one stored blob.
+    expect(second.attachments?.map((item) => item.blobRef)).toEqual([ref, ref]);
+    expect(
+      readdirSync(join(base, 'attachments'), { recursive: true }).filter(
+        (entry) => String(entry).includes(ref.replace(/^sha256-/, '')),
+      ),
+    ).toHaveLength(1);
+    expect(store.listAttachmentThreads(ref).sort()).toEqual([
+      'thread-one',
+      'thread-two',
+    ]);
+
+    // Access to a chat is checked on every read: a cached tag is no pass.
+    const readable: Record<string, string[]> = { alice: ['thread-one'] };
+    const principalOf = (request: Request) =>
+      request.headers.get('Authorization')?.replace('Bearer ', '') ?? '';
+    const app = new Hono().route(
+      '/api/attachments',
+      createAttachmentRoutes({
+        readAttachment: (candidate) => store.readAttachmentBlob(candidate),
+        threadsForAttachment: (candidate, request) =>
+          store.listAttachmentCandidateThreads(candidate, principalOf(request)),
+        canReadSession: (threadId, request) =>
+          (readable[principalOf(request)] ?? []).includes(threadId),
+      }),
+    );
+    const read = (etag?: string) =>
+      app.request(`/api/attachments/${ref}`, {
+        headers: {
+          Authorization: 'Bearer alice',
+          ...(etag ? { 'If-None-Match': etag } : {}),
+        },
+      });
+    const first = await read();
+    expect(first.status).toBe(200);
+    const etag = first.headers.get('ETag') ?? '';
+    expect((await read(etag)).status).toBe(304);
+    readable.alice = [];
+    expect((await read(etag)).status).toBe(404);
+    expect((await read()).status).toBe(404);
+
+    // Deleting one chat keeps the bytes the other still shows; deleting the
+    // last one removes them from disk.
+    readable.alice = ['thread-one', 'thread-two'];
+    store.deleteThread('thread-one');
+    expect(store.listAttachmentThreads(ref)).toEqual(['thread-two']);
+    expect(store.readAttachmentBlob(ref)?.equals(FIXTURE)).toBe(true);
+    expect((await read()).status).toBe(200);
+    store.deleteThread('thread-two');
+    expect(store.listAttachmentThreads(ref)).toEqual([]);
+    expect(store.readAttachmentBlob(ref)).toBeUndefined();
+    expect((await read()).status).toBe(404);
+  });
+
+  test('opted out: a new chat gets no own temp folder, is not told, and turning the preview back on reads no earlier turn', async () => {
+    const previous = process.env.STATION_HOME;
+    process.env.STATION_HOME = join(base, 'station-home');
+    // The runtime's binding: the same selector decides the engine TMPDIR.
+    const uninstall = installSessionTmpDirPolicy(() =>
+      selector.select({ enabled: () => true, disabled: () => false }),
+    );
+    try {
+      await previews.setEnabled(CHAT_HOST_IMAGES_PREVIEW_ID, false);
+      const path = join(workspace, 'comparison.png');
+      await replyTurn('thread-opted-out', `![sizing](${path})`);
+      expect(sessionTempRoot('thread-opted-out')).toBeUndefined();
+      expect(adapter.turns[0].ambientContext ?? '').not.toContain(
+        'Station chat images',
+      );
+      expect(
+        store.latestEventByMethod('thread-opted-out', 'content.host-images'),
+      ).toBeUndefined();
+
+      // Back on: only a turn that settles from now on is read.
+      await previews.setEnabled(CHAT_HOST_IMAGES_PREVIEW_ID, true);
+      await service['hostImages'].settled();
+      expect(
+        store.latestEventByMethod('thread-opted-out', 'content.host-images'),
+      ).toBeUndefined();
+      await replyTurn('thread-opted-in', `![sizing](${path})`);
+      expect(sessionTempRoot('thread-opted-in')).toBeDefined();
+      const stored = store.latestEventByMethod(
+        'thread-opted-in',
+        'content.host-images',
+      )?.payload;
+      if (stored?.method !== 'content.host-images') throw new Error('none');
+      expect(stored.sources).toEqual([{ path, attachmentIndex: 0 }]);
+    } finally {
+      uninstall();
+      if (previous === undefined) delete process.env.STATION_HOME;
+      else process.env.STATION_HOME = previous;
+    }
+  });
+
+  test('a turn that settles while the preview is off is not read, even behind a capture still in flight', async () => {
+    await previews.setEnabled(CHAT_HOST_IMAGES_PREVIEW_ID, true);
+    const path = join(workspace, 'comparison.png');
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const capture = service['hostImages'] as unknown as {
+      deps: { hooks?: unknown };
+    };
+    const beforeOpen = vi.fn(() => gate);
+    capture.deps.hooks = { beforeOpen };
+    await service.dispatch({
+      type: 'startSession',
+      input: { threadId: 'thread-queue', provider: 'codex', cwd: workspace },
+    });
+    const emitTurn = async (turnId: string) => {
+      await service.dispatch({
+        type: 'sendTurn',
+        input: { threadId: 'thread-queue', input: 'show me' },
+      });
+      const common = {
+        provider: 'codex' as const,
+        threadId: 'thread-queue',
+        turnId,
+        createdAt: new Date().toISOString(),
+      };
+      adapter.events.push({
+        ...common,
+        eventId: `${turnId}-start`,
+        method: 'turn.started',
+      });
+      adapter.events.push({
+        ...common,
+        eventId: `${turnId}-delta`,
+        method: 'content.text-delta',
+        itemId: `${turnId}-item`,
+        delta: `![sizing](${path})`,
+      });
+      adapter.events.push({
+        ...common,
+        eventId: `${turnId}-done`,
+        method: 'turn.completed',
+        finishReason: 'stop',
+      });
+      await waitUntil(() =>
+        store
+          .listEvents('thread-queue')
+          .some(
+            (event) =>
+              event.method === 'turn.completed' && event.turnId === turnId,
+          )
+          ? true
+          : undefined,
+      );
+    };
+    await emitTurn('turn-q1');
+    await waitUntil(() =>
+      beforeOpen.mock.calls.length > 0 ? true : undefined,
+    );
+    // The operator opts out while the first capture is still reading.
+    await previews.setEnabled(CHAT_HOST_IMAGES_PREVIEW_ID, false);
+    await emitTurn('turn-q2');
+    release();
+    await service['hostImages'].settled();
+    expect(beforeOpen).toHaveBeenCalledOnce();
+    expect(
+      store.latestEventByMethod('thread-queue', 'content.host-images'),
     ).toBeUndefined();
   });
 

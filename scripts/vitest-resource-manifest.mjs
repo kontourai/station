@@ -240,6 +240,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/runtime/routes/__tests__/runtime-routes-task-review-engine.test.ts',
   // Small loopback responses exercise dependency stream ownership in naturally exiting children.
   'scripts/__tests__/dependency-http-availability.process.test.ts',
+  // Two real Station children (target and source) exchange room setup, copy,
+  // a timed listener outage and move over one loopback port.
+  'scripts/__tests__/room-copy-live.process.test.ts',
   'src-server/runtime/frameworks/__tests__/voltagent-stream-finish-flush.process.test.ts',
   // Fresh Node children import VoltAgent and record which modules load.
   'src-server/runtime/frameworks/__tests__/voltagent-otlp-on-first-use.process.test.ts',
@@ -923,6 +926,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Bounded node children run the CLI ↔ Station Control parity entry point
   // against fixture manifests, and read the ratchet base through git.
   'scripts/__tests__/cli-mcp-parity.test.ts',
+  // Review a committed diff in a disposable Git repository.
+  'scripts/__tests__/open-factory-review.test.ts',
   // Bounded node children prove generation and check failures in disposable
   // roots; bounded git children prove regenerated catalogs merge cleanly.
   'scripts/__tests__/metric-reference.test.ts',
@@ -1240,6 +1245,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/proof-repo-guardrails-fail-closed.test.ts',
   'scripts/__tests__/release-workflow.test.ts',
   'scripts/__tests__/release-advisory-gate.test.ts',
+  'scripts/__tests__/release-advisory-window.test.ts',
   // Bounded Git calls on isolated candidate, policy and database fixtures.
   'scripts/__tests__/native-advisory-gate.test.ts',
   // #2783: runs release-artifacts.mjs assemble and validate as real child

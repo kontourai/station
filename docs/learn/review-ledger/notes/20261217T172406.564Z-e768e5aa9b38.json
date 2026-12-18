@@ -1,0 +1,15 @@
+{
+  "revision": "0cb91414ddcca4f0ae3ec2dbabbfdef454bb0ac6",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Matched the two sentence-case labels to Discover and its conflict dialog. The source and removal decisions reviewed in the previous note are unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"README.md","note":"Rechecked the two label capitalization edits. The referring README, integration, SDK capability and getting-started guidance do not quote either label or change the source switch procedure.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Rechecked the two label capitalization edits. The referring README, integration, SDK capability and getting-started guidance do not quote either label or change the source switch procedure.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Rechecked the two label capitalization edits. The referring README, integration, SDK capability and getting-started guidance do not quote either label or change the source switch procedure.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Rechecked the two label capitalization edits. The referring README, integration, SDK capability and getting-started guidance do not quote either label or change the source switch procedure.","inputs":["docs/guides/plugins.md"]}
+  ]
+}

@@ -7996,7 +7996,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               <LazyBoundary
                 load={loadChatDockModalStack}
                 componentProps={{
-                  goalSessionId: activeSession?.currentSessionId,
+                  // A chat another Station owns has no Goal on this host.
+                  goalSessionId: hostConversation
+                    ? activeSession?.currentSessionId
+                    : undefined,
                   agents,
                   projects:
                     hasImmutableProjectScope && projectSlug

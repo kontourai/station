@@ -152,10 +152,12 @@ workspace confinement for the session rather than host access. What
 - **Claude Code** runs without prompts only when the confinement is both set
   up and observed. Station can refuse the confinement before launch, for
   example because the workspace is too broad or no confined credential is
-  available; the start then falls back to automatic approval and records why.
+  available. The session stays stopped and the refusal names the reason.
   Even when the confinement is set up, the session switches to running without
   prompts only after Station has observed the engine process inside the
   sandbox.
+- **Station-governed ACP and OpenCode** cannot start at Full access in a
+  workspace because Station has no process sandbox for them.
 - **Other engines** without an approval setting ignore it.
 
 The setting's own help text describes unattended sessions as running with no

@@ -276,8 +276,9 @@ engine with an approval knob, and it resolves in this order:
      It is a start default, never a recorded decision and never a full-access
      grant, so the delegate's confinement is still its own starter's
      (`workspace` for an agent): a full-access parent gives full access inside
-     the sandbox as `applicableMode` maps it, and the managed ceiling lowers
-     it like any default. The start stamps the level in the reserved
+     the sandbox if a provider can enforce it. The managed ceiling still
+     lowers the mode like any default. If the effective mode requires a
+     sandbox and none is available, the delegate cannot start. The start stamps the level in the reserved
      `stationDelegationApprovalDefault` metadata key, and a respawn or a
      continuation in the same conversation starts from that stamp, so a
      later change in the parent never reaches the delegate. A carried posture
@@ -530,8 +531,8 @@ A session spawned before this change has nothing recorded.
     default, the delegation route still refuses an agent-carried posture
     (`station_control_posture_not_allowed`), and the delegate starts
     `workspace`, so its `never` runs inside Codex's sandbox, under Claude's
-    observed OS profile (refused where none is available, as for any
-    confined `never`), or as `auto` on ACP.
+    observed OS profile, or the start is refused. ACP and OpenCode have
+    no such sandbox and cannot accept this start.
 - **Where it is enforced.** `routes/orchestration/approval-authority.ts`
   enforces it on every route that can put a session at full access:
   - `/commands` `setApprovalMode`;
@@ -733,9 +734,8 @@ A session spawned before this change has nothing recorded.
   wants members to get an Agent's full-access default. The authority was
   exercised once, where the default was set (§4.8 on the Agent write, the
   settings route for the Station default), not at each pick.
-  - Since #2493, a session a member starts without the grant is confined,
-    so that `never` runs inside the workspace (Codex's sandbox, or `auto` on
-    Claude).
+  - A session a member starts without the grant needs a sandbox for
+    `never`. Station refuses the start if it cannot apply one.
   - #2377 slice C1 gates the one case where it would not. A decision
     governs every session of its conversation. A Default pick needs the §4.8
     grant when any of those sessions is `host`-stamped and the Default
@@ -872,10 +872,13 @@ directly.
 **The required level (owner decisions of 2026-09-24 and 2026-10-18).** A
 `workspace` start whose engine actually runs at `never` requires
 `os-profile`. "Actually" means the mode after `ApprovalPosture.resolve`.
-Codex and Claude keep `never` there; ACP has no mechanism, so its `workspace`
-`never` is still applied as `auto` and requires nothing (its file and
-terminal requests run inside Station's own process, so wrapping the engine
-could not confine them). Every other start requires `host`.
+The resolver preserves that requirement for carried, default and inherited
+modes. ACP and OpenCode have no suitable process sandbox. The server refuses
+these starts before adapter preflight. Both adapters also check direct calls
+before probing an engine or leasing a process. An ACP process wrapper alone
+would leave file and terminal requests that run in Station's process outside
+its boundary. The permission cap on a live turn after revocation remains a
+separate control. Other starts currently require `host`.
 The record's `policyBasis` is `operator-policy` for a `host` start and
 `workspace-floor` for every other start. For Codex the requirement also
 follows the approval policy Codex reports in its thread response: a
@@ -1169,10 +1172,9 @@ A `spawn-wrapper` `os-profile` provider for Claude only. Mechanism `seatbelt`.
   posture. The adapter refuses full access on a turn to an engine spawned
   without the grant, as before. As defence in depth, a `workspace` start
   (an absent confinement is `workspace`) that reaches the adapter at `never`
-  without a Seatbelt plan is applied as Auto, never spawned unconfined at
-  full access. A respawn, a
-  credential-profile restart and a resume each re-resolve the plan, so they
-  are confined and observed again, or fall back to Auto.
+  without a compatible plan is refused before launching Claude. A respawn,
+  credential-profile restart or resume must resolve a new plan and observe
+  the sandbox before granting full access.
 - **Profile shape.** On macOS 26 a profile that allows reads only from system
   paths aborts even `/usr/bin/true`, so reads are broad and writes narrow:
   `(deny default)`, then process, file-read, Mach, sysctl, IPC and network
@@ -1258,22 +1260,23 @@ A `spawn-wrapper` `os-profile` provider for Claude only. Mechanism `seatbelt`.
   A credential for it is an environment credential, or a credential file
   enrolled there for confined use. A credential profile's confined twin
   starts empty, so a login held only in the profile does not reach it, and
-  such a session falls back to Auto (`confined-credential-unavailable`). The operator's own login is never copied. Claude rotates its refresh
+  a missing credential blocks the start (`confined-credential-unavailable`).
+  Station never copies the operator's login. Claude rotates its refresh
   token on every refresh, so two holders of one login invalidate each other.
-- **Falling back to Auto.** A start whose plan names Seatbelt runs at Auto,
-  with nothing engaged, when a check finds one of these, in order:
-  - `config-root-pinned`: a source-affinity resume or an adoption, which pin
-    the operator's global configuration root (archive#896 decision 2). The
-    combination is kept on the downgrade rather than refused.
+- **Refusals before launch.** For Seatbelt and bubblewrap the adapter checks
+  these conditions in order.
+  - `config-root-pinned` applies to a source-affinity resume or adoption pinned
+    to the operator's global configuration root (archive#896 decision 2).
+    A confined adoption stops before the transcript fork.
   - `workspace-too-broad`: the workspace is or contains the home folder or
     Station's data, or sits in a hidden folder or `~/Library`.
   - `confined-credential-unavailable`: no credential, as above.
   - `resume-bound-elsewhere`: a resume recorded under another configuration
     home.
 
-  The record is `host` / `no-mechanism`, not required, with `fallback` naming
-  the reason. A `runtime.warning` (`confined_full_access_unavailable`) says
-  why and, for a missing credential, names the setup step. Readiness reports
+  The adapter returns `confinement_mechanism_unavailable` with the specific
+  reason and, for missing credentials, a setup step. No child starts. Older
+  `host` records with `fallback` still describe earlier sessions. Readiness reports
   the same credential check on macOS as the optional
   `claude-confined-credential` prerequisite, without attempting a login. It
   checks `confined-homes/claude`; a selected credential profile's twin is
@@ -1307,7 +1310,7 @@ A `spawn-wrapper` `os-profile` provider for Claude only. Mechanism `seatbelt`.
   Known gap: that assembly mirrors the layering in
   `ClaudeAdapter.startSession` and `prepareSeatbeltStart` rather than
   sharing it, so a change to the adapter's layering is not seen by the
-  preflight or its tests. The other three fallbacks depend on the workspace
+  preflight or its tests. The other three refusal reasons depend on the workspace
   or the conversation and are reported as decided at start. Codex's
   engine-native sandbox is reported as decided by the engine at start.
 - **What a confined session does not load.** Its `CLAUDE_CONFIG_DIR` is
@@ -1408,7 +1411,7 @@ allowlist and credential check as for Seatbelt (`claude-seatbelt.ts`).
   may reach the host.
 - **Workspaces it refuses.** Besides the Seatbelt rule (home folder,
   Station's data, a hidden folder), a workspace inside a path the sandbox
-  hides, or containing one, falls back to Auto as `workspace-too-broad`. A
+  hides, or containing one, is refused as `workspace-too-broad`. A
   secret store linked into the workspace resolves there, and the
   workspace's writable mount would re-open it; the argument builder also
   refuses a hidden path inside any write grant.
@@ -1590,13 +1593,9 @@ connections to Station's egress broker. Domain shapes are in
   operator's own `host` starts and every start at Auto or Ask are not
   confined, so their network is not restricted at all; the policy is never
   read for them. A start that requires confinement either runs restricted or
-  is refused: it never falls back open. The Claude fallbacks to Auto
-  (`confined-credential-unavailable`, `workspace-too-broad`,
-  `resume-bound-elsewhere`, `config-root-pinned`) are refused under a
-  restricted policy, naming the reason ("This claude session requires a
-  restricted network, which cannot be applied to this start: <reason>
-  (<code>). Nothing started."), instead of running at Auto with nothing
-  engaged.
+  is refused. Missing credentials, broad workspaces and incompatible resume
+  or adoption bindings block confined Claude starts under both network policies.
+  With restricted networking the refusal also names that requirement.
 - **Resolution.** `withConfinement` reads the policy only for a start whose
   required level is above `host`: a fresh start, a respawn or
   credential-profile restart, and an adoption all pass through it. An
@@ -1805,7 +1804,7 @@ connections to Station's egress broker. Domain shapes are in
   [confinement-start.test.ts](../../src-server/services/orchestration/__tests__/confinement-start.test.ts));
   the write path
   ([config.routes.test.ts](../../src-server/routes/system/__tests__/config.routes.test.ts));
-  the adapter wiring, fallback and adoption refusals and the withheld browser
+  the adapter wiring, credential and adoption refusals and the withheld browser
   ([claude-adapter-seatbelt.test.ts](../../src-server/providers/__tests__/claude-adapter-seatbelt.test.ts));
   the guard's and device route's refusals and the pinned tool classification
   ([station-control-authority-guard.routes.test.ts](../../src-server/security/__tests__/station-control-authority-guard.routes.test.ts),

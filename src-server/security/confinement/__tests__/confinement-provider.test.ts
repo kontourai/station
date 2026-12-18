@@ -17,7 +17,6 @@ import {
   assertRequiredConfinementObserved,
   type ConfinementProvider,
   confinedNetworkPlan,
-  fallbackConfinementRecord,
   loadConfinedNetworkPlan,
   noMechanismConfinementRecord,
   observedConfinementRecord,
@@ -475,7 +474,15 @@ describe('#4769: whether a session started restricted, read from the real event 
     );
     started(
       'fallback',
-      record(fallbackConfinementRecord(RESTRICTED_PLAN, 'workspace-too-broad')),
+      // A persisted record written by a host that allowed a downgrade.
+      record({
+        level: 'host',
+        required: false,
+        posture: 'no-mechanism',
+        workspaceAccess: 'mounted',
+        policyBasis: 'workspace-floor',
+        fallback: 'workspace-too-broad',
+      }),
     );
     started(
       'host',

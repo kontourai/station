@@ -448,6 +448,33 @@ async function operatorSurface(
 }
 
 describe('Automation operator surface (#4513)', () => {
+  test('the Automations guide issue rule file creates an observing rule', async () => {
+    const s = await operatorSurface();
+    s.setNewItemsPreview(true);
+    const guide = readFileSync(
+      new URL('../../../../docs/user/automations.md', import.meta.url),
+      'utf8',
+    );
+    const example = Array.from(guide.matchAll(/```json\n([\s\S]*?)\n```/g))
+      .map((block) => block[1])
+      .find((body) => body?.includes('"Triage new issues"'));
+    if (!example) throw new Error('Missing Triage new issues example');
+    const input = JSON.parse(
+      example
+        .replace('<source-id>', s.sourceId)
+        .replace('<project-id>', 'station')
+        .replace('<agent-id>', 'repairer')
+        .replace('acme/widgets', 'kontourai/station'),
+    );
+    const created = await s.send('POST', '/rules', input);
+    expect(created.status).toBe(201);
+    expect(s.store.read().rules[0]).toMatchObject({
+      mode: 'observe',
+      sourceId: s.sourceId,
+      match: { type: 'github.issue.opened' },
+    });
+  });
+
   test('item rule creation, update and enabling require the new items preview', async () => {
     const s = await operatorSurface();
     const { episode: _episode, ...dispatch } = DISPATCH_RULE;
