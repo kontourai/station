@@ -205,7 +205,7 @@ export function AnchoredMenu({
     };
   }, [open, menuRef, opener, anchor, placement, x, y, gap, onClose]);
 
-  // The opt-in exit plays on a copy (lib/component-motion.ts), taken while
+  // The Expressive exit plays on a copy (lib/component-motion.ts), taken while
   // the closing panel is still in the document. Only a menu or dialog someone
   // opened: an inline panel is in flow (a copy would shift layout), and a
   // tooltip or a typing suggestion list comes and goes too often to move.

@@ -294,8 +294,6 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
         // #4692 — density and motion, synced per account.
         'density',
         'motion',
-        // Opt-in page and component transitions, synced per account.
-        'motionTransitions',
         // Text size and the two fonts, per device only.
         'textSize',
         'interfaceFont',
@@ -323,8 +321,6 @@ describe('DEVICE_SETTINGS_REGISTRY completeness', () => {
     // #4692: Comfortable (13px) is the default; motion follows the device.
     expect(byKey.get('density')).toBe('comfortable');
     expect(byKey.get('motion')).toBe('system');
-    // Transitions are opt-in: an existing install animates exactly as before.
-    expect(byKey.get('motionTransitions')).toBe(false);
     // 100% and Station's own fonts change nothing about an existing install.
     expect(byKey.get('textSize')).toBe(100);
     expect(byKey.get('interfaceFont')).toBe('default');

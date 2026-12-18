@@ -3624,19 +3624,18 @@ test('profiles navigation between primary destinations at 1440px', async ({
         })
       : rejectUnexpectedFixtureRequest(route),
   );
-  // `STATION_JOURNEY_MOTION_TRANSITIONS=on` profiles the same journey with
-  // the account's opt-in page transitions on; unset, the journey is the
+  // `STATION_JOURNEY_MOTION=expressive` profiles the same journey with the
+  // account's Expressive motion (page transitions); unset, the journey is the
   // default one.
-  const motionTransitions =
-    process.env.STATION_JOURNEY_MOTION_TRANSITIONS === 'on';
-  if (motionTransitions) {
+  const expressiveMotion = process.env.STATION_JOURNEY_MOTION === 'expressive';
+  if (expressiveMotion) {
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.route('**/api/me/preferences', (route) =>
       route.request().method() === 'GET'
         ? route.fulfill(
             json({
               schemaVersion: 1,
-              values: { motionTransitions: true },
+              values: { motion: 'expressive' },
               revision: 'navigation-motion-fixture',
             } satisfies AccountPreferencesView),
           )
@@ -3644,10 +3643,10 @@ test('profiles navigation between primary destinations at 1440px', async ({
     );
   }
   await page.goto('/');
-  if (motionTransitions)
+  if (expressiveMotion)
     await expect(page.locator('html')).toHaveAttribute(
-      'data-motion-transitions',
-      'on',
+      'data-motion',
+      'expressive',
     );
   const rail = page.getByRole('navigation', { name: 'Primary navigation' });
   await expect(
@@ -3676,7 +3675,7 @@ test('profiles navigation between primary destinations at 1440px', async ({
       backHops: 1,
       sessions: 200,
       cpuThrottle: 4,
-      ...(motionTransitions ? { motionTransitions: 1 } : {}),
+      ...(expressiveMotion ? { expressiveMotion: 1 } : {}),
     },
     async () => {
       for (const pass of [1, 2]) {

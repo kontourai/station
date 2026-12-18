@@ -12,7 +12,6 @@ import { PageRow } from '../components/PageRow';
 import { PageSection } from '../components/PageSection';
 import { SegmentedChoice } from '../components/SegmentedChoice';
 import { TextSizeControl } from '../components/TextSizeControl';
-import { Toggle } from '../components/Toggle';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import {
   useDeviceSettings,
@@ -317,13 +316,10 @@ export function AppearancePage() {
     readDeviceReducedMotion,
     () => false,
   );
-  const motionReduced =
-    resolveMotion(settings.motion) === 'reduce' || deviceReducesMotion;
   const { setDeviceSetting, setDeviceSettings } = useDeviceSettingsActions();
   const { locale } = useLocale();
   const appearanceScope = useHostRequestAuthorityScope();
-  const { studioEnabled, notificationInboxEnabled } =
-    useAppearancePreviews(appearanceScope);
+  const { studioEnabled } = useAppearancePreviews(appearanceScope);
   const motion = resolveMotion(settings.motion);
   // The mode on screen (System resolves against the device) drives the
   // gallery; the preference drives the Mode choice (#4407).
@@ -608,43 +604,17 @@ export function AppearancePage() {
           id="appearance-motion"
           title="Motion"
           description={
-            notificationInboxEnabled
-              ? 'Expressive celebrates successes unless your device reduces motion.'
-              : 'Reduced limits animation.'
+            deviceReducesMotion
+              ? 'Your device reduces motion, so Expressive adds nothing here.'
+              : 'Expressive adds page and component transitions and celebrates successes. Reduced limits animation.'
           }
           control={
             <SegmentedChoice
               name="appearance-motion"
               label="Motion"
-              options={
-                notificationInboxEnabled
-                  ? MOTION_OPTIONS
-                  : MOTION_OPTIONS.filter(({ value }) => value !== 'expressive')
-              }
-              value={
-                !notificationInboxEnabled && motion === 'expressive'
-                  ? 'system'
-                  : motion
-              }
+              options={MOTION_OPTIONS}
+              value={motion}
               onChange={(next) => setDeviceSetting('motion', next)}
-            />
-          }
-        />
-        <PageRow
-          title="Page and component transitions"
-          description={
-            motionReduced
-              ? 'Off while motion is reduced.'
-              : 'Pages glide into place; dialogs, menus and panels animate in and out.'
-          }
-          control={
-            <Toggle
-              checked={settings.motionTransitions === true && !motionReduced}
-              disabled={motionReduced}
-              onChange={(checked) =>
-                setDeviceSetting('motionTransitions', checked)
-              }
-              label="Page and component transitions"
             />
           }
         />

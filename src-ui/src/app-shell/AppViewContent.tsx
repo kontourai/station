@@ -330,7 +330,7 @@ export function AppViewContent(props: AppViewContentProps) {
 }
 
 /**
- * The route entrance's element. A page that mounts inside an opt-in page
+ * The route entrance's element. A page that mounts inside an Expressive page
  * transition (`route-view-transition.ts`) is already animated by it, so it
  * skips `route-enter`; that is decided once, at mount, because removing the
  * modifier later would start the entrance after the transition. A page that

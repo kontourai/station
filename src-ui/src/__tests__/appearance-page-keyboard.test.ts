@@ -44,10 +44,10 @@ import { KeyboardShortcutsProvider } from './src-ui/src/contexts/KeyboardShortcu
 import { bindColorThemeToSettings } from './src-ui/src/lib/color-theme-apply';
 import { deviceSettingsStore } from './src-ui/src/lib/device-settings-store';
 import { AppearancePage } from './src-ui/src/pages/AppearancePage';
-import { prefersMotionTransitions } from './src-ui/src/lib/reduced-motion';
+import { prefersExpressiveMotion } from './src-ui/src/lib/reduced-motion';
 bindColorThemeToSettings(document.documentElement, deviceSettingsStore);
 window.store = deviceSettingsStore;
-window.prefersMotionTransitions = prefersMotionTransitions;
+window.prefersExpressiveMotion = prefersExpressiveMotion;
 createRoot(document.getElementById('root')).render(
   createElement(QueryClientProvider, { client: new QueryClient() },
     createElement(ConnectionsProvider, { seedDefault: false },
@@ -637,46 +637,36 @@ describe.skipIf(!chromiumAvailable)('Appearance page keyboard', () => {
     await page.close();
   });
 
-  test('page and component transitions are an opt-in that reduced motion switches off', async () => {
+  test('Expressive motion turns on page and component transitions unless the device reduces motion', async () => {
     const page = await open();
-    const transitions = page.getByRole('switch', {
-      name: 'Page and component transitions',
-    });
-    const optedIn = () =>
+    const motion = page.getByRole('radiogroup', { name: 'Motion' });
+    const expressive = () =>
       page.evaluate(() =>
         (
-          window as unknown as { prefersMotionTransitions: () => boolean }
-        ).prefersMotionTransitions(),
+          window as unknown as { prefersExpressiveMotion: () => boolean }
+        ).prefersExpressiveMotion(),
       );
-    // Off by default: nothing on the root, and script-driven motion agrees.
-    expect(await transitions.isChecked()).toBe(false);
-    expect(await rootAttribute(page, 'data-motion-transitions')).toBeNull();
-    await transitions.focus();
-    await page.keyboard.press('Space');
-    expect(await transitions.isChecked()).toBe(true);
-    expect(await rootAttribute(page, 'data-motion-transitions')).toBe('on');
-    expect(await optedIn()).toBe(true);
-    // Station's own Reduced choice disables the opt-in without forgetting it.
-    await page
-      .getByRole('radiogroup', { name: 'Motion' })
-      .getByRole('radio', { name: 'Reduced' })
-      .check();
-    expect(await transitions.isDisabled()).toBe(true);
-    expect(await transitions.isChecked()).toBe(false);
-    expect(await optedIn()).toBe(false);
-    expect(await rootAttribute(page, 'data-motion-transitions')).toBe('on');
-    await page
-      .getByRole('radiogroup', { name: 'Motion' })
-      .getByRole('radio', { name: 'System' })
-      .check();
-    expect(await transitions.isChecked()).toBe(true);
-    // So does the device's reduced-motion request, live.
+    // System is the default: nothing on the root, and script-driven motion
+    // agrees that transitions are off.
+    expect(
+      await motion.getByRole('radio', { name: 'System' }).isChecked(),
+    ).toBe(true);
+    expect(await expressive()).toBe(false);
+    // Offered to everyone, not only with an alerts preview.
+    await motion.getByRole('radio', { name: 'Expressive' }).check();
+    expect(await rootAttribute(page, 'data-motion')).toBe('expressive');
+    expect(await expressive()).toBe(true);
+    // The device's reduced-motion request wins, live, and the row says so.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect.poll(() => transitions.isDisabled()).toBe(true);
-    expect(await optedIn()).toBe(false);
+    await expect.poll(expressive).toBe(false);
+    await expect
+      .poll(() => page.locator('#appearance-motion').textContent())
+      .toContain('Your device reduces motion');
     await page.emulateMedia({ reducedMotion: 'no-preference' });
-    await expect.poll(() => transitions.isDisabled()).toBe(false);
-    expect(await optedIn()).toBe(true);
+    await expect.poll(expressive).toBe(true);
+    // Reduced is never Expressive.
+    await motion.getByRole('radio', { name: 'Reduced' }).check();
+    expect(await expressive()).toBe(false);
     await page.close();
   });
 
@@ -713,7 +703,9 @@ describe.skipIf(!chromiumAvailable)('Appearance page keyboard', () => {
           };
         }),
       );
-      expect(hits).toHaveLength(4);
+      // Two Density options and three Motion options (System, Reduced,
+      // Expressive): Expressive is offered to everyone.
+      expect(hits).toHaveLength(5);
       for (const hit of hits)
         expect(hit, `${density} ${hit.name}`).toMatchObject({ ok: true });
     }

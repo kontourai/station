@@ -10,7 +10,6 @@ export const ACCOUNT_PREFERENCE_KEYS = [
   'colorThemeAccent',
   'density',
   'motion',
-  'motionTransitions',
   'diffStyle',
   'diffWrap',
   'chatShowReasoning',

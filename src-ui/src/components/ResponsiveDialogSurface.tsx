@@ -551,7 +551,7 @@ function ResponsiveDialogFrame({
     };
   }, [open, preservedTextarea]);
 
-  // The opt-in exit plays on a copy (lib/component-motion.ts), taken here,
+  // The Expressive exit plays on a copy (lib/component-motion.ts), taken here,
   // in a layout cleanup, while the closing overlay is still in the document.
   useLayoutEffect(() => {
     if (!open) return;

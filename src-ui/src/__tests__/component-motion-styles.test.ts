@@ -1,11 +1,11 @@
 /** @vitest-environment jsdom */
 import { expect, test, vi } from 'vitest';
-import { applyMotionTransitions } from '../lib/display-preferences';
+import { applyMotion } from '../lib/display-preferences';
 
 /**
- * The opt-in's component styles are fetched only for someone who opts in:
- * the applier is what every page runs on start and on each settings change,
- * so this drives it rather than the loader directly.
+ * Expressive motion's component styles are fetched only for someone who
+ * chooses Expressive: the applier is what every page runs on start and on each
+ * settings change, so this drives it rather than the loader directly.
  */
 const sheet = vi.hoisted(() => ({ loads: 0 }));
 vi.mock('../styles/component-motion.css', () => {
@@ -15,22 +15,23 @@ vi.mock('../styles/component-motion.css', () => {
 
 const settle = () => new Promise((done) => setTimeout(done, 0));
 
-test('the component motion sheet loads once the person opts in, and not before', async () => {
+test('the component motion sheet loads once the person chooses Expressive, and not before', async () => {
   const root = document.documentElement;
-  applyMotionTransitions(root, false);
-  applyMotionTransitions(root, undefined);
+  applyMotion(root, 'system');
+  applyMotion(root, 'reduce');
+  applyMotion(root, undefined);
   await settle();
   expect(sheet.loads).toBe(0);
-  expect(root.hasAttribute('data-motion-transitions')).toBe(false);
+  expect(root.hasAttribute('data-motion')).toBe(false);
 
-  applyMotionTransitions(root, true);
-  applyMotionTransitions(root, true);
+  applyMotion(root, 'expressive');
+  applyMotion(root, 'expressive');
   await settle();
   expect(sheet.loads).toBe(1);
-  expect(root.getAttribute('data-motion-transitions')).toBe('on');
+  expect(root.getAttribute('data-motion')).toBe('expressive');
 
-  // Turning it off leaves nothing gated on: the sheet's rules all require
-  // the attribute.
-  applyMotionTransitions(root, false);
-  expect(root.hasAttribute('data-motion-transitions')).toBe(false);
+  // Leaving Expressive leaves nothing gated on: the sheet's rules all require
+  // `data-motion="expressive"`.
+  applyMotion(root, 'system');
+  expect(root.hasAttribute('data-motion')).toBe(false);
 });

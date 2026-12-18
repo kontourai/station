@@ -1,17 +1,16 @@
 /**
- * Opt-in component transitions (Appearance > "Page and component
- * transitions", `data-motion-transitions="on"`). The styles live in one sheet
- * that is fetched only once someone turns the opt-in on, so the default
- * entry stylesheet carries none of it, and a person who never opts in
- * downloads none of it. Every rule in that sheet is gated on the opt-in and on
- * motion not being reduced (device or the person's Reduced choice), so
- * loading it changes nothing by itself.
+ * Component transitions for Expressive motion (Appearance > Layout and motion
+ * > Motion, `data-motion="expressive"`). The styles live in one sheet that is
+ * fetched only once someone chooses Expressive, so the default entry
+ * stylesheet carries none of it, and a person who never chooses it downloads
+ * none of it. Every rule in that sheet is gated on Expressive and on the
+ * device allowing motion, so loading it changes nothing by itself.
  */
-import { prefersMotionTransitions } from './reduced-motion';
+import { prefersExpressiveMotion } from './reduced-motion';
 
 let stylesRequested = false;
 
-/** Fetches the opt-in sheet once. A failed fetch is retried on the next call. */
+/** Fetches the Expressive sheet once. A failed fetch is retried on the next call. */
 export function loadComponentMotionStyles(): void {
   if (stylesRequested) return;
   stylesRequested = true;
@@ -58,7 +57,7 @@ export type ExitGhostKind = 'surface' | 'menu';
  * leave the tree at once (archive#3309's reason `ResponsiveDialogSurface`
  * never delayed its unmount still holds): focus returns, the trap and
  * history release, and assistive technology loses the content in the same
- * commit as without the opt-in. The copy is inert, hidden from assistive
+ * commit as without Expressive. The copy is inert, hidden from assistive
  * technology, takes no pointer input, and sits below every other surface of
  * its layer, so whatever opens next (including the same surface, reopened
  * mid-exit) is on top and interactive at once.
@@ -66,7 +65,7 @@ export type ExitGhostKind = 'surface' | 'menu';
  * Call it from a layout-effect cleanup, while the closing surface is still in
  * the document with its scroll positions. It does nothing unless the person
  * opted in and motion is not reduced, the surface is fixed-position (a copy
- * of anything in flow would shift layout), and the opt-in sheet actually
+ * of anything in flow would shift layout), and the Expressive sheet actually
  * animates the copy — without the sheet the copy is dropped before paint.
  * A surface that is still showing a microtask later (StrictMode replaying
  * the effect, or a cleanup that was not a close) keeps no copy.
@@ -75,7 +74,7 @@ export function playExitGhost(
   source: HTMLElement | null,
   kind: ExitGhostKind,
 ): void {
-  if (!source?.isConnected || !prefersMotionTransitions()) return;
+  if (!source?.isConnected || !prefersExpressiveMotion()) return;
   if (source.querySelector(UNCLONEABLE)) return;
   if (getComputedStyle(source).position !== 'fixed') return;
   const ghost = source.cloneNode(true) as HTMLElement;

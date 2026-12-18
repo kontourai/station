@@ -27,16 +27,16 @@ export function prefersReducedMotion(): boolean {
 }
 
 /**
- * True when the person opted into page and component transitions in
- * Appearance (`data-motion-transitions="on"`, lib/display-preferences.ts) and
- * motion is not reduced — by the device or by their own Reduced choice. Reduced
- * motion always wins, so the opt-in can never override an accessibility
- * setting. Read at call time, like `prefersReducedMotion`.
+ * True when the person chose Expressive motion in Appearance
+ * (`data-motion="expressive"`, lib/display-preferences.ts) and the device does
+ * not ask for reduced motion: page and component transitions run only then.
+ * The device's request always wins, so Expressive never overrides an
+ * accessibility setting. Read at call time, like `prefersReducedMotion`.
  */
-export function prefersMotionTransitions(): boolean {
+export function prefersExpressiveMotion(): boolean {
   if (
     typeof document === 'undefined' ||
-    document.documentElement?.getAttribute('data-motion-transitions') !== 'on'
+    document.documentElement?.getAttribute('data-motion') !== 'expressive'
   )
     return false;
   return !prefersReducedMotion();

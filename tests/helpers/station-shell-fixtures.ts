@@ -45,11 +45,11 @@ const READS: Readonly<Record<string, unknown>> = {
     success: true,
     data: {
       schemaVersion: 1,
-      // A journey profile can compare the transitions opt-in with the
-      // default; unset, nobody in these fixtures has it.
+      // A journey profile can compare Expressive motion with the default;
+      // unset, nobody in these fixtures has a motion choice.
       values:
-        process.env.STATION_JOURNEY_MOTION_TRANSITIONS === 'on'
-          ? { motionTransitions: true }
+        process.env.STATION_JOURNEY_MOTION === 'expressive'
+          ? { motion: 'expressive' }
           : {},
       revision: 'shell-fixture',
     } satisfies AccountPreferencesView,

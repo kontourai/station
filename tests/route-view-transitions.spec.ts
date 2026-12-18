@@ -5,8 +5,8 @@ import { installMockOrchestrationSse } from './helpers/orchestration';
 import { json, mockTaskFirstHome } from './helpers/task-first-home';
 
 /**
- * Opt-in page transitions (Appearance > Layout and motion > Page and component
- * transitions; `src-ui/src/app-shell/route-view-transition.ts`). Every
+ * Page transitions for Expressive motion (Appearance > Layout and motion >
+ * Motion; `src-ui/src/app-shell/route-view-transition.ts`). Every
  * `document.startViewTransition` the page makes is recorded by wrapping the
  * native method, so a test reads what the browser was actually asked to do:
  * the direction the root carried, which pseudo-elements animated, and where
@@ -204,10 +204,10 @@ async function openHome(
   await expect(
     page.getByRole('heading', { level: 1, name: 'Mission Control' }),
   ).toBeVisible({ timeout: 30_000 });
-  if (preferences?.motionTransitions)
+  if (preferences?.motion === 'expressive')
     await expect(page.locator('html')).toHaveAttribute(
-      'data-motion-transitions',
-      'on',
+      'data-motion',
+      'expressive',
     );
 }
 
@@ -245,13 +245,11 @@ test.describe('page transitions', () => {
   // A held route chunk must reach the page, not a service worker's cache.
   test.use({ serviceWorkers: 'block' });
 
-  test('without the opt-in, navigation starts no view transition', async ({
+  test('without Expressive motion, navigation starts no view transition', async ({
     page,
   }) => {
     await openHome(page);
-    await expect(page.locator('html')).not.toHaveAttribute(
-      'data-motion-transitions',
-    );
+    await expect(page.locator('html')).not.toHaveAttribute('data-motion');
     await goTo(page, 'Automations');
     await goTo(page, 'Customize');
     await page.goBack();
@@ -265,10 +263,10 @@ test.describe('page transitions', () => {
     );
   });
 
-  test('with the opt-in, a page hop animates only the route outlet, Back mirrored', async ({
+  test('under Expressive motion, a page hop animates only the route outlet, Back mirrored', async ({
     page,
   }) => {
-    await openHome(page, { preferences: { motionTransitions: true } });
+    await openHome(page, { preferences: { motion: 'expressive' } });
     // Load Automations' code first, so the measured hop's page arrives inside
     // its transition rather than after it from a skeleton.
     await goTo(page, 'Automations');
@@ -309,7 +307,7 @@ test.describe('page transitions', () => {
     await expect(page.locator('.route-transition')).toHaveClass(
       /route-transition--view-transition/,
     );
-    // The opt-in names nothing outside a transition.
+    // Expressive names nothing outside a transition.
     expect(
       await page
         .locator('#station-main')
@@ -347,7 +345,7 @@ test.describe('page transitions', () => {
   test('a hop pressed during a transition is taken at once and ends the first', async ({
     page,
   }) => {
-    await openHome(page, { preferences: { motionTransitions: true } });
+    await openHome(page, { preferences: { motion: 'expressive' } });
     // Stretch the outlet's animation so the second press lands inside it.
     await page.addStyleTag({
       content:
@@ -382,7 +380,7 @@ test.describe('page transitions', () => {
       await route.continue();
     });
     try {
-      await openHome(page, { preferences: { motionTransitions: true } });
+      await openHome(page, { preferences: { motion: 'expressive' } });
       const row = rail(page).getByRole('button', {
         name: 'Automations',
         exact: true,
@@ -420,7 +418,7 @@ test.describe('page transitions', () => {
 
   test('device reduced motion keeps navigation instant', async ({ page }) => {
     await openHome(page, {
-      preferences: { motionTransitions: true },
+      preferences: { motion: 'expressive' },
       reducedMotion: 'reduce',
     });
     await goTo(page, 'Automations');
@@ -435,7 +433,7 @@ test.describe('page transitions', () => {
     page,
   }) => {
     await openHome(page, {
-      preferences: { motionTransitions: true, motion: 'reduce' },
+      preferences: { motion: 'reduce' },
     });
     await expect(page.locator('html')).toHaveAttribute('data-motion', 'reduce');
     await goTo(page, 'Automations');
@@ -451,7 +449,7 @@ test.describe('page transitions', () => {
   }) => {
     await openHome(page, {
       width: 390,
-      preferences: { motionTransitions: true },
+      preferences: { motion: 'expressive' },
     });
     await page
       .getByRole('banner')

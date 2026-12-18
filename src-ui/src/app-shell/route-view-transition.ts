@@ -1,15 +1,15 @@
 import { flushSync } from 'react-dom';
-import { prefersMotionTransitions } from '../lib/reduced-motion';
+import { prefersExpressiveMotion } from '../lib/reduced-motion';
 import { routeSurfaceIdentity } from './route-identity';
 import { resolveViewFromPath } from './routing';
 
 /**
- * Page transitions for the opt-in in Appearance (`motionTransitions`): one
+ * Page transitions for Expressive motion in Appearance (`motion`): one
  * seam that every committed route change passes through.
  *
  * A route change reaches React as a `navigationStore` notification (every
  * `useNavigation` reader, through `useSyncExternalStore`) plus a `popstate`
- * that App turns into its `currentView`. With the opt-in off — the default —
+ * that App turns into its `currentView`. Unless the person chose Expressive —
  * `commitRouteChange` runs both at once, exactly as before. With it on, a hop
  * to a different page surface starts `document.startViewTransition`, and the
  * notification, the `popstate` and every other store notification until the
@@ -27,7 +27,7 @@ import { resolveViewFromPath } from './routing';
  * mounting. `useSyncExternalStore` updates also cannot be transitions, so
  * the sidebar, the header and App's own location reads would change ahead of
  * the page. The synchronous commit here keeps Suspense behaving exactly as it
- * does without the opt-in: a cold page cross-fades to its skeleton, and the
+ * does without Expressive: a cold page cross-fades to its skeleton, and the
  * skeleton gives way to the page through the ordinary `route-enter`.
  *
  * A browser without the View Transitions API (older WebKitGTK in the Linux
@@ -106,7 +106,7 @@ function canAnimate(hop: RouteHop): boolean {
   if (typeof document === 'undefined') return false;
   if (typeof document.startViewTransition !== 'function') return false;
   if (document.visibilityState === 'hidden') return false;
-  if (!prefersMotionTransitions()) return false;
+  if (!prefersExpressiveMotion()) return false;
   // The open phone drawer is modal and inerts the shell (ProjectSidebar). It
   // overlays the outlet, and a captured outlet paints above everything that
   // is not itself captured, so the closing drawer would vanish under it.
@@ -128,7 +128,7 @@ function runHeld(work: (() => void)[]): void {
 /**
  * Applies `apply` — a store notification, App's location read — now, or
  * with the route transition that is waiting to capture the outgoing page.
- * Given a `hop` to a different page while the opt-in is on, starts that
+ * Given a `hop` to a different page under Expressive motion, starts that
  * transition. A replaced entry passes no hop: a redirect to a canonical
  * address is not a page the person chose, and animating it would skip the
  * transition that brought them there.

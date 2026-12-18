@@ -1,6 +1,7 @@
-/* ═══ Page transitions (opt-in) ═══
+/* ═══ Page transitions (Expressive motion) ═══
  * `route-view-transition.ts` starts a view transition for a hop to a
- * different page while the person has opted in and motion is not reduced, and
+ * different page while the person chose Expressive and the device allows
+ * motion, and
  * marks the root with `data-route-transition="forward|back"` only while it
  * runs. The names below apply only in that window, so a named element never
  * keeps the stacking context a `view-transition-name` creates. The
@@ -15,9 +16,7 @@
  * which overlay the outlet's bottom band, are captured too and shown live
  * with no animation of their own. */
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-motion-transitions="on"]:not(
-    [data-motion="reduce"]
-  )[data-route-transition] {
+  :root[data-motion="expressive"][data-route-transition] {
     view-transition-name: none;
 
     & #station-main {

@@ -6,12 +6,12 @@ import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 /**
- * Opt-in component transitions (Appearance > "Page and component
- * transitions"): the real `Dialog` (over `ResponsiveDialogSurface`), the real
+ * Component transitions for Expressive motion (Appearance > Layout and
+ * motion > Motion): the real `Dialog` (over `ResponsiveDialogSurface`), the real
  * `AnchoredMenu` and the real toast stack, with the real app stylesheet and
- * the opt-in sheet, in Chromium. The person's choice goes through the real
- * applier (`applyMotionTransitions`, `applyMotion`), and reduced motion
- * through the device (`emulateMedia`) and through Station's own Reduced.
+ * the Expressive sheet, in Chromium. The person's choice goes through the
+ * real applier (`applyMotion`), and reduced motion through the device
+ * (`emulateMedia`) and through Station's own Reduced.
  *
  * The fixture runs under StrictMode, whose replayed effects must not read as a
  * close. The exit tests slow `--motion-fast` so the closing copy is still on screen
@@ -24,9 +24,8 @@ const fixture = `
   import {AnchoredMenu} from './src-ui/src/components/AnchoredMenu';
   import {ToastProvider, toastStore} from './src-ui/src/contexts/ToastContext';
   import {NotificationContainer} from './src-ui/src/components/notifications/NotificationContainer';
-  import {applyMotion, applyMotionTransitions} from './src-ui/src/lib/display-preferences';
-  window.applyPreferences = ({transitions, motion}) => {
-    applyMotionTransitions(document.documentElement, transitions);
+  import {applyMotion} from './src-ui/src/lib/display-preferences';
+  window.applyPreferences = ({motion}) => {
     applyMotion(document.documentElement, motion);
   };
   window.state = { under: 0, dialogs: 0 };
@@ -114,7 +113,7 @@ const activeChats = override(
   'export const useActiveChatIds = () => [];',
 );
 
-type Preferences = { transitions: boolean; motion: 'system' | 'reduce' };
+type Preferences = { motion: 'system' | 'reduce' | 'expressive' };
 type Setting = {
   name: string;
   preferences: Preferences;
@@ -124,24 +123,24 @@ type Setting = {
 
 const SETTINGS: Setting[] = [
   {
-    name: 'opt-in off',
-    preferences: { transitions: false, motion: 'system' },
+    name: 'System motion',
+    preferences: { motion: 'system' },
     animates: false,
   },
   {
-    name: 'opt-in on',
-    preferences: { transitions: true, motion: 'system' },
+    name: 'Expressive motion',
+    preferences: { motion: 'expressive' },
     animates: true,
   },
   {
-    name: 'opt-in on, device reduced motion',
-    preferences: { transitions: true, motion: 'system' },
+    name: 'Expressive, device reduced motion',
+    preferences: { motion: 'expressive' },
     reducedDevice: true,
     animates: false,
   },
   {
-    name: 'opt-in on, Station Reduced motion',
-    preferences: { transitions: true, motion: 'reduce' },
+    name: 'Station Reduced motion',
+    preferences: { motion: 'reduce' },
     animates: false,
   },
 ];
@@ -273,10 +272,10 @@ for (const setting of SETTINGS) {
   }, 60_000);
 }
 
-const OPTED_IN = SETTINGS[1];
+const EXPRESSIVE = SETTINGS[1];
 
 test('a closing dialog is gone for focus and assistive technology at once: its copy is inert, hidden, takes no press, and a reopen is interactive on top of it', async () => {
-  const { page, browser, errors } = await start(OPTED_IN, { slowExit: true });
+  const { page, browser, errors } = await start(EXPRESSIVE, { slowExit: true });
   try {
     await page.getByRole('button', { name: 'Open dialog' }).click();
     await page.getByRole('dialog', { name: 'Motion check' }).waitFor();
@@ -336,7 +335,7 @@ test('a closing dialog is gone for focus and assistive technology at once: its c
 }, 60_000);
 
 test('a closing menu returns focus to its trigger at once, and a press where it stood reaches the control underneath', async () => {
-  const { page, browser, errors } = await start(OPTED_IN, { slowExit: true });
+  const { page, browser, errors } = await start(EXPRESSIVE, { slowExit: true });
   try {
     await page.getByRole('button', { name: 'Open menu' }).click();
     await page.getByRole('menu', { name: 'Motion menu' }).waitFor();
@@ -361,8 +360,8 @@ test('a closing menu returns focus to its trigger at once, and a press where it 
   }
 }, 60_000);
 
-test('a suggestion list that follows typing stays still with the opt-in on', async () => {
-  const { page, browser, errors } = await start(OPTED_IN);
+test('a suggestion list that follows typing stays still under Expressive motion', async () => {
+  const { page, browser, errors } = await start(EXPRESSIVE);
   try {
     await page.getByRole('button', { name: 'Suggest' }).click();
     await page.getByRole('listbox', { name: 'Suggestions' }).waitFor();

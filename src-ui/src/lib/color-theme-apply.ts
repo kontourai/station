@@ -22,11 +22,7 @@ import {
   type ResolvedColorTheme,
   resolveColorThemeSelection,
 } from './color-theme-selection';
-import {
-  applyDensity,
-  applyMotion,
-  applyMotionTransitions,
-} from './display-preferences';
+import { applyDensity, applyMotion } from './display-preferences';
 import {
   applyCodeFont,
   applyInterfaceFont,
@@ -345,12 +341,7 @@ interface SettingsSource {
     Partial<
       Pick<
         DeviceSettings,
-        | 'density'
-        | 'motion'
-        | 'motionTransitions'
-        | 'textSize'
-        | 'interfaceFont'
-        | 'codeFont'
+        'density' | 'motion' | 'textSize' | 'interfaceFont' | 'codeFont'
       >
     >;
   subscribe(listener: () => void): () => void;
@@ -378,8 +369,6 @@ export function bindColorThemeToSettings(
     // Density and motion follow the same settings (#4692).
     applyDensity(root, settings.density);
     applyMotion(root, settings.motion);
-    // Not cached for first paint: transitions only run on a later change.
-    applyMotionTransitions(root, settings.motionTransitions);
     // Text size and the two fonts are device choices (lib/font-preferences.ts);
     // they are not in the appearance cache, which holds account values.
     applyTextSize(root, settings.textSize);
