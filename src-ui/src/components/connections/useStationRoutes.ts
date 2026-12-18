@@ -4,11 +4,7 @@ import {
   useConnectionStatus,
   useConnections,
 } from '@kontourai/station-connect';
-import {
-  parseStationRoutesResponse,
-  STATION_ROUTES_PATH,
-  type StationRoutesResponse,
-} from '@kontourai/station-contracts/station-routes';
+import type { StationRoutesResponse } from '@kontourai/station-contracts/station-routes';
 import { authenticatedFetch } from '@kontourai/station-sdk';
 import { useQuery } from '@tanstack/react-query';
 import { createElement, useEffect } from 'react';
@@ -65,6 +61,10 @@ export function useStationRoutesQuery(
     refetchInterval: nativeConnection ? 5 * 60_000 : false,
     retry: false,
     queryFn: async ({ signal }): Promise<StationRoutesResponse | null> => {
+      const { parseStationRoutesResponse, STATION_ROUTES_PATH } = await import(
+        '@kontourai/station-contracts/station-routes'
+      );
+      signal.throwIfAborted();
       const response = await authenticatedFetch(
         `${apiBase}${STATION_ROUTES_PATH}`,
         { signal },

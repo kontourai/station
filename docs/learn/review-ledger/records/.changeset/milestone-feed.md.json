@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/milestone-feed.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for the operator's milestone feed behind the milestone-feed Feature Preview, with station milestones, listMilestones and followMilestones.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. The operator-only refusal and the self-hosted restriction were located, not exercised.",
+
+  "sources": [],
+
+  "checks": []
+}

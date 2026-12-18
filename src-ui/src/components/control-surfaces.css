@@ -1564,6 +1564,7 @@
    the transcript than its rows need. */
 .composer-popover-panel.composer-mode-sheet {
   --composer-popover-width: 340px;
+  --responsive-header-padding: var(--k-space-3);
 }
 .chat-input__model-popover-panel .session-model-picker {
   position: relative;

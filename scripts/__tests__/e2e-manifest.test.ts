@@ -259,6 +259,8 @@ describe('e2e manifest', () => {
       'tests/paired-device-presentation.spec.ts',
       'tests/agents-copy-existing.spec.ts',
       'tests/agents-editor-roundtrip.spec.ts',
+      // Saves and restores the operator’s Codex approval default on the shared Station.
+      'tests/composer-capabilities.spec.ts',
       'tests/pending-message-queue.spec.ts',
       'tests/skills-command-surface.spec.ts',
       'tests/mobile-surface-sweep.spec.ts',

@@ -15,13 +15,13 @@ import {
   STATION_ENDPOINT_CHECK_PATH,
   type StationEndpointCheck,
 } from '@kontourai/station-contracts/station-routes';
-import type { HonoServerConfig } from '@voltagent/server-hono';
 import type { Context } from 'hono';
 import {
   checkStationEndpoint,
   type StationEndpointProbe,
   type TailscaleRunner,
 } from '../../services/connections/tailscale-serve-exposure.js';
+import type { StationHttpApp } from '../bootstrap/station-http-app.js';
 import { isAgentOriginatedRequest } from '../mcp/station-control-caller.js';
 
 export interface PairingEndpointCheckOptions {
@@ -33,7 +33,7 @@ export interface PairingEndpointCheckOptions {
 /** Checks running at once; more are refused rather than queued. */
 const MAX_CONCURRENT_CHECKS = 4;
 
-type HonoApp = Parameters<NonNullable<HonoServerConfig['configureApp']>>[0];
+type HonoApp = StationHttpApp;
 
 /** The HTTPS origin to check, or `undefined` for anything else. */
 function checkableOrigin(value: unknown): string | undefined {

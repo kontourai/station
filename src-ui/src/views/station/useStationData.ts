@@ -2,6 +2,7 @@ import { useConnections } from '@kontourai/station-connect';
 import type { PairedDevice } from '@kontourai/station-contracts';
 import type { DevicePairingAttentionItem } from '@kontourai/station-contracts/attention';
 import {
+  type ApiRequestScope,
   StationHttpError,
   useAttentionQuery,
   usePairedDevicesQuery,
@@ -14,13 +15,21 @@ import {
 } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 
-import { taskConnectionAccess } from '../../hooks/useTaskConnectionAccess';
+import {
+  taskConnectionAccess,
+  useTaskConnectionAccess,
+} from '../../hooks/useTaskConnectionAccess';
 
 export function useStationPeers(watchMs?: number) {
   const { observation } = useAuthorityPersistence();
   const scope = useHostRequestAuthorityScope();
   const { operator, canRead: allowed } = taskConnectionAccess(observation);
   const canRead = Boolean(scope?.isCurrent() && allowed);
+  const { canEnroll } = useTaskConnectionAccess(
+    scope,
+    canRead,
+    observation ?? null,
+  );
   const peers = usePeerCredentialsQuery({
     enabled: canRead,
     requestScope: scope ?? undefined,
@@ -31,7 +40,7 @@ export function useStationPeers(watchMs?: number) {
   });
   const forbidden =
     peers.error instanceof StationHttpError && peers.error.status === 403;
-  return { peers, forbidden, operator, canRead };
+  return { peers, forbidden, operator, canRead, canEnroll, scope };
 }
 
 /** Devices that still have access, newest use first; revoked records are not access. */
@@ -73,8 +82,8 @@ export function useStationCounts() {
   };
 }
 
-export function useDevicesWithAccess() {
-  const query = usePairedDevicesQuery();
+export function useDevicesWithAccess(requestScope?: ApiRequestScope) {
+  const query = usePairedDevicesQuery(requestScope?.apiBase, { requestScope });
   return {
     query,
     devices: query.data ? devicesWithAccess(query.data) : undefined,

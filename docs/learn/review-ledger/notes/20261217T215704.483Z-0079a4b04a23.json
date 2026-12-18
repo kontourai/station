@@ -1,0 +1,9 @@
+{
+  "revision": "4127a9f4c6b1e5a390671ad4064c38d148cc5d94",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the durable conformance claims after moving engine construction into src-server/__test-utils__/durable-engine-registry.ts: the suite path is unchanged and every case still drives each engine's real native loop with a scripted provider and local SQLite; no prose changes needed.","inputs":["src-server/runtime/agents/__tests__/durable-agent-conformance.test.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Checked the durable conformance claims after moving engine construction into src-server/__test-utils__/durable-engine-registry.ts: the suite path is unchanged and every case still drives each engine's real native loop with a scripted provider and local SQLite; no prose changes needed.","inputs":["src-server/runtime/agents/__tests__/durable-agent-conformance.test.ts"]}
+  ]
+}

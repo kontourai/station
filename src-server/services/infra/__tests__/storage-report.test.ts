@@ -1,4 +1,10 @@
-import { mkdirSync, statSync } from 'node:fs';
+import {
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { StorageReport } from '@kontourai/station-contracts/system-status';
@@ -181,4 +187,44 @@ describe('database storage report', () => {
     expect(after.growth7DaysBytes).toBe(after.fileBytes - before.fileBytes);
     expect(after.growth1DayBytes).toBeLessThan(0);
   });
+  test('a month of daily samples on a realistic home keeps one small file of at most eight days', async () => {
+    // Twelve stores in nested owner directories beside 2,000 ordinary files,
+    // as a used home holds them.
+    const stores = Array.from({ length: 12 }, (_, n) =>
+      join(home, `owner-${n % 4}`, `nested-${n}`, `store-${n}.sqlite`),
+    );
+    for (const path of stores) {
+      const db = open(path);
+      db.exec(
+        'CREATE TABLE items (value BLOB); INSERT INTO items VALUES (zeroblob(65536))',
+      );
+    }
+    for (let n = 0; n < 2_000; n += 1) {
+      const dir = join(home, 'files', `d${n % 40}`);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, `f${n}.json`), '{}');
+    }
+    const clock = vi.spyOn(Date, 'now');
+    const storage = createStorageReport(home);
+    const first = Math.floor(Date.UTC(2026, 10, 1) / 86_400_000);
+    for (let day = first; day < first + 30; day += 1) {
+      clock.mockReturnValue(day * 86_400_000 + 3_600_000);
+      await storage.sample();
+    }
+    const sampleDir = join(home, 'data', 'storage-report');
+    expect(readdirSync(sampleDir)).toEqual(['daily-sizes.json']);
+    const history = JSON.parse(
+      readFileSync(join(sampleDir, 'daily-sizes.json'), 'utf8'),
+    );
+    expect(Object.keys(history).map(Number)).toEqual(
+      Array.from({ length: 8 }, (_, n) => first + 22 + n),
+    );
+    expect(Object.keys(history[first + 29]).sort()).toHaveLength(12);
+    const sample = statSync(join(sampleDir, 'daily-sizes.json'));
+    expect(sample.size).toBeLessThan(8 * 1024);
+    if (process.platform !== 'win32') {
+      expect(sample.mode & 0o777).toBe(0o600);
+      expect(statSync(sampleDir).mode & 0o777).toBe(0o700);
+    }
+  }, 60_000);
 });

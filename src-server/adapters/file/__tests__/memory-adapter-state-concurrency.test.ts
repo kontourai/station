@@ -13,9 +13,9 @@
 import { readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import type { WorkflowStateEntry } from '@voltagent/core';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import type { WorkflowStateEntry } from '../../../domain/conversation-memory-storage.js';
 import { FileMemoryAdapter } from '../memory-adapter.js';
 
 const USER = 'u1';

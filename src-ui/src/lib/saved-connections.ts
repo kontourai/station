@@ -30,3 +30,13 @@ export function hasRealSavedConnection(
     return Boolean(selectedEndpoint && selectedEndpoint.kind !== 'same-origin');
   });
 }
+
+export function selectedAccessIsDirectHttp(
+  connection: Pick<SavedConnection, 'accessMethods' | 'selectedAccessMethodId'>,
+): boolean {
+  return connection.accessMethods.some(
+    (method) =>
+      method.id === connection.selectedAccessMethodId &&
+      method.kind === 'direct-http',
+  );
+}

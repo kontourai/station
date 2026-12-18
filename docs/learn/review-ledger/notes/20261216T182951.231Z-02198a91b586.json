@@ -1,0 +1,59 @@
+{
+  "revision": "aebb6fdc47ef71edcae6bb45b99b72ad37007802",
+
+  "notes": [
+    {"path":"docs/user/appearance.md","note":"Checked the Notifications link, focused Motion control, existing preview boundary, account setting, boot cache and the device override.","inputs":["docs/user/appearance.md","src-ui/src/__tests__/AppearancePage.test.tsx","src-ui/src/__tests__/custom-appearance.browser.test.ts","src-ui/src/pages/AppearancePage.tsx","src-ui/src/hooks/useAppearanceStudioEnabled.ts","src-ui/public/startup-theme.js","src-ui/src/lib/display-preferences.ts","src-ui/src/__tests__/density-tokens.browser.test.tsx","src-ui/src/lib/__tests__/appearance-cache.test.ts"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed the one-shot arrival, count, check and ring animations and both reduced motion controls. The gesture and exit transitions keep the existing timing tokens.","inputs":["docs/design/motion.md","src-ui/src/components/notifications/ToastStack.css","src-ui/src/__tests__/toast-swipe.browser.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified Try an alert, the Appearance link and the System default. The per-device alert level and separate sound settings remain intact.","inputs":["docs/user/getting-started.md","src-ui/src/components/notifications/ToastSettings.tsx","src-ui/src/components/notifications/toast-plan.ts","tests/notifications-attention.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the notification-inbox preview control, alert levels on each device and the separate account preference for motion.","inputs":["docs/user/settings.md","packages/contracts/src/device-settings.ts","src-ui/src/components/notifications/ToastSettings.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed API validation, account and device resolution, and the persisted marker that keeps the legacy motion enum readable after downgrade. Read, unrelated edits, older writes and reset have route coverage.","inputs":["docs/design/settings-architecture.md","src-server/services/identity/account-preferences.ts","src-ui/src/lib/device-settings-store.ts","src-ui/src/pages/AppearancePage.tsx","src-server/routes/me/__tests__/account-preferences.test.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked preview motion, Station changes during envelope validation and rendering, silent fallback, keyboard and touch actions, and alert frequency controls.","inputs":["docs/design/notification-delivery.md","src-ui/src/__tests__/toast-lifecycle.test.tsx","src-ui/src/components/notifications/NotificationContainer.tsx","src-ui/src/components/notifications/ToastSettings.tsx","src-ui/src/components/notifications/ToastStack.css","src-ui/src/components/notifications/toast-plan.ts","src-ui/src/hooks/useServerEventsListener.ts","src-ui/src/__tests__/useServerEvents-envelope-toast-fallback.test.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Verified the root attribute and boot script use the same three motion choices. Unknown settings fall back to System and the device preference always wins.","inputs":["docs/guides/theming.md","src-ui/src/lib/device-settings-store.ts","src-ui/src/lib/display-preferences.ts","src-ui/public/startup-theme.js"]},
+
+    {"path":"docs/design/automations.md","note":"Reviewed alert presentation and loading against the Automation delivery path. Server dispatch and durable history remain unchanged.","inputs":["docs/design/notification-delivery.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The existing preview continues to gate optional alert behavior. Feature registration and agent permissions are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The existing preview continues to gate optional alert behavior. Feature registration and agent permissions are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Motion on the document root changes alert feedback. The shell and plugin boundaries and their CSS ownership are unchanged.","inputs":["docs/guides/theming.md"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked that validation waits for the envelope reader and rechecks the current Station. Stream ownership, query invalidation and foreground turn handling are unchanged.","inputs":["src-ui/src/hooks/useServerEventsListener.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked that validation waits for the envelope reader and rechecks the current Station. Stream ownership, query invalidation and foreground turn handling are unchanged.","inputs":["src-ui/src/hooks/useServerEventsListener.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the Motion choice and removal of the per-device animation switch against the cited account, layout, starter, shortcut and composer settings. Their storage scopes, defaults and control paths are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the Motion choice and removal of the per-device animation switch against the cited account, layout, starter, shortcut and composer settings. Their storage scopes, defaults and control paths are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Reviewed the Motion choice and removal of the per-device animation switch against the cited account, layout, starter, shortcut and composer settings. Their storage scopes, defaults and control paths are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Motion choice and removal of the per-device animation switch against the cited account, layout, starter, shortcut and composer settings. Their storage scopes, defaults and control paths are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the Motion choice and removal of the per-device animation switch against the cited account, layout, starter, shortcut and composer settings. Their storage scopes, defaults and control paths are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The removed boolean was specific to the preview. Import validation for other settings and local connection, layout, density and theme selection are unchanged.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"The removed boolean was specific to the preview. Import validation for other settings and local connection, layout, density and theme selection are unchanged.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The removed boolean was specific to the preview. Import validation for other settings and local connection, layout, density and theme selection are unchanged.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The removed boolean was specific to the preview. Import validation for other settings and local connection, layout, density and theme selection are unchanged.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"The removed boolean was specific to the preview. Import validation for other settings and local connection, layout, density and theme selection are unchanged.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The removed boolean was specific to the preview. Import validation for other settings and local connection, layout, density and theme selection are unchanged.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"The removed boolean was specific to the preview. Import validation for other settings and local connection, layout, density and theme selection are unchanged.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"The removed boolean was specific to the preview. Import validation for other settings and local connection, layout, density and theme selection are unchanged.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The removed boolean was specific to the preview. Import validation for other settings and local connection, layout, density and theme selection are unchanged.","inputs":["src-ui/src/lib/device-settings-store.ts"]}
+  ]
+}

@@ -34,8 +34,6 @@ import {
   listenerLink,
 } from '../bootstrap/supervisor-link.js';
 
-export type { HonoServerConfig } from '@voltagent/server-hono';
-
 /**
  * Station's API server provider. It builds the same app VoltAgent's own Hono
  * provider builds (`createVoltAgentApp`) but binds through the listener link,

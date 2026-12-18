@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-assets/browser-turn-card-20261116/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Retained captures of the inline browser viewer inside a chat turn, at 390 and 1440 pixels in light and dark, plus preview-off and settled states. Added on 2026-11-16 by commit 8e217b4e92 (PR #5061, fix(browser): keep one live inline viewer throughout a turn), following #4826 and #4660.",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note itself says the page frame came from a local fixture, not a real Station Chromium producer, provider, device or deployment.",
+
+  "sources": [],
+
+  "checks": []
+}

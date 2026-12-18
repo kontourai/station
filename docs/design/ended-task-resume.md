@@ -435,7 +435,7 @@ and its authority composition in `runtime-routes.ts`, the SDK client
 
 Choices and differences from the sections above:
 
-- **Who.** "Current authority" is four checks, all read again under the store
+- **Who.** "Current authority" is five checks, all read again under the store
   lock immediately before the write or any replay disclosure:
   `isOperatorInPersonNotAgent`, the request principal still current, the
   canonical Task read (`canonicalTaskSourceMayRead`), Project execution

@@ -18,12 +18,6 @@ import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import type { AgentSummary } from '../../types';
 import { OrbitPatch } from './OrbitPatch';
 
-export function patchVariant(agent: Pick<StandingAgentRecord, 'id' | 'patch'>) {
-  return agent.patch
-    ? ORBIT_PATCHES.indexOf(agent.patch)
-    : agent.id.charCodeAt(0) % ORBIT_PATCHES.length;
-}
-
 export function PatchChoice({
   patch,
   choose,
@@ -150,7 +144,7 @@ export function OrbitSetup({
   return (
     <section
       className="standing-agent-panel standing-agent-setup content-stack"
-      aria-label="Add to Orbit"
+      aria-label="Create Orbit agent"
       onChange={() => onDirty(true)}
     >
       {proposal ? (
@@ -388,15 +382,15 @@ export function OrbitSetup({
             setProposal(next);
           }}
         >
-          <h2>Add to Orbit</h2>
+          <h2>Create Orbit agent</h2>
           <p>
-            Give a recurring job its own chat, notes and routines. Use an
-            existing Agent template or keep a chat you already use.
+            Describe your own task or choose a starter. You can change the name,
+            instructions and Agent template before saving.
           </p>
           <Button onClick={() => setExisting(true)}>
             Choose an existing chat
           </Button>
-          <Field label="Starter role" htmlFor={`${id}-starter`}>
+          <Field label="Starting point" htmlFor={`${id}-starter`}>
             <Select
               id={`${id}-starter`}
               value={starter ?? ''}
@@ -409,7 +403,7 @@ export function OrbitSetup({
                 setStarter(choice);
               }}
             >
-              <option value="">Describe a role</option>
+              <option value="">Start from scratch</option>
               {Object.entries(STANDING_AGENT_STARTERS).map(([key, preset]) => (
                 <option key={key} value={key}>
                   {preset.name}

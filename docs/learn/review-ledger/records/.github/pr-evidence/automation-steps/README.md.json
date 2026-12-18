@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/automation-steps/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Chromium captures for #5869 part 1 (the automation-steps preview) from a running isolated Station: a waiting Task on Home, Task Overview, Plan and Details, the Settings rule with its steps, and the proposal card with the preview on and off, at 390 and 1440 pixels in both themes. Added on 2026-12-08 by commit 53f5679a6b (PR #5985).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says the triggering event was a recorded fixture, the model was scripted, no repository was contacted and no pre-feature baseline was captured.",
+
+  "sources": [],
+
+  "checks": []
+}

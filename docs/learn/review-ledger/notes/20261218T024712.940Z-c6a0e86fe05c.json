@@ -1,0 +1,9 @@
+{
+  "revision": "7a680fd5ca014185bd2bae36ad30e7510782a96e",
+
+  "notes": [
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"#2901 follow-up: detectPluginConflicts no longer reports a portable layout slug; reserved Kit pane ids are still reported. Pages citing plugin-source.ts describe installation conflicts generally and stay accurate. No prose change.","inputs":["src-server/services/plugins/plugin-source.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"#2901 follow-up: detectPluginConflicts no longer reports a portable layout slug; reserved Kit pane ids are still reported. Pages citing plugin-source.ts describe installation conflicts generally and stay accurate. No prose change.","inputs":["src-server/services/plugins/plugin-source.ts"]}
+  ]
+}

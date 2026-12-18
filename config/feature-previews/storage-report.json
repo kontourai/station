@@ -1,7 +1,14 @@
 {
   "owner": "@briananderson1222",
   "introducedAt": "2026-11-29",
-  "reviewBy": "2027-01-13",
+  "reviewBy": "2027-01-29",
   "promotionCriteria": "Recorded on/off comparison, tested disabled path, and 30 days without a fix; then promote, or remove if it is unused.",
-  "extensions": []
+  "extensions": [
+    {
+      "grantedAt": "2026-12-17",
+      "from": "2027-01-13",
+      "to": "2027-01-29",
+      "reason": "The Station Control storage_report tool now reaches the report for a current operator, and a scan running when the preview turns off saves no sample. Allow 30 days without another fix after this lands, and confirm a real engine call before retiring with a graduated catalog entry."
+    }
+  ]
 }

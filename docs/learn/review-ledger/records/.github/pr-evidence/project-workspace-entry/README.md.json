@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/project-workspace-entry/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Chromium evidence for #1786 G3 and #4130: a 390-pixel control where a stale cached layout list produced the Add Layout picker, the restored case opening a real changed file, and a legacy plugin bookmark opening at 390 pixels. Added on 2026-11-19 by commit 91c146f1eb (PR #5291, fix(views): offer recovery for stalled and unavailable views).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The 1440-pixel pass is stated without an image.",
+
+  "sources": [],
+
+  "checks": []
+}

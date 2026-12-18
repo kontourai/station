@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/apps-library-review/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Review evidence for the Apps library lifecycle in PR #4621: a contact sheet of the library and metadata details at 390 and 1440 pixels in both themes, a second sheet for deletion completing after Back, and the test results recorded at the time. Retention is stated as until 2027-02-03. Added on 2026-11-06 by commit 8106790e82 (PR #4621).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note records a failed standard screenshot runner start and says the images do not establish installed-shell or physical-device behavior.",
+
+  "sources": [],
+
+  "checks": []
+}

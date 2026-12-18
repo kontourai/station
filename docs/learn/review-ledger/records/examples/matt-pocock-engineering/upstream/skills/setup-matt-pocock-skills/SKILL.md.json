@@ -1,0 +1,25 @@
+{
+  "path": "examples/matt-pocock-engineering/upstream/skills/setup-matt-pocock-skills/SKILL.md",
+
+  "kind": "historical",
+
+  "state": "source-reviewed",
+
+  "summary": "The unmodified upstream copy of the setup-matt-pocock-skills skill, kept so the adapted copy can be compared with its original. Confirmed which provenance files pin it and that its bytes match the pinned upstream revision.",
+
+  "limits": "This review does not re-evaluate the upstream text or establish any runtime behavior. The byte comparison used one read-only listing of the public upstream tree; no test, build or author validation was executed, and the recorded inspection digest was not recomputed.",
+
+  "sources": [
+    "examples/matt-pocock-engineering/SOURCE-REVIEW.json",
+
+    "examples/matt-pocock-engineering/io.kontourai.station/experiences/grill-me.json",
+
+    "examples/matt-pocock-engineering/ADAPTATIONS.json",
+
+    "examples/matt-pocock-engineering/LICENSE-MIT",
+
+    "examples/matt-pocock-engineering/skills/setup-matt-pocock-skills/SKILL.md"
+  ],
+
+  "checks": []
+}

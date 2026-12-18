@@ -189,3 +189,7 @@ c07ebaa2338bc9d05a5619522f12c69069fb21b2:src-server/security/__tests__/agent-sch
 # Synthetic session UUID in the original activity test. The fixture now uses
 # crypto.randomUUID(). Only the historical occurrence is exempt.
 60370f1176814d02eb6f6b4cc808bbedaa5e9217:src-ui/src/platform/native/__tests__/audioActivity.test.ts:generic-api-key:17
+
+# #4735: a fake ed25519 public key blob in the ssh-keyscan launch test, pinned
+# at its original branch location. The test now builds it at runtime.
+ab5eb95436251f14ca58b193ea65d63383364b33:src-server/services/ssh/__tests__/openssh-reachability.keyscan-launch.test.ts:generic-api-key:55

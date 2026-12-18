@@ -7,6 +7,7 @@ import type { SystemIdentityResponse } from '@kontourai/station-contracts/system
 import { requestSystemIdentity } from '@kontourai/station-sdk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef } from 'react';
+import { selectedAccessIsDirectHttp } from '../lib/saved-connections';
 import { checkServerHealth, probeServerConnection } from '../lib/serverHealth';
 import {
   nativeProfileRepository,
@@ -16,7 +17,6 @@ import { useBundledServerStatus } from '../platform/useBundledServerStatus';
 import {
   type EstablishedServerKind,
   resolveEstablishedServerKind,
-  selectedAccessIsDirectHttp,
   selectionClaimsNativeOwner,
 } from '../views/settings/serverUpdateIdentity';
 import { useActiveStationName } from './useActiveStationName';

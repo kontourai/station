@@ -545,7 +545,7 @@ function AppViewContentBody({
     return <DeveloperView tab={currentView.tab} apiBase={apiBase} />;
   }
   if (currentView.type === 'standing-agents') {
-    return <StandingAgentsView agents={agents} />;
+    return <StandingAgentsView agents={agents} orbitId={currentView.orbitId} />;
   }
   if (currentView.type === 'schedule') {
     return <ScheduleView />;

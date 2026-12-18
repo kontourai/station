@@ -1,0 +1,9 @@
+{
+  "revision": "3d7ce7178313e1e5af4308d47ed4c8cbbb3a16da",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Verified Check connection uses the saved direct peer, then updates its card and map to Reachable while keeping Read-only. The fixture uses a recent check time for the offline state. No check action is offered on the SSH card.","inputs":["src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Verified Check connection uses the saved direct peer, then updates its card and map to Reachable while keeping Read-only. The fixture uses a recent check time for the offline state. No check action is offered on the SSH card.","inputs":["src-ui/src/views/station/__tests__/StationFleet.test.tsx"]}
+  ]
+}
