@@ -1,0 +1,7 @@
+{
+  "revision": "373ad944061157c27d140563454fef95821983e8",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Checked Search sources against KnowledgeSearchPanel and SourceSearch. The browser fixture now loads the phone controls stylesheet that Header loads in the app. The default source selection, text and model options, highlighted excerpts, and Source IDs still match the guide. The test uses fixture records and leaves the storage and indexing decisions unchanged.","inputs":["docs/guides/knowledge.md","src-ui/src/__tests__/memory-sources.browser.test.tsx"]}
+  ]
+}

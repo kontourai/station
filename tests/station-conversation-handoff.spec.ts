@@ -4,6 +4,7 @@ import type { PeerConversationHandoffReceiptV1 } from '@kontourai/station-contra
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import { stationRootForLiveHome } from './helpers/live-station-task';
 import {
+  addDirectReceiver,
   startConnectionChat,
   stationJson,
   test,
@@ -41,11 +42,12 @@ async function shoot(page: Page, testInfo: TestInfo, name: string) {
   if (original) await page.setViewportSize(original);
 }
 
-test('a conversation continues on a paired Station with its history, and a retry reuses it', async ({
+test('a handoff keeps its peer identity alongside a direct pairing and reuses the imported chat on retry', async ({
   page,
   stations,
 }, testInfo) => {
   const { source, receiverId, streams } = stations;
+  await addDirectReceiver(page, stations.receiver);
   const transcript = page.getByRole('log', { name: 'Conversation transcript' });
   const handoffPath = `/api/environments/peers/${receiverId}/conversation-handoffs`;
   const initialChat = page.waitForResponse(
@@ -130,6 +132,13 @@ test('a conversation continues on a paired Station with its history, and a retry
   await agentTrigger.click();
   const picker = page.getByRole('dialog', { name: 'Switch agent' });
   await expect(picker).toBeVisible();
+  const peerProjects = `/api/environments/peers/${receiverId}/chat-api/api/projects`;
+  const projectRequest = page.waitForRequest(
+    (request) =>
+      request.method() === 'GET' &&
+      (new URL(request.url()).pathname === peerProjects ||
+        request.url() === `${stations.receiver.api}/api/projects`),
+  );
   await picker
     .getByRole('radiogroup', { name: 'Station' })
     .getByRole('radio', { name: 'Receiver' })
@@ -139,6 +148,7 @@ test('a conversation continues on a paired Station with its history, and a retry
   await expect(dialog).toBeVisible();
   const project = dialog.getByLabel('Project on Receiver');
   await expect(project).toBeEnabled();
+  expect(new URL((await projectRequest).url()).pathname).toBe(peerProjects);
   await project.selectOption({ label: 'Receiver work' });
   const submit = dialog.getByRole('button', {
     name: 'Continue on Receiver',

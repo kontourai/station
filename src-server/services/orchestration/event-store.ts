@@ -211,6 +211,7 @@ import {
 } from '../../domain/migrations/029-worktree-output-settlements.js';
 import { USAGE_PROJECTION_CACHE_MIGRATION } from '../../domain/migrations/030-usage-projection-cache.js';
 import { ensureConversationForkContextRelationColumn } from '../../domain/migrations/031-conversation-fork-context-relation.js';
+import { ensureRunnerCapacity } from '../../domain/migrations/033-runner-capacity.js';
 import { SHARED_COMPUTE_GENERATIONS_MIGRATION } from '../../domain/migrations/033-shared-compute-generations.js';
 import {
   type CanonicalProposedChangeLookup,
@@ -398,6 +399,7 @@ import {
   planEventContentSpill,
   withUnavailableContent,
 } from './event-content-spill.js';
+import { FlowAssignmentStore } from './flow-assignment-store.js';
 import { createHtmlReplyPages } from './html-reply-pages.js';
 import {
   createNativeInvocationRuns,
@@ -453,6 +455,7 @@ import type {
   RecoveryLedger,
   RecoveryLedgerCoordinator,
 } from './recovery-ledger-binding.js';
+import { RunnerCapacityStore } from './runner-capacity.js';
 import {
   type InventorySnapshot,
   inventoryRevision,
@@ -3043,6 +3046,7 @@ export class EventStore extends SessionListingReader {
   private readonly nativeInvocationStarterAdapter: NativeInvocationStarter;
   private readonly nativeInvocationRunReaderAdapter: NativeInvocationRunReader;
   private readonly voiceTurnRuns: VoiceTurnRuns;
+  readonly runnerCapacity: RunnerCapacityStore;
   private readonly sessionTurnBoundaries: SessionTurnBoundaryAuthority;
   /** Process-local candidates; durable association truth remains SQLite-owned. */
   private readonly sessionWorkItemAdmissions: SessionWorkItemAdmissionRegistry =
@@ -3086,6 +3090,7 @@ export class EventStore extends SessionListingReader {
     ConnectionRecoveryOutcomeReason
   >;
   private delegationResults?: DelegationResultStore;
+  private flowAssignments?: FlowAssignmentStore;
   private peerDelegationAttempts?: PeerDelegationAttemptStore;
   private threadInbox?: ThreadInboxStore;
   private taskMemory?: TaskMemoryStore;
@@ -3430,6 +3435,8 @@ export class EventStore extends SessionListingReader {
       ensureTurnBoundarySequenceFence(this.db);
       ensurePreparedTurnIntents(this.db);
       ensureInvocationTerminalRetirement(this.db);
+      ensureRunnerCapacity(this.db);
+      this.runnerCapacity = new RunnerCapacityStore(this.db);
       this.turnDedupKernel = openSqliteKernelStorage({
         database: this.db,
         tables: STATION_TURN_DEDUP_KERNEL_TABLES,
@@ -17384,6 +17391,11 @@ export class EventStore extends SessionListingReader {
   sessionControlRequestKeys(): SessionControlRequestKeys {
     this.sessionControlKeys ??= createSqliteSessionControlRequestKeys(this.db);
     return this.sessionControlKeys;
+  }
+
+  flowAssignmentStore(): FlowAssignmentStore {
+    this.flowAssignments ??= new FlowAssignmentStore(this.db);
+    return this.flowAssignments;
   }
 
   /** #3158: who receives a delegated child's results, and what was sent. */

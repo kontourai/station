@@ -120,3 +120,12 @@
 .brand-icon--station {
   color: var(--k-action);
 }
+
+.brand-icon--user {
+  border-radius: 50%;
+  font-weight: 600;
+}
+
+.brand-icon--layout svg[fill="none"] {
+  fill: none;
+}

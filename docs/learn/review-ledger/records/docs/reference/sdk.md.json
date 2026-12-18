@@ -970,6 +970,14 @@
 
     "src-ui/src/views/account/GuestAnswerReview.tsx",
 
+    "packages/sdk/src/query-domains/fleetPlacement.ts",
+
+    "packages/sdk/src/query-domains/projectTaskConnections.ts",
+
+    "packages/sdk/src/query-domains/linkedConversationHistory.ts",
+
+    "packages/sdk/src/query-domains/fileSystemBrowse.ts",
+
     "packages/sdk/src/query-domains/taskWriteBack.ts",
 
     "packages/sdk/src/__tests__/taskWriteBack.test.ts"

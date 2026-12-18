@@ -1,0 +1,15 @@
+.app-agent-setup {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-3);
+  flex-wrap: wrap;
+  padding: var(--k-space-3) var(--k-space-4);
+  color: var(--k-text);
+  font-size: var(--k-text-sm);
+  background: var(--k-panel);
+  border-bottom: 1px solid var(--k-line);
+}
+.app-agent-setup > span {
+  flex: 1 1 12rem;
+  overflow-wrap: anywhere;
+}

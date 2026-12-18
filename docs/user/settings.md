@@ -540,7 +540,9 @@ removed, or kept for a stated reason
 | `global-find` | Global find | Search Tasks, messages, chats and commands from the header or Mod+K. | Project Search starts in that Project. Switch to All Projects to widen the search. |
 | `task-inbox-actions` | Task Inbox actions | Shows why a Task needs you in **Chats**. Open a question, review a result, snooze the Task or mark failed checks reviewed. | Review threads require **Task review**. Reviewed checks stay hidden on this device until a new failure. |
 | `task-collaboration` | Task collaboration | Adds **Review audience** before **Share Task**, shows member names and presence in shared Task rooms, and lets you [inspect Agents](#agent-profiles-in-rooms) and post team invitations. | Review requires access to the Project member list. Shared Task rooms still require Project membership and an explicit Task share. Opening a profile checks your access to the Agent catalog. |
-| `station-fleet-dashboard` | Station Fleet | Adds **Stations (Execution hosts)** on the Station page with health, resource use and activity where reported. Choose Graph to trace this device through the current Station to its execution hosts. Select a Station to inspect its card. | Open **Connection details → Check connection** to check a direct peer’s identity and reachability. Task and model permissions are separate. Only the owner sees local disk space. |
+| `owner-task-connections` | Local task connections | Lets the desktop app or a browser opened by the local launcher request a task connection on a personal Station. | Review the destination in a separate window. The receiver must approve, and only the operator can replace or remove saved connections. |
+| `linked-conversation-history` | Linked conversation history | On a paired phone, open the same Station through Tailscale. Choose **Linked history** in History or Station, review the device and account, then choose **Link history on this device**. | Reads personal chat text over either connection. **Unlink history** removes this view and keeps the originals. Turning the preview off pauses access. |
+| `station-fleet-dashboard` | Station Fleet | In **Stations (Execution hosts)**, choose **Graph** to trace this device through the current Station to its execution hosts. Select a Station to inspect its health, storage and activity where available. In History, choose another saved Station to open a chat there. Owners can [set up task folders](https://github.com/kontourai/station/blob/main/docs/design/portable-project-identity.md), compare destinations, [assign a Flow issue](https://github.com/kontourai/station/blob/main/docs/guides/machine-relationships.md#assign-a-ready-flow-issue) and pause or limit incoming Project work. | Use **Connection details → Check connection** to verify a direct peer’s identity and reachability. Task and model permissions are separate. Only the owner sees local disk space. Selected peers receive Project and folder IDs. Limits stay in effect when the preview is off. See [task placement](https://github.com/kontourai/station/blob/main/docs/guides/machine-relationships.md#choose-a-station-for-a-project-task). |
 | `navigation-history` | Back and Forward | Use the toolbar arrows on desktop. | History belongs to the current tab and Station. Opening a new destination or a dialog after Back can clear Forward. Use **⌘[** and **⌘]** on macOS or **Alt+←** and **Alt+→** on Windows and Linux. |
 | `chat-workspace` | Chat workspace | Use the Chats toggle in the dock or open Chats from the sidebar. Wide docks show a resizable Chats column. On a foldable that reports a hinge, open a diff beside Chat in Book or maximize Chat to write below the transcript in Laptop. Open flat to return to the usual layout. Narrow docks show the list in place of the conversation. On phones, swipe a chat row left for Snooze and Mark done. Open Details for the overview, Setup, Usage, and Delegated work. Choose **Customize** in the overview to show, hide, or reorder its sections. The composer’s Agent and model control includes the model picker and the Agent handoff for changing engines in the same chat. | **Jump to a turn…** also links to the first new message, replies and files in loaded turns. First-new positions last for this window. Patch review marks stay on this device. The Chats column width, chat list status filter and Details section visibility and order are saved on this device. Checks starts hidden. **Restore device defaults** returns the filter to **All statuses**. **Switch agent** shows which context carries over to the next engine. With Parallel worktree changes also enabled, you can leave saved comments on a turn patch and attach them to a message. |
 | `repository-auth-details` | Repository sign-in details | Shows the current Station’s GitHub CLI account, health and reported scopes in Project Sources. | Runs a bounded `gh auth status --json hosts --no-refresh`; no token refresh, credential transfer or repository-permission proof. |
@@ -987,15 +989,20 @@ The row’s Details menu offers the same actions with the preview off. On a
 phone, the same swipe on a notification in the bell panel reveals its
 available actions.
 
-**Station routes preview** adds **Routes** to the Devices page: every address
-this device reaches the current Station on, which one is in use, which failed
-and why, and **Add route** for an address you type. **Edit** removes routes you
-added. While connected, the app also learns the LAN, Tailscale and Tailscale
-HTTPS addresses the Station reports, marked "found automatically". Native apps
-retain the saved canonical address; the host can temporarily admit published
-HTTPS app origins for that same Station after checking its authenticated routes
-and fresh public proof. Nearby hints alone never authorize credential use.
-Installed-shell failover remains NOT_VERIFIED; see
+To see how this device reaches a Station, turn on **Station routes preview**
+on this device or **Dynamic HTTPS routes** on the Station. Either one adds
+**Routes** to the Devices page. It shows the address in use and explains any
+failed attempts. While connected, the app learns the LAN, Tailscale and
+Tailscale HTTPS addresses the Station reports and marks them "found
+automatically". These addresses reach the same Station. Learning an address
+doesn't give another Station permission to send tasks.
+
+For editable connections, use **Add route** to enter an address and **Edit**
+to remove one you added. Native apps retain the saved canonical address.
+The host can temporarily admit published HTTPS app origins for that same
+Station after checking its authenticated routes and fresh public proof.
+Nearby hints alone never authorize credential use. Failover in installed apps
+remains unverified. See
 [Station routes](https://github.com/kontourai/station/blob/main/docs/design/station-routes.md).
 
 On a private computer or phone, **Remember this device** lets you open a

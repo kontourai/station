@@ -88,6 +88,7 @@ vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
 import { BrowserActivityContext } from '../components/chat/BrowserActivityContext';
 import { ChatMessageList } from '../components/chat/ChatMessageList';
 import { CHAT_READER_RESTORE_EVENT } from '../components/chat/chatScrollAnchor';
+import { conversationConnection } from '../components/conversation/__tests__/fixtures';
 import { ConversationConnectionProvider } from '../components/conversation/ConversationConnectionContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { deviceSettingsStore } from '../lib/device-settings-store';
@@ -1068,59 +1069,66 @@ describe('ChatMessageList', () => {
   }
 
   test('only attributed personal Project answers on the current host offer profiles', async () => {
-    const scope = {
-      apiBase: 'http://localhost:3242',
-      authorityKey: 'local',
-      isCurrent: () => true,
-    };
-    const view = (record = false) => (
-      <ConversationConnectionProvider
-        value={{
-          apiBase: scope.apiBase,
-          requestScope: scope,
-          ...(record ? { record: { readOnly: true } } : {}),
-        }}
-      >
-        <ChatMessageList
-          activeSession={{
-            id: 'after-switch',
-            conversationId: 'conversation',
-            agentSlug: agentId('builder'),
-            agentName: 'Builder',
-            projectSlug: 'store',
-            title: 'Store',
-            input: '',
-            attachments: [],
-            queuedMessages: [],
-            inputHistory: [],
-            status: 'idle',
-            createdAt: 1,
-            updatedAt: 2,
-            source: 'manual',
-            messages: [
-              {
-                role: 'assistant',
-                content: 'First answer',
-                timestamp: 1,
-                agentSlug: agentId('investigator'),
-                agentDisplayName: 'Investigator',
-                sessionId: 'before-switch',
-              },
-              { role: 'assistant', content: 'No attribution', timestamp: 2 },
-            ],
-          }}
-          fontSize={14}
-          showReasoning
-          showToolDetails
-        />
-      </ConversationConnectionProvider>
-    );
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
-    const tree = (record = false) => (
-      <QueryClientProvider client={client}>{view(record)}</QueryClientProvider>
-    );
+    const tree = (kind: 'host' | 'record' | 'direct' | 'relay' = 'host') => {
+      const station = conversationConnection(kind === 'record' ? 'host' : kind);
+      return (
+        <QueryClientProvider client={client}>
+          <ConversationConnectionProvider
+            value={{
+              apiBase: station.targetApiBase,
+              station,
+              requestScope: {
+                apiBase: station.targetApiBase,
+                authorityKey: station.authorityNamespace,
+                isCurrent: station.isCurrent,
+              },
+              ...(kind === 'record' ? { record: { readOnly: true } } : {}),
+            }}
+          >
+            <ChatMessageList
+              activeSession={{
+                id: 'after-switch',
+                stationBinding: station.binding,
+                conversationId: 'conversation',
+                agentSlug: agentId('builder'),
+                agentName: 'Builder',
+                projectSlug: 'store',
+                title: 'Store',
+                input: '',
+                attachments: [],
+                queuedMessages: [],
+                inputHistory: [],
+                status: 'idle',
+                createdAt: 1,
+                updatedAt: 2,
+                source: 'manual',
+                messages: [
+                  {
+                    role: 'assistant',
+                    content: 'First answer',
+                    timestamp: 1,
+                    agentSlug: agentId('investigator'),
+                    agentDisplayName: 'Investigator',
+                    sessionId: 'before-switch',
+                  },
+                  {
+                    role: 'assistant',
+                    content: 'No attribution',
+                    timestamp: 2,
+                  },
+                ],
+              }}
+              fontSize={14}
+              showReasoning
+              showToolDetails
+            />
+          </ConversationConnectionProvider>
+        </QueryClientProvider>
+      );
+    };
     const mounted = render(tree());
     expect(await screen.findByText('First answer')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /View profile/ })).toBeNull();
@@ -1137,11 +1145,16 @@ describe('ChatMessageList', () => {
       expect(
         await screen.findByRole('dialog', { name: 'Agent profile' }),
       ).toBeTruthy();
-      mounted.rerender(tree(true));
-      expect(screen.queryByRole('button', { name: /View profile/ })).toBeNull();
-      expect(
-        screen.queryByRole('dialog', { name: 'Agent profile' }),
-      ).toBeNull();
+      for (const kind of ['direct', 'relay', 'record'] as const) {
+        mounted.rerender(tree(kind));
+        expect(await screen.findByText('First answer')).toBeTruthy();
+        expect(
+          screen.queryByRole('button', { name: /View profile/ }),
+        ).toBeNull();
+        expect(
+          screen.queryByRole('dialog', { name: 'Agent profile' }),
+        ).toBeNull();
+      }
     } finally {
       previewFlags.clear();
     }

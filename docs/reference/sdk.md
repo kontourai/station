@@ -2402,6 +2402,22 @@ production support. See the [hook](../../packages/sdk/src/hooks/operations.ts),
 ## Query Hooks
 
 
+### Linked conversation history
+
+On personal Stations offering the `linked-conversation-history` preview,
+`@kontourai/station-sdk/linked-conversation-history-query` exports
+`useConversationHistoryLinkQuery(scope, open)` and
+`useChangeConversationHistoryLink(scope)`. Present the Station, device,
+verified account and effect before submitting the exact returned decision.
+A missing endpoint reports `unavailable`.
+
+Mount `useLinkedConversationPage(scope, revision, cursor?)` and
+`useLinkedConversationText(scope, revision, conversation, session?)` only for
+a current linked decision and drop them when the decision changes. They use
+the selected Station's request scope and retain no unobserved history.
+The view reads one Session at a time, up to 500 text messages or 96,000
+characters. A truncated view points back to the original chat.
+
 ### Third-party history
 
 The `@kontourai/station-sdk/external-session-history-query` subpath exports
@@ -3253,7 +3269,12 @@ that is a repository root also carries `workspaceStatus`
 (`{ branch, uncommittedChanges }`, from git itself); a Project read and a
 folder git could not read do not. All three fields are optional.
 
-`useFileSystemBrowseQuery` entries (`GET /api/fs/browse`) carry an optional
+For a folder on a specific Station, pass the current `requestScope` to
+[`useFileSystemBrowseQuery(path, config)`](../../packages/sdk/src/query-domains/fileSystemBrowse.ts).
+The cache key includes the Station and sign-in. Leaving the picker cancels an
+unused scoped read and releases its cached listing.
+
+Folder entries (`GET /api/fs/browse`) carry an optional
 `isGitRepository`, true only for a folder whose `.git` is a real directory
 holding `HEAD` or a worktree's `gitdir:` file naming an existing git directory (a symlink is never followed).
 Only the operator in person, the authority New Project's own form needs, is
@@ -3630,6 +3651,9 @@ structured-output paths. An invocation receipt is not a chat Session.
 Calls the Agent tool route and unwraps its operation response. Server policy,
 tool routing and response handling still apply; this is not a policy bypass or
 a guarantee that the provider's raw wire payload is returned unchanged.
+If the tool route cannot find an active Agent, check its setup in Agents.
+An installed Agent without a model can be unavailable. The SDK does not
+repeat the tool call.
 
 ```ts
 const data = await callTool('my-agent', 'get_account', { id: '123' });
@@ -3733,6 +3757,19 @@ command hook supplies only the command catalog. See
 ---
 
 ## Portable Project identity
+
+The Station Fleet preview adds [Project setup hooks](../../packages/sdk/src/query-domains/projectTaskConnections.ts)
+on `@kontourai/station-sdk/project-task-connections`. Check
+`useTaskConnectionOwner(scope)` before mounting owner controls. Use
+`useProjectIdentityQuery` with the current request scope and local Project ID,
+then `usePrepareTaskProject(scope, slug, localProjectId)` only on an explicit
+request after verified absence. `useAttachTaskProject(scope)` takes a
+`ProjectAttachRequest` for the destination. `useTaskProjectOffers(scope, key)`
+returns a review query and change mutation. Submit the exact current review
+with a single resource ID and the requested enabled state. An unavailable
+endpoint or failed read cannot substitute for an empty offer.
+`useFileSystemBrowseQuery(path, { requestScope })` keeps folder discovery on the
+selected Station and partitions results by Station and credential.
 
 The React-free `@kontourai/station-sdk/project-identity` entry point exports
 `getProjectIdentity`, `prepareProjectIdentity`, `attachProject`, and
@@ -4801,7 +4838,10 @@ the older behavior and can leave prompt controls without a useful callback.
 The retained `layoutPrompts` prop is a header input, not the current layout
 manifest's field name (`skills`). An optional `identity: { name, icon? }` leads
 the bar with an app's name and icon; Station passes it on an installed app's
-own screen and hides it below 640px, where the tabs need the width.
+own screen and hides it below 640px, where the tabs need the width. The
+optional identity icon accepts a React node. Station resolves the layout
+icon string before passing it here. Use `mic` or `library` for a built-in mark,
+a symbol or emoji, or local artwork. Missing icons fall back to initials.
 
 ---
 
@@ -7597,7 +7637,11 @@ framing ends and the application's authority checks begin.
 `useOrchestrationSessionsQuery(config?, requestScope?)` and
 `useBoardRecentWorkQuery(requestScope?)` share the session-list cache when bound
 to the same API base and authority key. Station supplies that binding through
-`OrchestrationSessionsContext`. A caught-up orchestration stream invalidates the
+`OrchestrationSessionsContext`. Its scope can also specify
+`requiresEnrolledCredential`. The peer task reader requires an enrolled
+credential or authenticated transport unless the host explicitly allows its
+browser session. Both paths check the request authority.
+A caught-up orchestration stream invalidates the
 list on projection updates and turn boundaries. A 60-second safety poll remains
 active even with a healthy stream; GET-triggered peer reconciliation is not
 awaited, so a quiet peer change can take two ticks (about 120 seconds, plus
@@ -7906,9 +7950,42 @@ long-term export. No sync/checkpoint consumer is delivered by this page reader;
 durable-index acceptance. These SDK source exports require a published release
 containing them.
 
+### Station Fleet comparison and capacity
+
+The SDK root exports [`checkFleetPlacement(scope, input, signal?)` and
+`useRunnerCapacity(scope)`](../../packages/sdk/src/query-domains/fleetPlacement.ts).
+Both require an explicit `ApiRequestScope`. Comparison takes a
+`FleetPlacementRequest`, verifies the order and identity of the returned
+candidates, and rejects an inconsistent recommendation. Use the selected
+peer's saved `updatedAt` from `usePeerCredentialsQuery({ requestScope })`.
+The optional `requestScope` on the options query also partitions discovery
+by authority. A check starts no task.
+
+The capacity hook returns `query` and `update`. Submit
+`{ expectedRevision, maxConcurrent, draining }` using the revision the
+owner reviewed. A conflict requires refreshing the settings before another
+edit. The hook invalidates that Station and caller’s reading on settlement.
+Treat a missing route as unavailable. See [the fleet API](api.md#station-fleet-placement).
+
+The [delegation client](../../packages/sdk/src/client/delegations.ts) accepts
+`expectedPeerUpdatedAt` on a saved peer dispatch. Pass the revision the
+person selected. The sender checks it after resolution. Older senders may
+ignore this optional field. For a peer task, use the optional
+`DelegatedTaskHandle.activityThreadId` to open the sender’s Activity record.
+Keep the receiver’s Session ID separate. To read output, pass the task ID
+and saved environment ID to `observeDelegatedTaskEvents` on the sender.
+
+The SDK root exports
+[`useFlowFleetAssignments(scope, slug, localProjectId)`](../../packages/sdk/src/query-domains/workItems.ts).
+Render `query.data` for that exact Project and caller. Submit an explicit
+`FlowFleetAction` with `update.mutate`. The mutation refreshes the list and
+claim on settlement. It never retries a send automatically. See the
+[assignment actions](api.md#station-fleet-placement).
+
 ### Station peer enrollment
 
 The React-free client entry and SDK root export
+`canReviewPeerEnrollment(apiBase, options?)`,
 `startPeerEnrollment(apiBase, input, options?)`,
 `getPeerEnrollment(apiBase, id, options?)`,
 `completePeerEnrollment(apiBase, id, options?)`, and
@@ -7924,9 +8001,8 @@ UUID plus `apiBase`, expected `environmentId`, and optional `label`. Reuse the
 same UUID and exact intent after a lost acknowledgement; do not create another
 request automatically. GET reads local status. Completion explicitly checks
 approval and may install the separately granted peer credential on the server.
-Enrollment only adds destinations. A self-connection or a previously saved
-destination returns a `failed` receipt. The sender checks for an existing
-entry again when it saves. An explicit operator upsert remains separate.
+The sender refuses a self-connection. Enrollment only adds destinations.
+The sender checks for an existing entry again when it saves. An explicit operator upsert remains separate.
 Cancellation affects local pending enrollment, not receiver revocation.
 
 The [query owner](../../packages/sdk/src/query-domains/peerEnrollments.ts) exports
@@ -7939,13 +8015,19 @@ to poll again.
 Query/cache identity includes the controlling base, authority key and enrollment
 ID. Mutations do not retry automatically; callers choose how to observe or
 reconcile their retained request. A connected result invalidates peer inventory.
-All endpoints retain operator authorization, and HTTP refusals preserve their
-status for the host's remedy. These hooks confer no operator or Project grant.
+Operator authorization continues to work. For a Device, check
+`canReviewPeerEnrollment` on the sender. A missing route, disabled preview or
+refusal returns false. With **Local task connections** enabled, an eligible
+local Device gets `awaiting-owner` with an `ownerReview` containing the decision
+ID and a distinct-origin `reviewUrl` (null for a native dialog). The browser
+needs its transaction cookie. Poll the same enrollment for the receiver's
+match number after the sender approves. Other Device credentials cannot
+resume this exchange. These hooks confer no operator or Project grant.
 
 Server proofs and bearers never appear in `PeerEnrollment`. A pending enrollment
 can carry the six-digit `matchNumber` for the requester to display. The receiving
 Station’s approver must enter it to approve the exact request. Status distinguishes
-pending, connected, denied, expired, unavailable, identity-changed, failed,
+awaiting-owner, pending, connected, denied, expired, unavailable, identity-changed, failed,
 outcome-unknown, persistence-failed and cancelled. Connected means the peer
 credential was saved, not that a Project checkout, Agent or execution offer is
 ready. See [the connection guide](../guides/connections.md#saved-station-addresses)
@@ -7959,10 +8041,17 @@ returns secret-free `PeerCredentialSummary` rows. Each may carry an optional
 answered the controlling Station (`online`, `recovering`, `unconfirmed`,
 optionally with `reason: 'identity-mismatch'`, or `unreachable`), probed
 without its credential. The list answers from the server's stored readiness
-and never waits on a probe: a peer not yet probed omits it, and each read
-refreshes stale answers in the background, so poll the list to keep it
-current. An older host also omits it; treat an absent readiness as unknown,
-not as not ready.
+without waiting for a probe. It omits an expired or future-dated success
+while refreshing in the background. A new peer or older host may omit the
+reading too. Treat missing readiness as unknown and poll the list for updates.
+
+With **Local task connections** enabled on the sender, rows read with the
+operator credential also include `removalRevision`. The SDK root exports
+[`useRemovePeerCredentialMutation()`](../../packages/sdk/src/query-domains/peerEnrollments.ts). Pass `{ environmentId, removalRevision,
+requestScope }` from the reviewed entry and its original Station. The
+mutation never retries or falls back to unconditional removal. Success
+refreshes the saved inventory and marks the destination's delegation
+options stale. A 409 means the operator must review a fresh entry.
 
 Task-room follow-up handles optionally include `taskRoomReplyDelivery: 'posted' |
 'unpublished'`. An unpublished reply can still have an acknowledged provider turn.
