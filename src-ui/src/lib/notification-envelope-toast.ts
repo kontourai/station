@@ -38,9 +38,10 @@ export function showEnvelopeNotificationToast(
       ? [
           {
             label: 'Open',
+            opensDestination: true,
             variant: 'primary',
             onClick: () => {
-              if (isCurrent()) void activateNotification(notification);
+              if (isCurrent()) return activateNotification(notification);
             },
           },
         ]

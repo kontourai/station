@@ -1,0 +1,7 @@
+{
+  "revision": "75a98f44ecbeac44eba6e24186847eae996ea393",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked that Narrow, Wide and Full answer widths are in Appearance under Layout and motion alongside Density and Motion. The stored values and answer rendering are unchanged.","inputs":["docs/design/chat-composer.md"]}
+  ]
+}

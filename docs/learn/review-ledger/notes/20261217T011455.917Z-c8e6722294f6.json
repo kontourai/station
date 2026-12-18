@@ -1,0 +1,7 @@
+{
+  "revision": "502ba9fa07e26df8c06e5bef30934b5f60e3410a",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked against the registry delta. The Extensions lane's chat apps names the messaging integration area (Discord core in services/chat-apps), not the retired preview id; GitHub issue 4506 owns live campaign state, so no edit is needed.","inputs":["docs/plans/whole-app-ux-campaign.md","src-server/services/feature-previews/feature-preview-registry.ts"]}
+  ]
+}

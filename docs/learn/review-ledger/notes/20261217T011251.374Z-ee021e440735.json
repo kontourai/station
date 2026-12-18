@@ -1,0 +1,7 @@
+{
+  "revision": "502ba9fa07e26df8c06e5bef30934b5f60e3410a",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Removed the Details › Written to the issue paragraph: TaskWorkspaceView no longer mounts the chat-apps write-back history, which was always empty because nothing records attempts outside tests. Other Task Overview/Details claims are unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/views/TaskWorkspaceView.tsx"]}
+  ]
+}

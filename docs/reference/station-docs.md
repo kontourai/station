@@ -253,8 +253,8 @@ The Inbox groups a Task's authorized work chats beneath its outcome, including i
 
 The Task workspace opens on **Overview**, with status, completion criteria, subtasks and kept deliverables. **Conversation** is the shared Task discussion, **Plan** holds the autosaved document, and **Work chats** opens separately authorized Agent conversations. **Details** retains workspace bindings, changed files, on-demand Basis, receipts and exact Session correlation. Opening the Task makes the viewer present. Explicit Agent requests can publish answers into the personal Task conversation. The Project shared-work projection includes human messages and the document, not Agent answers. An admitted member of the exact shared Task can also read the personal Task room's published history, including room-published Agent answers; private Session access remains separately authorized. Linking a child Task or work chat does not publish it, grant access or complete its parent.
 
-Expand **Details → Written to the issue** with **Chat apps** enabled or on
-a Task imported with [Jira and Linear](../user/getting-started.md#connect-jira-cloud-or-linear).
+Expand **Details → Written to the issue** on a verified GitHub issue Task
+with **GitHub Task updates** enabled or on a Task imported with [Jira and Linear](../user/getting-started.md#connect-jira-cloud-or-linear).
 Review tracker changes from **Plan**. The log records attempts and linked
 retries. Existing unbound PR actions and external `gh` commands do not
 populate this log. See [Task guidance](../guides/starter-work.md#start-your-first-task).
