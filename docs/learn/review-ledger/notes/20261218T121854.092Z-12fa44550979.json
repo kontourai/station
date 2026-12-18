@@ -1,0 +1,7 @@
+{
+  "revision": "c60ca5d832769e6ec7d097b9661badf9ee49e1f6",
+
+  "notes": [
+    {"path":"docs/plans/memory-and-sources.md","note":"knowledge.md change only redirects catalog users to the Meeting Notes 1.2.0 Graph view; memory and sources plan is unaffected; no change.","inputs":["docs/plans/memory-and-sources.md","docs/guides/knowledge.md"]}
+  ]
+}
