@@ -16,6 +16,19 @@ const mocks = vi.hoisted(() => ({
   fetchRecovery: vi.fn(),
   replace: vi.fn(),
   authorityKey: 'initial' as string | undefined,
+  /** The cold-launch splash is on screen. */
+  launchSplash: false,
+  /** What asked the splash to stay, in order, with a release mark. */
+  splashHolds: [] as string[],
+}));
+
+vi.mock('../../lib/startup-presentation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/startup-presentation')>()),
+  initialStartupIsActive: () => mocks.launchSplash,
+  retainInitialStartup: (message: string) => {
+    mocks.splashHolds.push(message);
+    return () => mocks.splashHolds.push(`released ${message}`);
+  },
 }));
 
 vi.mock('../../contexts/ApiBaseContext', () => ({
@@ -57,6 +70,8 @@ beforeEach(async () => {
   admission = await import('../shellBootAdmission');
   ({ ShellBootBoundary } = await import('../ShellBootBoundary'));
   mocks.authorityKey = 'initial';
+  mocks.launchSplash = false;
+  mocks.splashHolds = [];
   mocks.fetchRecovery
     .mockReset()
     .mockImplementation(() => recoveryResponse(false));
@@ -213,6 +228,31 @@ test.each(['pending', 'failed'])(
     }
   },
 );
+
+test('at launch, the recovery check stays under the splash, then the App opens', async () => {
+  mocks.launchSplash = true;
+  let finishRecovery!: (response: Response) => void;
+  mocks.fetchRecovery.mockReturnValueOnce(
+    new Promise<Response>((resolve) => {
+      finishRecovery = resolve;
+    }),
+  );
+
+  renderShell();
+  await waitFor(() => expect(mocks.fetchRecovery).toHaveBeenCalledTimes(1));
+
+  expect(mocks.splashHolds).toEqual(['Opening Studio…']);
+  expect(screen.queryByText('Checking Station recovery…')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Manage stations' })).toBeNull();
+
+  finishRecovery(recoveryResponse(false));
+
+  await screen.findByRole('textbox', { name: 'Draft' });
+  expect(mocks.splashHolds).toEqual([
+    'Opening Studio…',
+    'released Opening Studio…',
+  ]);
+});
 
 test('the first scoped recovery read preserves the mounted App and its draft', async () => {
   mocks.authorityKey = undefined;
