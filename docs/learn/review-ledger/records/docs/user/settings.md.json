@@ -344,7 +344,11 @@
 
     "src-ui/src/components/desktop-update/DesktopUpdateRestartDialog.tsx",
 
-    "src-ui/src/views/settings/coreUpdatePresentation.tsx"
+    "src-ui/src/views/settings/coreUpdatePresentation.tsx",
+
+    "src-ui/src/components/DecisionChoices.tsx",
+
+    "src-ui/src/components/DecisionChoices.css"
   ],
 
   "checks": [
