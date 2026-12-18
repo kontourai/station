@@ -95,6 +95,22 @@ type RowMode =
   | { kind: 'pick-project'; slug: string }
   | { kind: 'pick-view'; slug: string };
 
+function isRowMenu(mode: RowMode) {
+  return mode.kind !== 'rest' && mode.kind !== 'rename';
+}
+
+// Keep a separate focus target for each menu. Switching from actions to a
+// confirmation must move focus, even though a menu stays open throughout.
+function useRowMenu(
+  kind: Exclude<RowMode['kind'], 'rest' | 'rename'>,
+  mode: RowMode,
+  closeKind: (kind: RowMode['kind']) => void,
+) {
+  const dismiss = useCallback(() => closeKind(kind), [closeKind, kind]);
+  const ref = useMenuFocus<HTMLDivElement>(mode.kind === kind, dismiss);
+  return [ref, dismiss] as const;
+}
+
 /**
  * #5463: where "Open beside chat" puts an app. The right edge where there is
  * one, beside the chat in the main area; on a phone the only region offered.
@@ -213,6 +229,9 @@ export function ProjectSidebarBoards({
     useState<HTMLButtonElement | null>(null);
   const surfaceFlags = useSurfaceVisibilityFlags();
   const appsEnabled = surfaceFlags.has('apps-library');
+  // Turning the preview off closes the launcher, so turning it on again does
+  // not reopen it unasked.
+  if (!appsEnabled && libraryTrigger) setLibraryTrigger(null);
   /**
    * #5463: with Plugin apps on, a row's menu is an app's menu (`apps-02`
    * change 3): Open, Open beside chat, Add to a project as a view…, Move up,
@@ -235,9 +254,8 @@ export function ProjectSidebarBoards({
   const addAsView = useAddProjectLayoutFromPluginMutation();
   // Which installed plugins bring a layout, read only once an app's menu is
   // open: only those can be added to a project as a view.
-  const plugins = usePluginsQuery({
-    enabled: appMenus && mode.kind !== 'rest' && mode.kind !== 'rename',
-  });
+  const menuOpen = isRowMenu(mode);
+  const plugins = usePluginsQuery({ enabled: appMenus && menuOpen });
   const pluginWithLayout = (name: string | undefined) =>
     !!name &&
     (plugins.data ?? []).some(
@@ -251,16 +269,6 @@ export function ProjectSidebarBoards({
    * to a resize and a media query — one subscription for a list of forty.
    */
   const pillRegions = useSidebarPillRegions();
-
-  /**
-   * The menu-bearing half of `RowMode`. Three kinds render a `role="menu"`;
-   * `rest` and `rename` do not.
-   */
-  const menuOpen =
-    mode.kind === 'menu' ||
-    mode.kind === 'confirm-delete' ||
-    mode.kind === 'pick-project' ||
-    mode.kind === 'pick-view';
 
   /**
    * The open row's `⋯` button, so the outside-pointer dismissal below can tell
@@ -277,7 +285,7 @@ export function ProjectSidebarBoards({
   /**
    * Returns to `rest` only from the kind that asked.
    *
-   * Every one of these is handed to `useMenuFocus` as its `onClose`, and its
+   * Each menu passes its own close handler to `useMenuFocus`. Its
    * focusout dismissal fires while the NEXT mode is already set: choosing
    * Rename mounts and focuses an input, choosing Delete mounts the confirm.
    * An unguarded `setMode({kind:'rest'})` there would close the surface the
@@ -299,41 +307,17 @@ export function ProjectSidebarBoards({
   const closeKind = useCallback((kind: RowMode['kind']) => {
     setMode((current) => (current.kind === kind ? { kind: 'rest' } : current));
   }, []);
-  const closeMenu = useCallback(() => closeKind('menu'), [closeKind]);
-  const closeConfirm = useCallback(
-    () => closeKind('confirm-delete'),
-    [closeKind],
+  const [menuRef, closeMenu] = useRowMenu('menu', mode, closeKind);
+  const [confirmRef, closeConfirm] = useRowMenu(
+    'confirm-delete',
+    mode,
+    closeKind,
   );
-  const closePicker = useCallback(() => closeKind('pick-project'), [closeKind]);
-  const closeViewPicker = useCallback(
-    () => closeKind('pick-view'),
-    [closeKind],
-  );
-
-  /**
-   * One `useMenuFocus` per menu kind rather than one for "a menu is open".
-   *
-   * The hook keys its effects on the open flag, so a single call shared by all
-   * three would not re-run when the user moves from the actions menu to the
-   * confirm: the flag stays true, focus never enters the surface that just
-   * mounted, and the roving-key listener stays bound to the container React
-   * has already removed. Three flags flip correctly across exactly those
-   * transitions. Only one row can be non-`rest` at a time — `mode` holds a
-   * single slug — so three refs are enough for a list of any length, which is
-   * also why these can be top-level hooks at all rather than one per row.
-   */
-  const menuRef = useMenuFocus<HTMLDivElement>(mode.kind === 'menu', closeMenu);
-  const confirmRef = useMenuFocus<HTMLDivElement>(
-    mode.kind === 'confirm-delete',
-    closeConfirm,
-  );
-  const pickerRef = useMenuFocus<HTMLDivElement>(
-    mode.kind === 'pick-project',
-    closePicker,
-  );
-  const viewPickerRef = useMenuFocus<HTMLDivElement>(
-    mode.kind === 'pick-view',
-    closeViewPicker,
+  const [pickerRef, closePicker] = useRowMenu('pick-project', mode, closeKind);
+  const [viewPickerRef, closeViewPicker] = useRowMenu(
+    'pick-view',
+    mode,
+    closeKind,
   );
 
   /**
@@ -383,14 +367,7 @@ export function ProjectSidebarBoards({
    */
   useEffect(() => {
     if (!collapsed) return;
-    setMode((current) =>
-      current.kind === 'menu' ||
-      current.kind === 'confirm-delete' ||
-      current.kind === 'pick-project' ||
-      current.kind === 'pick-view'
-        ? { kind: 'rest' }
-        : current,
-    );
+    setMode((current) => (isRowMenu(current) ? { kind: 'rest' } : current));
   }, [collapsed]);
 
   /**
