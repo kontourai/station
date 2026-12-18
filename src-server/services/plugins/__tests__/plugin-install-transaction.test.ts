@@ -3622,8 +3622,7 @@ describe('installPluginFromSource', () => {
   });
 
   test('refuses a direct Pane id in the reserved Kit pane namespace before copying the package (#2901)', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-plugin-pane-install-'));
-    cleanupDirs.push(root);
+    const root = trackedTempDir('station-plugin-pane-install-');
     const candidate = join(root, 'candidate');
     // The exact id Station mints for Kit `candidate-plugin`'s `run_summary`
     // view; no such Kit is installed yet, and one installed later must not

@@ -6,9 +6,12 @@ import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { PluginContentLockCycleError } from '../../../services/plugins/plugin-content-integrity.js';
 import { PluginConsentRefusedError } from '../../../services/plugins/plugin-install-consent.js';
 import { registerPluginInstallRoutes } from '../plugin-install-routes.js';
+
+const makeTempDir = trackTempDirs();
 
 const installPluginFromSource = vi.hoisted(() => vi.fn());
 const resolvePluginRegistryInstall = vi.hoisted(() => vi.fn());
@@ -326,8 +329,7 @@ describe('plugin-install-routes', () => {
   });
 
   test('preview reports a Pane id or layout slug in the reserved Kit pane namespace (#2901)', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'station-plugin-preview-'));
-    cleanupDirs.push(root);
+    const root = makeTempDir('station-plugin-preview-');
     const sourceDir = join(root, 'source-plugin');
     mkdirSync(sourceDir, { recursive: true });
     const reserved = 'pane:plugin%3Apreview-plugin:portable:run_summary';
