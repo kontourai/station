@@ -111,6 +111,17 @@ Keep both across restarts. Never exchange keys other than the public keys.
    room deduplicates the proposal. The Plan check precedes the append, so a
    concurrent edit can still leave a message about an older revision.
    Import confers no approval, acceptance or Git permissions.
+7. A calls `decide(id, replyPacket, 'accept', confirm)` or uses `'reject'`.
+   Compare the Plan with the signed answer, cited lines and uncertainty.
+   Review the audience and the separate decision message. Only a confirmed
+   import of that exact packet is eligible. Recover a missing import receipt
+   by repeating step 6 first. A confirmed choice reserves one proposal in
+   A's journal. After a lost reply, reuse the same choice and packet with
+   the same database, while the invitation and Plan are still current.
+   A different choice is refused. The room records the human decision and
+   both digests. This records a judgment on the review alone. It leaves the
+   Task open and grants no execution or merge authority. As with import,
+   a simultaneous Plan edit can leave the decision about an older revision.
 
 For code review with a shared forge, [review the pull request](../../docs/user/pull-request-guides.md)
 using the forge account's permissions. This example reviews Plan text only.

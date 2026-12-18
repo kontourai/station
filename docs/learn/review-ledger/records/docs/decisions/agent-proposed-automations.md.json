@@ -7,9 +7,15 @@
 
   "summary": "Proposal authority, confirmation, activation and later removal of GitHub sources and rules.",
 
-  "limits": "Turn attribution remains inferred. New item cards can describe a workflow run. No live GitHub or provider session was exercised.",
+  "limits": "Turn attribution remains inferred. Card and tool tests use local fixtures. No live GitHub or provider session was exercised.",
 
   "sources": [
+    "src-server/tools/station-control-automation-proposal-tools.ts",
+
+    "src-server/tools/__tests__/station-control-policy-routes.test.ts",
+
+    "src-ui/src/__tests__/AgentSchedule.test.tsx",
+
     "src-server/routes/orchestration/automation-proposals.ts",
 
     "src-server/routes/operations/automations.ts",

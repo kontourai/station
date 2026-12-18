@@ -134,6 +134,7 @@ objc2 = "=0.6.4"
 block2 = "=0.6.2"
 objc2-app-kit = { version = "=0.3.2", features = ["block2", "NSBox", "NSColor", "NSEvent", "NSView", "NSWindow"] }
 objc2-foundation = "=0.3.2"
+objc2-web-kit = { version = "=0.3.2", default-features = false, features = ["std", "block2", "WKWebsiteDataStore"] }
 # Direct pin: Station inspects Security.framework's typed OSStatus for the
 # narrow stale-item ACL recovery path. Do not infer it from localized Display
 # text supplied by the transitive keyring adapter.
@@ -141,6 +142,8 @@ security-framework = "=3.7.0"
 
 [target."cfg(target_os = \"windows\")".dependencies]
 windows-native-keyring-store = "=1.1.0"
+webview2-com = "=0.39.1"
+windows = { version = "=0.62.2", default-features = false }
 # Browser Preview isolates its external page from the local caption webview.
 tauri = { version = "=2.13.1", features = ["unstable"] }
 windows-sys = { version = "=0.61.2", features = [

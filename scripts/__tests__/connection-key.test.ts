@@ -223,7 +223,12 @@ test('operator CLI initializes once across processes, inspects public metadata, 
   );
   const changed = contenders.find((entry) => entry.result.status === 0)!;
   const loser = contenders.find((entry) => entry.result.status === 1)!;
-  expect(loser.output.stderr).toContain('key_generation_conflict');
+  expect(loser.output.stdout).toBe('');
+  expect(JSON.parse(loser.output.stderr)).toEqual({
+    schema: 'station.connection-key/v1',
+    status: 'refused',
+    reason: 'key_generation_conflict',
+  });
   const current = report(changed.output);
   expect(current.trust.generation).toBe(2);
   expect(current.trust.enrollmentId).toBe(initial.trust.enrollmentId);

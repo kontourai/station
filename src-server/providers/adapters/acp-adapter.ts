@@ -265,6 +265,7 @@ import {
   acpAppliedApprovalMode,
   acpApprovalFloor,
   acpApprovalModeAllows,
+  assertAcpStartConfinement,
   governedModeRefusal,
   isOpenCodeGovernedMode,
 } from './acp-approval-mode.js';
@@ -1620,6 +1621,7 @@ export class AcpAdapter implements ProviderAdapterShape {
   async startSession(
     input: ProviderSessionStartInput,
   ): Promise<ProviderSession> {
+    assertAcpStartConfinement(input);
     if (this.shuttingDown) {
       throw new Error(
         'ACP adapter is shutting down and cannot start a session.',
@@ -1675,6 +1677,7 @@ export class AcpAdapter implements ProviderAdapterShape {
    * kept briefly for the start that follows.
    */
   async preflightStart(input: ProviderSessionStartInput): Promise<void> {
+    assertAcpStartConfinement(input);
     // The same connection the start resolves, a resumed one included.
     const connectionId =
       typeof input.metadata?.connectionId === 'string'

@@ -313,6 +313,10 @@ export interface TaskMemoryStore {
   /** Open-question counts per Task incarnation; Tasks with none are absent. */
   countOpenQuestions(
     incarnations: readonly TaskMemoryIncarnation[],
+    includeAutomation?: (
+      taskId: string,
+      mark: TaskRecordAutomationMark,
+    ) => boolean,
   ): Map<string, number>;
   /**
    * #5064: each Task incarnation's current summary text and when it was
@@ -1234,7 +1238,7 @@ export function createSqliteTaskMemoryStore(
       return summaries;
     },
 
-    countOpenQuestions(incarnations) {
+    countOpenQuestions(incarnations, includeAutomation) {
       const counts = new Map<string, number>();
       const wanted = new Map(
         incarnations.map((entry) => [entry.taskId, entry.taskCreatedAt]),
@@ -1244,23 +1248,41 @@ export function createSqliteTaskMemoryStore(
         const chunk = ids.slice(start, start + COUNT_CHUNK);
         const rows = db
           .prepare(
-            `SELECT v.task_id, v.task_created_at, COUNT(*) AS count
+            `SELECT v.task_id, v.task_created_at, m.run_id, m.wait_id, COUNT(*) AS count
                FROM task_record_versions v
+               LEFT JOIN task_record_automation_marks m ON m.task_id = v.task_id
+                 AND m.task_created_at = v.task_created_at AND m.record_key = v.record_key
               WHERE v.task_id IN (${chunk.map(() => '?').join(', ')})
                 AND v.kind = 'question' AND v.state = 'open'
                 AND ${IS_CURRENT_VERSION}
-              GROUP BY v.task_id, v.task_created_at`,
+              GROUP BY v.task_id, v.task_created_at, m.run_id, m.wait_id`,
           )
           .all(...chunk) as Array<{
           task_id: string;
           task_created_at: string;
+          run_id: string | null;
+          wait_id: string | null;
           count: number;
         }>;
         // Only the incarnation asked about: an earlier one's questions
         // belong to a Task that no longer exists.
-        for (const row of rows)
-          if (wanted.get(row.task_id) === row.task_created_at)
-            counts.set(row.task_id, Number(row.count));
+        for (const row of rows) {
+          if (wanted.get(row.task_id) !== row.task_created_at) continue;
+          if (
+            row.run_id !== null &&
+            row.wait_id !== null &&
+            includeAutomation &&
+            !includeAutomation(row.task_id, {
+              runId: row.run_id,
+              waitId: row.wait_id,
+            })
+          )
+            continue;
+          counts.set(
+            row.task_id,
+            (counts.get(row.task_id) ?? 0) + Number(row.count),
+          );
+        }
       }
       return counts;
     },
