@@ -50,31 +50,11 @@ export function approvalKnobSupported(
 }
 
 /**
- * #2493/#2494: whether this engine runs `never` confined to the workspace.
- *
- * - Codex: always, with its own sandbox (`workspace-write`).
- * - Claude: inside a sandbox Station applies around the engine (a Seatbelt
- *   profile on macOS, bubblewrap on Linux).
- *   At a START the request passes through: the start resolves its
- *   confinement (a plan, or a refusal where no mechanism exists), and the
- *   adapter applies full access only once the provider has observed the
- *   profile applied, else Auto with the reason recorded. At a TURN it is
- *   lifted only for a session whose latest start recorded an observed
- *   `confined` posture (`observedConfined`), never from configuration.
- * - Every other engine (ACP): never; a confined session applies `auto`.
+ * A start must carry full access through to the confinement resolver. It
+ * either supplies a sandbox or refuses before launch. For a live process,
+ * only Codex can tighten its sandbox per turn. Claude needs an observed
+ * profile from the start. Other engines retain their turn permission cap.
  */
-function confinesFullAccess(
-  provider: EngineId,
-  phase: 'start' | 'turn',
-  observedConfined: () => boolean,
-): boolean {
-  if (provider === PROVIDER_CODEX) return true;
-  if (provider === PROVIDER_CLAUDE)
-    return phase === 'start' || observedConfined();
-  return false;
-}
-
-/** #2493: the mode an engine can apply for `mode` under `confinement`. */
 function applicableMode(
   mode: ApprovalMode,
   provider: EngineId,
@@ -84,7 +64,9 @@ function applicableMode(
 ): ApprovalMode {
   return mode === 'never' &&
     confinement !== 'host' &&
-    !confinesFullAccess(provider, phase, observedConfined)
+    phase === 'turn' &&
+    provider !== PROVIDER_CODEX &&
+    !(provider === PROVIDER_CLAUDE && observedConfined())
     ? 'auto'
     : mode;
 }
@@ -508,11 +490,8 @@ export class ApprovalPosture {
    *   the engine already runs, never a re-read default, so an edited default
    *   still reconfigures nothing, and an ordinary turn still sends nothing.
    *
-   * #2493: on an engine with no confinement for it, `never` in a
-   * `workspace` session is applied as `auto`, so the engine is never spawned
-   * or turned with its permission checks bypassed on a caller's say-so.
-   * Codex keeps `never` and confines it with its sandbox
-   * (codex-approval-mode.ts); Claude keeps it as `confinesFullAccess` says.
+   * Keep the requested start mode intact until the server resolves
+   * confinement. Permission prompts cannot substitute for a sandbox.
    */
   async resolve(input: {
     threadId: string;

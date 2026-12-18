@@ -5014,6 +5014,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // read or clear only the request principal's own credential.
     { method: 'GET', path: '/integrations/:id/account' },
     { method: 'DELETE', path: '/integrations/:id/account' },
+    // A resource read contacts the saved server. The handler also requires a verified person.
+    { method: 'POST', path: '/integrations/:id/app-resource' },
     { method: 'POST', path: '/integrations/:id/oauth/authorize' },
     { method: 'POST', path: '/integrations/:id/oauth/callback' },
     { method: 'POST', path: '/integrations/:id/reconnect' },
@@ -6323,6 +6325,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/plugins/:name/settings' },
     { method: 'PUT', path: '/api/plugins/:name/settings' },
     { method: 'POST', path: '/api/plugins/:name/update' },
+    // Same command authority as update, additionally restricted to the local operator.
+    { method: 'POST', path: '/api/plugins/:name/releases' },
     // station#1744 (routes added by station#1377): the retained-recovery
     // leaves of `plugin-install-routes.ts`. `GET /:name/retained-generations`
     // pages `packageMcpJournal.history()` — this Station's own generation

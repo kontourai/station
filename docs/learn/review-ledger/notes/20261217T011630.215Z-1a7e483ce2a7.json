@@ -1,0 +1,7 @@
+{
+  "revision": "502ba9fa07e26df8c06e5bef30934b5f60e3410a",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Removed the Chat apps Details history paragraph, matching starter-work; station-docs-content carries the same change and docs:mcp:generate produced no further diff (docs:mcp:check validated 141 topics).","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

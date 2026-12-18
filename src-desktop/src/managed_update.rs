@@ -42,6 +42,8 @@ pub(super) struct View {
     error: Option<&'static str>,
     supported: bool,
     can_review: bool,
+    continuing: bool,
+    can_update_all: bool,
 }
 
 #[derive(Deserialize, Debug)]
@@ -89,6 +91,8 @@ struct Model {
     waiting: Option<u64>,
     drain_sent: bool,
     acknowledged: bool,
+    held_offer: Option<String>,
+    follow_up: Option<FollowUp>,
 }
 
 pub(super) struct Updates {
@@ -195,9 +199,118 @@ fn prepare(host: &InstalledHost, candidate: Option<Report>) -> Result<Report> {
     Ok(report)
 }
 
+// Only a successful app install can request this one-shot continuation.
+// The new process must independently verify the identical signed offer.
+// A failed, superseded, expired or still incompatible check consumes it.
+const FOLLOW_UP: &str = "after-app-update.json";
+
+#[derive(Serialize, Deserialize)]
+struct FollowUp {
+    app: String,
+    offer: String,
+    created: u64,
+}
+
+impl FollowUp {
+    fn valid_at(&self, now: u64) -> bool {
+        now.checked_sub(self.created)
+            .is_some_and(|age| age < 15 * 60_000)
+    }
+
+    fn take(root: &Path, app: &str, now: u64) -> Option<Self> {
+        let bytes = read_private(root, FOLLOW_UP).ok()??;
+        fs::remove_file(root.join(FOLLOW_UP)).ok()?;
+        let next: Self = serde_json::from_slice(&bytes).ok()?;
+        (next.app == app && next.valid_at(now)).then_some(next)
+    }
+
+    fn install<E>(
+        &self,
+        root: &Path,
+        install: impl FnOnce() -> std::result::Result<(), E>,
+    ) -> Result<std::result::Result<(), E>> {
+        self.save(root)?;
+        let result = install();
+        if result.is_err() {
+            fs::remove_file(root.join(FOLLOW_UP)).map_err(|_| SETTINGS)?;
+        }
+        Ok(result)
+    }
+
+    fn save(&self, root: &Path) -> Result<()> {
+        persist(
+            root,
+            FOLLOW_UP,
+            &serde_json::to_vec(self).map_err(|_| SETTINGS)?,
+        )
+    }
+}
+
+// Persist before invoking the installer because a platform installer may
+// exit this process. A failed install must not leave a future restart armed.
+pub(super) fn install_all<R: tauri::Runtime, E>(
+    app: &tauri::AppHandle<R>,
+    sequence: u64,
+    version: &str,
+    install: impl FnOnce() -> std::result::Result<(), E>,
+) -> Result<std::result::Result<(), E>> {
+    let host = app.try_state::<InstalledHost>().ok_or(PROTOCOL)?;
+    let updates = app.try_state::<Updates>().ok_or(PROTOCOL)?;
+    let next = updates.plan(sequence, version.to_owned())?;
+    next.install(&host.root, install)
+}
+
 impl Model {
+    fn combined_offer(&self) -> Option<&String> {
+        if !self.view.supported
+            || self.view.policy == Policy::Disabled
+            || self.preparing
+            || self.waiting.is_some()
+        {
+            return None;
+        }
+        match self.view.state {
+            "app-first" => self.held_offer.as_ref(),
+            "ready" => self.offer.as_ref(),
+            _ => None,
+        }
+    }
+
+    fn snapshot(&self) -> View {
+        View {
+            can_update_all: self.combined_offer().is_some(),
+            ..self.view.clone()
+        }
+    }
+
+    fn follow_up(&self, sequence: u64, app: String) -> Result<FollowUp> {
+        if sequence != self.view.sequence {
+            return Err(PROTOCOL);
+        }
+        let offer = self.combined_offer().ok_or(PROTOCOL)?.clone();
+        Ok(FollowUp {
+            app,
+            offer,
+            created: super::desktop_update::now_ms(),
+        })
+    }
+
+    fn finish_check(&mut self, report: Report, pipe: &mut impl Write) -> Result<()> {
+        let once = self.follow_up.take().is_some_and(|next| {
+            next.valid_at(super::desktop_update::now_ms())
+                && report.state == "staged"
+                && report.offer.as_ref() == Some(&next.offer)
+        });
+        self.view.continuing = false;
+        self.accept(report)?;
+        self.reserve(once, pipe)
+    }
+
     fn reset_pipe(&mut self, generation: u64) {
+        self.follow_up = None;
+        self.view.continuing = false;
         self.generation = generation;
+        self.held_offer = None;
         self.view.supported = false;
         self.view.can_review = false;
         self.view.turns = None;
@@ -227,6 +340,8 @@ impl Model {
     }
 
     fn check_failed(&mut self, root: &Path) {
+        self.follow_up = None;
+        self.view.continuing = false;
         self.view.state = "failed";
         if let Ok(Some(last)) = previous(root) {
             if last.state == "rolled-back" {
@@ -236,6 +351,7 @@ impl Model {
     }
 
     fn accept(&mut self, report: Report) -> Result<()> {
+        self.held_offer = None;
         self.offer = None;
         self.view.error = None;
         self.view.current = Some(report.current);
@@ -250,7 +366,10 @@ impl Model {
                 }
             }
             "current" => "current",
-            "held" if report.reason.as_deref() == Some("app-first") => "app-first",
+            "held" if report.reason.as_deref() == Some("app-first") => {
+                self.held_offer = report.offer;
+                "app-first"
+            }
             "held" => "incompatible",
             "rolled-back" => "rolled-back",
             "committed" => "updated",
@@ -405,11 +524,21 @@ impl Updates {
         }
     }
 
+    fn plan(&self, sequence: u64, version: String) -> Result<FollowUp> {
+        if !self.online {
+            return Err(POLICY);
+        }
+        self.model
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .follow_up(sequence, version)
+    }
+
     fn change<T>(&self, app: &AppHandle, run: impl FnOnce(&mut Model) -> T) -> T {
         let mut model = self.model.lock().unwrap_or_else(|p| p.into_inner());
         let value = run(&mut model);
         model.view.sequence += 1;
-        let view = model.view.clone();
+        let view = model.snapshot();
         drop(model);
         let _ = app.emit_to("main", "station://managed-update", view);
         value
@@ -516,8 +645,7 @@ impl Updates {
                     self.run_job(app, supervisor, model, Some(report));
                     return Ok(());
                 }
-                model.accept(report)?;
-                model.reserve(false, pipe)
+                model.finish_check(report, pipe)
             }
             Event::Command(sequence, _) if sequence != model.view.sequence => {
                 Err("Station changed. Review the latest update status and try again.")
@@ -547,6 +675,8 @@ impl Updates {
                     "update-policy.json",
                     &serde_json::to_vec(&policy).map_err(|_| SETTINGS)?,
                 )?;
+                model.follow_up = None;
+                model.view.continuing = false;
                 model.view.policy = policy;
                 model.view.error = None;
                 if policy == Policy::Disabled {
@@ -589,7 +719,19 @@ pub(super) fn offline(app: &AppHandle, event: Event) {
 
 pub(super) fn spawned(app: &AppHandle, generation: u64) {
     if let Some(owner) = app.try_state::<Updates>() {
-        owner.change(app, |model| model.reset_pipe(generation));
+        owner.change(app, |model| {
+            model.reset_pipe(generation);
+            let host = app.state::<InstalledHost>();
+            let next = FollowUp::take(
+                &host.root,
+                &app.package_info().version.to_string(),
+                super::desktop_update::now_ms(),
+            );
+            if owner.online && model.view.policy != Policy::Disabled {
+                model.follow_up = next;
+                model.view.continuing = model.follow_up.is_some();
+            }
+        });
     }
 }
 
@@ -678,8 +820,7 @@ pub(super) async fn managed_host_update(
         .model
         .lock()
         .unwrap_or_else(|p| p.into_inner())
-        .view
-        .clone();
+        .snapshot();
     let mut request = match action.as_str() {
         "status" => return Ok(Some(view)),
         "enable" => Action::Policy(Policy::Idle),
@@ -810,6 +951,92 @@ mod tests {
             .unwrap();
         model
     }
+    #[test]
+    fn update_all_consumes_one_exact_compatible_offer_after_the_selected_app_launches() {
+        let root = tempfile::tempdir().unwrap();
+        let mut held = staged(Policy::Ask);
+        let report = |state: &str, digest: &str| Report {
+            state: state.into(),
+            current: "1".into(),
+            version: Some("2".into()),
+            offer: Some(digest.repeat(64)),
+            reason: Some("app-first".into()),
+        };
+        held.accept(report("held", "a")).unwrap();
+        assert!(held.offer.is_none());
+        assert!(held.snapshot().can_update_all);
+        assert!(held.follow_up(99, "new".into()).is_err());
+        let next = held.follow_up(0, "new".into()).unwrap();
+        for (version, elapsed) in [("old", 1), ("new", 900_000)] {
+            next.save(root.path()).unwrap();
+            assert!(FollowUp::take(root.path(), version, next.created + elapsed).is_none());
+            assert!(!root.path().join(FOLLOW_UP).exists());
+        }
+        for (policy, state, digest, expired, reserve) in [
+            (Policy::Ask, "held", "a", false, false),
+            (Policy::Ask, "retry", "a", false, false),
+            (Policy::Ask, "staged", "b", false, false),
+            (Policy::Ask, "staged", "a", true, false),
+            (Policy::Ask, "staged", "a", false, true),
+            (Policy::Idle, "held", "a", false, false),
+            (Policy::Idle, "retry", "a", false, false),
+            (Policy::Idle, "staged", "b", false, true),
+            (Policy::Idle, "staged", "a", true, true),
+            (Policy::Idle, "staged", "a", false, true),
+        ] {
+            next.save(root.path()).unwrap();
+            let mut model = staged(policy);
+            let mut approval = FollowUp::take(root.path(), "new", next.created + 1).unwrap();
+            assert!(FollowUp::take(root.path(), "new", next.created + 2).is_none());
+            if expired {
+                approval.created -= 900_000;
+            }
+            model.follow_up = Some(approval);
+            model.view.continuing = true;
+            let mut pipe = Vec::new();
+            model
+                .finish_check(report(state, digest), &mut pipe)
+                .unwrap();
+            let expected = if reserve { "reserve 1\n" } else { "" };
+            assert_eq!(
+                pipe,
+                expected.as_bytes(),
+                "{policy:?} {state} {digest} {expired}"
+            );
+            assert_eq!(model.view.policy, policy);
+            assert!(!model.view.continuing);
+            assert!(model.follow_up.is_none());
+            if state == "staged" && !reserve {
+                assert_eq!(model.view.state, "ready");
+            }
+            model.cancel(&mut pipe).unwrap();
+            pipe.clear();
+            model
+                .finish_check(report("staged", "a"), &mut pipe)
+                .unwrap();
+            let expected = match (policy, reserve) {
+                (Policy::Idle, true) => "reserve 2\n",
+                (Policy::Idle, false) => "reserve 1\n",
+                _ => "",
+            };
+            assert_eq!(pipe, expected.as_bytes());
+        }
+    }
+
+    #[test]
+    fn failed_app_install_removes_the_continuation_before_retry() {
+        let root = tempfile::tempdir().unwrap();
+        let model = staged(Policy::Ask);
+        assert!(model.snapshot().can_update_all);
+        let next = model.follow_up(0, "new".into()).unwrap();
+        let result = next.install(root.path(), || {
+            assert!(root.path().join(FOLLOW_UP).is_file());
+            Err("installation failed")
+        });
+        assert_eq!(result, Ok(Err("installation failed")));
+        assert!(!root.path().join(FOLLOW_UP).exists());
+    }
+
     fn frame(id: u64, state: &str) -> Frame {
         Frame {
             boot: "boot".into(),

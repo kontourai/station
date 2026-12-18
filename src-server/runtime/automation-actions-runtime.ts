@@ -17,6 +17,8 @@ import {
   type EngineId,
   PROVIDER_SESSION_START_FAILED_CODE,
 } from '@kontourai/station-contracts/provider';
+import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
+import type { TaskRecordAutomationMark } from '@kontourai/station-contracts/task-memory';
 import { deriveThreadView } from '@kontourai/station-contracts/task-review';
 import { SessionStartRefusedError } from '../providers/adapter-shape.js';
 import {
@@ -36,9 +38,10 @@ import {
   automationStepsIntact,
   classifyAutomationPolicy,
 } from '../services/automation/automation-intent.js';
-import type {
-  AutomationLedger,
-  AutomationStepAnswerOutcome,
+import {
+  type AutomationLedger,
+  type AutomationStepAnswerOutcome,
+  amendedDeadline,
 } from '../services/automation/automation-ledger.js';
 import { boundedText } from '../services/automation/automation-operator.js';
 import type { AutomationStore } from '../services/automation/automation-store.js';
@@ -153,8 +156,17 @@ interface AutomationActionsOptions {
   logger: Logger;
 }
 
+type AutomationQuestionFilter = (
+  task: TaskRecord,
+  mark: TaskRecordAutomationMark,
+) => boolean;
+
 export interface AutomationActions extends AutomationInboxPlacement {
   tick(): Promise<void>;
+  inboxQuestions(input: {
+    operator: boolean;
+    reviewerId?: string;
+  }): AutomationQuestionFilter;
   teamRuns(rules: readonly AutomationRule[]): AutomationRuleList['teamRuns'];
   teamRun(
     rule: Pick<AutomationRule, 'action' | 'rateLimit'>,
@@ -615,6 +627,72 @@ class AutomationActionsRuntime implements AutomationActions {
       maxStartsPerHour: rateLimit.maxStartsPerHour,
       maxActivePerRule: AUTOMATION_EXECUTION_LIMITS.maxActivePerRule,
       maxConcurrentActions: AUTOMATION_EXECUTION_LIMITS.maxConcurrentActions,
+    };
+  }
+
+  /** Only read the ledger if the Task list actually contains a marked question.
+   * The mutation's authority() can apply amendments and must never run here. */
+  inboxQuestions(input: {
+    operator: boolean;
+    reviewerId?: string;
+  }): AutomationQuestionFilter {
+    let waiting: Map<string, AutomationActionIntent> | undefined;
+    let projects: ReturnType<typeof this.listProjects> | undefined;
+    let config: AutomationConfiguration | undefined;
+    return (task, mark) => {
+      if (!waiting) {
+        if (!this.enabled() || !this.stepsEnabled()) return false;
+        const ledger = this.options.existingLedger();
+        if (!ledger) throw new Error('Automation wait ledger unavailable');
+        waiting = new Map(
+          ledger.waitingIntents().map((intent) => [intent.intentId, intent]),
+        );
+      }
+      const intent = waiting.get(mark.runId);
+      if (
+        !nativeIntent(intent) ||
+        intent.taskId !== task.id ||
+        intent.taskCreatedAt !== task.createdAt ||
+        task.status === 'canceled' ||
+        task.status === 'done' ||
+        intent.wait?.id !== mark.waitId ||
+        intent.wait.answer ||
+        intent.revocation ||
+        intent.personTakeoverAt ||
+        !automationStepsIntact(intent) ||
+        Date.now() - Date.parse(intent.wait.openedAt) >=
+          AUTOMATION_EXECUTION_LIMITS.stepWaitCeilingMs
+      )
+        return false;
+      const team = intent.action.responsibility;
+      if (
+        team ? team.reviewer.principalId !== input.reviewerId : !input.operator
+      )
+        return false;
+      projects ??= this.listProjects();
+      const listed = projects;
+      const project = listed.find(({ id }) => id === intent.action.projectId);
+      if (
+        !project ||
+        localProjectIdFor({ listProjects: () => listed }, task.projectId) !==
+          project.id ||
+        (team && !this.reviewTeam(intent.action, project))
+      )
+        return false;
+      config ??= this.options.store.read();
+      const source = config.sources.find(({ id }) => id === intent.sourceId);
+      const rule = config.rules.find(({ id }) => id === intent.ruleId);
+      const policy = classifyAutomationPolicy(intent, source, rule);
+      if (policy.kind === 'revoked') return false;
+      return !this.waitingBudgetSpent(
+        policy.kind === 'amended'
+          ? {
+              ...intent,
+              action: policy.action,
+              deadlineAt: amendedDeadline(intent, policy.action),
+            }
+          : intent,
+      );
     };
   }
 

@@ -43,6 +43,7 @@ function replyAccess(
 }
 
 type ReplyProps = {
+  accepted?: string;
   apiBase: string;
   principalId: string;
   shared: ProjectSharedTaskSummary;
@@ -62,7 +63,13 @@ export function GuestTaskReply(props: ReplyProps) {
   return <ScopedReply key={id} {...props} />;
 }
 
-function ScopedReply({ apiBase, principalId, shared, onSent }: ReplyProps) {
+function ScopedReply({
+  apiBase,
+  principalId,
+  shared,
+  onSent,
+  accepted,
+}: ReplyProps) {
   const id = useId();
   const [draft, setDraft] = useState('');
   const [notice, setNotice] = useState('');
@@ -187,6 +194,7 @@ function ScopedReply({ apiBase, principalId, shared, onSent }: ReplyProps) {
   return (
     <>
       <GuestTaskAgent
+        accepted={accepted}
         apiBase={apiBase}
         principalId={principalId}
         shared={shared}

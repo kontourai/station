@@ -125,6 +125,13 @@ export const PLUGIN_IDENTITY_ROUTES: readonly PluginIdentityRoute[] = [
       'A user-facing picker: a collaborator legitimately chooses a Home pane, and must choose from what they can see rather than from the instance inventory.',
   },
   {
+    method: 'POST',
+    path: '/api/plugins/:name/releases',
+    disposition: 'operator-only',
+    rationale:
+      'Reading an update policy reveals the installed version and original source. Only the operator can inspect that source, authorize a publisher or change the installation.',
+  },
+  {
     method: 'GET',
     path: '/api/plugins/check-updates',
     disposition: 'operator-only',

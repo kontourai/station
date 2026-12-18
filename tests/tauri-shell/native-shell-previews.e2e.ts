@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { startTauriShellFixture } from './direct-webdriver.js';
 
 // Exercise the native host independently of the menu's permission checks.
-// No public site needs to load for this window and store lifecycle proof.
+// The window lifecycle checks run offline. Storage verification needs a test site.
 const fixture = await startTauriShellFixture({ seedRemoteProfile: false });
 const { driver } = fixture;
 const site = {
@@ -37,6 +37,81 @@ function dispatch(action: string, target = site) {
 function succeeded(result: Result) {
   assert.deepEqual(result, { ok: true, value: null });
 }
+// A successful removal callback alone does not prove that the next WebView
+// cannot read the old cookies. Use only an explicitly supplied test origin.
+async function verifyStorage(origin: string) {
+  const first = { ...site, origin };
+  const second = { ...first, principalKey: 'other' };
+  const key = `station${randomUUID().replaceAll('-', '')}`;
+
+  async function visit(
+    target: typeof site,
+    expected: string | null,
+    write?: string,
+  ) {
+    const before = await driver.windowHandles();
+    succeeded(await dispatch('open', target));
+    try {
+      const added = (await driver.windowHandles()).filter(
+        (h) => !before.includes(h),
+      );
+      assert.equal(added.length, 1);
+      await driver.switchWindow(added[0]);
+      await driver.waitUntil(
+        () =>
+          driver.execute(
+            (url) =>
+              location.origin === url && document.readyState === 'complete',
+            origin,
+          ),
+        {
+          timeout: 30_000,
+          timeoutMsg: 'Test site did not load at the expected origin',
+        },
+      );
+      const read = () =>
+        driver.execute(
+          (name) => [
+            document.cookie
+              .split('; ')
+              .find((c) => c.startsWith(`${name}=`))
+              ?.split('=')[1] ?? null,
+            localStorage.getItem(name),
+          ],
+          key,
+        );
+      assert.deepEqual(await read(), [expected, expected]);
+      if (write) {
+        await driver.execute(
+          (name, value) => {
+            // biome-ignore lint/suspicious/noDocumentCookie: exercise the WebView cookie store directly, including WebKit without Cookie Store API.
+            document.cookie = `${name}=${value}; Secure; SameSite=Strict; Max-Age=600; Path=/`;
+            localStorage.setItem(name, value);
+          },
+          key,
+          write,
+        );
+        assert.deepEqual(await read(), [write, write]);
+      }
+    } finally {
+      await driver.switchWindow('main');
+      succeeded(await dispatch('close', target));
+    }
+  }
+
+  await visit(first, null, 'first');
+  await visit(second, null, 'second');
+  if (process.platform !== 'linux') {
+    await visit(first, 'first');
+    succeeded(await dispatch('forget', first));
+    await visit(second, 'second');
+    succeeded(await dispatch('forget', second));
+  }
+  await visit(first, null);
+  await visit(second, null);
+  console.log('PASS: cookie and local storage isolation and cleanup');
+}
+
 try {
   await driver.waitUntil(
     async () => await driver.execute(() => '__TAURI_INTERNALS__' in window),
@@ -65,8 +140,14 @@ try {
       succeeded(await dispatch('forget', target));
   }
   console.log(
-    'PASS: two independent Project windows, origin refusal and native site cleanup',
+    'PASS: two independent Project windows, origin refusal and close handling',
   );
+  const origin = process.env.STATION_TAURI_E2E_SITE_ORIGIN;
+  if (origin) await verifyStorage(origin);
+  else
+    console.log(
+      'NOT RUN: cookie and storage checks require STATION_TAURI_E2E_SITE_ORIGIN',
+    );
 } finally {
   await fixture.stop();
 }

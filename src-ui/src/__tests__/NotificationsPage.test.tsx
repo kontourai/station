@@ -2545,6 +2545,53 @@ describe('Notification inbox preview', () => {
     expect(screen.getByRole('button', { name: 'Build failed' })).toBeTruthy();
   });
 
+  test.each([
+    ['wide', false],
+    ['phone', true],
+  ])(
+    'the %s inbox detail snoozes the selected attention item only while Attention snooze is on',
+    async (_, phone) => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: phone,
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+      const writes = matrixServer();
+      const view = mount();
+      const detail = () =>
+        within(screen.getByRole('region', { name: 'Notification details' }));
+      const menu = () => detail().getByRole('button', { name: 'More actions' });
+      const snoozeOption = { name: /^In 1 hour/ };
+
+      fireEvent.click(screen.getByRole('button', { name: 'Tests failed' }));
+      expect(detail().getByText('Tests failed')).toBeTruthy();
+      fireEvent.click(menu());
+      expect(screen.queryByRole('menuitem', snoozeOption)).toBeNull();
+      expect(writes).toEqual([]);
+      fireEvent.click(menu());
+
+      previews = [...previews, { id: 'attention-snooze', enabled: true }];
+      view.refresh();
+      fireEvent.click(menu());
+      fireEvent.click(screen.getByRole('menuitem', snoozeOption));
+
+      await waitFor(() => expect(writes).toHaveLength(1));
+      expect(writes[0]).toMatchObject({
+        method: 'POST',
+        path: '/api/attention/session-failed%3Atwo/snooze',
+      });
+      expect(writes[0]?.body).toSatisfy(
+        (body: unknown) =>
+          body !== null &&
+          typeof body === 'object' &&
+          'until' in body &&
+          typeof body.until === 'string' &&
+          Date.parse(body.until) > Date.now(),
+      );
+    },
+  );
+
   test('resolves a pairing link once and keeps a later choice when the target disappears', () => {
     window.history.replaceState({}, '', '/inbox?pairing=target');
     const view = mount();

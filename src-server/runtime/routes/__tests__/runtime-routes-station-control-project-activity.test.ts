@@ -2632,6 +2632,84 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       ]);
     });
 
+    test('readers of two Projects paging two rows at a time while chats keep ending each get every row of their own Project once, in record order, and a page read again from its cursor is the same page', async () => {
+      const world = await setup({ closeRooms: true });
+      const { personRequest, appendTurn } = world;
+      const read = async (project: string, cursor: string) => {
+        const page = await personRequest(
+          `${FEED}/${project}?after=${cursor}&limit=2`,
+        );
+        expect(page.status).toBe(200);
+        return page.body.data as {
+          milestones: Array<{ kind: string; sessionId: string; at: string }>;
+          cursor: string;
+          more: boolean;
+        };
+      };
+      const readers = {
+        'project-1': {
+          cursor: (await personRequest(`${FEED}/project-1`)).body.data
+            .cursor as string,
+          rows: [] as string[],
+          ats: [] as string[],
+        },
+        'project-2': {
+          cursor: (await personRequest(`${FEED}/project-2`)).body.data
+            .cursor as string,
+          rows: [] as string[],
+          ats: [] as string[],
+        },
+      };
+      const step = async (project: keyof typeof readers) => {
+        const reader = readers[project];
+        const page = await read(project, reader.cursor);
+        // A client that retries the same cursor gets the same page.
+        expect(await read(project, reader.cursor)).toEqual(page);
+        reader.rows.push(
+          ...page.milestones.map((row) => `${row.kind} ${row.sessionId}`),
+        );
+        reader.ats.push(...page.milestones.map((row) => row.at));
+        reader.cursor = page.cursor;
+        return page.more;
+      };
+      const expected: Record<keyof typeof readers, string[]> = {
+        'project-1': [],
+        'project-2': [],
+      };
+      // Each round ends turns in both Projects and in someone else's chat,
+      // then each reader takes one page of at most two rows: the readers
+      // fall behind, and their cursors sit mid-record while writes go on.
+      for (let round = 1; round <= 4; round += 1) {
+        appendTurn('a-peer', 100 + round, { end: 'completed' });
+        appendTurn('carol-p1', 100 + round, { end: 'completed' });
+        appendTurn('a-other-project', 100 + round, { end: 'failed' });
+        appendTurn('a-failed', 100 + round, { end: 'failed' });
+        appendTurn('a-stopped', 100 + round, { end: 'aborted' });
+        expected['project-1'].push(
+          'turn.finished a-peer',
+          'turn.failed a-failed',
+          'turn.stopped a-stopped',
+        );
+        expected['project-2'].push('turn.failed a-other-project');
+        await step('project-1');
+        await step('project-2');
+      }
+      // Drain: each reader follows `more` until the head.
+      for (const project of ['project-1', 'project-2'] as const)
+        for (let pages = 0; pages < 20 && (await step(project)); pages += 1);
+      for (const project of ['project-1', 'project-2'] as const) {
+        const reader = readers[project];
+        expect([project, reader.rows]).toEqual([project, expected[project]]);
+        // Record order: the times the store recorded never go backwards.
+        expect([...reader.ats].sort()).toEqual(reader.ats);
+        // At the head, nothing more and nothing again.
+        expect(await read(project, reader.cursor)).toMatchObject({
+          milestones: [],
+          more: false,
+        });
+      }
+    });
+
     test('a request reads no conversation lineage, however long the conversation of a Session in the window is', async () => {
       const world = await setup({ closeRooms: true });
       const { personRequest, appendTurn, startSession, store, at, p1 } = world;

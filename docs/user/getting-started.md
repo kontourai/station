@@ -1279,6 +1279,11 @@ open a specific thread or the Task's **Review** tab. Otherwise, **Review**
 opens the Task overview. Opening a request leaves it in **Needs you** until
 the Task reports a change.
 
+For a team automation, only the assigned reviewer can answer its question.
+Sign in directly on a device with management access. If **Chats** warns
+that Task questions may be missing, **Needs you** can undercount them.
+Choose **Try again** to refresh the list. Other Tasks remain available.
+
 Choose **Snooze** to come back later. On a phone, swipe left for the same
 buttons. **Mark reviewed** hides the current failed pull request checks on
 this device. A new failure brings the Task back. Neither action changes the
@@ -1673,7 +1678,9 @@ Return sends. Shift+Return adds a line and Ctrl/Cmd+Return sends.
 ### Reference project files and earlier conversations
 
 In a project chat, type `@` followed by part of a file or folder path, then
-choose a result. A message can contain up to 64 file or folder mentions.
+choose a result. The closest matches come first, and files your `.gitignore`
+excludes, such as dependencies and build output, are not offered. A message can
+contain up to 64 file or folder mentions.
 Station keeps a compact chip in the draft. When you send the message, it
 expands the selection to a quoted full path within the selected workspace. Saved drafts retain the chip. If the
 workspace changes, or you reconnect or re-pair with different access, Station

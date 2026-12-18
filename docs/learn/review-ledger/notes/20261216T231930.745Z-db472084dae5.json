@@ -1,0 +1,11 @@
+{
+  "revision": "2c85d9daf7acfb0ecddc8354e2f3d1f94080716a",
+
+  "notes": [
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed both Node roles, the shared key and loopback port settings, temporary project and pairing, and the signed cross-platform replay. The live check exercises the setup routes, room manager and SQLite journal across a controlled listener outage, move and reopen. The process suite also checks refusal with the wrong key and incomplete runs. The guide separates that server evidence from packaged app or backup testing.","inputs":["docs/guides/home-transfer-controller.md","scripts/room-copy-live.mts","scripts/__tests__/room-copy-live.process.test.ts","scripts/room-copy-platforms.mts"]},
+
+    {"path":"docs/guides/testing.md","note":"The new live room qualification process test launches isolated Node children with owned cleanup. Verified its registration in the process-heavy group against the testing guide and scripts instructions. Worker limits and full-suite selection rules stay unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"The new live room qualification process test launches isolated Node children with owned cleanup. Verified its registration in the process-heavy group against the testing guide and scripts instructions. Worker limits and full-suite selection rules stay unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

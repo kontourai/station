@@ -90,8 +90,9 @@ export function taskQuestionTarget(
 
 export interface WorkFacts {
   taskOpenQuestionCount?: number;
+  taskQuestionsUnavailable?: true;
   taskAttention?:
-    | { kind: 'question'; createdAt: string }
+    | { kind: 'question'; createdAt: string; waits?: readonly string[] }
     | { kind: 'review' | 'verification' | 'blocked'; createdAt: string }
     | {
         kind: 'failed-checks';
@@ -362,11 +363,17 @@ export function buildWorkFacts({
     }
     if (item.lifecycleLabel === 'Completed' && session?.lastTurnCutOff)
       entry.cutOff = true;
+    const task = item.kind === 'task' ? taskById.get(item.id) : undefined;
+    if (task?.openQuestionCountUnavailable)
+      entry.taskQuestionsUnavailable = true;
     if (item.lifecycleLabel === 'Needs attention') {
-      const task = item.kind === 'task' ? taskById.get(item.id) : undefined;
       if (task && taskAwaitsAnswer(task)) {
         entry.taskOpenQuestionCount = task.openQuestionCount;
-        entry.taskAttention = { kind: 'question', createdAt: task.createdAt };
+        entry.taskAttention = {
+          kind: 'question',
+          createdAt: task.createdAt,
+          waits: task.openAutomationWaitIds,
+        };
       } else if (task?.status === 'blocked' && task.pullRequestWatchHold) {
         const { pullRequest, checks, at } = task.pullRequestWatchHold;
         entry.taskAttention = {
