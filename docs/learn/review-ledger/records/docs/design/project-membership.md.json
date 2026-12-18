@@ -68,7 +68,11 @@
 
     "src-server/services/projects/task-room-shared-service.ts",
 
-    "src-server/services/projects/task-room-shared-admission.ts"
+    "src-server/services/projects/task-room-shared-admission.ts",
+
+    "src-server/services/projects/shared-task-presence.ts",
+
+    "src-server/routes/orchestration/task-room-shared-http.ts"
   ],
 
   "checks": [

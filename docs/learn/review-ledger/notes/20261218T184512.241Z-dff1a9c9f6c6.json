@@ -1,0 +1,7 @@
+{
+  "revision": "88d7bff47b30b581bc1f64cb55a2d43409bceb61",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked after GuestAnswerReview.tsx changed only its query key to sharedAnswerReviewQueryKey. The Task review and Shared Task agents preview settings and guest review behavior described here are unchanged.","inputs":["docs/user/settings.md","src-ui/src/components/connections/useStationRoutes.ts","src-ui/src/views/account/GuestAnswerReview.tsx","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]}
+  ]
+}

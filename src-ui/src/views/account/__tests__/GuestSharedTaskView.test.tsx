@@ -1,6 +1,12 @@
 /** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { GuestSharedTaskView } from '../GuestSharedTaskView';
 
@@ -80,6 +86,54 @@ function mount(
   );
   return { client, onScopeLost, rendered };
 }
+
+test('the Brief and history share a fresh opening check and recheck before display', async () => {
+  let checks = 0;
+  let current = principalA;
+  const before = new Map<string, number>();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal('fetch', async (input: string) => {
+    const path = new URL(input).pathname;
+    if (path === '/api/account-auth/session') {
+      checks++;
+      return account(current);
+    }
+    if (path.endsWith('/shared-work'))
+      return success([summary('project-a', 'alpha', 'Shared planning')]);
+    if (path.endsWith('/history') || path.endsWith('/document')) {
+      const kind = path.split('/').pop()!;
+      before.set(kind, checks);
+      await gate;
+      return success(
+        kind === 'history'
+          ? history('Prior account message')
+          : {
+              kind: 'snapshot',
+              project: { id: 'project-a', slug: 'alpha' },
+              task: { id: taskId, createdAt: '2026-09-20T00:00:00.000Z' },
+              revision: 'revision-1',
+              text: 'Prior account Brief',
+            },
+      );
+    }
+    return new Response(null, { status: 500 });
+  });
+  const { onScopeLost } = mount();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Shared planning' }),
+  );
+  await waitFor(() => expect(before.size).toBe(2));
+  expect(before.get('history')).toBe(3);
+  expect(before.get('document')).toBe(3);
+  current = principalB;
+  release();
+  await waitFor(() => expect(onScopeLost).toHaveBeenCalled());
+  expect(checks).toBeGreaterThan(3);
+  expect(screen.queryByText(/Prior account/)).toBeNull();
+});
 
 test('opens only the clicked shared Task human history and document', async () => {
   vi.stubGlobal(
@@ -287,7 +341,7 @@ test('a live Brief update preserves focus and draft until access is withdrawn', 
         kind: 'snapshot',
         project: project('project-a', 'alpha'),
         task: { id: taskId, createdAt: publication.task.createdAt },
-        revision: 'revision-' + documentShares.length,
+        revision: `revision-${documentShares.length}`,
         text,
       });
     }
@@ -864,4 +918,125 @@ test('guest keeps admitted rows on a page failure and Retry uses the same cursor
   expect(screen.getByRole('list').textContent).toContain('Retained decision');
   expect(await screen.findByText('Next decision')).toBeTruthy();
   expect(pageAttempts).toBe(2);
+});
+
+test('Brief and Chat share one voluntary presence watch without announcing a draft or reloading content', async () => {
+  const publication = summary('project-a', 'alpha', 'Shared planning');
+  let stream: ReadableStreamDefaultController<Uint8Array> | undefined;
+  let historyReads = 0;
+  let documentReads = 0;
+  let rosterReads = 0;
+  const commands: Record<string, unknown>[] = [];
+  const roster = {
+    version: 'station.shared-task-presence/v1',
+    shareId: publication.shareId,
+    generation: '22222222-2222-4222-8222-222222222222',
+    canPublish: true,
+    selfLabel: 'Participant 99',
+    people: [] as { key: string; label: string }[],
+  };
+  const leaseId = '44444444-4444-4444-8444-444444444444';
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    const path = url.pathname;
+    if (path === '/api/account-auth/session') return account();
+    if (path.endsWith('/shared-work')) return success([publication]);
+    if (path === `/api/tasks/${taskId}/room`) return discoveredRoom(true);
+    if (path.endsWith('/history')) {
+      if (new Headers(init?.headers).get('Accept') === 'text/event-stream') {
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              stream = controller;
+            },
+          }),
+          { headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+      historyReads++;
+      return success(history('Hello'));
+    }
+    if (path.endsWith('/document')) {
+      documentReads++;
+      return success({
+        kind: 'snapshot',
+        project: project('project-a', 'alpha'),
+        task: { id: taskId, createdAt: publication.task.createdAt },
+        revision: 'r1',
+        text: 'Shared brief',
+      });
+    }
+    if (path.endsWith('/presence')) {
+      if (init?.method !== 'POST') {
+        rosterReads++;
+        return success(roster);
+      }
+      const command = JSON.parse(String(init.body));
+      commands.push(command);
+      return success(
+        command.command === 'hide' ? roster : { ...roster, leaseId },
+      );
+    }
+    throw new Error(path);
+  });
+  const { onScopeLost } = mount(
+    project('project-a', 'alpha'),
+    vi.fn(),
+    publication.shareId,
+  );
+  const composer = await screen.findByRole('textbox', {
+    name: 'Reply to this Task',
+  });
+  fireEvent.change(composer, { target: { value: 'Never share this draft' } });
+  await waitFor(() => expect(stream).toBeTruthy());
+  const event = (name: string) =>
+    stream!.enqueue(
+      new TextEncoder().encode(`event: presence-${name}\ndata: {}\n\n`),
+    );
+  expect(rosterReads).toBe(0);
+  expect(screen.queryByRole('button', { name: 'Show me here' })).toBeNull();
+  event('available');
+  fireEvent.click(await screen.findByRole('button', { name: 'Show me here' }));
+  expect(screen.getByText('Participant 99 · You')).toBeTruthy();
+  expect(screen.getByText('Hidden')).toBeTruthy();
+  expect(commands).toEqual([]);
+  const dialog = screen.getByRole('dialog', { name: 'Here now' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Show me here' }));
+  expect(
+    await within(dialog).findByRole('button', { name: 'Hide me' }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Close presence' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
+  roster.people = [
+    {
+      key: '55555555-5555-4555-8555-555555555555',
+      label: 'Participant 933467725',
+    },
+  ];
+  event('changed');
+  const trigger = await screen.findByRole('button', {
+    name: 'Here now · 1, visible here',
+  });
+  fireEvent.click(trigger);
+  expect(screen.getByText('Participant 933467725')).toBeTruthy();
+  expect(commands).toEqual([
+    {
+      command: 'show',
+      generation: roster.generation,
+      visitId: expect.any(String),
+    },
+  ]);
+  fireEvent.click(screen.getByRole('button', { name: 'Hide me' }));
+  expect(await screen.findByText('Hidden')).toBeTruthy();
+  expect(commands[1]).toEqual({ ...commands[0], command: 'hide', leaseId });
+  event('unavailable');
+  await waitFor(() =>
+    expect(screen.queryByText('Participant 933467725')).toBeNull(),
+  );
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(onScopeLost).not.toHaveBeenCalled();
+  expect(screen.getByDisplayValue('Never share this draft')).toBe(composer);
+  expect(rosterReads).toBe(2);
+  expect(historyReads).toBe(1);
+  expect(documentReads).toBe(1);
 });

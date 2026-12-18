@@ -1,0 +1,7 @@
+{
+  "revision": "e51822b66fd3ed321e81de50e9343d3f21903bc1",
+
+  "notes": [
+    {"path":"docs/design/local-host-trust.md","note":"Checked after merging main's review sweep. configureDevicePairingPublicRoutes and the per-boot local grant routes in runtime-routes.ts are unchanged by this PR, which only adds shared Task presence and shared review wiring.","inputs":["docs/design/local-host-trust.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}
