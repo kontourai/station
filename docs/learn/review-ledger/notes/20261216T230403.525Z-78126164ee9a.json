@@ -1,0 +1,7 @@
+{
+  "revision": "f95dcf8f9afa0c532d5379cff3833a7330d6ef2d",
+
+  "notes": [
+    {"path":"docs/user/personal-boards.md","note":"Verified that the mounted sidebar test still checks the empty hint, Discover, no New Board button and the first app after a list update. Wait for the first row to load before asserting the hint is gone.","inputs":["src-ui/src/__tests__/ProjectSidebarBoards.test.tsx"]}
+  ]
+}

@@ -1,8 +1,14 @@
+import {
+  conversationReferenceLinkTargets,
+  conversationReferenceUrl,
+  parseConversationReferenceIds,
+} from '@kontourai/station-contracts/conversation-reference';
 import { describe, expect, test } from 'vitest';
 import { mentionQueryAt } from '../../../lib/composerTrigger';
 import { expandComposerMentions } from '../composer-mention-wire';
 import {
   appendComposerSessionReference,
+  canonicalSessionReferenceUrl,
   composerDisplayValue,
   composerMentionWireLength,
   durableMentionAuthority,
@@ -244,6 +250,35 @@ describe('composer file mentions', () => {
     expect(composerMentionWireLength(canonical)).toBe(
       expandComposerMentions(canonical, undefined, 'authority-1').text?.length,
     );
+  });
+
+  test('the reference the composer sends is one the read_conversation rule recognises (#5900)', () => {
+    const canonical = appendComposerSessionReference('compare', {
+      label: 'Roadmap',
+      conversationId: 'conversation/a b',
+      projectSlug: 'other-project',
+      authority: 'authority-1',
+    });
+    const sent = expandComposerMentions(canonical, undefined, 'authority-1')
+      .text as string;
+    // The server's reference rule prefilters stored prompts by these
+    // targets, then admits the ids this parse reads.
+    expect(
+      conversationReferenceLinkTargets('conversation/a b').some((target) =>
+        sent.includes(target),
+      ),
+    ).toBe(true);
+    expect(parseConversationReferenceIds(sent)).toEqual(['conversation/a b']);
+  });
+
+  test('the composer spells a reference link as the contract does (#5900)', () => {
+    // The composer keeps its own copy, so the chunk Home loads at first paint
+    // does not grow; this pins the two spellings together.
+    for (const id of ['conv:1', 'conversation/a b', 'x&y=z', 'é?#']) {
+      expect(canonicalSessionReferenceUrl(id)).toBe(
+        conversationReferenceUrl(id),
+      );
+    }
   });
 
   test('uses one block reason for revoked, duplicate, self, and capped references', () => {

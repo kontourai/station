@@ -186,10 +186,9 @@ their search terms and `highlight=` links still land.
 
 ## Density and motion
 
-The Appearance page's Display section holds two more choices (#4692), saved
-like the mode: in the device envelope, or in the signed-in person's account
-preferences, which keep them in the same sibling file as the color theme so
-an older server never parses them.
+**Appearance → Layout and motion** includes Density and Motion (#4692).
+Like Mode, both are saved on the device or in the signed-in person’s account
+preferences, in the same file as the color theme.
 
 - **Density.** Comfortable, the default, sets a 13px body size: `--st-body`,
   which reads the shared kit's `--k-text-sm`. Compact is the kit's 12.5px body; `--st-meta`
@@ -211,7 +210,10 @@ an older server never parses them.
   can settle. [`prefersReducedMotion()`](../../src-ui/src/lib/reduced-motion.ts)
   reports the preference to script-driven motion. Component stylesheets that
   key their own rules directly on the media query still follow only the device.
-  There is no choice that overrides a device asking for reduced motion.
+  With the Notification inbox preview, Expressive sets
+  `data-motion="expressive"` for extra feedback on alerts. The setting is
+  saved with the account and has no effect on the classic stack. No choice
+  overrides a device asking for reduced motion.
 
 [startup-theme.js](../../src-ui/public/startup-theme.js) stamps both before
 first paint, from the same envelope or account cache as the mode, and

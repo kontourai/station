@@ -1,17 +1,41 @@
 # Feature Preview review for January 2027
 
-This is the December 16, 2026 assessment of the 123 Station-wide previews at
-[`f62fef8f4e`](https://github.com/kontourai/station/tree/f62fef8f4e3742b2ad135b0965c161d5a5ed6413/config/feature-previews).
 [Issue #6294](https://github.com/kontourai/station/issues/6294) tracks decisions.
 Use the [current records](../../config/feature-previews/) for deadlines and
 promotion criteria. A build can offer fewer previews. Device experiments and
 the desktop installer have separate controls.
 
+## January 8 decisions after #6601
+
+Four of the original 14 reviews remain due **January 8, 2027**.
+
+| Preview | Evidence through [#6601](https://github.com/kontourai/station/pull/6601) | Remaining decision |
+| --- | --- | --- |
+| `chat-host-images` | The [host image tests](../../src-server/services/orchestration/__tests__/orchestration-host-images.test.ts) cover switching off during capture, shared storage, access loss and deletion. | Check for new fixes since the November 18 temporary folder repairs. The 30-day window ends December 18. Preserve the operator’s opt-out and verify older clients can still display admitted images. |
+| `chat-workspace` | Handoffs, partial history and review are still under development. | Keep the switch independent. Compare first unread, handoffs and patch review on desktop and phone. |
+| `coordinator-picture` | The [mounted routes](../../src-server/runtime/routes/__tests__/runtime-routes-coordinator-preview.test.ts) cover all four combinations with Coordinator chat, loss of source access and saved choices after restart. | Check note expiry and recovery before combining the switches. Preserve the choice to run Coordinator chat without notes. |
+| `fleet-consumer-probes` | A [loopback peer](../../src-server/runtime/bootstrap/__tests__/station-runtime-fleet-consumer-probes.test.ts) saw no completion while off, one while on and no more after switching off. | Verify with a contributing Station and keep separate consent for spending a completion. |
+
+Workload budget settings graduated in #6579. Nine other reviews moved to
+**January 22**. Content trust and plugin recovery moved in #6579. Attention
+snoozes, GitHub automation observations, local speech, CLI Session reads,
+Session goals and Task review moved in #6601. Walkthroughs moved with its
+Task recording fix below. Each record gives its own reason.
+
+The [December 16 inventory](https://github.com/kontourai/station/tree/f62fef8f4e3742b2ad135b0965c161d5a5ed6413/config/feature-previews)
+had 123 records. [The inventory after #6601](https://github.com/kontourai/station/tree/04d552f5b4d235028342475a19a27f72161acb5e/config/feature-previews)
+had 125. Station retired two switches and added four (`connected-app-data`,
+`github-task-updates`, `plugin-updates` and `tracker-issues`).
+
+Retiring **Chat apps** in #6601 preserved Task history and its
+[read API](../reference/api.md#integration-capability-status-and-task-write-back).
+The **GitHub Task updates** and **Jira and Linear** previews control which
+linked Tasks show history. A saved Chat apps choice alone cannot show it.
+
 ## How to work through the list
 
-1. Start with the 14 reviews due January 8. Work by product area and check
-   the next two weeks of deadlines at each weekly review. Keep **Chat workspace**
-   independently switchable.
+1. Start with the five January 8 reviews above. Work by product area and
+   check the next two weeks of deadlines at each weekly review.
 2. Follow the [preview lifecycle](../guides/feature-previews.md#lifecycle-review-by-and-outcomes).
    For each candidate, record the disabled test by name, compare the actual
    operation off, on and off again on an isolated Station, and inspect fixes
@@ -102,20 +126,111 @@ after the CLI change lands. The disabled route test is “recovery inventory
 is available to the operator and refuses other callers” in
 [plugin-person-approval.routes.test.ts](../../src-server/routes/plugins/__tests__/plugin-person-approval.routes.test.ts).
 
-## Next stability checks
+## Stability checks after the follow-up
 
-These disabled cases passed in the December 16 focused run. Before retiring
-either preview, check for newer fixes and finish the checks in its row.
+For host images, #5327 and #6387 shortened the instructions sent to agents.
+They left file eligibility unchanged. The December 16 focused run passed both disabled cases,
+“preview off: nothing is read or stored, and the agent is not told” and
+“turning the preview off between settle and publish publishes nothing”.
 
-- **December 18, images from the host.** “preview off: nothing is read or
-  stored, and the agent is not told” and “turning the preview off between
-  settle and publish publishes nothing” in
-  [orchestration-host-images.test.ts](../../src-server/services/orchestration/__tests__/orchestration-host-images.test.ts).
-- **December 19, CLI Session reads.** “off, the preview refuses both leaves
-  with its typed answer” in
-  [project activity](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts)
-  and “off, the preview refuses with its typed answer and waits for nothing”
-  in [Session control](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts).
+For CLI Session reads, #6601 fixed missing `waitingOnPerson` details and
+interrupted replies reported as complete. The 30-day window runs through January 17,
+2027 (UTC), if no further fix lands. Repeat the pending approval and mid-turn
+restart checks, then verify access loss and Project visibility across people.
+The disabled cases are “off, the preview refuses both leaves with its typed
+answer” in [project activity](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts)
+and “off, the preview refuses with its typed answer and waits for nothing” in
+[Session control](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts).
+
+## Stale checkout warning
+
+The [next review](../../config/feature-previews/stale-project-checkout.json)
+moves from January 15 to January 29. Allow 30 days without a further fix after
+the reader starts reporting the commit behind an annotated tag and matching
+`FETCH_HEAD` against that same commit. Recheck the warning on a live Station
+when a fetch changes the upstream during a read.
+
+The [route test](../../src-server/routes/projects/__tests__/project-checkout-freshness.routes.test.ts)
+“refuses with the preview discriminant, and reads no git, while the preview is off”
+checks the disabled path. Shared members get the same response as for an
+unknown Project in both states, before any Git read. The [SDK tests](../../packages/sdk/src/__tests__/client-project-checkout-freshness.test.ts)
+cover older hosts. Older clients still need an enabled, graduated catalog
+entry if the warning graduates.
+
+## Inline Browser activity stays in preview
+
+The December 17 review found two defects. The card ignored a live change to
+**Browser experience**, and a refused session read left the live page on
+screen. Both are fixed in this change. The review keeps its January 22
+deadline. Once the fix lands, allow 30 days without a further fix, which
+makes about January 17 the earliest qualification date. Before then, record a
+live off, on and off comparison in a real browser, with renders at 390 and
+1440 pixels in both themes.
+
+Folding it into Browser experience, due January 15, means waiting for this
+review or qualifying Browser experience first. Either way it stays off until
+the person turns it on. The [preview tests](../../src-ui/src/components/browser-activity/__tests__/InlineBrowserActivity.previews.test.tsx)
+cover all four switch combinations, including no reads with inline off.
+
+## Usage by agent stays in preview
+
+The December 17 review found that turning **Usage by agent** off while an
+edited Agent tab was open left no tab selected and kept a hidden saved view's
+save form. Any Agent tab now falls back to **By day** while the preview is off,
+and returns when it is on. Both Usage previews keep their January 24
+deadline. Once the fix lands, allow 30 days without a further fix, which makes
+about January 17 the earliest qualification date.
+
+Only Usage by agent controls `groupBy=agent` on the API. **Usage views** does
+not affect it, and daily rollups answer the same with either switch. The
+[attribution test](../../src-server/services/orchestration/__tests__/connection-usage-attribution.test.ts)
+covers the four switch combinations through the route, and
+[UsageViews.test.tsx](../../src-ui/src/components/usage-stats/UsageViews.test.tsx)
+covers saved Agent tabs kept while hidden. Keep the switch separate in the
+API and combined with Usage views in the interface. Promote both once Usage
+views qualifies, after a live off, on and off check on an isolated Station.
+
+## Storage report stays in preview
+
+The December 17 review found that the Station Control `storage_report` tool
+had never answered an agent. The authority guard refused every current
+operator caller with 403 in both states. A scan already running when the
+preview was turned off also still saved its sample. Both are fixed in this
+change. The [next review](../../config/feature-previews/storage-report.json)
+moves from January 13 to January 29 so the 30-day window can pass first.
+
+On an isolated Station the preview saved nothing while off, including after a
+restart. Once on, it saved one 214-byte sample. Reading the report saved
+nothing. A month of daily samples for 12 stores stays in one file under
+8 KiB. The [runtime test](../../src-server/runtime/routes/__tests__/runtime-routes-storage-report-preview.test.ts)
+covers off, on and off again across a restart, a scan cut off by turning the
+preview off, and the tool refusing members in every state. Before retiring
+it, confirm that a real engine can call `storage_report`. Older Settings pages
+need an enabled, graduated catalog entry to keep showing the report.
+
+## Walkthroughs stays in preview
+
+The December 17 review found that turning Walkthroughs off during an agent's
+Browser Task recording still let capture run and FFmpeg encode the clip.
+Only publication then refused it, with a generic `recording-unavailable`.
+Every Browser and Device source now stops at its next frame, before encoding,
+removes its staging and refuses with `feature_preview_disabled`. The
+[next review](../../config/feature-previews/walkthroughs.json) moves from
+January 8 to January 22 so the 30-day window can pass first.
+
+The [capture tests](../../src-server/routes/__tests__/browser-agent-capture.test.ts)
+use the real Walkthroughs and Local speech switches. They cover an agent clip
+recorded with dictation off and cut off mid-capture, a person's
+**Add to Task clips** refused while off and accepted after it is turned back
+on, and a Device source stopping at its next frame. Local speech never stands
+in for Walkthroughs, and neither grants download consent. Decide at the review
+whether the switch becomes an explicit Station setting, since it keeps
+recordings away from agents for the whole Station.
+
+## Original December 16 assessment
+
+The tables below preserve the original January dates and proposals for
+comparison. Use the current records linked above when scheduling reviews.
 
 ## Chat, interface and devices
 

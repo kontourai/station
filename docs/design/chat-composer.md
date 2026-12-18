@@ -2348,7 +2348,7 @@ seven days; older rows sit behind **Show older**, and search shows every row.
 The window is a default, not a setting. With the preview off, Dismiss and both
 shelves behave as before.
 
-Appearance → Display offers Narrow, Wide and Full answer widths.
+Appearance → Layout and motion offers Narrow, Wide and Full answer widths.
 The compact context ring places its percentage inside the ring beside Send;
 Agent, Model, Mode and Approval remain choices inside **Run settings**. Basis stays
 answer-scoped. Chat inventory and Browse turns are conversation overflow actions.

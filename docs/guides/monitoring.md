@@ -935,7 +935,8 @@ daily, model, provider and project views for this Station. The separate
 **Usage by agent** preview adds the Agent grouping. Use **New view** to save
 your period, measure, grouping, engine split, project filter and chart or
 table choice as a tab on this device. Each person has separate tabs for each
-Station, and re-pairing preserves them.
+Station, and re-pairing preserves them. While **Usage by agent** is off, saved
+Agent tabs stay stored but hidden, and an open Agent tab returns to **By day**.
 
 Monitoring → Usage summarizes tokens, costs and the busiest project for the
 selected period and project filter. Choose **Engine** under **Split by** to

@@ -1,0 +1,11 @@
+{
+  "revision": "2878e3e9c1a4f43928b51c60ce749e9d193a6438",
+
+  "notes": [
+    {"path":"README.md","note":"#2901: plugins.md gained only a note reserving the layout slug portable for Kit panes. The README links the plugin guide for authoring and makes no claim about layout slugs or pane ids, so no prose change.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"#2901: plugins.md gained only a note reserving the layout slug portable for Kit panes. The audit's extension-point findings cite the guide generally and make no claim about layout slugs, so no prose change.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"#2901: plugins.md gained only a note reserving the layout slug portable for Kit panes. This guide routes plugin authors to the plugin guide and makes no claim about layout slugs or pane ids, so no prose change.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md"]}
+  ]
+}

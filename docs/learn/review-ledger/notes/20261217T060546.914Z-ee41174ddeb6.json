@@ -1,0 +1,7 @@
+{
+  "revision": "ff172ed5f6f377a01059d7f0a2003b1c4e4bc400",
+
+  "notes": [
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"The new Open Factory section only walks a committed Git change and pauses for a decision. I checked the workload budgets section and its linked macOS memory decision. The walkthrough starts no engine, and the change leaves macOS sampling, idle parking and Linux cgroup enforcement unchanged.","inputs":["docs/decisions/engine-workload-memory-on-macos.md","docs/guides/development.md"]}
+  ]
+}

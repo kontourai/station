@@ -706,11 +706,16 @@ confined read the coding routes use. The answer (`ProjectCheckoutFreshness`,
   such as a credential helper or an ssh command) or `unreadable` (refused,
   timed out or changing). None of these is an error response.
 - `stale` or `not-stale`, with `branch`, `upstream` (`origin/main`),
-  `behind`, `ahead`, `behindSince`, `upstreamFetchedAt`, `thresholds`,
-  `staleBecause` and `updateCommand` (`git -C <directory> pull --ff-only`,
+  `upstreamCommit`, `behind`, `ahead`, `behindSince`, `upstreamFetchedAt`,
+  `thresholds`, `staleBecause` and `updateCommand`
+  (`git -C <directory> pull --ff-only`,
   naming the working directory's absolute path, shell-quoted for a POSIX
   shell). Station never runs that command; it refuses when both `ahead` and
   `behind` are above 0.
+
+`upstreamCommit` identifies the commit used for both counts. When the upstream
+is an annotated tag, Station follows it to the commit. Older Stations may omit
+this field.
 
 `behindSince` is the later of the committer date of the oldest missing commit
 on the upstream's first-parent line and the time the upstream ref's reflog
@@ -718,11 +723,12 @@ first moved past HEAD (the newest 32 entries are examined). A committer date
 alone can be much older than when a commit arrived; the reflog time is never
 earlier. Without a reflog only the committer date is available.
 `upstreamFetchedAt` is the newest of the worktree's and the repository's
-`FETCH_HEAD` when it lists the upstream's current commit (a heuristic: a
-fetch of a fork at that same commit, or `git fetch --append`, also counts),
+`FETCH_HEAD` when it lists the compared commit (a fetch of a fork at that
+same commit or `git fetch --append` also counts),
 the upstream ref's reflog and the configured remote's `HEAD` reflog (which
 `git clone` writes; `git remote set-head` and `git gc` also touch it), for an
-upstream from a remote only; it is absent when none exists. A record reached
+upstream from a remote only. It is absent when none exists. Reflog times are
+estimates and can reflect a later fetch during the read. A record reached
 through a link anywhere below the git directory is ignored, and one whose path
 or file identity changes while it is read is discarded. A swap made and
 undone between those checks is not detected.
@@ -738,6 +744,49 @@ remembered, and thresholds apply on every request. The
 station-control `get_project` tool adds this answer as `checkoutFreshness`
 when the route returns one; it leaves the field out otherwise and never fails
 the Project read for it.
+
+## Project Open Factory
+
+`GET /api/projects/:slug/open-factory` reports what the Project's Open Factory
+Spec 0.2.0 declaration asks for, behind the `open-factory-inspection` Feature
+Preview, on personal Stations only. The preview is selected first: while it is
+off the route answers 404 with `code: 'feature_preview_disabled'`,
+`previewId` and `settingsPath`, and looks up no Project. The caller must be
+the current Project operator; anyone else, like an unknown Project, gets 404
+`Project not found`, and losing that standing before the answer is delivered
+withholds it. Responses are `Cache-Control: no-store`.
+
+The [route](../../src-server/routes/projects/project-open-factory-routes.ts)
+resolves the Project's verified execution root (`resolveProjectExecutionRoot`,
+the root a start would use) and the
+[reader](../../src-server/services/projects/project-open-factory.ts) passes
+its real path to `inspectOpenFactoryProject` from the published
+`@kontourai/flow-agents/open-factory-inspection` package, with at most 200
+stages and 200 kept diagnostics. The inspector reads only the spec's layout
+and referenced prompt files, refuses links, special files and paths outside
+the root, and runs, fetches and writes nothing. The commit is read through
+`readProjectRepository`: HEAD, and `git status` limited to the layout paths and
+referenced prompt files. Nothing is cached; concurrent requests for one root
+share a read, and a read is bounded at 20 seconds (503 past that, or when the
+inspector itself fails).
+
+The answer (`ProjectOpenFactoryView`,
+`@kontourai/station-contracts/project-open-factory`) is `state: 'absent'` with
+`reason` `no-checkout` (no verified checkout on this Station) or `no-factory`
+(no `factory.yaml` at its root), or `state: 'inspected'` with `status`
+(`complete`, `incomplete`, `invalid` or `unsupported`),
+`executionApproval: 'not-granted'`, the declared and supported spec versions
+and pinned revision, `source` (`git` with `commit` and `changed`,
+`not-a-repository` or `unknown`), a sha256 `digest` of the inspector's result,
+the diagnostic summary, `diagnostics` (severity, category, code, message,
+hint, file, pointer, line, column, rule) and an `inventory` that is `null`
+for an unsupported version or a refused `factory.yaml`. The inventory carries
+names, references, digests and text cut at 2,000 characters. Secret names
+are never resolved. It lists workers with effective settings, skills, the blueprint with
+handoffs and gates, automations and triggers, runners, webhooks, scorers,
+benchmark suites (names and counts), requested capabilities and rejected
+files. An invalid or unsupported declaration is a 200 answer carrying its
+diagnostics.
 
 ## Durable Project creation
 
@@ -1234,8 +1283,11 @@ Agents or members. It requires `orchestration:read` for paired Devices and
 rechecks the current principal after probing. A refusal is 403; responses use
 `Cache-Control: no-store`. Success is `{success: true, data: {connections}}`.
 Each connection has `connectionId`, `provider`, and action records with
-`action`, `computedBy`, `state`, and `reason`. GitHub observes `gh auth status`
-on the host. Its success does not establish repository permissions. GitHub
+`action`, `computedBy`, `state`, and `reason`. GitHub observes `gh auth status
+--hostname github.com --no-refresh` on the host, so a status read never
+refreshes a credential. A GitHub CLI older than 2.103.0, which has no token
+refresh, rejects that flag by name and is asked once more without it within the
+same deadline. Success does not establish repository permissions. GitHub
 reports `update-status` as `unverified` with **GitHub Task updates** on
 and `unsupported` otherwise. Automatic issue closure is unsupported. Discord
 reports gateway state, and webhooks report configuration and active start
@@ -1255,7 +1307,7 @@ An older host may ignore the opt-in and omit metadata; omission is not a healthy
 account or a repository permission result.
 
 The metadata read runs the Station’s `gh auth status --hostname github.com --json
-hosts --no-refresh`, never `--show-token`. It selects one active account, refuses
+hosts --no-refresh`, with the same older-CLI retry, never `--show-token`. It selects one active account, refuses
 malformed/beyond-bound metadata, and projects only health, account and scopes.
 Process/output bounds are five seconds/8 KiB and results cache for ten seconds.
 JSON-mode exit zero alone is not sign-in proof. No credential refresh, login,
@@ -1291,10 +1343,13 @@ See the
 [contracts](contracts.md#integration-status-and-task-write-back) and
 [SDK](sdk.md#integration-capability-status-and-task-write-back).
 
-**Chat apps** exposes the history in Task Details. **GitHub Task updates**
-also exposes it for Tasks created from verified GitHub issues and adds the
-review and send controls. The read route checks Task authority independently
-of these previews. **Jira and Linear** also shows history on Tasks imported through that preview.
+**GitHub Task updates** lets you inspect history, review and send updates in Task
+Details for Tasks created from verified GitHub issues. **Jira and Linear**
+shows history on Tasks imported through that preview. The read route checks
+Task authority independently of those previews. Retiring **Chat apps** (#6294)
+leaves recorded attempts in the orchestration database, accessible through
+this route and the SDK. Station ignores any saved `chat-apps` choice in
+`<home>/config/feature-previews.json`.
 
 ## Create a Task from a chat proposal
 
@@ -2717,6 +2772,12 @@ through the selected provider/catalog; absent or unknown selector evidence does
 not create an arbitrary model binding. The response is SSE; failures before
 stream creation use HTTP errors, while failures during a stream must be handled
 as stream outcomes.
+A stream Station aborted itself (its caller went away, or a drain or restart
+cut the model off) sends a `finish` frame whose `finishReason` is `aborted`
+before `[DONE]` ([#6294](https://github.com/kontourai/station/issues/6294)).
+The Station engine records that turn as aborted, not completed, and does the
+same for a relayed stream that stops with neither a `finish` frame nor
+`[DONE]`.
 
 `options.clientTurnId` is a retry key. When omitted, Station generates one
 and returns it in the `X-Station-Client-Turn-Id` response header; cross-origin
@@ -7170,7 +7231,29 @@ refuses is not checked (its git origin is not fetched); it is listed in
 `managedByPolicy` as `{name, message}` with the policy sentence, not as an
 error. Older servers omit the field.
 
+For comparable semantic versions the catalog scan reports only newer
+versions. While the Plugin updates preview is active, enrolled installations
+use their own checks and are omitted from ordinary update results.
+
+### Publisher updates
+
+`POST /api/plugins/:name/releases` requires a personal Station, the local
+operator, person approval and authority to choose commands. A disabled
+preview returns 404 with `feature_preview_disabled`. Send `action: "read"`
+for the current version, default, policy and review revision. Include that
+revision on every mutation. `save` accepts `defaultMode` and `policy`.
+`check` discovers the candidate. `apply` requires its exact `digest`.
+`rollback` restores retained code and pins it. `forget` returns the app to
+ordinary updates. A 200 returns `{success: true, data: PluginUpdateView}`.
+Inspect `message` and `version` for a deferred installation or verified
+recovery. An invalid request returns 400. A conflict or failed verification
+can return 409. Refresh before deciding again. See
+[publisher updates](../guides/plugins.md#follow-publisher-releases).
+
 ### Update Plugin
+
+While the preview is active, an enrolled app rejects ordinary updates with
+409. Use its publisher controls or remove the policy first.
 
 `POST /api/plugins/:name/update` uses the person-approval predicate and resolves
 the installed identity/current generation. A managed installation selects new
@@ -7661,6 +7744,15 @@ returns `supportsPatches: true`, creation and update accept an optional
 `patch` of `orbit`, `signal`, `sunrise` or `stripes`. Records created before
 patch support can omit the field. Clients should omit it when the host
 does not advertise support.
+
+With `supportsDashboard: true`, a person can save an Orbit dashboard on their
+own agent using `PATCH /api/orchestration/standing-agents/:id`. The optional
+`dashboard` contains ordered `sections` (each of `reply`, `pullRequests`,
+`schedule` and `runs` at most once) and up to six `shortcuts`. Each shortcut
+has a unique `label` (48 characters) and a plain text `prompt` (800 characters).
+Both lists are required and at least one must have an entry. A missing or
+unrecognized stored layout falls back to the default cards. Saving a layout
+does not send a message, grant access to a chat or change a routine.
 
 When the inventory returns `supportsCreateRequestId: true`, a client creating
 a local agent with a new chat can send a UUID in `createRequestId`. Reuse the
@@ -9151,7 +9243,8 @@ null when the matching sample is absent and can be negative after storage
 shrinks. The Station records up to eight daily samples under
 `data/storage-report/` while the preview is enabled. Station checks for a
 missing sample after startup and hourly thereafter. Turning the preview off
-skips future samples and keeps the existing history. The only warnings are
+skips future samples and keeps the existing history. A sample whose scan is
+running when the preview is turned off is not saved. The only warnings are
 `size` above 2 GiB and `daily_growth` above 500 MiB over the daily comparison.
 
 The store inventory includes `data/orchestration.sqlite.archive.sqlite` when
