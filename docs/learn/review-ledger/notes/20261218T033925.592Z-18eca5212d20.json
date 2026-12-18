@@ -1,0 +1,7 @@
+{
+  "revision": "bd9a1d65e3fa337a5cf400b72a2b5b0d482f7340",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Added the jsdom matchMedia baseline note after the hook test example. Checked vitest.setup.ts: it deletes window.matchMedia only when the user agent is jsdom, and jsdom 31.1.0 is the first 31.x release with a native matchMedia (31.0.1 undefined, 31.1.0 to 31.3.0 function). AppearancePage, ChatMessageList, theme-mode, ProjectRoomMessageActions and BrowserPane suites pass with it. The other vitest.setup.ts claims (GITHUB_* removal, liveness factor, temp homes) are unchanged.","inputs":["docs/guides/testing.md","vitest.setup.ts"]}
+  ]
+}

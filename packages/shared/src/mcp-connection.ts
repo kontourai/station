@@ -37,6 +37,7 @@ import {
   type ChildWorkloadLaunch,
   prepareChildWorkload,
   spawnChildWorkload,
+  withoutStationCredentials,
 } from './child-workload.js';
 import { encodeMcpEventHeader } from './mcp-event-headers.js';
 import { observeMcpEventStream } from './mcp-event-stream.js';
@@ -1177,21 +1178,28 @@ export function createMCPTransport(
   const transport = def.transport || (def.command ? 'stdio' : undefined);
 
   switch (transport) {
-    case 'stdio':
+    case 'stdio': {
       if (!def.command)
         throw new Error(`Tool '${def.id}': stdio transport requires 'command'`);
+      // A definition may have been filtered by its caller. This transport
+      // merges the parent again, and can also expand bindings into argv.
+      const resolved = withoutStationCredentials(def.env ?? {});
       return createStdioTransport(
         {
           command: def.command,
           args: def.args,
-          env: { ...process.env, ...(def.env || {}) } as Record<string, string>,
+          env: {
+            ...withoutStationCredentials(process.env),
+            ...resolved,
+          } as Record<string, string>,
           cwd: def.cwd,
         },
         singleStdioProcess,
-        def.env,
+        resolved,
         def[CHILD_SECURE_NAMES],
         def.requiredEnvNames,
       );
+    }
 
     case 'sse':
       if (!def.endpoint)

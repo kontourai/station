@@ -373,23 +373,35 @@ function ConnectionRow({
               )}
             </div>
           )}
+        {isLocalServerDown ? (
+          <div role="status" className="station-connect-row__state">
+            {localServerState}
+          </div>
+        ) : (
+          <div className="station-connect-row__url" title={connection.url}>
+            {connection.url}
+          </div>
+        )}
         {detailsOpen && (
           <div className="station-connect-row__details">
-            <button
-              type="button"
-              className="station-connect-btn station-connect-btn--primary"
-              aria-label={`Switch to ${display}`}
-              disabled={
-                busy ||
-                connection.id === activeConnectionId ||
-                isLocalServerDown
-              }
-              onClick={() => onSelect(connection)}
-            >
-              {connection.id === activeConnectionId
-                ? 'Current Station'
-                : 'Switch to this Station'}
-            </button>
+            {/* The page already has a single health-aware row action. */}
+            {!onPage && (
+              <button
+                type="button"
+                className="station-connect-btn station-connect-btn--primary"
+                aria-label={`Switch to ${display}`}
+                disabled={
+                  busy ||
+                  connection.id === activeConnectionId ||
+                  isLocalServerDown
+                }
+                onClick={() => onSelect(connection)}
+              >
+                {connection.id === activeConnectionId
+                  ? 'Current Station'
+                  : 'Switch to this Station'}
+              </button>
+            )}
             <button
               type="button"
               className="station-connect-btn station-connect-btn--secondary"
@@ -405,15 +417,6 @@ function ConnectionRow({
             {/* Station-scoped settings need access this device does not
                 have yet; they return once the request is approved. */}
             {!isPendingApproval && renderConnectionDetails?.(connection)}
-          </div>
-        )}
-        {isLocalServerDown ? (
-          <div role="status" className="station-connect-row__state">
-            {localServerState}
-          </div>
-        ) : (
-          <div className="station-connect-row__url" title={connection.url}>
-            {connection.url}
           </div>
         )}
         {localStationOwnerId && connection.ownerId === localStationOwnerId && (

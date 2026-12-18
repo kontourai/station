@@ -728,6 +728,14 @@
 
     "src-server/routes/integrations/__tests__/integration-status-routes.test.ts",
 
+    "src-server/routes/projects/fleet-placement-routes.ts",
+
+    "src-server/routes/projects/project-contribution-routes.ts",
+
+    "src-server/routes/system/linked-conversation-history.ts",
+
+    "src-server/routes/environments/peer-credential-routes.ts",
+
     "src-server/routes/pull-requests/pull-request-routes.ts",
 
     "src-server/routes/pull-requests/__tests__/pull-request-routes.test.ts",

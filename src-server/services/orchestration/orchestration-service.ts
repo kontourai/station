@@ -10691,6 +10691,10 @@ export class OrchestrationService {
                             await receiver?.recheck();
                             throwIfAborted(startSignal);
                             verifyReceiver();
+                            // Refuse before the start boundary records a possible
+                            // effect. Turn preparation atomically takes the slot.
+                            if (receiverSnapshot)
+                              this.options.eventStore?.runnerCapacity.assertAvailable();
                             this.assertDispatchCwdAtSpawn(
                               input,
                               context.dispatchCwdAdmission,
@@ -12537,7 +12541,9 @@ export class OrchestrationService {
                                 ),
                               });
                               const prepared = boundary.prepareIntent(
-                                captured,
+                                internal?.receiverExecutionAdmission?.admitted
+                                  ? { ...captured, portableRunner: true }
+                                  : captured,
                                 ownedClientTurnClaim,
                                 new Date().toISOString(),
                               );

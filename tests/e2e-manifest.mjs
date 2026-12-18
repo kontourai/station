@@ -420,7 +420,6 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/text-ramp-contrast.spec.ts',
     'tests/overlay-elevation-tokens.spec.ts',
     'tests/builtin-runtime-workflow.spec.ts',
-    'tests/composer-capabilities.spec.ts',
     'tests/skills.spec.ts',
     'tests/registry.spec.ts',
     'tests/connections-crud.spec.ts',
@@ -504,6 +503,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/paired-device-presentation.spec.ts',
     'tests/agents-copy-existing.spec.ts',
     'tests/agents-editor-roundtrip.spec.ts',
+    // Saves and restores the operator’s Codex approval default on the shared Station.
+    'tests/composer-capabilities.spec.ts',
     // Registers a real ACP engine and releases its turns from the browser test.
     'tests/pending-message-queue.spec.ts',
     'tests/skills-command-surface.spec.ts',
@@ -1396,7 +1397,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      "One composer capability contract at desktop and 390px: a file attached through the start composer's picker is staged by the new chat and rides its first send, and a running turn keeps the paperclip usable while saying why files cannot steer or queue, blocking the send until the turn ends or they are removed, with Stop at the controls row's edge. Page-scoped HTTP fixtures and the mock orchestration SSE harness.",
+      "One composer capability contract at desktop and 390px: a file attached through the start composer's picker is staged by the new chat and rides its first send, and a running turn keeps the paperclip usable while saying why files cannot steer or queue, blocking the send until the turn ends or they are removed, with Stop at the controls row's edge. Uses page-scoped runtime fixtures and mock orchestration SSE. The approval journey saves and restores a live Codex preference and reopens the composer to verify it.",
     exceptions: [],
   },
   {

@@ -9,6 +9,14 @@ the process; a shell change does not reconfigure an already running service.
 
 ## Server
 
+Station reserves its internal API and UI bootstrap tokens, the retired
+caller token, tenant authority and the four telemetry keys listed below.
+The [child environment filter](../../packages/shared/src/child-workload.ts)
+removes those names regardless of case from engine launches that use the
+server environment helper, terminal commands, interactive shells and local
+stdio tool servers. Use a separate name for the engine or tool's own key.
+Other inherited variables can still reach those processes.
+
 `STATION_SPEECH_MODEL_DIR` optionally selects a host-installed Parakeet int8
 model directory with `encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`
 and `tokens.txt`. Otherwise local speech uses the consented pinned model in the

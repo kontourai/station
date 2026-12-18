@@ -71,12 +71,14 @@ import { ProjectSourcesSection } from './project-settings/ProjectSourcesSection'
 import { ProjectUsageSection } from './project-settings/ProjectUsageSection';
 import { useProjectCoordinationPreview } from './project-settings/projectCoordinationPreview';
 import { RoomCoordinatorSection } from './project-settings/RoomCoordinatorSection';
+import { TaskConnectionsSection } from './project-settings/TaskConnectionsSection';
 import { ToolsSection } from './project-settings/ToolsSection';
 import type { ProjectForm } from './project-settings/types';
 import {
   buildProjectForm,
   buildProjectSavePayload,
 } from './project-settings/utils';
+import { STATION_FLEET_PREVIEW } from './station/station-sections';
 import './page-layout.css';
 import './editor-layout.css';
 import './ProjectSettingsView.css';
@@ -98,6 +100,7 @@ const PROJECT_SETTINGS_SECTIONS = [
   ['pull-requests', 'Pull requests'],
   ['coordinator', 'Coordinator'],
   ['resources', 'Sources'],
+  ['task-connections', 'Task connections'],
   ['open-factory', 'Factory'],
   ['access', 'People and access'],
   ['knowledge', 'Project knowledge'],
@@ -220,12 +223,12 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
   const projectOverviewOn = useProjectOverviewPreview();
   const projectCoordination = useProjectCoordinationPreview();
   const schedulesOn = previewFlags.has('project-schedules');
-  // A rail item whose panel is behind a preview off would open a blank page.
-  // #6582: Open Factory inspection (`open-factory-inspection` preview).
+  const fleetOn = previewFlags.has(STATION_FLEET_PREVIEW);
   const openFactoryOn = previewFlags.has(PROJECT_OPEN_FACTORY_PREVIEW_ID);
   const settingsSections = PROJECT_SETTINGS_SECTIONS.filter(
     ([id]) =>
       (projectCoordination || !PROJECT_COORDINATION_SECTIONS.has(id)) &&
+      (fleetOn || id !== 'task-connections') &&
       (schedulesOn || id !== 'schedules') &&
       (openFactoryOn || id !== 'open-factory'),
   );
@@ -1003,6 +1006,27 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
               hrefForSection={hrefForSection}
             />
           </div>
+          {activeSection === 'task-connections' && (
+            <div className="project-settings__panel">
+              {fleetOn && project && authority ? (
+                <TaskConnectionsSection
+                  key={authority.authorityKey + project.id}
+                  slug={slug}
+                  scope={authority}
+                  projectId={project.id}
+                  stationName={stationName}
+                  sources={() => navigateToSection('resources')}
+                />
+              ) : (
+                <PageSection title="Task connections">
+                  <p>
+                    Open this Project on a Station with the fleet preview
+                    enabled.
+                  </p>
+                </PageSection>
+              )}
+            </div>
+          )}
           {/* #6582: what the Project's factory.yaml declares, read on request */}
           <div
             className="project-settings__panel"

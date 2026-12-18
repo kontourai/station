@@ -311,7 +311,10 @@ export function buildWorkFacts({
     const entry: WorkFacts = {
       chatBinding: chat?.stationBinding,
       hostDetails:
-        item.kind !== 'remote-session' && (!chat || chatBelongsToStation(chat)),
+        item.kind !== 'remote-session' &&
+        item.delegationEnvironmentKind !== 'peer' &&
+        session?.delegation?.environmentKind !== 'peer' &&
+        (!chat || chatBelongsToStation(chat)),
     };
     if (
       entry.hostDetails &&

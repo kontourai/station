@@ -1,0 +1,19 @@
+{
+  "revision": "f6d3e64d51fe400d316f38c4a7c0e3389d60f77b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only the durableMentionAuthority import moved to its own module so the composer parser stays off Home's first paint; no documented behaviour changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only the durableMentionAuthority import moved to its own module so the composer parser stays off Home's first paint; no documented behaviour changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Only the durableMentionAuthority import moved to its own module so the composer parser stays off Home's first paint; no documented behaviour changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Only the durableMentionAuthority import moved to its own module so the composer parser stays off Home's first paint; no documented behaviour changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Only the durableMentionAuthority import moved to its own module so the composer parser stays off Home's first paint; no documented behaviour changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Only the durableMentionAuthority import moved to its own module so the composer parser stays off Home's first paint; no documented behaviour changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Only the durableMentionAuthority import moved to its own module so the composer parser stays off Home's first paint; no documented behaviour changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

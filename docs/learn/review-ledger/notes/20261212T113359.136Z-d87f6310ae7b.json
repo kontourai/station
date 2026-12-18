@@ -1,0 +1,15 @@
+{
+  "revision": "7818c188fe5f93983e73836f2de6bb6f8b36722c",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Verified that the native task connection action names the desktop app and invokes the native review broker. Browser review still opens a separate tab. The connections guide, device access instructions and peer approval tests agree.","inputs":["src-ui/src/views/connections-hub/PeerEnrollmentReview.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Verified that the native task connection action names the desktop app and invokes the native review broker. Browser review still opens a separate tab. The connections guide, device access instructions and peer approval tests agree.","inputs":["src-ui/src/__tests__/ConnectStationDialog.test.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Verified that the native task connection action names the desktop app and invokes the native review broker. Browser review still opens a separate tab. The connections guide, device access instructions and peer approval tests agree.","inputs":["src-ui/src/__tests__/ConnectStationDialog.test.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Verified that the native task connection action names the desktop app and invokes the native review broker. Browser review still opens a separate tab. The connections guide, device access instructions and peer approval tests agree.","inputs":["src-ui/src/__tests__/ConnectStationDialog.test.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Verified that the native task connection action names the desktop app and invokes the native review broker. Browser review still opens a separate tab. The connections guide, device access instructions and peer approval tests agree.","inputs":["docs/guides/connections.md"]}
+  ]
+}

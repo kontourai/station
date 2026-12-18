@@ -33,10 +33,28 @@ import {
   MutableSessionDetail,
   type SessionEvidenceReveal,
 } from './MutableSessionDetail';
+import { PeerTaskResult } from './PeerTaskResult';
 import '../../views/SessionsView.css';
 
 /** Resolve the record owner here; surfaces cannot turn a peer id into a host id. */
 export function SessionDetail(
+  props: ComponentProps<typeof SessionDetailContent>,
+) {
+  const connections = useStationConnectionsOptional();
+  if (
+    props.session.delegation?.environmentKind === 'peer' &&
+    connections?.remoteEnabled === false
+  ) {
+    return connections.ready ? (
+      <PeerTaskResult apiBase={props.apiBase} session={props.session} />
+    ) : (
+      <SkeletonBlock label="Connecting to this Station" />
+    );
+  }
+  return <SessionConversation {...props} />;
+}
+
+function SessionConversation(
   props: ComponentProps<typeof SessionDetailContent>,
 ) {
   const connections = useStationConnectionsOptional();

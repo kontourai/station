@@ -1,0 +1,7 @@
+{
+  "revision": "88397171557901998edbf253a60c482795195b6c",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Trigger detection unchanged for people: commands at message start, @ files anywhere; the detector now loads with the composer rather than at first paint","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}
