@@ -325,6 +325,74 @@ describe('plugin-install-routes', () => {
     );
   });
 
+  test('preview reports a Pane id or layout slug in the reserved Kit pane namespace (#2901)', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'station-plugin-preview-'));
+    cleanupDirs.push(root);
+    const sourceDir = join(root, 'source-plugin');
+    mkdirSync(sourceDir, { recursive: true });
+    const reserved = 'pane:plugin%3Apreview-plugin:portable:run_summary';
+    writeFileSync(
+      join(sourceDir, 'plugin.json'),
+      JSON.stringify({
+        name: 'preview-plugin',
+        version: '1.0.0',
+        workspacePanes: [
+          {
+            version: '1.0',
+            id: reserved,
+            name: 'Run summary',
+            rendererId: 'preview-plugin.run-summary',
+            renderer: { kind: 'plugin-component', name: 'run-summary' },
+            placement: { supportedRegions: ['primary'] },
+            modes: [{ id: 'default' }],
+            provenance: { origin: 'plugin', pluginId: 'preview-plugin' },
+            lifecycle: { stage: 'stable' },
+          },
+        ],
+      }),
+    );
+
+    const response = await createApp(root).request('/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: sourceDir }),
+    });
+    const body = await readJson(response);
+    expect(response.status).toBe(200);
+    expect(body.conflicts).toContainEqual({
+      type: 'pane',
+      id: reserved,
+      existingSource: 'kit',
+    });
+
+    const layoutDir = join(root, 'layout-plugin');
+    mkdirSync(layoutDir, { recursive: true });
+    writeFileSync(
+      join(layoutDir, 'plugin.json'),
+      JSON.stringify({
+        name: 'layout-plugin',
+        version: '1.0.0',
+        layout: { slug: 'portable', source: 'layout.json' },
+      }),
+    );
+    writeFileSync(
+      join(layoutDir, 'layout.json'),
+      JSON.stringify({ name: 'Portable', slug: 'portable', tabs: [] }),
+    );
+    const layoutResponse = await createApp(root).request('/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: layoutDir }),
+    });
+    const layoutBody = await readJson(layoutResponse);
+    expect(layoutResponse.status).toBe(200);
+    expect(layoutBody.conflicts).toContainEqual({
+      type: 'layout',
+      id: 'portable',
+      existingSource: 'kit',
+    });
+  });
+
   test('install forwards a component skip list to the lifecycle service', async () => {
     const root = mkdtempSync(join(tmpdir(), 'station-plugin-install-'));
     cleanupDirs.push(root);

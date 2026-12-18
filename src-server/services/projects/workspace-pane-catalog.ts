@@ -163,6 +163,23 @@ export function readCurrentWorkspacePaneCatalog(
   assertSafeCatalogIngressData(listedLayouts);
   assertSafeCatalogIngressData(allDirectPluginPanes);
   /**
+   * #2901: Kit pane identity is minted here, from the Kit lifecycle record, so
+   * it is reserved. A plugin pane whose descriptor id equals a Kit pane's (a
+   * manifest pane declaring it, or a layout with slug `portable` whose tab id
+   * matches a Kit view) is refused below rather than merged with the Kit pane
+   * or allowed to make the whole catalogue throw a duplicate for every viewer.
+   * The plugin install preflight refuses that id namespace up front
+   * (`detectWorkspacePaneCatalogConflicts`); this covers a Kit that arrives
+   * after the plugin.
+   */
+  const portablePanes = portableKitWorkspacePanes(portableKits, projectId);
+  const portableEnabledByInstanceId = new Map(
+    portablePanes.map((pane) => [pane.instance.instanceId, pane.enabled]),
+  );
+  const portableDescriptorIds = new Set(
+    portablePanes.map((pane) => pane.descriptor.id),
+  );
+  /**
    * Per-principal plugin visibility (#2067), applied as ABSENCE at the source.
    *
    * This catalogue IS an enumeration of the instance's installed plugins: a
@@ -202,7 +219,8 @@ export function readCurrentWorkspacePaneCatalog(
       // returns null for that pair, so the plugin yields no catalog
       // installation at all and is invisible to this catalogue for EVERYONE,
       // the operator included. There is no collision to hunt here.
-      !hidesPlugin(entry.descriptor.provenance.pluginId),
+      !hidesPlugin(entry.descriptor.provenance.pluginId) &&
+      !portableDescriptorIds.has(entry.descriptor.id),
   );
   for (const item of listedLayouts) {
     if (
@@ -279,14 +297,15 @@ export function readCurrentWorkspacePaneCatalog(
     );
   }
   const layoutPaneCatalog = createWorkspacePaneCatalogFromAdaptations(
-    adaptations.map((adaptation) => ({
-      ...adaptation,
-      instance: compactProjectLayoutPaneIdentity(adaptation.instance),
-    })),
-  );
-  const portablePanes = portableKitWorkspacePanes(portableKits, projectId);
-  const portableEnabledByInstanceId = new Map(
-    portablePanes.map((pane) => [pane.instance.instanceId, pane.enabled]),
+    adaptations
+      // #2901: a layout tab cannot take a Kit pane's reserved identity.
+      .filter(
+        (adaptation) => !portableDescriptorIds.has(adaptation.descriptor.id),
+      )
+      .map((adaptation) => ({
+        ...adaptation,
+        instance: compactProjectLayoutPaneIdentity(adaptation.instance),
+      })),
   );
   const descriptorCatalog = mergeKnownWorkspacePaneDescriptors([
     ...layoutPaneCatalog.listDescriptors(),
@@ -359,14 +378,9 @@ export function readCurrentWorkspacePaneCatalog(
    * who can, neither of which anything about the Kit produced). So a Kit pane
    * is recognised by the identity this catalogue minted for it: its portable
    * instance, or its portable descriptor when no instance is being resolved.
-   * Instance ids are unique in the catalogue (`createWorkspacePaneCatalog`
-   * refuses a duplicate), and a plugin descriptor that reuses a portable
-   * descriptor id is refused as a duplicate unless it is byte-for-byte the
-   * Kit's own descriptor, so a plugin pane cannot borrow the exemption.
+   * A plugin pane that reuses a portable descriptor id was refused above, so
+   * no plugin occurrence shares a Kit descriptor or borrows the exemption.
    */
-  const portableDescriptorIds = new Set(
-    portablePanes.map((pane) => pane.descriptor.id),
-  );
   const portableInstanceIds = new Set(
     portablePanes.map((pane) => pane.instance.instanceId),
   );
@@ -436,22 +450,21 @@ export function readCurrentWorkspacePaneCatalog(
           return descriptorInstances.map((instance) => ({
             descriptor,
             instance,
-            contribution:
-              directContributionByDescriptorId.get(descriptor.id) ??
-              (instance.boundContext?.contribution
-                ? (contributionsById.get(
-                    instance.boundContext.contribution.id,
-                  ) ??
-                  (portableEnabledByInstanceId.has(instance.instanceId)
-                    ? {
-                        id: instance.boundContext.contribution.id,
-                        enabled:
-                          portableEnabledByInstanceId.get(
-                            instance.instanceId,
-                          ) === true,
-                      }
-                    : undefined))
-                : undefined),
+            // #2901: a Kit occurrence answers from its own lifecycle record
+            // first; no plugin contribution can stand in for it.
+            contribution: portableEnabledByInstanceId.has(instance.instanceId)
+              ? {
+                  id:
+                    instance.boundContext?.contribution?.id ??
+                    instance.instanceId,
+                  enabled:
+                    portableEnabledByInstanceId.get(instance.instanceId) ===
+                    true,
+                }
+              : (directContributionByDescriptorId.get(descriptor.id) ??
+                (instance.boundContext?.contribution
+                  ? contributionsById.get(instance.boundContext.contribution.id)
+                  : undefined)),
             ...(knownDeclaration
               ? { availabilityInput: knownDeclaration.availabilityInput }
               : {}),
