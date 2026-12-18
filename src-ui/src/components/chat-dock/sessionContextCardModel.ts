@@ -9,12 +9,11 @@ import { TRANSCRIPT_MIN_WIDTH } from '../chat/transcriptMeasure';
 export const SESSION_CONTEXT_CARD_WIDTH = 280;
 
 /**
- * How long the card and its header chip stay mounted to play their exit.
- * Matches `--motion-base` in tokens.css: the CSS owns the animation's
- * duration and this owns when the element leaves the tree, so the two must
- * agree or the surface is deleted mid-animation.
+ * The token the card's and its header chip's exits animate on. The CSS owns
+ * the animation's duration; `useExitTransition` reads the same token when the
+ * surface leaves, so the two always agree.
  */
-export const SESSION_CONTEXT_EXIT_MS = 200;
+export const SESSION_CONTEXT_EXIT = '--motion-base' as const;
 
 /**
  * Whether the card fits beside the transcript: the transcript keeps its own

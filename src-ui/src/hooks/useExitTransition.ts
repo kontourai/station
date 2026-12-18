@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { prefersReducedMotion } from '../lib/reduced-motion';
+import {
+  type MotionToken,
+  motionDurationMs,
+  prefersReducedMotion,
+} from '../lib/reduced-motion';
 
 export interface ExitTransition {
   /** Whether the surface should be in the tree at all. */
@@ -21,10 +25,14 @@ export interface ExitTransition {
  *
  * Re-opening during an exit cancels the pending unmount rather than queueing a
  * second one, so a fast toggle never unmounts a surface the user just reopened.
+ *
+ * `exit` is a budget in milliseconds or, for an exit that animates on a motion
+ * token, that token: it is read when the exit starts, so the budget follows
+ * the token (and the kit step it resolves to) instead of restating it.
  */
 export function useExitTransition(
   open: boolean,
-  exitMs: number,
+  exit: number | MotionToken,
 ): ExitTransition {
   const [exiting, setExiting] = useState(false);
   // The close is noticed DURING the render that closes (React's "adjust
@@ -35,12 +43,14 @@ export function useExitTransition(
   const [previousOpen, setPreviousOpen] = useState(open);
   if (open !== previousOpen) {
     setPreviousOpen(open);
-    setExiting(!open && !prefersReducedMotion() && exitMs > 0);
+    setExiting(!open && !prefersReducedMotion() && exit !== 0);
   }
   const timerRef = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     if (!exiting) return;
+    const exitMs =
+      typeof exit === 'number' ? exit : motionDurationMs(exit, 160);
     timerRef.current = window.setTimeout(() => {
       timerRef.current = undefined;
       setExiting(false);
@@ -51,7 +61,7 @@ export function useExitTransition(
         timerRef.current = undefined;
       }
     };
-  }, [exiting, exitMs]);
+  }, [exiting, exit]);
 
   return { mounted: open || exiting, exiting: !open && exiting };
 }

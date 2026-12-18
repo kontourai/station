@@ -60,3 +60,24 @@ export function motionTokenMs(
   if (!Number.isFinite(value)) return fallback;
   return raw.endsWith('ms') ? value : value * 1000;
 }
+
+/** A motion token's name, as `motionDurationMs` and `useExitTransition` take it. */
+export type MotionToken = `--motion-${string}`;
+
+/**
+ * A motion token's current duration in milliseconds, read from the document
+ * root at call time. Station's steps resolve to the kit's (`--k-dur-*`), so a
+ * script that keeps an element mounted for its CSS exit follows a retune
+ * there, and the reduced-motion collapse, without restating either. A style
+ * read, so call it when the duration is needed (a close, a dismissal), not on
+ * every render.
+ */
+export function motionDurationMs(token: MotionToken, fallback: number): number {
+  if (typeof document === 'undefined' || !document.documentElement)
+    return fallback;
+  return motionTokenMs(
+    getComputedStyle(document.documentElement),
+    token,
+    fallback,
+  );
+}

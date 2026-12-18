@@ -331,7 +331,7 @@ import {
 } from './projectChatRequest';
 import { SessionContextChip } from './SessionContextChip';
 import {
-  SESSION_CONTEXT_EXIT_MS,
+  SESSION_CONTEXT_EXIT,
   useSessionContextCardFits,
 } from './sessionContextCardModel';
 import {
@@ -3232,13 +3232,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const sessionContextCardShown =
     sessionContextCardVisible && sessionContextCardPresent;
   // The header chip stands in for the card while the dock is too narrow for
-  // it. Both play an exit before they unmount (`SESSION_CONTEXT_EXIT_MS`), so
+  // it. Both play an exit before they unmount (`SESSION_CONTEXT_EXIT`), so
   // trading one for the other is a crossfade, not a snap.
   const sessionContextChipPresence = useExitTransition(
     sessionContextAvailable &&
       !sessionContextCardVisible &&
       (isPaneOpen || isCollapsedDragPreview),
-    SESSION_CONTEXT_EXIT_MS,
+    SESSION_CONTEXT_EXIT,
   );
   // The This chat card (or, too narrow for it, its chip) is where Background
   // tasks, Chat inventory, the Copy commands and where the chat came from
@@ -4697,7 +4697,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // live props go to null the moment the chat stops offering a card.
   const sessionContextCardPresence = useExitTransition(
     sessionContextCardVisible && sessionContextCardProps !== null,
-    SESSION_CONTEXT_EXIT_MS,
+    SESSION_CONTEXT_EXIT,
   );
   const lastSessionContextCardPropsRef = useRef(sessionContextCardProps);
   if (sessionContextCardProps)
