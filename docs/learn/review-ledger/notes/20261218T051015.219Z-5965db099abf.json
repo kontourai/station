@@ -1,0 +1,9 @@
+{
+  "revision": "32e8260c09c587c3429ba748ab1db36833a29b10",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Only the Third-party history cancellation sentence changed (earlier batches kept; a canceled or failed first batch saves nothing). Checked: no claim here depends on it.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Only the Third-party history cancellation sentence changed (earlier batches kept; a canceled or failed first batch saves nothing). Checked: no claim here depends on it.","inputs":["docs/reference/sdk.md"]}
+  ]
+}
