@@ -43,8 +43,7 @@ vi.mock('../contexts/ToastContext', () => ({
   useToast: () => ({ showToast: vi.fn() }),
 }));
 
-vi.mock('@kontourai/station-sdk/client', async (original) => ({
-  ...(await original<typeof import('@kontourai/station-sdk/client')>()),
+vi.mock('@kontourai/station-sdk/client/session-engine-mode', () => ({
   setSessionEngineMode,
 }));
 

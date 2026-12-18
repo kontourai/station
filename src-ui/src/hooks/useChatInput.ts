@@ -5,7 +5,6 @@ import {
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
 import { setOrchestrationApprovalMode } from '@kontourai/station-sdk';
-import { setSessionEngineMode } from '@kontourai/station-sdk/client';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { CHAT_INPUT_MAX_CHARS } from '@shared/chat-input-limits';
 import {
@@ -1271,6 +1270,10 @@ export function useChatInput({
       const threadId = current.currentSessionId ?? sessionId;
       const scope = connection?.requestScope;
       try {
+        // Loaded on use: the dock loads this hook at Home's first paint.
+        const { setSessionEngineMode } = await import(
+          '@kontourai/station-sdk/client/session-engine-mode'
+        );
         const result = await setSessionEngineMode(apiBase, threadId, modeId, {
           requestScope: scope,
         });
