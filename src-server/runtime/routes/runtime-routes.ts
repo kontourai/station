@@ -4857,6 +4857,43 @@ export function configureRuntimeRoutes(
         description:
           'Let the Station owner approve redacted agent log reads from its chat.',
       });
+  // Turning the preview off ends every session grant and cancels open cards,
+  // so turning it back on asks the owner again.
+  if (chatLogApproval) {
+    const stopLogApprovalRevocation = context.featurePreviews.subscribe(
+      (id, enabled) => {
+        if (id === 'chat-server-log-approval' && !enabled)
+          context.orchestrationService.revokeServerLogReads();
+      },
+    );
+    context.orchestrationEventStore?.onClosing(stopLogApprovalRevocation);
+  }
+  const requestChatLogRead = async (
+    sessionId: string,
+    description: string,
+    signal: AbortSignal,
+  ): Promise<boolean> => {
+    if (!chatLogApproval) return false;
+    const generation = context.featurePreviews.generation(
+      'chat-server-log-approval',
+    );
+    const approved = await chatLogApproval.select({
+      enabled: () =>
+        context.orchestrationService.requestServerLogRead(
+          sessionId,
+          description,
+          signal,
+        ),
+      disabled: () => Promise.resolve(false),
+    });
+    // An answer to a card opened before the preview changed admits nothing.
+    return (
+      approved &&
+      context.featurePreviews.generation('chat-server-log-approval') ===
+        generation &&
+      chatLogApproval.select({ enabled: () => true, disabled: () => false })
+    );
+  };
   const storagePreview = isHostedTenantExecutionRequired()
     ? undefined
     : context.featurePreviews.bind({
@@ -4938,16 +4975,7 @@ export function configureRuntimeRoutes(
             JSON.stringify({ kind: 'diagnostics-session', sessionId }),
             'station-control:read_logs',
           ),
-        requestLogRead: (sessionId, description, signal) =>
-          chatLogApproval?.select({
-            enabled: () =>
-              context.orchestrationService.requestServerLogRead(
-                sessionId,
-                description,
-                signal,
-              ),
-            disabled: () => Promise.resolve(false),
-          }) ?? Promise.resolve(false),
+        requestLogRead: requestChatLogRead,
         // #4470: in-app troubleshooting writes its run under this Station's
         // home with the same owner-only rules as `station triage`.
         troubleshoot: new TroubleshootService(

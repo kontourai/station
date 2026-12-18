@@ -1,0 +1,7 @@
+{
+  "revision": "6b09c48a7ba1ac23211451b3237fb4844cabf119",
+
+  "notes": [
+    {"path":"docs/decisions/personal-coordinator-session.md","note":"Re-read the Working picture section and updated it for deletion cleanup and full-picture eviction of unreadable notes; verified against coordinator-session.ts and coordinator.ts. Designation, wake, preview-off and DELETE claims are unaffected: no change to designate/undesignate/retire or preview gating.","inputs":["docs/decisions/personal-coordinator-session.md","src-server/routes/orchestration/__tests__/coordinator.routes.test.ts","src-server/routes/orchestration/coordinator.ts","src-server/services/orchestration/__tests__/coordinator-session.test.ts","src-server/services/orchestration/coordinator-session.ts"]}
+  ]
+}

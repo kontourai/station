@@ -1,0 +1,7 @@
+{
+  "revision": "ac877ac049797f0f6de9046d8a791276de139831",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Task resume contract section unchanged: the new optional available() input is a server-internal TaskResumeInput field in task-graph-service.ts, not a station-contracts export; refusal codes and TaskGraphService.resumeTask as the only exit from done still hold.","inputs":["docs/reference/contracts.md","src-server/services/projects/task-graph-service.ts"]}
+  ]
+}

@@ -2477,7 +2477,9 @@ it before a rollback.
 `GET` and `POST /api/tasks/:taskId/resume` resume an ended Task (#4554), behind
 the default-off `task-resume` Feature Preview and only on a personal Station:
 hosted mode mounts neither, and its handshake withdraws the `taskResume` flag.
-With the preview off both answer `404` `task_resume_unavailable`. The caller must
+With the preview off both answer `404` `task_resume_unavailable`; the `POST`
+reads the preview again under the Task store lock, so a write or replay already
+admitted when the preview is turned off is refused the same way. The caller must
 be the Station operator in person and not a request that may be an agent's
 (`isOperatorInPersonNotAgent`), on top of the task family's tier (read for the
 `GET`, operate for the `POST`), and must currently be able to read the Task,
@@ -4329,6 +4331,11 @@ Only the operator can write `projectParallelWriterPolicies`. An unauthorized
 write returns 403 `command-not-granted`. The value is a complete map of Project
 slugs to `isolate`, `share-with-warning`, or `refuse`. Use an empty map to
 restore the isolation default for all Projects.
+Only the operator can change `trustedConsentOrigin` (403 otherwise). Saving a
+new value needs the `dynamic-route-publications` preview (404
+`feature_preview_disabled` while it is off) and an exact HTTPS DNS origin, or
+`''` for automatic discovery. `null` clears a saved origin whether or not the
+preview is on, restoring the `STATION_TRUSTED_CONSENT_ORIGIN` fallback.
 A change to a setting the managed policy locks is refused before any other
 check with 403, `code: 'managed_setting_locked'`, the setting's `key` and the
 policy's denial sentence; nothing in the request is saved. Sending exactly the

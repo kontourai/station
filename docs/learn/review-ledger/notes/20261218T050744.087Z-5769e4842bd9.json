@@ -1,0 +1,7 @@
+{
+  "revision": "ac877ac049797f0f6de9046d8a791276de139831",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Task resume paragraph: added that POST rereads the task-resume preview under the Task store lock (TaskGraphService.resumeTask available input, wired from the route's enabled()), so an admitted write or replay refuses 404 task_resume_unavailable after the preview is turned off; verified by runtime-routes-task-resume.test.ts. Other refusal codes, authority and statuses unchanged.","inputs":["docs/reference/api.md","src-server/services/projects/task-graph-service.ts"]}
+  ]
+}
