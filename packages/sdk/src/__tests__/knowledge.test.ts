@@ -381,8 +381,9 @@ describe('client/knowledge', () => {
       if (registrationId === 'a&b')
         await expect(graph).resolves.toMatchObject({ registrationId });
       else await expect(graph).rejects.toThrow(/verify the source/);
-      expect(vi.mocked(fetch).mock.calls.at(-1)?.[0]).toBe(
+      expect(fetch).toHaveBeenLastCalledWith(
         `${BASE}/api/knowledge/roots/root%3Apersonal/graph?expectedRegistrationId=a%26b`,
+        expect.objectContaining({ method: 'GET' }),
       );
     }
   });
