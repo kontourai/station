@@ -394,6 +394,13 @@
       "configKey": "attachedSessionsOutsideProjects"
     },
     {
+      "id": "external-session-history",
+      "label": "Third-party history",
+      "scope": "informational",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=external-session-history"
+    },
+    {
       "id": "device-helper-url",
       "label": "Device helper URL",
       "help": "After a restart, Station lists this machine’s simulators and emulators through the device helper at this address.",
