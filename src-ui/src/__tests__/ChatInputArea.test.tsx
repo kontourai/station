@@ -151,6 +151,36 @@ function chatInputAreaProps(overrides: Record<string, unknown> = {}) {
   } as React.ComponentProps<typeof ChatInputArea>;
 }
 
+function ComposerWithCommands({
+  onCommandSelect,
+}: {
+  onCommandSelect: (command: { cmd: string }) => Promise<void>;
+}) {
+  const [input, setInput] = useState('');
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const { commandQuery, modelQuery, updateFromInput, closeCommand, closeAll } =
+    useAutocompleteState();
+  return (
+    <ChatInputArea
+      {...chatInputAreaProps()}
+      input={input}
+      textareaRef={textareaRef}
+      onInputChange={setInput}
+      commandQuery={commandQuery}
+      modelQuery={modelQuery}
+      updateFromInput={updateFromInput}
+      onCommandClose={closeCommand}
+      onCommandSelect={onCommandSelect}
+      closeAll={closeAll}
+      slashCommands={[
+        { cmd: '/help', description: 'List available commands' },
+        { cmd: '/commands', description: 'List the commands in this chat' },
+        { cmd: '/compact', description: 'Compact this conversation' },
+      ]}
+    />
+  );
+}
+
 function ComposerWithSuggestions({ onKeyDown }: { onKeyDown: () => void }) {
   const [input, setInput] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -725,6 +755,96 @@ describe('ChatInputArea', () => {
     fireEvent.click(outside);
     expect(suggestions()).toBeNull();
     expect(document.activeElement).toBe(outside);
+  });
+
+  test('the command list takes its keys from the composer and names the highlighted row', async () => {
+    const onCommandSelect = vi.fn(async () => {});
+    render(<ComposerWithCommands onCommandSelect={onCommandSelect} />);
+    const input = screen.getByRole('textbox', {
+      name: 'Message',
+    }) as HTMLTextAreaElement;
+    input.focus();
+    fireEvent.change(input, { target: { value: '/co', selectionStart: 3 } });
+    const listbox = await screen.findByRole('listbox', { name: 'Suggestions' });
+    // Ranked: name prefixes (shorter first), then a description word.
+    expect(
+      screen
+        .getAllByRole('option')
+        .map((option) => option.textContent?.match(/^\/[a-z]+/)?.[0]),
+    ).toEqual(['/compact', '/commands', '/help']);
+    expect(input.getAttribute('aria-controls')).toBe(listbox.id);
+    expect(input.getAttribute('aria-autocomplete')).toBe('list');
+    await waitFor(() =>
+      expect(input.getAttribute('aria-activedescendant')).toBe(
+        screen.getAllByRole('option')[0].id,
+      ),
+    );
+
+    // The list no longer listens on the window.
+    fireEvent.keyDown(window, { key: 'ArrowDown' });
+    expect(input.getAttribute('aria-activedescendant')).toBe(
+      screen.getAllByRole('option')[0].id,
+    );
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    await waitFor(() =>
+      expect(input.getAttribute('aria-activedescendant')).toBe(
+        screen.getAllByRole('option')[1].id,
+      ),
+    );
+
+    // Enter that confirms an IME composition is the IME's.
+    fireEvent.compositionStart(input);
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
+    fireEvent.compositionEnd(input);
+    expect(onCommandSelect).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onCommandSelect).toHaveBeenCalledWith(
+      expect.objectContaining({ cmd: '/commands' }),
+    );
+  });
+
+  test('commands open only for the first word, follow the caret and keep text after it', async () => {
+    const onCommandSelect = vi.fn(async () => {});
+    render(<ComposerWithCommands onCommandSelect={onCommandSelect} />);
+    const input = screen.getByRole('textbox', {
+      name: 'Message',
+    }) as HTMLTextAreaElement;
+    const suggestions = () =>
+      screen.queryByRole('listbox', { name: 'Suggestions' });
+    input.focus();
+
+    // Load the lazy list first so its later absence is not a pending chunk.
+    fireEvent.change(input, { target: { value: '/', selectionStart: 1 } });
+    expect(
+      await screen.findByRole('listbox', { name: 'Suggestions' }),
+    ).toBeTruthy();
+
+    fireEvent.change(input, {
+      target: { value: 'please /comp', selectionStart: 12 },
+    });
+    await act(async () => {});
+    expect(suggestions()).toBeNull();
+    expect(input.getAttribute('aria-controls')).toBeNull();
+
+    fireEvent.change(input, {
+      target: { value: '/comp please', selectionStart: 12 },
+    });
+    await act(async () => {});
+    expect(suggestions()).toBeNull();
+
+    // Moving the caret back into the command word reopens the list for it.
+    act(() => input.setSelectionRange(5, 5));
+    fireEvent.select(input);
+    expect(
+      await screen.findByRole('option', { name: /compact/i }),
+    ).toBeTruthy();
+
+    // Choosing edits the word; running it would drop "please".
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onCommandSelect).not.toHaveBeenCalled();
+    await waitFor(() => expect(input.value).toBe('/compact please'));
+    expect(suggestions()).toBeNull();
   });
 
   test('chat status details close on Escape and outside press', () => {

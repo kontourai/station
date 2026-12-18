@@ -84,7 +84,7 @@ file Station hands an agent (4); and a registry entry is a hint, never trust
 | Desktop self-provisioning | `station_local_self_provision` and `read_local_grant_secret` in [`lib.rs`](../../src-desktop/src/lib.rs) | Reads the secret with owner, mode and symlink checks (`service_state::read_owner_only_file`), checks local bookkeeping (supervisor status, port, instance id), then POSTs to `pairing/local-grant` and stores the bearer in the keychain. |
 | Sidecar startup proof | `prove_bundled_startup_identity` in `lib.rs` | Sends the local-grant secret, instance id and boot id to `local-grant-startup-proof` and accepts `{"ready":true}`. |
 | Station proof (CLI) | `verifyLocalOfferHost` in [`environment.ts`](../../packages/cli/src/commands/environment.ts) | The CLI challenges the listener with a nonce. The listener answers with an HMAC keyed by the operator credential in `<home>/security/environment.json`. This is attempt 4's sound construction, keyed by a file instead of the environment. |
-| Spawn scrubbing | [`child-process-environment.ts`](../../src-server/utils/child-process-environment.ts), backstop in `spawnOwnedChild` | A deny-list that removes `STATION_INTERNAL_API_TOKEN`, `STATION_UI_BOOTSTRAP_TOKEN` and supervisor markers. Everything else in `process.env` is inherited. |
+| Spawn scrubbing | [Shared credential filter](../../packages/shared/src/child-workload.ts), [server environment](../../src-server/utils/child-process-environment.ts), [stdio transport](../../packages/shared/src/mcp-connection.ts) | These paths remove Station boot credentials, retired caller and tenant authority, and collector keys by name. The server helper also removes supervisor settings. The filter preserves credentials under other names. S3 still requires verification at every launch site. |
 | Keychain | `keyring-core` with the Apple, Windows and Secret Service stores; names in [`native_secure_entry.rs`](../../src-desktop/src/native_secure_entry.rs) | Bearers live under service `io.kontourai.station`, account `profile:station-bearer:<reference>`, shared by every channel. Custody metadata and proof keys use channel-scoped accounts. There is no plaintext fallback. |
 | Native broker | `lib.rs` native HTTP broker, [`authenticatedTransport.ts`](../../src-ui/src/platform/native/authenticatedTransport.ts) | The webview loads bundled `dist-ui`. Its API traffic goes through Rust (`ureq` with `rustls`), which adds `Authorization: Bearer` from the keychain. |
 | OS confinement | [`confinement-provider.ts`](../../src-server/security/confinement/confinement-provider.ts), `seatbelt.ts`, `bubblewrap.ts` | Only a `workspace` start that will run with no approvals requires an OS profile. Every other start resolves to `host`, which makes no Station guarantee about OS isolation. An engine may still sandbox itself. Seatbelt and bubblewrap apply to Claude and hide the Station root and home. File restrictions alone do not establish that credential APIs are inaccessible. |
@@ -188,7 +188,7 @@ decides trust.
 | **Impostor listener**: any process that binds the recorded port while the real Station is down, including another OS user and a sandboxed app | In scope | This is attempt 3 and Finding 1. Ports are not per user. | The app sends nothing until TLS proves the pinned host key. A port held by an impostor gives it only a refused handshake. |
 | **Another local OS user** | In scope | The OS separates users. Station must not undo that through loopback. | Owner-only Station home (mode checks on POSIX, DACL checks on Windows); pinned TLS; mint authority requires a private home write. |
 | **Agent subprocess Station starts, through Station's channels**: environment, argv, inherited handles, files Station writes into a workspace or temp directory, logs, transcripts, tool results, Station Control and MCP tools, HTTP with the agent's own token | In scope on every OS | Attempt 4 failed here. Station controls every one of these channels. | Nothing secret enters the server environment or argv; enrollment routes refuse any request carrying a Station credential or internal header; nothing is logged; canary tests at every spawn site. |
-| **Agent under OS confinement** (Seatbelt, bubblewrap, Codex's sandbox) | In scope where the profile applies | The profile is an OS boundary Station sets. | The profile hides the Station home and the credential store. Each profile must be tested to deny the challenge directory, the identity key and the credential store. Codex's profile is not yet shown to hide the Station home (see NOT_VERIFIED). |
+| **Agent under OS confinement** (Seatbelt, bubblewrap, Codex's sandbox) | In scope where the profile applies | The profile is an OS boundary Station sets. | The profile hides the Station home and the credential store. Each profile must be tested to deny the challenge directory, the identity key and the credential store. The Codex command profile denies Station paths. Its parent process and OS credential access still require separate confinement (see NOT_VERIFIED). |
 | **Unconfined agent, or any other same-user program, that deliberately attacks Station** | Outside protection once explicitly trusted, or independent of Station | It can read and rewrite the Station home, replace the service definition, read the credential store on Windows and Linux, inject into same-user processes on Windows, ptrace descendants on Linux, and send input to windows on Windows and X11. Station cannot defend a same-user boundary the OS does not draw. | Defense in depth only: no standing mint secret, so the trivial path (`cat local-grant.secret`) is gone; a mint leaves a visible Devices entry; macOS keychain prompts depend on the item ACL. |
 | **Malware with full same-user code execution** | Out of scope | Same as the row above, with intent. | Nothing in this design. |
 | **Root or administrator, physical access, a compromised OS keychain, a compromised Station build** | Out of scope | These defeat every local control. Build integrity is ADR 0020 D4's job. | None. |
@@ -574,9 +574,13 @@ trusting a listener, to `local-grant.secret`, or to plain HTTP.
 - **Same-user exposure.** Another same-user program can read a process's
   environment and arguments (`KERN_PROCARGS2`, as `ps eww` shows). This is
   why nothing secret goes there.
-- **Agents.** Hiding keychain files leaves Mach access to securityd possible.
-  Deny credential service access and test the keychain API from the sandbox.
-  A prompt a person could approve does not establish isolation.
+- **Agents.** Both Station Seatbelt network modes restrict Mach lookups.
+  The [process test](../../src-server/security/confinement/__tests__/seatbelt.process.test.ts)
+  checks the credential service and the data protection Keychain API on a
+  direct network. It queries a random service without requesting any data
+  or allowing prompts. This covers the wrapped process. Other engines,
+  unconfined sessions and access control for signed builds still require
+  independent verification.
 
 ### Windows (per-user Task Scheduler)
 
@@ -620,7 +624,11 @@ trusting a listener, to `local-grant.secret`, or to plain HTTP.
   host non-dumpable (`PR_SET_DUMPABLE`) would block that, but Node cannot do
   it without native code. It is optional hardening, NOT_VERIFIED.
 - **Agents.** bubblewrap hides the Station home and `XDG_RUNTIME_DIR`.
-  Test Secret Service over both filesystem and abstract D-Bus addresses.
+  It also masks filesystem sockets in the host and engine
+  `DBUS_SESSION_BUS_ADDRESS` lists and refuses a launch if any advertised
+  alternative cannot be masked. The shared network namespace still exposes
+  unadvertised abstract sockets. Verify Secret Service isolation separately
+  before enabling enrollment.
 - **Distribution.** No Linux desktop artifact has been published (#1243), so
   every Linux claim is unexercised.
 
@@ -698,8 +706,12 @@ S5 and S8 still require production clients.
    environment on current releases.
 4. That unconfined agents can read `<home>/security/environment.json` and
    `runtime/` on each OS (assumed; same-user file access).
-5. Codex's sandbox read scope: its profile denies `.codex` and `.claude` but
-   nothing found denies the Station home.
+5. Codex isolation beyond commands running under `station-workspace`.
+   The [sandbox probe](../../src-server/providers/__tests__/codex-project-config.process.test.ts)
+   covers synthetic Station files, a linked credential directory, a
+   workspace alias and the selected engine credential. Verify each OS,
+   read-only sessions, the engine process itself, tool servers and native
+   credential services separately before enabling enrollment.
 6. That a confined agent cannot reach Secret Service through any session bus.
 7. End-to-end enforcement of the pin, redirect and resumption rules by
    the native broker and CLI, including every profile mutation.

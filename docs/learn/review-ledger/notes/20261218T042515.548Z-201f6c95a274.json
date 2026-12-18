@@ -1,0 +1,7 @@
+{
+  "revision": "40a2cc3a423d2776dbd15a50f68e7aef3aaff550",
+
+  "notes": [
+    {"path":"README.md","note":"Checked for claims about trustedConsentOrigin, approval origins, Dynamic HTTPS routes or Reset Station settings affected by 7b16b5a409 (config.ts now lets the operator clear a saved approval origin with null whether or not dynamic-route-publications is on) and the related doc sentences in deployment.md, settings.md, api.md and the threat model. This document makes no such claim; no prose change needed.","inputs":["README.md","docs/guides/deployment.md"]}
+  ]
+}

@@ -4,6 +4,7 @@ import {
   parseConversationReferenceIds,
 } from '@kontourai/station-contracts/conversation-reference';
 import { describe, expect, test } from 'vitest';
+import { mentionQueryAt } from '../../../lib/composerTrigger';
 import { expandComposerMentions } from '../composer-mention-wire';
 import {
   appendComposerSessionReference,
@@ -12,7 +13,6 @@ import {
   composerMentionWireLength,
   durableMentionAuthority,
   insertComposerMention,
-  mentionQueryAt,
   mentionToken,
   parseComposerMentions,
   parseComposerSessionReferences,
@@ -214,6 +214,12 @@ describe('composer file mentions', () => {
       query: 'src/com',
     });
     expect(mentionQueryAt('email@example.com', 17)).toBeNull();
+    // Mid-message, after opening punctuation, and only for the word at the caret.
+    expect(mentionQueryAt('see (@src) now', 9)).toEqual({
+      start: 5,
+      query: 'src',
+    });
+    expect(mentionQueryAt('ask @src then', 13)).toBeNull();
   });
 
   test('keeps session references as compact persisted chips and sends only a canonical link', () => {

@@ -696,6 +696,7 @@ import {
 } from '../../routes/orchestration/session-project-activity.js';
 import { createSessionWorkClaimRoutes } from '../../routes/orchestration/session-work-claims.js';
 import { createStandingAgentRoutes } from '../../routes/orchestration/standing-agents.js';
+import { createTaskBenchmarkRoutes } from '../../routes/orchestration/task-benchmark-routes.js';
 import { createTaskBriefRoutes } from '../../routes/orchestration/task-brief.js';
 import { createTaskLearningRoutes } from '../../routes/orchestration/task-learning.js';
 import { createTaskMemoryRoutes } from '../../routes/orchestration/task-memory.js';
@@ -4856,6 +4857,43 @@ export function configureRuntimeRoutes(
         description:
           'Let the Station owner approve redacted agent log reads from its chat.',
       });
+  // Turning the preview off ends every session grant and cancels open cards,
+  // so turning it back on asks the owner again.
+  if (chatLogApproval) {
+    const stopLogApprovalRevocation = context.featurePreviews.subscribe(
+      (id, enabled) => {
+        if (id === 'chat-server-log-approval' && !enabled)
+          context.orchestrationService.revokeServerLogReads();
+      },
+    );
+    context.orchestrationEventStore?.onClosing(stopLogApprovalRevocation);
+  }
+  const requestChatLogRead = async (
+    sessionId: string,
+    description: string,
+    signal: AbortSignal,
+  ): Promise<boolean> => {
+    if (!chatLogApproval) return false;
+    const generation = context.featurePreviews.generation(
+      'chat-server-log-approval',
+    );
+    const approved = await chatLogApproval.select({
+      enabled: () =>
+        context.orchestrationService.requestServerLogRead(
+          sessionId,
+          description,
+          signal,
+        ),
+      disabled: () => Promise.resolve(false),
+    });
+    // An answer to a card opened before the preview changed admits nothing.
+    return (
+      approved &&
+      context.featurePreviews.generation('chat-server-log-approval') ===
+        generation &&
+      chatLogApproval.select({ enabled: () => true, disabled: () => false })
+    );
+  };
   const storagePreview = isHostedTenantExecutionRequired()
     ? undefined
     : context.featurePreviews.bind({
@@ -4937,16 +4975,7 @@ export function configureRuntimeRoutes(
             JSON.stringify({ kind: 'diagnostics-session', sessionId }),
             'station-control:read_logs',
           ),
-        requestLogRead: (sessionId, description, signal) =>
-          chatLogApproval?.select({
-            enabled: () =>
-              context.orchestrationService.requestServerLogRead(
-                sessionId,
-                description,
-                signal,
-              ),
-            disabled: () => Promise.resolve(false),
-          }) ?? Promise.resolve(false),
+        requestLogRead: requestChatLogRead,
         // #4470: in-app troubleshooting writes its run under this Station's
         // home with the same owner-only rules as `station triage`.
         troubleshoot: new TroubleshootService(
@@ -7255,6 +7284,73 @@ export function configureRuntimeRoutes(
             taskCreatedAt: task.createdAt,
           }),
         clientOrigin: (request) => resolveClientOriginForRequest(request),
+        logger: context.logger,
+      }),
+    );
+  }
+  // #6583: a done Task as an Open Factory 0.2.0 benchmark case, behind the
+  // `open-factory-benchmarks` Feature Preview. Personal mode only: hosted
+  // mode neither binds the preview nor mounts the routes. The routes write
+  // nothing and start nothing; the starting commit is read from the Task's
+  // own worktree record, never from a checkout's current HEAD.
+  if (
+    hostedTenantRegistry === undefined &&
+    !isHostedTenantExecutionRequired()
+  ) {
+    const openFactoryBenchmarksPreview = context.featurePreviews.bind({
+      // A literal, as docs:feature-previews:check reads it.
+      id: 'open-factory-benchmarks',
+      label: 'Open Factory benchmarks',
+      description:
+        'Save a done Task as an Open Factory benchmark case you review before download, and check benchmark files. Nothing runs.',
+    });
+    context.app.route(
+      '/api/tasks',
+      createTaskBenchmarkRoutes({
+        preview: openFactoryBenchmarksPreview,
+        readTask: (taskId) => context.taskGraphService.readTaskView(taskId),
+        readTaskWorktree: (task) =>
+          context.taskGraphService.readTaskWorktree(task.id),
+        inPersonPrincipal: (request) => {
+          try {
+            if (
+              !isOperatorInPersonNotAgent(request) ||
+              !isRequestPrincipalCurrent(request)
+            )
+              return undefined;
+            return conversationReadAuthorityForRequest(request).userId;
+          } catch {
+            return undefined;
+          }
+        },
+        // The canonical owners, read now: the Task read route's scope for
+        // this request and current read access to this Task incarnation.
+        authorizeTask: (request, principalId, task) =>
+          isOperatorInPersonNotAgent(request) &&
+          isRequestPrincipalCurrent(request) &&
+          canonicalTaskSourceMayRead(request, task.id) &&
+          canUseTaskSource(context, task, principalId),
+        localRoots: (task, worktree) => {
+          const roots = [worktree?.path, worktree?.repoPath];
+          const home = safeHomeDirectory();
+          if (home) roots.push(home);
+          const projectRef = context.projectService
+            .listProjects()
+            .find(
+              (entry) =>
+                entry.id === task.projectId || entry.slug === task.projectId,
+            );
+          try {
+            const directory = projectRef
+              ? context.projectService.getProject(projectRef.slug)
+                  .workingDirectory
+              : undefined;
+            if (directory) roots.push(expandTilde(directory));
+          } catch {
+            // A Project that cannot be read adds no root; the others remain.
+          }
+          return roots.filter((root): root is string => Boolean(root));
+        },
         logger: context.logger,
       }),
     );

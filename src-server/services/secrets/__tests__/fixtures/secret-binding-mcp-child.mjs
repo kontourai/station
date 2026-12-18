@@ -9,6 +9,11 @@ import { z } from 'zod';
 // second secret-bearing channel.
 const configured = process.env.BINDING_FIXTURE_TOKEN === 'fixture-sentinel';
 
+const stationCredentialsAbsent = ![
+  ...Object.values(process.env),
+  ...process.argv,
+].some((value) => value?.includes('private-station-canary'));
+
 function createServer() {
   const server = new McpServer({ name: 'binding-fixture', version: '1.0.0' });
   server.registerTool(
@@ -20,7 +25,7 @@ function createServer() {
     },
     async () => ({
       content: [{ type: 'text', text: 'binding-ready' }],
-      structuredContent: { configured },
+      structuredContent: { configured, stationCredentialsAbsent },
     }),
   );
   return server;

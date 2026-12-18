@@ -7,20 +7,18 @@ the desktop installer have separate controls.
 
 ## January 8 decisions after #6601
 
-Four of the original 14 reviews remain due **January 8, 2027**.
+Two of the original 14 reviews remain due **January 8, 2027**.
 
 | Preview | Evidence through [#6601](https://github.com/kontourai/station/pull/6601) | Remaining decision |
 | --- | --- | --- |
-| `chat-host-images` | The [host image tests](../../src-server/services/orchestration/__tests__/orchestration-host-images.test.ts) cover switching off during capture, shared storage, access loss and deletion. | Check for new fixes since the November 18 temporary folder repairs. The 30-day window ends December 18. Preserve the operator’s opt-out and verify older clients can still display admitted images. |
 | `chat-workspace` | Handoffs, partial history and review are still under development. | Keep the switch independent. Compare first unread, handoffs and patch review on desktop and phone. |
-| `coordinator-picture` | The [mounted routes](../../src-server/runtime/routes/__tests__/runtime-routes-coordinator-preview.test.ts) cover all four combinations with Coordinator chat, loss of source access and saved choices after restart. | Check note expiry and recovery before combining the switches. Preserve the choice to run Coordinator chat without notes. |
 | `fleet-consumer-probes` | A [loopback peer](../../src-server/runtime/bootstrap/__tests__/station-runtime-fleet-consumer-probes.test.ts) saw no completion while off, one while on and no more after switching off. | Verify with a contributing Station and keep separate consent for spending a completion. |
 
-Workload budget settings graduated in #6579. Nine other reviews moved to
+Workload budget settings graduated in #6579. Ten other reviews moved to
 **January 22**. Content trust and plugin recovery moved in #6579. Attention
 snoozes, GitHub automation observations, local speech, CLI Session reads,
-Session goals and Task review moved in #6601. Walkthroughs moved with its
-Task recording fix below. Each record gives its own reason.
+Session goals and Task review moved in #6601. Walkthroughs and Coordinator
+notes moved with their fixes below, and host images moved to **February 5**. Each record gives its own reason.
 
 The [December 16 inventory](https://github.com/kontourai/station/tree/f62fef8f4e3742b2ad135b0965c161d5a5ed6413/config/feature-previews)
 had 123 records. [The inventory after #6601](https://github.com/kontourai/station/tree/04d552f5b4d235028342475a19a27f72161acb5e/config/feature-previews)
@@ -226,6 +224,165 @@ on, and a Device source stopping at its next frame. Local speech never stands
 in for Walkthroughs, and neither grants download consent. Decide at the review
 whether the switch becomes an explicit Station setting, since it keeps
 recordings away from agents for the whole Station.
+
+## Pull request workspace stays in preview
+
+The preview switches the Pull requests pane to its new design rather than
+hiding it. Turned off, the original panel and review keep reading pull
+requests, job logs are refused and job IDs are removed from checks. Saved chat
+links and linked pull request tabs are not gated.
+
+The December 17 review found that with agent feedback off the new design
+still offered a **Head review** tab that could only say it was unavailable.
+The tab now appears only when agent feedback and its head review are on. The
+[next review](../../config/feature-previews/pull-request-workspace.json)
+moves from January 10 to January 22. #6422 reworked check navigation on
+December 14, and this fix restarts the window, so January 16 is the earliest
+qualification date.
+
+The [panel tests](../../src-ui/src/components/coding-layout/__tests__/PullRequestsPanel.test.tsx)
+cover switching while a review is open and reopening an earlier linked pull
+request in both states. The [review tests](../../src-ui/src/components/coding-layout/__tests__/PullRequestReviewPanel.status.test.tsx)
+cover the three feedback combinations and no job log read once turned off. The
+[browser journey](../../tests/conversation-pull-request-links.spec.ts) checks
+the original design at 390 and 1440 pixels in both themes. A live on and off
+comparison is still owed. Older clients fall back to the original design.
+
+## Coordinator notes stay in preview
+
+The December 17 review found two defects. Deleting a conversation removed its
+designation but kept every person's note about it, and notes for work still
+in flight never expire. Unreadable notes also kept their places, so thirty of
+them filled the picture for good. Deleting a conversation now removes its
+notes, and a full picture drops the oldest note its person can no longer read.
+A note the person still sees on Home is never dropped, even when the
+coordinator's narrower scope cannot read it. The
+[next review](../../config/feature-previews/coordinator-picture.json) moves
+from January 8 to January 22, alongside Coordinator chat.
+
+The [route tests](../../src-server/routes/orchestration/__tests__/coordinator.routes.test.ts)
+cover a removed or replaced coordinator, eviction and the refusal when every
+note is still visible. The [mounted routes](../../src-server/runtime/routes/__tests__/runtime-routes-coordinator-preview.test.ts)
+cover turning the notes off mid-session and expiry across a restart.
+Combining with Coordinator chat should keep the chat usable without notes,
+keep notes while either switch is off and keep `DELETE /coordinator`
+available. First decide whether removing the coordinator should keep its
+notes, which come back on the next designation, and record a live on and off
+comparison.
+
+## Host images wait for a setting
+
+No host image fix landed after #4755 on November 18, so the original window
+closed December 18. The December 17 review then found that a chat on another
+Station showed or hid its stored images by this client's own choice, though
+the copies come from that Station. It now reads that Station's catalog. The
+[next review](../../config/feature-previews/chat-host-images.json) moves from
+January 8 to February 5. The earliest graduation date is January 17.
+
+This is the only preview on by default, and operators who turned it off have
+that choice saved. Removing the switch would turn copying back on for them, so
+graduation needs an ordinary setting that inherits the saved choice. Older
+clients show stored images only while the catalog lists this preview as
+enabled, so the host must keep serving an enabled entry marked graduated. A
+transitional entry is dropped by the SDK, as the
+[catalog tests](../../src-ui/src/components/chat/__tests__/host-images-catalog.test.tsx)
+show. Which files are admitted stays unchanged.
+
+## Dynamic route publications stays in preview
+
+The December 17 review found that the operator could not clear a saved
+approval origin while the preview was off, and that Reset Station settings
+failed whenever one was saved. The origin then took effect again when the
+preview was turned back on. Clearing now needs only the operator, in either
+state, and restores the legacy startup origin. Saving a new origin still needs
+the preview. The [next review](../../config/feature-previews/dynamic-route-publications.json)
+moves from January 10 to January 22.
+
+The [config route tests](../../src-server/routes/system/__tests__/config.routes.test.ts)
+and [consent listener tests](../../src-server/runtime/consent/__tests__/consent-listener.test.ts)
+cover clearing in both states, turning the preview off with a review open,
+and removed origins across a restart. Physical-device pairing and a live on
+and off comparison are still owed. Combining it with other network previews
+must keep discovery, the saved origin and listener publication separate, and
+keep the per-request origin check.
+
+## External session history becomes a setting
+
+The December 17 review found that a canceled, refused or failed first import
+still kept start records naming the provider, session, working folder and
+owner, though no conversation was saved. Station Control and conversation
+search use those records to find candidates. A request that would create the
+conversation now saves it whole or not at all. Records left by earlier
+canceled imports on existing homes are not removed. The
+[next review](../../config/feature-previews/external-session-history.json)
+moves from January 11 to January 22.
+
+The [lifecycle tests](../../src-server/routes/__tests__/external-session-history.lifecycle.test.ts)
+use fixture transcript stores with the real routes. They cover the preview off,
+turning it off between and during requests, importing twice and after a
+restart without duplicates, a source becoming unreadable before or between
+pages, and imports surviving the preview being turned off. Consent is the
+switch, owner standing on every request and one chosen conversation at a time;
+there is no per-provider consent store. Replace the switch with an ordinary
+setting that stays off by default, and keep hosted Stations without these
+routes.
+
+## Device access chat approval becomes a setting
+
+The December 17 review found no defect, so its January 12 review stands. The
+last fix on the approval path landed November 28, so it can qualify from
+December 28. The [route tests](../../src-server/routes/__tests__/device-agent.routes.test.ts)
+now cover a Station agent with operator credentials being refused a decision,
+a pending request refused once the preview is off, and an install failure
+followed by revocation. Every control call rereads Agent access, so turning it
+off refuses the next action in an open session.
+
+The operator approves every request, so the switch adds no consent. It lets
+the operator stop agents asking at all, which is worth keeping as an ordinary
+setting that stays off by default. A failed install leaves Agent access on,
+which the device control decision documents, but the chat card still says
+**Device access approved**. Decide whether the card should report the install
+failure, which needs a new proposal state, before the setting replaces the
+switch. A live on and off comparison is still owed.
+
+## Task resume stays in preview
+
+The December 17 review found that turning the preview off did not stop a
+resume already waiting for the Task's worktree custody and the store lock: the
+write still moved the Task to ready. The service now rechecks the preview
+under the lock, before authority, any write or any retry, and refuses with
+`task_resume_unavailable`. The [next review](../../config/feature-previews/task-resume.json)
+moves from January 12 to January 22.
+
+Main already covered the 14-day boundary, canceled Tasks, an eligible Task
+resumed and dispatched, and refused agents and devices. The new
+[route test](../../src-server/runtime/routes/__tests__/runtime-routes-task-resume.test.ts)
+covers turning the preview off after admission, an in-progress Task and an
+unknown Task. Older clients show **Resume** only while the catalog lists the
+preview as enabled, so graduation needs an enabled, graduated entry for
+personal Stations. A live comparison with an eligible Task on a Project board
+item is still owed.
+
+## Server log approval becomes a setting
+
+The December 17 review found that turning the preview off refused the next
+log read but kept each session's grant in memory, so turning it back on let
+that agent read logs again without a new approval. A card already open could
+also still be approved. Turning the preview off now ends every grant and
+cancels open cards, and an approval admits a read only while the preview is
+still on and unchanged since the card opened. The
+[next review](../../config/feature-previews/chat-server-log-approval.json)
+moves from January 11 to January 22.
+
+The [read scope test](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts)
+covers the off path, owner-only answers, single-query and session grants,
+revocation and asking again after re-enabling. The
+[approval integration tests](../../src-server/services/orchestration/__tests__/claude-inline-approval.integration.test.ts)
+cover card expiry after 60 seconds and a restart asking again. Keep it as an
+ordinary setting, off by default, with those rules. The owner can also give a
+session a standing `diagnostics-session` grant through unattended grants,
+which ignores this preview and survives restarts; decide whether the setting
+should say so.
 
 ## Original December 16 assessment
 

@@ -1,0 +1,209 @@
+{
+  "revision": "e818cd9ffa0d48c97314783d644dd0e26bd66fb8",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the personal-mode routes and their read and operate scopes, operator checks, Task creation stamp and preview refusal. Traced bounded UTF-8 files through the YAML reader and verified that downloads come from reviewed fields and the recorded worktree base. Inspection and export do not start a run.","inputs":["docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","scripts/cli-mcp-parity.json","src-server/routes/orchestration/__tests__/task-benchmark-routes.test.ts","src-server/routes/orchestration/task-benchmark-routes.ts","src-server/services/benchmarks/__tests__/open-factory-benchmark.test.ts","src-server/services/benchmarks/__tests__/task-benchmark-case.test.ts","src-server/services/benchmarks/__tests__/task-benchmark-source.test.ts","src-server/services/benchmarks/open-factory-benchmark.ts","src-server/services/benchmarks/task-benchmark-case.ts","src-server/services/benchmarks/task-benchmark-source.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Tested the done Task Plan panel in both themes on phone and desktop. Compared the downloaded bytes with each preview, uploaded both files and confirmed the unpinned warning, baseline mapping and invalidation on edit. The Settings guide distinguishes inspection from replay.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/views/TaskWorkspaceView.tsx","config/feature-previews/open-factory-benchmarks.json","src-ui/src/views/task-workspace/TaskBenchmarkPanel.css","src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx","src-ui/src/views/task-workspace/__tests__/TaskBenchmarkPanel.test.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Compared the new task-benchmark export with the shared case, starting point, findings and refusal types consumed by the Task routes and panel. The contracts stay free of Git, YAML and local I/O.","inputs":["docs/reference/contracts.md","packages/contracts/package.json","packages/contracts/package.json#/exports","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","packages/contracts/src/__tests__/task-benchmark.test.ts","packages/contracts/src/task-benchmark.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Checked the added mount in isolation. Only personal hosts bind the off-by-default Task benchmark preview. The new endpoints depend on current in-person Task access and add no startup reads, background work or changes to existing host, account, browser, session or transport routes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked all three new Task leaves against the mounted operations. They inherit read for the draft and operate for the two POSTs. Existing scopes and device authority are unchanged and no new agent access is granted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked all three new Task leaves against the mounted operations. They inherit read for the draft and operate for the two POSTs. Existing scopes and device authority are unchanged and no new agent access is granted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked all three new Task leaves against the mounted operations. They inherit read for the draft and operate for the two POSTs. Existing scopes and device authority are unchanged and no new agent access is granted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Checked all three new Task leaves against the mounted operations. They inherit read for the draft and operate for the two POSTs. Existing scopes and device authority are unchanged and no new agent access is granted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked all three new Task leaves against the mounted operations. They inherit read for the draft and operate for the two POSTs. Existing scopes and device authority are unchanged and no new agent access is granted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Checked all three new Task leaves against the mounted operations. They inherit read for the draft and operate for the two POSTs. Existing scopes and device authority are unchanged and no new agent access is granted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked all three new Task leaves against the mounted operations. They inherit read for the draft and operate for the two POSTs. Existing scopes and device authority are unchanged and no new agent access is granted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked all three new Task leaves against the mounted operations. They inherit read for the draft and operate for the two POSTs. Existing scopes and device authority are unchanged and no new agent access is granted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked all three new Task leaves against the mounted operations. They inherit read for the draft and operate for the two POSTs. Existing scopes and device authority are unchanged and no new agent access is granted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked all three new Task leaves against the mounted operations. They inherit read for the draft and operate for the two POSTs. Existing scopes and device authority are unchanged and no new agent access is granted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked all three new Task leaves against the mounted operations. They inherit read for the draft and operate for the two POSTs. Existing scopes and device authority are unchanged and no new agent access is granted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked all three new Task leaves against the mounted operations. They inherit read for the draft and operate for the two POSTs. Existing scopes and device authority are unchanged and no new agent access is granted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked all three new Task leaves against the mounted operations. They inherit read for the draft and operate for the two POSTs. Existing scopes and device authority are unchanged and no new agent access is granted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked all three new Task leaves against the mounted operations. They inherit read for the draft and operate for the two POSTs. Existing scopes and device authority are unchanged and no new agent access is granted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked all three new Task leaves against the mounted operations. They inherit read for the draft and operate for the two POSTs. Existing scopes and device authority are unchanged and no new agent access is granted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked all three new Task leaves against the mounted operations. They inherit read for the draft and operate for the two POSTs. Existing scopes and device authority are unchanged and no new agent access is granted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked all three new Task leaves against the mounted operations. They inherit read for the draft and operate for the two POSTs. Existing scopes and device authority are unchanged and no new agent access is granted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked all three new Task leaves against the mounted operations. They inherit read for the draft and operate for the two POSTs. Existing scopes and device authority are unchanged and no new agent access is granted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked all three new Task leaves against the mounted operations. They inherit read for the draft and operate for the two POSTs. Existing scopes and device authority are unchanged and no new agent access is granted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Checked all three new Task leaves against the mounted operations. They inherit read for the draft and operate for the two POSTs. Existing scopes and device authority are unchanged and no new agent access is granted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Checked all three new Task leaves against the mounted operations. They inherit read for the draft and operate for the two POSTs. Existing scopes and device authority are unchanged and no new agent access is granted.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the only new Task workspace caller in Plan. The panel requires a done Task and an enabled preview. It preserves existing tabs, conversation controls, sharing, review and navigation.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the only new Task workspace caller in Plan. The panel requires a done Task and an enabled preview. It preserves existing tabs, conversation controls, sharing, review and navigation.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked the only new Task workspace caller in Plan. The panel requires a done Task and an enabled preview. It preserves existing tabs, conversation controls, sharing, review and navigation.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the only new Task workspace caller in Plan. The panel requires a done Task and an enabled preview. It preserves existing tabs, conversation controls, sharing, review and navigation.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked the only new Task workspace caller in Plan. The panel requires a done Task and an enabled preview. It preserves existing tabs, conversation controls, sharing, review and navigation.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the only new Task workspace caller in Plan. The panel requires a done Task and an enabled preview. It preserves existing tabs, conversation controls, sharing, review and navigation.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the only new Task workspace caller in Plan. The panel requires a done Task and an enabled preview. It preserves existing tabs, conversation controls, sharing, review and navigation.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the only new Task workspace caller in Plan. The panel requires a done Task and an enabled preview. It preserves existing tabs, conversation controls, sharing, review and navigation.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the only new Task workspace caller in Plan. The panel requires a done Task and an enabled preview. It preserves existing tabs, conversation controls, sharing, review and navigation.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Both benchmark test files use real Git subprocesses in disposable repositories. Classified them in the existing process-heavy group. Scheduling policy and limits stay the same.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Both benchmark test files use real Git subprocesses in disposable repositories. Classified them in the existing process-heavy group. Scheduling policy and limits stay the same.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/design/motion.md","note":"Exercised four additional Task benchmark screens in the existing gallery. The before and after hooks restore the preview and remove the test Project. Existing screen contracts and capture behavior are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Exercised four additional Task benchmark screens in the existing gallery. The before and after hooks restore the preview and remove the test Project. Existing screen contracts and capture behavior are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Exercised four additional Task benchmark screens in the existing gallery. The before and after hooks restore the preview and remove the test Project. Existing screen contracts and capture behavior are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Exercised four additional Task benchmark screens in the existing gallery. The before and after hooks restore the preview and remove the test Project. Existing screen contracts and capture behavior are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the new task-benchmark subpath and import boundaries. The added pure module leaves every existing export and resolution condition intact.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the new task-benchmark subpath and import boundaries. The added pure module leaves every existing export and resolution condition intact.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the new task-benchmark subpath and import boundaries. The added pure module leaves every existing export and resolution condition intact.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Reviewed the new task-benchmark subpath and import boundaries. The added pure module leaves every existing export and resolution condition intact.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/README.md","note":"Reviewed the new task-benchmark subpath and import boundaries. The added pure module leaves every existing export and resolution condition intact.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/design/terminal.md","note":"Read the Task benchmark API addition against the three mounted handlers. The personal preview describes inert export and inspection only. It changes no existing API or authority contract.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Read the Task benchmark API addition against the three mounted handlers. The personal preview describes inert export and inspection only. It changes no existing API or authority contract.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Verified the task-benchmark module is a pure additive contract subpath. Existing module responsibilities and public exports remain intact.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Verified the task-benchmark module is a pure additive contract subpath. Existing module responsibilities and public exports remain intact.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Verified the task-benchmark module is a pure additive contract subpath. Existing module responsibilities and public exports remain intact.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the added preview row and guide against Settings and the Task Plan flow. The entry is default-off, personal only and starts no provider work. Existing settings and defaults are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the added preview row and guide against Settings and the Task Plan flow. The entry is default-off, personal only and starts no provider work. Existing settings and defaults are unchanged.","inputs":["docs/user/settings.md"]}
+  ]
+}

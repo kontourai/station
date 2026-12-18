@@ -1,0 +1,33 @@
+{
+  "revision": "ed138f62e267d8e76e7d1988a1c7f6139f402c77",
+
+  "notes": [
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Checked Codex command isolation on macOS and Linux with Codex CLI 0.177.3. The Linux command probe reads neither synthetic credentials nor the resolved SSH store through its aliases. The delegated Git probe still commits and pushes to its fixture. Linux masks the outermost resolved paths. Link replacement after launch and native credential APIs remain outside this evidence.","inputs":["docs/design/approval-posture-server-ordered.md","src-server/providers/__tests__/codex-project-config.process.test.ts","src-server/providers/adapters/codex-confinement.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the user remedy for a workspace or Git grant that reopens a private folder against the adapter's start refusal. The sandbox still permits the dedicated chat folder and the engine retains its own model login. These rules protect sandboxed commands only.","inputs":["docs/guides/connections.md","src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Compared the refusal under a private directory to automation launch rules. The scheduler cannot grant an exception. Approval selection, scheduling and the lifetime of an existing grant are unchanged.","inputs":["docs/design/approval-posture-server-ordered.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the machine relationships guide. This is a local command sandbox change. It leaves discovery, pairing, and connection authority unchanged.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Traced starts, resume and adoption through the same check of the effective workspace and selected login home before the engine is created. The existing confinement_workspace_incompatible refusal covers protected locations. Private chat workspaces remain supported. The adapter change does not alter connection selection, replay data, tool routing, registration or API fields.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Traced starts, resume and adoption through the same check of the effective workspace and selected login home before the engine is created. The existing confinement_workspace_incompatible refusal covers protected locations. Private chat workspaces remain supported. The adapter change does not alter connection selection, replay data, tool routing, registration or API fields.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Traced starts, resume and adoption through the same check of the effective workspace and selected login home before the engine is created. The existing confinement_workspace_incompatible refusal covers protected locations. Private chat workspaces remain supported. The adapter change does not alter connection selection, replay data, tool routing, registration or API fields.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced starts, resume and adoption through the same check of the effective workspace and selected login home before the engine is created. The existing confinement_workspace_incompatible refusal covers protected locations. Private chat workspaces remain supported. The adapter change does not alter connection selection, replay data, tool routing, registration or API fields.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced starts, resume and adoption through the same check of the effective workspace and selected login home before the engine is created. The existing confinement_workspace_incompatible refusal covers protected locations. Private chat workspaces remain supported. The adapter change does not alter connection selection, replay data, tool routing, registration or API fields.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Traced starts, resume and adoption through the same check of the effective workspace and selected login home before the engine is created. The existing confinement_workspace_incompatible refusal covers protected locations. Private chat workspaces remain supported. The adapter change does not alter connection selection, replay data, tool routing, registration or API fields.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Traced starts, resume and adoption through the same check of the effective workspace and selected login home before the engine is created. The existing confinement_workspace_incompatible refusal covers protected locations. Private chat workspaces remain supported. The adapter change does not alter connection selection, replay data, tool routing, registration or API fields.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Traced starts, resume and adoption through the same check of the effective workspace and selected login home before the engine is created. The existing confinement_workspace_incompatible refusal covers protected locations. Private chat workspaces remain supported. The adapter change does not alter connection selection, replay data, tool routing, registration or API fields.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced starts, resume and adoption through the same check of the effective workspace and selected login home before the engine is created. The existing confinement_workspace_incompatible refusal covers protected locations. Private chat workspaces remain supported. The adapter change does not alter connection selection, replay data, tool routing, registration or API fields.","inputs":["src-server/providers/adapters/codex-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Traced starts, resume and adoption through the same check of the effective workspace and selected login home before the engine is created. The existing confinement_workspace_incompatible refusal covers protected locations. Private chat workspaces remain supported. The adapter change does not alter connection selection, replay data, tool routing, registration or API fields.","inputs":["src-server/providers/adapters/codex-adapter.ts"]}
+  ]
+}

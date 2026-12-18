@@ -1,0 +1,7 @@
+{
+  "revision": "5fbbd42ccca187e6304c6e9d6ef377343b8b1526",
+
+  "notes": [
+    {"path":"docs/user/houston.md","note":"'A note about work you can no longer read is hidden, and it is the first to go when the picture is full' remains accurate and is now exact: 'you' is the person, whose read check drives eviction. Eviction now uses the person's read check (pictureCaller.personMayRead) rather than the coordinator's narrower scope (person.mayRead && agentMayRead), in coordinator.ts POST station-control/coordinator-picture -> setPictureItem mayKeep. Verified by the route test 'a removed or replaced coordinator loses the picture at once...': with work-a readable by the person but not the coordinator, a full picture returns 400 and keeps work-a on Home; restoring current.mayRead makes it 200 and fails.","inputs":["docs/user/houston.md","src-server/routes/orchestration/__tests__/coordinator.routes.test.ts","src-server/routes/orchestration/coordinator.ts"]}
+  ]
+}

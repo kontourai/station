@@ -10,8 +10,6 @@
   "limits": "Source inspection only; no test, CLI probe or tracker call was run and the October captures were not reproduced. Live GitHub, Linear and Jira behavior and the contents of the upstream package are not established. The historical sections were checked only for declared status and working links.",
 
   "sources": [
-    "package.json",
-
     "src-server/services/projects/task-close-out.ts",
 
     "src-server/services/pull-requests/pull-request-identity-read.ts",
@@ -32,7 +30,9 @@
 
     "docs/plans/task-tracker-sync-cli-captures.json",
 
-    "docs/glossary.md"
+    "docs/glossary.md",
+
+    "package.json#/dependencies/@kontourai~1flow-agents"
   ],
 
   "checks": []
