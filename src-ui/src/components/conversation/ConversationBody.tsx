@@ -875,33 +875,15 @@ function LiveConversationBody({
   const callerMayContinue = callerAccess?.continue !== false;
   // The composer's `#` menu: this host's own chat in a Project, while the
   // Pull request references preview is on. Absent, `#` stays text.
-  const pullRequestReferences = useMemo(
-    () =>
-      visibilityFlags.has('pull-request-references') &&
-      callerMayContinue &&
-      !activeSession.replay &&
-      (!station || station.routeKind === 'host') &&
-      activeSession.projectSlug &&
-      activeSession.conversationId &&
-      mentionRequestScope
-        ? {
-            projectSlug: activeSession.projectSlug,
-            sessionId: activeSession.id,
-            conversationId: activeSession.conversationId,
-            requestScope: mentionRequestScope,
-          }
-        : undefined,
-    [
-      visibilityFlags,
-      callerMayContinue,
-      activeSession.replay,
-      station,
-      activeSession.projectSlug,
-      activeSession.id,
-      activeSession.conversationId,
-      mentionRequestScope,
-    ],
-  );
+  // The composer's `#` menu: this host's own chat, while the Pull request
+  // references preview is on. The composer builds its target.
+  const pullRequestConversationId =
+    visibilityFlags.has('pull-request-references') &&
+    callerMayContinue &&
+    !activeSession.replay &&
+    (!station || station.routeKind === 'host')
+      ? activeSession.conversationId
+      : undefined;
   const [visualTarget, setVisualTarget] = useState<string>();
   const visualScope =
     visibilityFlags.has('visual-assistance') &&
@@ -3517,7 +3499,7 @@ function LiveConversationBody({
             mentionProjectSlug={activeSession.projectSlug}
             mentionRequestScope={mentionRequestScope}
             mentionAuthority={mentionAuthority}
-            pullRequestReferences={pullRequestReferences}
+            pullRequestConversationId={pullRequestConversationId}
             attachments={queueEditing ? [] : chatInput.attachments}
             textareaRef={chatInput.textareaRef}
             onEnabledChange={onComposerEnabledChange}

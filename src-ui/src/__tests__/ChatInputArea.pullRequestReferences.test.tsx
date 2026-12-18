@@ -163,7 +163,8 @@ function Composer({
       activeConversationId="conversation-1"
       mentionRequestScope={scope}
       mentionAuthority="station-stable"
-      pullRequestReferences={references ?? undefined}
+      mentionProjectSlug={references?.projectSlug}
+      pullRequestConversationId={references?.conversationId}
       input={input}
       textareaRef={textareaRef}
       onInputChange={setInput}

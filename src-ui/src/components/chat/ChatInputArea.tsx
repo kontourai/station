@@ -240,10 +240,11 @@ interface ChatInputAreaProps {
   };
   mentionAuthority?: string | null;
   /**
-   * The chat a `#` pull request menu lists for. Present only when the Pull
-   * request references preview is on for this Station; absent, `#` is text.
+   * The conversation a `#` pull request menu lists for, in the Project
+   * `mentionProjectSlug` names. Present only when the Pull request references
+   * preview is on for this Station; absent, `#` is text.
    */
-  pullRequestReferences?: PullRequestReferenceTarget;
+  pullRequestConversationId?: string;
   attachments: FileAttachment[];
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   onEnabledChange?: (element: HTMLTextAreaElement | null) => void;
@@ -765,7 +766,7 @@ export function ChatInputArea({
   mentionProjectSlug,
   mentionRequestScope,
   mentionAuthority,
-  pullRequestReferences,
+  pullRequestConversationId,
   hasQuotedContext = false,
   draftText,
   editingQueue = false,
@@ -1146,6 +1147,16 @@ export function ChatInputArea({
   >(null);
   // The command and `/model` lists take their keys from this textarea, which
   // names the highlighted row through aria-activedescendant.
+  // Built here, not by the conversation that loads at Home's first paint.
+  const pullRequestReferences: PullRequestReferenceTarget | undefined =
+    pullRequestConversationId && mentionProjectSlug && mentionRequestScope
+      ? {
+          projectSlug: mentionProjectSlug,
+          sessionId,
+          conversationId: pullRequestConversationId,
+          requestScope: mentionRequestScope,
+        }
+      : undefined;
   const menuListboxId = React.useId();
   const [menuActiveDescendant, setMenuActiveDescendant] = useState<
     string | undefined

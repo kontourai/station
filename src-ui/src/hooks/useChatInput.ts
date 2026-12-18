@@ -548,11 +548,8 @@ export function useChatInput({
         text?: string;
         error?: string;
       };
-      if (
-        canonicalDraft.includes('@[m:') ||
-        canonicalDraft.includes('@[r:') ||
-        canonicalDraft.includes('@[p:')
-      ) {
+      // A file mention, conversation reference or pull request reference.
+      if (/@\[[mrp]:/u.test(canonicalDraft)) {
         const { expandComposerMentions } = await import(
           '../components/chat/composer-mention-wire'
         );
