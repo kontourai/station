@@ -292,6 +292,19 @@ Background session churn has its own group, `--group=session-projection-churn`, 
 
 To diagnose one registered spec independently, add `--spec=tests/task-first-home.spec.ts`, `--spec=tests/mobile-chat-composer.spec.ts`, `--spec=tests/transcript-load-stability.spec.ts`, or `--spec=tests/chat-dock-inbox-open.spec.ts`. To isolate a workload group, use `--group=home-history` (navigation, typing and explicit refresh at both Home widths), `--group=inbox-refresh` (explicit Inbox refresh at both widths), `--group=session-projection-churn` (background session read-model refreshes), `--group=long-transcript-stream` (transcript and conversation switching), `--group=reply-composer` (multiline typing and clearing), `--group=desktop-workspace`, or `--group=route-navigation` (sidebar navigation, Settings search and command palette typing). The summary records `selectedSpecs` and `selectedGroups`; a focused capture does not qualify omitted journeys. Retain failures from broader attempts rather than presenting the focused selection as an application-wide pass.
 
+To profile with the account's opt-in page and component transitions on, set
+`STATION_JOURNEY_MOTION_TRANSITIONS=on` for the run, for example
+`STATION_JOURNEY_MOTION_TRANSITIONS=on npm run test:journeys:profile -- --ui-only --group=route-navigation --samples=3`.
+The runner passes its environment to each spec. The shared shell fixtures and
+the route-navigation journey then answer the account-preferences read with
+`motionTransitions: true`. The navigation journey also emulates
+`prefers-reduced-motion: no-preference` and checks for
+`data-motion-transitions="on"` before measuring, and its workload records
+`motionTransitions: 1`. Every profile records `motionTransitions`: whether
+the root carried that attribute when the measured phase ended. Unset, journeys run with the default (off). Compare only
+profiles with the same value. Only Chromium is profiled, so this does not
+measure WebKit or the native shells, which may lack the View Transitions API.
+
 Long-task records are drained at the browser-clock snapshots and filtered to the recorded interval. Their scope is the final document: a navigation resets the start boundary to that document's time origin and does not retain outgoing-document tasks. Metric endpoints exclude profiler startup and teardown; raw CPU/allocation sampling still has instrumentation overhead.
 
 The UI-only lane runs Chromium. Its 50ms long-task detection boundary is distinct from the exposed duration: [Chromium 158.0.8127.18 coarsens the endpoint timestamps before truncating their difference to whole milliseconds](https://github.com/chromium/chromium/blob/158.0.8127.18/third_party/blink/renderer/core/timing/performance.cc#L822-L841), so a qualifying task can report 49ms. Receipt validation accepts integer durations of at least 49ms, preserves the reported values and keeps blocking time at `max(0, duration - 50)`. A 49ms entry counts as an observed long task but contributes zero blocking time above 50ms. Phase bounds and aggregate consistency remain strict. This is a Chromium capture contract, not a cross-browser timing tolerance or independent authentication of the recorded browser version.

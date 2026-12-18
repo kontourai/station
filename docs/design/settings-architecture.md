@@ -139,17 +139,20 @@ that cache is not a device setting and yields once the account answers or
 the page gets a definite "no person" (signed out, a refused credential; not
 while a session or relay account is still being checked).
 
-**Appearance → Display → Answer width** offers Narrow, Wide (default)
+**Appearance → Layout and motion → Answer width** offers Narrow, Wide (default)
 and Full. Narrow retains the stored value `comfortable`. This preference
 changes assistant answers only. Phone answers use the available width.
 The shared device-setting key `chatAnswerWidth` supplies the legacy/default
 value and participates in account preferences.
 
-**Display** also offers Mode, Density (Comfortable by default or Compact
-for smaller text and tighter spacing) and Motion (System by default or
-Reduced). The device-setting keys `density` and `motion` are account
-preferences like the mode, kept in the account's appearance sibling file and
-cached with it for first paint ([theming](../guides/theming.md#density-and-motion)).
+**Display** offers Mode. **Layout and motion** also offers Density
+(Comfortable by default or Compact for smaller text and tighter spacing),
+Motion (System by default or Reduced) and Page and component transitions (off
+by default, and disabled while motion is reduced). The device-setting keys
+`density`, `motion` and `motionTransitions` are account preferences like the
+mode, kept in the account's appearance sibling file. Density and motion are
+also cached with it for first paint; transitions are not, because they only
+run on a later change ([theming](../guides/theming.md#density-and-motion)).
 
 **Appearance → Text** offers Text size (90%, 100%, 110% or 125%), Interface font
 and Code font. Settings → Appearance offers the same Text size control
@@ -459,7 +462,7 @@ Skills, Engines and Providers, and Tools and Knowledge (first-release slice
 keeps its route and its command-palette entry. Settings stays reachable from
 the profile menu, its keyboard shortcut and the command palette. The Appearance page owns the mode (System, the
 default, which follows the device, or Light or Dark), density, motion, the
-color theme, its flavor and its accent, and the signed-in person's own
+transitions opt-in, the color theme, its flavor and its accent, and the signed-in person's own
 [custom appearance](../decisions/custom-appearance.md) (a palette and CSS
 stored per person on the Station, which agents may only propose). The
 [background picker](../user/appearance.md#background) works with standard

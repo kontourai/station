@@ -63,7 +63,8 @@ With the opt-in on:
 - Dialog, sheet and popover backdrops (`ResponsiveDialogSurface`) fade in
   under the panel's existing entrance. The command palette gets a
   `--motion-fast` fade with no travel.
-- Menus and popover dialogs opened through `AnchoredMenu` rise in by 4px.
+- Menus and popover dialogs opened through `AnchoredMenu` fade in while
+  moving 4px down into place.
   Tooltips keep their own entrance. Suggestion lists that follow typing
   (`listbox`) stay still.
 - A toast slides in from the edge it leaves toward.
@@ -79,6 +80,14 @@ With the opt-in on:
   not animate it, the copy is removed before paint. Only fixed-position
   surfaces get a copy, so a copy never shifts layout. Surfaces with frames,
   media or canvases close without one.
+
+The kit's `Tooltip` and `Popover` (from `@kontourai/ui/react`, and Station
+markup that reuses the kit's `.tooltip` class) have animated by default since
+`@kontourai/ui` 1.21, whether or not this opt-in is on. Their timing reads the
+kit's `--k-dur*` tokens, which collapse under the device setting and
+`data-motion="reduce"`. Two Station tooltips that are shown for as long as
+they exist (the toolbar connection tip and the coding workbench's rail tip)
+set `translate: none`, so the kit's hidden-state offset does not move them.
 
 These stay instant even with the opt-in on. The chat dock, Inbox panel, tool
 call groups and list rows already animate by default. Tabs and segmented
@@ -125,8 +134,8 @@ animations keep one `0.01ms` iteration so they can settle. The rule does not
 reset delays: components with an animation or transition delay must also
 remove it under reduced motion so the final state is visible immediately.
 
-A person can also choose **Reduced** under Appearance → Display → Motion
-(#4692). It sets `data-motion="reduce"` on the root, which applies the same
+A person can also choose **Reduced** under Appearance → Layout and motion →
+Motion (#4692). It sets `data-motion="reduce"` on the root, which applies the same
 global rule from [tokens.css](../../src-ui/src/tokens.css), and
 `prefersReducedMotion()` returns true for script-driven motion. A component's
 own `@media (prefers-reduced-motion: reduce)` block still follows only the

@@ -186,10 +186,10 @@ their search terms and `highlight=` links still land.
 
 ## Density and motion
 
-The Appearance page's Display section holds two more choices (#4692), saved
-like the mode: in the device envelope, or in the signed-in person's account
-preferences, which keep them in the same sibling file as the color theme so
-an older server never parses them.
+The Appearance page's **Layout and motion** section holds density and motion
+(#4692) and the transitions opt-in, saved like the mode: in the device
+envelope, or in the signed-in person's account preferences, which keep them in
+the same sibling file as the color theme so an older server never parses them.
 
 - **Density.** Comfortable, the default, sets a 13px body size: `--st-body`,
   which reads the shared kit's `--k-text-sm`. Compact is the kit's 12.5px body; `--st-meta`
@@ -211,17 +211,39 @@ an older server never parses them.
   can settle. [`prefersReducedMotion()`](../../src-ui/src/lib/reduced-motion.ts)
   reports the preference to script-driven motion. Component stylesheets that
   key their own rules directly on the media query still follow only the device.
-  There is no choice that overrides a device asking for reduced motion.
+  The shared kit's `--k-dur*` tokens (from `@kontourai/ui` 1.21) collapse
+  under both triggers as well. There is no choice that overrides a device
+  asking for reduced motion.
+- **Transitions.** `motionTransitions`, off by default, opts into page and
+  component transitions. It is a separate boolean rather than a third motion
+  value because a server that knows `motion` refuses a value it does not know
+  but passes an unknown key through.
+  [`applyMotionTransitions`](../../src-ui/src/lib/display-preferences.ts) sets
+  `data-motion-transitions="on"` and, the first time, fetches the opt-in's
+  component stylesheet. Every rule that animates also requires
+  `prefers-reduced-motion: no-preference` and no `data-motion="reduce"`, and
+  [`prefersMotionTransitions()`](../../src-ui/src/lib/reduced-motion.ts)
+  answers script the same way, so either reduced-motion trigger wins. While
+  motion is reduced the Appearance switch is disabled and shows off; the stored
+  value is kept. [Motion](../design/motion.md#opt-in-component-transitions)
+  owns what animates.
 
-[startup-theme.js](../../src-ui/public/startup-theme.js) stamps both before
-first paint, from the same envelope or account cache as the mode, and
-[display-preferences.ts](../../src-ui/src/lib/display-preferences.ts), bound
-with the color theme, keeps them following the settings store. Evidence:
+[startup-theme.js](../../src-ui/public/startup-theme.js) stamps density and
+motion before first paint, from the same envelope or account cache as the mode,
+and [display-preferences.ts](../../src-ui/src/lib/display-preferences.ts), bound
+with the color theme, keeps all three following the settings store. The
+transitions attribute is not cached for first paint, because a transition only
+runs on a later change. Evidence:
 [density-tokens.browser.test.tsx](../../src-ui/src/__tests__/density-tokens.browser.test.tsx)
 measures the applied sizes and the startup stamp in Chromium;
 [AppearancePage.test.tsx](../../src-ui/src/__tests__/AppearancePage.test.tsx)
 and [appearance-page-keyboard.test.ts](../../src-ui/src/__tests__/appearance-page-keyboard.test.ts)
-cover the controls, keyboard use, 44px hit areas and a reload.
+cover the controls, keyboard use, 44px hit areas and a reload; the keyboard
+suite also turns transitions on and checks that Station's Reduced choice and
+the device's reduced-motion request each disable it without forgetting it.
+[account-preferences.test.ts](../../src-server/routes/me/__tests__/account-preferences.test.ts)
+checks that `motionTransitions` is stored in the sibling file and that a
+server knowing only `motion` still reads that file.
 
 ## Text size and fonts
 

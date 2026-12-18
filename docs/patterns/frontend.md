@@ -249,7 +249,7 @@ attribute selectors, any element insertion or removal, or a textarea's text
 rewrite, can restyle every element in the document that matches one of those
 subjects. Give such a subject a class, id or attribute, never only a tag or a
 `:not()`; [has-invalidation-scope.test.ts](../../src-ui/src/__tests__/has-invalidation-scope.test.ts)
-enforces this. For the same reason, work that runs on every keystroke or frame
+enforces this and lists the one reviewed exception. For the same reason, work that runs on every keystroke or frame
 should avoid inserting and removing elements.
 
 Map a status value to a tone with the helpers in
