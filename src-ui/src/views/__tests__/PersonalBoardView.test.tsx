@@ -56,10 +56,6 @@ const boardQuery = vi.hoisted(() => ({
   },
 }));
 
-const navigate = vi.fn();
-vi.mock('../../contexts/NavigationContext', () => ({
-  useNavigation: () => ({ navigate }),
-}));
 vi.mock('@kontourai/station-sdk', () => ({
   useAgentsQuery: () => ({
     data: [
@@ -79,9 +75,14 @@ vi.mock('@kontourai/station-sdk', () => ({
   usePersonalLayoutQuery: () => ({ ...boardQuery.state, refetch: vi.fn() }),
 }));
 
-const route = vi.hoisted(() => ({ activeTab: '', updateParams: vi.fn() }));
+const route = vi.hoisted(() => ({
+  activeTab: '',
+  updateParams: vi.fn(),
+  navigate: vi.fn(),
+}));
 vi.mock('../../contexts/NavigationContext', () => ({
-  useNavigation: (select: (state: typeof route) => string) => select(route),
+  useNavigation: (select?: (state: typeof route) => string) =>
+    select ? select(route) : route,
   useNavigationActions: () => route,
 }));
 
@@ -218,7 +219,7 @@ describe('PersonalBoardView (#2062, #2082)', () => {
     // #5463: the app bar names the app, and a chat it starts says so.
     expect(rendered.showIdentity).toBe(true);
     screen.getByRole('button', { name: 'Connect a model' }).click();
-    expect(navigate).toHaveBeenCalledWith('/connections/models');
+    expect(route.navigate).toHaveBeenCalledWith('/connections/models');
     expect(rendered.appName).toBe('Drops');
     expect(
       screen.queryByRole('button', { name: 'Build dashboard' }),
