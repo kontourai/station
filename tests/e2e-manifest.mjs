@@ -378,6 +378,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
   },
   parallelSafe: [
     'tests/new-project-choices.spec.ts',
+    'tests/first-run-boot-presentation.spec.ts',
     'tests/branding-theme-boot.spec.ts',
     'tests/boot-stability.spec.ts',
     'tests/buffered-answer-delivery.spec.ts',
@@ -2412,6 +2413,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       '#191 R1: zero-provider first run ends at a guided chat empty-state CTA to Connections -> Models, never a raw HTTP/Error bubble.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/first-run-boot-presentation.spec.ts',
+    bucket: 'product',
+    surface: 'First Run',
+    tierTarget: 'partial',
+    primary: false,
+    rationale:
+      'The first launch of an unconfigured Station, recorded frame by frame against a production build with fixture reads (one case with every read held 400ms): the launch splash hands over to the app once with no second startup surface, Home shows the engine choice with no ordinary Home before it, the page keeps one colour, and layout shift after reveal stays under 0.05. Chromium only; the native shells and their splash are not covered.',
     exceptions: [],
   },
   {

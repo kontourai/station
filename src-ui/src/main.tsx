@@ -79,6 +79,7 @@ import { ConversationWorkStateProvider } from './components/chat-dock/useConvers
 import { DeferredCapabilityBoundary } from './components/DeferredCapabilityBoundary';
 import { LazyNotificationContainer } from './components/notifications/LazyNotificationContainer';
 import { StartupHandoff } from './components/StartupHandoff';
+import { StartupScreen } from './components/StartupScreen';
 import { UndoableActionShortcut } from './components/undo/UndoableActionShortcut';
 import { ActiveChatsProvider } from './contexts/ActiveChatsContext';
 import { AnalyticsProvider } from './contexts/AnalyticsContext';
@@ -217,7 +218,8 @@ function ShellRecovery({ children }: { children: React.ReactNode }) {
           />
         ),
       }}
-      pending={<SkeletonBlock label="Loading Station" />}
+      // A step of opening Station: at launch the splash covers it.
+      pending={<StartupScreen message="Loading Station" />}
     />
   );
 }
