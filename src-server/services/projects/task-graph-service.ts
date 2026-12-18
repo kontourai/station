@@ -1138,6 +1138,12 @@ export interface TaskResumeInput {
   isTaskSessionTurnActive(sessionIds: readonly string[]): boolean;
   /** The earlier lead Session's recorded owner, for the resume record. */
   leadOwnerOf?(sessionId: string): string | undefined;
+  /**
+   * Whether resume is still offered (the `task-resume` preview's live
+   * choice), read under the store lock before authority, any write or any
+   * replay disclosure. Anything but `true` refuses as unavailable.
+   */
+  available?(): boolean;
   now?: () => number;
 }
 
@@ -3544,6 +3550,16 @@ export class TaskGraphService {
     const now = input.now ?? Date.now;
     const result = await this.withTaskWorktreeCustody(taskId, () =>
       this.mutateStore<TaskResumeResult>((data) => {
+        // The route admitted the request before waiting for custody and the
+        // lock; a preview turned off meanwhile must still refuse.
+        let available = true;
+        try {
+          available = input.available ? input.available() === true : true;
+        } catch {
+          available = false;
+        }
+        if (!available)
+          throw new TaskResumeRefusedError('task_resume_unavailable');
         const task = data.tasks.find((item) => item.id === taskId);
         // Unknown Task and refused authority answer alike.
         if (!task)
