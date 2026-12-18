@@ -237,7 +237,7 @@ export function KnowledgeMap({
     return (
       <ErrorState
         variant="compact"
-        title="Couldn’t load graph"
+        title="Couldn't load graph"
         description="Refresh sources or check that your Station supports graphs."
         action={<Button onClick={() => void query.refetch()}>Retry</Button>}
       />

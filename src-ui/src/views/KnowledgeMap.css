@@ -57,8 +57,7 @@
   min-width: 0;
   grid-template-columns: minmax(0, 4fr) minmax(1.5rem, 1fr) minmax(0, 5fr);
   align-items: center;
-  background:
-    radial-gradient(var(--k-line) 1px, transparent 1px) center / 14px 14px;
+  background: var(--k-bg);
   border-radius: var(--k-radius-md);
   padding: var(--k-space-2);
 }
@@ -98,7 +97,7 @@
   grid-column: 1 / -1;
 }
 .knowledge-map__hub > svg {
-  font-size: 1.4em;
+  font-size: var(--k-text-xl);
   color: var(--k-focus);
 }
 .knowledge-map__tree :is(span, time) {

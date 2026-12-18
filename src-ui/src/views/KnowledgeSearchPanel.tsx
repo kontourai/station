@@ -279,8 +279,7 @@ function SourcePicker({
               hub={
                 <>
                   <FolderGlyph />
-                  <strong>Sources</strong>
-                  <span>Choose one</span>
+                  <strong>Choose a source</strong>
                 </>
               }
               branches={direct.map((item) => ({

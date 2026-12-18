@@ -331,7 +331,7 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
     await graphSource.selectOption({
       label: 'atlas · Release notes and rollout checklists',
     });
-    await graph.getByText('Couldn’t load graph').waitFor();
+    await graph.getByText("Couldn't load graph").waitFor();
     expect(await graph.getByText('Revert steps').count()).toBe(0);
     expect(reads.at(-1)).toBe('project-revision');
     await graph.getByRole('button', { name: 'Search', exact: true }).click();
