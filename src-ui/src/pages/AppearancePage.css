@@ -45,6 +45,18 @@
   gap: var(--k-space-1);
 }
 
+/* At large text sizes the third Motion choice needs more room than a
+   third of a narrow track. Keep the full-width radio targets. */
+#appearance-motion .segmented--choice:has(> :nth-child(3)) {
+  container: motion-choices / inline-size;
+}
+
+@container motion-choices (width < 17em) {
+  .segmented__option {
+    font-size: var(--k-text-xs);
+  }
+}
+
 /* ── Theme gallery ── */
 .appearance-theme__grid {
   display: grid;
