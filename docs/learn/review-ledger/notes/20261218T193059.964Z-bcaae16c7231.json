@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"src-server/providers/__tests__/fixtures/acp-engine-profiles/README.md","note":"fake-opencode-acp.mjs gains a '<verb> [always-only]: <target>' action offering only always and reject, used by the new #6076 test in acp-approval-mode.process.test.ts. The README's list of the fake's extra behaviours and its claim that opencode.json carries only the recorded default option ids stay true; the marker is a test-only variant.","inputs":["src-server/providers/__tests__/fixtures/acp-engine-profiles/README.md","src-server/providers/__tests__/acp-approval-mode.process.test.ts","src-server/providers/__tests__/fixtures/fake-opencode-acp.mjs"]}
+  ]
+}

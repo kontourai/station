@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"strands-adapter.ts now clears _lastStreamUsage at each stream/generate start (#5497); runtime-http.ts adds a mounted route labeler and operator-session handling for the auth rate limiter (#4104); package.json only gains gen:privacy-artifacts. None touches the page's VoltAgent package, Strands model path or containment middleware claims; the cited middleware lines shifted, but the page pins its evidence to 3cdbc43ef9.","inputs":["docs/design/ai-sdk-engine-consolidation.md","src-server/runtime/frameworks/strands-adapter.ts","src-server/runtime/bootstrap/runtime-http.ts","package.json"]}
+  ]
+}
