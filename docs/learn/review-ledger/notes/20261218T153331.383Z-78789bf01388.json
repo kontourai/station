@@ -1,0 +1,9 @@
+{
+  "revision": "a8da51175dcacd2e7da4467df74ba0320978441d",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Composer gains the # pull request menu behind its preview and builds the menu target itself","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Composer gains the # pull request menu behind its preview and builds the menu target itself","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}
