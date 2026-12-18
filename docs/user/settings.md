@@ -100,7 +100,7 @@ ends when the session stops or resets or the server restarts. Turning the
 setting off ends every session approval and cancels open cards, so turning it
 back on asks again. Results are redacted and may still contain private
 conversation content. Log access you give a session yourself through
-[unattended grants](../reference/config.md#reading-stations-own-logs-station1896) is separate:
+[unattended grants](https://github.com/kontourai/station/blob/main/docs/reference/config.md#reading-stations-own-logs-station1896) is separate:
 turning this setting off does not end it. This setting replaced the **Server
 log approvals in chat** preview on December 18, 2026; a Station that had the
 preview on starts with the setting on.
