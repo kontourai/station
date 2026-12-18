@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { getBlockingAccessibilityViolations } from './accessibility';
 import {
+  COVERING_SHEET_SELECTOR,
   HIT_TARGET_AUDIT,
   type HitTargetAudit,
   type OverlapDiagnostics,
@@ -29,49 +30,85 @@ export interface GalleryUiFinding {
 /** The phone layout is the touch layout; the 44px rule applies there. */
 const TOUCH_LAYOUT_MAX_WIDTH = 600;
 
-/** Controls partly covered by the collapsed dock's non-interactive chrome. */
-const DOCK_OCCLUSION_AUDIT = `(() => {
+/**
+ * Controls a non-interactive pinned (fixed or sticky) layer covers, in two
+ * rules that share one visibility test, modal exemption and scroll reach:
+ *
+ * - `dock`: the collapsed chat dock's chrome is on top anywhere over the
+ *   control (sampled across their overlap), so part of it cannot be pressed.
+ * - `bar`: any other pinned layer (a toolbar, a save footer, a sticky header)
+ *   is what a press at the control's on-screen centre lands on, at a part of
+ *   it that is not itself a control. A control on top is the overlap check's.
+ *
+ * Content behind a covering sheet (`aria-modal`, a modal `<dialog>`, the
+ * expanded chat dock) is exempt: a sheet on top, or any open modal the
+ * control is outside, and so is content under a full-viewport scrim while a
+ * dialog is open. An open popup on top (a menu, listbox, tooltip, dialog or
+ * popover the user summoned) is not a bar either. A control an independently
+ * scrolling pane can bring fully clear of the layer's top edge is credited
+ * with that reach; no other scroll position is credited.
+ */
+const OCCLUSION_AUDIT = `(() => {
   ${STABLE_ANCHOR_SOURCE}
+  const SHEET = ${JSON.stringify(COVERING_SHEET_SELECTOR)};
+  const ACTIONS = 'button, input, select, textarea, summary, label, a[href], [role="button"], [role="link"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="tab"], [role="option"], [role="checkbox"], [role="radio"], [role="switch"]';
+  // An open popup the user summoned over the page: a popup role, an open
+  // popover, or an open dismissible anchored menu (data-surface="menu").
+  const POPUP = '[role="menu"], [role="listbox"], [role="tooltip"], [role="dialog"], [role="alertdialog"], :popover-open, [data-surface="menu"]';
   const docks = Array.from(document.querySelectorAll('.chat-dock.is-collapsed'));
   const controls = Array.from(document.querySelectorAll('button, input, select, textarea, summary, a[href], [role="button"], [role="menuitem"]'));
+  const paintContained = (style) => /\\b(paint|strict|content)\\b/.test(style.contain || '');
+  const pinnedLayer = (element) => {
+    for (let a = element; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
+      const position = getComputedStyle(a).position;
+      if (position === 'fixed' || position === 'sticky') return a;
+    }
+    return null;
+  };
+  const shown = (selector) => Array.from(document.querySelectorAll(selector))
+    .filter((element) => { const box = element.getBoundingClientRect(); return box.width > 0 && box.height > 0; });
+  // Everything outside an open modal is behind it, and a dialog open
+  // anywhere makes a full-viewport scrim its backdrop.
+  const modals = shown('[aria-modal="true"], dialog:modal');
+  const dialogs = shown('[aria-modal="true"], dialog[open], [role="dialog"], [role="alertdialog"]');
+  // An independently scrolling pane can bring its below-fold controls fully
+  // into view; the sliver at its clipped edge is not coverage.
+  const reachableInPane = (control, r, d) => {
+    let pinned = ['fixed', 'sticky'].includes(getComputedStyle(control).position);
+    for (let ancestor = control.parentElement; ancestor && ancestor !== document.body; ancestor = ancestor.parentElement) {
+      const style = getComputedStyle(ancestor), pane = ancestor.getBoundingClientRect();
+      const listBoundary = Math.min(pane.bottom, d.top);
+      const endsAboveLayer = pane.bottom <= d.top + 1;
+      const settingsList = control.closest('.settings__section') !== null;
+      if (!pinned && (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
+          ancestor.scrollHeight > ancestor.clientHeight &&
+          (endsAboveLayer || settingsList) &&
+          r.height <= listBoundary - pane.top &&
+          r.top < pane.bottom && r.bottom > listBoundary &&
+          ancestor.scrollHeight - ancestor.clientHeight - ancestor.scrollTop >= r.bottom - listBoundary)
+        return true;
+      if (style.position === 'fixed' || style.position === 'sticky') pinned = true;
+    }
+    return false;
+  };
   const findings = [];
   for (const control of controls) {
-    if (docks.some((dock) => dock.contains(control))) continue;
     if (typeof control.checkVisibility === 'function' && !control.checkVisibility({ visibilityProperty: true })) continue;
     const r = control.getBoundingClientRect();
-    // A control entirely clipped by an ancestor is not dock-occluded. A
-    // partly visible control can still extend beneath a dock outside that
+    // A control entirely clipped by an ancestor is not occluded. A partly
+    // visible control can still extend beneath a layer outside that
     // ancestor, so use its original rectangle for the overlap itself.
     let visible = { left: Math.max(r.left, 0), right: Math.min(r.right, innerWidth), top: Math.max(r.top, 0), bottom: Math.min(r.bottom, innerHeight) };
     for (let ancestor = control.parentElement; ancestor && ancestor !== document.body; ancestor = ancestor.parentElement) {
       const style = getComputedStyle(ancestor), clip = ancestor.getBoundingClientRect();
-      if (style.overflowX !== 'visible') { visible.left = Math.max(visible.left, clip.left); visible.right = Math.min(visible.right, clip.right); }
-      if (style.overflowY !== 'visible') { visible.top = Math.max(visible.top, clip.top); visible.bottom = Math.min(visible.bottom, clip.bottom); }
+      const paint = paintContained(style);
+      if (paint || style.overflowX !== 'visible') { visible.left = Math.max(visible.left, clip.left); visible.right = Math.min(visible.right, clip.right); }
+      if (paint || style.overflowY !== 'visible') { visible.top = Math.max(visible.top, clip.top); visible.bottom = Math.min(visible.bottom, clip.bottom); }
     }
     if (visible.right - visible.left <= 1 || visible.bottom - visible.top <= 1) continue;
-    for (const dock of docks) {
+    if (!docks.some((dock) => dock.contains(control))) for (const dock of docks) {
       const d = dock.getBoundingClientRect();
-      // An independently scrolling pane can bring its below-fold controls
-      // fully into view; the sliver at its clipped edge is not dock coverage.
-      let reachableInPane = false;
-      let pinned = ['fixed', 'sticky'].includes(getComputedStyle(control).position);
-      for (let ancestor = control.parentElement; ancestor && ancestor !== document.body; ancestor = ancestor.parentElement) {
-        const style = getComputedStyle(ancestor), pane = ancestor.getBoundingClientRect();
-        const listBoundary = Math.min(pane.bottom, d.top);
-        const endsAboveDock = pane.bottom <= d.top + 1;
-        const settingsList = control.closest('.settings__section') !== null;
-        if (!pinned && (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
-            ancestor.scrollHeight > ancestor.clientHeight &&
-            (endsAboveDock || settingsList) &&
-            r.height <= listBoundary - pane.top &&
-            r.top < pane.bottom && r.bottom > listBoundary &&
-            ancestor.scrollHeight - ancestor.clientHeight - ancestor.scrollTop >= r.bottom - listBoundary) {
-          reachableInPane = true;
-          break;
-        }
-        if (style.position === 'fixed' || style.position === 'sticky') pinned = true;
-      }
-      if (reachableInPane) continue;
+      if (reachableInPane(control, r, d)) continue;
       const left = Math.max(r.left, d.left, 0), right = Math.min(r.right, d.right, innerWidth);
       const top = Math.max(r.top, d.top, 0), bottom = Math.min(r.bottom, d.bottom, innerHeight);
       if (right - left <= 1 || bottom - top <= 1) continue;
@@ -87,8 +124,24 @@ const DOCK_OCCLUSION_AUDIT = `(() => {
           return dockIndex === 0 && controlIndex >= 0 && dockIndex < controlIndex;
         }),
       );
-      if (covered) findings.push({ anchor: stableAnchor(control) });
+      if (covered) findings.push({ kind: 'dock', anchor: stableAnchor(control) });
     }
+    // The bar rule: what a press at the control's centre lands on.
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    if (cx < 0 || cy < 0 || cx >= innerWidth || cy >= innerHeight) continue;
+    const stack = document.elementsFromPoint(cx, cy);
+    const hit = stack[0];
+    // The control must be painted there (not clipped away) under the hit.
+    if (!hit || control.contains(hit) || hit.contains(control) || !stack.some((node) => control.contains(node))) continue;
+    if (hit.closest(ACTIONS) || hit.closest('.chat-dock') || hit.closest(SHEET) || hit.closest(POPUP)) continue;
+    const layer = pinnedLayer(hit);
+    if (!layer || layer.contains(control)) continue;
+    if (modals.some((modal) => !modal.contains(control))) continue;
+    const box = layer.getBoundingClientRect();
+    const scrim = box.left <= 0 && box.top <= 0 && box.right >= innerWidth && box.bottom >= innerHeight;
+    if (scrim && dialogs.some((dialog) => !dialog.contains(control))) continue;
+    if (reachableInPane(control, r, box)) continue;
+    findings.push({ kind: 'bar', anchor: stableAnchor(control), cover: stableAnchor(layer) });
   }
   return findings;
 })()`;
@@ -189,14 +242,22 @@ export async function auditGalleryScreen(
   const width = page.viewportSize()?.width ?? 0;
 
   const hits = (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
-  const dockOcclusions = (await page.evaluate(DOCK_OCCLUSION_AUDIT)) as Array<{
-    anchor: string;
-  }>;
-  for (const { anchor } of dockOcclusions)
-    findings.push({
-      identity: `hit-target:occluded-by-dock:${anchor}`,
-      detail: 'control is partly covered by collapsed dock chrome',
-    });
+  const occlusions = (await page.evaluate(OCCLUSION_AUDIT)) as Array<
+    | { kind: 'dock'; anchor: string }
+    | { kind: 'bar'; anchor: string; cover: string }
+  >;
+  for (const occlusion of occlusions)
+    findings.push(
+      occlusion.kind === 'dock'
+        ? {
+            identity: `hit-target:occluded-by-dock:${occlusion.anchor}`,
+            detail: 'control is partly covered by collapsed dock chrome',
+          }
+        : {
+            identity: `hit-target:occluded-by-bar:${occlusion.anchor}`,
+            detail: `a press at the control's centre lands on ${occlusion.cover}, a non-interactive fixed or sticky layer`,
+          },
+    );
   for (const { anchor } of hits.unreachableTargets.filter(
     (target) => !target.offCanvas,
   ))
