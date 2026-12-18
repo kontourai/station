@@ -4,6 +4,45 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-17
 
+Nightly npm package `0.13.0-nightly.20261217.50162197277`
+
+[`f0731fc`](https://github.com/kontourai/station/commit/f0731fc17ab58b70c9a71fae7d09e2e28188d2d8)
+
+### Features
+
+- [#6599](https://github.com/kontourai/station/pull/6599) feat(desktop): coordinate app and local server updates after confirmation
+- [#6571](https://github.com/kontourai/station/pull/6571) feat(plugins): let trusted apps read a personal MCP resource
+- [#6546](https://github.com/kontourai/station/pull/6546) feat(sharing): verify Task handoffs across reviewers, teams and Stations
+- [#6586](https://github.com/kontourai/station/pull/6586) feat(dev): walk through a Station review using Open Factory 0.2.0
+
+## 2026-12-17
+
+Nightly npm package `0.13.0-nightly.20261217.50107332195`
+
+[`24c7d22`](https://github.com/kontourai/station/commit/24c7d22170abe9a4ccbc23374bf26a7c2947fcba)
+
+### Features
+
+- [#6138](https://github.com/kontourai/station/pull/6138) feat(automation): set up and follow new issue and pull request triggers in Settings and the Task view, behind a preview (#5869)
+- [#6579](https://github.com/kontourai/station/pull/6579) feat(previews): graduate workload budgets and fix trust and recovery blockers
+- [#6545](https://github.com/kontourai/station/pull/6545) feat(connect): guide remote access, improve phone pairing and remember verified devices
+- [#6568](https://github.com/kontourai/station/pull/6568) feat(appearance): add theme-aware backgrounds and protect text over photos
+- [#6577](https://github.com/kontourai/station/pull/6577) feat(desktop): update signed local servers with idle or confirmed restarts
+- [#6524](https://github.com/kontourai/station/pull/6524) feat(tasks): import issues and review updates for GitHub, Jira and Linear
+- [#6536](https://github.com/kontourai/station/pull/6536) feat(ui): show live speech activity and agent identity in Station Voice calls
+- [#6566](https://github.com/kontourai/station/pull/6566) feat(knowledge): improve scoped search and benchmark retrieval against KiroCrew
+- [#6569](https://github.com/kontourai/station/pull/6569) feat(scheduler): wake one-time jobs on time and verify rehearsal runs
+
+### Fixes
+
+- [#6632](https://github.com/kontourai/station/pull/6632) fix(chat): repair main after the phone composer redesign
+- [#6574](https://github.com/kontourai/station/pull/6574) fix(chat): compact the phone composer and surface project navigation in the header
+- [#6564](https://github.com/kontourai/station/pull/6564) fix(tooling): check edits before commit and require real focused test results
+- [#6578](https://github.com/kontourai/station/pull/6578) fix(chat): keep long model names clear of reply actions
+- [#6573](https://github.com/kontourai/station/pull/6573) fix(ui): give phone addresses, live questions and docked devices more room
+
+## 2026-12-17
+
 Nightly npm package `0.13.0-nightly.20261217.49962521657`
 
 [`d3352e5`](https://github.com/kontourai/station/commit/d3352e502910499d286e1079ab835c1b3589990e)
@@ -168,64 +207,3 @@ Nightly npm package `0.13.0-nightly.20261215.49603016283`
 - [#6496](https://github.com/kontourai/station/pull/6496) fix(desktop): update the Windows archive reader and native TLS and cookie dependencies
 - [#6464](https://github.com/kontourai/station/pull/6464) fix(plugins): serve desktop bundles with correct media types and show pane recovery actions
 - [#6457](https://github.com/kontourai/station/pull/6457) fix(devices): keep guest access and editing controls together across layouts
-
-## 2026-12-15
-
-Nightly desktop `0.2.0-nightly.20261215`
-
-[`d9282b7`](https://github.com/kontourai/station/commit/d9282b789d307dd931064a397a64403c9ae559d7)
-
-### Features
-
-- [#6453](https://github.com/kontourai/station/pull/6453) feat(chat): confirm reviewed Buzz replies and prevent replay across restarts
-- [#6450](https://github.com/kontourai/station/pull/6450) feat(sdk): support signed Task Plan reviews between headless clients
-- [#6446](https://github.com/kontourai/station/pull/6446) feat(plugins): deliver approved tools to external engines through Station
-- [#6442](https://github.com/kontourai/station/pull/6442) feat(release): sign the host’s minimum desktop client protocol
-- [#6436](https://github.com/kontourai/station/pull/6436) feat(desktop): build a remote Station client without Node or the server
-- [#6422](https://github.com/kontourai/station/pull/6422) feat(pull-requests): coordinate agent waits and open failed CI first on desktop and mobile
-- [#6410](https://github.com/kontourai/station/pull/6410) feat(rooms): inspect the Agent behind a published answer
-- [#6427](https://github.com/kontourai/station/pull/6427) feat(ui): guide live visual skill questions and let users add draft references
-- [#6425](https://github.com/kontourai/station/pull/6425) feat(server): mirror Project rooms and safely continue work on paired Stations
-- [#6413](https://github.com/kontourai/station/pull/6413) feat(sharing): review the Project audience before publishing a Task
-- [#6391](https://github.com/kontourai/station/pull/6391) feat(settings): set up local accounts and see available sign-in methods in one place
-- [#6428](https://github.com/kontourai/station/pull/6428) feat(devices): show Device lab usage by Project and account
-- [#6402](https://github.com/kontourai/station/pull/6402) feat(rooms): turn a reviewed Agent answer into a Task proposal
-- [#6412](https://github.com/kontourai/station/pull/6412) feat(learning): review lesson wording, source revision and audience before proposing
-- [#6337](https://github.com/kontourai/station/pull/6337) feat(sharing): invite teammates from a private Task and bring them back to permitted work
-- [#6320](https://github.com/kontourai/station/pull/6320) feat(knowledge): search scoped sources, connect live folders and resume standing routines
-
-### Fixes
-
-- [#6432](https://github.com/kontourai/station/pull/6432) fix(server): stop config watcher subscriptions accumulating during home writes
-- [#6429](https://github.com/kontourai/station/pull/6429) fix(docs): validate generated pages before reporting stale reviews
-- [#6358](https://github.com/kontourai/station/pull/6358) fix(sharing): simplify invitations and align guest and Device controls
-- [#6388](https://github.com/kontourai/station/pull/6388) fix(chat): distinguish static PNG previews from interactive HTML replies
-- [#6426](https://github.com/kontourai/station/pull/6426) fix(docs): validate guide examples and preview names and expose review gaps
-- [#6342](https://github.com/kontourai/station/pull/6342) fix: report provider and Codex rule coverage accurately (UI refresh closeout)
-- [#6361](https://github.com/kontourai/station/pull/6361) fix(ui): open empty chat panes on New chat and improve the first Task message
-- [#4541](https://github.com/kontourai/station/pull/4541) fix(browser): recover failed reads and preserve Device selection and capture controls
-- [#6376](https://github.com/kontourai/station/pull/6376) fix(attention): show one failure per chat and the provider’s reset time
-- [#6419](https://github.com/kontourai/station/pull/6419) fix(ui): separate row actions, simplify skill imports and enforce phone layout checks
-- [#6411](https://github.com/kontourai/station/pull/6411) fix(sdk): identify the initial turn for a published peer revision
-
-## 2026-12-15
-
-Nightly for Android `0.2.0-nightly.20261215` · Nightly npm package `0.13.0-nightly.20261215.49472946007`
-
-[`d9282b7`](https://github.com/kontourai/station/commit/d9282b789d307dd931064a397a64403c9ae559d7)
-
-### Features
-
-- [#6453](https://github.com/kontourai/station/pull/6453) feat(chat): confirm reviewed Buzz replies and prevent replay across restarts
-- [#6450](https://github.com/kontourai/station/pull/6450) feat(sdk): support signed Task Plan reviews between headless clients
-- [#6446](https://github.com/kontourai/station/pull/6446) feat(plugins): deliver approved tools to external engines through Station
-- [#6442](https://github.com/kontourai/station/pull/6442) feat(release): sign the host’s minimum desktop client protocol
-- [#6436](https://github.com/kontourai/station/pull/6436) feat(desktop): build a remote Station client without Node or the server
-- [#6422](https://github.com/kontourai/station/pull/6422) feat(pull-requests): coordinate agent waits and open failed CI first on desktop and mobile
-- [#6410](https://github.com/kontourai/station/pull/6410) feat(rooms): inspect the Agent behind a published answer
-
-### Fixes
-
-- [#6432](https://github.com/kontourai/station/pull/6432) fix(server): stop config watcher subscriptions accumulating during home writes
-- [#6429](https://github.com/kontourai/station/pull/6429) fix(docs): validate generated pages before reporting stale reviews
-- [#6358](https://github.com/kontourai/station/pull/6358) fix(sharing): simplify invitations and align guest and Device controls

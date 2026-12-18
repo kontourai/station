@@ -137,18 +137,27 @@ explicit trusted exceptions. These are the proposed implementation rules.
   or delegating. Require verified isolation before giving an agent work.
   Deny access to Station security and runtime files, native credential APIs,
   and privileged deputies even under a broad workspace grant. Never pass
-  credentials to a child, including an exception.
+  Station credentials to an engine, even with an exception. An engine may
+  receive its own model credential. Treat it as exposed to that process and
+  keep it separate from the person's login and Station's authentication data.
 - If the provider is missing, fails or cannot demonstrate protection, refuse
   the affected start. Offer a compatible engine and keep local data and other
   work available. Do not infer consent from old sessions, approval mode,
   local-only use, relaunch, automation or a provider fallback.
-- Proposed exception scope is one interactive run of a named agent, engine
-  and workspace. Require a separate person-only confirmation explaining that
+- Bind an exception to one interactive session, its named agent, the engine
+  binary identity and the workspace. Set a short deadline and end the grant
+  on sleep, quit or relaunch. Require a separate person-only confirmation explaining that
   the agent may read Station credentials as the user. Show it while active,
   log the decision without secrets and allow immediate stop. Never inherit
   the exception in a child or scheduled job. On expiry or revocation stop the
   process tree. If access is suspect, revoke the device, replace exposed
   credentials and re-enroll. Stopping cannot undo a read.
+- Current enforcement is partial. A full-access workspace start must resolve
+  a sandbox, including when the mode is inherited. Claude refuses missing
+  confined credentials and unsafe workspace or resume bindings. ACP and
+  OpenCode refuse this start before launching. Auto, Ask and existing host
+  grants still need a separate isolation policy. The bounded exception
+  described above is not available yet.
 - This is a release condition for local service enrollment. Current profiles
   need verification, including Codex read scope and OS credential access.
   Test both app-only and background starts with the same policy.

@@ -52,7 +52,7 @@ export function useDesktopUpdateState(enabled: boolean): DesktopUpdateRead {
 
   return {
     state: snapshot?.state ?? null,
-    control: snapshot?.control ?? { kind: 'hidden' },
+    control: snapshot?.control ?? { status: null },
     error,
     retry,
   };

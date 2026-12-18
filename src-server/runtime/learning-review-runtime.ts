@@ -11,12 +11,13 @@ import {
   type KnowledgeLearningScope,
 } from '@kontourai/flow-agents/knowledge-learning-contract';
 import { createLocalFileKnowledgeLearningStore } from '@kontourai/flow-agents/knowledge-learning-file';
-import type {
-  LearningReviewContributionDisclosure,
-  LearningReviewRevisionRef,
-  LearningReviewSourceSelection,
-  LearningReviewTaskContext,
-  PublishedLesson,
+import {
+  formatLearningCitation,
+  type LearningReviewContributionDisclosure,
+  type LearningReviewRevisionRef,
+  type LearningReviewSourceSelection,
+  type LearningReviewTaskContext,
+  type PublishedLesson,
 } from '@kontourai/station-contracts/learning-review';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import type { ConversationMessage } from '@kontourai/station-shared/conversation-message';
@@ -563,18 +564,19 @@ export function composeLearningReviewRuntime(
       let omitted = 0;
       const contributions: LearningReviewRevisionRef[] = [];
       for (const record of result.records) {
-        const line = `> ${record.proposal.title}\n> ${record.proposal.body.replaceAll('\n', '\n> ')}\n> Source: ${options.authority}, learning ${record.id}, revision ${record.contentRevision}`;
+        const ref: LearningReviewRevisionRef = {
+          authority: options.authority,
+          kind: 'learning',
+          id: record.id,
+          revision: record.contentRevision,
+        };
+        const line = `> ${record.proposal.title}\n> ${record.proposal.body.replaceAll('\n', '\n> ')}\n> ${formatLearningCitation(ref)}`;
         if (lines.join('\n').length + line.length > 2200) {
           omitted++;
           continue;
         }
         lines.push(line);
-        contributions.push({
-          authority: options.authority,
-          kind: 'learning',
-          id: record.id,
-          revision: record.contentRevision,
-        });
+        contributions.push(ref);
       }
       lines.push(
         `Coverage: ${result.coverage}; ${omitted} active revisions omitted by context bound. Activation does not prove a successful effect.`,
