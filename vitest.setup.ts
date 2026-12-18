@@ -73,41 +73,6 @@ if (typeof document !== 'undefined') {
 }
 
 /**
- * jsdom 31.1 added two APIs it did not have before, and the jsdom suites were
- * written against their absence. Keep that baseline; real browser suites keep
- * the real APIs.
- *
- * `window.matchMedia` answers every query for one fixed device: light colour
- * scheme, no reduced-motion preference. The UI treats a missing `matchMedia`
- * as "no device preference" (dark previews, the instant scroll jump). A test
- * that needs a device installs its own stub, and many restore by deleting the
- * property, which with a native own property would leave the next test in the
- * same file with a different environment.
- *
- * Pointer capture (`setPointerCapture`, `hasPointerCapture`,
- * `releasePointerCapture`) treats only jsdom's own primary pointer as active,
- * so it throws `NotFoundError` for the synthetic presses tests dispatch (a
- * second touch, a `MouseEvent('pointerdown')` with no id). In a browser the
- * pointer is always active inside its own `pointerdown`, so the UI calls these
- * optionally and does not expect a throw there. Tests that assert capture
- * stub it on the element.
- */
-if (
-  typeof window !== 'undefined' &&
-  typeof navigator !== 'undefined' &&
-  navigator.userAgent.includes('jsdom')
-) {
-  Reflect.deleteProperty(window, 'matchMedia');
-  for (const method of [
-    'setPointerCapture',
-    'hasPointerCapture',
-    'releasePointerCapture',
-  ]) {
-    Reflect.deleteProperty(window.Element.prototype, method);
-  }
-}
-
-/**
  * Give every test file an isolated Station root and runtime home.
  *
  * `setupFiles` runs once per test file inside a pooled worker, so a
