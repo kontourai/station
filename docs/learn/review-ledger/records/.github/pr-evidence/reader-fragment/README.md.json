@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/reader-fragment/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "A baseline and fix comparison at 390 by 844 of the phone reader when a URL fragment is added to a linked chat, across open, follow link, add fragment and three Back steps. Added on 2026-12-09 by commit 2c54c5cf9d (PR #6036, fix(ui): keep linked chats in the phone reader after fragment changes).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. Both builds ran two chats through a local scripted model.",
+
+  "sources": [],
+
+  "checks": []
+}

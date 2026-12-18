@@ -28,8 +28,10 @@ import { resolveStationRoot } from '@kontourai/station-shared/runtime-path-resol
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { createApplicationSessionRuntime } from '../../../services/identity/application-session-runtime.js';
 import { loadLocalAccounts } from '../../../services/identity/local-account-runtime.js';
+import { EventStore } from '../../../services/orchestration/event-store.js';
 import { readCheckoutRemotes } from '../../../services/projects/checkout-remote-reader.js';
 import { ProjectBindingsStore } from '../../../services/projects/project-binding-store.js';
 import { ProjectManifestStore } from '../../../services/projects/project-manifest-store.js';
@@ -130,6 +132,7 @@ function ownedTempRoot(prefix: string): string {
 
 describe('project contribution routes over the REAL auth path (execution offers review 5)', () => {
   const directories: string[] = [];
+  const stores: EventStore[] = [];
   const ambientHome = process.env.STATION_HOME;
   const ambientRoot = process.env.STATION_ROOT;
   // Per-test lifecycle: every test owns ONE temp tree with `home/` and
@@ -150,6 +153,7 @@ describe('project contribution routes over the REAL auth path (execution offers 
     else process.env.STATION_HOME = ambientHome;
     if (ambientRoot === undefined) delete process.env.STATION_ROOT;
     else process.env.STATION_ROOT = ambientRoot;
+    for (const store of stores.splice(0)) store.close();
     vi.restoreAllMocks();
     for (const directory of directories.splice(0))
       rmSync(directory, { recursive: true, force: true });
@@ -268,7 +272,14 @@ describe('project contribution routes over the REAL auth path (execution offers 
       (value: string) => pairing.identifyDevice(value),
     );
     const app = new Hono();
+    const eventStore = new EventStore(':memory:');
+    stores.push(eventStore);
+    const featurePreviews = new FeaturePreviewRegistry(
+      homeDir,
+      deepCallable() as ConstructorParameters<typeof FeaturePreviewRegistry>[1],
+    );
     const context = deepStub({
+      featurePreviews,
       projectMembership: membership.service,
       deploymentAuthentication: localAccounts,
       localAccounts,
@@ -293,6 +304,7 @@ describe('project contribution routes over the REAL auth path (execution offers 
       monitoringEvents: [],
       orchestrationEventStore: new Proxy(
         {
+          runnerCapacity: eventStore.runnerCapacity,
           sessionTurnBoundaryAuthority: () => ({
             reconcile: () => ({ kind: 'available', interrupted: [] }),
           }),
@@ -317,6 +329,7 @@ describe('project contribution routes over the REAL auth path (execution offers 
     return {
       app,
       pairing,
+      featurePreviews,
       homeDir,
       project,
       manifest,
@@ -371,6 +384,57 @@ describe('project contribution routes over the REAL auth path (execution offers 
       REMOTE_TAILNET_ENV,
     );
     expect(revoked.status).toBe(401);
+  });
+
+  test('owner-only Fleet controls require opt-in, validate settings, and reject stale revisions', async () => {
+    const h = await setup();
+    const edit = { expectedRevision: 0, maxConcurrent: 3, draining: true };
+    const request = (credential: string, body?: unknown) =>
+      h.app.request(
+        '/api/project-contributions/capacity',
+        {
+          method: body === undefined ? 'GET' : 'PUT',
+          headers: {
+            'content-type': 'application/json',
+            Authorization: `Bearer ${credential}`,
+          },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        },
+        credential === OPERATOR_CREDENTIAL ? LOOPBACK_ENV : REMOTE_TAILNET_ENV,
+      );
+    expect((await request(OPERATOR_CREDENTIAL)).status).toBe(404);
+    await h.featurePreviews.setEnabled('station-fleet-dashboard', true);
+    expect((await request(h.delegation.credential)).status).toBe(403);
+    expect((await request(h.delegation.credential, edit)).status).toBe(403);
+    expect(
+      (await request(OPERATOR_CREDENTIAL, { ...edit, maxConcurrent: 0 }))
+        .status,
+    ).toBe(400);
+    expect(
+      (await request(OPERATOR_CREDENTIAL, { ...edit, active: 0 })).status,
+    ).toBe(400);
+    const updated = await request(OPERATOR_CREDENTIAL, edit);
+    expect(updated.status, await updated.clone().text()).toBe(200);
+    expect(updated.headers.get('Cache-Control')).toBe('no-store');
+    const result = {
+      success: true,
+      data: {
+        revision: 1,
+        maxConcurrent: 3,
+        draining: true,
+        active: 0,
+        unresolved: 0,
+        available: 0,
+      },
+    };
+    expect(await updated.json()).toMatchObject(result);
+    expect((await request(OPERATOR_CREDENTIAL, edit)).status).toBe(409);
+    await h.featurePreviews.setEnabled('station-fleet-dashboard', false);
+    expect((await request(OPERATOR_CREDENTIAL, edit)).status).toBe(404);
+    await h.featurePreviews.setEnabled('station-fleet-dashboard', true);
+    expect(await (await request(OPERATOR_CREDENTIAL)).json()).toMatchObject(
+      result,
+    );
   });
 
   test('the loopback operator authorizes the offer mutation; the delegation credential cannot', async () => {
@@ -479,6 +543,47 @@ describe('project contribution routes over the REAL auth path (execution offers 
     // NO stored observation: verifiedAt stays null — presence without a
     // fabricated observation, and never a local path.
     expect(projection.data.participation).toBe('contributing');
+    expect(projection.data).not.toHaveProperty('runnerCapacity');
+    const capacityQuery = async (resourceId: string, optIn = true) => {
+      const response = await h.app.request(
+        '/api/project-contributions/query' +
+          (optIn ? '?includeRunnerCapacity=1' : ''),
+        {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            Authorization: `Bearer ${h.delegation.credential}`,
+          },
+          body: JSON.stringify({
+            portableProjectId: h.manifest.id,
+            resourceId,
+          }),
+        },
+        REMOTE_TAILNET_ENV,
+      );
+      expect(response.status, await response.clone().text()).toBe(200);
+      return ((await response.json()) as { data: unknown }).data;
+    };
+    expect(await capacityQuery(offerBody.resourceId)).not.toHaveProperty(
+      'runnerCapacity',
+    );
+    await h.featurePreviews.setEnabled('station-fleet-dashboard', true);
+    expect(await capacityQuery(offerBody.resourceId, false)).not.toHaveProperty(
+      'runnerCapacity',
+    );
+    expect(await capacityQuery('unoffered')).not.toHaveProperty(
+      'runnerCapacity',
+    );
+    expect(await capacityQuery(offerBody.resourceId)).toMatchObject({
+      runnerCapacity: {
+        revision: 0,
+        maxConcurrent: null,
+        active: 0,
+        unresolved: 0,
+        draining: false,
+        available: null,
+      },
+    });
     expect(projection.data.execution).toEqual([
       {
         repoId: h.manifest.repos[0]!.id,

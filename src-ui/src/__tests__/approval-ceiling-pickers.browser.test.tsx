@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import type { Page } from '@playwright/test';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { waitForPickerPaint } from './approval-picker-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 // #4518 fix round: the production start chip (with its open picker), the ACP
@@ -84,10 +85,8 @@ async function eachViewport(
     );
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 900 });
+      await waitForPickerPaint(page);
       await check(`${width}px ${theme}`);
-      await page.evaluate(() =>
-        Promise.allSettled(document.getAnimations().map((a) => a.finished)),
-      );
       await page.screenshot({ path: `${out}/${name}-${width}-${theme}.png` });
     }
   }
@@ -115,6 +114,24 @@ test('the start chip and its picker show an inherited Auto lowered to an Ask cei
           ]),
         ),
       );
+      expect(
+        await sheet
+          .getByText(/Codex asks about untrusted commands/)
+          .isVisible(),
+        label,
+      ).toBe(true);
+      expect(
+        await sheet.getByText(/File writes stay sandboxed/).count(),
+        label,
+      ).toBe(0);
+      expect(
+        await sheet.evaluate(
+          (root) =>
+            root.scrollWidth <= root.clientWidth &&
+            root.scrollHeight <= root.clientHeight + 1,
+        ),
+        label,
+      ).toBe(true);
       expect(radios.ask, label).toEqual({ checked: true, disabled: false });
       expect(radios.auto, label).toEqual({ checked: false, disabled: true });
       expect(

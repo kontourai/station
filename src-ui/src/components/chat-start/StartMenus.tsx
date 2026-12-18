@@ -262,9 +262,6 @@ export function StartProjectMenu({
   const anchorRef = useRef<HTMLElement | null>(anchor);
   const [search, setSearch] = useState('');
   const query = search.toLowerCase();
-  // Only `ProjectIcon` draws a project here: it shows an icon the contracts
-  // rule allows and never a raw `project.icon`, which `LayoutIcon` would
-  // hotlink.
   const filtered = query
     ? options.filter((option) => option.label.toLowerCase().includes(query))
     : options;

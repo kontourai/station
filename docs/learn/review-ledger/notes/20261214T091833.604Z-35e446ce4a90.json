@@ -1,0 +1,7 @@
+{
+  "revision": "18afd6974dd966b68e96da94b48c4ae587a64c6c",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the preview, Station and conversation guards in AutopilotPostureControl and the menu in ChatAutopilot. The active chat loads the same scoped controls on demand. Opening the menu grants no access, duration choices apply to the chat tree, and the Stop action revokes the active grant. The draft picker stays in the shared composer.","inputs":["docs/design/chat-composer.md","src-ui/src/components/conversation/AutopilotPostureControl.tsx","src-ui/src/components/conversation/ChatAutopilot.tsx"]}
+  ]
+}

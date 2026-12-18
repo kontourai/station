@@ -52,7 +52,10 @@ using the shared message renderer. Each chat pane keeps its own ancestor stack;
 choosing a breadcrumb, Back, or Escape returns to the parent reader. The parent
 stays mounted, preserving its draft and scroll state. Engine child records are
 read only and use the owning Station's transcript query, refreshing while running.
-Delegates read their own Session thread with the same conversation reader.
+Local delegates read their own Session thread with the same conversation
+reader. For peer tasks, open the sending Station’s Activity record. With
+Paired Station chats off, that record shows read-only task output. Its
+receiver conversation ID cannot supply local Git or pull request details.
 
 Legacy Activity URLs open their named Session in Chat, or the inbox without a
 Session. Home and the inbox supply the work list; no Activity list selection,

@@ -246,6 +246,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/runtime/frameworks/__tests__/voltagent-stream-finish-flush.process.test.ts',
   // Fresh Node children import VoltAgent and record which modules load.
   'src-server/runtime/frameworks/__tests__/voltagent-otlp-on-first-use.process.test.ts',
+  // #6081: real stdio MCP children started by the Strands loader record the
+  // argv they received; each test owns and retires its own children.
+  'src-server/runtime/frameworks/__tests__/strands-secure-arguments.process.test.ts',
   // Fake startup/cleanup owners and real Windows ConPTY releases;
   // an owned child exercises 30 concurrent native shell exits and resizes.
   'src-server/adapters/__tests__/node-pty-adapter.test.ts',
@@ -1804,6 +1807,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Owns Chromium for real Station history traversal, including the guard bounce.
   'src-ui/src/__tests__/station-history.browser.test.tsx',
   'src-ui/src/__tests__/conversation-history-controls.browser.test.tsx',
+  'src-ui/src/__tests__/FleetPlacement.browser.test.tsx',
+  'src-ui/src/__tests__/project-task-connections.browser.test.tsx',
+  'src-ui/src/__tests__/linked-history.browser.test.tsx',
   'src-ui/src/__tests__/chat-message-appearance.browser.test.tsx',
   // Mounted local restart notice recovery owns a Chromium instance.
   'src-ui/src/__tests__/local-restart-notice.browser.test.tsx',

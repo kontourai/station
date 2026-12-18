@@ -1,0 +1,15 @@
+{
+  "revision": "c04c1a928372252a85645d334655ff9301ca8ea6",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Verified the inventory now points to ChatAutopilot. The same responsive dialog, anchored alignment, phone hit targets, keyboard focus and styles apply. No theme or server contract changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Verified the inventory now points to ChatAutopilot. The same responsive dialog, anchored alignment, phone hit targets, keyboard focus and styles apply. No theme or server contract changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Verified the inventory now points to ChatAutopilot. The same responsive dialog, anchored alignment, phone hit targets, keyboard focus and styles apply. No theme or server contract changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Verified the inventory now points to ChatAutopilot. The same responsive dialog, anchored alignment, phone hit targets, keyboard focus and styles apply. No theme or server contract changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the shared Settings grant list queries. Each key includes the Station address and authority. Owner-only summaries disable the read for other viewers. Session checks still target their own chat through the captured request scope.","inputs":["src-ui/src/hooks/useGrantAuthority.ts"]}
+  ]
+}

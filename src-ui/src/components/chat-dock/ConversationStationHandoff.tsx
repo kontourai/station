@@ -226,7 +226,7 @@ export function ConversationStationHandoff({
   onContinued: (result: ContinuedOnStation) => void;
 }) {
   const fieldId = useId();
-  const target = useConversationStartTarget(environmentId, true);
+  const target = useConversationStartTarget(environmentId, true, 'handoff');
   const catalog = useStationModelCatalog(agent, environmentId, false);
   const gitStatus = useGitStatusQuery(
     sourceProject?.workingDirectory

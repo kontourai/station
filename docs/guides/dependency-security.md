@@ -369,10 +369,10 @@ policy is changed.
 
 ## Shell quoting and MCP credential issuer advisories (2026-10)
 
-The workspace pins `shell-quote` 1.11.0, `@modelcontextprotocol/client` 2.4.0
+The workspace pins `shell-quote` 1.11.0, `@modelcontextprotocol/client` 2.5.0
 in the root and Shared importer, and `@modelcontextprotocol/sdk` 1.32.2.
-Exact overrides cover transitive client/SDK consumers. The client brings its
-exact core 2.4.0 dependency; server 2.4.0 brings its exact core 2.4.0 dependency.
+Exact overrides cover transitive client/SDK consumers. The client and server
+both require `@modelcontextprotocol/core` 2.5.0.
 No Station code imports core directly.
 
 The [shell-quote advisory](https://github.com/advisories/GHSA-pqg4-j6r4-53mv)
@@ -495,9 +495,9 @@ no test runs the deferred serializers. An exporter package that cannot load now
 fails inside VoltAgent's existing processor setup, which drops VoltOps export
 quietly, as it already did for an exporter that could not be constructed.
 
-The stream finish tests pin Core 2.11.0 and AI SDK 6.0.346. The installed
+The stream finish tests pin Core 2.11.0 and AI SDK 6.0.347. The installed
 CommonJS and ESM entry points for `ai` and `ai/test` matched the registry
-archive verified against the lockfile. Between 6.0.336 and 6.0.346, only the
+archive verified against the lockfile. Between 6.0.346 and 6.0.347, only the
 version constant changed in the `ai` entry points. The `ai/test` entry points
 were byte-identical.
 

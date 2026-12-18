@@ -52,6 +52,7 @@
     "./personal-board": "./src/personal-board.ts",
     "./setup-imports": "./src/client/setup-imports.ts",
     "./setup-imports-query": "./src/query-domains/setupImports.ts",
+    "./linked-conversation-history-query": "./src/query-domains/linkedConversationHistory.ts",
     "./external-session-history-query": "./src/query-domains/externalSessionHistory.ts",
     "./plugin-local-sources-query": "./src/query-domains/pluginLocalSources.ts",
     "./secret-bindings": "./src/client/secret-bindings.ts",
@@ -61,6 +62,7 @@
     "./error-state": "./src/components/ErrorState.tsx",
     "./app-config": "./src/app-config.ts",
     "./developer-runtime": "./src/query-domains/developerRuntime.ts",
+    "./project-task-connections": "./src/query-domains/projectTaskConnections.ts",
     "./project-identity": "./src/client/project-identity.ts",
     "./project-access": "./src/project-access.ts",
     "./project-access-client": "./src/client/project-access.ts",
@@ -149,7 +151,7 @@
     "react": "^18.0.0 || ^19.0.0"
   },
   "devDependencies": {
-    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-query": "^5.108.7",
     "@types/react": "^19.3.3",
     "typescript": "7.0.2",
     "typescript-api": "npm:typescript@5.9.3",

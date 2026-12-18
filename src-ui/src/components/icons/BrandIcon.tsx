@@ -3,6 +3,7 @@ import { type ReactNode, useState } from 'react';
 import { identiconHue } from '../../utils/identicon';
 import { getInitials } from '../../utils/layout';
 import { LazyBoundary } from '../LazyBoundary';
+import { DatabaseGlyph, MicGlyph } from './Glyph';
 import './BrandIcon.css';
 
 const BRAND_KEYS = [
@@ -280,5 +281,45 @@ export function BrandIcon({
         ))
       )}
     </span>
+  );
+}
+
+interface LayoutIconProps {
+  layout: { name: string; icon?: string };
+  size?: number;
+  style?: React.CSSProperties;
+  fallback?: ReactNode;
+}
+
+/** Resolve layout tokens here so every surface, including the app bar,
+ * uses the same artwork. Never fetch third-party artwork from a manifest. */
+export function LayoutIcon({
+  layout,
+  size = 24,
+  style,
+  fallback,
+}: LayoutIconProps) {
+  const icon = layout.icon?.trim();
+  const mark =
+    icon === 'mic' ? (
+      <MicGlyph />
+    ) : icon === 'library' ? (
+      <DatabaseGlyph />
+    ) : undefined;
+  // An unknown icon name is not a text label. Preserve short initials,
+  // symbols, emoji and local artwork supported by BrandIcon.
+  const artwork =
+    icon && !/^[a-z][a-z0-9_-]{2,}$/i.test(icon) ? icon : undefined;
+  return (
+    <BrandIcon
+      className="brand-icon--layout"
+      name={layout.name}
+      icon={artwork}
+      allowSafeImageIcon
+      size={size}
+      style={style}
+      identiconSeed={fallback ? undefined : layout.name}
+      fallback={mark ?? fallback}
+    />
   );
 }

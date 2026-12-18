@@ -12,6 +12,7 @@ import type { JSX } from 'react';
 import { useSyncExternalStore } from 'react';
 import { Button } from '../components/Button';
 import { FlowRunConsole } from '../components/flow/FlowRunConsole';
+import { LayoutIcon } from '../components/icons/LayoutIcon';
 import { MCPToolUIFrame } from '../components/mcp-ui/MCPToolUIFrame';
 import { StationExtensionsAccess } from '../components/registry/StationExtensionsAccess';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
@@ -466,7 +467,7 @@ export function LayoutRenderer({
               showIdentity
                 ? {
                     name: layout.name,
-                    ...(layout.icon ? { icon: layout.icon } : {}),
+                    icon: <LayoutIcon layout={layout} />,
                   }
                 : undefined
             }

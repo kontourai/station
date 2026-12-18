@@ -1,0 +1,15 @@
+{
+  "path": "docs/reviews/room-agent-profile/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Dated review captures for the room Agent profile (pull request #6410, 2026-12-14) and for personal Project chat Agents and Task team invitations (pull request #6463, 2026-12-16), retained until 2027-06-13. Checked that all 32 linked images and the four linked tests exist and spot-checked what the profile browser test asserts.",
+
+  "limits": "The captures and tests were not run. The invitation test's stated coverage was not traced. Physical devices, providers and multi-account use remain unverified, as the document itself says.",
+
+  "sources": [],
+
+  "checks": []
+}

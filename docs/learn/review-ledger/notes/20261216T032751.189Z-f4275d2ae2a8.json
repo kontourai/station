@@ -1,0 +1,15 @@
+{
+  "revision": "627cc52b4226cc9e0cc9d3afb5843b4274b76c22",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Rechecked after restoring the original shared dialog cleanup. New Project returns focus to the named menu button in all eight phone trials. Automations alone waits for the opener to regain focus before scrolling a new row. Styling, dialog ownership and server contracts remain unchanged.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Rechecked after restoring the original shared dialog cleanup. New Project returns focus to the named menu button in all eight phone trials. Automations alone waits for the opener to regain focus before scrolling a new row. Styling, dialog ownership and server contracts remain unchanged.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Rechecked after restoring the original shared dialog cleanup. New Project returns focus to the named menu button in all eight phone trials. Automations alone waits for the opener to regain focus before scrolling a new row. Styling, dialog ownership and server contracts remain unchanged.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Rechecked after restoring the original shared dialog cleanup. New Project returns focus to the named menu button in all eight phone trials. Automations alone waits for the opener to regain focus before scrolling a new row. Styling, dialog ownership and server contracts remain unchanged.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Rechecked after restoring the original shared dialog cleanup. New Project returns focus to the named menu button in all eight phone trials. Automations alone waits for the opener to regain focus before scrolling a new row. Styling, dialog ownership and server contracts remain unchanged.","inputs":["src-ui/src/components/ResponsiveDialogSurface.tsx"]}
+  ]
+}

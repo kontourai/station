@@ -110,7 +110,13 @@
 
     "src-ui/src/components/conversation/DelegationGrantPostureBadge.tsx",
 
-    "src-ui/src/views/settings/__tests__/DelegationGrantSettings.test.tsx"
+    "src-ui/src/views/settings/__tests__/DelegationGrantSettings.test.tsx",
+
+    "src-ui/src/hooks/useConversationStartTarget.ts",
+
+    "src-ui/src/components/chat-dock/ConversationStationHandoff.tsx",
+
+    "tests/station-conversation-handoff.spec.ts"
   ],
 
   "checks": [

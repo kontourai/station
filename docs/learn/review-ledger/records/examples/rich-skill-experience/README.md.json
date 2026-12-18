@@ -1,0 +1,49 @@
+{
+  "path": "examples/rich-skill-experience/README.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "README for an example package that adds an isolated plugin Workspace Pane to the interview skill from the visual-skill-experience example. Checked the build and install steps, the permission, the pane's use of the host transport, its answer and next-stage behavior and the stated evidence limits against the example's files and the host code.",
+
+  "limits": "This review does not establish a live provider, browser, native-device or released-package journey, which the README also disclaims. No build or test was executed, and installing through the Registry was not exercised.",
+
+  "sources": [
+    "examples/rich-skill-experience/plugin.json",
+
+    "examples/rich-skill-experience/package.json",
+
+    "examples/rich-skill-experience/src/index.ts",
+
+    "examples/rich-skill-experience/io.kontourai.station/experiences/stress-test-idea.json",
+
+    "examples/rich-skill-experience/skills/stress-test-idea/SKILL.md",
+
+    "packages/shared/src/build.ts",
+
+    "packages/shared/src/skill-experience-author.ts",
+
+    "packages/shared/src/__tests__/skill-experience-author.test.ts",
+
+    "packages/cli/src/cli.ts",
+
+    "packages/sdk/src/skill-experience-pane.ts",
+
+    "packages/contracts/src/workspace-pane-host-contract.ts",
+
+    "src-ui/src/components/plugins/plugin-frame-runtime.ts",
+
+    "src-ui/src/components/plugins/framePaneHost.tsx",
+
+    "src-ui/src/components/skill-experiences/RichExperiencePane.tsx",
+
+    "src-server/routes/plugins/plugin-bundles.ts",
+
+    "src-server/routes/system/feature-previews.ts",
+
+    "packages/sdk/src/query-domains/featurePreviews.ts"
+  ],
+
+  "checks": []
+}

@@ -308,7 +308,8 @@ admits only an exact target approved by its constructor-captured host policy, re
 before file access and before returning content. Caller-supplied booleans,
 principal-shaped objects, localhost, and registry membership do not confer access. The
 runtime captures a personal-root policy requiring a real middleware-bound local-operator
-Request: an internal principal or a credential with home possession. It also requires
+Request: an internal principal, a credential with home possession, or a device
+credential with current owner-device standing. It also requires
 personal runtime/request context, current credentials and route scope, an exact route
 target, and the matching registered root incarnation. The source-observation GET and SDK
 query feed the Memory record browser's optional host action and source-only dialog. No
@@ -430,6 +431,7 @@ transcription deadline; other terminal failures remain terminal.
 [MCP reads](../../../src-server/tools/station-control-walkthrough-tools.ts) share
 HTTP fetchers. MCP reads images in bounded pages. The Activity operation row
 shows import progress and reopens the Project. Task Browser clips use the
-separate Task-scoped store and Review player described below.
+separate Task-scoped store and Review player described under
+[TaskReviewThreads](work-and-projects.md#taskreviewthreads).
 See the [guide](../../guides/walkthroughs.md#verification-limits) for evidence owners
 and explicit recognition, hosted and publication limits.

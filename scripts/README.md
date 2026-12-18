@@ -18,7 +18,7 @@ when. Its schedule is generated from `scripts/verification-lanes.mjs`.
 | `scripts/__tests__/` | Vitest suites for the entry points and helpers above. A test that spawns a child process is classified in `scripts/vitest-resource-manifest.mjs`. |
 | `scripts/fixtures/` | Inputs and small executable helpers (capture and probe servers) used by tests and by `region-grid-parity.mjs`. |
 | `scripts/templates/` | Android and iOS project templates copied by the native build scripts. |
-| `scripts/bench/` | Hand-run benchmarks. Not part of any gate. |
+| `scripts/bench/` | Benchmarks, mostly hand-run. `station-weight*` also runs in the `Performance: Station weight` workflow, which fails when a request budget is exceeded. |
 | `scripts/evals/` | Hand-run [evals](evals/README.md): a paid model against Station's real tool text. CI runs only their graders' tests. |
 
 ## Entry points by purpose

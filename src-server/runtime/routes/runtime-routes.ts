@@ -341,6 +341,7 @@ import { RouteError } from '../../utils/route-error.js';
 import { bindLocalMediaPreviews } from '../bootstrap/local-media-runtime.js';
 import { admitBackgroundACPConnections } from '../bootstrap/runtime-background-tasks.js';
 import { registerConversationDeliveryShutdown } from '../bootstrap/runtime-shutdown.js';
+import type { StationHttpApp } from '../bootstrap/station-http-app.js';
 import {
   isSupervisedEnvironment,
   requestSupervisorHandoff,
@@ -480,7 +481,6 @@ import type { LoadedManagedPolicy } from '@kontourai/station-shared/managed-poli
 import { isStationNativeShellOrigin } from '@kontourai/station-shared/native-shell-origin';
 import { operatorCliCommand } from '@kontourai/station-shared/ports';
 import type { Agent } from '@voltagent/core';
-import type { HonoServerConfig } from '@voltagent/server-hono';
 import type { Context } from 'hono';
 import { setCookie } from 'hono/cookie';
 import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
@@ -577,6 +577,7 @@ import { createConsentNativeRoutes } from '../../routes/consent/consent-native-r
 import { createHomeAuthorityRoutes } from '../../routes/environments/home-authority-routes.js';
 import { createPeerChatRoutes } from '../../routes/environments/peer-chat-routes.js';
 import { createPeerCredentialRoutes } from '../../routes/environments/peer-credential-routes.js';
+import { PeerEnrollmentReview } from '../../routes/environments/peer-enrollment-review.js';
 import { createPeerReadinessRoutes } from '../../routes/environments/peer-readiness-routes.js';
 import {
   createDiffCommentRoutes,
@@ -727,6 +728,7 @@ import { createPluginRoutes } from '../../routes/plugins/plugins.js';
 import { createRegistryRoutes } from '../../routes/plugins/registry.js';
 import { createFocusPresenceRoutes } from '../../routes/presence/focus-presence-routes.js';
 import { createCodingRoutes } from '../../routes/projects/coding.js';
+import { createFleetPlacementRoutes } from '../../routes/projects/fleet-placement-routes.js';
 import { createFsRoutes } from '../../routes/projects/fs.js';
 import { createWorkflowRoutes } from '../../routes/projects/layouts.js';
 import { createProjectLearningReviewRoutes } from '../../routes/projects/learning-review-routes.js';
@@ -784,6 +786,7 @@ import {
 } from '../../routes/system/config.js';
 import { createDiagnosticsRoutes } from '../../routes/system/diagnostics.js';
 import { createFeaturePreviewRoutes } from '../../routes/system/feature-previews.js';
+import { createLinkedConversationHistoryRoutes } from '../../routes/system/linked-conversation-history.js';
 import { createManagedPolicyRoutes } from '../../routes/system/managed-policy-routes.js';
 import { createNativeDeviceProofBindingRoutes } from '../../routes/system/native-device-proof-binding-routes.js';
 import { createNativeDeviceProofSelfReceiptRoutes } from '../../routes/system/native-device-proof-self-receipt-routes.js';
@@ -962,7 +965,10 @@ import { DiagnosticsService } from '../../services/infra/diagnostics-service.js'
 import { OperatingStateService } from '../../services/infra/operating-state-service.js';
 import { createServerLogReader } from '../../services/infra/server-log-reader.js';
 import { createStationStorageProbe } from '../../services/infra/station-storage.js';
-import { createStorageReport } from '../../services/infra/storage-report.js';
+import {
+  createStorageReport,
+  scheduleStorageSamples,
+} from '../../services/infra/storage-report.js';
 import { TroubleshootService } from '../../services/infra/troubleshoot-service.js';
 import {
   createIntegrationStatusProbes,
@@ -1094,6 +1100,7 @@ import type { AttentionProjectionService } from '../../services/projects/attenti
 import { readCheckoutRemotes } from '../../services/projects/checkout-remote-reader.js';
 import { DiffCommentService } from '../../services/projects/diff-comment-service.js';
 import type { FileTreeService } from '../../services/projects/file-tree-service.js';
+import { compareFleetPlacement } from '../../services/projects/fleet-placement.js';
 import type { LayoutService } from '../../services/projects/layout-service.js';
 import { ProjectBindingsStore } from '../../services/projects/project-binding-store.js';
 import { ProjectContributionService } from '../../services/projects/project-contribution-service.js';
@@ -1421,7 +1428,7 @@ import {
   createWorkspacePaneHostActorFor,
 } from './workspace-pane-host-actions.js';
 
-type HonoApp = Parameters<NonNullable<HonoServerConfig['configureApp']>>[0];
+type HonoApp = StationHttpApp;
 
 /**
  * #6048: what the reachability routes read about this Station. The routes
@@ -4896,17 +4903,8 @@ export function configureRuntimeRoutes(
   const storageReport = storagePreview
     ? createStorageReport(context.configLoader.getProjectHomeDir())
     : undefined;
-  if (storagePreview && storageReport && context.timers) {
-    const sample = () =>
-      storagePreview.select({
-        enabled: () => void storageReport.sample().catch(() => undefined),
-        disabled: () => {},
-      });
-    context.timers.push(
-      setTimeout(sample, 60_000).unref(),
-      setInterval(sample, 60 * 60_000).unref(),
-    );
-  }
+  if (storagePreview && storageReport && context.timers)
+    scheduleStorageSamples(storagePreview, storageReport, context.timers);
   context.app.route(
     '/api/diagnostics',
     createDiagnosticsRoutes(
@@ -4994,6 +4992,32 @@ export function configureRuntimeRoutes(
       deploymentAuthentication: context.deploymentAuthentication,
     }),
   );
+  if (
+    !hostedTenantRegistry &&
+    !isHostedTenantExecutionRequired() &&
+    context.orchestrationEventStore
+  ) {
+    context.app.route(
+      '/api/auth',
+      createLinkedConversationHistoryRoutes({
+        home: context.configLoader.getProjectHomeDir(),
+        stationName: async () =>
+          resolveStationName(
+            (await context.configLoader.loadAppConfig()).stationName,
+          ),
+        security: context.environmentSecurityService,
+        resolveRequestPrincipal: resolveOrchestrationRequestPrincipal,
+        deploymentAuthentication: context.deploymentAuthentication,
+        store: context.orchestrationEventStore,
+        preview: context.featurePreviews.bind({
+          id: 'linked-conversation-history',
+          label: 'Linked conversation history',
+          description:
+            'Read personal chats on the same device over direct and Tailscale connections.',
+        }),
+      }),
+    );
+  }
   context.app.route(
     '/api/secret-bindings',
     createSecretBindingRoutes(
@@ -8169,9 +8193,8 @@ export function configureRuntimeRoutes(
       },
     }),
   );
-  // #484 phase A: one lazy receiver-side admission service over the SAME
-  // pinned stores the contribution projection mount composes below (both
-  // mount inside this function; the closure only runs at request time).
+  // Admission and contribution queries share the same receiver service.
+  // The Project stores are composed later, before either is used.
   let receiverContributionService: ProjectContributionService | undefined;
   const receiverContributionServiceFor = () =>
     (receiverContributionService ??= new ProjectContributionService({
@@ -9722,11 +9745,14 @@ export function configureRuntimeRoutes(
       // #484 phase A: the receiver's offer admission for the explicit
       // portable-execution intent, over the SAME contribution stores the
       // projection mount uses.
-      authorizeReceiverExecution: (input, authorityCurrent) =>
-        receiverContributionServiceFor().authorizeReceiverExecution(
+      authorizeReceiverExecution: async (input, authorityCurrent) => ({
+        ...(await receiverContributionServiceFor().authorizeReceiverExecution(
           input,
           authorityCurrent,
-        ),
+        )),
+        assertStartCapacity: () =>
+          context.orchestrationEventStore?.runnerCapacity.assertAvailable(),
+      }),
       // #484 no-onward-hop: the inbound credential's server-owned
       // paired-device kind via the canonical composition (the SAME
       // `identifyDevice` lookup the principal resolver above uses) —
@@ -11465,28 +11491,37 @@ export function configureRuntimeRoutes(
     return taskMemberAdmission.admit(request, id, 'view') !== undefined;
   }
 
+  const canManageProjectContribution = (request: Request) =>
+    isBoundRuntimeOwner(request) &&
+    isOperatorInPersonNotAgent(request) &&
+    isRequestPrincipalCurrent(request) &&
+    !isHostedTenantExecutionRequired() &&
+    !isPrincipalScopedAgentRequest(request);
   context.app.route(
     '/api/project-contributions',
-    createProjectContributionRoutes(
-      new ProjectContributionService({
-        source: context.storageAdapter,
-        manifests: contributionResolution.manifests as ProjectManifestStore,
-        bindings: contributionResolution.bindings as ProjectBindingsStore,
-        resolver: contributionResolution.resolver as ProjectResourceResolver,
-        config: context.configLoader,
-      }),
-      {
-        canManage: (request) =>
-          isBoundRuntimeOwner(request) && isRequestPrincipalCurrent(request),
-        canQuery: (request) => {
-          return delegationContributionQueryAuthorized(request, {
-            current: isRequestPrincipalCurrent,
-            identify: (credential) =>
-              context.environmentSecurityService.identifyDevice(credential),
-          });
-        },
+    createProjectContributionRoutes(receiverContributionServiceFor(), {
+      capacity: () =>
+        hostSettings
+          ? context.featurePreviews.stationFleet.select({
+              enabled: () => context.orchestrationEventStore?.runnerCapacity,
+              disabled: () => undefined,
+            })
+          : undefined,
+      reviewEnabled: () =>
+        !hostedTenantRegistry &&
+        context.featurePreviews.stationFleet.select({
+          enabled: () => true,
+          disabled: () => false,
+        }),
+      canManage: canManageProjectContribution,
+      canQuery: (request) => {
+        return delegationContributionQueryAuthorized(request, {
+          current: isRequestPrincipalCurrent,
+          identify: (credential) =>
+            context.environmentSecurityService.identifyDevice(credential),
+        });
       },
-    ),
+    }),
   );
   const sharedTasks = context.projectSharedTasks
     ? new ProjectSharedTaskService({
@@ -11922,6 +11957,45 @@ export function configureRuntimeRoutes(
     }
     return false;
   };
+  const fleetPlacement: Parameters<typeof createFleetPlacementRoutes>[0] = {
+    enabled: () =>
+      !hostedTenantRegistry &&
+      context.featurePreviews.stationFleet.select({
+        enabled: () => true,
+        disabled: () => false,
+      }),
+    owner: canManageProjectContribution,
+    matches: (input) => {
+      try {
+        const project = context.storageAdapter.getProject(input.projectSlug);
+        if (!project || project.id !== input.localProjectId) return false;
+        const manifest = contributionResolution.manifests.readRecord(
+          project.slug,
+        );
+        if (!manifest) return false;
+        const identity = parseProjectPortableIdentity(manifest);
+        return (
+          identity.id === input.portableProjectId &&
+          identity.repos.some((repo) => repo.id === input.resourceId)
+        );
+      } catch {
+        return false;
+      }
+    },
+    peers: peerCredentialStore,
+    readiness: peerReadiness,
+    forwarder: remoteStations,
+    self: () =>
+      context.environmentSecurityService.devicePairing.environmentId(),
+    hasSsh: (id) =>
+      context.sshEnvironmentService
+        .list()
+        .some((entry) => entry.profile.environmentId === id),
+  };
+  context.app.route(
+    '/api/project-contributions',
+    createFleetPlacementRoutes(fleetPlacement),
+  );
   const projectReadGuard = async (
     c: Parameters<typeof resolveOrchestrationRequestPrincipal>[0] & {
       req: {
@@ -13828,6 +13902,19 @@ export function configureRuntimeRoutes(
             .environmentId,
       ),
       peerReadiness,
+      !hostedTenantRegistry && !isHostedTenantExecutionRequired()
+        ? new PeerEnrollmentReview(
+            context.featurePreviews.bind({
+              id: 'owner-task-connections',
+              label: 'Local task connections',
+              description:
+                'Review a new task destination in the desktop app or local browser before requesting access.',
+            }),
+            context.consentChannel,
+            context.environmentSecurityService,
+            hostname(),
+          )
+        : undefined,
     ),
   );
   context.app.route(
@@ -14593,6 +14680,14 @@ export function configureRuntimeRoutes(
       },
     ),
   );
+  // Flow dispatch records peer activity under the same principal as a
+  // delegation from chat. Bind that principal before any claim is taken.
+  context.app.on(
+    'POST',
+    '/api/projects/:slug/work-items/assignments',
+    bindConversationReadAuthority,
+  );
+  const flowClaims = new AssignmentClaimService({ logger: context.logger });
   context.app.route(
     '/api/projects/:slug/work-items',
     createWorkItemRoutes(workItemProviderService, {
@@ -14637,9 +14732,49 @@ export function configureRuntimeRoutes(
       // instance from the one `StationRuntime` wires into
       // `taskGraphService` (roadmap #584) is cheap and avoids widening
       // this function's context type just to share one.
-      assignmentClaimService: new AssignmentClaimService({
-        logger: context.logger,
-      }),
+      assignmentClaimService: flowClaims,
+      fleet: context.orchestrationEventStore
+        ? {
+            enabled: fleetPlacement.enabled,
+            owner: fleetPlacement.owner,
+            matches: (input, workspace) => {
+              const directory = resolveWorkspacePath(input.projectSlug);
+              return (
+                !!directory &&
+                resolve(directory) === resolve(workspace) &&
+                fleetPlacement.matches(input)
+              );
+            },
+            store: () => context.orchestrationEventStore!.flowAssignmentStore(),
+            claims: flowClaims,
+            authority: conversationReadAuthorityForRequest,
+            lockRoot: context.configLoader.getProjectHomeDir(),
+            projectId: (slug) => context.projectService.getProject(slug)?.id,
+            workspace: (slug) =>
+              resolveProjectWorkspacePath(slug, { resolver: roomResolution }),
+            unjoined: (slug, subject) =>
+              !context.taskGraphService.findOpenTaskForWorkItem(subject, {
+                projectId: slug,
+                boardChecked: true,
+              }),
+            compare: (input, current, signal) =>
+              compareFleetPlacement(input, fleetPlacement, current, signal),
+            delegate: stationServerEntry((input) =>
+              delegateTask(input, context.orchestrationService, remoteStations),
+            ),
+            inspect: stationServerEntry((ref) =>
+              inspectRemoteDelegationAttempt(ref, remoteStations),
+            ),
+            observe: stationServerEntry((ref, taskId) =>
+              observeRemoteDelegatedChild(
+                ref.environmentId,
+                taskId,
+                remoteStations,
+                ref,
+              ),
+            ),
+          }
+        : undefined,
     }),
   );
   context.app.route(
@@ -20358,7 +20493,7 @@ export function configureDevicePairingHostRoutes(
     // whether Rename would go through: an operator session confirms with its
     // passkey, anyone else renames as the credential they hold.
     const renameSession = operatorSession(c.req.raw);
-    const renameApproval: DeviceAccessApproval | null = renameSession
+    const accessApproval: DeviceAccessApproval | null = renameSession
       ? {
           kind: 'operator-passkey',
           passkeyId: renameSession.passkeyId,
@@ -20366,6 +20501,10 @@ export function configureDevicePairingHostRoutes(
         }
       : currentDeviceAccessApproval(c, c.req.raw);
     const devices = pairing.listDevices();
+    const mayRevokeDelegation =
+      accessApproval !== null &&
+      devices.some((device) => device.kind === 'delegation') &&
+      pairing.mayRevokeDelegation(accessApproval);
     const connected = options.connectedClientPresence?.snapshot(
       devices
         .filter((device) => device.revokedAt === null)
@@ -20389,8 +20528,13 @@ export function configureDevicePairingHostRoutes(
           : {}),
         connectedClients: connected?.get(device.id) ?? null,
         viewerCanRename:
-          renameApproval !== null &&
-          pairing.mayRenameDevice(device.id, renameApproval),
+          accessApproval !== null &&
+          pairing.mayRenameDevice(device.id, accessApproval),
+        ...(device.kind === 'delegation'
+          ? {
+              viewerCanRevoke: device.revokedAt === null && mayRevokeDelegation,
+            }
+          : {}),
       })),
     });
   });
