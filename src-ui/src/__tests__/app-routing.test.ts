@@ -175,6 +175,7 @@ const CANONICAL_VIEWS = [
   { type: 'registry', tab: 'layouts' },
   { type: 'developer', tab: 'telemetry' },
   { type: 'standing-agents' },
+  { type: 'standing-agents', orbitId: 'team/one' },
   { type: 'schedule' },
   { type: 'automation', name: 'daily digest/one' },
   { type: 'settings' },

@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/connect-durable-pairing.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for native discovery candidate handling, a host-owned pairing endpoint suggestion slot and strict IndexedDB admission with held recovery for one-time pairing exchanges in Connect.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. The named package is private and is not versioned by the release configuration, so this note produces no version or publication. Native discovery on a device was not exercised.",
+
+  "sources": [],
+
+  "checks": []
+}

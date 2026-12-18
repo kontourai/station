@@ -1,0 +1,7 @@
+{
+  "revision": "19c0144e31158af42e3e30ec431a0fb240e01e3d",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Cites api.md for experimental Project S3 sources and as the general API reference in the integration table; the Project checkout freshness edits (upstreamCommit field, FETCH_HEAD and reflog estimate wording) change neither claim.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]}
+  ]
+}

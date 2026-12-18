@@ -1,0 +1,15 @@
+{
+  "revision": "b4926d4c6fe83b571b850a72698500ac6dbcb75f",
+
+  "notes": [
+    {"path":"docs/design/process-supervisor.md","note":"#6642: removed only the unused HonoServerConfig type re-export; stationHonoServer and createVoltAgentApp behavior are unchanged. Checked this document: no claim depends on that re-export.","inputs":["src-server/runtime/frameworks/voltagent-hono-runtime.ts"]},
+
+    {"path":"docs/guides/development.md","note":"#6642: removed only the unused HonoServerConfig type re-export; stationHonoServer and createVoltAgentApp behavior are unchanged. Checked this document: no claim depends on that re-export.","inputs":["src-server/runtime/frameworks/voltagent-hono-runtime.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"#6642: removed only the unused HonoServerConfig type re-export; stationHonoServer and createVoltAgentApp behavior are unchanged. Checked this document: no claim depends on that re-export.","inputs":["src-server/runtime/frameworks/voltagent-hono-runtime.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"#6642: removed only the unused HonoServerConfig type re-export; stationHonoServer and createVoltAgentApp behavior are unchanged. Checked this document: no claim depends on that re-export.","inputs":["src-server/runtime/frameworks/voltagent-hono-runtime.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6642: removed only the unused HonoServerConfig type re-export; stationHonoServer and createVoltAgentApp behavior are unchanged. Checked this document: no claim depends on that re-export.","inputs":["src-server/runtime/frameworks/voltagent-hono-runtime.ts"]}
+  ]
+}

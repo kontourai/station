@@ -53,14 +53,16 @@ Provenance labels:
 | grok-build | `grok-build` 1.0.66, npx `grok agent stdio` | `[]` is assumed | `_x.ai/models/update` method name (repo-observed, station#1935). Params are assumed |
 | opencode | `opencode` 1.19.3, `opencode acp` | `opencode-login` (recorded) | initialize, `sessionNew.configOptions` and permission option ids are recorded from OpenCode **1.18.18**, the same recording as `../fake-opencode-acp.mjs`. That is older than the registry pin |
 
-## Fake handlers no test drives yet
+## Fake handlers the qualification test does not drive
 
 The fake answers `session/set_mode` and `session/set_config_option`, but
-the qualification test does not call them yet. They are kept for the
-mode/model lanes. Treat their behavior as unverified until a test drives
-them. `authenticate` is driven by the engine sign-in tests
-(`services/acp/__tests__/engine-sign-in.process.test.ts`). The fake does not implement
-`session/load` or `session/cancel`.
+the qualification test does not call them. Other suites drive them
+(`acp-session-answers.process.test.ts` and `acp-kiro-parity.process.test.ts`
+beside the adapters). `authenticate` is driven by the engine sign-in tests
+(`services/acp/__tests__/engine-sign-in.process.test.ts`). The fake also
+answers and records `session/load`, `session/fork` and `session/delete`, and
+`session/resume` when the profile's initialize advertises it. It does not
+implement `session/cancel`.
 
 Every profile also runs the same fixed turn script (see the shared-fields
 table). A profile has no per-engine prompt script.

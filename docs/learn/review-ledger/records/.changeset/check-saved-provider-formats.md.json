@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/check-saved-provider-formats.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for checking a saved proxy's request format before an engine is routed through it, with the formats route, ENGINE_PROXY_FORMAT and the SDK mutation and error.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. The credential revision behavior and the first-launch check were not traced end to end.",
+
+  "sources": [],
+
+  "checks": []
+}

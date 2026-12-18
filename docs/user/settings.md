@@ -578,15 +578,15 @@ Edit or omit the notes drawn from later requests. Only the text you keep
 goes into the new setup. The original transcript, files and approvals stay
 in the source chat. Choose **Repeat weekly** to set a day and local time.
 **Start chat and save paused** starts a new **Ask first** chat, which can
-use model credits. Check the saved schedule on **Latest**. Choose
-**Manage routines** to run it once or turn on **Scheduled**. A one-time
+use model credits. Check the saved schedule in **Setup**. Use the routine controls to run it once or turn on **Scheduled**. A one-time
 run leaves the schedule paused. On older Stations, check the displayed UTC
 time because the local hour can shift when clocks change.
 
 To start from a template or keep an existing chat instead, follow these steps.
 
-1. Open **Orbit** and choose **Add to Orbit**.
-2. Pick a starter role or describe the work and choose **Review proposal**.
+1. Open **Orbit** and choose **Create Orbit agent**.
+2. Keep **Start from scratch** and describe the work, or choose a starter.
+   Select **Review proposal**.
    To keep a chat you own, select **Choose an existing chat**.
    It keeps its Agent and approval settings. Use a chat with restricted
    access. For a Project chat, Station checks the original Project and
@@ -596,14 +596,46 @@ To start from a template or keep an existing chat instead, follow these steps.
 4. For a new chat, choose **Start home chat** when ready. It starts with
    **Ask first** approvals. Saving alone sends no message.
 
-After starting a local chat, open **Latest** to see routine activity or
-**Conversation** to continue the chat. **Runs** shows up to 24 recent
+Open the agent’s name to search all your Orbit agents by name, task or
+template. Choose **Pin to sidebar** to add an agent to **Orbit agents**.
+Select its name there to open its workspace. Use its **⋯** menu to reorder
+agents within the group or unpin one. Orbit and Customize share your
+account’s limit of 32 pins. You can create more agents without pinning them.
+Session lists stay in **Chats**.
+
+Select a sidebar heading to collapse or expand **Orbit agents**, **Shortcuts**,
+**Projects** or **Apps**. Use the heading’s **⋯** menu to choose **Move section
+up** or **Move section down**. Your pins follow your account. Each device
+remembers its own section order and which sections you collapsed.
+
+After starting a local chat, **Dashboard** opens with your agent’s cards.
+On desktop, Orbit opens your home chat in Station’s right panel. Existing
+tabs stay available. Choose **Hide chat** to make more room. On phones and
+devices with a bottom dock only, choose **Open chat** or a follow-up
+action to bring up the chat from below.
+Older Stations keep the separate **Latest** and **Conversation** tabs.
+
+**Runs** shows up to 24 recent
 runs from current routines. Select a stitch on the patch or a row in the
 list, then **Run details** to open that run in Automations. Retries share
 one stitch. **Webhook routine** identifies the routine, which you can
 also run manually.
 
-**Latest** and **Runs** show a report when Station can match the run to
+On **Dashboard**, **Customize** lets you choose and reorder cards for
+the latest reply, linked pull requests and routine activity. Add a shortcut
+for a question you ask often. Choose **Save dashboard** to keep the layout
+on this Orbit agent. A shortcut or a card action appends text to the current
+draft. Edit it and choose **Send** when ready. Chat approvals still apply.
+
+To ask the agent for a layout, describe a change in the dashboard and choose
+**Draft request**. Check the message, which includes your current shortcut
+text, before sending it. A compatible reply offers **Review suggestion**.
+Edit the suggested cards and drafts, then save or cancel. If you get a
+regular reply, you can still use **Customize**. Suggestions cannot add
+tools or run code. Check a pull request’s recorded status separately from
+the agent’s explanation.
+
+The **Last run** card and **Runs** show a report when Station can match the run to
 a turn. The reply is the agent’s account. **Station recorded** shows the
 tool outcomes reported for that turn. A completed run can include a failed
 tool call. Check important claims against their sources. Expand the
