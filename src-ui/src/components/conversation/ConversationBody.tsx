@@ -1808,7 +1808,8 @@ function LiveConversationBody({
     ?.filter(
       (model) =>
         model.executionAgentId === activeSession.executionAgentId ||
-        onExecutionModelSelect !== undefined,
+        // Another engine is offered only when this client can start it.
+        (onExecutionModelSelect !== undefined && model.available !== false),
     )
     .map((model) =>
       model.executionAgentId === activeSession.executionAgentId
