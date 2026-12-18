@@ -2,7 +2,10 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { publishJsonFileWithOwnedLock } from '@kontourai/station-shared/json-file-storage';
-import type { Conversation, ConversationQueryOptions } from '@voltagent/core';
+import type {
+  Conversation,
+  ConversationQueryOptions,
+} from '../../domain/conversation-memory-storage.js';
 import { tornRecordQuarantinePath } from './memory-adapter-messages.js';
 import { MemoryAdapterPaths } from './memory-adapter-paths.js';
 

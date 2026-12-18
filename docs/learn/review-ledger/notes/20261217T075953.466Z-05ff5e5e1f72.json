@@ -1,0 +1,7 @@
+{
+  "revision": "db10e7afa97a18497f92b42b6322c8961e172d5e",
+
+  "notes": [
+    {"path":"packages/sdk/AGENTS.md","note":"Checked after the sdk.md mention-lookup edit: the scope file only routes to the SDK reference and states plugin import and evidence rules; nothing about mention lookup changed, so no prose change.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

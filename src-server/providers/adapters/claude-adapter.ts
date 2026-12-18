@@ -47,7 +47,6 @@ import {
 } from '@kontourai/station-contracts/provider';
 import {
   AGENT_STATION_TOOLS_UNAVAILABLE_CODE,
-  CONFINED_FULL_ACCESS_UNAVAILABLE_CODE,
   CONFINED_NETWORK_DENIED_CODE,
 } from '@kontourai/station-contracts/provider-failure';
 import type {
@@ -104,7 +103,6 @@ import {
   assertRequiredConfinementObserved,
   type ConfinementProvider,
   ConfinementRefusedError,
-  fallbackConfinementRecord,
   observedConfinementRecord,
 } from '../../security/confinement/confinement-provider.js';
 import {
@@ -1459,8 +1457,8 @@ interface SeatbeltStart {
 /** #4769: the distinct refused hosts a session reports, one warning each. */
 const MAX_REPORTED_NETWORK_DENIALS = 20;
 
-/** #4769: what each fallback to Auto means, in a restricted refusal. */
-const RESTRICTED_FALLBACK_REASONS: Record<ConfinementFallbackReason, string> = {
+/** Content-free reasons shared with the confinement preflight. */
+const CONFINEMENT_REFUSAL_REASONS: Record<ConfinementFallbackReason, string> = {
   'confined-credential-unavailable':
     'no credential a confined Claude session can use was found',
   'config-root-pinned':
@@ -1471,17 +1469,20 @@ const RESTRICTED_FALLBACK_REASONS: Record<ConfinementFallbackReason, string> = {
     "its folder is or contains your home folder or Station's data (or, under bubblewrap, a secret store the sandbox hides)",
 };
 
-/**
- * #4769: a start whose plan restricts the network but which would fall back
- * to Auto with nothing engaged (and so with an open network) is refused,
- * naming the fallback, rather than run open.
- */
-function restrictedNetworkFallbackRefusal(
+function claudeConfinementRefusal(
+  plan: ConfinementPlan,
   reason: ConfinementFallbackReason,
 ): ConfinementRefusedError {
+  const requirement = plan.network
+    ? 'a restricted network'
+    : 'workspace confinement';
+  const remedy =
+    reason === 'confined-credential-unavailable'
+      ? ` ${CONFINED_CLAUDE_CREDENTIAL_SETUP}`
+      : '';
   return new ConfinementRefusedError(
     'confinement_mechanism_unavailable',
-    `This claude session requires a restricted network, which cannot be applied to this start: ${RESTRICTED_FALLBACK_REASONS[reason]} (${reason}). Nothing started.`,
+    `This Claude session requires ${requirement}, which cannot be applied to this start: ${CONFINEMENT_REFUSAL_REASONS[reason]} (${reason}). Nothing started.${remedy}`,
   );
 }
 
@@ -1499,69 +1500,26 @@ function claudeRefusesBypassGrant(): boolean {
   );
 }
 
-/** #2494: the warning a start that fell back to Auto publishes. */
-
 const DEFAULT_CONFINEMENT_HANDSHAKE_TIMEOUT_MS = 60_000;
 
-/**
- * #2494: `input` run without the Seatbelt its plan asked for, for `reason`:
- * full access is applied as Auto (the `never` → `auto` downgrade the
- * approval posture used to make for every Claude workspace session), the
- * plan is dropped, and the record says why.
- */
-function withConfinementFallback<T extends ProviderSessionStartInput>(
-  input: T,
-  plan: ConfinementPlan,
-  reason: ConfinementFallbackReason,
-): T {
-  const next: T = {
-    ...input,
-    ...(readApprovalMode(input.modelOptions) === 'never'
-      ? { modelOptions: { ...input.modelOptions, approvalMode: 'auto' } }
-      : {}),
-    metadata: {
-      ...input.metadata,
-      [STATION_CONFINEMENT_RECORD_METADATA_KEY]: fallbackConfinementRecord(
-        plan,
-        reason,
-      ),
-    },
-  };
-  // The plan is removed, not left as `undefined`: no fallback start carries one.
-  delete next.confinementPlan;
-  return next;
+/** An omitted boundary is workspace. Never grant a missing or foreign plan host access. */
+function claudeConfinementPlan(
+  input: ProviderSessionStartInput,
+): SeatbeltStart['plan'] | undefined {
+  const plan = input.confinementPlan;
+  if (plan && isClaudeSpawnWrapMechanism(plan.mechanism))
+    return { ...plan, mechanism: plan.mechanism };
+  if (
+    plan ||
+    (input.confinement !== 'host' &&
+      readApprovalMode(input.modelOptions) === 'never')
+  )
+    throw new ConfinementRefusedError(
+      'confinement_mechanism_unavailable',
+      'This Claude session requires a workspace sandbox. No supported confinement plan was provided. Nothing started.',
+    );
+  return undefined;
 }
-
-/**
- * #2494: defence in depth. A start the server marked `workspace` runs full
- * access only under a Seatbelt plan, which the adapter applies only once it
- * observes the profile; without one (a start path that skipped resolving
- * its confinement) full access is applied as Auto here, never spawned
- * unconfined. An absent confinement is `workspace`, by contract.
- */
-function withoutUnconfinedFullAccess<T extends ProviderSessionStartInput>(
-  input: T,
-): T {
-  return (input.confinement ?? 'workspace') === 'workspace' &&
-    !isClaudeSpawnWrapMechanism(input.confinementPlan?.mechanism) &&
-    readApprovalMode(input.modelOptions) === 'never'
-    ? {
-        ...input,
-        modelOptions: { ...input.modelOptions, approvalMode: 'auto' },
-      }
-    : input;
-}
-
-const CONFINEMENT_FALLBACK_MESSAGES: Record<ConfinementFallbackReason, string> =
-  {
-    'confined-credential-unavailable': `Full access runs as Auto: no credential a confined Claude session can use was found. ${CONFINED_CLAUDE_CREDENTIAL_SETUP}`,
-    'config-root-pinned':
-      'Full access runs as Auto: this session continues a conversation kept in your own Claude configuration, which a confined session may not write.',
-    'resume-bound-elsewhere':
-      'Full access runs as Auto: this session resumes a conversation recorded under another Claude configuration home.',
-    'workspace-too-broad':
-      "Full access runs as Auto: this session's folder is or contains your home folder or Station's data, so confining it to that folder would confine nothing.",
-  };
 
 const DEFAULT_PRE_TOOL_POLICY_TIMEOUT_MS = 5_000;
 
@@ -2018,7 +1976,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           nativeResumeBindingKey: restriction.nativeBindingKey,
         };
       }
-      input = withoutUnconfinedFullAccess(input);
+      const plan = claudeConfinementPlan(input);
       if (
         input.requireNativeResumeIdentity &&
         !claudeResumeSessionId(input.resumeCursor)
@@ -2082,10 +2040,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         ? usageCredentialAccountKey(this.provider, resolvedHome.profileRef)
         : undefined;
       const sdk = await loadClaudeAgentSdk();
-      // #2494: a plan that engages Seatbelt confines this start, or (for a
-      // reason a check derives) runs it at Auto with nothing engaged. Every
-      // other start takes the same synchronous path as before.
-      if (!isClaudeSpawnWrapMechanism(input.confinementPlan?.mechanism)) {
+      if (!plan) {
         const docs = resolveClaudeStationDocs(input);
         const stationDocs = docs ? await docs : undefined;
         if (docs) input.signal?.throwIfAborted();
@@ -2109,19 +2064,19 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           stationDocs,
         );
       }
-      const seatbelt = await this.prepareSeatbeltStart(input, {
+      const seatbelt = await this.prepareSeatbeltStart(input, plan, {
         appHomeEnv,
         connectionEnv,
         augmentedEnv,
         globalConfigPinned: Boolean(sourceCursor),
         usageAccountKey,
       });
-      const session = await this.startTrackedSession(
+      return await this.startTrackedSession(
         sdk,
-        seatbelt.input,
-        seatbelt.input.persistSession === true,
+        input,
+        input.persistSession === true,
         skillsReport,
-        seatbelt.confined?.appHomeEnv ?? appHomeEnv,
+        seatbelt.appHomeEnv,
         connectionEnv,
         overlayDir,
         augmentedEnv,
@@ -2129,34 +2084,21 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         claudeExecutable,
         usageAccountKey,
         connectionLaunch?.route,
-        seatbelt.confined,
+        seatbelt,
         await this.options.resolvePluginGateways?.(input),
         oauthTokens,
         artifactsEnv,
       );
-      if (seatbelt.fallback)
-        this.publishConfinementFallback(
-          input.threadId,
-          seatbelt.fallback,
-          input.confinementPlan?.mechanism,
-        );
-      return session;
     } catch (error) {
       this.options.revokeStationControlCallerToken?.(input.threadId);
       throw error;
     }
   }
 
-  /**
-   * #2494: what a start whose plan names `seatbelt` runs as. In order, a
-   * start pinned to the global configuration root, a workspace too broad to
-   * confine, a missing confined credential, or a resume recorded under
-   * another configuration home falls back to Auto with nothing engaged and
-   * the reason recorded. Otherwise its Station-owned directories and grants
-   * are prepared, for `startTrackedSession` to spawn through the provider.
-   */
+  /** A planned start must have a usable sandbox before the SDK can launch. */
   private async prepareSeatbeltStart(
     input: ProviderSessionStartInput,
+    plan: SeatbeltStart['plan'],
     context: {
       appHomeEnv: Record<string, string> | undefined;
       connectionEnv: Record<string, string> | undefined;
@@ -2164,13 +2106,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       globalConfigPinned: boolean;
       usageAccountKey: string | undefined;
     },
-  ): Promise<{
-    input: ProviderSessionStartInput;
-    confined?: SeatbeltStart;
-    fallback?: ConfinementFallbackReason;
-  }> {
-    const plan = input.confinementPlan;
-    if (!plan || !isClaudeSpawnWrapMechanism(plan.mechanism)) return { input };
+  ): Promise<SeatbeltStart> {
     const stationHome = canonicalPath(
       this.options.confinedStationHome ?? resolveHomeDir(),
     );
@@ -2186,10 +2122,9 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       stationHome,
       mechanism: plan.mechanism,
     });
-    let fallback = 'fallback' in decision ? decision.fallback : undefined;
+    if ('fallback' in decision)
+      throw claudeConfinementRefusal(plan, decision.fallback);
     if (
-      !fallback &&
-      'configDir' in decision &&
       input.nativeResumeBindingKey &&
       input.nativeResumeBindingKey !==
         nativeResumeBindingKey(
@@ -2198,20 +2133,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           context.usageAccountKey ?? null,
         )
     )
-      fallback = 'resume-bound-elsewhere';
-    // #4769: under a restricted network a fallback would run the engine at
-    // Auto with nothing engaged, its network open, so it is refused.
-    if ((fallback || !('configDir' in decision)) && plan.network)
-      throw restrictedNetworkFallbackRefusal(fallback ?? 'workspace-too-broad');
-    if (fallback || !('configDir' in decision))
-      return {
-        input: withConfinementFallback(
-          input,
-          plan,
-          fallback ?? 'workspace-too-broad',
-        ),
-        fallback: fallback ?? 'workspace-too-broad',
-      };
+      throw claudeConfinementRefusal(plan, 'resume-bound-elsewhere');
     // #4769: a restricted network is refused before anything is prepared
     // when its policy or the model endpoint cannot be read.
     const allowedHosts = plan.network
@@ -2252,23 +2174,20 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     // The secure-store override is dropped by the spawn wrapper, from
     // whichever layer it comes, not here.
     return {
-      input,
-      confined: {
-        plan: { ...plan, mechanism: plan.mechanism },
-        provider:
-          this.options.seatbeltProvider ??
-          claudeSpawnWrapProvider(plan.mechanism),
-        launch,
-        ...(egress ? { egress } : {}),
-        appHomeEnv: {
-          ...context.appHomeEnv,
-          CLAUDE_CONFIG_DIR: launch.configDir,
-        },
-        configuredKeys: new Set([
-          ...Object.keys(context.connectionEnv ?? {}),
-          ...Object.keys(context.appHomeEnv ?? {}),
-        ]),
+      plan,
+      provider:
+        this.options.seatbeltProvider ??
+        claudeSpawnWrapProvider(plan.mechanism),
+      launch,
+      ...(egress ? { egress } : {}),
+      appHomeEnv: {
+        ...context.appHomeEnv,
+        CLAUDE_CONFIG_DIR: launch.configDir,
       },
+      configuredKeys: new Set([
+        ...Object.keys(context.connectionEnv ?? {}),
+        ...Object.keys(context.appHomeEnv ?? {}),
+      ]),
     };
   }
 
@@ -2523,30 +2442,6 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       this.options.nativeSessionOwnership?.retired(threadId);
   }
 
-  /** #2494: says, once per start, that full access ran as Auto and why. */
-  private publishConfinementFallback(
-    threadId: string,
-    reason: ConfinementFallbackReason,
-    mechanism?: ConfinementPlan['mechanism'],
-  ): void {
-    // #4770: bubblewrap also refuses a folder holding a hidden secret.
-    const message =
-      reason === 'workspace-too-broad' && mechanism === 'bubblewrap'
-        ? `${CONFINEMENT_FALLBACK_MESSAGES[reason]} Under the bubblewrap sandbox this also covers a folder inside, or containing, a secret store the sandbox hides.`
-        : CONFINEMENT_FALLBACK_MESSAGES[reason];
-    this.publish({
-      eventId: crypto.randomUUID(),
-      provider: this.provider,
-      threadId,
-      createdAt: new Date().toISOString(),
-      method: 'runtime.warning',
-      severity: 'warning',
-      message,
-      code: CONFINED_FULL_ACCESS_UNAVAILABLE_CODE,
-      details: { reason },
-    });
-  }
-
   async adoptSession(
     input: ProviderSessionAdoptInput,
     hooks?: ProviderAdoptionHooks,
@@ -2559,28 +2454,12 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     if (this.sessions.has(input.threadId)) {
       throw new Error(`Claude session already exists: ${input.threadId}`);
     }
-    input = withoutUnconfinedFullAccess(input);
+    const plan = claudeConfinementPlan(input);
     if (input.sourceBoundary)
       throw new Error('Claude does not support a completed-turn fork cutoff.');
-    // #2494: adoption deliberately pins the global configuration root
-    // (archive#896 decision 2), which a confined engine may not write, so a
-    // plan for a spawn-wrapped mechanism (Seatbelt, or bubblewrap since
-    // #4770) runs at Auto here instead.
-    const adoptionFallback = isClaudeSpawnWrapMechanism(
-      input.confinementPlan?.mechanism,
-    )
-      ? ('config-root-pinned' as const)
-      : undefined;
-    // #4769: and under a restricted network that Auto start would run open,
-    // so it is refused instead.
-    if (adoptionFallback && input.confinementPlan?.network)
-      throw restrictedNetworkFallbackRefusal(adoptionFallback);
-    if (adoptionFallback && input.confinementPlan)
-      input = withConfinementFallback(
-        input,
-        input.confinementPlan,
-        adoptionFallback,
-      );
+    // Adoption pins the global configuration root. Refuse before reserving
+    // or forking a transcript that a sandbox cannot continue.
+    if (plan) throw claudeConfinementRefusal(plan, 'config-root-pinned');
     if (input.sourceAffinity || this.options.resolveSourceHome) {
       this.requireSourceHome(input.sourceAffinity);
       input = {
@@ -2642,26 +2521,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       const claudeExecutable = launchedClaudeExecutable(
         await this.resolveClaudeExecutable(connectionLaunch),
       );
-      if (!adoptionFallback)
-        return this.startTrackedSession(
-          sdk,
-          { ...input, resumeCursor, persistSession: true },
-          true,
-          skillsReport,
-          undefined,
-          connectionEnv,
-          overlayDir,
-          augmentedEnv,
-          preToolPolicy,
-          claudeExecutable,
-          undefined,
-          connectionLaunch?.route,
-          undefined,
-          await this.options.resolvePluginGateways?.(input),
-          oauthTokens,
-          artifactsEnv,
-        );
-      const session = await this.startTrackedSession(
+      return await this.startTrackedSession(
         sdk,
         { ...input, resumeCursor, persistSession: true },
         true,
@@ -2679,8 +2539,6 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         oauthTokens,
         artifactsEnv,
       );
-      this.publishConfinementFallback(input.threadId, adoptionFallback);
-      return session;
     } catch (error) {
       // With lifecycle reporting, the durable owner has the child cursor (or
       // the reservation marker) and owns cleanup. Deleting here too would
@@ -3153,9 +3011,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         ...(mapPermissionModeToApprovalMode(permissionMode)
           ? {
               approvalMode: mapPermissionModeToApprovalMode(permissionMode),
-              // #2493/#2494: a `workspace` session's `never` runs here only
-              // inside an observed Seatbelt profile; otherwise it arrives as
-              // `auto` (approval-posture.ts, or a confinement fallback).
+              // Workspace full access requires an observed sandbox.
               confinement: input.confinement ?? 'workspace',
             }
           : {}),
@@ -4905,7 +4761,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       name: 'Confined Claude credential',
       description: credential.available
         ? `Workspace full-access Claude sessions run inside Station's Seatbelt profile, authenticated by ${credential.source === 'environment' ? 'a credential in their environment' : 'the credential in their Station-owned configuration'}.`
-        : `No credential a confined Claude session can use was found, so workspace full-access Claude sessions run at Auto. ${CONFINED_CLAUDE_CREDENTIAL_SETUP}`,
+        : `Full-access workspace sessions require a confined Claude credential. ${CONFINED_CLAUDE_CREDENTIAL_SETUP}`,
       status: credential.available ? 'installed' : 'missing',
       category: 'optional',
       installGuide: {

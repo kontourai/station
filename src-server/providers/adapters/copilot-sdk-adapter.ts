@@ -754,9 +754,9 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
       ...(input.clientTurnId ? { clientTurnId: input.clientTurnId } : {}),
       metadata: { approvalMode: record.mode },
     });
-    const prompt = input.ambientContext
-      ? `${input.ambientContext}\n\n${input.input}`
-      : input.input;
+    // `input` already carries any ambient context (the orchestration composes
+    // it; `ambientContext` only records what was composed), so it is sent as is.
+    const prompt = input.input;
     try {
       const messageId = await record.copilot.send({
         prompt,

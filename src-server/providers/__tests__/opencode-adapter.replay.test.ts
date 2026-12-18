@@ -1765,6 +1765,26 @@ describe('OpenCodeAdapter over the native transport (2.3.0 replay)', () => {
     expect(h.replay.made('POST', '/api/session')).toHaveLength(0);
   });
 
+  test('refuses unsandboxed workspace full access before leasing an OpenCode process', async () => {
+    const h = await setup({ scenario: 'basic' });
+    const input = {
+      threadId: 'thread-1',
+      provider: 'opencode' as const,
+      cwd: '/replay/proj',
+      metadata: { connectionId: 'opencode' },
+      modelOptions: { approvalMode: 'never' },
+    };
+    const refusal = { code: 'confinement_mechanism_unavailable' };
+    await expect(h.adapter.preflightStart(input)).rejects.toMatchObject(
+      refusal,
+    );
+    await expect(
+      h.adapter.startSession({ ...input, confinement: 'workspace' }),
+    ).rejects.toMatchObject(refusal);
+    expect(h.leaser.acquired).toHaveLength(0);
+    expect(h.replay.made('POST', '/api/session')).toHaveLength(0);
+  });
+
   test('a governed start sends Station rules and pins a governed agent', async () => {
     const h = await setup({ scenario: 'basic' });
     await h.adapter.preflightStart({

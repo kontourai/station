@@ -22,8 +22,12 @@ coordinate one compatible repair. After 20 hours without a scheduled run,
 Main: Health puts a notice above the last failure on the same tracker.
 It assigns the policy owner even if the schedule has never run. Check the
 workflow status and the linked run before dispatching a diagnostic scan.
-A manual run cannot clear a missed schedule. Recovery requires a successful
-scheduled audit of every scope and the usual day without a failed run.
+Main: Health closes the tracker only after one successful `audit` job in the
+reported run attempt passes the npm and Cargo checks and uploads the native
+decision. The workflow must also have gone a day without a failed run.
+For a missed schedule, GitHub must have created the scheduled run within the
+20-hour tolerance. A manual dispatch or a rerun of an older scheduled run
+cannot clear that notice.
 
 Stable RC/final publication requires a fresh blocking scan of the
 exact candidate graph. [The release gate](../../scripts/release-advisory-gate.mjs)
@@ -49,6 +53,16 @@ TestFlight upload, including the internal cohort entrypoint. Nightly TestFlight
 skips the advisory job and retains its existing source, artifact and provider
 gates. Operational failures retain a separate `NOT_VERIFIED` receipt with
 `scanCompleted: false`; it cannot stand in for a completed clean scan.
+
+The [admission check](../../scripts/release-advisory-window.mjs) combines the
+successful native and npm decisions for one run, attempt, publication step,
+source and policy revision. Both receipts must be retained. The decision
+expires six hours after the earlier scan began, matching the schedule interval.
+The seven-day RustSec database limit and UTC midnight on an npm approval's
+expiry date can shorten that window. The first step of each distributing job
+checks the decision after runner and environment waits. It reserves the
+job's entire timeout so even its last write has time left. A later pointer
+job checks again. See [release recovery](releasing.md#expired-release-scans).
 
 This workflow coverage starts with tags whose `release.yml` contains the new
 gate. Old tag-push definitions and reruns retain their old YAML and are not

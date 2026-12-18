@@ -398,7 +398,7 @@ describe('#2494: the Claude adapter confines a full-access workspace start with 
     });
     const handshake = deferred<unknown>();
     const query = startingQuery(handshake.promise);
-    // Use the real SDK to construct the CLI argv, stopping only at the actual spawn.
+    // Let the real SDK write its launch configuration to the fake engine.
     const sdk = await vi.importActual<
       typeof import('@anthropic-ai/claude-agent-sdk')
     >('@anthropic-ai/claude-agent-sdk');
@@ -419,13 +419,24 @@ describe('#2494: the Claude adapter confines a full-access workspace start with 
       agent: { slug: 'oauth-agent', toolServers: [def] },
     });
     await vi.waitFor(() =>
-      expect(FakeClaudeChild.newest?.spawnArgs.args).toContain('--mcp-config'),
+      expect(query.initializationResult).toHaveBeenCalled(),
     );
     const child = FakeClaudeChild.newest!;
     expect(child.spawnArgs.command).toBe('/usr/bin/sandbox-exec');
-    const args = child.spawnArgs.args;
-    const config = JSON.parse(args[args.indexOf('--mcp-config') + 1]!);
-    const url = config.mcpServers.remote.url;
+    // The SDK sends MCP servers in the first control request over stdin.
+    let stdin = '';
+    await vi.waitFor(() => {
+      stdin += child.stdin.read() ?? '';
+      expect(stdin).toContain('\n');
+    });
+    expect(stdin).not.toContain('remote-bearer-canary');
+    const frame = JSON.parse(stdin.split('\n', 1)[0]!);
+    expect(frame).toMatchObject({
+      type: 'control_request',
+      request: { subtype: 'initialize' },
+    });
+    const url = frame.request.mcpServers.remote.url;
+    expect(JSON.stringify(child.spawnArgs)).not.toContain(url);
     expect(url).toContain('/mcp/oauth-proxy/remote/confined-proxy?token=');
     expect(JSON.stringify(child.spawnArgs)).not.toContain(
       'remote-bearer-canary',
@@ -612,18 +623,48 @@ describe('#2494: the Claude adapter confines a full-access workspace start with 
     await expect(adapter.hasSession('lift-fails')).resolves.toBe(true);
   });
 
-  test('a never start with no confinement field and no plan counts as workspace and runs at Auto', async () => {
-    createAdapter();
-    const query = startingQuery(Promise.resolve({}));
-    await adapter.startSession({
-      provider: 'claude',
-      threadId: 'absent-confinement',
-      cwd: workspace,
-      modelOptions: { approvalMode: 'never' },
+  async function expectRefusal(
+    threadId: string,
+    start: Promise<unknown>,
+    reason: string,
+  ) {
+    await expect(start).rejects.toMatchObject({
+      name: 'ConfinementRefusedError',
+      code: 'confinement_mechanism_unavailable',
+      message: expect.stringContaining(reason),
     });
-    expect(query.options).toMatchObject({ permissionMode: 'acceptEdits' });
-    expect(query.options?.allowDangerouslySkipPermissions).toBeUndefined();
-  });
+    expect(mockQuery).not.toHaveBeenCalled();
+    expect(mockForkSession).not.toHaveBeenCalled();
+    await expect(adapter.hasSession(threadId)).resolves.toBe(false);
+  }
+
+  test.each([
+    ['omitted', {}],
+    ['missing plan', { confinement: 'workspace' }],
+    [
+      'wrong engine',
+      {
+        confinement: 'workspace',
+        confinementPlan: { ...SEATBELT_PLAN, mechanism: 'codex-sandbox' },
+      },
+    ],
+  ] as const)(
+    'refuses a full-access workspace start with no Claude sandbox (%s)',
+    async (_, fields) => {
+      createAdapter();
+      await expectRefusal(
+        'no-plan',
+        adapter.startSession({
+          provider: 'claude',
+          threadId: 'no-plan',
+          cwd: workspace,
+          modelOptions: { approvalMode: 'never' },
+          ...fields,
+        }),
+        'No supported confinement plan',
+      );
+    },
+  );
 
   test('a workspace session at another mode is unchanged: no wrapper, no grant, no record from the adapter', async () => {
     createAdapter();
@@ -644,40 +685,19 @@ describe('#2494: the Claude adapter confines a full-access workspace start with 
     );
   });
 
-  test('with no confined credential, the start runs at Auto with nothing engaged, and says why and how to fix it', async () => {
-    createAdapter({ connectionEnv: NO_CREDENTIAL });
-    const query = startingQuery(Promise.resolve({}));
-    await startConfined('no-credential');
-    expect(FakeClaudeChild.newest!.spawnArgs.command).toBe(FAKE_CLAUDE_COMMAND);
-    expect(query.options).toMatchObject({ permissionMode: 'acceptEdits' });
-    expect(query.options?.allowDangerouslySkipPermissions).toBeUndefined();
-    expect((await started('no-credential')).stationConfinementRecord).toEqual({
-      level: 'host',
-      required: false,
-      posture: 'no-mechanism',
-      workspaceAccess: 'mounted',
-      policyBasis: 'workspace-floor',
-      fallback: 'confined-credential-unavailable',
-    });
-    await vi.waitFor(() =>
-      expect(
-        events.find(
-          (e) =>
-            e.method === 'runtime.warning' && e.threadId === 'no-credential',
-        ),
-      ).toMatchObject({
-        code: 'confined_full_access_unavailable',
-        message: expect.stringContaining('claude setup-token'),
-      }),
-    );
-    // A turn asking for full access is refused, not applied.
-    await adapter.sendTurn({
-      threadId: 'no-credential',
-      input: 'go',
-      modelOptions: { approvalMode: 'never' },
-    });
-    expect(query.setPermissionMode).not.toHaveBeenCalled();
-  });
+  test.each([SEATBELT_PLAN, BUBBLEWRAP_PLAN])(
+    'refuses a $mechanism start without its own credential and explains setup',
+    async (confinementPlan) => {
+      createAdapter({ connectionEnv: NO_CREDENTIAL });
+      const start = startConfined('no-credential', { confinementPlan });
+      await expectRefusal(
+        'no-credential',
+        start,
+        '(confined-credential-unavailable)',
+      );
+      await expect(start).rejects.toThrow('claude setup-token');
+    },
+  );
 
   test('a credential enrolled in the Station-owned config dir is enough; the operator Keychain is never consulted', async () => {
     const configDir = join(stationHome, 'confined-homes', 'claude');
@@ -707,37 +727,16 @@ describe('#2494: the Claude adapter confines a full-access workspace start with 
     ['seatbelt', SEATBELT_PLAN],
     ['bubblewrap', BUBBLEWRAP_PLAN],
   ] as const)(
-    'a workspace that is the home folder is too broad to confine under %s: Auto, recorded, and the warning says why',
+    'refuses to grant a %s sandbox access to the entire home folder',
     async (mechanism, plan) => {
       createAdapter();
-      startingQuery(Promise.resolve({}));
       const threadId = `home-${mechanism}`;
-      await adapter.startSession({
-        provider: 'claude',
-        threadId,
+      const start = startConfined(threadId, {
         cwd: homedir(),
-        confinement: 'workspace',
-        modelOptions: { approvalMode: 'never' },
         confinementPlan: plan,
       });
-      expect(FakeClaudeChild.newest!.spawnArgs.command).toBe(
-        FAKE_CLAUDE_COMMAND,
-      );
-      expect((await started(threadId)).stationConfinementRecord).toMatchObject({
-        posture: 'no-mechanism',
-        fallback: 'workspace-too-broad',
-      });
-      const warning = events.find(
-        (e) => e.method === 'runtime.warning' && e.threadId === threadId,
-      ) as { message?: string } | undefined;
-      // The Seatbelt text is unchanged; bubblewrap adds its own rule.
-      const seatbeltText =
-        "Full access runs as Auto: this session's folder is or contains your home folder or Station's data, so confining it to that folder would confine nothing.";
-      expect(warning?.message).toBe(
-        mechanism === 'seatbelt'
-          ? seatbeltText
-          : `${seatbeltText} Under the bubblewrap sandbox this also covers a folder inside, or containing, a secret store the sandbox hides.`,
-      );
+      await expectRefusal(threadId, start, '(workspace-too-broad)');
+      await expect(start).rejects.toThrow('home folder');
     },
   );
 
@@ -762,34 +761,26 @@ describe('#2494: the Claude adapter confines a full-access workspace start with 
     ['seatbelt', SEATBELT_PLAN],
     ['bubblewrap', BUBBLEWRAP_PLAN],
   ] as const)(
-    'adoption pins the global config root, so a %s plan is never confined: Auto, recorded',
+    'refuses a %s adoption pinned to the global home before creating a child',
     async (mechanism, plan) => {
-      // The server's own provider for the mechanism, as production picks it.
       createAdapter({ serverProvider: true });
-      mockForkSession.mockResolvedValue({ sessionId: 'vendor-child' });
-      const query = startingQuery(Promise.resolve({}));
       const threadId = `adopted-${mechanism}`;
-      await adapter.adoptSession({
-        provider: 'claude',
-        threadId,
-        sourceSessionId: 'vendor-source',
-        sourceKind: 'claude-transcript',
-        cwd: workspace,
-        confinement: 'workspace',
-        modelOptions: { approvalMode: 'never' },
-        confinementPlan: plan,
-      });
-      expect(FakeClaudeChild.newest!.spawnArgs.command).toBe(
-        FAKE_CLAUDE_COMMAND,
+      const onProviderChildCreationStarted = vi.fn();
+      const start = adapter.adoptSession(
+        {
+          provider: 'claude',
+          threadId,
+          sourceSessionId: 'vendor-source',
+          sourceKind: 'claude-transcript',
+          cwd: workspace,
+          confinement: 'workspace',
+          modelOptions: { approvalMode: 'never' },
+          confinementPlan: plan,
+        },
+        { onProviderChildCreationStarted, onProviderChildCreated: vi.fn() },
       );
-      // Never full access outside a sandbox.
-      expect(query.options).toMatchObject({ permissionMode: 'acceptEdits' });
-      expect(query.options?.permissionMode).not.toBe('bypassPermissions');
-      expect((await started(threadId)).stationConfinementRecord).toMatchObject({
-        posture: 'no-mechanism',
-        required: false,
-        fallback: 'config-root-pinned',
-      });
+      await expectRefusal(threadId, start, '(config-root-pinned)');
+      expect(onProviderChildCreationStarted).not.toHaveBeenCalled();
     },
   );
 
@@ -928,7 +919,7 @@ describe('#2494: the Claude adapter confines a full-access workspace start with 
     });
   });
 
-  test('a resume recorded under another config home falls back to Auto, recorded as resume-bound-elsewhere', async () => {
+  test('refuses to resume a conversation bound to another configuration home', async () => {
     createAdapter();
     // Started before confinement applied: recorded under the global home.
     startingQuery(Promise.resolve({}));
@@ -942,33 +933,19 @@ describe('#2494: the Claude adapter confines a full-access workspace start with 
     const binding = (await started('elsewhere'))
       .nativeResumeBindingKey as string;
     await adapter.stopSession('elsewhere');
-    events.length = 0;
-    const query = startingQuery(Promise.resolve({}));
-    await startConfined('elsewhere', {
-      resumeCursor: 'native-session-2',
-      nativeResumeBindingKey: binding,
-    });
-    expect(FakeClaudeChild.newest!.spawnArgs.command).toBe(FAKE_CLAUDE_COMMAND);
-    expect(query.options).toMatchObject({ permissionMode: 'acceptEdits' });
-    expect((await started('elsewhere')).stationConfinementRecord).toMatchObject(
-      { fallback: 'resume-bound-elsewhere' },
+    mockQuery.mockClear();
+    await expectRefusal(
+      'elsewhere',
+      startConfined('elsewhere', {
+        resumeCursor: 'native-session-2',
+        nativeResumeBindingKey: binding,
+      }),
+      '(resume-bound-elsewhere)',
     );
   });
 
-  test('a workspace start at never that arrives without a Seatbelt plan runs at Auto, never unconfined at full access', async () => {
+  test('an explicit operator host start still applies full access', async () => {
     createAdapter();
-    const query = startingQuery(Promise.resolve({}));
-    await adapter.startSession({
-      provider: 'claude',
-      threadId: 'no-plan',
-      cwd: workspace,
-      confinement: 'workspace',
-      modelOptions: { approvalMode: 'never' },
-    });
-    expect(FakeClaudeChild.newest!.spawnArgs.command).toBe(FAKE_CLAUDE_COMMAND);
-    expect(query.options).toMatchObject({ permissionMode: 'acceptEdits' });
-    expect(query.options?.allowDangerouslySkipPermissions).toBeUndefined();
-    // The operator's own (host) start is unchanged.
     const host = startingQuery(Promise.resolve({}));
     await adapter.startSession({
       provider: 'claude',
@@ -1193,7 +1170,7 @@ describe('#2494: the Claude adapter confines a full-access workspace start with 
     expect(mockQuery).not.toHaveBeenCalled();
   });
 
-  test('#4769: under a restricted network, a start that would fall back to Auto is refused, naming why, and nothing is spawned', async () => {
+  test('#4769: under a restricted network, an unavailable sandbox is refused, naming why, and nothing is spawned', async () => {
     const refusedFor = async (reason: string, start: Promise<unknown>) => {
       await expect(start).rejects.toMatchObject({
         name: 'ConfinementRefusedError',
@@ -1248,13 +1225,6 @@ describe('#2494: the Claude adapter confines a full-access workspace start with 
       }),
     );
     expect(mockQuery).not.toHaveBeenCalled();
-    // Without the restriction the same fallbacks still run at Auto.
-    createAdapter({ connectionEnv: NO_CREDENTIAL });
-    startingQuery(Promise.resolve({}));
-    await startConfined('no-credential-open');
-    expect(
-      (await started('no-credential-open')).stationConfinementRecord,
-    ).toMatchObject({ fallback: 'confined-credential-unavailable' });
   });
 
   test('#4769: under a restricted network, an adoption (which pins the global config root) is refused, not run open', async () => {

@@ -1,0 +1,11 @@
+{
+  "revision": "ca26dcd52638c316ccbab429d45fa2b12769ffd7",
+
+  "notes": [
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the operator lab's initialize and rotate commands, explicit home, flags, public reports and closed errors. The CLI delegates the generation and thumbprint comparison to the locked store. Verified the cross-process CLI test and a forced concurrent replacement. No change to Walkthrough or local speech recording, acquisition, or transcription.","inputs":["scripts/connection-key.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked that the guarded read validates the private file, Station identity, generation, and expected key before publication. Descriptor callers still compare enrollment and coordinates. The store, candidate and CLI suites passed 15 tests. No change to media installation, transcription, or recording policy.","inputs":["src-server/services/ssh/connection-signing-key-store.ts"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Checked operator rotation and recovery guidance against the real CLI. The losing writer returns a generation conflict without replacing the winning key. Other lab profiles and the linked media and speech owner boundaries are unchanged.","inputs":["docs/guides/local-collaboration-lab.md"]}
+  ]
+}

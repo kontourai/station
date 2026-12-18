@@ -1,0 +1,7 @@
+{
+  "revision": "86882957527866cebdca6b4e5fd3777cf53653b2",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Edited for #6294: sessions wait now documents waitingOnPerson (route field carried through the CLI result, stderr notice per new request set, unchanged exit codes, wait-timeout line) and that a Station-engine turn cut off by a drain or restart reads failed (exit 3). Verified against packages/cli/src/commands/session-reads.ts, the session-reads-command tests and a live isolated Station run.","inputs":["docs/reference/cli.md"]}
+  ]
+}
