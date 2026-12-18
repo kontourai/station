@@ -152,9 +152,12 @@ from the later turn outcome. `GET /api/orchestration/events` independently
 carries authorized replay/snapshot and live canonical events.
 
 For Station-engine turns, the `station-agent` adapter relays internally to
-`POST /api/agents/:slug/chat`. That private path owns framework streaming,
+`POST /api/agents/:slug/chat`. That route owns framework streaming,
 elicitation, transcript-related work and Station-engine behavior. It is not a
-second public chat entry point. On a new session's first turn it may add a short
+second canonical chat entry point. The SDK's `streamConversationTurn` and
+`streamMessage` helpers call it directly, and it serves only Station-engine
+Agents. Use the Session API when a client must support either engine kind.
+On a new session's first turn it may add a short
 brief of the person's confirmed private memory when that preview is on
 ([Knowledge guide](guides/knowledge.md#review-recall-and-brief)). A Session in
 a Project also starts with the Project brief and memory index on every engine,

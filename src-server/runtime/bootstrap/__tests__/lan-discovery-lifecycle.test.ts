@@ -1,5 +1,4 @@
 // @vitest-environment node
-import type { ServerProviderDeps } from '@voltagent/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   APP_ORIGIN_INDETERMINATE,
@@ -9,11 +8,8 @@ import {
 import { LanListeners } from '../../../services/connections/lan-listener.js';
 import type { LanNetworkObservation } from '../../../services/connections/lan-network.js';
 import { RoutePublications } from '../../../services/connections/route-publications.js';
-import {
-  DIRECT_LISTENER_LINK,
-  listenDirect,
-} from '../../bootstrap/supervisor-link.js';
-import { stationHonoServer } from '../voltagent-hono-runtime.js';
+import { stationHttpServer } from '../station-http-server.js';
+import { DIRECT_LISTENER_LINK, listenDirect } from '../supervisor-link.js';
 
 const doubles = vi.hoisted(() => ({
   entries: [] as any[],
@@ -81,11 +77,11 @@ function host(
   hostname = '0.0.0.0',
   lanListeners?: LanListeners,
 ) {
-  const provider = stationHonoServer(
+  const provider = stationHttpServer(
     {
       port: 0,
       hostname,
-      configureFullApp: ({ app }) => {
+      configure: (app) => {
         app.get('/probe', (c) => c.text('ok'));
       },
     },
@@ -105,7 +101,7 @@ function host(
     }),
     discovery,
     lanListeners,
-  )({} as ServerProviderDeps);
+  );
   cleanup.push(() => provider.stop());
   return provider;
 }

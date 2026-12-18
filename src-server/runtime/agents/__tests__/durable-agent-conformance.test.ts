@@ -239,10 +239,7 @@ async function fixture(
       const chunks = [];
       for await (const chunk of response.fullStream) {
         chunks.push(chunk);
-        if (
-          chunk.type === 'text-delta' &&
-          (chunk.text ?? chunk.delta) === 'PARTIAL'
-        )
+        if (chunk.type === 'text-delta' && chunk.text === 'PARTIAL')
           partialSeen.resolve();
       }
       // Some SDK versions report an error part, others reject the text promise.
