@@ -294,6 +294,7 @@ import {
 import { ChatDockContentArea } from './ChatDockContentArea';
 import { ChatDockHeader } from './ChatDockHeader';
 import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
+import { ChatDockInboxSlot } from './ChatDockInboxSlot';
 import {
   ChatPaneFileDropBoundary,
   isChatPaneFileDropEnabled,
@@ -331,6 +332,7 @@ import {
 } from './projectChatRequest';
 import { SessionContextChip } from './SessionContextChip';
 import {
+  SESSION_CONTEXT_CARD_WIDTH,
   SESSION_CONTEXT_EXIT,
   useSessionContextCardFits,
 } from './sessionContextCardModel';
@@ -1915,6 +1917,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setActiveChat,
   ]);
   const workspaceFold = useFoldSplit(workspaceRowRef);
+  const desktopInboxMaxWidth =
+    previewInboxColumn && workspaceFold?.axis !== 'vertical'
+      ? inboxMaxWidth
+      : undefined;
   useFoldSplit(conversationSurfaceRef);
   // The dock as it was before a phone draft forced it to full height, so a
   // dismissed draft puts it back and a started one opens its chat at that
@@ -7098,13 +7104,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               ...desktopInboxPanelProps,
                               onNewChat: openNewChatFromDesktopInbox,
                               exiting: inboxPresence.exiting,
-                              maxWidth:
-                                previewInboxColumn &&
-                                workspaceFold?.axis !== 'vertical'
-                                  ? inboxMaxWidth
-                                  : undefined,
+                              maxWidth: desktopInboxMaxWidth,
                             }}
-                            pending={null}
+                            pending={
+                              <ChatDockInboxSlot
+                                maxWidth={desktopInboxMaxWidth}
+                              />
+                            }
                           />
                         )}
                       {workspaceShown &&
@@ -7786,7 +7792,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             exiting: sessionContextCardPresence.exiting,
                             inventoryButtonRef: sessionContextInventoryRef,
                           }}
-                          pending={null}
+                          // Its column, held while the chunk loads, so the
+                          // transcript is not narrowed under the reader.
+                          pending={
+                            <div
+                              className="session-context-card-slot"
+                              aria-hidden="true"
+                              style={{ width: SESSION_CONTEXT_CARD_WIDTH }}
+                            />
+                          }
                         />
                       ) : null}
                       {workspaceShown && <LandscapeSlot />}

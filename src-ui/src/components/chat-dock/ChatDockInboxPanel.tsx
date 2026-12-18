@@ -1,6 +1,5 @@
 import { Input } from '@kontourai/ui/react';
 import {
-  type CSSProperties,
   memo,
   useEffect,
   useLayoutEffect,
@@ -26,6 +25,10 @@ import { ResizeEdge } from '../ResizeEdge';
 import { type ListRefresh, ListRefreshStatus } from '../refresh/ListRefresh';
 import type { UpdatingSource } from '../refresh/updatingSource';
 import { ErrorState, HeldReadNote, SkeletonList } from '../state';
+import {
+  chatDockInboxSizeStyle,
+  chatDockInboxWidth,
+} from './ChatDockInboxSlot';
 import { InboxEmpty, InboxSearchEmpty } from './InboxEmpty';
 import { InboxGroupList, type InboxGroupListProps } from './InboxGroupList';
 import { InboxPullRequestFilter, InboxScopeFilter } from './InboxScopeFilter';
@@ -170,10 +173,7 @@ function ChatDockInboxPanelImpl({
   }, [exiting]);
   const { chatInboxWidth, inboxSections: sections } = useDeviceSettings();
   const [dragWidth, setDragWidth] = useState<number>();
-  const width =
-    maxWidth === undefined
-      ? undefined
-      : Math.min(maxWidth, Math.max(240, dragWidth ?? chatInboxWidth));
+  const width = chatDockInboxWidth(maxWidth, dragWidth ?? chatInboxWidth);
   const { setDeviceSetting } = useDeviceSettingsActions();
   const controller = useInboxPanelController({
     items,
@@ -221,13 +221,7 @@ function ChatDockInboxPanelImpl({
       data-coarse-pointer={coarsePointer || undefined}
       data-compact={width !== undefined && width < 360 ? '' : undefined}
       className={`chat-dock-inbox${exiting ? ' chat-dock-inbox--exiting' : ''}`}
-      style={
-        width === undefined
-          ? undefined
-          : ({
-              '--chat-dock-inbox-size': `${width}px`,
-            } as CSSProperties)
-      }
+      style={chatDockInboxSizeStyle(width)}
       aria-label="Chats"
       tabIndex={-1}
     >
