@@ -84,8 +84,6 @@
 
     "src-ui/src/components/__tests__/StationLandscape.browser.test.tsx",
 
-    "src-ui/src/lib/display-preferences.ts",
-
     "src-ui/src/__tests__/appearance-page-keyboard.test.ts"
   ],
 
