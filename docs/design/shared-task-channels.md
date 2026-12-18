@@ -70,8 +70,12 @@ a revision and accept the latest published answer in that thread. The
 [decision](../reference/api.md#shared-task-agent-requests) points to one
 publication. Opening it checks access to the shared answer again. The
 personal coordinator and this shared thread do not transfer messages between
-them. Bringing selected private excerpts into the Task, returning a link to
-a separate source chat and the remaining steps below are still targets.
+them. **Copy decision link** lets a member take the decision back to another
+conversation manually. The recipient opens the same Station, signs in and
+needs current access to the Task and answer. The fragment selects an
+accepted publication from the recipient's authorized list. It carries no
+invitation, private message or answer text. Bringing selected private excerpts
+into the Task and automatic return to a separate source remain open.
 
 1. Show [people and Agents](https://github.com/kontourai/station/issues/6397)
    in one conversation. Open a profile to inspect responsibility, current

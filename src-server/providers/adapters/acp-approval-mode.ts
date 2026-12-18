@@ -16,10 +16,30 @@
  * `toolRequestNeedsPerson`) is never answered by the mode, and a rule the
  * engine itself denies never reaches Station at all.
  */
-import type {
-  ApprovalMode,
-  StationConfinement,
+import {
+  type ApprovalMode,
+  type ProviderSessionStartInput,
+  readApprovalMode,
+  type StationConfinement,
 } from '@kontourai/station-contracts/provider';
+
+import { ConfinementRefusedError } from '../../security/confinement/confinement-provider.js';
+
+/** Neither the ACP launcher nor OpenCode's serve pool applies an OS profile.
+ * Enforce this before a preflight can launch the engine, including direct starts. */
+export function assertAcpStartConfinement(
+  input: ProviderSessionStartInput,
+): void {
+  if (
+    input.confinementPlan ||
+    (input.confinement !== 'host' &&
+      readApprovalMode(input.modelOptions) === 'never')
+  )
+    throw new ConfinementRefusedError(
+      'confinement_mechanism_unavailable',
+      'This engine cannot run full access inside a workspace sandbox. Choose an engine with a supported sandbox. Nothing started.',
+    );
+}
 
 export type AcpAppliedApprovalMode = 'ask' | 'auto' | 'never';
 
@@ -31,10 +51,9 @@ export type AcpAppliedApprovalMode = 'ask' | 'auto' | 'never';
  * no Agent or Station default and Station has set no posture on it
  * (`resolveDefaultPick`), and the engine's own configuration decides. A
  * literal `connection-default` is not sent by the server; if one arrives it
- * applies `ask`, the strictest mode. Full access outside a `host` session
- * applies `auto` (#2493): an ACP engine has no process sandbox to confine it
- * with. The server already sends `auto` there (`approval-posture.ts`); this
- * keeps the adapter from widening a request that reaches it some other way.
+ * applies `ask`, the strictest mode. Starts without the required sandbox
+ * are refused before reaching this mapper. The Auto cap still applies to
+ * live turns after revocation of a host grant.
  */
 export function acpAppliedApprovalMode(
   requested: ApprovalMode | undefined,

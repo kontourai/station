@@ -1,0 +1,7 @@
+{
+  "revision": "a5a46feb8e213247dea20cfa4c9395ad652e5e9a",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"control-surfaces.css: the phone bar collapses the Default differs separator with its hidden label; no responsive contract on this page changes.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css"]}
+  ]
+}

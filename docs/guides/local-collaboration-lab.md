@@ -239,12 +239,15 @@ npm run connection:key -- rotate --home=/absolute/path/to/station-home \
   --acknowledge-device-reapproval
 ```
 
-Rotation compares the exact observed Station, enrollment, generation and public
-key under the store's mutation lock. Concurrent or stale requests cannot rotate a
-replacement key. It retains the Station/enrollment IDs, increments the generation
-and replaces only the connection signing key. Ordinary direct credentials remain
-independent. If output is lost after publication, inspect again; retrying the old
-rotation inputs fails instead of rotating twice.
+The CLI takes the mutation lock before reading the signing key. It checks
+the generation and key ID against that record. If another rotation won,
+the command exits 1 with `key_generation_conflict` and leaves the new key
+untouched. Inspect the key again before deciding whether to rotate it.
+
+Rotation keeps the Station and enrollment IDs, increments the generation
+and replaces only the connection signing key. Ordinary direct credentials
+remain independent. If output is lost after publication, inspect again.
+Retrying the old rotation inputs cannot rotate the key twice.
 
 This is the **operator side** of key admission. A public report obtained solely
 from an untrusted broker is not authenticated. Devices still need an independently
@@ -576,7 +579,9 @@ tenant execution isolation, compute/plugin authority, native client behavior,
 public TLS/TURN or NAT reachability, a hosted service, or real two-human use.
 Those exits remain separate, and `lab:collaboration --check=all` remains incomplete.
 
-The additional `--station-ui` mode drives the actual Station SPA through
+The additional `--station-ui` mode enables Developer tools and the Station
+routes preview in the isolated browser, opens **Advanced: broker setup** on
+the welcome screen and drives the actual Station SPA through
 operator key-report approval, invitation acceptance, TURN setup, Connect,
 fresh account login, operator Device approval, invitation redemption, and
 in-app Project navigation. It serves the UI on the lab-owned HTTPS client

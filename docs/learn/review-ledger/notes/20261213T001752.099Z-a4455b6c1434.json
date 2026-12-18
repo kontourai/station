@@ -1,0 +1,19 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Task basis, basis app-read and Task reference reads refuse another chat's Agent for a held chat's Session; the API and Task basis app pages say so.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Task basis, basis app-read and Task reference reads refuse another chat's Agent for a held chat's Session; the API and Task basis app pages say so.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Task basis, basis app-read and Task reference reads refuse another chat's Agent for a held chat's Session; the API and Task basis app pages say so.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Task basis, basis app-read and Task reference reads refuse another chat's Agent for a held chat's Session; the API and Task basis app pages say so.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/task-basis-mcp-app.md","note":"Task basis, basis app-read and Task reference reads refuse another chat's Agent for a held chat's Session; the API and Task basis app pages say so.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Task basis, basis app-read and Task reference reads refuse another chat's Agent for a held chat's Session; the API and Task basis app pages say so.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Task basis, basis app-read and Task reference reads refuse another chat's Agent for a held chat's Session; the API and Task basis app pages say so.","inputs":["src-server/routes/orchestration/tasks.ts"]}
+  ]
+}

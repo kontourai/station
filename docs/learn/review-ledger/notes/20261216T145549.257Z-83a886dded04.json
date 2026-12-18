@@ -1,0 +1,19 @@
+{
+  "revision": "4524ec166a472c2aee336c079aa925369afad312",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the extracted Task row against its previous renderer and both Inbox hosts. Moving it behind the Inbox load leaves the row content, question links, keyboard commands, snooze and responsive action placement unchanged. Track the new file alongside the shared chat primitives.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/InboxGroupList.tsx","src-ui/src/components/chat-dock/TaskInboxAttention.tsx","src-ui/src/components/chat-dock/InboxTaskRow.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the extracted Task row against its previous renderer and both Inbox hosts. Moving it behind the Inbox load leaves the row content, question links, keyboard commands, snooze and responsive action placement unchanged. Track the new file alongside the shared chat primitives.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/InboxTaskRow.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the extracted Task row against its previous renderer and both Inbox hosts. Moving it behind the Inbox load leaves the row content, question links, keyboard commands, snooze and responsive action placement unchanged. Track the new file alongside the shared chat primitives.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/InboxTaskRow.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The inventory now records the extracted Task controls and their keyboard, pointer and phone fixtures. The same summary, menu, details sheet and touch targets are used. No design tokens, distribution contracts or backend APIs changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"The inventory now records the extracted Task controls and their keyboard, pointer and phone fixtures. The same summary, menu, details sheet and touch targets are used. No design tokens, distribution contracts or backend APIs changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"The inventory now records the extracted Task controls and their keyboard, pointer and phone fixtures. The same summary, menu, details sheet and touch targets are used. No design tokens, distribution contracts or backend APIs changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The inventory now records the extracted Task controls and their keyboard, pointer and phone fixtures. The same summary, menu, details sheet and touch targets are used. No design tokens, distribution contracts or backend APIs changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

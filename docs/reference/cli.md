@@ -2718,6 +2718,7 @@ station automation source-create --data=<json>|--file=<path>
 station automation source-enable <source-id> [--expected-fingerprint=<sha256>]
 station automation source-disable <source-id>
 station automation source-delete <source-id>
+station automation stream-reset <source-id> <issue|pull_request>
 station automation rules
 station automation rule-create --data=<json>|--file=<path>
 station automation rule-update <rule-id> --data=<json>|--file=<path>
@@ -2741,6 +2742,11 @@ management access. Configuration changes and retries require the operator
 in person. Agent sessions and Station Control cannot make those changes. Everything except `disable`,
 `source-disable`, `delete` and `source-delete` also needs the **GitHub
 automation observations** Feature Preview.
+
+`stream-reset` starts a stopped new issue or pull request stream again from
+now. Its next look takes a new baseline, so items opened while it was stopped
+never start runs. It needs the **GitHub new issue and pull request triggers**
+preview, and a stream that has not stopped is refused.
 
 `deliveries` prints `deliveries` (default 50) and `polls`: each row's outcome
 (`matched`, `no-match`, `ignored`, `suppressed` or `refused` with a reason,
@@ -4442,8 +4448,8 @@ be remote. Per engine:
 - `Confined credential (<engine>)`: `pass` when a credential a confined
   start can use is in its environment or enrolled in Station's confined
   configuration; `warn` naming `confined-credential-unavailable` and the
-  setup step when none is, because such a start runs at Auto with nothing
-  engaged; `warn` "Not verified" when the server could not resolve the
+  setup step when none is. A confined Claude start needs a credential of
+  its own. The row shows `warn` "Not verified" when the server could not resolve the
   connection or credential profile the check needs, including a credential
   profile whose home a start could not create (its path or an ancestor is
   not a directory, or the directory it would go in is not writable), where

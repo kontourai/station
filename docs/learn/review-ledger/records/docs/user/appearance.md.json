@@ -56,7 +56,23 @@
 
     "src-server/services/orchestration/__tests__/event-store-appearance-proposal.test.ts",
 
-    "src-ui/src/tokens.css"
+    "src-ui/src/tokens.css",
+
+    "src-ui/src/components/StationScenes.tsx",
+
+    "src-ui/src/lib/appearance-scenes.ts",
+
+    "src-server/domain/workspace-background.ts",
+
+    "src-server/services/identity/custom-appearance.ts",
+
+    "src-ui/src/pages/AppearanceStudio.css",
+
+    "src-ui/src/components/chat/AppearanceProposalCard.tsx",
+
+    "src-server/tools/station-control-appearance-tools.ts",
+
+    "src-ui/src/components/__tests__/StationLandscape.browser.test.tsx"
   ],
 
   "checks": [

@@ -421,12 +421,12 @@ describe('invitation entry through real account SDK requests', () => {
       }
       return request(input, init);
     });
-    const navigate = (shareId: string) => {
+    const navigate = (shareId: string, accepted?: string) => {
       const oldURL = window.location.href;
       window.history.replaceState(
         null,
         '',
-        `/account#project=project-1&share=${shareId}`,
+        `/account#project=project-1&share=${shareId}${accepted ? `&accepted=${accepted}` : ''}`,
       );
       fireEvent(
         window,
@@ -446,6 +446,13 @@ describe('invitation entry through real account SDK requests', () => {
     fireEvent.change(composer, { target: { value: 'Keep this draft here' } });
     navigate(shares[0]!.shareId);
     expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull();
+    expect(screen.getByDisplayValue('Keep this draft here')).toBe(composer);
+    // A decision in the same publication changes the destination, too.
+    navigate(shares[0]!.shareId, 'a'.repeat(64));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(window.location.hash).toBe(
+      `#project=project-1&share=${shares[0]!.shareId}`,
+    );
     expect(screen.getByDisplayValue('Keep this draft here')).toBe(composer);
     navigate(shares[1]!.shareId);
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));

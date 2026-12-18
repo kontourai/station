@@ -1,0 +1,9 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"send_to_session refuses a held chat's Agent sending into another chat; the API page lists it.","inputs":["src-server/routes/orchestration/session-agent-control.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"send_to_session refuses a held chat's Agent sending into another chat; the API page lists it.","inputs":["src-server/routes/orchestration/session-agent-control.ts"]}
+  ]
+}

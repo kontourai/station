@@ -55,6 +55,13 @@ Enable one preview at a time in Settings → Advanced → Feature Previews.
   the tooltip tracks pending local access requests. Right-click should retain
   the service menu. Disable the preview and repeat.
 
+To check desktop storage, set `STATION_TAURI_E2E_SITE_ORIGIN` to a disposable
+HTTPS origin that serves a page at `/` without redirecting or clearing storage.
+Run `npm run test:tauri-shell:build -- --lane=native-shell-previews`. The test
+writes short-lived marker cookies and local storage in two isolated profiles,
+then reads them back after close and cleanup. It uses synthetic account IDs.
+Without the variable, the lane checks only window lifecycle and origin rules.
+
 Record the platform, WebView version, build, identity, interaction and outcome.
 The [metadata test](../../src-desktop/src/ipc_contract.rs) checks command
 names and argument keys. It cannot prove device behavior.

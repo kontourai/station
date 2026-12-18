@@ -18,6 +18,64 @@ describe('repo-scans runner (#2176)', () => {
     expect(run.mock.calls[0]?.[0]).not.toBe(REPO_SCAN_SUITES);
   });
 
+  it.each([undefined, '/runner/browser-cache'])(
+    'provisions the required Chromium in the scan path on Actions (%s)',
+    async (configured) => {
+      const env = {
+        GITHUB_ACTIONS: 'true',
+        PLAYWRIGHT_BROWSERS_PATH: configured,
+      };
+      const expectedPath = configured ?? '0';
+      const install = vi.fn(async () => ({ ok: true }));
+      const run = vi.fn(async () => {
+        expect(install).toHaveBeenCalledWith({
+          browsers: ['chromium'],
+          env: expect.objectContaining({
+            PLAYWRIGHT_BROWSERS_PATH: expectedPath,
+          }),
+        });
+        expect(env).toMatchObject({
+          PLAYWRIGHT_BROWSERS_PATH: expectedPath,
+          STATION_REQUIRE_CHROMIUM: '1',
+        });
+        return 0;
+      });
+      expect(
+        await runRepoScans({ run, ensureCli: () => false, env, install }),
+      ).toBe(0);
+      expect(run).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          'src-ui/src/__tests__/menu-overlay-surface.chromium.test.tsx',
+        ]),
+      );
+    },
+  );
+
+  it('stops before Vitest when the browser cannot be provisioned', async () => {
+    const run = vi.fn(async () => 0);
+    const status = await runRepoScans({
+      env: { GITHUB_ACTIONS: 'true' },
+      ensureCli: () => false,
+      install: async () => ({ ok: false }),
+      run,
+    });
+    expect(status).toBe(2);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('requires the local browser without downloading it outside Actions', async () => {
+    const env = {};
+    const install = vi.fn(async () => ({ ok: true }));
+    const run = vi.fn(async () => 0);
+    await runRepoScans({ env, install, run, ensureCli: () => false });
+    expect(install).not.toHaveBeenCalled();
+    expect(run).toHaveBeenCalledOnce();
+    expect(env).toMatchObject({
+      PLAYWRIGHT_BROWSERS_PATH: '0',
+      STATION_REQUIRE_CHROMIUM: '1',
+    });
+  });
+
   it('reports documentation freshness instead of judging it without a PR scope (#2923)', async () => {
     const env: Record<string, string> = {};
     const run = vi.fn(async () => {

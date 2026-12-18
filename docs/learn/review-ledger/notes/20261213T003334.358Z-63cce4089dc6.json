@@ -1,0 +1,7 @@
+{
+  "revision": "0a71b682cd0f526c3fa0e02a9aea68db7e905296",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"metrics.md only gained the not_admitted outcome in one counter's description; this page's pointer to it still holds.","inputs":["docs/reference/metrics.md"]}
+  ]
+}

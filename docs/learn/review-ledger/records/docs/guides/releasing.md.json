@@ -88,7 +88,19 @@
 
     "scripts/nightly-ledger-window.mjs",
 
-    "scripts/__tests__/nightly-ledger-window.test.ts"
+    "scripts/__tests__/nightly-ledger-window.test.ts",
+
+    "scripts/native-advisory-gate.mjs",
+
+    "scripts/__tests__/native-advisory-gate.test.ts",
+
+    "scripts/release-advisory-window.mjs",
+
+    "scripts/__tests__/release-advisory-window.test.ts",
+
+    ".github/workflows/testflight-delivery.yml",
+
+    ".github/workflows/macos-store-delivery.yml"
   ],
 
   "checks": [

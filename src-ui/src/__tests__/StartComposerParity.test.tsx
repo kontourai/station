@@ -3506,7 +3506,11 @@ test('start setup exposes an execution override independently of approval state'
   );
   const trigger = screen.getByTestId('run-setup-trigger');
   expect(trigger.textContent).not.toContain('⚠');
-  expect(trigger.textContent).toContain('·');
+  // The override mark is a drawn dot (#6559), not a text "·" that read as
+  // stray punctuation; the accessible name carries the meaning.
+  expect(
+    trigger.querySelector('.composer-run-control__changed'),
+  ).not.toBeNull();
   expect(trigger.getAttribute('aria-label')).toContain(
     'changed for this conversation',
   );

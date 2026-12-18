@@ -1,0 +1,11 @@
+{
+  "revision": "0de64f2a185d1cd359fddd88b1c3c9ed9d19592b",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Added the start message constant; checked the pages that cite it still match.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Added the start message constant; checked the pages that cite it still match.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Added the start message constant; checked the pages that cite it still match.","inputs":["docs/reference/contracts.md"]}
+  ]
+}
