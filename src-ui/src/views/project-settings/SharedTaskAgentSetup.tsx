@@ -484,8 +484,7 @@ function ManageModelsDialog({
     <>
       <Dialog
         title="Shared Task models"
-        eyebrow={agent.name}
-        subtitle="Changes cancel queued requests. Active requests may finish."
+        subtitle={`${agent.name}. Changes cancel queued requests. Active requests may finish.`}
         closeLabel={pending ? undefined : 'Close shared models'}
         onClose={close}
         dismissible={!pending}

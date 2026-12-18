@@ -131,7 +131,6 @@ fieldset.guest-agent__row {
 .guest-agent__code {
   margin-inline-start: auto;
   font-family: var(--k-font-mono);
-  font-size: var(--k-text-xs);
 }
 .guest-agent__model {
   flex-basis: 100%;
