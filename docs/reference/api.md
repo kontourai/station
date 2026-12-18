@@ -10782,8 +10782,8 @@ the Node client.
 
 Refusals are `{ error }` with one of `invalid_request` (400),
 `enrollment_refused` (403), `home_unsafe` (409), `enrollment_expired` (410)
-or `enrollment_limited` (429, at most five reservations a minute and three
-pending). `pinned_listener_required` (403) answers the plain listener,
+or `enrollment_limited` (429, at most five proven reservations a minute and
+three pending; a request that proves nothing is not counted). `pinned_listener_required` (403) answers the plain listener,
 `credential_not_allowed` (403) a request that carries `Authorization`,
 `Cookie` or `Origin`, and `404` with `feature_preview_disabled` a Station
 whose preview is off. The issued credential is accepted only on the pinned

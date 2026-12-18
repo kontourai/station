@@ -2897,8 +2897,9 @@ the first for one nonce.
   holds `home-possession` locality and never that approval authority.
 - Either kind authenticates only on the pinned listener, under the identity
   it was issued for, as a bearer, and only if used in the last 90 days. On
-  the plain, terminal, voice and consent listeners and through any proxy it
-  is refused as an unknown credential.
+  the plain, Wi-Fi, terminal, voice and consent listeners and through any
+  proxy it is refused as an unknown credential, including on a listener
+  opened while a pinned request was being handled.
 - The accepted same-user boundary is unchanged: a program running as the
   Station OS user can read the Station home and could enroll. The preview removes the standing secret a
   passive reader could copy and authenticates the listener; it does not

@@ -91,19 +91,44 @@ with these differences. Each keeps the property the proposal asked for.
   `cli-host` credential only inside that scope and under the pin it was
   issued for. Every other listener and every lookup outside a request fails
   closed, including ones added later.
+
+  Node passes an asynchronous context on to anything created inside it,
+  including a server. A listener opened while a pinned request was being
+  handled, as when the app turns on the Wi-Fi listener, would otherwise
+  serve every later connection as pinned. So each scope ends when its
+  request's connection closes, the plain listeners leave the scope
+  explicitly, and code that checks a request's principal again later does
+  so by the request itself, which the listener recorded, and not by the
+  context it happens to run in. An independent review of the implementation
+  found this before it shipped; the listener suite reproduces it.
 - **The registry keeps an ordinary record.** The paired-device registry
   refuses unknown fields, so a new field would make it unreadable to an
   earlier Station after a rollback. The record stays ordinary, its
-  credential hash uses a separate domain, and the kind, pin and device key
-  live in `security/host-enrolled-devices.json`. An earlier Station can read
-  the registry and can never match the bearer. A record that has lost its
-  entry in that file authenticates nowhere.
+  credential hash is an HMAC under a fixed domain, and the kind, pin and
+  device key live in `security/host-enrolled-devices.json`. An earlier
+  Station can read the registry and can never match the bearer. A record
+  that has lost its entry in that file authenticates nowhere. The hash is
+  keyed rather than prefixed because a prefixed hash equals the ordinary
+  hash of the prefix followed by the credential, which a caller could
+  present. A host-enrolled device is never given a relay alias, which would
+  be an ordinary bearer, and a revoked one loses its entry.
 - **Completion also proves the device key.** The client signs the completion
   transcript with the key it asked the host to record. A client id belongs
   to the key it enrolled with: the same key replaces the earlier record, and
   another key is refused.
+- **Nothing is counted before a proof holds.** A request that names no
+  request file costs one file lookup. The limits of five reservations a
+  minute and three pending apply to proven requests, so a local caller that
+  cannot write to the home cannot use them up and lock the owner out. The
+  HTTP server's own receive limits bound the transport.
 - **Idle expiry is implemented as proposed**, at 90 days, pending the
   owner's answer.
+
+Known gaps in what is built: on Windows the desktop client checks a file's
+access list by path and does not compare the opened handle with it, and
+neither client can require TLS 1.3 by itself (the listener offers nothing
+else). Where a file system has no hard links, creating the identity key is
+a check followed by a rename.
 
 Not built yet: credential rotation, host key rotation, the device-proof
 requirement for privileged requests on the listener, binding terminal
