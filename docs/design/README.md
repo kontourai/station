@@ -31,6 +31,7 @@ category.
 - [acp-chat-architecture.md](acp-chat-architecture.md) — ACP Chat Architecture — Design Document
 - [agent-engine-unification.md](agent-engine-unification.md) — Design: Agent–engine unification
 - [agent-interaction-capabilities.md](agent-interaction-capabilities.md) — Agent browser and computer access
+- [ai-sdk-engine-consolidation.md](ai-sdk-engine-consolidation.md) — Design: Consolidate Station's engine on the AI SDK
 - [ai-ui-bridge-expansion.md](ai-ui-bridge-expansion.md) — AI↔UI bridge expansion — scoping
 - [answer-share-permalinks.md](answer-share-permalinks.md) — Scoped answer share permalinks (archive#1423)
 - [approval-posture-server-ordered.md](approval-posture-server-ordered.md) — Design: server-ordered approval posture
