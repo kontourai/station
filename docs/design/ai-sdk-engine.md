@@ -43,7 +43,7 @@ The test plan is [§9](#9-test-plan), and the PR-sized breakdown is
 
 The engine implements `IAgentFramework`
 ([runtime types](../../src-server/runtime/types.ts), line 520) in a new
-`src-server/runtime/frameworks/ai-sdk-adapter.ts`. It must reproduce, behind
+`ai-sdk-adapter.ts` under `src-server/runtime/frameworks/`. It must reproduce, behind
 the seam, what the two current engines do:
 
 | Need | VoltAgent today | Strands today |
@@ -535,8 +535,8 @@ Strands rule and no longer does ([open question 4](#11-open-questions)).
 
 ### 9.1 Durable registry entry
 
-Add a third `durableEngines` entry in
-`src-server/__test-utils__/durable-engine-registry.ts` (from #6647):
+Add a third `durableEngines` entry in the durable engine registry,
+`durable-engine-registry.ts` under `src-server/__test-utils__/` (from #6647):
 
 ```ts
 {
