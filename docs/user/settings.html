@@ -160,6 +160,81 @@
 </li>
 </ul>
 <p>Inspection runs no workflow and looks up no secret values. Keep credentials out of prompts and arguments. Shared components (<code>extends</code>, <code>warp/...</code>) are not fetched; what depends on them is marked as set by a shared component. Prompts, conditions and commands are shown as plain text and cut at 2,000 characters. A complete inspection does not approve running the Factory.</p>
+<h4 id="factory-runs-rehearsal">Factory runs (rehearsal)</h4>
+<p>With the <strong>Open Factory runs</strong> preview on (<code>open-factory-runs</code>), Project settings gain a <strong>Factory runs</strong> section, and a run's Task shows the run on its <strong>Overview</strong>. A run is a <strong>rehearsal</strong>: Station walks the Blueprint's stages on its read-only host, records git facts at the commits you chose and stops at each human gate for your answer. <strong>No model runs and no stage prompt is carried out.</strong> A finished rehearsal is not a code review, an evidence check or a release approval; pull request checks and reviews still apply. Only the Station operator, in person, can use it, on personal Stations only. Agents cannot reach it.</p>
+<p>What the read-only host (version 1) supports:</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table><thead><tr><th>Blueprint feature</th><th>On this host</th></tr></thead><tbody><tr><td><code>factory.yaml</code> with <code>schemaVersion: &quot;0.2.0&quot;</code>, read from git objects at one commit (uncommitted edits are ignored)</td><td>Supported</td></tr>
+<tr><td>One worker (the foreman) staffing inline stages</td><td>Supported, mapped to the Station read-only host</td></tr>
+<tr><td>Unconditional stage order (<code>to:</code> one next stage)</td><td>Supported</td></tr>
+<tr><td>Human gates</td><td>Supported with a fixed answer list you choose; you choose which answers need a note</td></tr>
+<tr><td><code>networkPolicy: {}</code> and <code>model: auto</code></td><td>Supported: the host makes no network calls and runs no model</td></tr>
+<tr><td>Station Agents or provider models on stages</td><td>Refused: Station can't yet enforce network, tool and write limits on them</td></tr>
+<tr><td>Child runs, several workers, decision branches</td><td>Refused before access is granted</td></tr>
+<tr><td>Evidence bindings, secrets, skills, hooks, runners, extra repositories, explicit models, unknown <code>x-</code> extensions</td><td>Refused by name</td></tr>
+<tr><td>Automations declared in the Factory</td><td>Listed only; never created</td></tr>
+<tr><td>Symlinks, submodules, non-UTF-8 files in the Factory folder</td><td>Refused</td></tr></tbody></table></div>
+<p>To rehearse a Blueprint:</p>
+<ol>
+<li>Open Project settings → <strong>Factory runs</strong>. The rehearsal limits and <strong>What a rehearsal supports</strong> are shown before anything starts.
+</li>
+<li>Choose <strong>New rehearsal</strong>. Enter the commit to read (<code>HEAD</code>, a branch name or a full commit id). To record a change, tick <strong>Record a change between two commits</strong> and enter its base and head.
+</li>
+<li>Choose <strong>Check blueprint</strong>. Station reads the Factory files from git objects at that commit. A Blueprint this host can't run shows <strong>Can't rehearse here</strong> with each refused feature, its file and code; nothing more can be chosen.
+</li>
+<li>Under <strong>Choose how it runs</strong>, map the foreman to <strong>Station read-only host (no model)</strong>. For each gate, list the answers you will accept (separated with commas; <strong>Use approve, revise, cancel</strong> fills a common set) and tick the answers that need a note. If a gate declares <code>x-station.answers</code> or <code>x-station.notesRequired</code>, match those lists in order. The repository can restrict the choices but cannot answer the gate.
+</li>
+<li>Choose <strong>Review</strong>. The review shows the commit, factory digest, change, the host's limits, every stage with its prompt (shown, not carried out) and gate answers, declared automations, problems, the files read, the host declaration and what granting allows. Any later edit withdraws the review.
+</li>
+<li>Choose <strong>Grant access</strong>. A grant allows one launch within 30 minutes and can be revoked (<strong>Revoke access</strong>). If the Blueprint or checkout changed since the review, Station asks you to review again.
+</li>
+<li>Choose <strong>Launch rehearsal</strong>. Station creates one Task in the Project and walks the stages to the first gate. If the answer is lost on the way back, <strong>Retry launch</strong> finishes it; a retry can't launch twice.
+</li>
+<li>Answer the gate under <strong>Answer …</strong> in the run, or on the Task's Overview. Your answer is recorded as yours, in this run only. If the run changed before your answer arrived (another tab answered, or it was canceled), Station shows its current state instead of retrying.
+</li>
+<li>If the Blueprint, the Project's folder, its origin or the host changed, the run pauses with <strong>Paused: the reviewed setup changed</strong>. Restore the checkout and choose <strong>Check and resume</strong>, or cancel the run.
+</li>
+<li><strong>Cancel run…</strong> needs a reason. <strong>Revoke access</strong> (in the run's <strong>⋯</strong> menu) stops further answers and resumes; the run can then only be canceled.
+</li>
+</ol>
+<p>The Task follows the run: blocked while it waits for you, done when it finishes, canceled when you cancel it. Runs survive a restart.</p>
+<p>Turning the preview off stops new checks, grants, launches, answers and resumes. Existing runs stay readable: a run's Task offers <strong>Show run</strong> (nothing is read until you choose it), and you can still cancel the run or revoke its access. The Project settings section is hidden while the preview is off.</p>
+<h5 id="try-a-one-stage-blueprint-in-your-own-repository">Try a one-stage Blueprint in your own repository</h5>
+<p>In a local Git repository without a Factory, add the following two files and commit them together. This example needs no remote, credentials or model.</p>
+<p><code>factory.yaml</code></p>
+<pre><code>
+schemaVersion: &quot;0.2.0&quot;
+name: Change scope
+description: Check the proposed change with the responsible person.
+workerDefaults:
+  model: auto
+networkPolicy: {}
+blueprint:
+  worker: lead
+  start:
+    to: scope
+  stages:
+    scope:
+      worker: lead
+      inputs: One change.
+      outputs: Paths touched by the change.
+      prompt: Summarize the changed paths.
+      gates:
+        decision:
+          prompt: Is the change in scope?
+          outputs: Approve or revise.
+      to: end
+repositories: []
+</code></pre>
+<p><code>workers/lead/worker.md</code></p>
+<pre><code>
+---
+workerRole: foreman
+description: Read the scope of one change.
+---
+Review changes read-only. Leave the decision to the human.
+</code></pre>
+<p>Open the repository as a Project. Follow the rehearsal steps above using <code>HEAD</code>, map <code>lead</code> to the read-only host and enter <code>approve, revise</code> for <code>decision</code>. Leave both note boxes clear. Launch the rehearsal and open the Task. It should be blocked at <code>scope</code> until you answer. Both answers record your choice and end the run because the only edge goes to <code>end</code>. Neither choice approves a pull request. To try a refusal, change <code>model: auto</code> to a specific model, commit the change and check <code>HEAD</code> again.</p>
+<p>For a three-stage example, use Station’s <a href="https://github.com/kontourai/station/blob/main/factory.yaml">review Blueprint</a> and <a href="https://github.com/kontourai/station/blob/main/workers/foreman/worker.md">foreman worker</a>. Choose <code>approve, revise, cancel</code> and require a note for <code>revise</code>. The <code>report</code> stage must wait for your decision at <code>inspect</code>.</p>
 <h2 id="project-pull-requests">Project pull requests</h2>
 <p>Project settings → <strong>Pull requests</strong> uses the Project's repository and the connected Station's provider capabilities. A missing repository offers <strong>Open Sources</strong>; a valid remote without automatic feedback shows that limit without asking you to replace the repository. Stored choices are preserved. Today GitHub supports automatic feedback and Task-branch discovery. GitLab.com has native merge-request views but no automatic feedback adapter yet. Bitbucket and Azure DevOps remain usable as Git repositories; native pull-request integration is not implemented. For self-managed GitLab, set the comma-separated hostname list <code>STATION_GITLAB_HOSTS</code> on the Station host and sign in with <code>glab</code> for each instance. A readable checkout is also needed for Station's review of each new head.</p>
 <h2 id="workload-memory-budgets">Workload memory budgets</h2>
@@ -246,6 +321,7 @@
 <tr><td><code>github-task-updates</code></td><td>GitHub Task updates</td><td>In <strong>Task → Details → Written to the issue</strong>, review a comment, link, completed summary or status label change before sending it to the verified GitHub issue.</td><td>Off by default on personal Stations. Uses the host’s GitHub CLI account and GitHub API requests. Anyone who can read the issue can see the posted content. Turning this off stops new requests and leaves past updates in place.</td></tr>
 <tr><td><code>tracker-issues</code></td><td>Jira and Linear</td><td><a href="getting-started.html#connect-jira-cloud-or-linear">Connect a Jira Cloud project or Linear team</a>, import issues into Project Tasks and review changes on the Task.</td><td>Off by default on personal Stations. Starts read-only. Turning it off leaves credentials in the host keyring. Disconnect first to remove them.</td></tr>
 <tr><td><code>open-factory-inspection</code></td><td>Open Factory inspection</td><td>Adds a <strong>Factory</strong> section to Project settings that shows what the Project's <code>factory.yaml</code> declares: workers, workflow, triggers, evaluation and requested access. See <a href="#open-factory">Open Factory</a>.</td><td>Reads the checkout only when the Project's operator asks; never runs, fetches or writes anything. Personal Stations only.</td></tr>
+<tr><td><code>open-factory-runs</code></td><td>Open Factory runs</td><td>Adds <strong>Factory runs</strong> to Project settings and a run panel to its Task: check, review, grant and launch a rehearsal of a supported Blueprint on Station's read-only host, and answer its human gates in person. See <a href="#factory-runs-rehearsal">Factory runs</a>.</td><td>No model runs and no stage prompt is carried out; the host reads git objects only and makes no network calls. Creates one Task per launch. Operator in person, personal Stations only. Turning it off keeps reading, cancel and revoke.</td></tr>
 <tr><td><code>github-issue-import</code></td><td>GitHub issue import</td><td>In a local Project’s Tasks, browse open GitHub issues, add one to the backlog or prepare an interview in chat.</td><td>Off by default on personal Stations. Uses the host’s GitHub CLI login. Sending a draft can spend model credits. Turning it off leaves existing Tasks and links in place.</td></tr>
 <tr><td><code>task-tracker-follow-ups</code></td><td>Task tracker follow-ups</td><td>Every five minutes, reads new comments, reviews and check results on the GitHub items of tracker-backed Tasks (the issue and pull requests a person kept on the Task) and shows them in the Task brief, labeled member, bot, other or CI. A member's comment or review, or a failing check, sends the Task's lead agent one message.</td><td>Uses the host's <code>gh</code> login and GitHub API requests. Off by default, personal Stations only. The message waits for the lead's running turn, or starts a turn when it is idle; bots and other authors never send one. Comments made with the same GitHub account Station's <code>gh</code> uses never send one either, because agents post with it: on a single-user Station your own GitHub comments are recorded but do not wake the lead, so steer it in Station instead. If that account cannot be determined, only failing checks send one. Turning it off stops polling and waking; recorded follow-ups stay in the brief.</td></tr>
 <tr><td><code>task-resume</code></td><td>Resume ended Tasks</td><td>Lets the Station operator, in person, move a done Task on a GitHub item back to ready within 14 days of its end, after reading its follow-ups (see <a href="concepts.html#resume-an-ended-task">Resume an ended Task</a>).</td><td>Off by default, personal Stations only. Resume starts nothing; dispatch the Task to start work. Canceled Tasks stay ended. Agents, paired devices of other people, account members and GitHub comments cannot resume. Turning it off hides Resume; recorded resumes stay on the Task.</td></tr>
