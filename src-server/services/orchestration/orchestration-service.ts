@@ -5767,8 +5767,7 @@ export class OrchestrationService {
   async shutdown(): Promise<void> {
     // Revoke reattachment now; existing consumers still observe the room-parking exits below.
     this.eventConsumptionStopped = true;
-    this.serverLogReadGrants.clear();
-    for (const read of this.serverLogReads.values()) read.settle('cancelled');
+    this.revokeServerLogReads();
     this.adapterRegistryUnsubscribe?.();
     this.adapterRegistryUnsubscribe = undefined;
     this.stopCascadeDelivery();
@@ -18072,6 +18071,17 @@ export class OrchestrationService {
   private retireServerLogReads(threadId: string): void {
     this.serverLogReadGrants.delete(threadId);
     this.serverLogReads.get(threadId)?.settle('cancelled');
+  }
+
+  /**
+   * Ends every session's server log grant and cancels every open log
+   * approval, as when the chat approval preview is turned off: turning it
+   * back on asks the owner again.
+   */
+  revokeServerLogReads(): void {
+    this.serverLogReadGrants.clear();
+    for (const read of [...this.serverLogReads.values()])
+      read.settle('cancelled');
   }
 
   async requestServerLogRead(
