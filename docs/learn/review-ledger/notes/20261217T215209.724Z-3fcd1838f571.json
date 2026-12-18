@@ -1,0 +1,21 @@
+{
+  "revision": "ca5fd86a53ede839b5a654b64108069aa49aaa07",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Traced the three required steps from dependency-advisory.yml through Main Health and its scheduled failure tests. Verified the run attempt, schedule age, manual dispatch and one-day hold using an isolated tracker with metadata from scheduled run 50134627779. Release admission and scan cadence are unchanged.","inputs":["docs/guides/dependency-security.md",".github/workflows/main-health.yml","scripts/__tests__/scheduled-failure-reporting.test.ts","scripts/main-health-schedules.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the reporting and overdue jobs against the scheduled audit producer. One successful audit job on the triggering attempt must contain both scans and the native decision upload. Scheduled recovery uses creation time and the existing cron tolerance. The one-day hold and other workflow rules still apply.","inputs":["docs/guides/testing.md",".github/workflows/main-health.yml",".github/workflows/dependency-advisory.yml","scripts/__tests__/scheduled-failure-reporting.test.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the operations context, code quality guide and script, server, UI and test guidance. They cite lane selection, verification, resource bounds, gallery or fixture procedures. The changed paragraph only describes closure of the dependency incident and leaves those procedures intact.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the operations context, code quality guide and script, server, UI and test guidance. They cite lane selection, verification, resource bounds, gallery or fixture procedures. The changed paragraph only describes closure of the dependency incident and leaves those procedures intact.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the operations context, code quality guide and script, server, UI and test guidance. They cite lane selection, verification, resource bounds, gallery or fixture procedures. The changed paragraph only describes closure of the dependency incident and leaves those procedures intact.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the operations context, code quality guide and script, server, UI and test guidance. They cite lane selection, verification, resource bounds, gallery or fixture procedures. The changed paragraph only describes closure of the dependency incident and leaves those procedures intact.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the operations context, code quality guide and script, server, UI and test guidance. They cite lane selection, verification, resource bounds, gallery or fixture procedures. The changed paragraph only describes closure of the dependency incident and leaves those procedures intact.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the operations context, code quality guide and script, server, UI and test guidance. They cite lane selection, verification, resource bounds, gallery or fixture procedures. The changed paragraph only describes closure of the dependency incident and leaves those procedures intact.","inputs":["docs/guides/testing.md"]}
+  ]
+}

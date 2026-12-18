@@ -1,0 +1,7 @@
+{
+  "revision": "32e8260c09c587c3429ba748ab1db36833a29b10",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"external-session-history row: verified the route refuses every operation 404 when the preview is off (checked per request and per write) and imported read-only-attached sessions remain. Tests: external-session-history.lifecycle.test.ts.","inputs":["docs/user/settings.md"]}
+  ]
+}

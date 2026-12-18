@@ -141,6 +141,7 @@ function job(
   return {
     id,
     run_id: 900,
+    run_attempt: 1,
     name,
     status: 'completed',
     conclusion,
@@ -608,6 +609,21 @@ const GREEN_SWEEP = {
   annotations: {},
 };
 const REPORT = ['report-failure', 'close-after-success'];
+
+const npmAudit = 'Audit every committed dependency scope';
+const cargoAudit = 'Audit both Cargo locks even if the npm audit failed';
+const nativeReceipt = 'Retain native dependency decision';
+
+// Use the producer's real step names so a rename breaks the recovery control.
+function successfulAudit() {
+  const workflow = documents().find(
+    ({ file }) => file === '.github/workflows/dependency-advisory.yml',
+  )?.document as WorkflowDocument;
+  const steps = workflow.jobs.audit.steps.flatMap((step): [string, string][] =>
+    step.name ? [[step.name, 'success']] : [],
+  );
+  return job(94, 'audit', 'success', steps);
+}
 
 /** A tracker body as Main: Health wrote it before the tracker marker (#4037's shape). */
 const legacyBody = (workflowName: string) =>
@@ -1798,7 +1814,55 @@ describe('scheduled workflows that stop running', () => {
     }
   });
 
-  it.each(['Audit every committed dependency scope', 'Setup pinned pnpm'])(
+  it.each([npmAudit, cargoAudit, nativeReceipt])(
+    'keeps the dependency tracker open without a successful %s in the same audit job',
+    async (required) => {
+      const fake = fakeGithub();
+      const name = 'Repo: Dependency advisory';
+      const complete = successfulAudit();
+      const green = workflowRunEvent(name, 'success', {
+        event: 'workflow_dispatch',
+        id: complete.run_id,
+        run_attempt: complete.run_attempt,
+      });
+      fake.setRun({
+        jobs: [job(91, 'audit', 'failure', [[required, 'failure']])],
+        annotations: {},
+      });
+      await runMainHealth(fake, workflowRunEvent(name, 'failure'), {
+        only: REPORT,
+      });
+      const writes = fake.writes.length;
+      const missing = {
+        ...complete,
+        steps: complete.steps.filter((step) => step.name !== required),
+      };
+      const withConclusion = (conclusion: string) => ({
+        ...complete,
+        steps: complete.steps.map((step) =>
+          step.name === required ? { ...step, conclusion } : step,
+        ),
+      });
+      const cases = {
+        skipped: [withConclusion('skipped')],
+        failed: [withConclusion('failure')],
+        missing: [missing],
+        split: [missing, job(95, 'audit', 'success', [[required, 'success']])],
+      };
+      for (const [reason, jobs] of Object.entries(cases)) {
+        fake.setRun({ jobs, annotations: {} });
+        await runMainHealth(fake, green, { only: REPORT });
+        expect(fake.issues[0].state, reason).toBe('open');
+        expect(fake.writes, reason).toHaveLength(writes);
+      }
+      // A complete manual audit can clear a scan failure without an outage.
+      fake.setRun({ jobs: [complete], annotations: {} });
+      await runMainHealth(fake, green, { only: REPORT });
+      expect(fake.issues[0].state).toBe('closed');
+    },
+  );
+
+  it.each([npmAudit, cargoAudit, 'Setup pinned pnpm'])(
     'preserves failed %s evidence through a missed schedule until a complete scheduled audit',
     async (step) => {
       const now = Date.parse('2026-12-15T12:00:00Z');
@@ -1846,34 +1910,42 @@ describe('scheduled workflows that stop running', () => {
       expect(fake.writes).toHaveLength(writes);
       expect(fake.issues).toHaveLength(1);
 
-      const report = (event: string, conclusion = 'success') =>
-        runMainHealth(fake, workflowRunEvent(name, conclusion, { event }), {
-          only: REPORT,
-          now,
-        });
+      const audit = successfulAudit();
+      const report = (event: string, conclusion = 'success', overrides = {}) =>
+        runMainHealth(
+          fake,
+          workflowRunEvent(name, conclusion, {
+            event,
+            id: audit.run_id,
+            run_attempt: audit.run_attempt,
+            created_at: recent.created_at,
+            ...overrides,
+          }),
+          { only: REPORT, now },
+        );
       await report('workflow_dispatch', 'failure');
       expect(isOverdueBody(tracker.body)).toBe(true);
       expect(tracker.body).toContain('Trigger: workflow_dispatch');
-      const audit = 'Audit every committed dependency scope';
-      fake.setRun({
-        jobs: [job(92, 'audit', 'success', [[audit, 'success']])],
-        annotations: {},
-      });
+      fake.setRun({ jobs: [audit], annotations: {} });
       await report('workflow_dispatch');
+      expect(tracker.state).toBe('open');
+      // A rerun of an old schedule still carries the original creation time.
+      await report('schedule', 'success', {
+        created_at: new Date(now - 21 * HOUR).toISOString(),
+        updated_at: recent.created_at,
+      });
       expect(tracker.state).toBe('open');
       fake.scheduledRuns['dependency-advisory.yml'] = recent;
       await checkSchedule();
       expect(tracker.state).toBe('open');
-      fake.setRun({
-        jobs: [job(93, 'audit', 'success', [[audit, 'skipped']])],
-        annotations: {},
-      });
-      await report('schedule');
-      expect(tracker.state).toBe('open');
-      fake.setRun({
-        jobs: [job(94, 'audit', 'success', [[audit, 'success']])],
-        annotations: {},
-      });
+      for (const mismatch of [
+        { id: 901 },
+        { run_attempt: 2 },
+        { created_at: null },
+      ]) {
+        await report('schedule', 'success', mismatch);
+        expect(tracker.state).toBe('open');
+      }
       await report('schedule');
       expect(tracker.state).toBe('closed');
     },

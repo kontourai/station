@@ -22,6 +22,10 @@ evidence:
   - kind: doc
     ref: src-server/routes/operations/automations.ts
   - kind: doc
+    ref: src-server/routes/operations/automation-operator-proof.ts
+  - kind: doc
+    ref: src-server/runtime/automation-actions-runtime.ts
+  - kind: doc
     ref: src-server/services/automation/automation-store.ts
   - kind: doc
     ref: src-server/routes/orchestration/automation-proposals.ts
@@ -45,11 +49,14 @@ This is the `propose_job` pattern Station already uses for scheduled jobs.
   a plain description that Station writes, not the agent: what it watches,
   what it opens, which agent it wakes, and with what authority. It creates
   nothing.
-- The person sees the proposal as a card in the chat that proposed it, where
-  job proposals already appear, and confirms or declines it. Confirming needs
-  the Station operator in person, because sources and rules are Station-wide
-  configuration. The source or rule is then created through the ordinary
-  configuration store.
+- The proposal appears as a card in the chat where the agent proposed it.
+  **Decline** and **Confirm** both require a person with permission to change
+  that conversation. **Confirm** also requires the Station operator in person
+  because it creates a Station-wide source or rule through the configuration
+  store.
+- A [team reviewer](../user/automations.md#assign-recurring-triage-to-a-team)
+  can answer a step assigned to them. That assignment grants no permission
+  to confirm proposals or change sources and rules.
 - **Default deny is kept.** A confirmed source starts disabled and a
   confirmed rule starts in `observe` mode, which records decisions but never
   acts. The person can tick "Turn it on now" in the same confirmation to
@@ -172,9 +179,8 @@ proposal leaves its stored rule, grants and confirmation state unchanged.
   has the known steer race and stuck-`pending` case described above, until
   a turn-bound credential lands ([#4882](https://github.com/kontourai/station/issues/4882)). An agent can at most
   create a proposal card; nothing exists until the operator confirms it.
-- Only the agent leaves are reachable by an agent. Confirm and Decline are
-  person leaves that no station-control tool maps, and Confirm also needs
-  the operator gate the isolated-repair setup uses.
+- Station Control exposes no tool for **Confirm** or **Decline**. Both
+  routes reject agent requests, even when the agent acts for the operator.
 - If a restart interrupts a Confirm after creation but before enabling, the
   object is adopted in its default-deny state. The person enables it
   separately.

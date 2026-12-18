@@ -931,51 +931,65 @@ export class AttachedSessionFollowService {
         id,
         assertCurrent,
       );
-      const { projectRoots, paths, repositories, projectSlugs } =
-        await this.preparePollProjects();
-      assertCurrent();
-      await prepareSessionFolders(
-        paths,
-        repositories,
-        [descriptor],
-        projectRoots,
-      );
-      const attribution = await resolveAttachedSessionProject(
-        descriptor.cwd,
-        projectRoots,
-        repositories,
-        paths.canonical,
-      );
-      assertCurrent();
-      let more = false;
-      for (let page = 0; page < ARCHIVE_IMPORT_PAGES_PER_REQUEST; page++) {
-        more =
-          (await this.follow(
-            source,
-            descriptor,
-            attribution,
-            snapshot,
-            projectSlugs,
-            false,
-            { assertCurrent, signal },
-          )) === true;
-        if (!more) break;
-        await yieldEventLoop();
-      }
-      assertCurrent();
-      const persisted = this.options.eventStore.readSessionByThread(
-        descriptor.threadId,
-      );
-      if (
-        persisted?.controlMode !== 'read-only-attached' ||
-        !sameAttachedSourceSubject(persisted, source, descriptor)
-      ) {
-        throw new ExternalSessionHistoryUnavailable(
-          409,
-          'This conversation could not be saved.',
+      // An import that would create this conversation saves it whole or not
+      // at all: a canceled, refused or failed request (preview turned off,
+      // owner standing lost, source unreadable) must not leave an envelope
+      // naming the provider session and its folder that nobody imported.
+      // Polls are paused while archive work runs, so nothing else writes
+      // this thread in between. Pages committed by an EARLIER request stay.
+      const creates =
+        !snapshot.get(descriptor.threadId) &&
+        this.options.eventStore.countEventsByThread(descriptor.threadId) === 0;
+      try {
+        const { projectRoots, paths, repositories, projectSlugs } =
+          await this.preparePollProjects();
+        assertCurrent();
+        await prepareSessionFolders(
+          paths,
+          repositories,
+          [descriptor],
+          projectRoots,
         );
+        const attribution = await resolveAttachedSessionProject(
+          descriptor.cwd,
+          projectRoots,
+          repositories,
+          paths.canonical,
+        );
+        assertCurrent();
+        let more = false;
+        for (let page = 0; page < ARCHIVE_IMPORT_PAGES_PER_REQUEST; page++) {
+          more =
+            (await this.follow(
+              source,
+              descriptor,
+              attribution,
+              snapshot,
+              projectSlugs,
+              false,
+              { assertCurrent, signal },
+            )) === true;
+          if (!more) break;
+          await yieldEventLoop();
+        }
+        assertCurrent();
+        const persisted = this.options.eventStore.readSessionByThread(
+          descriptor.threadId,
+        );
+        if (
+          persisted?.controlMode !== 'read-only-attached' ||
+          !sameAttachedSourceSubject(persisted, source, descriptor)
+        ) {
+          throw new ExternalSessionHistoryUnavailable(
+            409,
+            'This conversation could not be saved.',
+          );
+        }
+        return { threadId: persisted.threadId, more };
+      } catch (error) {
+        if (creates) await this.discardUnsavedImport(descriptor.threadId);
+        throw error;
       }
-      return { threadId: persisted.threadId, more };
     });
     const operation = { id, operationId, controller, work };
     this.activeArchiveImport = operation;
@@ -984,6 +998,22 @@ export class AttachedSessionFollowService {
     } finally {
       if (this.activeArchiveImport === operation)
         this.activeArchiveImport = undefined;
+    }
+  }
+
+  /** Removes every fact a failed first import wrote for its thread. */
+  private async discardUnsavedImport(threadId: string): Promise<void> {
+    this.followStates.delete(threadId);
+    try {
+      await this.deleteAttachedAlias(threadId);
+    } catch (error) {
+      this.options.logger?.warn(
+        'A canceled third-party history import could not be removed',
+        {
+          threadId,
+          error: error instanceof Error ? error.message : String(error),
+        },
+      );
     }
   }
 

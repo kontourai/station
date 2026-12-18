@@ -1,0 +1,7 @@
+{
+  "revision": "32e8260c09c587c3429ba748ab1db36833a29b10",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Third-party history cancellation sentence: verified against useImportExternalSessionHistory's import loop and importArchive's first-request rollback. Tests: external-session-history.lifecycle.test.ts.","inputs":["docs/reference/sdk.md"]}
+  ]
+}
