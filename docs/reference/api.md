@@ -9185,7 +9185,8 @@ null when the matching sample is absent and can be negative after storage
 shrinks. The Station records up to eight daily samples under
 `data/storage-report/` while the preview is enabled. Station checks for a
 missing sample after startup and hourly thereafter. Turning the preview off
-skips future samples and keeps the existing history. The only warnings are
+skips future samples and keeps the existing history. A sample whose scan is
+running when the preview is turned off is not saved. The only warnings are
 `size` above 2 GiB and `daily_growth` above 500 MiB over the daily comparison.
 
 The store inventory includes `data/orchestration.sqlite.archive.sqlite` when
