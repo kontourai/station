@@ -3922,6 +3922,14 @@ describe('useMyHook', () => {
 });
 ```
 
+jsdom suites run without `window.matchMedia`. jsdom 31.1 added one that
+answers every query for a fixed device (light colour scheme, no
+reduced-motion preference). `vitest.setup.ts` removes it, so the UI sees the
+"no device preference" baseline it handles explicitly, such as dark previews
+and the instant scroll jump. A test that depends on a device preference
+installs its own `matchMedia` stub and restores it afterwards. Browser suites
+keep the real one.
+
 ## New Feature Checklist
 
 - [ ] The changed contract has a meaningful test at its lowest authoritative layer

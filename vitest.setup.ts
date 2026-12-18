@@ -73,6 +73,25 @@ if (typeof document !== 'undefined') {
 }
 
 /**
+ * jsdom 31.1 added a native `window.matchMedia` that answers every query for
+ * one fixed device: light colour scheme, no reduced-motion preference. Before
+ * it, jsdom had none, and the UI treats that absence as "no device
+ * preference" (dark previews, the instant scroll jump). The jsdom suites were
+ * written against that baseline: a test that needs a device installs its own
+ * `matchMedia` stub, and many restore by deleting the property. Keep that
+ * baseline so jsdom's device never decides an assertion, and so a test that
+ * restores by deletion cannot leave the next test in the same file with a
+ * different environment. Real browser suites keep their real `matchMedia`.
+ */
+if (
+  typeof window !== 'undefined' &&
+  typeof navigator !== 'undefined' &&
+  navigator.userAgent.includes('jsdom')
+) {
+  Reflect.deleteProperty(window, 'matchMedia');
+}
+
+/**
  * Give every test file an isolated Station root and runtime home.
  *
  * `setupFiles` runs once per test file inside a pooled worker, so a
