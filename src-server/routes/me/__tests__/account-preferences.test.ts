@@ -710,53 +710,37 @@ describe('account preference HTTP persistence', () => {
     expect(reset.data.values).not.toHaveProperty('motion');
   });
 
-  test('page and component transitions persist beside motion, where a server that knows only motion still reads them', async () => {
+  test('Expressive survives restart and keeps appearance readable by older Stations', async () => {
     const f = await fixture();
-    expect(
-      (await f.call({ motion: 'system', motionTransitions: true })).status,
-    ).toBe(200);
+    expect((await f.call({ motion: 'expressive' })).status).toBe(200);
+    expect((await f.call({ density: 'compact' })).status).toBe(200);
     const restarted = new Hono().route('/api/me', f.build());
-    expect(
-      await (
-        await f.call(undefined, { 'x-test-device': 'desktop' }, restarted)
-      ).json(),
-    ).toMatchObject({ data: { values: { motionTransitions: true } } });
+    const read = async () => (await f.call(undefined, {}, restarted)).json();
+    expect(await read()).toMatchObject({
+      data: { values: { motion: 'expressive', density: 'compact' } },
+    });
+
     const dir = join(f.home, 'config', 'account-preferences');
-    const documents = await Promise.all(
-      (await readdir(dir))
-        .filter((name) => name.endsWith('.json'))
-        .map(async (name) => ({
-          name,
-          body: JSON.parse(await readFile(join(dir, name), 'utf8')) as {
-            values: Record<string, unknown>;
-          },
-        })),
+    const file = (await readdir(dir)).find((name) =>
+      name.endsWith('.appearance.json'),
     );
-    const holder = documents.find(
-      (document) => 'motionTransitions' in document.body.values,
-    )!;
-    // Not the main file, which pre-color-theme servers parse strictly.
-    expect(holder.name).not.toMatch(/^[a-f0-9]{64}\.json$/);
-    expect(holder.body.values.motion).toBe('system');
-    // A server from before this key validates the sibling's known fields and
-    // passes unknown keys through, so the new key cannot fail its read.
-    const previousAppearance = z
+    const path = join(dir, file!);
+    const legacy = z
       .object({
         schemaVersion: z.literal(1),
         values: z
-          .object({ motion: z.enum(['system', 'reduce']) })
-          .partial()
+          .object({ motion: z.enum(['system', 'reduce']).optional() })
           .passthrough(),
       })
-      .strict();
-    expect(previousAppearance.safeParse(holder.body).success).toBe(true);
-    for (const patch of [{ motionTransitions: 'on' }, { motionTransitions: 1 }])
-      expect((await f.call(patch)).status).toBe(400);
-    expect((await f.call({ motionTransitions: null })).status).toBe(200);
-    const reset = (await (await f.call()).json()) as {
-      data: { values: Record<string, unknown> };
-    };
-    expect(reset.data.values).not.toHaveProperty('motionTransitions');
+      .parse(JSON.parse(await readFile(path, 'utf8')));
+    legacy.values.motion = 'reduce';
+    await writeFile(path, JSON.stringify(legacy));
+    expect(await read()).toMatchObject({
+      data: { values: { motion: 'reduce' } },
+    });
+    expect((await f.call({ motion: 'expressive' })).status).toBe(200);
+    expect((await f.call({ motion: null })).status).toBe(200);
+    expect(await read()).not.toHaveProperty('data.values.motion');
   });
 
   test('a key written by a newer server is kept on write and left out of the view', async () => {

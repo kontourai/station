@@ -19,7 +19,7 @@ import {
   useDeviceSettingsActions,
 } from '../contexts/DeviceSettingsContext';
 import { useShortcutRegistry } from '../contexts/KeyboardShortcutsContext';
-import { useAppearanceStudioEnabled } from '../hooks/useAppearanceStudioEnabled';
+import { useAppearancePreviews } from '../hooks/useAppearanceStudioEnabled';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import { useIsMobile } from '../hooks/useIsMobile';
 import {
@@ -216,6 +216,7 @@ const DENSITY_OPTIONS: readonly { value: DensityPreference; label: string }[] =
 const MOTION_OPTIONS: readonly { value: MotionPreference; label: string }[] = [
   { value: 'system', label: 'System' },
   { value: 'reduce', label: 'Reduced' },
+  { value: 'expressive', label: 'Expressive' },
 ];
 
 const DEVICE_REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
@@ -296,7 +297,8 @@ function appliedKey(resolved: ResolvedColorTheme): string {
 export function AppearancePage() {
   useEffect(() => {
     const section = new URLSearchParams(window.location.search).get('section');
-    if (section !== 'accent' && section !== 'text') return;
+    if (section !== 'accent' && section !== 'text' && section !== 'motion')
+      return;
     const group = document.getElementById(`appearance-${section}`);
     const control =
       group?.querySelector<HTMLElement>(
@@ -320,7 +322,9 @@ export function AppearancePage() {
   const { setDeviceSetting, setDeviceSettings } = useDeviceSettingsActions();
   const { locale } = useLocale();
   const appearanceScope = useHostRequestAuthorityScope();
-  const studioEnabled = useAppearanceStudioEnabled(appearanceScope);
+  const { studioEnabled, notificationInboxEnabled } =
+    useAppearancePreviews(appearanceScope);
+  const motion = resolveMotion(settings.motion);
   // The mode on screen (System resolves against the device) drives the
   // gallery; the preference drives the Mode choice (#4407).
   const mode: ColorThemeMode = useResolvedThemeMode();
@@ -601,14 +605,27 @@ export function AppearancePage() {
           }
         />
         <PageRow
+          id="appearance-motion"
           title="Motion"
-          description="Reduced limits animation."
+          description={
+            notificationInboxEnabled
+              ? 'Expressive celebrates successes unless your device reduces motion.'
+              : 'Reduced limits animation.'
+          }
           control={
             <SegmentedChoice
               name="appearance-motion"
               label="Motion"
-              options={MOTION_OPTIONS}
-              value={resolveMotion(settings.motion)}
+              options={
+                notificationInboxEnabled
+                  ? MOTION_OPTIONS
+                  : MOTION_OPTIONS.filter(({ value }) => value !== 'expressive')
+              }
+              value={
+                !notificationInboxEnabled && motion === 'expressive'
+                  ? 'system'
+                  : motion
+              }
               onChange={(next) => setDeviceSetting('motion', next)}
             />
           }

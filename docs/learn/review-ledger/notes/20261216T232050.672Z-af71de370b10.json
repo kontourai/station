@@ -1,0 +1,7 @@
+{
+  "revision": "c5d2b0804824139b94f40bbb9c6f3f0c7737cbb1",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Integration status: both GitHub status reads pass --no-refresh; a gh older than 2.103.0 that rejects the flag by name is re-asked once without it within the same deadline. Checked against integration-status-service.ts, route tests and the runtime-mount test (member refused before probe, preview off/on/off). Live isolated Station: metadata 404/200/404 with a real signed-in gh 2.106 account and no token fields. Not verified: a physical gh older than 2.103.","inputs":["docs/reference/api.md","src-server/routes/integrations/__tests__/integration-status-routes.test.ts","src-server/runtime/routes/__tests__/runtime-routes-account-personal-tokens.test.ts","src-server/services/integrations/integration-status-service.ts"]}
+  ]
+}

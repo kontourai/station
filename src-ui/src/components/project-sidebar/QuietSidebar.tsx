@@ -2,7 +2,10 @@ import { useEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { idleAfterHomeStartPaint } from '../../app-shell/after-home-paint';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
-import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
+import {
+  APP_DESTINATION_REGISTRY,
+  customizeItemForView,
+} from '../../app-shell/destination-registry';
 import { resolveViewFromPath } from '../../app-shell/routing';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
@@ -12,11 +15,11 @@ import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import { FOCUSABLE_SELECTOR } from '../../utils/focusable';
 import { useConnectionSectionSignals } from '../../views/connections-hub/connection-section-signals';
 import { CONNECTION_SECTIONS } from '../../views/connections-hub/connection-sections';
-import { useCustomizeButtonCurrent } from '../../views/customize/useCustomizePins';
+import { useSidebarPins } from '../../views/customize/useSidebarPins';
 import { NewChatGlyph } from '../icons/Glyph';
 import { UpdatesControl } from '../updates/UpdatesControl';
 import { destinationIcon } from './nav-items';
-import { ProjectSidebarBoards } from './ProjectSidebarBoards';
+import { ProjectSidebarApps } from './ProjectSidebarApps';
 import { QuietRow } from './QuietRow';
 import { SidebarAccountControl } from './SidebarAccountControl';
 import './ProjectSidebarFooter.css';
@@ -38,6 +41,8 @@ const withRoutePreload =
  * Projects list, and loads this chunk after them.
  */
 interface QuietSidebarPartProps {
+  hideHeading?: boolean;
+  shortcutsFolded?: boolean;
   part: 'new-chat' | 'places' | 'apps' | 'footer';
   collapsed: boolean;
   isMobile: boolean;
@@ -62,6 +67,7 @@ function useCustomizeNeedsAttention(): boolean {
 }
 
 function QuietFooter({
+  shortcutsFolded,
   collapsed,
   isMobile,
   navigate,
@@ -70,7 +76,11 @@ function QuietFooter({
 }: Omit<QuietSidebarPartProps, 'part'>) {
   const view = resolveViewFromPath(activePath);
   const needsAttention = useCustomizeNeedsAttention();
-  const customizeCurrent = useCustomizeButtonCurrent(view);
+  const { pinned } = useSidebarPins();
+  const item = customizeItemForView(view);
+  const customizeCurrent =
+    item !== null &&
+    (shortcutsFolded || !pinned.some((pin) => pin.id === item));
   const go = (path: string) => {
     navigate(path);
     if (isMobile) onAfterNavigate?.();
@@ -206,7 +216,7 @@ export default function QuietSidebarPart({
   ...props
 }: QuietSidebarPartProps) {
   if (part === 'new-chat') return <QuietNewChat {...props} />;
-  if (part === 'apps') return <ProjectSidebarBoards {...props} />;
+  if (part === 'apps') return <ProjectSidebarApps {...props} />;
   if (part === 'footer') return <QuietFooter {...props} />;
   return <QuietPlaces {...props} />;
 }

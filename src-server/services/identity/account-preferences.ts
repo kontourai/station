@@ -116,7 +116,18 @@ const storedDocument = <Shape extends z.ZodRawShape>(shape: Shape) =>
     })
     .strict();
 const mainDocument = storedDocument(mainFields);
-const appearanceDocument = storedDocument(appearanceFields);
+// Earlier readers reject new values for motion but preserve unknown keys.
+// Keep Expressive out of the legacy enum and honor a later legacy choice.
+const appearanceDocument = storedDocument({
+  ...appearanceFields,
+  expressiveMotion: z.literal(true),
+});
+
+function appearanceValues(values: StoredValues): StoredValues {
+  const { expressiveMotion, ...rest } = values;
+  if (expressiveMotion && rest.motion === undefined) rest.motion = 'expressive';
+  return rest;
+}
 // Older servers validate the engine keys in the main file strictly.
 const approvalDocument = storedDocument({
   interactiveApprovalDefault: mode,
@@ -288,7 +299,7 @@ export class AccountPreferencesStore {
       revision: preferenceRevision(main.modelPickerPreferences),
       values: {
         ...known(main, MAIN_KEYS),
-        ...known(appearance, APPEARANCE_KEYS),
+        ...known(appearanceValues(appearance), APPEARANCE_KEYS),
         ...known(approval, ['interactiveApprovalDefault']),
         ...(additionalModes && Object.keys(additionalModes).length > 0
           ? {
@@ -418,14 +429,16 @@ export class AccountPreferencesStore {
             EMPTY as { schemaVersion: 1; values: StoredValues },
             (raw) => {
               const current = appearanceDocument.parse(raw);
-              return appearanceDocument.parse({
-                schemaVersion: 1,
-                values: applyPatch(
-                  current.values,
-                  appearancePatch,
-                  onlyMissing,
-                ),
-              });
+              const values = applyPatch(
+                appearanceValues(current.values),
+                appearancePatch,
+                onlyMissing,
+              );
+              if (values.motion === 'expressive') {
+                delete values.motion;
+                values.expressiveMotion = true;
+              }
+              return appearanceDocument.parse({ schemaVersion: 1, values });
             },
             limits,
           );

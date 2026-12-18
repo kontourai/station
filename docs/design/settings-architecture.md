@@ -145,14 +145,16 @@ changes assistant answers only. Phone answers use the available width.
 The shared device-setting key `chatAnswerWidth` supplies the legacy/default
 value and participates in account preferences.
 
-**Display** offers Mode. **Layout and motion** also offers Density
-(Comfortable by default or Compact for smaller text and tighter spacing),
-Motion (System by default or Reduced) and Page and component transitions (off
-by default, and disabled while motion is reduced). The device-setting keys
-`density`, `motion` and `motionTransitions` are account preferences like the
-mode, kept in the account's appearance sibling file. Density and motion are
-also cached with it for first paint; transitions are not, because they only
-run on a later change ([theming](../guides/theming.md#density-and-motion)).
+**Display** offers Mode. Under **Layout and motion**, Density defaults to
+Comfortable. Compact uses smaller text and tighter spacing. Motion defaults
+to System and also offers Reduced. The Notification inbox preview adds
+Expressive.
+The device-setting keys `density` and `motion` are account
+preferences like the mode, kept in the account's appearance sibling file and
+cached with it for first paint ([theming](../guides/theming.md#density-and-motion)).
+The API uses `motion: "expressive"`. The appearance file stores this choice as
+`expressiveMotion: true` and omits `motion` so older servers can still read the
+file. An explicit System or Reduced choice from an older server wins.
 
 **Appearance → Text** offers Text size (90%, 100%, 110% or 125%), Interface font
 and Code font. Settings → Appearance offers the same Text size control
@@ -462,7 +464,7 @@ Skills, Engines and Providers, and Tools and Knowledge (first-release slice
 keeps its route and its command-palette entry. Settings stays reachable from
 the profile menu, its keyboard shortcut and the command palette. The Appearance page owns the mode (System, the
 default, which follows the device, or Light or Dark), density, motion, the
-transitions opt-in, the color theme, its flavor and its accent, and the signed-in person's own
+color theme, its flavor and its accent, and the signed-in person's own
 [custom appearance](../decisions/custom-appearance.md) (a palette and CSS
 stored per person on the Station, which agents may only propose). The
 [background picker](../user/appearance.md#background) works with standard

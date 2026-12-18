@@ -2,7 +2,7 @@
 
 Station's **Appearance** page (`/appearance`, opened from the command palette
 and from **Open Appearance** in Settings) sets the mode, a color theme, the
-accent, density, motion and transitions, text size and fonts. Its **Custom** section adds your own look on top: a
+accent, density, motion, text size and fonts. Its **Custom** section adds your own look on top: a
 palette and CSS that belong to you on this Station. Other people on the same Station never get yours.
 
 In **Settings → Appearance**, **Choose accent** takes you straight to the
@@ -41,29 +41,17 @@ and embeds the result. The server accepts up to 1 MiB of decoded file
 bytes, 4,096 pixels per side and 16 million pixels total. It checks the
 signature, headers and dimensions. The browser decodes the pixels.
 
-## Layout and motion
+## Motion
 
-These choices are under **Layout and motion** on the Appearance page. When you
-are signed in, they are saved to your account on this Station. Otherwise they
-are saved on this device.
+Choose **Appearance → Layout and motion → Motion**. **System** follows your device.
+Choose **Reduced** to limit movement throughout Station. With the
+**Notification inbox** preview enabled, **Expressive** adds a spring to
+arriving alerts and a fading ring around a success checkmark. Your device’s
+reduced-motion setting takes priority in every mode.
 
-- **Density**: **Comfortable** (the default) or **Compact**, which uses smaller
-  text and tighter spacing.
-- **Motion**: **System** follows your device's reduced-motion setting.
-  **Reduced** limits animation in Station even when your device allows it.
-- **Page and component transitions** is off by default. When you turn it on,
-  a new page slides gently into place, and Back slides the other way. Dialogs,
-  sheets, menus and pop-up notifications also animate as they open and close.
-  Closing never makes you wait: the dialog is gone at once, and you can keep
-  working while its fading image disappears.
-- **Answer width**: **Narrow**, **Wide** (the default) or **Full** sets how
-  wide replies are in chat.
-
-Reduced motion always wins. While **Motion** is **Reduced**, or your device
-asks for reduced motion, the transitions switch shows off and cannot be
-changed. Your choice is kept and applies again when motion is no longer
-reduced. A browser without support for page transitions, such as the Linux
-desktop app on a system with an older WebKit, changes pages without the slide.
+Use **Try an alert** in **Settings → Notifications** to see your choice.
+The motion setting follows your account. How often alerts appear is set on
+each device.
 
 ## Text size and fonts
 

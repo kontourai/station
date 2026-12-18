@@ -32,19 +32,9 @@
 
     "src-ui/src/hooks/useSwipeActions.ts",
 
-    "src-ui/src/lib/component-motion.ts",
+    "src-ui/src/components/notifications/ToastStack.css",
 
-    "src-ui/src/styles/component-motion.css",
-
-    "src-ui/src/app-shell/route-view-transition.ts",
-
-    "src-ui/src/app-shell/view-transitions.css",
-
-    "src-ui/src/app-shell/route-transition.css",
-
-    "src-ui/src/lib/display-preferences.ts",
-
-    "src-ui/src/lib/reduced-motion.ts"
+    "src-ui/src/__tests__/toast-swipe.browser.test.tsx"
   ],
 
   "checks": [

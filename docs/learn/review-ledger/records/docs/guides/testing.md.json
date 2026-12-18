@@ -352,9 +352,11 @@
 
     "scripts/__tests__/run-connected-agent-tests.test.ts",
 
-    "tests/helpers/journey-profile.ts",
+    ".github/workflows/main-health.yml",
 
-    "tests/helpers/station-shell-fixtures.ts"
+    ".github/workflows/dependency-advisory.yml",
+
+    "scripts/__tests__/scheduled-failure-reporting.test.ts"
   ],
 
   "checks": [

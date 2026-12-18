@@ -3870,6 +3870,57 @@ describe('versioned attention snooze', () => {
     expect(result.items[0]).not.toHaveProperty('snoozedUntil');
   });
 
+  test('a failure in a successor Session resurfaces through its folded row, which snoozes on its own', async () => {
+    const f = await fixture();
+    const service = makeService(f);
+    await service.snooze(id, until);
+    expect((await service.list()).pendingCount).toBe(0);
+
+    const failSuccessor = (threadId: string) => {
+      for (const session of f.sessions)
+        Object.assign(session, { currentSessionId: threadId });
+      f.sessions.push(
+        baseSession({
+          threadId,
+          currentSessionId: threadId,
+          lifecycleState: 'failed',
+        }),
+      );
+    };
+
+    failSuccessor('snooze:b');
+    const resurfaced = await service.list();
+    expect(resurfaced.pendingCount).toBe(1);
+    expect(resurfaced.items).toHaveLength(1);
+    expect(resurfaced.items[0]).toMatchObject({
+      id: 'session-failed:snooze:b',
+      earlierFailureThreadIds: ['snooze'],
+    });
+    expect(resurfaced.items[0]).not.toHaveProperty('snoozedUntil');
+
+    expect(await service.snooze('session-failed:snooze:b', until)).toBe(until);
+    expect(await service.list()).toMatchObject({
+      pendingCount: 0,
+      items: [
+        {
+          id: 'session-failed:snooze:b',
+          earlierFailureCount: 1,
+          snoozedUntil: until,
+        },
+      ],
+    });
+
+    failSuccessor('snooze:c');
+    const again = await service.list();
+    expect(again.pendingCount).toBe(1);
+    expect(again.items).toHaveLength(1);
+    expect(again.items[0]).toMatchObject({
+      id: 'session-failed:snooze:c',
+      earlierFailureCount: 2,
+    });
+    expect(again.items[0]).not.toHaveProperty('snoozedUntil');
+  });
+
   test('snooze persists across service/store recreation and unsnooze restores pending', async () => {
     const f = await fixture();
     await makeService(f).snooze(id, until);

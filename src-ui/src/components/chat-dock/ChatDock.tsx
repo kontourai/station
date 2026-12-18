@@ -249,6 +249,10 @@ import {
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
 import { LandscapeSlot } from '../CustomAppearanceBridge';
+import {
+  ConversationCompanionContext,
+  useDockCompanion,
+} from '../chat/ChatInteractionContexts';
 import type { ChatTurnPatchTarget } from '../chat/ChatTurnPatchContext';
 import { durableMentionAuthority } from '../chat/composer-mentions';
 import { publishReferenceableConversations } from '../chat/conversationReferenceDrag';
@@ -756,15 +760,20 @@ type ChatWorkspacePaneProps = ChatWorkspacePaneSharedProps &
 const chatRecovery = registerBuiltinRecovery('Chat');
 
 export function ChatWorkspacePane(props: ChatWorkspacePaneProps) {
+  const companion = useDockCompanion();
   return (
-    <RequiredSlotHost
-      slot="chat"
-      defaultContent={
-        <RequiredSlotRenderBoundary registration={chatRecovery}>
-          <BuiltinChatWorkspacePane {...props} />
-        </RequiredSlotRenderBoundary>
-      }
-    />
+    <ConversationCompanionContext.Provider
+      value={props.placement === 'dock' ? companion : null}
+    >
+      <RequiredSlotHost
+        slot="chat"
+        defaultContent={
+          <RequiredSlotRenderBoundary registration={chatRecovery}>
+            <BuiltinChatWorkspacePane {...props} />
+          </RequiredSlotRenderBoundary>
+        }
+      />
+    </ConversationCompanionContext.Provider>
   );
 }
 
@@ -8008,7 +8017,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               <LazyBoundary
                 load={loadChatDockModalStack}
                 componentProps={{
-                  goalSessionId: activeSession?.currentSessionId,
+                  // A chat another Station owns has no Goal on this host.
+                  goalSessionId: hostConversation
+                    ? activeSession?.currentSessionId
+                    : undefined,
                   agents,
                   projects:
                     hasImmutableProjectScope && projectSlug

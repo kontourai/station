@@ -16,6 +16,7 @@ import { isObjectRecord } from './record-guard.js';
 import type { SettingValueDescriptor } from './settings-registry.js';
 
 export interface FeatureSettings {
+  toastMode?: 'all' | 'important' | 'quiet';
   /** Text-to-speech readback of the latest agent response via the active TTS provider. */
   ttsReadbackEnabled: boolean;
   /** Subscribe to Web Push notifications for high-priority alerts. */
@@ -119,14 +120,18 @@ export interface InboxSectionsState {
   external?: boolean;
 }
 
-/**
- * kontourai/station-archive#3314: the project sidebar's "Open chats" and "Drafts"
- * sections — each independently collapsible AND removable from the sidebar
- * altogether. Boolean fields on purpose (not a tri-state enum), so the
- * device-settings store's shared composite boolean-field validator covers
- * imported values without a bespoke check.
- */
-export interface SidebarSectionsState {
+export const SIDEBAR_SECTION_IDS = [
+  'shortcuts',
+  'orbit',
+  'projects',
+  'apps',
+] as const;
+export type SidebarSectionId = (typeof SIDEBAR_SECTION_IDS)[number];
+
+/** True folds the named section. Preserve the older chat and draft choices. */
+export interface SidebarSectionsState
+  extends Partial<Record<SidebarSectionId, boolean>> {
+  order?: SidebarSectionId[];
   openChatsCollapsed: boolean;
   openChatsHidden: boolean;
   draftsCollapsed: boolean;
@@ -367,15 +372,11 @@ export const FONT_CHOICE_PATTERN =
   '^(?:[a-z][a-z-]{1,23}|custom:[^\\r\\n]{1,64})$';
 
 /**
- * Interface motion (#4692). `system`, the default, follows the device's
- * `prefers-reduced-motion`; `reduce` reduces motion on this interface even
- * when the device does not ask for it.
+ * System and Expressive both respect the device's reduced-motion preference.
+ * Reduced also limits motion on devices that allow it.
  */
-export type MotionPreference = 'system' | 'reduce';
-export const MOTION_PREFERENCES = [
-  'system',
-  'reduce',
-] as const satisfies readonly MotionPreference[];
+export const MOTION_PREFERENCES = ['system', 'reduce', 'expressive'] as const;
+export type MotionPreference = (typeof MOTION_PREFERENCES)[number];
 
 export interface DeviceSettings {
   theme: ThemePreference;
@@ -400,7 +401,7 @@ export interface DeviceSettings {
   colorThemeAccent: string | null;
   /** Text size and spacing density; see {@link DensityPreference}. */
   density: DensityPreference;
-  /** Whether motion follows the device or is reduced; see {@link MotionPreference}. */
+  /** Interface motion preference; see {@link MotionPreference}. */
   motion: MotionPreference;
   /**
    * Opt-in page and component transitions: routes cross-fade and slide, and
@@ -897,8 +898,8 @@ export const DEVICE_SETTINGS_REGISTRY = [
     scope: 'account',
     descriptor: { kind: 'enum', values: MOTION_PREFERENCES },
     label: 'Motion',
-    help: 'System follows this device’s reduced-motion setting; Reduced keeps animations to a minimum.',
-    description: 'Interface motion: follow the device, or always reduce.',
+    help: 'Station limits animations when you choose Reduced or your device requests less motion.',
+    description: 'Interface motion preference.',
     defaultValue: 'system',
   }),
   defineDeviceSetting({
@@ -1118,9 +1119,8 @@ export const DEVICE_SETTINGS_REGISTRY = [
     scope: 'device',
     descriptor: { kind: 'composite' },
     label: 'Sidebar sections',
-    help: 'The sidebar’s Open chats and Drafts sections reopen as you left them on this device.',
-    description:
-      'Collapsed and removed state of the sidebar Open chats and Drafts sections.',
+    help: 'Keep the sidebar order and collapsed sections on this device.',
+    description: 'Sidebar section order and visibility.',
     // archive#3314 — new sections state; never had a pre-unification key.
     defaultValue: DEFAULT_SIDEBAR_SECTIONS,
   }),

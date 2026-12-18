@@ -1,0 +1,194 @@
+.toast-card:has(.toast-card__body) {
+  position: relative;
+  isolation: isolate;
+}
+.toast-card__body {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.toast-card__body:hover {
+  outline: 1px solid var(--st-line-strong);
+  outline-offset: -1px;
+}
+.toast-card:has(.toast-card__body)
+  :is(.toast-card__dismiss, .toast-card__actions, .toast-card__diagnostics) {
+  position: relative;
+  z-index: 1;
+}
+.toast-card .toast-card__body:focus-visible {
+  /* Keep the product focus ring inside the scrolling stack. */
+  outline-offset: calc(-1 * var(--k-space-1)) !important;
+}
+.toast-card:has(.toast-card__body) .toast-card__actions {
+  width: fit-content;
+  max-width: 100%;
+}
+.toast-card.toast-card--compact:has(.toast-card__body) > .toast-card__actions {
+  margin-inline-end: 0;
+}
+.toast-card--compact {
+  margin-inline-start: auto;
+  width: fit-content;
+  max-width: 100%;
+  padding-block: var(--k-space-1);
+}
+.toast-card--compact .toast-card__message {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.toast-review {
+  display: grid;
+  gap: var(--k-space-2);
+  grid-template-columns: minmax(0, 1fr);
+}
+.toast-review .toast-card {
+  box-shadow: none;
+}
+.toast-review .toast-card__detail,
+.toast-card__conversation span,
+.toast-card__eyebrow {
+  overflow-wrap: anywhere;
+}
+.toast-summary {
+  margin: 0;
+  min-width: 0;
+}
+.toast-summary__review {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: var(--k-space-2);
+  min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
+  border: 0;
+  padding: 0;
+  color: var(--st-text);
+  font: inherit;
+  font-size: var(--st-body);
+  background: none;
+  cursor: pointer;
+}
+.toast-summary__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--st-control-h-sm);
+  height: var(--st-control-h-sm);
+  padding-inline: var(--k-space-1);
+  background: var(--st-sunken);
+  border-radius: var(--st-radius-control);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--st-w-strong);
+}
+.toast-summary__link {
+  margin-inline-start: auto;
+  color: var(--st-link);
+  font-weight: var(--st-w-strong);
+}
+.toast-summary .toast-card__dismiss {
+  margin: 0;
+}
+
+:root:not([data-motion="reduce"])
+  [data-toast-motion]
+  :is(.toast-stack__item:not(.is-exiting), .toast-summary) {
+  animation: toast-arrive var(--motion-base) var(--ease-out) both;
+  transform-origin: top right;
+}
+:root:not([data-motion="reduce"])
+  [data-toast-motion]
+  :is(.toast-card__repeat, .toast-summary__count) {
+  animation: toast-count var(--motion-base) var(--ease-out);
+}
+:root:not([data-motion="reduce"])
+  [data-toast-motion]
+  .toast-card--success
+  .toast-card__icon {
+  position: relative;
+  pointer-events: none;
+  animation: toast-check var(--motion-base) var(--ease-out);
+}
+:root[data-motion="expressive"]
+  [data-toast-motion]
+  :is(.toast-stack__item:not(.is-exiting), .toast-summary) {
+  animation: toast-spring var(--motion-slow) var(--ease-out) both;
+}
+:root[data-motion="expressive"]
+  [data-toast-motion]
+  .toast-card--success
+  .toast-card__icon {
+  animation: toast-pop var(--motion-slow) var(--ease-out);
+}
+:root[data-motion="expressive"]
+  [data-toast-motion]
+  .toast-card--success
+  .toast-card__icon::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  aspect-ratio: 1;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  animation: toast-ripple var(--motion-slow) var(--motion-fast) var(--ease-out);
+}
+@keyframes toast-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--k-space-1)));
+  }
+}
+@keyframes toast-check {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+@keyframes toast-spring {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--k-space-2))) scale(0.96);
+  }
+  68% {
+    opacity: 1;
+    transform: translateY(1px) scale(1.004);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes toast-count {
+  45% {
+    transform: scale(1.08);
+  }
+}
+@keyframes toast-pop {
+  from {
+    transform: scale(0.4) rotate(-20deg);
+  }
+  55% {
+    transform: scale(1.18) rotate(5deg);
+  }
+  80% {
+    transform: scale(0.97);
+  }
+}
+@keyframes toast-ripple {
+  from {
+    opacity: 0.58;
+    transform: scale(0.72);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}

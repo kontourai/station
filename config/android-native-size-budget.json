@@ -1,6 +1,6 @@
 {
   "universalApkBytes": 150000000,
   "libraries": {
-    "arm64-v8a/libstation_ai_lib.so": 24000000
+    "arm64-v8a/libstation_ai_lib.so": 27500000
   }
 }
