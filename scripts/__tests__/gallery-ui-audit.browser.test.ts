@@ -17,6 +17,8 @@ type GeometryRect = {
   height: number;
 };
 type GeometryElement = HTMLElement & {
+  tagName: string;
+  className: string;
   parentElement: GeometryElement | null;
   clientWidth: number;
   clientHeight: number;
@@ -35,6 +37,8 @@ declare const document: {
 declare const innerWidth: number;
 declare function getComputedStyle(element: GeometryElement): {
   transform: string;
+  overflowX: string;
+  overflowY: string;
 };
 
 // The gallery's product assertions, run against fixture pages in a real
@@ -127,6 +131,115 @@ describe('hit-target audit scrollers', { timeout: 60_000 }, () => {
         `<div style="height:100px;overflow:hidden"><div style="height:200px"></div><div style="height:100px;overflow:auto"><div style="height:400px"></div>${control('Case E')}</div></div>`,
       ),
     ).toEqual(['Case E']);
+  });
+});
+
+// Chromium's own hit testing at a point: whether it lands on the element
+// `selector` names, and what it lands on instead.
+async function pressAt(selector: string, x?: number, y?: number) {
+  return page.evaluate(
+    ([selector, x, y]) => {
+      const element = document.querySelector(selector as string)!;
+      const box = element.getBoundingClientRect();
+      const hit = document.elementFromPoint(
+        (x as number | null) ?? box.left + box.width / 2,
+        (y as number | null) ?? box.top + box.height / 2,
+      );
+      return {
+        onTarget: element.contains(hit),
+        landedOn: hit
+          ? `${hit.tagName.toLowerCase()}${hit.className ? `.${hit.className}` : ''}`
+          : null,
+      };
+    },
+    [selector, x ?? null, y ?? null] as const,
+  );
+}
+
+describe('hit-target audit paint containment', { timeout: 60_000 }, () => {
+  async function audit(body: string) {
+    await render(body);
+    return (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
+  }
+
+  it('a contain: paint box with no overflow declaration hides a control past its edge', async () => {
+    const result = await audit(
+      `<div class="contained" style="contain:paint;height:100px"><div style="height:200px"></div>${control('Past paint')}</div>`,
+    );
+    expect(
+      await page.evaluate(() => {
+        const style = getComputedStyle(document.querySelector('.contained')!);
+        return [style.overflowX, style.overflowY];
+      }),
+    ).toEqual(['visible', 'visible']);
+    expect(await pressAt('[aria-label="Past paint"]')).toMatchObject({
+      onTarget: false,
+    });
+    expect(result.unreachable).toEqual(['Past paint']);
+  });
+
+  it.each(['paint', 'strict', 'content', 'layout paint'])(
+    'contain: %s clips a fixed descendant it holds',
+    async (contain) => {
+      const fixed = `<button aria-label="Fixed inside" style="position:fixed;top:300px;left:10px;width:60px;height:60px">F</button>`;
+      // Unclipped, the press lands on the control: the containment is the cut.
+      const free = await audit(
+        `<div style="width:200px;height:100px">${fixed}</div>`,
+      );
+      expect(await pressAt('[aria-label="Fixed inside"]')).toEqual({
+        onTarget: true,
+        landedOn: 'button',
+      });
+      expect(free.unreachable).toEqual([]);
+      const contained = await audit(
+        `<div style="contain:${contain};width:200px;height:100px">${fixed}</div>`,
+      );
+      expect(await pressAt('[aria-label="Fixed inside"]')).toMatchObject({
+        onTarget: false,
+      });
+      expect(contained.unreachable).toEqual(['Fixed inside']);
+    },
+  );
+
+  it('cuts at the padding box, the edge it paints to', async () => {
+    const result = await audit(
+      `<div style="contain:paint;height:30px;border-bottom:20px solid #888;width:300px"><button aria-label="Cut" style="display:block;width:60px;height:60px">Cut</button></div>`,
+    );
+    expect(await pressAt('[aria-label="Cut"]', 30, 20)).toEqual({
+      onTarget: true,
+      landedOn: 'button',
+    });
+    expect(await pressAt('[aria-label="Cut"]', 30, 55)).toMatchObject({
+      onTarget: false,
+    });
+    // The border paints over the control's 30-50px band (Chromium still hit
+    // tests it there), so the visible target is the 30px inside the padding
+    // box, the same edge overflow: hidden cuts at.
+    expect(result.unreachable).toEqual([]);
+    expect(result.small).toEqual(['Cut 60x30']);
+  });
+
+  it('a control inside the contained box stays reachable', async () => {
+    const result = await audit(
+      `<div style="contain:paint;height:100px">${control('Inside paint')}</div>`,
+    );
+    expect(await pressAt('[aria-label="Inside paint"]')).toEqual({
+      onTarget: true,
+      landedOn: 'button',
+    });
+    expect(result.unreachable).toEqual([]);
+  });
+
+  it('reports the hidden control through the gallery audit', async () => {
+    await render(
+      '<div style="contain:paint;height:40px"><div style="height:200px"></div><button class="painted-out" aria-label="Painted out">P</button></div>',
+    );
+    const gallery = await auditGalleryScreen(page, 'fixture');
+    expect(
+      gallery.findings
+        .map(({ identity }) => identity)
+        .filter((identity) => identity.startsWith('hit-target:unreachable:')),
+    ).toEqual(['hit-target:unreachable:button.painted-out[Painted out]']);
   });
 });
 

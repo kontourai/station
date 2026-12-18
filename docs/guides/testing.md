@@ -2275,14 +2275,16 @@ photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
 (`tests/helpers/gallery-ui-audit.ts`):
 
 - hit targets (`tests/helpers/hit-target-audit.ts`): controls a clip hides
-  on screen, overlapping targets that both centres can confirm (a pair with
-  a pinned control, in a fixed or sticky layer, counts unless a covering
-  sheet is on top: `aria-modal`, a modal `<dialog>`, or the expanded chat
-  dock. Content behind, or partly under, a covering sheet, including the
-  non-modal expanded chat dock, is cleared; a user can still tap the visible
-  part of such content, which this check accepts. Scroll position is not
-  credited, so content a user could scroll clear of a bar is still reported
-  (conservative by design);
+  on screen (an `overflow` clip, or paint containment: an ancestor whose
+  `contain` includes `paint`, `strict` or `content` cuts at its padding box
+  on both axes even while its overflow is visible), overlapping targets
+  that both centres can confirm (a pair with a pinned control, in a fixed
+  or sticky layer, counts unless a covering sheet is on top: `aria-modal`,
+  a modal `<dialog>`, or the expanded chat dock. Content behind, or partly
+  under, a covering sheet, including the non-modal expanded chat dock, is
+  cleared; a user can still tap the visible part of such content, which
+  this check accepts. Scroll position is not credited, so content a user
+  could scroll clear of a bar is still reported (conservative by design);
   controls the UA does not render, inside a closed `<details>`, are
   skipped; accepted limitation: the sheet test trusts markup, so a bar that
   carries `aria-modal="true"` or the `chat-dock` class is treated as a
