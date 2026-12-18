@@ -306,6 +306,27 @@ and off comparison are still owed. Combining it with other network previews
 must keep discovery, the saved origin and listener publication separate, and
 keep the per-request origin check.
 
+## External session history becomes a setting
+
+The December 17 review found that a canceled, refused or failed first import
+still kept start records naming the provider, session, working folder and
+owner, though no conversation was saved. Station Control and conversation
+search use those records to find candidates. A request that would create the
+conversation now saves it whole or not at all. Records left by earlier
+canceled imports on existing homes are not removed. The
+[next review](../../config/feature-previews/external-session-history.json)
+moves from January 11 to January 22.
+
+The [lifecycle tests](../../src-server/routes/__tests__/external-session-history.lifecycle.test.ts)
+use fixture transcript stores with the real routes. They cover the preview off,
+turning it off between and during requests, importing twice and after a
+restart without duplicates, a source becoming unreadable before or between
+pages, and imports surviving the preview being turned off. Consent is the
+switch, owner standing on every request and one chosen conversation at a time;
+there is no per-provider consent store. Replace the switch with an ordinary
+setting that stays off by default, and keep hosted Stations without these
+routes.
+
 ## Original December 16 assessment
 
 The tables below preserve the original January dates and proposals for
