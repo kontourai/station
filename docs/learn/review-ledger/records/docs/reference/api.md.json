@@ -802,6 +802,24 @@
 
     "src-server/services/benchmarks/task-benchmark-source.ts",
 
+    "src-server/routes/orchestration/__tests__/task-benchmark-replay-routes.test.ts",
+
+    "src-server/routes/orchestration/task-benchmark-replay-routes.ts",
+
+    "src-server/runtime/routes/runtime-task-benchmark-replay.ts",
+
+    "src-server/services/benchmarks/__tests__/task-benchmark-replay-fixture.ts",
+
+    "src-server/services/benchmarks/__tests__/task-benchmark-replay-plan.test.ts",
+
+    "src-server/services/benchmarks/__tests__/task-benchmark-replay-runner.test.ts",
+
+    "src-server/services/benchmarks/task-benchmark-replay-plan.ts",
+
+    "src-server/services/benchmarks/task-benchmark-replay-runner.ts",
+
+    "src-server/services/benchmarks/task-benchmark-replay-store.ts",
+
     "src-server/routes/projects/__tests__/project-open-factory.routes.test.ts",
 
     "src-server/routes/projects/project-open-factory-routes.ts",

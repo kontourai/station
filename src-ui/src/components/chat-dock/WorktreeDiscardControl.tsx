@@ -6,7 +6,7 @@ import { userFacingErrorMessage } from '../../utils/errorText';
 import { Button } from '../Button';
 import { LoadingDots } from '../LoadingDots';
 import { ConfirmModal } from '../modals/ConfirmModal';
-import { useSessionWorktree } from './useSessionWorktree';
+import { useSessionWorktreeDiscard } from './useSessionWorktreeDiscard';
 import './WorktreeDiscardControl.css';
 
 type LeaveFolderInspection = Extract<
@@ -106,7 +106,7 @@ export function WorktreeDiscardControl({
   triggerLabel?: string;
 }) {
   const [deciding, setDeciding] = useState(false);
-  const { inspection, discard, forget } = useSessionWorktree(
+  const { inspection, discard, forget } = useSessionWorktreeDiscard(
     conversationId,
     deciding,
   );
