@@ -1,0 +1,19 @@
+{
+  "revision": "3fce6c9d18aa2b661b1e8022158bb9fcd3447871",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Extended the jsdom baseline note to cover pointer capture. Checked vitest.setup.ts: under a jsdom user agent it deletes window.matchMedia and Element.prototype setPointerCapture, hasPointerCapture and releasePointerCapture, which jsdom 31.1 added on Element.prototype. jsdom 31.3.0 throws NotFoundError for pointer ids other than its primary pointer. HeaderActions, placement-drag, liveSurfaceZoom, AppearancePage, ChatMessageList and the other pointer capture suites pass with it.","inputs":["docs/guides/testing.md","vitest.setup.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"testing.md changed only in the jsdom baseline paragraph after the hook test example, now naming pointer capture as well as matchMedia. None of the citing pages mentions jsdom, matchMedia, pointer capture or vitest.setup.ts. Their routes into testing.md still resolve and their claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"testing.md changed only in the jsdom baseline paragraph after the hook test example, now naming pointer capture as well as matchMedia. None of the citing pages mentions jsdom, matchMedia, pointer capture or vitest.setup.ts. Their routes into testing.md still resolve and their claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"testing.md changed only in the jsdom baseline paragraph after the hook test example, now naming pointer capture as well as matchMedia. None of the citing pages mentions jsdom, matchMedia, pointer capture or vitest.setup.ts. Their routes into testing.md still resolve and their claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"testing.md changed only in the jsdom baseline paragraph after the hook test example, now naming pointer capture as well as matchMedia. None of the citing pages mentions jsdom, matchMedia, pointer capture or vitest.setup.ts. Their routes into testing.md still resolve and their claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"testing.md changed only in the jsdom baseline paragraph after the hook test example, now naming pointer capture as well as matchMedia. None of the citing pages mentions jsdom, matchMedia, pointer capture or vitest.setup.ts. Their routes into testing.md still resolve and their claims are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"testing.md changed only in the jsdom baseline paragraph after the hook test example, now naming pointer capture as well as matchMedia. None of the citing pages mentions jsdom, matchMedia, pointer capture or vitest.setup.ts. Their routes into testing.md still resolve and their claims are unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}
