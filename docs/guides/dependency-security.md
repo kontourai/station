@@ -1060,7 +1060,8 @@ Version 2 drops Node 18 and the Vercel adapter, neither of which applies, so the
 nested copy now resolves to the same 2.1.11 that Station already loads. A probe
 through VoltAgent's resolution context served a Hono app on 2.1.11 (first
 qualified on 2.1.7). The child override follows the root pin, so one copy is
-installed.
+installed. #6654 later removed `@voltagent/server-hono`, and this override with
+it.
 
 Glob 14 replaces regular expressions with a non-recursive matcher. Cacache
 21.0.2 adopted glob 14 with library code identical to 21.0.1, so the Sigstore 5

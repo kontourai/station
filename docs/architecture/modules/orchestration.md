@@ -2080,7 +2080,7 @@ running shell, so concurrent opens of an empty binding share one. The
 report usage per Project and clear ended terminals' history. The
 [design](../../design/terminal.md#journal) owns the rules; Ghostty is separate. The
 [same-origin gateway](../../../src-server/services/terminal/terminal-gateway.ts)
-mounts on the API listener through the Station Hono provider and redeems a
+mounts on the API listener through Station's API server and redeems a
 single-use [ticket](../../../src-server/services/terminal/terminal-tickets.ts)
 before each upgrade, with per-identity fairness, reserved operator slots,
 ping/pong liveness and a maximum lifetime. Its

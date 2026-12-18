@@ -2820,11 +2820,6 @@ Any other frame field holding a raw error object (for example a `tool-error`
 part's `error`) is sent as the fixed text "The response stream failed.", and a
 mid-stream `error` part ends the turn with a single outward error frame.
 
-The framework compatibility route `POST /agents/:slug/chat` remains behind
-Station authentication. Its HTTP 5xx responses contain fixed failure text and
-a correlation ID, never the provider's raw error message. Successful streams
-and client-side 4xx refusals keep the framework's response contract.
-
 <a id="agent-management-1"></a>
 
 ### Default Agent
@@ -9692,9 +9687,15 @@ coverage, not an empty receipt array alone, when assessing availability.
 ### Custom Endpoint Registration
 
 [Runtime composition](../../src-server/runtime/routes/runtime-routes.ts) mounts
-Station's Hono handlers and supplies their service dependencies. The framework
-server also has its own routes. Follow the composition call and the specific
-handler together; a relative path inside a route factory is not its public URL.
+Station's Hono handlers and supplies their service dependencies. Station builds
+the app and runs the server itself ([API server](../../src-server/runtime/bootstrap/station-http-server.ts),
+[route composition](../../src-server/runtime/bootstrap/station-http-composition.ts));
+the agent framework mounts no routes. Follow the composition call and the
+specific handler together; a relative path inside a route factory is not its
+public URL. `GET /` is Station's static landing page, and the agent framework's
+former routes (`/agents/:id/text`, `/agents/:id/stream`, `POST /agents/:slug/chat`,
+`/observability/*`, `/tools`, `/workflows`, `/api/memory`, `/api/logs`,
+`/updates`, `/triggers`, `/mcp/servers`, `/a2a`) no longer exist.
 
 ### Authentication
 

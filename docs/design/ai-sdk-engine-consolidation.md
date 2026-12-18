@@ -1,8 +1,11 @@
 # Design: Consolidate Station's engine on the AI SDK
 
-> **Status: direction accepted 2026-12-17 (option D, AI SDK only);
-> implementation not started.** Tracking issue: #6634. Nothing here has
-> shipped. The [configuration reference](../reference/config.md)
+> **Status: direction accepted 2026-12-17 (option D, AI SDK only).** Tracking
+> issue: #6634. Slice 1 (#6654, #6645: Station-owned HTTP app and server,
+> SDK repointed, VoltAgent's routes removed with `@voltagent/server-hono`)
+> and the engine-seam half of slice 2 (#6653) land together in #6668; the
+> remaining slices have not started. §2 and §6 describe Station before
+> slice 1. The [configuration reference](../reference/config.md)
 > still owns the `runtime` setting (`"voltagent"` default, or `"strands"`).
 > The [runtime types](../../src-server/runtime/types.ts) and the
 > [framework adapters](../../src-server/runtime/frameworks/) own current
@@ -62,8 +65,9 @@ than expressing Station behavior. Examples documented in its comments:
 recognizing a genuine `ToolDeniedError` despite how its `name` is set,
 VoltAgent aborting its operation controller on a denial, and composing one
 `onPrepareMessages` per call (#3112). Separately,
-[voltagent-hono-runtime.ts](../../src-server/runtime/frameworks/voltagent-hono-runtime.ts)
-must import `@modelcontextprotocol/server` first because VoltAgent's Hono
+`runtime/frameworks/voltagent-hono-runtime.ts` (replaced in slice 1 by
+[station-http-server.ts](../../src-server/runtime/bootstrap/station-http-server.ts),
+which needs no such ordering) must import `@modelcontextprotocol/server` first because VoltAgent's Hono
 surface changes Zod's object helpers when it loads its vendored OpenAPI
 adapter. Station does not use that adapter: its OpenAPI document is built from
 Station's own route schemas in [openapi/spec.ts](../../src-server/openapi/spec.ts)
@@ -73,7 +77,7 @@ and generated into the [OpenAPI reference](../reference/openapi.json).
 
 `stationHonoServer` already replaces VoltAgent's server provider so it can
 bind through the supervisor's listener link. It still calls
-`createVoltAgentApp` ([voltagent-hono-runtime.ts:66](../../src-server/runtime/frameworks/voltagent-hono-runtime.ts))
+`createVoltAgentApp` (`voltagent-hono-runtime.ts`, line 66 at the snapshot)
 to build the Hono app that every Station route mounts onto through
 `configureFullApp` in
 [runtime-initialize.ts](../../src-server/runtime/bootstrap/runtime-initialize.ts),

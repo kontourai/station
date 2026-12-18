@@ -3350,7 +3350,7 @@ The strict HTTPS pairing
 QR flow remains available for remote access; LAN discovery does not enumerate
 another app's tailnet inventory or change Tailscale settings.
 
-The producer is owned by the [API listener lifecycle](../../src-server/runtime/frameworks/voltagent-hono-runtime.ts)
+The producer is owned by the [API listener lifecycle](../../src-server/runtime/bootstrap/station-http-server.ts)
 and [LAN discovery controller](../../src-server/services/connections/lan-discovery.ts);
 the [Wi-Fi listener controller](../../src-server/services/connections/lan-listener.ts)
 owns the listeners [above](#accept-connections-from-this-wi-fi), and
