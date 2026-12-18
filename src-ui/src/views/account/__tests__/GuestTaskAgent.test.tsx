@@ -868,7 +868,7 @@ test('an explicit quote uses the selected occurrence in source, and a lost ackno
   fireEvent.click(await button('Comments'));
   fireEvent.click(await button('Comments'));
   await act(async () => {
-    await result.client.refetchQueries({ queryKey: ['guest-answer-review'] });
+    await result.client.refetchQueries({ queryKey: ['shared-answer-review'] });
   });
   expect(writes).toEqual([
     {

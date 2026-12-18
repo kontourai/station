@@ -9,6 +9,7 @@ import type {
   SharedResultRef,
   SharedTaskIdentity,
 } from '@kontourai/station-contracts/task-room-work';
+import { sharedAnswerReviewQueryKey } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   appendSharedAnswerReview,
@@ -151,7 +152,7 @@ export function GuestAnswerReview({
   const { target, uncertain } = draft;
   const args = [apiBase, task, reference, principalId] as const;
   const reviews = useQuery({
-    queryKey: ['guest-answer-review', visit, principalId, reference],
+    queryKey: [...sharedAnswerReviewQueryKey(principalId, reference), visit],
     enabled: open,
     retry: false,
     gcTime: 0,

@@ -8315,7 +8315,10 @@ inherit that saved intent. A completed request is not a passed gate.
 
 The SDK root and query barrel export `fetchTaskReview(taskId)`,
 `taskReviewQueryKey(taskId)` and `useTaskReviewQuery(taskId, {poll})` for the
-[Task review API](api.md#task-review-threads). `poll` defaults to false. Enable
+[Task review API](api.md#task-review-threads). `sharedAnswerReviewQueryKey(principalId, reference)`
+keys one account's comments on one exact
+[shared answer](api.md#shared-answer-comments). Read them with
+`fetchSharedAnswerReview` from `@kontourai/station-sdk/shared-answer-review`. `poll` defaults to false. Enable
 it only while the Review tab is visible: the query polls every three seconds
 while any returned thread has base state `sent`, then stops when delivery is
 answered/resolved or the list query enters an error state. A person's follow-up
