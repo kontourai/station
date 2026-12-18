@@ -7,6 +7,7 @@
 import { request as httpRequest } from 'node:http';
 import { serve } from '@hono/node-server';
 import { describe, expect, test, vi } from 'vitest';
+import { RoutePublications } from '../../../services/connections/route-publications.js';
 import { ConsentChannelService } from '../../../services/consent/consent-channel.js';
 import type { ConsentTargetSnapshot } from '../../../services/consent/consent-transactions.js';
 import { createConsentApp, startConsentListener } from '../consent-listener.js';
@@ -52,9 +53,11 @@ function setup(
     resolvePublication: NonNullable<
       ConstructorParameters<typeof ConsentChannelService>[0]
     >['resolvePublication'];
+    trustedOrigin: string;
   }> = {},
 ) {
   const channel = new ConsentChannelService({
+    trustedOrigin: overrides.trustedOrigin,
     resolvePublication: overrides.resolvePublication,
   });
   channel.markListening(CONSENT_PORT);
@@ -191,6 +194,96 @@ describe('consent listener review page', () => {
       (await app.request(`/consent/${id}`, { headers: reviewGetHeaders() }))
         .status,
     ).toBe(403);
+  });
+  test('Dynamic HTTPS routes: a saved approval origin decides only while the preview is on and it is saved; the legacy origin decides as before, also after a restart', async () => {
+    const LEGACY = 'https://station.example.ts.net:8443';
+    const SAVED = 'https://approvals.example.ts.net:8443';
+    // The persisted settings and preview choice outlive a restart.
+    const persisted = {
+      previewOn: true,
+      saved: SAVED as string | undefined,
+    };
+    // A Station process: the runtime's publication owner over a real channel
+    // and listener app, with the legacy startup origin.
+    const start = () => {
+      const publications = new RoutePublications({
+        appPorts: [5284],
+        consentPort: CONSENT_PORT,
+        enabled: () => persisted.previewOn,
+        configuredOrigin: () => persisted.saved,
+        legacyOrigin: LEGACY,
+        cli: async (args) => ({
+          exitCode: 0,
+          stdout: JSON.stringify(
+            args[0] === 'status'
+              ? { Self: { DNSName: 'station.example.ts.net.', Online: true } }
+              : { TCP: {}, Web: {} },
+          ),
+        }),
+      });
+      return setup({
+        trustedOrigin: LEGACY,
+        resolvePublication: () => publications.resolve(),
+      });
+    };
+    const render = async (
+      station: ReturnType<typeof start>,
+      origin: string,
+    ) => {
+      const response = await station.app.request(`/consent/${station.id}`, {
+        headers: reviewGetHeaders({ host: new URL(origin).host }),
+      });
+      return {
+        status: response.status,
+        nonce: (await response.text()).match(
+          /name="nonce" value="([^"]+)"/,
+        )?.[1],
+      };
+    };
+    const decide = (
+      station: ReturnType<typeof start>,
+      origin: string,
+      nonce: string | undefined,
+    ) =>
+      station.app.request(`/consent/${station.id}/decide`, {
+        method: 'POST',
+        headers: decideHeaders({ host: new URL(origin).host, origin }),
+        body: decideBody('approve', nonce),
+      });
+
+    // Preview on: the saved origin replaces the legacy one.
+    let station = start();
+    expect((await render(station, LEGACY)).status).toBe(403);
+    const opened = await render(station, SAVED);
+    expect(opened.status).toBe(200);
+    expect((await decide(station, LEGACY, opened.nonce)).status).toBe(403);
+    // Turned off while a review is open: the saved origin decides nothing.
+    persisted.previewOn = false;
+    expect((await decide(station, SAVED, opened.nonce)).status).toBe(403);
+    expect(station.commitApproval).not.toHaveBeenCalled();
+
+    // After a restart with the preview still off, the saved value stays
+    // inert and the legacy origin decides exactly as before the preview.
+    station = start();
+    let review = await render(station, LEGACY);
+    expect((await decide(station, SAVED, review.nonce)).status).toBe(403);
+    expect(station.commitApproval).not.toHaveBeenCalled();
+    review = await render(station, LEGACY);
+    expect((await decide(station, LEGACY, review.nonce)).status).toBe(200);
+    expect(station.commitApproval).toHaveBeenCalledTimes(1);
+
+    // Removed while the preview is on, then restarted: the old saved origin
+    // is refused on its first request and the legacy fallback returns.
+    persisted.previewOn = true;
+    persisted.saved = undefined;
+    station = start();
+    expect((await render(station, SAVED)).status).toBe(403);
+    review = await render(station, LEGACY);
+    expect(review.status).toBe(200);
+    expect((await decide(station, SAVED, review.nonce)).status).toBe(403);
+    expect(station.commitApproval).not.toHaveBeenCalled();
+    expect((await decide(station, LEGACY, review.nonce)).status).toBe(200);
+    expect(station.commitApproval).toHaveBeenCalledTimes(1);
   });
   test('an unauthenticated GET leaks nothing — not the description, not whether the id exists', async () => {
     const { app, id } = setup();
