@@ -63,8 +63,9 @@ With the opt-in on:
 - Dialog, sheet and popover backdrops (`ResponsiveDialogSurface`) fade in
   under the panel's existing entrance. The command palette gets a
   `--motion-fast` fade with no travel.
-- Menus opened through `AnchoredMenu` rise in by 4px. Tooltips keep their
-  own entrance.
+- Menus and popover dialogs opened through `AnchoredMenu` rise in by 4px.
+  Tooltips keep their own entrance. Suggestion lists that follow typing
+  (`listbox`) stay still.
 - A toast slides in from the edge it leaves toward.
 - A closing dialog, sheet, popover, palette or menu fades out. The exit plays
   on a copy (`playExitGhost` in
@@ -72,8 +73,8 @@ With the opt-in on:
   surface still unmounts in the same commit, so focus return, history and
   focus-trap release happen at the same moment as without the opt-in. The
   copy is `inert`, `aria-hidden` and takes no pointer input. It drops ids,
-  form names, `aria-modal` and `data-escape-owner`, and sits below every
-  surface of its layer. A surface reopened during the exit is interactive on
+  form names, `aria-modal` and `data-escape-owner`, cancels any entrance
+  inside it, and sits below every surface of its layer. A surface reopened during the exit is interactive on
   top of it. The copy is removed when its animation ends. If the sheet did
   not animate it, the copy is removed before paint. Only fixed-position
   surfaces get a copy, so a copy never shifts layout. Surfaces with frames,
