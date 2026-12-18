@@ -39,7 +39,7 @@ let credentialStore: ProfileCredentialStore = unavailableStore;
  */
 const HOST_ENROLLED_PREFIX = 'host-enrolled:';
 
-export function isHostEnrolledCredentialRef(
+function isHostEnrolledCredentialRef(
   ref: StationProfileCredentialRef,
 ): boolean {
   return ref.id.toLowerCase().startsWith(HOST_ENROLLED_PREFIX);
