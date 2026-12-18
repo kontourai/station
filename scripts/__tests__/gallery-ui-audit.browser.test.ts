@@ -534,20 +534,113 @@ describe('gallery finding identities', { timeout: 60_000 }, () => {
     });
   });
 
+  // A trigger at the foot of the page, clear of every layer.
+  const trigger = (attributes: string) =>
+    `<button class="popup-trigger" ${attributes} style="position:absolute;left:0;top:700px;width:100px;height:44px">Open</button>`;
+  const popupOver = (attributes: string, opener = '') =>
+    `<button class="popup-behind" aria-label="Popup behind" style="display:block;width:200px;height:60px;margin-top:20px">Behind</button><div class="popup-panel" id="panel" ${attributes} style="position:fixed;margin:0;inset:0 auto auto 0;width:300px;height:120px;background:#333;border:0;padding:0">Heading</div>${opener}<script>document.querySelector('[popover]')?.showPopover()</script>`;
+
   it.each([
-    ['a menu', 'role="menu" aria-label="Row actions"'],
-    ['a tooltip', 'role="tooltip"'],
-    ['an anchored menu surface', 'role="presentation" data-surface="menu"'],
-    ['a popover', 'popover="manual" id="tip"'],
-  ])('exempts content under %s the user opened', async (_kind, attributes) => {
-    const found = await occlusions(
-      `<button class="popup-behind" aria-label="Popup behind" style="display:block;width:200px;height:60px;margin-top:20px">Behind</button><div class="popup-panel" ${attributes} style="position:fixed;margin:0;inset:0 auto auto 0;width:300px;height:120px;background:#333;border:0;padding:0">Heading</div><script>document.getElementById('tip')?.showPopover()</script>`,
-    );
+    [
+      'a menu its expanded trigger names',
+      'role="menu" aria-label="Row actions"',
+      trigger(
+        'aria-haspopup="menu" aria-expanded="true" aria-controls="panel"',
+      ),
+    ],
+    [
+      'a menu an expanded menu trigger opened',
+      'role="menu" aria-label="Row actions"',
+      trigger('aria-haspopup="menu" aria-expanded="true"'),
+    ],
+    [
+      'a dialog an expanded dialog trigger opened',
+      'role="dialog" aria-label="Project views"',
+      trigger('aria-haspopup="dialog" aria-expanded="true"'),
+    ],
+    [
+      'an anchored dialog panel an expanded dialog trigger opened',
+      'role="dialog" aria-label="Project views" data-surface="menu"',
+      trigger('aria-haspopup="dialog" aria-expanded="true"'),
+    ],
+    [
+      'a tooltip its expanded trigger describes',
+      'role="tooltip"',
+      trigger('aria-expanded="true" aria-describedby="panel"'),
+    ],
+    [
+      'an open anchored menu surface',
+      'role="presentation" data-surface="menu"',
+      trigger('aria-haspopup="menu" aria-expanded="true"'),
+    ],
+    ['an open popover', 'popover="manual"', ''],
+  ])('exempts content under %s', async (_kind, attributes, opener) => {
+    const found = await occlusions(popupOver(attributes, opener));
     expect(await pressAt('.popup-behind')).toEqual({
       onTarget: false,
       landedOn: 'div.popup-panel',
     });
     expect(found).toEqual([]);
+  });
+
+  it.each([
+    ['a persistent dialog banner', 'role="dialog" aria-label="Notice"', ''],
+    ['a persistent tooltip', 'role="tooltip"', ''],
+    ['a persistent listbox', 'role="listbox" aria-label="Picks"', ''],
+    [
+      'an anchored menu surface with no open trigger',
+      'data-surface="menu"',
+      '',
+    ],
+    [
+      'a dialog its trigger is not expanded for',
+      'role="dialog" aria-label="Notice"',
+      trigger('aria-haspopup="dialog" aria-expanded="false"'),
+    ],
+    [
+      'a menu while the expanded trigger controls another popup',
+      'role="menu" aria-label="Row actions"',
+      `${trigger('aria-haspopup="menu" aria-expanded="true" aria-controls="other"')}<div id="other" role="menu" style="position:absolute;left:200px;top:700px">Other</div>`,
+    ],
+  ])('reports content under %s', async (_kind, attributes, opener) => {
+    const found = await occlusions(popupOver(attributes, opener));
+    expect(await pressAt('.popup-behind')).toEqual({
+      onTarget: false,
+      landedOn: 'div.popup-panel',
+    });
+    expect(found).toEqual([
+      'hit-target:occluded-by-bar:button.popup-behind[Popup behind]',
+    ]);
+  });
+
+  // A surface covers what is behind it, not what it holds: its own sticky
+  // header or footer over its own content is still a bar.
+  it.each([
+    [
+      "an aria-modal sheet's sticky footer",
+      '<div class="surface" role="dialog" aria-modal="true" aria-label="Sheet" style="position:fixed;left:0;right:0;top:300px;bottom:0;overflow:auto;background:#fff"><div style="height:100px"></div><button class="own-control" aria-label="Own control" style="display:block;width:200px;height:60px">Own</button><div class="own-bar" style="position:sticky;bottom:0;height:80px;margin-top:-40px;background:#333">Footer</div></div>',
+    ],
+    [
+      "an open non-modal dialog's sticky header",
+      `${trigger('aria-haspopup="dialog" aria-expanded="true" aria-controls="pop"')}<div id="pop" class="surface" role="dialog" aria-label="Views" style="position:fixed;left:0;top:100px;width:300px;height:300px;overflow:auto;background:#fff"><div class="own-bar" style="position:sticky;top:0;height:60px;background:#333;z-index:1">Header</div><div style="height:100px"></div><button class="own-control" aria-label="Own control" style="display:block;width:200px;height:44px">Own</button><div style="height:1000px"></div></div><script>document.getElementById('pop').scrollTop = 140</script>`,
+    ],
+    [
+      "an open anchored menu's sticky header",
+      `${trigger('aria-haspopup="menu" aria-expanded="true"')}<div id="menu" class="surface" role="presentation" data-surface="menu" style="position:fixed;left:0;top:100px;width:300px;height:300px;overflow:auto;background:#fff"><div class="own-bar" style="position:sticky;top:0;height:60px;background:#333;z-index:1">Header</div><div style="height:100px"></div><button class="own-control" aria-label="Own control" style="display:block;width:200px;height:44px">Own</button><div style="height:1000px"></div></div><script>document.getElementById('menu').scrollTop = 140</script>`,
+    ],
+    [
+      "the expanded chat dock's sticky header",
+      '<section class="chat-dock surface" style="position:fixed;left:0;right:0;top:300px;bottom:0;overflow:auto;background:#fff"><div class="own-bar" style="position:sticky;top:0;height:60px;background:#333;z-index:1">Header</div><div style="height:100px"></div><button class="own-control" aria-label="Own control" style="display:block;width:200px;height:44px">Own</button><div style="height:1000px"></div></section><script>document.querySelector(".chat-dock").scrollTop = 140</script>',
+    ],
+  ])('reports content under %s', async (_kind, body) => {
+    const found = await occlusions(body);
+    expect(await pressAt('.own-control')).toEqual({
+      onTarget: false,
+      landedOn: 'div.own-bar',
+    });
+    expect(found).toEqual([
+      'hit-target:occluded-by-bar:button.own-control[Own control]',
+    ]);
   });
 
   it('exempts content the expanded chat dock covers', async () => {
