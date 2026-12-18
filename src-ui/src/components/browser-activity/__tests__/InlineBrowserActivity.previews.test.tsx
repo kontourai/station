@@ -448,6 +448,18 @@ test('a transient list failure keeps the live page without claiming it is unavai
       queryKey: ['float-over-chat', 'https://station.test', 'sessions'],
     });
   });
+  // The read really failed: the list it keeps is the last good one.
+  expect(
+    client.getQueryState([
+      'float-over-chat',
+      'https://station.test',
+      'sessions',
+      'project',
+      'authority',
+    ])?.status,
+  ).toBe('error');
+  // Let React Query's batched notification reach the card before asserting.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
   expect(screen.getByTestId('live-surface-canvas')).toBeTruthy();
   expect(screen.queryByText('Browser activity unavailable')).toBeNull();
   expect(openStreams()).toHaveLength(1);
