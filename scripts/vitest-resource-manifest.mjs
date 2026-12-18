@@ -1756,6 +1756,11 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Persists 100 Task references to verify the hard ownership cap; keep the
   // synchronous filesystem loop out of the four-worker ordinary lane.
   'src-server/services/projects/__tests__/task-graph-service.test.ts',
+  // Real Git checkout and bounded revision reads through the Factory run routes.
+  'src-ui/src/views/project-settings/__tests__/ProjectOpenFactoryRunsSection.test.tsx',
+  // #6584: builds disposable Git repositories and reads them through bounded
+  // hardened git children (rev-parse, ls-tree, cat-file, diff-tree).
+  'src-server/routes/projects/__tests__/open-factory-run-routes.test.ts',
   // sol review D5 finding 4: runs a REAL `ssh` with a `ProxyCommand=sleep 30`
   // and asserts the whole process GROUP is gone after the probe's timeout.
   // The claim is about how the OS delivers a signal to a descendant, so it
