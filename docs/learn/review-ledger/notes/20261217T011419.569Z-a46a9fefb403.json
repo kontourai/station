@@ -1,0 +1,7 @@
+{
+  "revision": "502ba9fa07e26df8c06e5bef30934b5f60e3410a",
+
+  "notes": [
+    {"path":"docs/plans/first-release-ui.md","note":"Checked against the first-release-settings delta. The plan does not name Chat apps or write-back history; only that design row's disposition changed, so no plan edit is needed.","inputs":["docs/plans/first-release-ui.md","docs/design/first-release-settings.md"]}
+  ]
+}

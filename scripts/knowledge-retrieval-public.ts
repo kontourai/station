@@ -129,15 +129,24 @@ interface Run {
   rows: { id: string; query: string; hits: string[]; ms: number }[];
 }
 
-function station({ name, documents, queries }: Collection, ids: string[]) {
+function station(
+  { name, documents, queries }: Collection,
+  ids: string[],
+  preloaded: boolean,
+) {
   return withBenchmarkDirectory(async (dir) => {
-    const { rows } = await benchmarkStation(dir, {
-      documents: Object.fromEntries(
-        documents.map(([id, body]) => [`${id}.md`, body]),
-      ),
-      cases: ids.map((id) => [null, queries[id], null]),
-    });
+    const { rows, engine } = await benchmarkStation(
+      dir,
+      {
+        documents: Object.fromEntries(
+          documents.map(([id, body]) => [`${id}.md`, body]),
+        ),
+        cases: ids.map((id) => [null, queries[id], null]),
+      },
+      preloaded,
+    );
     return {
+      engine,
       name,
       corpusSha256: sha(JSON.stringify(documents)),
       rows: rows.map(({ query, hits, ms }, i) => ({
@@ -153,8 +162,7 @@ function station({ name, documents, queries }: Collection, ids: string[]) {
 // Both engines submit ranked IDs. Public judgments concern documents, not passages.
 export async function scorePublicRetrieval(
   set: Collection,
-  engine: string,
-  external?: Run,
+  input: 'local' | 'preloaded' | { engine: string; run: Run } = 'local',
 ) {
   const { name, documents, queries, pairs } = set;
   const expected = new Map<string, Set<string>>();
@@ -163,7 +171,11 @@ export async function scorePublicRetrieval(
     expected.set(query, wanted.add(doc));
   }
   const ids = [...expected.keys()];
-  const { rows, ...source } = external ?? (await station(set, ids));
+  const { engine, rows, ...source } =
+    typeof input === 'string'
+      ? await station(set, ids, input === 'preloaded')
+      : { ...input.run, engine: input.engine };
+  assert(typeof engine === 'string' && engine.trim(), 'Missing engine');
   assert.equal(source.name, name);
   assert.equal(source.corpusSha256, sha(JSON.stringify(documents)));
   assert(
@@ -210,6 +222,7 @@ export async function scorePublicRetrieval(
     recall5: avg((r) => r.recall),
     mrr5: avg((r) => (r.ranks.length ? 1 / r.ranks[0] : 0)),
     ndcg5: avg((r) => r.ndcg),
+    firstQueryMs: +rows[0].ms.toFixed(2),
     p50Ms: percentile(0.5),
     p95Ms: percentile(0.95),
     corpusSha256: source.corpusSha256,
@@ -219,7 +232,7 @@ export async function scorePublicRetrieval(
 if (import.meta.main) {
   if (!directory || process.argv.length > 4)
     throw new Error(
-      'Expected <extracted-data-directory> [--export | external-results.json]',
+      'Expected <extracted-data-directory> [--export | --preloaded | external-results.json]',
     );
   const sets = [await adi(), await scifact()];
   for (const [i, { documents, queries, pairs }] of sets.entries()) {
@@ -238,25 +251,25 @@ if (import.meta.main) {
     }));
     process.stdout.write(JSON.stringify(inputs));
   } else {
-    const results: { engine: string; runs: Run[] } = mode
-      ? JSON.parse(await readFile(mode, 'utf8'))
-      : { engine: 'Station local', runs: [] };
-    assert(
-      typeof results.engine === 'string' && results.engine.trim(),
-      'Missing engine',
-    );
-    if (mode)
+    const reports = [];
+    if (!mode || mode === '--preloaded') {
+      for (const set of sets)
+        reports.push(
+          await scorePublicRetrieval(set, mode ? 'preloaded' : 'local'),
+        );
+    } else {
+      const { engine, runs }: { engine: string; runs: Run[] } = JSON.parse(
+        await readFile(mode, 'utf8'),
+      );
       assert(
-        Array.isArray(results.runs) &&
-          results.runs.length === sets.length &&
-          results.runs.every(Boolean),
+        Array.isArray(runs) &&
+          runs.length === sets.length &&
+          runs.every(Boolean),
         'Incomplete external results',
       );
-    const reports = [];
-    for (const [i, set] of sets.entries())
-      reports.push(
-        await scorePublicRetrieval(set, results.engine, results.runs[i]),
-      );
+      for (const [i, set] of sets.entries())
+        reports.push(await scorePublicRetrieval(set, { engine, run: runs[i] }));
+    }
     process.stdout.write(`${JSON.stringify(reports, null, 2)}\n`);
   }
 }

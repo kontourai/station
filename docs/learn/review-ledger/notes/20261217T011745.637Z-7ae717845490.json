@@ -1,0 +1,7 @@
+{
+  "revision": "502ba9fa07e26df8c06e5bef30934b5f60e3410a",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Removed the chat-apps row with its registry entry and lifecycle record; docs:feature-previews:check reports 122 bound previews (was 123). The chat-workspace row and other Customize › Tools references are unchanged.","inputs":["docs/user/settings.md","src-server/services/feature-previews/__tests__/feature-preview-registry.test.ts","src-server/services/feature-previews/feature-preview-registry.ts","src-ui/src/views/TaskWorkspaceView.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "52ef5af7950d1b2cad1f0c756ea0855ba22fcbf9",
+
+  "notes": [
+    {"path":"docs/guides/android-build.md","note":"Re-read the native size gate section against config/android-native-size-budget.json (arm64-v8a ceiling now 27,500,000) and scripts/check-android-native-size.mjs; confirmed the headroom and reviewed-raise claims and that tauri.conf.json embeds ../dist-ui. Measured figures come from Nightly run 50162197277 (24,054,640 bytes) and 49962521657 (23,987,528 bytes); no Android build executed.","inputs":["docs/guides/android-build.md","config/android-native-size-budget.json"]}
+  ]
+}

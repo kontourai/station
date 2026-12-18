@@ -17,6 +17,7 @@ export function useTaskStartedNotice(beforeNavigate: () => void) {
       showToast(`Task started on ${stationName}.`, task.sessionId, 10_000, [
         {
           label: 'Open task',
+          opensDestination: true,
           variant: 'primary',
           onClick: () => {
             beforeNavigate();

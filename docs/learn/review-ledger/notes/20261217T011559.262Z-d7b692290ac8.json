@@ -1,0 +1,7 @@
+{
+  "revision": "502ba9fa07e26df8c06e5bef30934b5f60e3410a",
+
+  "notes": [
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked Overview/Details navigation and subtree incarnation claims against TaskWorkspaceView. Removing the gated write-back disclosure does not affect the room collaboration fixture or its assertions; this browser lane was not rerun.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/TaskWorkspaceView.tsx"]}
+  ]
+}

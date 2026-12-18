@@ -1,3 +1,4 @@
+import { type StandingAgentRecord } from '@kontourai/station-contracts/standing-agents';
 import {
   type MouseEvent,
   type RefObject,
@@ -5,17 +6,21 @@ import {
   useRef,
   useState,
 } from 'react';
-import {
-  type CustomizeNavEntry,
-  customizeItemForView,
-} from '../../app-shell/destination-registry';
+import { customizeItemForView } from '../../app-shell/destination-registry';
 import { resolveViewFromPath } from '../../app-shell/routing';
+import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { PinMark } from '../../views/customize/pin-mark';
 import {
   type CustomizeItem,
   useCustomizeGroups,
 } from '../../views/customize/useCustomizeGroups';
 import { useCustomizePins } from '../../views/customize/useCustomizePins';
+import type { SidebarPin } from '../../views/customize/useSidebarPins';
+import {
+  OrbitPatch,
+  patchVariant,
+} from '../../views/standing-agents/OrbitPatch';
+import { useStandingAgents } from '../../views/standing-agents/useStandingAgents';
 import {
   type AnchoredMenuAction,
   AnchoredMenuActions,
@@ -27,6 +32,8 @@ import './ProjectSidebarBoards.css';
 import './PinnedRows.css';
 
 interface PinnedRowsProps {
+  orbitOnly?: boolean;
+  orbitScope?: ReturnType<typeof useHostRequestAuthorityScope>;
   collapsed: boolean;
   isMobile: boolean;
   navigate: (path: string) => void;
@@ -58,6 +65,7 @@ function buttonBefore(container: HTMLElement): HTMLElement | null {
 function PinnedRow({
   entry,
   item,
+  agent,
   current,
   collapsed,
   isMobile,
@@ -69,8 +77,9 @@ function PinnedRow({
   onOpenRequest,
   onContextMenu,
 }: {
-  entry: CustomizeNavEntry;
+  entry: SidebarPin;
   item: CustomizeItem | undefined;
+  agent?: StandingAgentRecord;
   current: boolean;
   collapsed: boolean;
   isMobile: boolean;
@@ -94,7 +103,17 @@ function PinnedRow({
           accessibleLabel={
             needsAttention ? `${entry.label}, needs attention` : entry.label
           }
-          icon={item?.icon ?? null}
+          icon={
+            agent ? (
+              <OrbitPatch
+                name={agent.name}
+                compact
+                variant={patchVariant(agent)}
+              />
+            ) : (
+              (item?.icon ?? <PinMark />)
+            )
+          }
           current={current}
           collapsed={collapsed}
           trailing={
@@ -125,25 +144,76 @@ function PinnedRow({
 }
 
 /**
- * The Customize items a person pinned (`navigation-09`), under the places and
- * above Projects. Each row is its item's own link with its own attention dot.
+ * One group of sidebar pins (`navigation-09`). Each row is its item's own link with its own attention dot.
  * A row's `⋯` (or a right-click, or the keyboard's context-menu gesture) offers
  * Unpin from sidebar, Move up and Move down, so a pin is placed, moved and
  * removed without a mouse.
  */
-export default function PinnedRows({
-  collapsed,
-  isMobile,
-  navigate,
-  activePath,
-  onAfterNavigate,
-}: PinnedRowsProps) {
-  const { pinned, unpin, move, unavailableReason } = useCustomizePins();
+export default function PinnedRows(props: PinnedRowsProps) {
+  if (props.orbitScope)
+    return <WithOrbit {...props} scope={props.orbitScope} />;
+  return props.orbitOnly ? <Rows {...props} /> : <CustomizeRows {...props} />;
+}
+
+function CustomizeRows(props: PinnedRowsProps) {
   const items = new Map(
     useCustomizeGroups().flatMap((group) =>
       group.items.map((item) => [item.id, item] as const),
     ),
   );
+  return <Rows {...props} items={items} />;
+}
+
+function WithOrbit({
+  scope,
+  ...props
+}: PinnedRowsProps & {
+  scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
+}) {
+  const inventory = useStandingAgents(scope);
+  return (
+    <Rows
+      {...props}
+      agents={inventory.data?.agents}
+      loading={inventory.isPending}
+    />
+  );
+}
+
+function Rows({
+  orbitOnly = false,
+  items,
+  agents,
+  loading,
+  collapsed,
+  isMobile,
+  navigate,
+  activePath,
+  onAfterNavigate,
+}: PinnedRowsProps & {
+  items?: Map<string, CustomizeItem>;
+  agents?: StandingAgentRecord[];
+  loading?: boolean;
+}) {
+  const {
+    pinned: entries,
+    unpin,
+    move,
+    unavailableReason,
+  } = useCustomizePins();
+  const byId = new Map(agents?.map((agent) => [agent.id, agent]));
+  const pinned = entries
+    .filter((entry) => Boolean(entry.orbitId) === orbitOnly)
+    .map((entry) =>
+      entry.orbitId
+        ? {
+            ...entry,
+            label:
+              byId.get(entry.orbitId)?.name ??
+              (loading ? 'Loading Orbit agent…' : entry.label),
+          }
+        : entry,
+    );
   const currentItem = customizeItemForView(resolveViewFromPath(activePath));
   const [openId, setOpenId] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -165,19 +235,25 @@ export default function PinnedRows({
   const unpinRow = (id: string, label: string, index: number) => {
     const container = containerRef.current;
     const neighbour = pinned[index + 1] ?? pinned[index - 1];
-    const next =
-      (neighbour &&
-        container?.querySelector<HTMLElement>(
-          `[data-pinned-id="${neighbour.id}"] .sidebar__project-btn`,
-        )) ||
-      (container ? buttonBefore(container) : null);
+    const sidebar = container?.closest('.sidebar__body') ?? container;
+    const fallback = container
+      ? buttonBefore(container.closest<HTMLElement>('section') ?? container)
+      : null;
     // Said, and focus moved, only if the change was sent; the announcement
     // waits for the Station to confirm it, and a failed write says nothing.
     const sent = unpin(id, () => announcePin(`${label} unpinned`));
     // The row leaves the page, so focus goes to the row beside it, or to the
     // last control above the list. After the commit, so the menu's own focus
     // return has already run.
-    if (sent) requestAnimationFrame(() => next?.focus());
+    if (sent)
+      requestAnimationFrame(() => {
+        const next =
+          neighbour &&
+          sidebar?.querySelector<HTMLElement>(
+            `[data-pinned-id="${neighbour.id}"] .sidebar__project-btn`,
+          );
+        (next ?? fallback)?.focus();
+      });
   };
 
   const moveRow = (
@@ -194,7 +270,7 @@ export default function PinnedRows({
   };
 
   const menuFor = (
-    entry: CustomizeNavEntry,
+    entry: SidebarPin,
     index: number,
   ): readonly AnchoredMenuAction[] => [
     {
@@ -222,33 +298,38 @@ export default function PinnedRows({
     },
   ];
 
+  const renderRow = (entry: SidebarPin, index: number) => (
+    <PinnedRow
+      key={entry.id}
+      entry={entry}
+      item={items?.get(entry.id)}
+      agent={entry.orbitId ? byId.get(entry.orbitId) : undefined}
+      current={
+        entry.orbitId ? activePath === entry.route : currentItem === entry.id
+      }
+      collapsed={collapsed}
+      isMobile={isMobile}
+      open={openId === entry.id}
+      rowRef={rowRef(entry.id)}
+      menuItems={menuFor(entry, index)}
+      menuNote={unavailableReason ?? undefined}
+      onSelect={() => {
+        navigate(entry.route);
+        if (isMobile) onAfterNavigate?.();
+      }}
+      onOpenRequest={(open) => setOpenId(open ? entry.id : null)}
+      onContextMenu={(event) => {
+        // The rail draws no menu to open.
+        if (collapsed) return;
+        event.preventDefault();
+        setOpenId(entry.id);
+      }}
+    />
+  );
+
   return (
     <div className="sidebar__pinned" ref={containerRef}>
-      {pinned.map((entry, index) => (
-        <PinnedRow
-          key={entry.id}
-          entry={entry}
-          item={items.get(entry.id)}
-          current={currentItem === entry.id}
-          collapsed={collapsed}
-          isMobile={isMobile}
-          open={openId === entry.id}
-          rowRef={rowRef(entry.id)}
-          menuItems={menuFor(entry, index)}
-          menuNote={unavailableReason ?? undefined}
-          onSelect={() => {
-            navigate(entry.route);
-            if (isMobile) onAfterNavigate?.();
-          }}
-          onOpenRequest={(open) => setOpenId(open ? entry.id : null)}
-          onContextMenu={(event) => {
-            // The rail draws no menu to open.
-            if (collapsed) return;
-            event.preventDefault();
-            setOpenId(entry.id);
-          }}
-        />
-      ))}
+      {pinned.map(renderRow)}
     </div>
   );
 }

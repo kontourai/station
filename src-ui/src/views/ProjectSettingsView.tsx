@@ -1,3 +1,4 @@
+import { PROJECT_OPEN_FACTORY_PREVIEW_ID } from '@kontourai/station-contracts/project-open-factory';
 import { PROJECT_ROOM_COORDINATOR_PREVIEW_ID } from '@kontourai/station-contracts/project-room-coordinator';
 import { PULL_REQUEST_FEEDBACK_PREVIEW_ID } from '@kontourai/station-contracts/pull-request-feedback';
 import type { ModelConnectionConfig } from '@kontourai/station-contracts/tool';
@@ -63,6 +64,7 @@ import { ProjectCheckoutFreshnessNotice } from './project-settings/ProjectChecko
 import { ProjectKeptWorktrees } from './project-settings/ProjectKeptWorktrees';
 import { ProjectLifecycleSection } from './project-settings/ProjectLifecycleSection';
 import { ProjectModelsSection } from './project-settings/ProjectModelsSection';
+import { ProjectOpenFactorySection } from './project-settings/ProjectOpenFactorySection';
 import { ProjectPullRequestSettings } from './project-settings/ProjectPullRequestSettings';
 import { ProjectSchedulesSection } from './project-settings/ProjectSchedulesSection';
 import { ProjectSourcesSection } from './project-settings/ProjectSourcesSection';
@@ -96,6 +98,7 @@ const PROJECT_SETTINGS_SECTIONS = [
   ['pull-requests', 'Pull requests'],
   ['coordinator', 'Coordinator'],
   ['resources', 'Sources'],
+  ['open-factory', 'Factory'],
   ['access', 'People and access'],
   ['knowledge', 'Project knowledge'],
   ['schedules', 'Schedules'],
@@ -218,23 +221,35 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
   const projectCoordination = useProjectCoordinationPreview();
   const schedulesOn = previewFlags.has('project-schedules');
   // A rail item whose panel is behind a preview off would open a blank page.
+  // #6582: Open Factory inspection (`open-factory-inspection` preview).
+  const openFactoryOn = previewFlags.has(PROJECT_OPEN_FACTORY_PREVIEW_ID);
   const settingsSections = PROJECT_SETTINGS_SECTIONS.filter(
     ([id]) =>
       (projectCoordination || !PROJECT_COORDINATION_SECTIONS.has(id)) &&
-      (schedulesOn || id !== 'schedules'),
+      (schedulesOn || id !== 'schedules') &&
+      (openFactoryOn || id !== 'open-factory'),
   );
   const agentFeedback = previewFlags.has(PULL_REQUEST_FEEDBACK_PREVIEW_ID);
   const roomCoordinator = previewFlags.has(PROJECT_ROOM_COORDINATOR_PREVIEW_ID);
   // Keep preview section links navigable while their flags load.
-  const { activeSection, hrefForSection, navigateToSection } =
-    useSectionNavigation(
-      PROJECT_SETTINGS_SECTIONS.map(([id]) => id),
-      'workspace',
-      {
-        scrollOnNavigate: false,
-        sectionAliases: { 'agent-feedback': 'pull-requests' },
-      },
-    );
+  const {
+    activeSection: requestedSection,
+    hrefForSection,
+    navigateToSection,
+  } = useSectionNavigation(
+    PROJECT_SETTINGS_SECTIONS.map(([id]) => id),
+    'workspace',
+    {
+      scrollOnNavigate: false,
+      sectionAliases: { 'agent-feedback': 'pull-requests' },
+    },
+  );
+
+  // A saved Factory link must leave a usable page when the preview is off.
+  const activeSection =
+    requestedSection === 'open-factory' && !openFactoryOn
+      ? 'workspace'
+      : requestedSection;
 
   const {
     data: project,
@@ -987,6 +1002,23 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
               onNavigateToSection={navigateToSection}
               hrefForSection={hrefForSection}
             />
+          </div>
+          {/* #6582: what the Project's factory.yaml declares, read on request */}
+          <div
+            className="project-settings__panel"
+            hidden={activeSection !== 'open-factory'}
+          >
+            {openFactoryOn &&
+              activeSection === 'open-factory' &&
+              project &&
+              authority && (
+                <ProjectOpenFactorySection
+                  key={`${project.id}:${authority.apiBase}:${authority.authorityKey}`}
+                  slug={slug}
+                  projectId={project.id}
+                  authority={authority}
+                />
+              )}
           </div>
           <div
             className="project-settings__panel"

@@ -7,6 +7,8 @@ import {
   useReloadPluginsMutation,
 } from '@kontourai/station-sdk';
 import { type ReactNode, useRef, useState } from 'react';
+import { Button } from '../../components/Button';
+import { Dialog } from '../../components/Dialog';
 import type { RegistryItem } from '../../components/registry/RegistryCatalog';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useToast } from '../../contexts/ToastContext';
@@ -48,10 +50,12 @@ export function usePluginCatalogInstall({
   actionCallbacks,
   setMessage,
   onInstalled,
+  onReviewRemoval,
 }: {
   actionCallbacks: PluginCatalogActionCallbacks;
   setMessage: (message: string | null) => void;
   onInstalled?: () => void;
+  onReviewRemoval?: (item: RegistryItem, plugin: string) => void;
 }) {
   const { navigate } = useNavigation();
   const { showToast } = useToast();
@@ -69,8 +73,6 @@ export function usePluginCatalogInstall({
   const { requestConsent, requestInstallConsent } = usePermissions();
   const pluginMutation = usePluginRegistryInstallMutation();
   const placeInstalledApp = usePlaceInstalledApp();
-  // Which installed plugins read Needs recovery, so an install of one offers
-  // Recover instead of a second copy.
   // The app the last install was for, so its chip sits on its own card.
   const [installingId, setInstallingId] = useState<string | null>(null);
   const pluginsQuery = usePluginsQuery();
@@ -401,34 +403,95 @@ export function usePluginCatalogInstall({
     });
   };
 
-  const modal: ReactNode = pluginInstallPreview ? (
-    <InstallPreviewModal
-      previewData={pluginInstallPreview.data}
-      extensionAccess={
-        <InstallPreviewExtensionAccess preview={pluginInstallPreview.data} />
-      }
-      previewSkips={previewSkips}
-      installPending={pluginMutation.isPending}
-      onClose={() => setPluginInstallPreview(null)}
-      onToggleSkip={(key) =>
-        setPreviewSkips((current) => {
-          const next = new Set(current);
-          if (next.has(key)) {
-            next.delete(key);
-          } else {
-            next.add(key);
-          }
-          return next;
-        })
-      }
-      installRoute="registry"
-      onConfirm={(_dataPolicy, agentEngines, placement) =>
-        void confirmPluginInstall(false, agentEngines, placement)
-      }
-    />
-  ) : null;
+  // Only the staged manifest identifies the package the listing will write.
+  // Do not solicit install consent for an occupied target the server refuses.
+  const target = pluginInstallPreview?.data.manifest?.name;
+  const existing =
+    target && installedPluginRows?.find((row) => row.name === target);
+  const canReviewRemoval =
+    existing &&
+    !('status' in existing) &&
+    !existing.activationInFlight &&
+    existing.installationReadiness?.state !== 'pending' &&
+    !pluginsQuery.isError;
+  const closePreview = () => setPluginInstallPreview(null);
+  const modal: ReactNode =
+    pluginInstallPreview &&
+    onReviewRemoval &&
+    target &&
+    (existing || pluginInstallPreview.data.installationRevision) ? (
+      <Dialog
+        title="This app name is already in use"
+        onClose={closePreview}
+        closeLabel="Cancel"
+        footer={
+          <>
+            {canReviewRemoval && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  closePreview();
+                  onReviewRemoval(pluginInstallPreview.item, existing.name);
+                }}
+              >
+                Review removal
+              </Button>
+            )}
+            <Button
+              variant="primary"
+              onClick={() => {
+                closePreview();
+                navigate(`/apps/library/${encodeURIComponent(target)}`);
+              }}
+            >
+              Open in library
+            </Button>
+          </>
+        }
+      >
+        <p>
+          <strong>
+            {target}
+            {existing && 'version' in existing ? ` v${existing.version}` : ''}
+          </strong>{' '}
+          is already in your Library. This listing can’t replace it because it
+          was installed separately.
+        </p>
+        <p>
+          {canReviewRemoval
+            ? 'To switch sources, remove the installed app, then review this listing again. The new installation may start with separate data.'
+            : 'Check its status and recovery options in Library before trying again.'}
+        </p>
+      </Dialog>
+    ) : pluginInstallPreview ? (
+      <InstallPreviewModal
+        previewData={pluginInstallPreview.data}
+        extensionAccess={
+          <InstallPreviewExtensionAccess preview={pluginInstallPreview.data} />
+        }
+        previewSkips={previewSkips}
+        installPending={pluginMutation.isPending}
+        onClose={closePreview}
+        onToggleSkip={(key) =>
+          setPreviewSkips((current) => {
+            const next = new Set(current);
+            if (next.has(key)) {
+              next.delete(key);
+            } else {
+              next.add(key);
+            }
+            return next;
+          })
+        }
+        installRoute="registry"
+        onConfirm={(_dataPolicy, agentEngines, placement) =>
+          void confirmPluginInstall(false, agentEngines, placement)
+        }
+      />
+    ) : null;
 
   return {
+    pluginsQuery,
     startInstall,
     previewMutation,
     pluginMutation,

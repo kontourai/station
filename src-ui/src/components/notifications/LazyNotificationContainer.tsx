@@ -10,7 +10,7 @@ import './LazyNotificationContainer.css';
 // holds the first-paint budget (`scripts/ui-bundle-budget.json`).
 const loadNotificationContainer = () =>
   import('./NotificationContainer').then((module) => ({
-    default: module.NotificationContainer,
+    default: module.ConnectedNotificationContainer,
   }));
 
 const NOTIFICATIONS_SURFACE = { id: 'notifications', label: 'notifications' };
