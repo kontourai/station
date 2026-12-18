@@ -1,0 +1,31 @@
+{
+  "revision": "d5d10ecb4826a431df575af9cb728b127fb498c7",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"Checked peer admission against the route policy and owner checks. Personal launcher and desktop sign-ins can send chat and hand off readable history using an existing grant. Direct credential writes and removals remain operator-only. Device pairing, ingress, deployment and smoke controls are unchanged.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked peer admission against the route policy and owner checks. Personal launcher and desktop sign-ins can send chat and hand off readable history using an existing grant. Direct credential writes and removals remain operator-only. Device pairing, ingress, deployment and smoke controls are unchanged.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked peer admission against the route policy and owner checks. Personal launcher and desktop sign-ins can send chat and hand off readable history using an existing grant. Direct credential writes and removals remain operator-only. Device pairing, ingress, deployment and smoke controls are unchanged.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked peer admission against the route policy and owner checks. Personal launcher and desktop sign-ins can send chat and hand off readable history using an existing grant. Direct credential writes and removals remain operator-only. Device pairing, ingress, deployment and smoke controls are unchanged.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked peer admission against the route policy and owner checks. Personal launcher and desktop sign-ins can send chat and hand off readable history using an existing grant. Direct credential writes and removals remain operator-only. Device pairing, ingress, deployment and smoke controls are unchanged.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked peer admission against the route policy and owner checks. Personal launcher and desktop sign-ins can send chat and hand off readable history using an existing grant. Direct credential writes and removals remain operator-only. Device pairing, ingress, deployment and smoke controls are unchanged.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked peer admission against the route policy and owner checks. Personal launcher and desktop sign-ins can send chat and hand off readable history using an existing grant. Direct credential writes and removals remain operator-only. Device pairing, ingress, deployment and smoke controls are unchanged.","inputs":["src-server/services/ssh/environment-security-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the two-runtime dispatch test with paired, local browser and desktop sign-ins. It verifies the receiver acts under the delegation grant and that the same sign-ins cannot write or delete saved peers. The test changes no terminal, automation, package or wire contract.","inputs":["src-server/runtime/__tests__/peer-chat-tunnel-boundary.test.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the two-runtime dispatch test with paired, local browser and desktop sign-ins. It verifies the receiver acts under the delegation grant and that the same sign-ins cannot write or delete saved peers. The test changes no terminal, automation, package or wire contract.","inputs":["src-server/runtime/__tests__/peer-chat-tunnel-boundary.test.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked Fleet map and detail card against forwarded addresses. A loopback destination now describes the local address without claiming the execution machine. The selected Station, saved permissions, availability and preview controls are unchanged.","inputs":["src-ui/src/views/station/StationFleet.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked Fleet map and detail card against forwarded addresses. A loopback destination now describes the local address without claiming the execution machine. The selected Station, saved permissions, availability and preview controls are unchanged.","inputs":["src-ui/src/views/station/StationFleet.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the offline loopback peer in both the map and its card, alongside the current computer, SSH and Tailscale cases. Route labels leave the sender and placement unchanged.","inputs":["src-ui/src/views/station/__tests__/StationFleet.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the offline loopback peer in both the map and its card, alongside the current computer, SSH and Tailscale cases. Route labels leave the sender and placement unchanged.","inputs":["src-ui/src/views/station/__tests__/StationFleet.test.tsx"]}
+  ]
+}

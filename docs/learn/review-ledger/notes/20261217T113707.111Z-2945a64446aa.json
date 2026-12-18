@@ -1,0 +1,71 @@
+{
+  "revision": "177cd8090916fa5e289dddaca68f7584dfb13b7a",
+
+  "notes": [
+    {"path":".changeset/README.md","note":"Compared the workspace globs and release selection with the dependency updates. Changesets 3.2 still sees the same members and private application boundary.","inputs":[".changeset/README.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the renamed MCP patch to the same stdio boundary. The demo client called the injected spawn once and read the panel. Module ownership is unchanged.","inputs":["docs/architecture/module-map.md","docs/guides/development.md","patches/modelcontextprotocol-client-2.4.0.patch","patches/modelcontextprotocol-client-2.5.0.patch"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked permission fields and settingSources in the installed Claude 0.3.346 declarations and reviewed the ACP 2.15 event schema. Rewind is unadvertised. Earlier provider runs remain historical.","inputs":["docs/conformance/tool-policy-delivery.md","package.json#/dependencies/@agentclientprotocol~1sdk","package.json#/dependencies/@anthropic-ai~1claude-agent-sdk","pnpm-lock.yaml#/packages/@anthropic-ai~1claude-agent-sdk@0.3.345","pnpm-lock.yaml#/packages/@anthropic-ai~1claude-agent-sdk@0.3.346"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"The development edit changes the MCP client version only. The cited workload budget and the macOS memory decision remain intact.","inputs":["docs/decisions/engine-workload-memory-on-macos.md","docs/guides/development.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"The SDK manifest moves React Query to 5.108.7. Compared exports and built the SDK. No extension point or host capability changed.","inputs":["docs/design/extensibility-audit.md","packages/sdk/package.json"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Checked the Relay 0.9.0 pin against the design. No Station fleet admission or provisioning implementation is added and the historical evidence remains dated.","inputs":["docs/design/inference-fleet.md","package.json#/dependencies/@kontourai~1relay"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Verified a frozen managed install with the Koffi hook still denied, the MCP patch applied and the SBOM expectations updated. Workspace membership and lock ownership are stable.","inputs":["docs/design/pnpm-workspace-installation.md","config/dependency-lifecycle-allowlist.json","pnpm-workspace.yaml","scripts/__tests__/release-sbom-generation.test.ts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"The development edit retains the cited service budgets. The same physical stdio spawn callback is installed for MCP 2.5.0, with no supervisor ownership change.","inputs":["docs/design/process-supervisor.md","docs/guides/development.md"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The workspace changes only adjust dependency policy and the MCP spawn patch version. The claim identifier, checkout binding and retry protocol remain unchanged.","inputs":["docs/guides/delegation-attempt-claims.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Compared Koffi install scripts and reviewed its new integrity, resolved MCP client and server 2.5.0, and checked AI 6.0.347 distribution changes. Six audit views and all eight stream finish cases passed.","inputs":["docs/guides/dependency-security.md","config/dependency-lifecycle-allowlist.json","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots","pnpm-workspace.yaml","src-server/runtime/frameworks/__tests__/__fixtures__/voltagent-stream-finish-flush.mts","src-server/runtime/frameworks/__tests__/voltagent-stream-finish-flush.process.test.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Inspected the Koffi 3.5 loader and staging rules. Windows retains src and the adjacent platform module including index.js. A macOS FFI call succeeded. Windows installation remains untested here.","inputs":["docs/guides/desktop-build.md","pnpm-lock.yaml#/packages/koffi@3.3.8","pnpm-lock.yaml#/packages/koffi@3.5.0"]},
+
+    {"path":"docs/guides/development.md","note":"Verified the unchanged spawn callback patch against MCP client 2.5.0 over real stdio. Basis Pane still builds with the updated Apps and jsdom dependencies.","inputs":["docs/guides/development.md","packages/basis-pane/package.json","patches/modelcontextprotocol-client-2.4.0.patch","patches/modelcontextprotocol-client-2.5.0.patch"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Inspected the changed workspace overrides and patch registration. No controller binding, prepared transfer state or destination credentials changed.","inputs":["docs/guides/home-transfer-controller.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"The workspace still uses the same managed install and toolchain. No runner label, host entitlement or slot policy changed.","inputs":["docs/guides/private-runner-partition.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"The dependency policy changes leave the product-law selectors, reporter and exact observation requirements intact.","inputs":["docs/guides/product-law-authoring.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked workspace membership and managed patch paths. The MCP patch stays under patches and package locations are unchanged.","inputs":["docs/guides/repository-layout.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"jsdom 31.3 remains the DOM test environment. Browser layout and viewport claims still require the real browser checks described in the guide.","inputs":["docs/guides/responsive-ui.md","package.json#/devDependencies/jsdom"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the Gallery workflows against the 1.66.0 Playwright image index digest. Trigger conditions, pixel comparisons and baseline review stay unchanged. No Linux pixel result claimed.","inputs":["docs/guides/testing.md",".github/workflows/gallery-pr-check.yml",".github/workflows/nightly-gallery.yml","docs/guides/development.md"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the Koffi and MCP policy edits for workspace trust changes. No board authorization, worktree ownership or credential handling changed.","inputs":["docs/guides/work-board-security.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked all 14 managed install projects and the lockfile importer gate. Dependency overrides preserve workspace globs and package boundaries.","inputs":["docs/guides/workspace-packages.md","pnpm-workspace.yaml"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Verified the React Query and persistence packages resolve together at 5.108.7. The production build and seven Home pairs passed with the existing query client setup.","inputs":["docs/patterns/frontend.md","package.json#/dependencies/@tanstack~1react-query"]},
+
+    {"path":"docs/privacy-policy.md","note":"Reviewed the changed dependency graph for new data sinks. No Station collection path, telemetry setting, provider activation or retention change was introduced. No live provider audit performed.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/cli.md","note":"Compared the updated Koffi package URLs in SBOM tests. CLI flags, packaged component selection and evidence formats are unchanged.","inputs":["docs/reference/cli.md","scripts/__tests__/release-sbom-generation.test.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Reviewed the updated runtime packages and platform optional dependencies. No Android permission, analytics integration or Station disclosure flow was added. No store submission tested.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the React Query patch upgrade against SDK entry points. The SDK build passed with the same exports and public subpaths.","inputs":["docs/reference/sdk.md","packages/sdk/package.json"]},
+
+    {"path":"docs/reference/shared.md","note":"Compared Shared dependencies and their callers. Koffi 3.5 stays behind the Windows reader and MCP client 2.5 retains the owned stdio spawn hook. No Shared API change.","inputs":["docs/reference/shared.md","packages/shared/package.json#/dependencies/@modelcontextprotocol~1client","packages/shared/package.json#/dependencies/koffi"]},
+
+    {"path":"examples/builder-delivery-viewer/README.md","note":"Only the React Query patch range changed in the example manifest. Its package scripts and workspace delivery input paths remain the same.","inputs":["examples/builder-delivery-viewer/README.md","examples/builder-delivery-viewer/package.json"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"The changed peer snapshot resolves Playwright 1.66. Fieldwork remains 0.15.0 with the same review lifecycle and workspace setup.","inputs":["examples/fieldwork-review/README.md","pnpm-lock.yaml#/importers/examples~1fieldwork-review/dependencies/@kontourai~1fieldwork"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Ran the demo server with MCP 2.5 and Apps 2.1. Listed status_panel and read its ui:// HTML through the patched client over stdio. No native rendering claim.","inputs":["examples/mcp-ui-demo/README.md","package.json#/dependencies/@modelcontextprotocol~1ext-apps","package.json#/dependencies/@modelcontextprotocol~1server","pnpm-lock.yaml#/packages/@modelcontextprotocol~1ext-apps@2.0.4","pnpm-lock.yaml#/packages/@modelcontextprotocol~1ext-apps@2.1.0"]},
+
+    {"path":"packages/shared/README.md","note":"Checked the linked Linux service budget section. The version edit affects only the MCP stdio client and leaves workload controls intact.","inputs":["packages/shared/README.md","docs/guides/development.md"]},
+
+    {"path":"packaging/node-pty-prebuilds/README.md","note":"Compared lifecycle entries. Only Koffi changed and node-pty remains on the reviewed beta.18 path. The managed install completed its real PTY handshake.","inputs":["packaging/node-pty-prebuilds/README.md","config/dependency-lifecycle-allowlist.json"]},
+
+    {"path":"scripts/__tests__/fixtures/sbom/README.md","note":"The SBOM tests update Koffi identifiers only. The SPDX schema, license and CycloneDX validator are unchanged. The generation suite passed.","inputs":["scripts/__tests__/fixtures/sbom/README.md","scripts/__tests__/release-sbom-generation.test.ts"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the development reference and the MCP spawn callback with a live child process. Server lifecycle and testing instructions remain accurate.","inputs":["src-server/AGENTS.md","docs/guides/development.md"]}
+  ]
+}

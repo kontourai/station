@@ -1,0 +1,7 @@
+{
+  "revision": "6a11b882370705f500ceac4667289da07e748edf",
+
+  "notes": [
+    {"path":"docs/reference/browser-and-devices.md","note":"Test-only change: new device-agent route tests for device access requests in chat. Rechecked the request_device_agent_access claims (operator decision in chat, approval enables access and starts installing agent-device, approved/declined/expired states, owner-scoped proposal reads, preview-off refusal) and the Agent access opt-in being re-read per call so revocation refuses the next action. The tests confirm them; no prose change needed.","inputs":["docs/reference/browser-and-devices.md","src-server/routes/__tests__/device-agent.routes.test.ts"]}
+  ]
+}

@@ -33,7 +33,9 @@ continue/inbox locality guard also checks saved/default execution state.
 
 The source authenticates its current owner Device/operator, rechecks the preview
 and saved peer grant, verifies R's identity and forwards only its saved delegation
-credential. Peer enrollment and credential administration remain operator-only.
+credential. The chat bridge grants no setup privileges. The separate **Local
+task connections** preview lets eligible local sign-ins request a reviewed
+enrollment. Direct credential administration requires the operator.
 SSE uses streaming byte forwarding, abort/backpressure and idle revocation checks;
 revocation closes the connection rather than emitting a synthetic auth event.
 Attachment uploads authenticate S normally and carry the separate receiver upload
@@ -706,11 +708,16 @@ confined read the coding routes use. The answer (`ProjectCheckoutFreshness`,
   such as a credential helper or an ssh command) or `unreadable` (refused,
   timed out or changing). None of these is an error response.
 - `stale` or `not-stale`, with `branch`, `upstream` (`origin/main`),
-  `behind`, `ahead`, `behindSince`, `upstreamFetchedAt`, `thresholds`,
-  `staleBecause` and `updateCommand` (`git -C <directory> pull --ff-only`,
+  `upstreamCommit`, `behind`, `ahead`, `behindSince`, `upstreamFetchedAt`,
+  `thresholds`, `staleBecause` and `updateCommand`
+  (`git -C <directory> pull --ff-only`,
   naming the working directory's absolute path, shell-quoted for a POSIX
   shell). Station never runs that command; it refuses when both `ahead` and
   `behind` are above 0.
+
+`upstreamCommit` identifies the commit used for both counts. When the upstream
+is an annotated tag, Station follows it to the commit. Older Stations may omit
+this field.
 
 `behindSince` is the later of the committer date of the oldest missing commit
 on the upstream's first-parent line and the time the upstream ref's reflog
@@ -718,11 +725,12 @@ first moved past HEAD (the newest 32 entries are examined). A committer date
 alone can be much older than when a commit arrived; the reflog time is never
 earlier. Without a reflog only the committer date is available.
 `upstreamFetchedAt` is the newest of the worktree's and the repository's
-`FETCH_HEAD` when it lists the upstream's current commit (a heuristic: a
-fetch of a fork at that same commit, or `git fetch --append`, also counts),
+`FETCH_HEAD` when it lists the compared commit (a fetch of a fork at that
+same commit or `git fetch --append` also counts),
 the upstream ref's reflog and the configured remote's `HEAD` reflog (which
 `git clone` writes; `git remote set-head` and `git gc` also touch it), for an
-upstream from a remote only; it is absent when none exists. A record reached
+upstream from a remote only. It is absent when none exists. Reflog times are
+estimates and can reflect a later fetch during the read. A record reached
 through a link anywhere below the git directory is ignored, and one whose path
 or file identity changes while it is read is discarded. A swap made and
 undone between those checks is not detected.
@@ -2478,7 +2486,9 @@ it before a rollback.
 `GET` and `POST /api/tasks/:taskId/resume` resume an ended Task (#4554), behind
 the default-off `task-resume` Feature Preview and only on a personal Station:
 hosted mode mounts neither, and its handshake withdraws the `taskResume` flag.
-With the preview off both answer `404` `task_resume_unavailable`. The caller must
+With the preview off both answer `404` `task_resume_unavailable`; the `POST`
+reads the preview again under the Task store lock, so a write or replay already
+admitted when the preview is turned off is refused the same way. The caller must
 be the Station operator in person and not a request that may be an agent's
 (`isOperatorInPersonNotAgent`), on top of the task family's tier (read for the
 `GET`, operate for the `POST`), and must currently be able to read the Task,
@@ -2522,6 +2532,64 @@ index, so downgrade requires an explicit migration. Task deletion clears its
 retained identity reservations only while the Task remains absent under the
 output lock. This module contract has no current mounted cascade caller and
 does not establish a joint transaction with TaskGraph.
+
+### Task benchmark cases
+
+Three routes turn a done Task into one
+[Open Factory 0.2.0](https://github.com/warpdotdev/open-factory-spec/blob/b1eb020dfc8de1c475c6bfdc8d2a9b6274370785/SPEC.md)
+benchmark suite with one task (#6583). They require the default-off
+`open-factory-benchmarks` Feature Preview, and only a personal Station mounts
+them. With the preview off each answers `404` `feature_preview_disabled` with
+`previewId` and `settingsPath`. The caller must be the Station operator in person
+and not a request that may be an agent's. The caller must also have the task
+family's pairing tier (read for the `GET`, operate for the `POST`s) and current
+read access to the Task. No Station Control tool names these routes. None of
+them writes state, starts work or contacts a provider. Shapes are in
+`@kontourai/station-contracts/task-benchmark`.
+
+- `GET /api/tasks/:taskId/benchmark/open-factory?taskCreatedAt=` answers
+  `TaskBenchmarkDraftView`. Its suggested fields come from the Task title and
+  description, with known credential shapes removed (`redactedFields`). Success
+  criteria start empty. `startingPoint` is `pinned`, with `ref`
+  (`<host>:<owner>/<repo>@<commit>`) and `seenOnRemote`, or `unpinned` with a
+  `reason`. The commit is the `baseCommit` in the Task's own worktree record,
+  checked to exist in its repository; Station never reads a checkout's current
+  `HEAD`. `seenOnRemote` reports remote-tracking refs at the last fetch.
+- `POST /api/tasks/:taskId/benchmark/open-factory/export` takes exactly
+  `{taskCreatedAt, suiteName, suiteSlug, taskSlug, description, title, prompt,
+  successCriteria, tags, includeStartingRef}`. It re-reads the starting point
+  itself; `includeStartingRef: false` can only remove it. It answers
+  `{files, startingPoint}`, where each file has `path`, exact `content`,
+  `sha256` and `bytes`. The suite targets `scopeMode: task` and declares one
+  `baseline` configuration without a model or provider. The receiving host
+  must bind it explicitly. Station reserves the task slug `suite` to prevent
+  a download collision and refuses criteria repeated in the prompt.
+  The task file carries `x-station` provenance (specification revision, export time and
+  starting-commit source or unpinned reason). Field problems answer `400`
+  `task_benchmark_invalid` with `issues`. A known credential shape or a path
+  on this host (home directory, Project folder, worktree or repository) answers
+  `422` `task_benchmark_privacy` with `findings` (`field`, `kind`) and never the
+  matched text.
+- `POST /api/tasks/:taskId/benchmark/open-factory/inspect` takes
+  `{taskCreatedAt, files: [{name, content}]}`: one `suite.yaml` and up to 50
+  `<task-slug>.yaml` files, 128 KiB each. It answers `TaskBenchmarkInspectView`
+  with `issues` by file and field. `roundTrip` (when valid) contains Station's
+  rendering, whether it reads back unchanged and which inputs were already
+  byte-identical. Each configuration has `mapping: 'required'`, and
+  `matchesThisTask` marks a task whose starting commit is this Task's.
+
+The supported subset is every field in the pinned `benchmark-suite.schema.json`
+and `benchmark-task.schema.json`: suite `name`, `description`, exactly one of
+`worker`, `stage` or `scopeMode: task`, `correctnessScorer`, `configurations`
+(with `model` or `harness` worker overrides) and `tasks`; task `title`,
+`prompt`, `successCriteria`, `tags` and `startingRepoRefs` in shorthand or
+object form. Unknown fields are refused and `x-` extensions are kept as data.
+YAML is read with the core schema and no aliases. Every listed task needs a file
+and every file must be listed once. Station does not check that a named worker
+or stage exists in the repository. Other refusals: `403`
+`task_benchmark_not_permitted` (also for a missing Task), `409`
+`task_benchmark_task_changed` or `task_benchmark_not_done` (draft and export
+only), `413` `task_benchmark_too_large`, and `503` `task_benchmark_unavailable`.
 
 ### Pull request workspace
 
@@ -4277,6 +4345,11 @@ Only the operator can write `projectParallelWriterPolicies`. An unauthorized
 write returns 403 `command-not-granted`. The value is a complete map of Project
 slugs to `isolate`, `share-with-warning`, or `refuse`. Use an empty map to
 restore the isolation default for all Projects.
+Only the operator can change `trustedConsentOrigin` (403 otherwise). Saving a
+new value needs the `dynamic-route-publications` preview (404
+`feature_preview_disabled` while it is off) and an exact HTTPS DNS origin, or
+`''` for automatic discovery. `null` clears a saved origin whether or not the
+preview is on, restoring the `STATION_TRUSTED_CONSENT_ORIGIN` fallback.
 A change to a setting the managed policy locks is refused before any other
 check with 403, `code: 'managed_setting_locked'`, the setting's `key` and the
 policy's denial sentence; nothing in the request is saved. Sending exactly the
@@ -5103,6 +5176,73 @@ HTTP response describing an unsuccessful check. Unknown connections return 404;
 other thrown check failures return 400.
 
 ---
+
+## Station Fleet placement
+
+The personal **Station Fleet** preview exposes owner controls for placement, offers and capacity. The
+[comparison route](../../src-server/routes/projects/fleet-placement-routes.ts)
+accepts `POST /api/project-contributions/placement` with `projectSlug`,
+`localProjectId`, `portableProjectId`, `resourceId`, `agentId`, optional
+`model`, `executionAgentId` and `expectedDefinitionFingerprint`, and one
+to four distinct `destinations` with `environmentId` and saved `updatedAt`.
+A replaced local Project returns 409. The response gives `checkedAt`,
+ordered `candidates` with outcomes and optional capacity, and a nullable
+`recommendedId`. It starts no execution and grants no reservation.
+
+When creating a delegation, `expectedPeerUpdatedAt` optionally binds the
+[send](../../src-server/routes/orchestration/orchestration.ts) to the reviewed
+saved peer. The [dispatcher](../../src-server/tools/station-control-delegation.ts)
+rejects a changed version or a switch to SSH or local execution before
+forwarding. This precondition stays on the sending Station.
+
+For a peer dispatch the sender can also return `activityThreadId` on the
+task handle. It identifies the Activity record created on the sender.
+The receiver’s `sessionId` and `currentSessionId` identify work on the
+receiver. The sender discards any `activityThreadId` supplied by a remote
+Station. A missing field means the client has no local link from this receipt.
+
+The owner can read up to 64 [Flow assignments](../../src-server/routes/orchestration/work-items.ts)
+with `GET /api/projects/:slug/work-items/assignments?localProjectId=…`.
+Open items come first. POST to the same path with `{action:"send",input}`
+using [FlowFleetRequest](../../packages/contracts/src/work-item-provider.ts).
+Supply a fresh UUID for each new request. For a queued item use
+`{action:"retry",requestId,localProjectId}` or the same shape with `cancel`.
+A queued assignment can be canceled after a folder move. Retrying it
+requires the original folder. The sender accepts one open assignment per
+canonical board-confirmed GitHub issue across its Projects. Local dispatch
+checks active assignments before taking a Flow claim. Only board-confirmed
+items participate in the cross-Project check.
+
+Use `check` for reconciliation. Only the exact recorded grant and attempt
+can confirm a send. A stale decision can return 409. If the assignment
+changes during the update, the response can be 503. Refresh the record after
+either response before acting. The route is unavailable in
+hosted mode or when the preview is disabled.
+
+The [receiver](../../src-server/routes/projects/project-contribution-routes.ts)
+serves `GET /api/project-contributions/capacity`. PUT takes `expectedRevision`,
+`draining` and `maxConcurrent` (1–256 or null). Concurrent edits return 409.
+These controls return 403 on insufficient authority and are unavailable when
+disabled. Existing policy remains enforceable. A delegation peer may request
+`POST /api/project-contributions/query?includeRunnerCapacity=1` with only
+`portableProjectId` and `resourceId`. The receiver includes the snapshot only
+for a currently usable offer with the preview enabled. Without that parameter
+the original projection is unchanged.
+
+`GET /api/project-contributions/offer` checks owner access without writing.
+With no parameters it returns `{canManage:true}` in the data envelope. With
+both `portableProjectId` and `localProjectId` it returns those IDs and the
+current Project contribution as `expected`, or `null` for a verified absence.
+The owner view excludes checkout paths. A different local Project returns
+404. The review is unavailable with the preview disabled. To confirm one
+resource, send that exact review with `resourceId` and `enabled` to
+`PUT /api/project-contributions/offer?reviewed=1`. Include `expectedFolder`
+only when enabling, using the exact bound path shown to the owner by the local
+resolution view. The Station checks the folder again, without storing the path
+in the offer or sharing it with peers. Withdrawal also works for missing folders.
+The Station rechecks owner access and the preview during the write. Stale
+consent returns 409.
+The existing PUT without the preview parameter retains its original behavior.
 
 ## Fleet Inference
 
@@ -9268,7 +9408,8 @@ null when the matching sample is absent and can be negative after storage
 shrinks. The Station records up to eight daily samples under
 `data/storage-report/` while the preview is enabled. Station checks for a
 missing sample after startup and hourly thereafter. Turning the preview off
-skips future samples and keeps the existing history. The only warnings are
+skips future samples and keeps the existing history. A sample whose scan is
+running when the preview is turned off is not saved. The only warnings are
 `size` above 2 GiB and `daily_growth` above 500 MiB over the daily comparison.
 
 The store inventory includes `data/orchestration.sqlite.archive.sqlite` when
@@ -10581,11 +10722,29 @@ and kept scope are rechecked at commit; delegation, relay, and identity-binding
 requests cannot use this path. A refusal may include `signInUrl` when remote
 operator sign-in is configured.
 
-Sender-side Station peer enrollment is a separate operator-only workflow under
-`/api/environments/peers/enrollments`. Its safe status response never returns the
+At `/api/environments/peers/enrollments`, GET checks this sign-in's ability to
+start a task connection (`data.canEnroll`). An operator can start one directly.
+On a personal Station with **Local task connections** enabled, a sign-in minted
+by the desktop app or local launcher can POST a destination for review. Until
+the operator approves it, status is `awaiting-owner`. A disabled preview
+answers Device requests with 404 and `feature_preview_disabled`. An ineligible
+Device cannot use an enrollment ID as a grant. The response never returns the
 exchange proof or outbound bearer. See [the SDK route and lifecycle contract](sdk.md#station-peer-enrollment)
 and [the trust boundary](../security/remote-access-threat-model.md#server-owned-station-peer-enrollment).
 Receiver approval above does not establish Project membership or execution consent.
+
+With this preview enabled, `GET /api/environments/peers` includes an opaque
+`removalRevision` only for a current operator credential. Confirm removal
+with `DELETE /api/environments/peers/:environmentId/revisions/:revision`.
+A changed entry returns 409. A missing entry or disabled preview returns
+404. Read the inventory again before a new decision. Do not fall back to
+the unconditional operator DELETE. Removing the sender's entry leaves the
+receiver's grant in place.
+
+For incoming delegation grants, `GET /api/pairing/devices` includes
+`viewerCanRevoke`. This describes the current viewer's access. The receiver
+rechecks the caller on `DELETE /api/pairing/devices/:deviceId` and requires
+a fresh passkey assertion for operator sessions.
 
 With the Station Fleet preview enabled, an `access:manage` caller can use
 `GET /api/environments/peers/readiness?environmentId=<id>&updatedAt=<timestamp>`
@@ -10596,6 +10755,24 @@ The check can join one in progress. A busy sender returns 429 with
 `Retry-After`. A changed connection returns 409. Losing access returns 403.
 A disabled preview returns 404 with `feature_preview_disabled`. Reachability
 does not grant execution permission.
+
+## Linked conversation history
+
+The personal [history routes](../../src-server/routes/system/linked-conversation-history.ts)
+require the **Linked conversation history** preview. Read
+`GET /api/auth/history-link` on the paired device. To link, use the connection
+where Tailscale verifies the account. Review the Station, device and account
+and POST the exact returned `decision` to the same path. To unlink, repeat
+the review on either connection. A stale decision returns 409.
+
+Use `GET /api/auth/history-link/conversations?revision=…` with the current
+linked revision. Supply the opaque `cursor` from `next` to continue a page.
+A page can contain no eligible conversations and still have a next cursor.
+Supply `conversation` instead to read text from the latest Session. Use the
+returned `previous` or `next` index as `session` to move between Sessions.
+A restart can invalidate cursors. Start again from the current decision.
+Unlinking blocks further linked reads. No original conversation, Project,
+attachment or command grant changes. See the [SDK limits](sdk.md#linked-conversation-history).
 
 ## Operator session reads
 

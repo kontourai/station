@@ -40,8 +40,10 @@ import { checkHostCompatibility } from '../lib/compatibilityLoader';
 import {
   CONNECTION_SETUP_RETURN_EVENT,
   consumePendingConnectionsModal,
+  type DeviceRequestOutcome,
   OPEN_CONNECTIONS_MODAL_EVENT,
   type OpenConnectionsModalDetail,
+  openConnectionsModal,
 } from '../lib/connectionModalEvents';
 import {
   checkServerHealth,
@@ -195,6 +197,8 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   const pairingPayloadRef = useRef<string | undefined>(undefined);
   const [pendingExchange, setPendingExchange] =
     useState<PendingPairingExchange | null>(null);
+  const [deviceRequestOutcome, setDeviceRequestOutcome] =
+    useState<DeviceRequestOutcome>();
   const [waitingForTransport, setWaitingForTransport] = useState(false);
   useEffect(() => {
     let disposed = false;
@@ -703,6 +707,8 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           componentProps={{
             pending: effectivePendingExchange,
             onCompleted: () => {
+              const { endpoint, requestId } = effectivePendingExchange;
+              setDeviceRequestOutcome({ endpoint, requestId, status: 'saved' });
               closeModalAwaiting(effectivePendingExchange.requestId);
               setPairingFailure(null);
               setPendingExchange(null);
@@ -727,7 +733,13 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
               message: string,
               reason?: 'match_mismatch',
             ) => {
-              const requestId = effectivePendingExchange.requestId;
+              const { endpoint, requestId } = effectivePendingExchange;
+              setDeviceRequestOutcome({
+                endpoint,
+                requestId,
+                status: 'failed',
+                message,
+              });
               if (
                 reason === 'match_mismatch' &&
                 modalAwaitingRequestIdRef.current === requestId
@@ -781,6 +793,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           componentProps={{
             isOpen: stationSetupOpen,
             intent: stationSetup,
+            deviceRequestOutcome,
             onClose: () => {
               setStationSetupOpen(false);
               if (stationSetup.setupRequestId) {
@@ -793,6 +806,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
             },
             onReopen: () => setStationSetupOpen(true),
             onApprovalPending: (pending: PendingPairingExchange) => {
+              setDeviceRequestOutcome(undefined);
               setPairingFailure(null);
               setPendingExchange(pending);
               setIgnoredPendingRequestId(null);
@@ -835,14 +849,14 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           systemStatus?.build?.channel,
         )}
         onConnectStation={() => {
-          setShowModal(false);
-          if (setup && setup !== 'disabled') {
-            setSetupRequested(true);
-            return;
-          }
-          setStationSetup({ mode: 'connect-station' });
-          setStationSetupSession((session) => session + 1);
-          setStationSetupOpen(true);
+          // A ready installation only offers restart. Pending approvals
+          // cover desktop setup, so keep the remote form reachable there too.
+          const offerLocal =
+            !effectivePendingExchange &&
+            (setup === 'welcome' || setup === 'skipped');
+          openConnectionsModal({
+            mode: offerLocal ? 'desktop-setup' : 'connect-station',
+          });
         }}
         initialPanel={connectionModalMode}
         pairingRefusal={

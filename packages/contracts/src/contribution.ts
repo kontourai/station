@@ -267,6 +267,44 @@ export interface ContributionConfig {
   inference?: { connectionIds?: string[] };
 }
 
+export interface ProjectOfferKey {
+  portableProjectId: string;
+  localProjectId: string;
+}
+
+export interface ProjectExecutionOfferMutation extends ProjectOfferKey {
+  resourceId: string;
+  expected: ContributionConfig | null;
+  /** On reviewed enables only. Stays on the owner Station and is never saved. */
+  expectedFolder?: string;
+  enabled: boolean;
+}
+
+/** Only the three public contribution axes may cross the owner review seam. */
+export function isContributionConfig(
+  value: unknown,
+): value is ContributionConfig {
+  if (!isObjectRecord(value)) return false;
+  return Object.entries(value).every(([key, entry]) => {
+    if (key === 'enabled') return typeof entry === 'boolean';
+    const field =
+      key === 'execution'
+        ? 'repoIds'
+        : key === 'agents'
+          ? 'slugs'
+          : key === 'inference'
+            ? 'connectionIds'
+            : undefined;
+    if (!field || !isObjectRecord(entry)) return false;
+    return Object.entries(entry).every(
+      ([name, ids]) =>
+        name === field &&
+        Array.isArray(ids) &&
+        ids.every((id) => typeof id === 'string' && id.length > 0),
+    );
+  });
+}
+
 /**
  * The single fail-closed read of the opt-in — `enabled` must be exactly `true`.
  * Byte-identical in behaviour to `isFleetContributionEnabled`, deliberately: two
@@ -608,6 +646,82 @@ export interface ContributionDiagnostic {
 // The projection (§4.2).
 // ---------------------------------------------------------------------------
 
+/** A Station-wide limit on simultaneous portable Project turns. */
+export interface RunnerCapacityPolicy {
+  /** Null leaves the host's existing resource limits in charge. */
+  maxConcurrent: number | null;
+  draining: boolean;
+}
+
+export interface RunnerCapacitySnapshot extends RunnerCapacityPolicy {
+  /** Only policy edits advance the revision. */
+  revision: number;
+  /** Includes unresolved turns until their execution boundary settles. */
+  active: number;
+  unresolved: number;
+  available: number | null;
+  /** Unix milliseconds at the receiver. */
+  observedAt: number;
+}
+
+export const MAX_RUNNER_CONCURRENCY = 256;
+
+export function availableRunnerSlots(
+  policy: RunnerCapacityPolicy,
+  active: number,
+): number | null {
+  if (policy.draining) return 0;
+  return policy.maxConcurrent === null
+    ? null
+    : Math.max(0, policy.maxConcurrent - active);
+}
+
+const capacityFields = [
+  'maxConcurrent',
+  'draining',
+  'revision',
+  'active',
+  'unresolved',
+  'available',
+  'observedAt',
+] as const satisfies readonly (keyof RunnerCapacitySnapshot)[];
+
+export function isRunnerCapacitySnapshot(
+  value: unknown,
+): value is RunnerCapacitySnapshot {
+  const count = (n: unknown): n is number =>
+    typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
+  if (!isObjectRecord(value)) return false;
+  const keys = Object.keys(value);
+  if (
+    keys.length !== capacityFields.length ||
+    !capacityFields.every((field) => keys.includes(field))
+  )
+    return false;
+  const {
+    maxConcurrent,
+    draining,
+    revision,
+    active,
+    unresolved,
+    available,
+    observedAt,
+  } = value;
+  return (
+    (maxConcurrent === null ||
+      (count(maxConcurrent) &&
+        maxConcurrent >= 1 &&
+        maxConcurrent <= MAX_RUNNER_CONCURRENCY)) &&
+    typeof draining === 'boolean' &&
+    count(revision) &&
+    count(active) &&
+    count(unresolved) &&
+    unresolved <= active &&
+    count(observedAt) &&
+    available === availableRunnerSlots({ maxConcurrent, draining }, active)
+  );
+}
+
 export interface ContributionProjection {
   schemaVersion: typeof CONTRIBUTION_PROJECTION_SCHEMA_VERSION;
   /** WHICH space this offer is made in. Present from v1 (§9 OQ-11). */
@@ -639,10 +753,12 @@ export interface ContributionProjection {
   agents: ContributedAgent[];
   inference: ContributedInference[];
   diagnostics: ContributionDiagnostic[];
+  /** Requested explicitly by a delegation peer with a usable execution offer. */
+  runnerCapacity?: RunnerCapacitySnapshot;
 }
 
 /**
- * The projection's key set, as data. **An exact set, not a floor** — the
+ * The projection's required key set, as data. **An exact set, not a floor** — the
  * honesty bar's "assert that the enumerated count equals the real count, and
  * prefer an exact set to a floor" applied to a wire body.
  *
@@ -664,10 +780,15 @@ export const CONTRIBUTION_PROJECTION_FIELDS = [
   'diagnostics',
 ] as const satisfies readonly (keyof ContributionProjection)[];
 
+const optionalProjectionFields = [
+  'runnerCapacity',
+] as const satisfies readonly (keyof ContributionProjection)[];
+
 type _ProjectionFieldsAreExhaustive =
   Exclude<
     keyof ContributionProjection,
-    (typeof CONTRIBUTION_PROJECTION_FIELDS)[number]
+    | (typeof CONTRIBUTION_PROJECTION_FIELDS)[number]
+    | (typeof optionalProjectionFields)[number]
   > extends never
     ? true
     : never;
@@ -907,7 +1028,10 @@ export function contributionProjectionRefusal(
   if (identity.length > 0) {
     return `it carries a self-asserted identity field (${identity.join(', ')}); attribution comes from the transport the reader authenticated to, never from the body`;
   }
-  const allowed = new Set<string>(CONTRIBUTION_PROJECTION_FIELDS);
+  const allowed = new Set<string>([
+    ...CONTRIBUTION_PROJECTION_FIELDS,
+    ...optionalProjectionFields,
+  ]);
   const unknown = Object.keys(value).filter((key) => !allowed.has(key));
   if (unknown.length > 0) {
     return `it carries ${unknown.length} field(s) this version does not know (${unknown.join(', ')})`;
@@ -953,6 +1077,15 @@ export function contributionProjectionRefusal(
     if (entry.verifiedAt !== null && typeof entry.verifiedAt !== 'number') {
       return "an execution entry's verifiedAt is neither null nor a number";
     }
+  }
+
+  if (
+    'runnerCapacity' in value &&
+    (value.participation !== 'contributing' ||
+      !value.execution.some((entry) => entry.bound) ||
+      !isRunnerCapacitySnapshot(value.runnerCapacity))
+  ) {
+    return 'its runner capacity is invalid or has no available execution offer';
   }
 
   if (!Array.isArray(value.agents)) return 'its agents is not an array';
@@ -1018,4 +1151,82 @@ export function isWellFormedContributionScope(
 
 function compareText(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
+}
+
+/** Read-only comparison. No prompt, remote path, receiver-local slug or task id. */
+export const MAX_PLACEMENT_PEERS = 4;
+export const PLACEMENT_FRESHNESS_MS = 30_000;
+export interface FleetPlacementRequest {
+  projectSlug: string;
+  localProjectId: string;
+  portableProjectId: string;
+  resourceId: string;
+  agentId: string;
+  model?: string;
+  executionAgentId?: string;
+  expectedDefinitionFingerprint?: string;
+  destinations: { environmentId: string; updatedAt: number }[];
+}
+
+export const PLACEMENT_OUTCOMES = [
+  'available',
+  'connection-changed',
+  'access-denied',
+  'offline',
+  'not-offered',
+  'folder-unavailable',
+  'capacity-unknown',
+  'stale',
+  'draining',
+  'full',
+  'agent-unavailable',
+  'model-unavailable',
+  'unavailable',
+] as const;
+
+export interface FleetPlacementCandidate {
+  environmentId: string;
+  outcome: (typeof PLACEMENT_OUTCOMES)[number];
+  capacity?: RunnerCapacitySnapshot;
+}
+
+export interface FleetPlacementResult {
+  checkedAt: number;
+  candidates: FleetPlacementCandidate[];
+  recommendedId: string | null;
+}
+
+export function isFleetPlacementResult(
+  value: unknown,
+  request: FleetPlacementRequest,
+): value is FleetPlacementResult {
+  if (
+    !isObjectRecord(value) ||
+    !Number.isSafeInteger(value.checkedAt) ||
+    !Array.isArray(value.candidates) ||
+    value.candidates.length !== request.destinations.length
+  )
+    return false;
+  const rows = value.candidates;
+  return (
+    rows.every(
+      (row, i) =>
+        isObjectRecord(row) &&
+        row.environmentId === request.destinations[i]?.environmentId &&
+        PLACEMENT_OUTCOMES.some((outcome) => outcome === row.outcome) &&
+        (row.capacity === undefined ||
+          isRunnerCapacitySnapshot(row.capacity)) &&
+        (row.outcome !== 'available' ||
+          (isRunnerCapacitySnapshot(row.capacity) &&
+            !row.capacity.draining &&
+            row.capacity.available !== 0)),
+    ) &&
+    (value.recommendedId === null
+      ? rows.every((row) => row.outcome !== 'available')
+      : rows.some(
+          (row) =>
+            row.environmentId === value.recommendedId &&
+            row.outcome === 'available',
+        ))
+  );
 }

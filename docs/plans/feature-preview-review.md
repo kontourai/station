@@ -1,17 +1,39 @@
 # Feature Preview review for January 2027
 
-This is the December 16, 2026 assessment of the 123 Station-wide previews at
-[`f62fef8f4e`](https://github.com/kontourai/station/tree/f62fef8f4e3742b2ad135b0965c161d5a5ed6413/config/feature-previews).
 [Issue #6294](https://github.com/kontourai/station/issues/6294) tracks decisions.
 Use the [current records](../../config/feature-previews/) for deadlines and
 promotion criteria. A build can offer fewer previews. Device experiments and
 the desktop installer have separate controls.
 
+## January 8 decisions after #6601
+
+Two of the original 14 reviews remain due **January 8, 2027**.
+
+| Preview | Evidence through [#6601](https://github.com/kontourai/station/pull/6601) | Remaining decision |
+| --- | --- | --- |
+| `chat-workspace` | Handoffs, partial history and review are still under development. | Keep the switch independent. Compare first unread, handoffs and patch review on desktop and phone. |
+| `fleet-consumer-probes` | A [loopback peer](../../src-server/runtime/bootstrap/__tests__/station-runtime-fleet-consumer-probes.test.ts) saw no completion while off, one while on and no more after switching off. | Verify with a contributing Station and keep separate consent for spending a completion. |
+
+Workload budget settings graduated in #6579. Ten other reviews moved to
+**January 22**. Content trust and plugin recovery moved in #6579. Attention
+snoozes, GitHub automation observations, local speech, CLI Session reads,
+Session goals and Task review moved in #6601. Walkthroughs and Coordinator
+notes moved with their fixes below, and host images moved to **February 5**. Each record gives its own reason.
+
+The [December 16 inventory](https://github.com/kontourai/station/tree/f62fef8f4e3742b2ad135b0965c161d5a5ed6413/config/feature-previews)
+had 123 records. [The inventory after #6601](https://github.com/kontourai/station/tree/04d552f5b4d235028342475a19a27f72161acb5e/config/feature-previews)
+had 125. Station retired two switches and added four (`connected-app-data`,
+`github-task-updates`, `plugin-updates` and `tracker-issues`).
+
+Retiring **Chat apps** in #6601 preserved Task history and its
+[read API](../reference/api.md#integration-capability-status-and-task-write-back).
+The **GitHub Task updates** and **Jira and Linear** previews control which
+linked Tasks show history. A saved Chat apps choice alone cannot show it.
+
 ## How to work through the list
 
-1. Start with the 14 reviews due January 8. Work by product area and check
-   the next two weeks of deadlines at each weekly review. Keep **Chat workspace**
-   independently switchable.
+1. Start with the five January 8 reviews above. Work by product area and
+   check the next two weeks of deadlines at each weekly review.
 2. Follow the [preview lifecycle](../guides/feature-previews.md#lifecycle-review-by-and-outcomes).
    For each candidate, record the disabled test by name, compare the actual
    operation off, on and off again on an isolated Station, and inspect fixes
@@ -102,20 +124,270 @@ after the CLI change lands. The disabled route test is “recovery inventory
 is available to the operator and refuses other callers” in
 [plugin-person-approval.routes.test.ts](../../src-server/routes/plugins/__tests__/plugin-person-approval.routes.test.ts).
 
-## Next stability checks
+## Stability checks after the follow-up
 
-These disabled cases passed in the December 16 focused run. Before retiring
-either preview, check for newer fixes and finish the checks in its row.
+For host images, #5327 and #6387 shortened the instructions sent to agents.
+They left file eligibility unchanged. The December 16 focused run passed both disabled cases,
+“preview off: nothing is read or stored, and the agent is not told” and
+“turning the preview off between settle and publish publishes nothing”.
 
-- **December 18, images from the host.** “preview off: nothing is read or
-  stored, and the agent is not told” and “turning the preview off between
-  settle and publish publishes nothing” in
-  [orchestration-host-images.test.ts](../../src-server/services/orchestration/__tests__/orchestration-host-images.test.ts).
-- **December 19, CLI Session reads.** “off, the preview refuses both leaves
-  with its typed answer” in
-  [project activity](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts)
-  and “off, the preview refuses with its typed answer and waits for nothing”
-  in [Session control](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts).
+For CLI Session reads, #6601 fixed missing `waitingOnPerson` details and
+interrupted replies reported as complete. The 30-day window runs through January 17,
+2027 (UTC), if no further fix lands. Repeat the pending approval and mid-turn
+restart checks, then verify access loss and Project visibility across people.
+The disabled cases are “off, the preview refuses both leaves with its typed
+answer” in [project activity](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts)
+and “off, the preview refuses with its typed answer and waits for nothing” in
+[Session control](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts).
+
+## Stale checkout warning
+
+The [next review](../../config/feature-previews/stale-project-checkout.json)
+moves from January 15 to January 29. Allow 30 days without a further fix after
+the reader starts reporting the commit behind an annotated tag and matching
+`FETCH_HEAD` against that same commit. Recheck the warning on a live Station
+when a fetch changes the upstream during a read.
+
+The [route test](../../src-server/routes/projects/__tests__/project-checkout-freshness.routes.test.ts)
+“refuses with the preview discriminant, and reads no git, while the preview is off”
+checks the disabled path. Shared members get the same response as for an
+unknown Project in both states, before any Git read. The [SDK tests](../../packages/sdk/src/__tests__/client-project-checkout-freshness.test.ts)
+cover older hosts. Older clients still need an enabled, graduated catalog
+entry if the warning graduates.
+
+## Inline Browser activity stays in preview
+
+The December 17 review found two defects. The card ignored a live change to
+**Browser experience**, and a refused session read left the live page on
+screen. Both are fixed in this change. The review keeps its January 22
+deadline. Once the fix lands, allow 30 days without a further fix, which
+makes about January 17 the earliest qualification date. Before then, record a
+live off, on and off comparison in a real browser, with renders at 390 and
+1440 pixels in both themes.
+
+Folding it into Browser experience, due January 15, means waiting for this
+review or qualifying Browser experience first. Either way it stays off until
+the person turns it on. The [preview tests](../../src-ui/src/components/browser-activity/__tests__/InlineBrowserActivity.previews.test.tsx)
+cover all four switch combinations, including no reads with inline off.
+
+## Usage by agent stays in preview
+
+The December 17 review found that turning **Usage by agent** off while an
+edited Agent tab was open left no tab selected and kept a hidden saved view's
+save form. Any Agent tab now falls back to **By day** while the preview is off,
+and returns when it is on. Both Usage previews keep their January 24
+deadline. Once the fix lands, allow 30 days without a further fix, which makes
+about January 17 the earliest qualification date.
+
+Only Usage by agent controls `groupBy=agent` on the API. **Usage views** does
+not affect it, and daily rollups answer the same with either switch. The
+[attribution test](../../src-server/services/orchestration/__tests__/connection-usage-attribution.test.ts)
+covers the four switch combinations through the route, and
+[UsageViews.test.tsx](../../src-ui/src/components/usage-stats/UsageViews.test.tsx)
+covers saved Agent tabs kept while hidden. Keep the switch separate in the
+API and combined with Usage views in the interface. Promote both once Usage
+views qualifies, after a live off, on and off check on an isolated Station.
+
+## Storage report stays in preview
+
+The December 17 review found that the Station Control `storage_report` tool
+had never answered an agent. The authority guard refused every current
+operator caller with 403 in both states. A scan already running when the
+preview was turned off also still saved its sample. Both are fixed in this
+change. The [next review](../../config/feature-previews/storage-report.json)
+moves from January 13 to January 29 so the 30-day window can pass first.
+
+On an isolated Station the preview saved nothing while off, including after a
+restart. Once on, it saved one 214-byte sample. Reading the report saved
+nothing. A month of daily samples for 12 stores stays in one file under
+8 KiB. The [runtime test](../../src-server/runtime/routes/__tests__/runtime-routes-storage-report-preview.test.ts)
+covers off, on and off again across a restart, a scan cut off by turning the
+preview off, and the tool refusing members in every state. Before retiring
+it, confirm that a real engine can call `storage_report`. Older Settings pages
+need an enabled, graduated catalog entry to keep showing the report.
+
+## Walkthroughs stays in preview
+
+The December 17 review found that turning Walkthroughs off during an agent's
+Browser Task recording still let capture run and FFmpeg encode the clip.
+Only publication then refused it, with a generic `recording-unavailable`.
+Every Browser and Device source now stops at its next frame, before encoding,
+removes its staging and refuses with `feature_preview_disabled`. The
+[next review](../../config/feature-previews/walkthroughs.json) moves from
+January 8 to January 22 so the 30-day window can pass first.
+
+The [capture tests](../../src-server/routes/__tests__/browser-agent-capture.test.ts)
+use the real Walkthroughs and Local speech switches. They cover an agent clip
+recorded with dictation off and cut off mid-capture, a person's
+**Add to Task clips** refused while off and accepted after it is turned back
+on, and a Device source stopping at its next frame. Local speech never stands
+in for Walkthroughs, and neither grants download consent. Decide at the review
+whether the switch becomes an explicit Station setting, since it keeps
+recordings away from agents for the whole Station.
+
+## Pull request workspace stays in preview
+
+The preview switches the Pull requests pane to its new design rather than
+hiding it. Turned off, the original panel and review keep reading pull
+requests, job logs are refused and job IDs are removed from checks. Saved chat
+links and linked pull request tabs are not gated.
+
+The December 17 review found that with agent feedback off the new design
+still offered a **Head review** tab that could only say it was unavailable.
+The tab now appears only when agent feedback and its head review are on. The
+[next review](../../config/feature-previews/pull-request-workspace.json)
+moves from January 10 to January 22. #6422 reworked check navigation on
+December 14, and this fix restarts the window, so January 16 is the earliest
+qualification date.
+
+The [panel tests](../../src-ui/src/components/coding-layout/__tests__/PullRequestsPanel.test.tsx)
+cover switching while a review is open and reopening an earlier linked pull
+request in both states. The [review tests](../../src-ui/src/components/coding-layout/__tests__/PullRequestReviewPanel.status.test.tsx)
+cover the three feedback combinations and no job log read once turned off. The
+[browser journey](../../tests/conversation-pull-request-links.spec.ts) checks
+the original design at 390 and 1440 pixels in both themes. A live on and off
+comparison is still owed. Older clients fall back to the original design.
+
+## Coordinator notes stay in preview
+
+The December 17 review found two defects. Deleting a conversation removed its
+designation but kept every person's note about it, and notes for work still
+in flight never expire. Unreadable notes also kept their places, so thirty of
+them filled the picture for good. Deleting a conversation now removes its
+notes, and a full picture drops the oldest note its person can no longer read.
+A note the person still sees on Home is never dropped, even when the
+coordinator's narrower scope cannot read it. The
+[next review](../../config/feature-previews/coordinator-picture.json) moves
+from January 8 to January 22, alongside Coordinator chat.
+
+The [route tests](../../src-server/routes/orchestration/__tests__/coordinator.routes.test.ts)
+cover a removed or replaced coordinator, eviction and the refusal when every
+note is still visible. The [mounted routes](../../src-server/runtime/routes/__tests__/runtime-routes-coordinator-preview.test.ts)
+cover turning the notes off mid-session and expiry across a restart.
+Combining with Coordinator chat should keep the chat usable without notes,
+keep notes while either switch is off and keep `DELETE /coordinator`
+available. First decide whether removing the coordinator should keep its
+notes, which come back on the next designation, and record a live on and off
+comparison.
+
+## Host images wait for a setting
+
+No host image fix landed after #4755 on November 18, so the original window
+closed December 18. The December 17 review then found that a chat on another
+Station showed or hid its stored images by this client's own choice, though
+the copies come from that Station. It now reads that Station's catalog. The
+[next review](../../config/feature-previews/chat-host-images.json) moves from
+January 8 to February 5. The earliest graduation date is January 17.
+
+This is the only preview on by default, and operators who turned it off have
+that choice saved. Removing the switch would turn copying back on for them, so
+graduation needs an ordinary setting that inherits the saved choice. Older
+clients show stored images only while the catalog lists this preview as
+enabled, so the host must keep serving an enabled entry marked graduated. A
+transitional entry is dropped by the SDK, as the
+[catalog tests](../../src-ui/src/components/chat/__tests__/host-images-catalog.test.tsx)
+show. Which files are admitted stays unchanged.
+
+## Dynamic route publications stays in preview
+
+The December 17 review found that the operator could not clear a saved
+approval origin while the preview was off, and that Reset Station settings
+failed whenever one was saved. The origin then took effect again when the
+preview was turned back on. Clearing now needs only the operator, in either
+state, and restores the legacy startup origin. Saving a new origin still needs
+the preview. The [next review](../../config/feature-previews/dynamic-route-publications.json)
+moves from January 10 to January 22.
+
+The [config route tests](../../src-server/routes/system/__tests__/config.routes.test.ts)
+and [consent listener tests](../../src-server/runtime/consent/__tests__/consent-listener.test.ts)
+cover clearing in both states, turning the preview off with a review open,
+and removed origins across a restart. Physical-device pairing and a live on
+and off comparison are still owed. Combining it with other network previews
+must keep discovery, the saved origin and listener publication separate, and
+keep the per-request origin check.
+
+## External session history becomes a setting
+
+The December 17 review found that a canceled, refused or failed first import
+still kept start records naming the provider, session, working folder and
+owner, though no conversation was saved. Station Control and conversation
+search use those records to find candidates. A request that would create the
+conversation now saves it whole or not at all. Records left by earlier
+canceled imports on existing homes are not removed. The
+[next review](../../config/feature-previews/external-session-history.json)
+moves from January 11 to January 22.
+
+The [lifecycle tests](../../src-server/routes/__tests__/external-session-history.lifecycle.test.ts)
+use fixture transcript stores with the real routes. They cover the preview off,
+turning it off between and during requests, importing twice and after a
+restart without duplicates, a source becoming unreadable before or between
+pages, and imports surviving the preview being turned off. Consent is the
+switch, owner standing on every request and one chosen conversation at a time;
+there is no per-provider consent store. Replace the switch with an ordinary
+setting that stays off by default, and keep hosted Stations without these
+routes.
+
+## Device access chat approval becomes a setting
+
+The December 17 review found no defect, so its January 12 review stands. The
+last fix on the approval path landed November 28, so it can qualify from
+December 28. The [route tests](../../src-server/routes/__tests__/device-agent.routes.test.ts)
+now cover a Station agent with operator credentials being refused a decision,
+a pending request refused once the preview is off, and an install failure
+followed by revocation. Every control call rereads Agent access, so turning it
+off refuses the next action in an open session.
+
+The operator approves every request, so the switch adds no consent. It lets
+the operator stop agents asking at all, which is worth keeping as an ordinary
+setting that stays off by default. A failed install leaves Agent access on,
+which the device control decision documents, but the chat card still says
+**Device access approved**. Decide whether the card should report the install
+failure, which needs a new proposal state, before the setting replaces the
+switch. A live on and off comparison is still owed.
+
+## Task resume stays in preview
+
+The December 17 review found that turning the preview off did not stop a
+resume already waiting for the Task's worktree custody and the store lock: the
+write still moved the Task to ready. The service now rechecks the preview
+under the lock, before authority, any write or any retry, and refuses with
+`task_resume_unavailable`. The [next review](../../config/feature-previews/task-resume.json)
+moves from January 12 to January 22.
+
+Main already covered the 14-day boundary, canceled Tasks, an eligible Task
+resumed and dispatched, and refused agents and devices. The new
+[route test](../../src-server/runtime/routes/__tests__/runtime-routes-task-resume.test.ts)
+covers turning the preview off after admission, an in-progress Task and an
+unknown Task. Older clients show **Resume** only while the catalog lists the
+preview as enabled, so graduation needs an enabled, graduated entry for
+personal Stations. A live comparison with an eligible Task on a Project board
+item is still owed.
+
+## Server log approval becomes a setting
+
+The December 17 review found that turning the preview off refused the next
+log read but kept each session's grant in memory, so turning it back on let
+that agent read logs again without a new approval. A card already open could
+also still be approved. Turning the preview off now ends every grant and
+cancels open cards, and an approval admits a read only while the preview is
+still on and unchanged since the card opened. The
+[next review](../../config/feature-previews/chat-server-log-approval.json)
+moves from January 11 to January 22.
+
+The [read scope test](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts)
+covers the off path, owner-only answers, single-query and session grants,
+revocation and asking again after re-enabling. The
+[approval integration tests](../../src-server/services/orchestration/__tests__/claude-inline-approval.integration.test.ts)
+cover card expiry after 60 seconds and a restart asking again. Keep it as an
+ordinary setting, off by default, with those rules. The owner can also give a
+session a standing `diagnostics-session` grant through unattended grants,
+which ignores this preview and survives restarts; decide whether the setting
+should say so.
+
+## Original December 16 assessment
+
+The tables below preserve the original January dates and proposals for
+comparison. Use the current records linked above when scheduling reviews.
 
 ## Chat, interface and devices
 

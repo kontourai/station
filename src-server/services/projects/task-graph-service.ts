@@ -315,6 +315,8 @@ type TaskDispatchOrchestration = Pick<
   >;
 
 interface TaskGraphServiceDeps {
+  /** Return only the local Project id, never the remote assignment or its actor. */
+  fleetAssignmentProject?: (subject: string) => string | undefined;
   orchestrationService?: TaskDispatchOrchestration;
   projectService?: Pick<ProjectService, 'getProject'>;
   /**
@@ -1138,7 +1140,23 @@ export interface TaskResumeInput {
   isTaskSessionTurnActive(sessionIds: readonly string[]): boolean;
   /** The earlier lead Session's recorded owner, for the resume record. */
   leadOwnerOf?(sessionId: string): string | undefined;
+  /**
+   * Whether resume is still offered (the `task-resume` preview's live
+   * choice), read under the store lock before authority, any write or any
+   * replay disclosure. Anything but `true` refuses as unavailable.
+   */
+  available?(): boolean;
   now?: () => number;
+}
+
+/** The live preview choice; anything but `true`, or a failed read, refuses. */
+function taskResumeStillAvailable(input: TaskResumeInput): boolean {
+  if (!input.available) return true;
+  try {
+    return input.available() === true;
+  } catch {
+    return false;
+  }
 }
 
 function validateTaskGraphStoreData(
@@ -2058,6 +2076,7 @@ export class TaskGraphService {
   private readonly projectResourceResolver?: ProjectResourceResolver;
   private readonly runGit: typeof execGit;
   private readonly orchestrationService: TaskDispatchOrchestration | undefined;
+  private readonly fleetAssignmentProject?: TaskGraphServiceDeps['fleetAssignmentProject'];
   private readonly assignmentClaimService:
     | Pick<AssignmentClaimService, 'claim' | 'release' | 'status'>
     | undefined;
@@ -2099,6 +2118,7 @@ export class TaskGraphService {
       ? buildProjectResourceResolver(projectHomeDir, deps.projectService)
       : undefined;
     this.runGit = deps.execGit ?? execGit;
+    this.fleetAssignmentProject = deps.fleetAssignmentProject;
     this.assignmentClaimService = deps.assignmentClaimService;
     this.resolveProjectWorkspace = deps.resolveProjectWorkspace;
     this.workflowSidecarReader = deps.workflowSidecarReader;
@@ -3544,6 +3564,10 @@ export class TaskGraphService {
     const now = input.now ?? Date.now;
     const result = await this.withTaskWorktreeCustody(taskId, () =>
       this.mutateStore<TaskResumeResult>((data) => {
+        // The route admitted the request before waiting for custody and the
+        // lock; a preview turned off meanwhile must still refuse.
+        if (!taskResumeStillAvailable(input))
+          throw new TaskResumeRefusedError('task_resume_unavailable');
         const task = data.tasks.find((item) => item.id === taskId);
         // Unknown Task and refused authority answer alike.
         if (!task)
@@ -5685,6 +5709,28 @@ export class TaskGraphService {
     signal?.throwIfAborted();
     const subjectId = task.workItemRef;
     if (!subjectId || !isNamespacedWorkItemRef(subjectId)) return undefined;
+    // The local Task is already visible to the fleet sender’s open-Task check.
+    // Check the other direction before contacting Flow, even when the preview
+    // has since been disabled. Only board-verified refs span Projects.
+    const key = canonicalGitHubWorkItemRef(subjectId);
+    const assigned = key && this.fleetAssignmentProject?.(key);
+    if (
+      assigned &&
+      (task.workItemProvenance === 'project-board' ||
+        this.sameProject(task.projectId, assigned))
+    ) {
+      taskAssignmentClaimTotal.add(1, {
+        operation: 'claim',
+        outcome: 'blocked',
+      });
+      return {
+        outcome: 'blocked',
+        subjectId,
+        kind: 'conflict',
+        reason:
+          'An assignment for this issue is pending or running. Check its status in Tasks.',
+      };
+    }
     if (!assignmentClaimService) {
       // No claim service wired at all is an operational gap, not a
       // confirmed "no claim system installed" — fail CLOSED (confirmation

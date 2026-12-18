@@ -1,0 +1,19 @@
+{
+  "revision": "93ddd85d4cc29c9fadd86dbc50cf328c8e5e29df",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Verified the Seatbelt workflow uses the live profile. The new direct-network Keychain probe is mandatory. The separate security-tool check keeps its existing runtime skip when a positive control is unavailable. All 67 process tests passed on macOS, and the workflow verifier accepted 65 checked results with no skips. Both optional Claude tests also ran.","inputs":["scripts/required-test-profiles.json"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Traced the direct-network probe from its registration through the macOS workflow. It queries a random service without requesting data and requires the confined lookup to fail while DNS remains available. All 49 verifier tests passed, including rejection of the older report missing this probe. This addition leaves verification scheduling, the existing testing links, fixture guidance, UI journeys and performance budgets unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Traced the direct-network probe from its registration through the macOS workflow. It queries a random service without requesting data and requires the confined lookup to fail while DNS remains available. All 49 verifier tests passed, including rejection of the older report missing this probe. This addition leaves verification scheduling, the existing testing links, fixture guidance, UI journeys and performance budgets unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Traced the direct-network probe from its registration through the macOS workflow. It queries a random service without requesting data and requires the confined lookup to fail while DNS remains available. All 49 verifier tests passed, including rejection of the older report missing this probe. This addition leaves verification scheduling, the existing testing links, fixture guidance, UI journeys and performance budgets unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Traced the direct-network probe from its registration through the macOS workflow. It queries a random service without requesting data and requires the confined lookup to fail while DNS remains available. All 49 verifier tests passed, including rejection of the older report missing this probe. This addition leaves verification scheduling, the existing testing links, fixture guidance, UI journeys and performance budgets unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Traced the direct-network probe from its registration through the macOS workflow. It queries a random service without requesting data and requires the confined lookup to fail while DNS remains available. All 49 verifier tests passed, including rejection of the older report missing this probe. This addition leaves verification scheduling, the existing testing links, fixture guidance, UI journeys and performance budgets unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Traced the direct-network probe from its registration through the macOS workflow. It queries a random service without requesting data and requires the confined lookup to fail while DNS remains available. All 49 verifier tests passed, including rejection of the older report missing this probe. This addition leaves verification scheduling, the existing testing links, fixture guidance, UI journeys and performance budgets unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}

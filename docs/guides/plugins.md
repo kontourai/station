@@ -385,6 +385,13 @@ knowledge, required tool servers), the `capabilities` it declares in plain
 words, where its screen runs and where it can open. Station lists only what the
 manifest declares; it cannot see which SDK hooks your code calls.
 
+When an app already has a sidebar entry, Library offers **Open** with the
+saved name. With one Project, you can open its existing views or choose
+**Add another view**. If a screen needs the Plugin apps preview, choose
+**Feature previews**. If a contributed Agent needs a model, choose
+**Connect a model**. Apps with visual skills and no screen can offer
+**Choose a skill** to open the chooser in New chat.
+
 With the preview on, an app's row in the sidebar has the app's menu: **Open**,
 **Open beside chat**, **Add to a project as a view…** for a plugin that brings
 a layout, **Move up** and **Move down**, **Rename**, **About** (the plugin in
@@ -653,7 +660,7 @@ and need registry access; a local catalog does not promise a network-free build.
 
 Releases using the default catalog also show **Kontour AI** in
 **Apps → Discover**. This separate source is a [local copy](../../examples/registry/kontour.json)
-of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/6de97c01e7bee83947eb1f0cd6f54dfc10021ae1/distributions/kontour-default/manifest.json).
+of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/8b75198f6d3fe485262c0169d55b1dd463cbcd60/distributions/kontour-default/manifest.json).
 Browsing works offline. Desktop and portable server releases include the
 Project Board package for offline installation. Other listings and source
 checkouts use Git tags and may need npm access. Review each installation
@@ -663,10 +670,16 @@ Disable the source under **Manage sources** to hide its listings.
 A configured `registryUrl` replaces both default catalogs.
 
 - [Meeting Notes](https://github.com/kontourai/station-plugins/tree/main/plugins/meeting-notes)
-  offers a transcript, linked notes and reviewed follow-ups. Its meeting
-  assistant, local speech and call alerts each require setup. The external
-  plugin shares the older text example's ID. Review an existing installation
-  before replacing it.
+  offers transcripts, linked notes and reviewed follow-ups. In **Capture**,
+  choose **Create and use personal store** if you have no save location.
+  The personal store belongs to the Station operator. In a Project you can
+  also choose a connected Project store. Readers of the selected store can
+  see the full transcript and any compiled notes. For a narrower handoff,
+  save personally and create a Task from a reviewed action item.
+  **Enable Meeting assistant** and turn on **Local speech** for audio.
+  Call reminders need the companion connected to an open Capture tab
+  in the same browser profile as the meeting. The external plugin shares
+  the older text example's ID. Review an existing installation before replacing it.
 - [Product Workshop](https://github.com/kontourai/station-plugins/tree/main/plugins/product-workshop)
   adds a visual skill for exploring a product decision. In **New chat**,
   choose **More start options → Use a visual skill**, then choose a focus.
@@ -1787,6 +1800,7 @@ Report package readiness, visible controls and any Chat handoff separately.
 | What you see | What to check |
 | --- | --- |
 | The app is missing from Library | Check the Station menu and account. A local folder belongs on the machine hosting the selected Station. |
+| A reinstall lists an Agent conflict | Check the existing Agent’s owner before choosing what to keep. Preview recognizes the app’s own Agent when the ownership marker and installed manifest agree. Skipping an Agent omits it from the replacement. |
 | No sidebar entry | Look under **What it adds** for **Add to my apps**. A Project-only pane opens through **Add pane** in a Project. |
 | **Extensions are off on this device** | Review the origin in **Apps › Discover**. Permission applies to all extensions from that Station on this device. The same page offers **Turn off extensions**. |
 | **Couldn't load extensions** or an older client's **Unsupported layout tab** | Check extension access first, then retry. When several apps break together, check the Station version and asset responses before changing a manifest. |

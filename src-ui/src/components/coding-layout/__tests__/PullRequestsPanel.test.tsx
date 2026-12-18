@@ -266,6 +266,135 @@ test('filtering the rail keeps the same review mounted through a list reload', a
   expect(screen.getByRole('alert')).toBeTruthy();
 });
 
+/** Mount once and re-render the same tree, as a catalog refetch does. */
+function mountToggling() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const tree = () => (
+    <QueryClientProvider client={client}>
+      <PullRequestsPanel
+        projectSlug="station"
+        activeRepoRoot="/repos/station"
+      />
+    </QueryClientProvider>
+  );
+  const rendered = render(tree());
+  return () => rendered.rerender(tree());
+}
+
+test('turning the workspace preview off keeps the open review as the whole pane, and Back still reaches the list', async () => {
+  workspacePreview = true;
+  const toggle = mountToggling();
+  fireEvent.click(
+    screen.getByRole('button', { name: /Ship repository PR actions/ }),
+  );
+  await screen.findByRole('region', { name: 'Pull request review' });
+  // On: the list stays beside the review.
+  expect(
+    screen.getByRole('navigation', { name: 'Pull request navigation' }),
+  ).toBeTruthy();
+
+  workspacePreview = false;
+  toggle();
+  const review = await screen.findByRole('region', {
+    name: 'Pull request review',
+  });
+  expect(review.textContent).toContain(
+    'Reviewing github.com #17 in /repos/station',
+  );
+  // Off: the legacy whole-pane review, with nothing orphaned beside it.
+  expect(
+    screen.queryByRole('navigation', { name: 'Pull request navigation' }),
+  ).toBeNull();
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  fireEvent.click(
+    within(review).getByRole('button', { name: 'Back to pull requests' }),
+  );
+  const row = await screen.findByRole('button', {
+    name: 'Ship repository PR actions',
+  });
+  expect(document.activeElement).toBe(row);
+  expect(
+    screen.queryByRole('region', { name: 'Pull request review' }),
+  ).toBeNull();
+
+  // On again: the list, with no stale selection reopening a review.
+  workspacePreview = true;
+  toggle();
+  expect(
+    screen.getByRole('navigation', { name: 'Pull request navigation' }),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole('region', { name: 'Pull request review' }),
+  ).toBeNull();
+});
+
+test('turning the workspace preview on while a review is open keeps it, beside the list', async () => {
+  const toggle = mountToggling();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Ship repository PR actions' }),
+  );
+  await screen.findByRole('region', { name: 'Pull request review' });
+  expect(screen.queryByRole('navigation')).toBeNull();
+  workspacePreview = true;
+  toggle();
+  const review = await screen.findByRole('region', {
+    name: 'Pull request review',
+  });
+  expect(review.textContent).toContain('Reviewing github.com #17');
+  const rail = screen.getByRole('navigation', {
+    name: 'Pull request navigation',
+  });
+  // The rail marks the pull request the review shows.
+  expect(
+    within(rail)
+      .getByRole('button', { name: /Ship repository PR actions/ })
+      .getAttribute('aria-current'),
+  ).toBe('true');
+});
+
+test.each([
+  ['on', true],
+  ['off', false],
+])(
+  'a pull request linked to the chat earlier reopens with the workspace preview %s',
+  async (_label, enabled) => {
+    workspacePreview = enabled;
+    links = [
+      {
+        provider: 'github',
+        host: 'github.com',
+        repository: { owner: 'kontourai', name: 'docs' },
+        ref: '7',
+        source: 'explicit',
+        linkedAt: '2026-10-01T00:00:00Z',
+        linkedBy: 'operator',
+        observedAt: '2026-10-01T00:00:00Z',
+        status: {
+          state: 'current',
+          title: 'Document the thing',
+          pullRequestState: 'OPEN',
+        },
+      },
+    ];
+    const onOpenLinkedAsPane = vi.fn(() => false);
+    mount({ onOpenLinkedAsPane });
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Document the thing/ }),
+    );
+    // A dock pane is offered first; when it refuses, the inline review opens.
+    expect(onOpenLinkedAsPane).toHaveBeenCalledWith(links[0]);
+    const review = await screen.findByRole('region', {
+      name: 'Pull request review',
+    });
+    // Another repository than the checkout's: no checkout hint is claimed.
+    expect(review.textContent).toBe(
+      'Reviewing github.com #7Back to pull requests',
+    );
+  },
+);
+
 test('shows Closed for a formerly draft pull request', () => {
   workspacePreview = true;
   listQuery.data = result([pullRequest({ state: 'CLOSED', draft: true })]);

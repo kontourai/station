@@ -1,0 +1,9 @@
+{
+  "revision": "5c3793f63ee212fc3ef27b7fbff72d96c813ccc9",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the empty recent chat list for the selected Station in Chromium. It names that Station, drops the previous account’s chat titles and keeps the original host active until the person chooses a chat.","inputs":["src-ui/src/components/chat/StationHistoryChooser.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the empty recent chat list for the selected Station in Chromium. It names that Station, drops the previous account’s chat titles and keeps the original host active until the person chooses a chat.","inputs":["src-ui/src/__tests__/station-history-chooser.browser.test.tsx"]}
+  ]
+}

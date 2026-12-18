@@ -25,6 +25,16 @@ interface ConsentNativeRouteDeps {
   consentChannel?: ConsentChannelService;
 }
 
+/** Keep native review selection, eligibility and decision custody on the same authority. */
+export function nativeHostConsentAuthority(
+  request: Request,
+  channel: ConsentChannelService | null,
+) {
+  return channel && isBoundLocalGrantMintedOperator(request)
+    ? { tenantId: channel.tenantId, via: 'native-host' as const }
+    : null;
+}
+
 /**
  * Factory shape (like `createAuthRoutes`) so the pairing-route leaf scan can
  * statically resolve the mount's source file and hold every leaf here to the
@@ -69,9 +79,7 @@ export function registerConsentNativeRoutes(
         return null;
       return { tenantId, via: 'consent-session' };
     }
-    return isBoundLocalGrantMintedOperator(c.req.raw)
-      ? { tenantId: channel.tenantId, via: 'native-host' }
-      : null;
+    return nativeHostConsentAuthority(c.req.raw, channel);
   };
 
   /**
@@ -94,7 +102,7 @@ export function registerConsentNativeRoutes(
     c.json({
       success: true,
       eligible:
-        requireChannel() !== null && isBoundLocalGrantMintedOperator(c.req.raw),
+        nativeHostConsentAuthority(c.req.raw, requireChannel()) !== null,
     }),
   );
 

@@ -3052,7 +3052,10 @@ A Station owner can browse the host's provider transcripts through the enabled
   the saved Session. Repeat with the same operation ID while `more` is true.
   Use `DELETE /api/orchestration/external-history/:id/import/:operationId` to
   cancel independently of the HTTP transport. Canceling stops pending work
-  between writes. Already committed records and progress remain available.
+  between writes. Batches an earlier request committed, and their progress,
+  remain available. A first request that is canceled, refused or fails saves
+  nothing, not even the Session's start record. Turning the preview off or
+  losing owner standing refuses the next write.
 
 The catalog IDs and cursors are opaque and scoped to the serving Station.
 Refresh the catalog if a source or its cursor expires.

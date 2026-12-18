@@ -136,6 +136,10 @@ and use the dialog's `--bind-account` command on the Station host. Approval
 starts the browser read-only. [Allowing replies](deployment-authentication.md#browser-invitation-entry)
 is a separate access change.
 
+A local launcher sign-in or a Device with administration rights can manage
+ordinary Devices within its grant. For operator changes without an HTTPS
+consent origin, use `station environment access …` on the host.
+
 For a change made through the operator passkey session, follow these steps.
 
 1. Sign in as operator. Choose **Change access** and select permissions.

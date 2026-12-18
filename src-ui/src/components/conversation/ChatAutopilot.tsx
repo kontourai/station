@@ -1,118 +1,33 @@
 import {
   AUTOPILOT_DEFAULT_DURATION_SECONDS,
-  AUTOPILOT_MAX_DURATION_SECONDS,
-  AUTOPILOT_PREVIEW_ID,
   type AutopilotPosture,
 } from '@kontourai/station-contracts/autopilot';
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
-import { authenticatedFetch, getJson } from '@kontourai/station-sdk/client';
+import { authenticatedFetch } from '@kontourai/station-sdk/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useContext, useEffect, useId, useRef, useState } from 'react';
-import { Button } from '../../components/Button';
+import {
+  type GrantAuthority,
+  grantEndpoint,
+  readGrantPayload,
+} from '../../hooks/useGrantAuthority';
+import { userFacingErrorMessage } from '../../utils/errorText';
 import {
   ComposerAutopilotStatus,
   ComposerChoiceSummary,
-} from '../../components/ComposerChoiceSummary';
-import { ArrowDownGlyph } from '../../components/icons/Glyph';
+} from '../ComposerChoiceSummary';
+import { ArrowDownGlyph } from '../icons/Glyph';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
-} from '../../components/ResponsiveDialogSurface';
-import { ErrorState } from '../../components/state';
-import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
-import { userFacingErrorMessage } from '../../utils/errorText';
-import './AutopilotPostureControl.css';
-
-export const AUTOPILOT_GRANTS_PATH = '/config/autopilot-grants';
-
-export async function readAutopilotPayload<T>(
-  request: Promise<Response>,
-): Promise<T> {
-  const response = await request;
-  const result = await response.json();
-  if (!response.ok || !result.success) {
-    throw new Error(result.error ?? 'Unable to read autopilot grants.');
-  }
-  return result as T;
-}
-
-export function useAutopilotPreviewEnabled(): boolean {
-  const previews = useFeaturePreviewsQuery();
-  return Boolean(
-    previews.data?.some(
-      ({ id, enabled }) => id === AUTOPILOT_PREVIEW_ID && enabled,
-    ),
-  );
-}
-
-export function formatAutopilotExpiry(expiresAt: number | null): string {
-  if (expiresAt === null) return 'Until restart';
-  return `Ends ${new Date(expiresAt).toLocaleTimeString()}`;
-}
-
-interface AutopilotSessionPosturePayload {
-  data: AutopilotPosture;
-  managedBlocked?: boolean;
-}
-
-/** The chat-tree durations the composer offers; the default is marked. */
-const CHAT_DURATION_OPTIONS = [
-  { seconds: 3600, label: '1 hour' },
-  { seconds: 14_400, label: '4 hours' },
-  { seconds: 21_600, label: '6 hours' },
-  { seconds: AUTOPILOT_MAX_DURATION_SECONDS, label: '24 hours' },
-] as const;
-
-const AUTOPILOT_DESCRIPTION =
-  'Full access for a while, then back to your mode.';
-const CHAT_AUTOPILOT_SCOPE =
-  'This chat and the work it starts. Safety limits stay on.';
-
-export function DraftAutopilotSection({
-  selection,
-  blocked,
-}: {
-  selection?: { seconds?: number; onPick: (seconds?: number) => void };
-  blocked: boolean;
-}) {
-  const previewEnabled = useAutopilotPreviewEnabled();
-  if (!previewEnabled) return null;
-  return (
-    <div className="composer-mode-sheet__notes">
-      <strong>Autopilot{!blocked && !selection?.seconds && ' · Off'}</strong>
-      <span>
-        {AUTOPILOT_DESCRIPTION} {CHAT_AUTOPILOT_SCOPE}
-      </span>
-      {selection && !blocked ? (
-        <fieldset
-          className="composer-mode-sheet__duration"
-          aria-label="Autopilot duration"
-        >
-          {CHAT_DURATION_OPTIONS.map(({ seconds, label }) => (
-            <Button
-              key={seconds}
-              size="sm"
-              aria-pressed={selection.seconds === seconds}
-              onClick={() =>
-                selection.onPick(
-                  selection.seconds === seconds ? undefined : seconds,
-                )
-              }
-            >
-              {label}
-            </Button>
-          ))}
-        </fieldset>
-      ) : (
-        <span>
-          {blocked
-            ? 'Managed by your organization.'
-            : 'Choose a duration after the chat starts.'}
-        </span>
-      )}
-    </div>
-  );
-}
+} from '../ResponsiveDialogSurface';
+import { ErrorState } from '../state';
+import {
+  AUTOPILOT_DESCRIPTION,
+  CHAT_AUTOPILOT_SCOPE,
+  CHAT_DURATION_OPTIONS,
+  formatAutopilotExpiry,
+} from './AutopilotPostureControl';
+import '../../views/settings/AutopilotPostureControl.css';
 
 function formatRemaining(expiresAt: number | null, now: number): string {
   if (expiresAt === null) return 'until restart';
@@ -123,25 +38,15 @@ function formatRemaining(expiresAt: number | null, now: number): string {
   return rest === 0 ? `${hours}h left` : `${hours}h ${rest}m left`;
 }
 
-/**
- * This chat's autopilot, as one compact composer control: a quiet chip that
- * says whether autopilot is on and for how long, and opens a small menu to
- * turn it on for a chosen time or stop it. Opening the menu never arms it;
- * picking a duration under the stated effect does.
- */
-export function AutopilotPostureControl({
-  apiBase,
-  sessionId,
-  conversationId,
+export default function ChatAutopilot({
+  authority,
+  targetId,
+  rootId,
 }: {
-  apiBase: string;
-  sessionId?: string;
-  conversationId?: string;
+  authority: GrantAuthority;
+  targetId: string;
+  rootId: string;
 }) {
-  const host = useHostRequestAuthorityScope();
-  const previewEnabled = useAutopilotPreviewEnabled();
-  const authority = host?.apiBase === apiBase ? host : undefined;
-  const targetId = sessionId ?? conversationId;
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const client = useQueryClient();
@@ -152,22 +57,20 @@ export function AutopilotPostureControl({
 
   const postureKey = [
     'autopilot-posture',
-    authority?.authorityKey,
+    authority.apiBase,
+    authority.authorityKey,
     targetId,
   ] as const;
 
   const query = useQuery({
-    enabled: Boolean(authority && targetId && previewEnabled),
     queryKey: postureKey,
-    queryFn: async ({ signal }): Promise<AutopilotSessionPosturePayload> => {
-      if (!authority || !targetId) return { data: { active: false } };
-      return readAutopilotPayload<AutopilotSessionPosturePayload>(
-        getJson(
-          `${authority.apiBase}${AUTOPILOT_GRANTS_PATH}/sessions/${encodeURIComponent(targetId)}`,
-          { requestScope: authority, signal },
-        ),
-      );
-    },
+    queryFn: ({ signal }) =>
+      readGrantPayload<AutopilotPosture>(
+        'autopilot',
+        authority,
+        signal,
+        targetId,
+      ),
     retry: false,
     refetchInterval: 10_000,
   });
@@ -178,27 +81,28 @@ export function AutopilotPostureControl({
         | { kind: 'enable'; rootConversationId: string; seconds: number }
         | { kind: 'revoke'; grantId: string },
     ) => {
-      if (!authority) return;
-      const endpoint =
+      const endpoint = grantEndpoint(authority, 'autopilot');
+      const response = await authenticatedFetch(
         action.kind === 'revoke'
-          ? `${authority.apiBase}${AUTOPILOT_GRANTS_PATH}/${encodeURIComponent(action.grantId)}`
-          : `${authority.apiBase}${AUTOPILOT_GRANTS_PATH}`;
-      const response = await authenticatedFetch(endpoint, {
-        method: action.kind === 'revoke' ? 'DELETE' : 'POST',
-        ...(action.kind === 'enable'
-          ? {
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                scope: {
-                  kind: 'conversation-tree',
-                  rootConversationId: action.rootConversationId,
-                },
-                expiry: { kind: 'duration', seconds: action.seconds },
-              }),
-            }
-          : {}),
-        requestScope: authority,
-      });
+          ? `${endpoint}/${encodeURIComponent(action.grantId)}`
+          : endpoint,
+        {
+          method: action.kind === 'revoke' ? 'DELETE' : 'POST',
+          ...(action.kind === 'enable'
+            ? {
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  scope: {
+                    kind: 'conversation-tree',
+                    rootConversationId: action.rootConversationId,
+                  },
+                  expiry: { kind: 'duration', seconds: action.seconds },
+                }),
+              }
+            : {}),
+          requestScope: authority,
+        },
+      );
       if (!response.ok) {
         const failure = await response.json().catch(() => null);
         throw new Error(
@@ -214,14 +118,10 @@ export function AutopilotPostureControl({
   });
 
   const posture = query.data?.data;
-  const rootId = conversationId ?? sessionId;
   const visible = Boolean(
-    authority &&
-      previewEnabled &&
-      targetId &&
-      !query.isError &&
+    !query.isError &&
       posture &&
-      (posture.active || (!query.data?.managedBlocked && rootId)),
+      (posture.active || !query.data?.managedBlocked),
   );
   const remaining =
     visible && posture?.active

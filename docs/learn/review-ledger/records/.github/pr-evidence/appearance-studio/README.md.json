@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/appearance-studio/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Chromium captures of the Appearance studio: the original manual palette editor with the preview off, then the editor, library and inline proposal card with it on, at 390 dark and 1440 light. Added on 2026-11-18 by commit a5e5a4a903 (PR #5176, feat(appearance): add portable visual themes and inline chat proposals).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says the shell, signed-in principal, host lease and preview catalog were fixtures, and that a full App conversation, real provider, installed shell and deployed Nightly journey are not established.",
+
+  "sources": [],
+
+  "checks": []
+}

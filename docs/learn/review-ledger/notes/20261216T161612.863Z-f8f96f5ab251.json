@@ -1,0 +1,7 @@
+{
+  "revision": "f27dad4f02ae4d71ea37d6432ad4755b8044bc5f",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Checked direct and brokered Seatbelt profiles, proof of observed policy, and the automation principal contract. Both profiles restrict credential service lookup. Direct DNS remains available. This change neither grants an unconfined automation exception nor establishes signed app custody.","inputs":["docs/design/approval-posture-server-ordered.md"]}
+  ]
+}

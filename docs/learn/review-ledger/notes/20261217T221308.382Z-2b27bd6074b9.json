@@ -1,0 +1,7 @@
+{
+  "revision": "4d017984ec9ebd41e959d3d3cadb91592234d356",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"#6642: added the station.framework_routes.hits row to the counters table. Checked against framework-route-hits.ts and its tests: it counts only requests a VoltAgent framework handler answered (not Station-answered, refused or unmatched ones), its attributes are group, method and the registered route pattern, and it writes a per-group info line on first hit and then at most every 15 minutes. The rest of the guide is unchanged by this PR.","inputs":["docs/guides/monitoring.md"]}
+  ]
+}

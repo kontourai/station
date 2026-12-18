@@ -50,6 +50,16 @@
       "cli": ["storage"],
       "tools": ["storage_report"]
     },
+    "task benchmark export": {
+      "route": "POST /api/tasks/:taskId/benchmark/open-factory/export",
+      "exempt": "person-only",
+      "reason": "Only the operator in person reviews and downloads Task content as benchmark files; a host CLI or agent call cannot present that witness."
+    },
+    "task benchmark inspect": {
+      "route": "POST /api/tasks/:taskId/benchmark/open-factory/inspect",
+      "missing": 6583,
+      "want": "station task benchmark inspect for suite and task files"
+    },
     "task resume": {
       "route": "POST /api/tasks/:taskId/resume",
       "exempt": "person-only",

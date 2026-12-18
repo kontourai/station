@@ -66,6 +66,8 @@ import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { openSessionFromSummary } from '../../utils/openSession';
 import { absoluteTime } from '../../utils/relativeTime';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { STATION_FLEET_PREVIEW } from '../station/station-sections';
+import { FlowFleetDispatch } from './FlowFleetDispatch';
 import { GitHubIssueImport } from './GitHubIssueImport';
 import { IssueTrackerButton } from './IssueTrackerButton';
 import {
@@ -830,6 +832,16 @@ export function ProjectTasksSection({
           }}
         />
       )}
+      {active &&
+        projectId &&
+        hasLocalWorkspace &&
+        flags.has(STATION_FLEET_PREVIEW) && (
+          <FlowFleetDispatch
+            slug={slug}
+            localProjectId={projectId}
+            items={providerItems}
+          />
+        )}
       {presentation === 'board' && showPullRequestRollup && (
         <ProjectPullRequestRollup entries={board.pullRequests.entries} />
       )}

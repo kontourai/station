@@ -811,6 +811,220 @@ describe('#2316 inline approval card → Claude adapter', () => {
     }
   });
 
+  /**
+   * The diagnostics log route as a bound Agent caller reaches it, asking
+   * this suite's real service for chat approval.
+   */
+  function serverLogRoute(threadId: string) {
+    writeFileSync(
+      join(tmp, 'server-2026-08-01.ndjson'),
+      `${JSON.stringify({
+        timestamp: '2026-08-01T00:00:01.000Z',
+        level: 'warn',
+        msg: 'test log',
+        config: { apiKey: 'private-log-canary' },
+      })}\n`,
+    );
+    const app = new Hono();
+    app.use('*', async (c, next) => {
+      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+        kind: 'internal',
+        credential: 'test-internal',
+        authority: undefined,
+        source: 'bearer',
+        locality: 'home-possession',
+      });
+      expect(bindRuntimeLocalOperator(c.req.raw)).toBe(true);
+      bindStationControlRequestAuthority(c.req.raw, {
+        kind: 'caller',
+        boundOperator: true,
+        caller: {
+          sessionId: threadId,
+          assurance: 'bound',
+          principal: stationControlCallerPrincipal(
+            'owner-user',
+            'session-owner',
+          ),
+        },
+      });
+      bindStationControlRequestCurrent(c.req.raw, () => true);
+      await next();
+    });
+    app.route(
+      '/',
+      createDiagnosticsRoutes(
+        new DiagnosticsService(tmp),
+        createLogger({ name: 'server-log-approval-test', level: 'error' }),
+        createServerLogReader({ directory: tmp }),
+        { requestLogRead: service.requestServerLogRead.bind(service) },
+      ),
+    );
+    const approvals = () =>
+      eventStore
+        .listEvents(threadId)
+        .map(({ payload }) => payload)
+        .filter((event) => event.method === 'request.opened');
+    const answer = (
+      opened: { requestId: string; eventId: string },
+      decision: 'accept' | 'acceptForSession' | 'decline',
+    ) =>
+      service.dispatchWithReceipt(
+        {
+          type: 'respondToRequest',
+          threadId,
+          requestId: opened.requestId,
+          expectedRequestEventId: opened.eventId,
+          decision,
+        },
+        { serverLogReadDecisionAuthorized: () => true },
+      );
+    return {
+      read: () => app.request('/logs?level=warn'),
+      approvals,
+      answer,
+      async startTurn() {
+        await service.dispatch({
+          type: 'startSession',
+          input: { threadId, provider: 'claude' },
+        });
+        await service.dispatch({
+          type: 'sendTurn',
+          input: { threadId, input: 'Check recent warnings' },
+        });
+        await eventually(() =>
+          eventStore
+            .listEvents(threadId)
+            .find(({ payload }) => payload.method === 'turn.started'),
+        );
+      },
+    };
+  }
+
+  test('a single-query log approval admits exactly one read', async () => {
+    const route = serverLogRoute('claude-inline');
+    await route.startTurn();
+    const first = route.read();
+    const opened = await eventually(() => route.approvals()[0]);
+    await route.answer(opened, 'accept');
+    const firstResponse = await first;
+    expect(firstResponse.status).toBe(200);
+    expect(await firstResponse.json()).toMatchObject({
+      entries: [{ config: { apiKey: '[REDACTED]' } }],
+    });
+
+    // The next read asks again; declining it reads nothing.
+    const second = route.read();
+    const reopened = await eventually(() => route.approvals()[1]);
+    expect(reopened.requestId).not.toBe(opened.requestId);
+    await route.answer(reopened, 'decline');
+    expect((await second).status).toBe(403);
+    expect(route.approvals()).toHaveLength(2);
+  });
+
+  test('an unanswered log approval expires after one minute and its late answer is refused', async () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout'],
+      shouldAdvanceTime: true,
+    });
+    try {
+      const route = serverLogRoute('claude-inline');
+      await route.startTurn();
+      const pending = route.read();
+      const opened = await eventually(() => route.approvals()[0]);
+      await vi.advanceTimersByTimeAsync(59_000);
+      expect(
+        eventStore
+          .listEvents('claude-inline')
+          .some(({ payload }) => payload.method === 'request.resolved'),
+      ).toBe(false);
+      await vi.advanceTimersByTimeAsync(1_000);
+      const response = await pending;
+      expect(response.status).toBe(403);
+      expect(JSON.stringify(await response.json())).not.toContain(
+        'private-log-canary',
+      );
+      expect(
+        eventStore
+          .listEvents('claude-inline')
+          .map(({ payload }) => payload)
+          .find((event) => event.method === 'request.resolved'),
+      ).toMatchObject({ requestId: opened.requestId, status: 'expired' });
+      await expect(route.answer(opened, 'acceptForSession')).rejects.toThrow();
+      // The refused late answer left no session grant behind.
+      const next = route.read();
+      await eventually(() => route.approvals()[1]);
+      expect(route.approvals()).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect((await next).status).toBe(403);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('a server restart revokes a session log grant', async () => {
+    const route = serverLogRoute('claude-inline');
+    await route.startTurn();
+    const first = route.read();
+    await route.answer(
+      await eventually(() => route.approvals()[0]),
+      'acceptForSession',
+    );
+    expect((await first).status).toBe(200);
+    expect((await route.read()).status).toBe(200);
+    expect(route.approvals()).toHaveLength(1);
+
+    await service.shutdown();
+    const afterShutdown = await route.read();
+    expect(afterShutdown.status).toBe(403);
+    expect(JSON.stringify(await afterShutdown.json())).not.toContain(
+      'private-log-canary',
+    );
+    expect(route.approvals()).toHaveLength(1);
+
+    // The next process over the same store has no grant: it asks again.
+    const restartedAdapter = new ClaudeAdapter();
+    const restarted = new OrchestrationService({
+      adapterRegistry: {
+        register() {},
+        get: (provider) =>
+          provider === 'claude' ? restartedAdapter : undefined,
+        list: () => [restartedAdapter],
+      },
+      eventBus: new EventBus(),
+      eventStore,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    restarted.initialize();
+    // A new session and turn in the restarted process, as after a reboot.
+    await restarted.dispatch({
+      type: 'startSession',
+      input: { threadId: 'claude-inline', provider: 'claude' },
+    });
+    await restarted.dispatch({
+      type: 'sendTurn',
+      input: { threadId: 'claude-inline', input: 'Check recent warnings' },
+    });
+    await eventually(() =>
+      eventStore
+        .listEvents('claude-inline')
+        .filter(({ payload }) => payload.method === 'turn.started').length > 1
+        ? true
+        : undefined,
+    );
+    const controller = new AbortController();
+    const asked = restarted.requestServerLogRead(
+      'claude-inline',
+      'Severity: warn',
+      controller.signal,
+    );
+    const reopened = await eventually(() => route.approvals()[1]);
+    expect(reopened).toMatchObject({ approvalOrigin: 'server-log' });
+    controller.abort();
+    await expect(asked).resolves.toBe(false);
+    await restarted.shutdown();
+    await restartedAdapter.stopSession('claude-inline').catch(() => undefined);
+  });
+
   test('a reload during the pending approval reads as a wait on the active turn, not read-only', async () => {
     // The public start command records the conversation the open read
     // resolves; the bare adapter dispatch above does not.

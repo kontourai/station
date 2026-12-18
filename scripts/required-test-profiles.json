@@ -255,6 +255,10 @@
           [
             "Seatbelt profile under the real kernel",
             "a process with an overlapping workspace is never observed confined"
+          ],
+          [
+            "Seatbelt profile under the real kernel",
+            "direct networking permits DNS but denies the credential service and data protection Keychain"
           ]
         ],
         "mayRuntimeSkip": [

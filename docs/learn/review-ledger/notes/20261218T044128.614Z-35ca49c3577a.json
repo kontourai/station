@@ -1,0 +1,7 @@
+{
+  "revision": "40a2cc3a423d2776dbd15a50f68e7aef3aaff550",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Checked the Reset Station settings description: the reset plan sends null per stored Station key; trustedConsentOrigin null is now accepted by PUT /config/app for the operator with the preview on or off, so the documented reset contract now holds for that key. No prose change needed. Checked against src-server/routes/system/config.ts PUT /app trustedConsentOrigin gate after 7b16b5a409: a change needs the bound operator (403 CONSENT_ORIGIN_OPERATOR_REQUIRED); a non-null new value needs dynamic-route-publications (404 feature_preview_disabled) and parseTrustedConsentOrigin; null clears with the preview on or off and RoutePublications.resolve then uses the legacy STATION_TRUSTED_CONSENT_ORIGIN fallback. Evidence: config.routes.test.ts real-ConfigLoader clear test and consent-listener.test.ts composition test (preview off/on, removal, simulated restart). Physical-device pairing and live Serve were not exercised.","inputs":["docs/design/settings-architecture.md","src-server/routes/system/config.ts"]}
+  ]
+}

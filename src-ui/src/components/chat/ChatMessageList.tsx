@@ -54,6 +54,7 @@ import {
 } from '../../utils/waiting-approvals';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import {
+  supportsHostAnswerActions,
   useAutomationChatHeld,
   useOptionalConversationConnection,
 } from '../conversation/ConversationConnectionContext';
@@ -3652,10 +3653,9 @@ export const ChatMessageList = React.memo(function ChatMessageList(
 ) {
   const target = useOptionalConversationConnection();
   if (
-    !target?.record &&
     target?.requestScope &&
+    supportsHostAnswerActions(target) &&
     target.apiBase === target.requestScope.apiBase &&
-    (!target.station || target.station.routeKind === 'host') &&
     !props.activeSession.replay &&
     props.activeSession.projectSlug &&
     chatBelongsToStation(props.activeSession, target.station)

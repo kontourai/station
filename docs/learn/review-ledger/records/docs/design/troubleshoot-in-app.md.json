@@ -1,0 +1,55 @@
+{
+  "path": "docs/design/troubleshoot-in-app.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Declares itself the current in-app troubleshooting contract (#4470, Phases 1 to 3): entry points, the error-surface seed, the start flow, the prepare route, shared context and redaction rules, the bundled playbook and its two station-control tools, and log access. Checked against the prepare route and service, the shared triage context module, the contracts, the tools and their policy rows, the UI start flow, seed builder and every dispatch site. The CLI half is owned by docs/design/cli-triage.md.",
+
+  "limits": "Source inspection only; no tests were run. How a given engine follows the playbook is not established (the document says the same), and the read_logs grant path was checked only for its route scope. Rendered UI, hosted deployment behavior and issue filing with `gh` were not exercised.",
+
+  "sources": [
+    "src-server/routes/system/diagnostics.ts",
+
+    "src-server/services/infra/troubleshoot-service.ts",
+
+    "packages/shared/src/triage-context.ts",
+
+    "packages/shared/src/troubleshoot-playbook.md",
+
+    "packages/shared/src/troubleshoot-playbook.ts",
+
+    "packages/contracts/src/troubleshoot.ts",
+
+    "src-server/tools/station-control-troubleshoot-tools.ts",
+
+    "src-server/tools/station-control-policy.ts",
+
+    "src-server/security/pairing-route-scopes.ts",
+
+    "src-server/capabilities/station-capability-flags.ts",
+
+    "src-server/runtime/routes/runtime-routes.ts",
+
+    "src-ui/src/components/troubleshoot/useStartTroubleshoot.ts",
+
+    "src-ui/src/components/troubleshoot/troubleshootSeed.ts",
+
+    "src-ui/src/lib/troubleshootEvents.ts",
+
+    "src-ui/src/components/conversation/ConversationBody.tsx",
+
+    "src-ui/src/app-shell/RouteViewBoundary.tsx",
+
+    "src-ui/src/components/notifications/NotificationContainer.tsx",
+
+    "src-ui/src/components/BundledServiceBanner.tsx",
+
+    "packages/cli/src/commands/triage.ts",
+
+    "src-server/routes/system/__tests__/troubleshoot-prepare.routes.test.ts"
+  ],
+
+  "checks": []
+}

@@ -728,6 +728,14 @@
 
     "src-server/routes/integrations/__tests__/integration-status-routes.test.ts",
 
+    "src-server/routes/projects/fleet-placement-routes.ts",
+
+    "src-server/routes/projects/project-contribution-routes.ts",
+
+    "src-server/routes/system/linked-conversation-history.ts",
+
+    "src-server/routes/environments/peer-credential-routes.ts",
+
     "src-server/routes/pull-requests/pull-request-routes.ts",
 
     "src-server/routes/pull-requests/__tests__/pull-request-routes.test.ts",
@@ -775,6 +783,24 @@
     "src-server/services/orchestration/orbit-receipt.ts",
 
     "src-server/services/orchestration/standing-agents-service.ts",
+
+    "scripts/cli-mcp-parity.json",
+
+    "src-server/routes/orchestration/__tests__/task-benchmark-routes.test.ts",
+
+    "src-server/routes/orchestration/task-benchmark-routes.ts",
+
+    "src-server/services/benchmarks/__tests__/open-factory-benchmark.test.ts",
+
+    "src-server/services/benchmarks/__tests__/task-benchmark-case.test.ts",
+
+    "src-server/services/benchmarks/__tests__/task-benchmark-source.test.ts",
+
+    "src-server/services/benchmarks/open-factory-benchmark.ts",
+
+    "src-server/services/benchmarks/task-benchmark-case.ts",
+
+    "src-server/services/benchmarks/task-benchmark-source.ts",
 
     "src-server/routes/projects/__tests__/project-open-factory.routes.test.ts",
 
