@@ -790,6 +790,82 @@ benchmark suites (names and counts), requested capabilities and rejected
 files. An invalid or unsupported declaration is a 200 answer carrying its
 diagnostics.
 
+## Open Factory runs
+
+`/api/open-factory-runs` rehearses a supported Open Factory Spec 0.2.0
+Blueprint from a Project's checkout on Station's read-only review host
+(`station.read-only-review`), behind the off-by-default `open-factory-runs`
+Feature Preview, on personal Stations only (not mounted when hosted). The host
+runs no model, follows no stage prompt, starts no process and has no network
+code path: each stage attempt records what it received (bound commit, factory,
+prompt and worker digests, declared inputs, earlier outputs, human responses)
+and the git change facts read before launch, with `runsModel: false` and
+`promptFollowed: false`. See the
+[routes](../../src-server/routes/projects/open-factory-run-routes.ts) and
+[service](../../src-server/services/open-factory/open-factory-run-service.ts).
+
+Every leaf requires the Station operator in person and not an agent
+(`open_factory_operator_required`, 403, checked before the preview), with
+pairing scope `access:manage`; run leaves also require current read and
+execution access to the run's Task. Responses are
+`Cache-Control: private, no-store`, `{ success: true, data }` on success and
+`{ success: false, code, error, revision?, diagnostics? }` on refusal. With the
+preview off, preview, grant, launch, respond and resume answer 404 with
+`code: 'feature_preview_disabled'`, `previewId` and `settingsPath` before any
+feature work; reading runs, revoking a grant and canceling a run stay available
+as retained maintenance and cannot start or move a run. An untyped 404 or 405 means the Station
+does not offer the route. A typed 404 can also identify a missing Project, grant or run.
+
+| Method and path | Body | Success | Needs the preview |
+| --- | --- | --- | --- |
+| `POST /preview` | `OpenFactoryRunPreviewRequest` | 200 `OpenFactoryRunPreview` | Yes |
+| `POST /grants` | Preview request plus `reviewDigest` | 201 `OpenFactoryRunGrantView` | Yes |
+| `POST /grants/:grantId/revoke` | None | 200 `OpenFactoryRunGrantView` | No |
+| `POST /runs` | `{ grantId, reviewDigest, idempotencyKey }` | 201 `{ run, replayed: false }`; 200 on replay | Yes |
+| `GET /runs?projectId=` | None | 200 `OpenFactoryRunSummary[]`, omitting runs whose Task you can't use | No |
+| `GET /runs/:runId` | None | 200 `OpenFactoryRunView` | No |
+| `POST /runs/:runId/responses` | `{ requestId, expectedRevision, stage, attempt, gate, answer, note? }` | 200 `{ run, replayed }` | Yes |
+| `POST /runs/:runId/resume` | `{ expectedRevision }` | 200 `OpenFactoryRunView` | Yes |
+| `POST /runs/:runId/cancel` | `{ expectedRevision, reason }` | 200 `{ run, replayed }` | No |
+
+A preview is never permission. `revision` is `HEAD` (default), a full object id
+or a plain ref name; `change` is an optional `{ base, head }` of the same kind.
+`mapping.workers` must map every planned worker to `station.read-only-review`,
+and `gates[stage][gate] = { answers: string[1..16], notesRequired? }` must
+cover every gate. A preview with no mapping or gates still returns the plan
+(`status: 'blocked'` with `mapping.unmapped-worker` and `gate.open-vocabulary`
+diagnostics), which is how a client discovers workers and gates before asking
+the operator. A gate’s optional `x-station` policy requires an exact match
+for `answers` and optional `notesRequired`. Grant re-previews
+and must match `reviewDigest` (`open_factory_review_stale`, 409). The digest
+binds the selected Project folder even if another checkout has identical commits.
+A grant allows one launch within 30 minutes and can be revoked. Launch is idempotent on
+`idempotencyKey`, creates one Task and advances the run to its first pause.
+`requestId`, `idempotencyKey` and `grantId` are 8–128 of `[A-Za-z0-9_-]`;
+unknown keys are 400.
+
+A response is accepted only on the open stage, attempt, gate and run revision
+(`open_factory_stale`, 409, with the current `revision`), from the bound
+answers (`open_factory_answer_refused`, 400), with a note where required
+(`open_factory_note_required`, 400); the responder is the server-side operator
+id. Only that operator can replay a `requestId` with the original body,
+including `expectedRevision`. A different operator or changed body receives
+`open_factory_idempotency_conflict`. Before a response or
+resume moves the run, the definition is re-read at the bound commit and
+re-planned; a mismatch leaves the run paused with `attention` set
+(`open_factory_definition_changed`, 409). A run whose grant was revoked can
+only be canceled (`open_factory_grant_unusable`, 409). Other refusals are
+`open_factory_invalid_request` (400), `open_factory_project_not_found` and
+`open_factory_grant_not_found` and `open_factory_run_not_found` (404),
+`open_factory_task_not_permitted` (403), `open_factory_checkout_unavailable`,
+`open_factory_blocked` (with `diagnostics`) and `open_factory_terminal` (409)
+and `open_factory_unavailable` (503). Runs are stored in
+`<home>/open-factory/runs.json` and survive a restart; the run's Task is
+`blocked` at a pause, `in_progress` at work, `done` when completed and
+`canceled` when canceled. Shapes and parsers are in
+`@kontourai/station-contracts/open-factory-run`; the operator journey is in
+[Factory runs](../user/settings.md#factory-runs-rehearsal).
+
 ## Durable Project creation
 
 `POST /api/projects` optionally accepts a UUID `creationRequestId` alongside an
@@ -2477,7 +2553,9 @@ it before a rollback.
 `GET` and `POST /api/tasks/:taskId/resume` resume an ended Task (#4554), behind
 the default-off `task-resume` Feature Preview and only on a personal Station:
 hosted mode mounts neither, and its handshake withdraws the `taskResume` flag.
-With the preview off both answer `404` `task_resume_unavailable`. The caller must
+With the preview off both answer `404` `task_resume_unavailable`; the `POST`
+reads the preview again under the Task store lock, so a write or replay already
+admitted when the preview is turned off is refused the same way. The caller must
 be the Station operator in person and not a request that may be an agent's
 (`isOperatorInPersonNotAgent`), on top of the task family's tier (read for the
 `GET`, operate for the `POST`), and must currently be able to read the Task,
@@ -2521,6 +2599,64 @@ index, so downgrade requires an explicit migration. Task deletion clears its
 retained identity reservations only while the Task remains absent under the
 output lock. This module contract has no current mounted cascade caller and
 does not establish a joint transaction with TaskGraph.
+
+### Task benchmark cases
+
+Three routes turn a done Task into one
+[Open Factory 0.2.0](https://github.com/warpdotdev/open-factory-spec/blob/b1eb020dfc8de1c475c6bfdc8d2a9b6274370785/SPEC.md)
+benchmark suite with one task (#6583). They require the default-off
+`open-factory-benchmarks` Feature Preview, and only a personal Station mounts
+them. With the preview off each answers `404` `feature_preview_disabled` with
+`previewId` and `settingsPath`. The caller must be the Station operator in person
+and not a request that may be an agent's. The caller must also have the task
+family's pairing tier (read for the `GET`, operate for the `POST`s) and current
+read access to the Task. No Station Control tool names these routes. None of
+them writes state, starts work or contacts a provider. Shapes are in
+`@kontourai/station-contracts/task-benchmark`.
+
+- `GET /api/tasks/:taskId/benchmark/open-factory?taskCreatedAt=` answers
+  `TaskBenchmarkDraftView`. Its suggested fields come from the Task title and
+  description, with known credential shapes removed (`redactedFields`). Success
+  criteria start empty. `startingPoint` is `pinned`, with `ref`
+  (`<host>:<owner>/<repo>@<commit>`) and `seenOnRemote`, or `unpinned` with a
+  `reason`. The commit is the `baseCommit` in the Task's own worktree record,
+  checked to exist in its repository; Station never reads a checkout's current
+  `HEAD`. `seenOnRemote` reports remote-tracking refs at the last fetch.
+- `POST /api/tasks/:taskId/benchmark/open-factory/export` takes exactly
+  `{taskCreatedAt, suiteName, suiteSlug, taskSlug, description, title, prompt,
+  successCriteria, tags, includeStartingRef}`. It re-reads the starting point
+  itself; `includeStartingRef: false` can only remove it. It answers
+  `{files, startingPoint}`, where each file has `path`, exact `content`,
+  `sha256` and `bytes`. The suite targets `scopeMode: task` and declares one
+  `baseline` configuration without a model or provider. The receiving host
+  must bind it explicitly. Station reserves the task slug `suite` to prevent
+  a download collision and refuses criteria repeated in the prompt.
+  The task file carries `x-station` provenance (specification revision, export time and
+  starting-commit source or unpinned reason). Field problems answer `400`
+  `task_benchmark_invalid` with `issues`. A known credential shape or a path
+  on this host (home directory, Project folder, worktree or repository) answers
+  `422` `task_benchmark_privacy` with `findings` (`field`, `kind`) and never the
+  matched text.
+- `POST /api/tasks/:taskId/benchmark/open-factory/inspect` takes
+  `{taskCreatedAt, files: [{name, content}]}`: one `suite.yaml` and up to 50
+  `<task-slug>.yaml` files, 128 KiB each. It answers `TaskBenchmarkInspectView`
+  with `issues` by file and field. `roundTrip` (when valid) contains Station's
+  rendering, whether it reads back unchanged and which inputs were already
+  byte-identical. Each configuration has `mapping: 'required'`, and
+  `matchesThisTask` marks a task whose starting commit is this Task's.
+
+The supported subset is every field in the pinned `benchmark-suite.schema.json`
+and `benchmark-task.schema.json`: suite `name`, `description`, exactly one of
+`worker`, `stage` or `scopeMode: task`, `correctnessScorer`, `configurations`
+(with `model` or `harness` worker overrides) and `tasks`; task `title`,
+`prompt`, `successCriteria`, `tags` and `startingRepoRefs` in shorthand or
+object form. Unknown fields are refused and `x-` extensions are kept as data.
+YAML is read with the core schema and no aliases. Every listed task needs a file
+and every file must be listed once. Station does not check that a named worker
+or stage exists in the repository. Other refusals: `403`
+`task_benchmark_not_permitted` (also for a missing Task), `409`
+`task_benchmark_task_changed` or `task_benchmark_not_done` (draft and export
+only), `413` `task_benchmark_too_large`, and `503` `task_benchmark_unavailable`.
 
 ### Pull request workspace
 
@@ -4271,6 +4407,11 @@ Only the operator can write `projectParallelWriterPolicies`. An unauthorized
 write returns 403 `command-not-granted`. The value is a complete map of Project
 slugs to `isolate`, `share-with-warning`, or `refuse`. Use an empty map to
 restore the isolation default for all Projects.
+Only the operator can change `trustedConsentOrigin` (403 otherwise). Saving a
+new value needs the `dynamic-route-publications` preview (404
+`feature_preview_disabled` while it is off) and an exact HTTPS DNS origin, or
+`''` for automatic discovery. `null` clears a saved origin whether or not the
+preview is on, restoring the `STATION_TRUSTED_CONSENT_ORIGIN` fallback.
 A change to a setting the managed policy locks is refused before any other
 check with 403, `code: 'managed_setting_locked'`, the setting's `key` and the
 policy's denial sentence; nothing in the request is saved. Sending exactly the

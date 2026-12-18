@@ -176,6 +176,7 @@ test('owner can browse a provider transcript without saving it, then cancel or i
     );
     expect(canceled.status).toBe(409);
     expect(store.readSessions()).toEqual([]);
+    expect(store.listEvents()).toEqual([]);
 
     const entered = deferred();
     const release = deferred();
@@ -198,11 +199,9 @@ test('owner can browse a provider transcript without saving it, then cancel or i
     release.resolve();
     expect((await interrupted).status).toBe(204);
     expect((await pending).status).toBe(409);
-    for (const session of store.readSessions()) {
-      expect(
-        store.listEvents(session.threadId).map(({ payload }) => payload.method),
-      ).not.toContain('content.text-delta');
-    }
+    // A canceled first import leaves nothing behind, not even its envelope.
+    expect(store.readSessions()).toEqual([]);
+    expect(store.listEvents()).toEqual([]);
 
     const imported = await app.request(
       `/external-history/${id}/import?operationId=${'b'.repeat(32)}`,

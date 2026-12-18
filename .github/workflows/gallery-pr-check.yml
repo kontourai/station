@@ -292,7 +292,7 @@ jobs:
             --output "$bootstrap"
           printf 'Ubuntu bootstrap workflow source: %s@%s\n' "$BOOTSTRAP_SOURCE_REPOSITORY" "$BOOTSTRAP_SOURCE_SHA"
           sha256sum "$bootstrap"
-          bash "$bootstrap" build-essential
+          bash "$bootstrap" build-essential python3
 
       - name: Trust the workspace checkout inside the container
         run: |

@@ -76,6 +76,14 @@
 
     "src-ui/src/views/TaskWorkspaceView.tsx",
 
+    "config/feature-previews/open-factory-benchmarks.json",
+
+    "src-ui/src/views/task-workspace/TaskBenchmarkPanel.css",
+
+    "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
+
+    "src-ui/src/views/task-workspace/__tests__/TaskBenchmarkPanel.test.tsx",
+
     "src-ui/src/hooks/useSurfaceVisibilityFlags.ts",
 
     "src-server/services/pull-requests/github-feedback-observation.ts",
@@ -135,6 +143,24 @@
     "src-ui/src/views/project-settings/ProjectOpenFactorySection.css",
 
     "src-ui/src/views/project-settings/ProjectOpenFactorySection.tsx",
+
+    "config/feature-previews/open-factory-runs.json",
+
+    "src-ui/src/views/project-settings/OpenFactoryRehearsalSetup.tsx",
+
+    "src-ui/src/views/project-settings/OpenFactoryRunDetail.tsx",
+
+    "src-ui/src/views/project-settings/OpenFactoryRunParts.tsx",
+
+    "src-ui/src/views/project-settings/OpenFactoryRuns.css",
+
+    "src-ui/src/views/project-settings/ProjectOpenFactoryRunsSection.tsx",
+
+    "src-ui/src/views/project-settings/__tests__/ProjectOpenFactoryRunsSection.test.tsx",
+
+    "src-ui/src/views/project-settings/openFactoryRunClient.ts",
+
+    "src-ui/src/views/task-workspace/TaskOpenFactoryRunPanel.tsx",
 
     "src-ui/src/views/project-settings/__tests__/ProjectOpenFactorySection.test.tsx",
 
@@ -364,7 +390,11 @@
 
     "src-ui/src/components/desktop-update/DesktopUpdateRestartDialog.tsx",
 
-    "src-ui/src/views/settings/coreUpdatePresentation.tsx"
+    "src-ui/src/views/settings/coreUpdatePresentation.tsx",
+
+    "src-ui/src/components/DecisionChoices.tsx",
+
+    "src-ui/src/components/DecisionChoices.css"
   ],
 
   "checks": [

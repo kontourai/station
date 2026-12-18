@@ -697,6 +697,7 @@ import {
 } from '../../routes/orchestration/session-project-activity.js';
 import { createSessionWorkClaimRoutes } from '../../routes/orchestration/session-work-claims.js';
 import { createStandingAgentRoutes } from '../../routes/orchestration/standing-agents.js';
+import { createTaskBenchmarkRoutes } from '../../routes/orchestration/task-benchmark-routes.js';
 import { createTaskBriefRoutes } from '../../routes/orchestration/task-brief.js';
 import { createTaskLearningRoutes } from '../../routes/orchestration/task-learning.js';
 import { createTaskMemoryRoutes } from '../../routes/orchestration/task-memory.js';
@@ -732,6 +733,7 @@ import { createFleetPlacementRoutes } from '../../routes/projects/fleet-placemen
 import { createFsRoutes } from '../../routes/projects/fs.js';
 import { createWorkflowRoutes } from '../../routes/projects/layouts.js';
 import { createProjectLearningReviewRoutes } from '../../routes/projects/learning-review-routes.js';
+import { createOpenFactoryRunRoutes } from '../../routes/projects/open-factory-run-routes.js';
 import { createPluginPublishRoutes } from '../../routes/projects/plugin-publish-routes.js';
 import { createPluginScaffoldRoutes } from '../../routes/projects/plugin-scaffold-routes.js';
 import {
@@ -1381,6 +1383,7 @@ import {
   scheduledDedicatedStartPort,
 } from './conversation-start-ports.js';
 import { createFullAccessRefusalIdentity } from './full-access-refusal-identity.js';
+import { composeOpenFactoryRunService } from './open-factory-run-composition.js';
 import {
   configurePairingEndpointCheckRoute,
   type PairingEndpointCheckOptions,
@@ -4857,6 +4860,43 @@ export function configureRuntimeRoutes(
         description:
           'Let the Station owner approve redacted agent log reads from its chat.',
       });
+  // Turning the preview off ends every session grant and cancels open cards,
+  // so turning it back on asks the owner again.
+  if (chatLogApproval) {
+    const stopLogApprovalRevocation = context.featurePreviews.subscribe(
+      (id, enabled) => {
+        if (id === 'chat-server-log-approval' && !enabled)
+          context.orchestrationService.revokeServerLogReads();
+      },
+    );
+    context.orchestrationEventStore?.onClosing(stopLogApprovalRevocation);
+  }
+  const requestChatLogRead = async (
+    sessionId: string,
+    description: string,
+    signal: AbortSignal,
+  ): Promise<boolean> => {
+    if (!chatLogApproval) return false;
+    const generation = context.featurePreviews.generation(
+      'chat-server-log-approval',
+    );
+    const approved = await chatLogApproval.select({
+      enabled: () =>
+        context.orchestrationService.requestServerLogRead(
+          sessionId,
+          description,
+          signal,
+        ),
+      disabled: () => Promise.resolve(false),
+    });
+    // An answer to a card opened before the preview changed admits nothing.
+    return (
+      approved &&
+      context.featurePreviews.generation('chat-server-log-approval') ===
+        generation &&
+      chatLogApproval.select({ enabled: () => true, disabled: () => false })
+    );
+  };
   const storagePreview = isHostedTenantExecutionRequired()
     ? undefined
     : context.featurePreviews.bind({
@@ -4938,16 +4978,7 @@ export function configureRuntimeRoutes(
             JSON.stringify({ kind: 'diagnostics-session', sessionId }),
             'station-control:read_logs',
           ),
-        requestLogRead: (sessionId, description, signal) =>
-          chatLogApproval?.select({
-            enabled: () =>
-              context.orchestrationService.requestServerLogRead(
-                sessionId,
-                description,
-                signal,
-              ),
-            disabled: () => Promise.resolve(false),
-          }) ?? Promise.resolve(false),
+        requestLogRead: requestChatLogRead,
         // #4470: in-app troubleshooting writes its run under this Station's
         // home with the same owner-only rules as `station triage`.
         troubleshoot: new TroubleshootService(
@@ -7256,6 +7287,73 @@ export function configureRuntimeRoutes(
             taskCreatedAt: task.createdAt,
           }),
         clientOrigin: (request) => resolveClientOriginForRequest(request),
+        logger: context.logger,
+      }),
+    );
+  }
+  // #6583: a done Task as an Open Factory 0.2.0 benchmark case, behind the
+  // `open-factory-benchmarks` Feature Preview. Personal mode only: hosted
+  // mode neither binds the preview nor mounts the routes. The routes write
+  // nothing and start nothing; the starting commit is read from the Task's
+  // own worktree record, never from a checkout's current HEAD.
+  if (
+    hostedTenantRegistry === undefined &&
+    !isHostedTenantExecutionRequired()
+  ) {
+    const openFactoryBenchmarksPreview = context.featurePreviews.bind({
+      // A literal, as docs:feature-previews:check reads it.
+      id: 'open-factory-benchmarks',
+      label: 'Open Factory benchmarks',
+      description:
+        'Save a done Task as an Open Factory benchmark case you review before download, and check benchmark files. Nothing runs.',
+    });
+    context.app.route(
+      '/api/tasks',
+      createTaskBenchmarkRoutes({
+        preview: openFactoryBenchmarksPreview,
+        readTask: (taskId) => context.taskGraphService.readTaskView(taskId),
+        readTaskWorktree: (task) =>
+          context.taskGraphService.readTaskWorktree(task.id),
+        inPersonPrincipal: (request) => {
+          try {
+            if (
+              !isOperatorInPersonNotAgent(request) ||
+              !isRequestPrincipalCurrent(request)
+            )
+              return undefined;
+            return conversationReadAuthorityForRequest(request).userId;
+          } catch {
+            return undefined;
+          }
+        },
+        // The canonical owners, read now: the Task read route's scope for
+        // this request and current read access to this Task incarnation.
+        authorizeTask: (request, principalId, task) =>
+          isOperatorInPersonNotAgent(request) &&
+          isRequestPrincipalCurrent(request) &&
+          canonicalTaskSourceMayRead(request, task.id) &&
+          canUseTaskSource(context, task, principalId),
+        localRoots: (task, worktree) => {
+          const roots = [worktree?.path, worktree?.repoPath];
+          const home = safeHomeDirectory();
+          if (home) roots.push(home);
+          const projectRef = context.projectService
+            .listProjects()
+            .find(
+              (entry) =>
+                entry.id === task.projectId || entry.slug === task.projectId,
+            );
+          try {
+            const directory = projectRef
+              ? context.projectService.getProject(projectRef.slug)
+                  .workingDirectory
+              : undefined;
+            if (directory) roots.push(expandTilde(directory));
+          } catch {
+            // A Project that cannot be read adds no root; the others remain.
+          }
+          return roots.filter((root): root is string => Boolean(root));
+        },
         logger: context.logger,
       }),
     );
@@ -16850,6 +16948,61 @@ export function configureRuntimeRoutes(
         service: setupBundles,
         operator: automationOperator,
         jobOwner: agentSchedule.jobOwner,
+        logger: context.logger,
+      }),
+    );
+  }
+  // #6584: run a supported Open Factory Blueprint from a Project checkout,
+  // behind the off-by-default `open-factory-runs` preview. Personal Stations
+  // only: the run store, Tasks and checkouts are personal-home owners.
+  if (!isHostedTenantExecutionRequired()) {
+    const openFactoryRunsPreview = context.featurePreviews.bind({
+      // A literal, as docs:feature-previews:check reads it.
+      id: 'open-factory-runs',
+      label: 'Open Factory runs',
+      description:
+        "Review and run a supported Open Factory Blueprint from a Project's checkout on Station's read-only review host, with human checkpoints only the operator can answer. No model runs.",
+    });
+    // The run routes read and update Tasks outside /api/tasks/*. Bind the
+    // same request authority used by Task reads before resolving access.
+    context.app.use('/api/open-factory-runs/*', bindConversationReadAuthority);
+    context.app.use('/api/open-factory-runs/*', primeRoomRequestPrincipal);
+    context.app.route(
+      '/api/open-factory-runs',
+      createOpenFactoryRunRoutes({
+        service: composeOpenFactoryRunService({
+          homeDir: context.configLoader.getProjectHomeDir(),
+          projects: context.projectService,
+          taskGraph: context.taskGraphService,
+          logger: context.logger,
+        }),
+        enabled: () =>
+          openFactoryRunsPreview.select({
+            enabled: () => true,
+            disabled: () => false,
+          }),
+        operator: automationOperator,
+        principalCurrent: (request) =>
+          isRuntimeRequestPrincipalCurrent(
+            request,
+            context.environmentSecurityService,
+          ),
+        // The canonical Task owners, read now: Task read access and the
+        // Project execution admission Task wakes use.
+        mayUseTask: (request, _operatorId, task) => {
+          try {
+            const record = context.taskGraphService.readTaskView(task.id);
+            if (!record || record.createdAt !== task.createdAt) return false;
+            const principalId =
+              conversationReadAuthorityForRequest(request).userId;
+            return (
+              canonicalTaskSourceMayRead(request, task.id) &&
+              canUseTaskSource(context, record, principalId, true)
+            );
+          } catch {
+            return false;
+          }
+        },
         logger: context.logger,
       }),
     );

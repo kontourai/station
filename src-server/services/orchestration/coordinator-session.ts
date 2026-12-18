@@ -317,6 +317,13 @@ export function createSqliteCoordinatorStore(db: TransactionalSqliteDatabase) {
       status: CoordinatorPictureStatus;
       summary: string;
       now: number;
+      /**
+       * Whether the writer can still read a stored note's conversation. A
+       * full picture drops the oldest note it cannot read to make room: no
+       * reader can see or remove that note, so it would otherwise hold its
+       * place for good. With room left, a hidden note is kept.
+       */
+      mayKeep?: (conversationId: string) => boolean;
     }): { outcome: 'saved' | 'invalid' | 'capacity' } {
       if (
         !input.userId ||
@@ -344,8 +351,21 @@ export function createSqliteCoordinatorStore(db: TransactionalSqliteDatabase) {
             'SELECT COUNT(*) AS count FROM coordinator_picture WHERE user_id = ?',
           )
           .get(input.userId) as { count: number };
-        if (!existing && count.count >= COORDINATOR_PICTURE_MAX_ITEMS)
-          return { outcome: 'capacity' as const };
+        if (!existing && count.count >= COORDINATOR_PICTURE_MAX_ITEMS) {
+          const unreadable = input.mayKeep
+            ? (
+                db
+                  .prepare(
+                    'SELECT conversation_id FROM coordinator_picture WHERE user_id = ? ORDER BY updated_at, conversation_id',
+                  )
+                  .all(input.userId) as Array<{ conversation_id: string }>
+              ).find((row) => !input.mayKeep!(row.conversation_id))
+            : undefined;
+          if (!unreadable) return { outcome: 'capacity' as const };
+          db.prepare(
+            'DELETE FROM coordinator_picture WHERE user_id = ? AND conversation_id = ?',
+          ).run(input.userId, unreadable.conversation_id);
+        }
         db.prepare(
           'INSERT INTO coordinator_picture (user_id, conversation_id, status, summary, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id, conversation_id) DO UPDATE SET status=excluded.status, summary=excluded.summary, updated_at=excluded.updated_at',
         ).run(
@@ -510,11 +530,16 @@ export function createSqliteCoordinatorStore(db: TransactionalSqliteDatabase) {
       ).map(itemOf);
     },
     /**
-     * The conversation is gone: drop any designation of it and the items
-     * waiting for it. Returns the person it was designated for, if any.
+     * The conversation is gone: drop every person's working-picture note
+     * about it, any designation of it and the items waiting for it. Returns
+     * the person it was designated for, if any.
      */
     forgetConversation(conversationId: string): string | undefined {
       return writeTransaction(db, 'coordinator_forget_conversation', () => {
+        if (pictureTableExists())
+          db.prepare(
+            'DELETE FROM coordinator_picture WHERE conversation_id = ?',
+          ).run(conversationId);
         const owner = this.designationForConversation(conversationId);
         if (!owner) return undefined;
         db.prepare(

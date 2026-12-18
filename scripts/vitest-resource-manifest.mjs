@@ -151,6 +151,9 @@ export const COORDINATOR_EXCLUSIVE_VITEST_FILES = Object.freeze([
 // has measured — and the branch that reds is then whichever one happened to
 // add the next spawn, not the design that made the deadline fragile.
 export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
+  // The benchmark route fixture creates a real repository with distinct base and final commits.
+  'src-server/routes/orchestration/__tests__/task-benchmark-routes.test.ts',
+  'src-server/services/benchmarks/__tests__/task-benchmark-source.test.ts',
   'src-server/routes/agents/__tests__/tools.intake.process.test.ts',
   // The real report subprocess reads fixture databases while the writer is live.
   'src-server/services/infra/__tests__/storage-report.test.ts',
@@ -1753,6 +1756,11 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Persists 100 Task references to verify the hard ownership cap; keep the
   // synchronous filesystem loop out of the four-worker ordinary lane.
   'src-server/services/projects/__tests__/task-graph-service.test.ts',
+  // Real Git checkout and bounded revision reads through the Factory run routes.
+  'src-ui/src/views/project-settings/__tests__/ProjectOpenFactoryRunsSection.test.tsx',
+  // #6584: builds disposable Git repositories and reads them through bounded
+  // hardened git children (rev-parse, ls-tree, cat-file, diff-tree).
+  'src-server/routes/projects/__tests__/open-factory-run-routes.test.ts',
   // sol review D5 finding 4: runs a REAL `ssh` with a `ProxyCommand=sleep 30`
   // and asserts the whole process GROUP is gone after the probe's timeout.
   // The claim is about how the OS delivers a signal to a descendant, so it

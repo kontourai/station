@@ -294,6 +294,9 @@ describe('station-control session search and rename (#176)', () => {
       orchestrationEventStore: store,
       orchestrationService: orchestration,
       featurePreviews: deepStub({
+        // configureRuntimeRoutes subscribes to preview changes at setup.
+        subscribe: () => () => {},
+        generation: () => 0,
         bind: (definition: { id: string }) => ({
           select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
             previews.includes(definition.id)

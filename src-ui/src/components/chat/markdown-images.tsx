@@ -4,10 +4,12 @@ import {
   chatHostImageRefusalText,
   hostImagePathFromDestination,
 } from '@kontourai/station-contracts/chat-host-images';
+import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
 import { defaultUrlTransform, type UrlTransform } from 'react-markdown';
 import { useOptionalPreview } from '../../contexts/PreviewContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import { useAttachmentObjectUrlState } from './FilePartPreview';
 import { type HostImagesView, useHostImages } from './HostImagesContext';
 import { useMarkdownLinkContext } from './MarkdownLinkContext';
@@ -186,6 +188,31 @@ function PreviewButton({
 }
 
 /**
+ * Whether the chat's own Station has the preview on. Its stored copies are
+ * fetched from that Station (`useAttachmentObjectUrlState` follows the same
+ * conversation connection), so its catalog decides, not this client's host:
+ * a chat on another Station reads that Station's catalog, off until it loads.
+ */
+function useChatHostImagesEnabled(): boolean {
+  const hostFlags = useSurfaceVisibilityFlags();
+  const target = useOptionalConversationConnection();
+  const remote =
+    target?.station && target.station.routeKind !== 'host' ? target : undefined;
+  const remotePreviews = useFeaturePreviewsQuery(
+    remote?.apiBase,
+    { enabled: remote !== undefined },
+    remote ? (remote.requestScope ?? remote.station?.requestScope) : undefined,
+  );
+  if (!remote) return hostFlags.has(CHAT_HOST_IMAGES_PREVIEW_ID);
+  return (
+    remotePreviews.data?.some(
+      (preview) =>
+        preview.id === CHAT_HOST_IMAGES_PREVIEW_ID && preview.enabled,
+    ) === true
+  );
+}
+
+/**
  * A host path in an assistant reply. While the preview is on: Station's
  * stored copy when it kept one; the reason when it refused one; for a path it
  * has no record of (a turn from before the preview, or a capture that never
@@ -200,7 +227,7 @@ function HostPathImage({
   path,
   ...props
 }: ImageProps & { hostImages: HostImagesView; path: string }) {
-  const enabled = useSurfaceVisibilityFlags().has(CHAT_HOST_IMAGES_PREVIEW_ID);
+  const enabled = useChatHostImagesEnabled();
   const link = useMarkdownLinkContext();
   if (!enabled) return <LegacyMarkdownImage {...props} />;
   const captured = hostImages.map.images[path];

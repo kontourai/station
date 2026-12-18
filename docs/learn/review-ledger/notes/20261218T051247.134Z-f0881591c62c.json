@@ -1,0 +1,7 @@
+{
+  "revision": "ac877ac049797f0f6de9046d8a791276de139831",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Cited api.md changed only in the Task resume paragraph (preview recheck under the store lock); this page's terminal/integration claims citing api.md are unaffected.","inputs":["docs/design/terminal.md","docs/reference/api.md"]}
+  ]
+}

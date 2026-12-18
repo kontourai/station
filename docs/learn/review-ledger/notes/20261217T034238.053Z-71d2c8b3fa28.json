@@ -1,0 +1,7 @@
+{
+  "revision": "815d04290816b67a6856f9907421842a2dc22632",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"The gate uses Station’s shared choice control so the entire option is a touch target. The closed set of answers, note requirement, operator confirmation and server refusal rules are unchanged. Verified the selection and note path in the mounted rehearsal tests.","inputs":["docs/user/settings.md","src-ui/src/views/project-settings/OpenFactoryRunDetail.tsx","src-ui/src/views/project-settings/OpenFactoryRuns.css"]}
+  ]
+}

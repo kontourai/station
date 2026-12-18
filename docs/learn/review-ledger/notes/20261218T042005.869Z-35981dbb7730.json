@@ -1,0 +1,7 @@
+{
+  "revision": "6b09c48a7ba1ac23211451b3237fb4844cabf119",
+
+  "notes": [
+    {"path":"docs/user/houston.md","note":"Checked the Working picture section against coordinator-session.ts (forgetConversation now deletes coordinator_picture rows by conversation; setPictureItem evicts the oldest note mayKeep rejects only at capacity) and coordinator.ts (POST passes the rechecked caller's mayRead). Hidden-but-kept and seven-day finished expiry remain accurate; replacement still inherits notes. Evidence: coordinator-session.test.ts deletion/restart and capacity cases, coordinator.routes.test.ts revocation and wedged-picture case, Coordinator.test.tsx picture-off case.","inputs":["docs/user/houston.md","src-server/routes/orchestration/__tests__/coordinator.routes.test.ts","src-server/routes/orchestration/coordinator.ts","src-server/services/orchestration/__tests__/coordinator-session.test.ts","src-server/services/orchestration/coordinator-session.ts","src-ui/src/__tests__/Coordinator.test.tsx"]}
+  ]
+}

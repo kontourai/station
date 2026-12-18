@@ -196,6 +196,8 @@ requests can have that guard without an explicit Basis request scope.
 
 A Task remains a durable work record before and after an engine runs. The [dispatcher](../../../src-server/services/projects/task-dispatcher.ts) turns a dispatch intent into an execution attempt; [TaskGraph](../../../src-server/services/projects/task-graph-service.ts) retains the Task, reservation, and resulting links. A dispatch receipt is not proof the Task succeeded.
 
+**Open Factory rehearsal.** On personal Stations the [run service](../../../src-server/services/open-factory/open-factory-run-service.ts) owns a Blueprint rehearsal and its human decisions. [Preview](../../../src-server/services/open-factory/open-factory-run-preview.ts) reads Git objects at the selected commit and plans against the read-only host. A separate operator grant binds the checkout, plan and allowed answers. Launch creates one Task through TaskGraph, using the Project slug for workspace resolution and the stable Project id for grants. The [run view](../../../src-server/services/open-factory/open-factory-run-view.ts) shows recorded stage facts and the pending gate. Only a current operator with Task access can answer. The host runs no model, starts no Session and produces no evidence verdict. See [Factory runs](../../user/settings.md#factory-runs-rehearsal).
+
 **Interface.** `TaskDispatcher.dispatch(taskId, intent)` is the canonical Task dispatch Interface and returns a total tagged `DispatchOutcome`. `TaskGraphService` owns durable graph reads and transitions; it does not expose dispatch as a second caller Interface. Independent [Task room agent requests](../../design/task-room-agent-requests.md) use existing delegation and retain their own executions without replacing the Task's current-session association.
 
 **Inbox projection.** [Task Inbox projection](../../../src-server/runtime/routes/task-inbox-projection.ts)
@@ -351,6 +353,20 @@ queues and bound execution records. Both room workers enforce the seal in
 their write transactions. This is a private source barrier, not an exposed
 move command or external ownership lease. See the
 [handoff design and remaining integration](../../design/channel-home-authority.md).
+
+### Task benchmark cases
+
+The [benchmark services](../../../src-server/services/benchmarks/task-benchmark-case.ts)
+prepare a reviewed Open Factory 0.2.0 example from a done Task. The
+[starting point](../../../src-server/services/benchmarks/task-benchmark-source.ts)
+comes from the Task worktree’s recorded base commit. A missing or unverifiable
+base produces an unpinned case. The [file reader and writer](../../../src-server/services/benchmarks/open-factory-benchmark.ts)
+check the suite and its task files in memory.
+
+The [personal Station routes](../../../src-server/routes/orchestration/task-benchmark-routes.ts)
+check the preview, the operator’s identity and current access to the same Task.
+Neither export nor inspection dispatches work. The operator writes the success
+criteria and chooses which files to download. See [Task benchmark cases](../../reference/api.md#task-benchmark-cases).
 
 ## Project session directory
 
