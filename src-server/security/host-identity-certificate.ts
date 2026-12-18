@@ -41,9 +41,9 @@ const OID_EXTENDED_KEY_USAGE = '2.5.29.37';
 const OID_SERVER_AUTH = '1.3.6.1.5.5.7.3.1';
 
 /** Subject of every identity certificate. Deliberately says nothing. */
-export const HOST_IDENTITY_SUBJECT = 'Station host identity';
+const HOST_IDENTITY_SUBJECT = 'Station host identity';
 /** Subject of every listener certificate. */
-export const HOST_LISTENER_SUBJECT = 'Station local listener';
+const HOST_LISTENER_SUBJECT = 'Station local listener';
 /** The only address a listener certificate is valid for. */
 export const HOST_LISTENER_ADDRESS = '127.0.0.1';
 

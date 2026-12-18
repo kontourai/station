@@ -39,6 +39,7 @@ import {
   type HostIdentity,
   loadOrCreateHostIdentity,
 } from '../../security/host-identity.js';
+import { HOST_LISTENER_ADDRESS } from '../../security/host-identity-certificate.js';
 import {
   markPinnedHostRequest,
   openPinnedHostScope,
@@ -59,7 +60,8 @@ export const PINNED_LOCAL_HOST_PREVIEW = {
   label: 'Private connection for the Station app',
 } as const;
 
-const LISTEN_ADDRESS = '127.0.0.1';
+// The address the listener certificate names; a client checks it.
+const LISTEN_ADDRESS = HOST_LISTENER_ADDRESS;
 /** How often the listener rechecks the preview. */
 const CHECK_INTERVAL_MS = 5000;
 /** A listener certificate is replaced once it has this long left. */
