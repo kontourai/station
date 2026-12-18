@@ -90,24 +90,18 @@ export function InlineBrowserActivity({
   );
   // The access answer is cached once per Station and Project, by every
   // card and the float. When it disagrees with the bound Station's live
-  // Browser experience switch, ask once more for that switch value, so the
-  // card follows a change the way the Browser pane does instead of keeping
-  // the answer from whenever it first loaded.
+  // Browser experience switch, ask again, so the card follows a change the
+  // way the Browser pane does instead of keeping the answer from whenever it
+  // first loaded. The effect reruns only when the answer or switch changes,
+  // so a host that keeps disagreeing (an older host) is asked once.
   const experienceSwitch = scope.experienceEnabled === true;
-  const reconciledSwitch = useRef<boolean | null>(null);
   const accessAnswer = access.isSuccess
     ? access.data.experiencePreviewEnabled === true
     : null;
   const refetchAccess = access.refetch;
   useEffect(() => {
-    if (
-      !enabled ||
-      accessAnswer === null ||
-      accessAnswer === experienceSwitch ||
-      reconciledSwitch.current === experienceSwitch
-    )
+    if (!enabled || accessAnswer === null || accessAnswer === experienceSwitch)
       return;
-    reconciledSwitch.current = experienceSwitch;
     void refetchAccess();
   }, [enabled, accessAnswer, experienceSwitch, refetchAccess]);
   const agentActionsEnabled =
