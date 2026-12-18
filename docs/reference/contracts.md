@@ -19,6 +19,14 @@ usage records carry their own serving evidence.
 
 Use `@kontourai/station-contracts/*` when you need stable API/domain shapes shared across `src-server`, `packages/sdk`, `packages/cli`, plugins, or tests. New code should import these modules directly instead of reaching through `@kontourai/station-shared`.
 
+[Plugin update settings](../../packages/contracts/src/plugin.ts) expose
+`PluginUpdatePolicy`, `PluginRelease` and `PluginUpdateView` for the personal
+Station preview. `POST /api/plugins/:name/releases` accepts `read`, `save`,
+`forget`, `check`, `apply` or `rollback` as its `action`. All writes require
+the settings revision. Apply also requires the displayed digest. Only the
+operator can configure [publisher updates](../guides/plugins.md#follow-publisher-releases).
+An unsupported or disabled host responds with 404.
+
 The [personal transfer contract](../../packages/contracts/src/cloud-move.ts)
 allows `roomActivated: true` only on an explicit, confirmed target activation.
 A metadata commit alone leaves that field absent. Both execution flags stay

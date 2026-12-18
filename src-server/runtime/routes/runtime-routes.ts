@@ -1068,6 +1068,7 @@ import { pairedStationImportCaller } from '../../services/peers/peer-conversatio
 import { PeerCredentialStore } from '../../services/peers/peer-credential-store.js';
 import { PeerEnrollmentService } from '../../services/peers/peer-enrollment-service.js';
 import { PeerReadinessService } from '../../services/peers/peer-readiness-service.js';
+import { agentPluginServerId } from '../../services/plugins/agent-plugin-loader.js';
 import { DistributionProfileService } from '../../services/plugins/distribution-profile-service.js';
 import { IntegrationIconAssets } from '../../services/plugins/integration-icon-assets.js';
 import type { MCPService } from '../../services/plugins/mcp-service.js';
@@ -5033,6 +5034,30 @@ export function configureRuntimeRoutes(
       context.logger,
       context.eventBus,
       {
+        rollouts:
+          !hostedTenantRegistry &&
+          !isHostedTenantExecutionRequired() &&
+          context.timers
+            ? {
+                preview: context.featurePreviews.bind({
+                  id: 'plugin-updates',
+                  label: 'Plugin updates',
+                  description:
+                    'Choose signed publisher updates, pin versions and check automations before replacing an app.',
+                }),
+                timers: context.timers,
+                busy: () =>
+                  context.orchestrationService.listActiveTurnThreadIds()
+                    .length > 0,
+                jobs: () => schedulerService.listJobs(),
+                probe: (name) =>
+                  context.mcpService.callMCPUITool(
+                    agentPluginServerId(name, name),
+                    'station_update_check',
+                    {},
+                  ),
+              }
+            : undefined,
         browserRecovery: context.pluginBrowserRecovery,
         operationalContributions: context.pluginOperationalContributions,
         recoveryInventoryPreview: context.featurePreviews.bind({

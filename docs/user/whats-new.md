@@ -2,6 +2,20 @@
 
 Nightly publications record what changed since the previous ship on that channel. This page is generated from the [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md). It lists up to 8 of the newest slices that carry a changelog. One slice covers every channel that shipped the same commit with the same feature and fix lines. The ledger keeps the gate result, the workflow run, and every older row.
 
+## 2026-12-18
+
+Nightly npm package `0.13.0-nightly.20261218.50197274028`
+
+[`62ef02f`](https://github.com/kontourai/station/commit/62ef02f832e6a111e8335b3e9d0871a1917d96d8)
+
+### Fixes
+
+- [#6612](https://github.com/kontourai/station/pull/6612) fix(knowledge): improve scoped recall and speed up repeated searches
+- [#6585](https://github.com/kontourai/station/pull/6585) fix(desktop): clear Project browser cookies and storage on macOS and Windows
+- [#6598](https://github.com/kontourai/station/pull/6598) fix(release): find Tauri's versioned NSIS compiler in the Windows space proof
+- [#6596](https://github.com/kontourai/station/pull/6596) fix(automation): show the actual GitHub event before confirming a rule
+- [#6550](https://github.com/kontourai/station/pull/6550) fix(server): refuse full-access workspace starts without confinement
+
 ## 2026-12-17
 
 Nightly npm package `0.13.0-nightly.20261217.50162197277`
@@ -178,32 +192,3 @@ Nightly npm package `0.13.0-nightly.20261216.49693917781`
 
 - [#6503](https://github.com/kontourai/station/pull/6503) fix(release): restore Changesets versioning with pnpm and Biome
 - [#6437](https://github.com/kontourai/station/pull/6437) fix(ui): keep Open chat selection stable and retry failed reads
-
-## 2026-12-15
-
-Nightly npm package `0.13.0-nightly.20261215.49603016283`
-
-[`3f023c5`](https://github.com/kontourai/station/commit/3f023c50037bddfc2887ccf87b00969d3ea9473e)
-
-### Features
-
-- [#6477](https://github.com/kontourai/station/pull/6477) feat(release): ship Linux desktop packages and reuse verified Windows dependencies
-- [#6449](https://github.com/kontourai/station/pull/6449) feat(automations): require the assigned human reviewer for team triage runs
-- [#6456](https://github.com/kontourai/station/pull/6456) feat(ui): open pending Task requests and review failed checks in Chats
-- [#6460](https://github.com/kontourai/station/pull/6460) feat(apps): show plugin walkthroughs and ship the Kontour AI catalog
-- [#6404](https://github.com/kontourai/station/pull/6404) feat(tasks): import Project issues directly or refine them in chat
-- [#6452](https://github.com/kontourai/station/pull/6452) feat(learning): publish reviewed Task lessons to Project members with source access
-- [#6373](https://github.com/kontourai/station/pull/6373) feat(ui): preview separate account, usage and access pages
-- [#6439](https://github.com/kontourai/station/pull/6439) feat(devices): add cloud viewing, USB phone reservations and OS keychain storage
-- [#6445](https://github.com/kontourai/station/pull/6445) feat(sharing): show who can see a Task before publishing it
-
-### Fixes
-
-- [#6471](https://github.com/kontourai/station/pull/6471) fix(chat): keep replies in their worktree and recover stalled connections and shell navigation
-- [#6495](https://github.com/kontourai/station/pull/6495) fix(deps): resolve patched ws through the GitLab provider transport
-- [#6472](https://github.com/kontourai/station/pull/6472) fix(ci): select inline browser fixtures and normalize UI importer paths
-- [#6473](https://github.com/kontourai/station/pull/6473) fix(providers): protect saved check results, receipts and diagnostic logs
-- [#6466](https://github.com/kontourai/station/pull/6466) fix(devices): keep Station Overview tappable and addresses readable on first open
-- [#6496](https://github.com/kontourai/station/pull/6496) fix(desktop): update the Windows archive reader and native TLS and cookie dependencies
-- [#6464](https://github.com/kontourai/station/pull/6464) fix(plugins): serve desktop bundles with correct media types and show pane recovery actions
-- [#6457](https://github.com/kontourai/station/pull/6457) fix(devices): keep guest access and editing controls together across layouts
