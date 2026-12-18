@@ -136,11 +136,12 @@ export function AgentModelPicker({
   stale?: boolean;
   defaultForNewChats?: string;
   /**
-   * Where this chat's Agent now points when that differs from the engine
-   * running its Session ("Session engine: … Agent default: …"), on its own
-   * line above the models.
+   * The engine running this chat's Session, above the models: `engine` is
+   * "Current engine: …" (or "Previous engine: …" once the next turn moves),
+   * `connection` the route it runs through, and `move` where the Agent now
+   * points ("Agent default: …", "Next turn on …"), on its own line.
    */
-  engineNote?: string;
+  engineNote?: { engine?: string; connection?: string; move?: string };
   reset?: { label: string; onReset: () => void; disabledReason?: string };
   approvals?: ReactNode;
   engineModes?: ReactNode;
@@ -519,9 +520,22 @@ export function AgentModelPicker({
             moveFocus(event, '[data-model-row]:not(:disabled)');
           }}
         >
-          {engineNote && (
-            <p className="agent-model-picker__engine-note">{engineNote}</p>
-          )}
+          {engineNote &&
+            (engineNote.engine || engineNote.connection || engineNote.move) && (
+              <p className="agent-model-picker__engine-note">
+                {engineNote.engine && (
+                  <span className="agent-model-picker__engine">
+                    {engineNote.engine}
+                  </span>
+                )}
+                {engineNote.connection && <span>{engineNote.connection}</span>}
+                {engineNote.move && (
+                  <span className="agent-model-picker__engine-move">
+                    {engineNote.move}
+                  </span>
+                )}
+              </p>
+            )}
           <div className="agent-model-picker__search-field">
             <SearchGlyph
               className="agent-model-picker__search-icon"

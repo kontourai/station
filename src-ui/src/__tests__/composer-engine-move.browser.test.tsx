@@ -313,8 +313,8 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
       exact: true,
     });
     expect(
-      await dialog.locator('.agent-model-picker__engine-note').innerText(),
-    ).toContain('Agent default: OpenCode Zen gateway (work)');
+      await dialog.locator('.agent-model-picker__engine-move').innerText(),
+    ).toBe('Agent default: OpenCode Zen gateway (work)');
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
@@ -402,17 +402,22 @@ test('a phone composer\'s Agent & model trigger keeps "Default differs" whole wh
       .waitFor();
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
-      const note = await page.evaluate(
-        unclipped,
-        '.agent-model-picker__engine-note',
-      );
-      expect(note, `${width}px`).toMatchObject({
-        found: true,
-        text: 'Session engine: Claude Code (work). Agent default: OpenCode Zen gateway (work).',
-        inViewport: true,
-        clippedBy: null,
-      });
-      expect(note.ownOverflow, `${width}px`).toBeLessThanOrEqual(0);
+      for (const [selector, text] of [
+        ['.agent-model-picker__engine', 'Current engine: Claude Code (work)'],
+        [
+          '.agent-model-picker__engine-move',
+          'Agent default: OpenCode Zen gateway (work)',
+        ],
+      ] as const) {
+        const line = await page.evaluate(unclipped, selector);
+        expect(line, `${width}px ${selector}`).toMatchObject({
+          found: true,
+          text,
+          inViewport: true,
+          clippedBy: null,
+        });
+        expect(line.ownOverflow, `${width}px`).toBeLessThanOrEqual(0);
+      }
     }
     expect(errors).toEqual([]);
   } finally {
@@ -432,17 +437,21 @@ test('the Agent & model sheet puts even a short move on its own line', async () 
       exact: true,
     });
     await picker.waitFor();
-    const note = picker.locator('.agent-model-picker__engine-note');
-    expect(await note.innerText()).toBe(
-      'Session engine: Claude Code (work). Agent default: Codex.',
-    );
-    // Its own line: the search field starts below it.
-    const [noteBox, searchBox] = await Promise.all([
-      note.boundingBox(),
+    const engine = picker.locator('.agent-model-picker__engine');
+    const move = picker.locator('.agent-model-picker__engine-move');
+    expect(await engine.innerText()).toBe('Current engine: Claude Code (work)');
+    expect(await move.innerText()).toBe('Agent default: Codex');
+    // Its own line: below the engine name, and above the search field.
+    const [engineBox, moveBox, searchBox] = await Promise.all([
+      engine.boundingBox(),
+      move.boundingBox(),
       picker.getByRole('searchbox', { name: 'Search models' }).boundingBox(),
     ]);
+    expect(moveBox!.y).toBeGreaterThanOrEqual(
+      engineBox!.y + engineBox!.height - 0.5,
+    );
     expect(searchBox!.y).toBeGreaterThanOrEqual(
-      noteBox!.y + noteBox!.height - 0.5,
+      moveBox!.y + moveBox!.height - 0.5,
     );
     expect(errors).toEqual([]);
   } finally {

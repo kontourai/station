@@ -699,9 +699,17 @@
 
 /* The Agent's engine move, stated where the person chooses a model. */
 .agent-model-picker__engine-note {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--k-space-2);
   margin: 0;
   padding-block-end: var(--k-space-2);
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
   overflow-wrap: anywhere;
+}
+
+/* Where the Agent now points is its own line, however short. */
+.agent-model-picker__engine-move {
+  flex-basis: 100%;
 }

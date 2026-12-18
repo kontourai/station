@@ -1779,11 +1779,17 @@ function ChatInputAreaContent({
           stale={modelsStale}
           runtimeOptions={modelRuntimeOptions}
           defaultForNewChats={newChatDefaultModel}
-          engineNote={
-            agentEngineMove && !agentEngineMove.nextTurn
-              ? agentEngineMoveSentence
-              : undefined
-          }
+          engineNote={{
+            engine: executionEngineLabel
+              ? `${agentEngineMove?.nextTurn ? 'Previous engine' : 'Current engine'}: ${executionEngineLabel}`
+              : undefined,
+            connection: agentRoute ? `Connection: ${agentRoute}` : undefined,
+            move: agentEngineMove
+              ? agentEngineMove.nextTurn
+                ? `Next turn on ${agentEngineMove.to}`
+                : `Agent default: ${agentEngineMove.to}`
+              : undefined,
+          }}
           // As before the shared picker: outside the Chat workspace preview
           // the reset is always offered, so an override the source does not
           // flag (the same model on another provider) can still be undone.
