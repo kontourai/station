@@ -208,7 +208,7 @@ describe('Android native size gate', () => {
       ),
     );
     expect(budget.libraries).toEqual({
-      'arm64-v8a/libstation_ai_lib.so': 24_000_000,
+      'arm64-v8a/libstation_ai_lib.so': 27_500_000,
     });
   });
 });

@@ -27,6 +27,9 @@ import {
  * listener on the same hostname.
  */
 export const CONSENT_SESSION_COOKIE = 'station-consent';
+// A distinct name avoids ambiguity with the broader /consent cookie when
+// the browser also sends a task review's transaction-path cookie.
+export const TASK_REVIEW_COOKIE = 'station-task-review';
 
 type ConsentChannelState =
   | { readonly status: 'listening'; readonly port: number }

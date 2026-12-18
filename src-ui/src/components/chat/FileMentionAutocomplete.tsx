@@ -4,10 +4,41 @@ import {
   useCodingFileMentionCandidatesQuery,
 } from '@kontourai/station-sdk/coding-file-mentions-query';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { scrollOptionIntoView } from '../AutocompleteSelector';
 import { ComposerAnchoredPopup } from '../ComposerAnchoredPopup';
+
+function mentionKey(entry: CodingFileEntry): string {
+  return `${entry.type}:${entry.path}`;
+}
 
 function flatten(entries: readonly CodingFileEntry[]): CodingFileEntry[] {
   return entries.flatMap((entry) => [entry, ...flatten(entry.children ?? [])]);
+}
+
+/** The host's query normalization: `/` separators, no leading `./`. */
+function normalizeQuery(query: string): string {
+  return query
+    .replaceAll('\\', '/')
+    .replace(/^(?:\.\/)+/, '')
+    .replace(/^\/+/, '')
+    .toLocaleLowerCase();
+}
+
+/**
+ * Every row the host ranks for a query holds the query's characters in
+ * order, so this keeps a fresh answer unchanged and narrows a held answer
+ * (from a shorter query) to rows that can still match while the next lookup
+ * is pending.
+ */
+function holdsInOrder(path: string, needle: string): boolean {
+  const haystack = path.replaceAll('\\', '/').toLocaleLowerCase();
+  let at = 0;
+  for (const char of needle) {
+    at = haystack.indexOf(char, at);
+    if (at === -1) return false;
+    at += 1;
+  }
+  return true;
 }
 
 export function FileMentionAutocomplete({
@@ -38,61 +69,68 @@ export function FileMentionAutocomplete({
    *  list renders in normal flow where it is mounted. */
   anchorRef?: RefObject<HTMLElement | null>;
 }) {
-  const [selected, setSelected] = useState(0);
-  const selectedRef = useRef(0);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const activeIndexRef = useRef(0);
   const pendingNavigationRef = useRef(0);
+  const panelRef = useRef<HTMLDivElement>(null);
   const [debouncedQuery, setDebouncedQuery] = useState(query);
   useEffect(() => {
-    selectedRef.current = 0;
+    activeIndexRef.current = 0;
     pendingNavigationRef.current = 0;
-    setSelected(0);
+    setSelectedKey(null);
     const timer = setTimeout(() => setDebouncedQuery(query), 150);
     return () => clearTimeout(timer);
   }, [query]);
   const querySettling = debouncedQuery !== query;
-  const { data, isLoading, isError } = useCodingFileMentionCandidatesQuery(
-    location,
-    debouncedQuery,
-    requestScope,
-  );
+  const { data, isLoading, isError, isPlaceholderData } =
+    useCodingFileMentionCandidatesQuery(location, debouncedQuery, requestScope);
+  // While the debounce settles or the next lookup runs, the previous answer
+  // stays on screen, narrowed to the current query and marked as updating.
+  const pending = querySettling || isPlaceholderData === true;
   const suggestions = useMemo(() => {
-    if (querySettling || isError || !data) return [];
-    const needle = query.toLocaleLowerCase();
+    if (isError || !data) return [];
+    const needle = normalizeQuery(query);
+    // The host ranks best first (#6603); keep its order.
     return flatten(data.entries)
-      .filter(
-        (entry) => !needle || entry.path.toLocaleLowerCase().includes(needle),
-      )
-      .sort((a, b) => {
-        const ai = a.path.toLocaleLowerCase().indexOf(needle);
-        const bi = b.path.toLocaleLowerCase().indexOf(needle);
-        return (
-          ai - bi ||
-          a.path.length - b.path.length ||
-          a.path.localeCompare(b.path)
-        );
-      })
+      .filter((entry) => !needle || holdsInOrder(entry.path, needle))
       .slice(0, 8);
-  }, [data, isError, query, querySettling]);
+  }, [data, isError, query]);
   useEffect(() => {
     if (suggestions.length === 0 || pendingNavigationRef.current === 0) return;
-    selectedRef.current = Math.max(
+    const index = Math.max(
       0,
       Math.min(pendingNavigationRef.current, suggestions.length - 1),
     );
     pendingNavigationRef.current = 0;
-    setSelected(selectedRef.current);
+    activeIndexRef.current = index;
+    setSelectedKey(mentionKey(suggestions[index]));
   }, [suggestions]);
-  const active = Math.min(selected, Math.max(0, suggestions.length - 1));
+  // The highlight follows its entry when the list refreshes; a vanished entry
+  // hands it back to the first row.
+  const keyedIndex =
+    selectedKey === null
+      ? -1
+      : suggestions.findIndex((entry) => mentionKey(entry) === selectedKey);
+  const active = keyedIndex === -1 ? 0 : keyedIndex;
+  activeIndexRef.current = active;
   const activeOptionId = suggestions.length
     ? `${listboxId}-option-${active}`
     : undefined;
   useEffect(() => {
     onActiveDescendantChange(activeOptionId);
   }, [activeOptionId, onActiveDescendantChange]);
+  useEffect(() => {
+    if (!activeOptionId) return;
+    scrollOptionIntoView(
+      panelRef.current,
+      document.getElementById(activeOptionId),
+    );
+  }, [activeOptionId]);
   keyboardController.current = (key) => {
     if (key === 'Enter') {
-      if (suggestions[selectedRef.current]) {
-        onSelect(suggestions[selectedRef.current]);
+      const entry = suggestions[activeIndexRef.current];
+      if (entry) {
+        onSelect(entry);
         return true;
       }
       return false;
@@ -105,11 +143,12 @@ export function FileMentionAutocomplete({
       );
       return true;
     }
-    selectedRef.current = Math.max(
+    const index = Math.max(
       0,
-      Math.min(selectedRef.current + delta, suggestions.length - 1),
+      Math.min(activeIndexRef.current + delta, suggestions.length - 1),
     );
-    setSelected(selectedRef.current);
+    activeIndexRef.current = index;
+    setSelectedKey(mentionKey(suggestions[index]));
     return true;
   };
   useEffect(() => {
@@ -123,6 +162,7 @@ export function FileMentionAutocomplete({
     <ComposerAnchoredPopup
       composerAnchorRef={anchorRef}
       id={listboxId}
+      panelRef={panelRef}
       className="file-mention-picker"
       role="listbox"
       label="Files and folders"
@@ -130,7 +170,7 @@ export function FileMentionAutocomplete({
       // must not move focus out of the composer, which closes the list.
       onPointerDown={(event) => event.preventDefault()}
     >
-      {isLoading || querySettling ? (
+      {isLoading || pending ? (
         <div className="file-mention-picker__status">Finding files…</div>
       ) : null}
       {isError ? (
@@ -138,19 +178,19 @@ export function FileMentionAutocomplete({
           Files unavailable
         </div>
       ) : null}
-      {!isLoading && !querySettling && !isError && suggestions.length === 0 ? (
+      {!isLoading && !pending && !isError && suggestions.length === 0 ? (
         <div className="file-mention-picker__status">Nothing found</div>
       ) : null}
-      {!isLoading && !querySettling && !isError && data?.partial ? (
+      {!isLoading && !pending && !isError && data?.partial ? (
         <div className="file-mention-picker__status" role="status">
           Results are incomplete; refine the path
         </div>
       ) : null}
       {suggestions.map((entry, index) => (
         <button
-          key={`${entry.type}:${entry.path}`}
+          key={mentionKey(entry)}
           id={`${listboxId}-option-${index}`}
-          data-mention-key={`${entry.type}:${entry.path}`}
+          data-mention-key={mentionKey(entry)}
           type="button"
           role="option"
           aria-selected={index === active}

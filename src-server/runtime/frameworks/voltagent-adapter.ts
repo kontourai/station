@@ -21,7 +21,6 @@ import {
   createHooks,
   createTool,
   Memory,
-  type StorageAdapter,
   type Tool,
   ToolDeniedError,
 } from '@voltagent/core';
@@ -36,6 +35,7 @@ import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
 import { createPromptOnlyMemoryView } from '../../adapters/file/memory-adapter-prompt-view.js';
 import { resolveMaxSteps } from '../../constants.js';
 import type { ConfigLoader } from '../../domain/config-loader.js';
+import type { ConversationMemoryStorage } from '../../domain/conversation-memory-storage.js';
 import { gateStationAgentRuns } from '../../security/managed-engine-limits.js';
 import {
   publicAgentIdFromRuntimeKey,
@@ -126,6 +126,7 @@ import {
   rememberToolPurpose,
   toolSchemaWithPurpose,
 } from './tool-purpose.js';
+import { toVoltAgentStorage } from './voltagent-storage.js';
 
 // ── Result bundle from agent creation ──────────────────
 
@@ -1451,8 +1452,10 @@ export class VoltAgentFramework {
     // the raw, unwrapped adapter, so the marker still renders on
     // reload. See `memory-adapter-prompt-view.ts` for the full trace.
     const memory = new Memory({
-      storage: durableAgentMemory(
-        createPromptOnlyMemoryView(opts.memoryAdapter, slug),
+      storage: toVoltAgentStorage(
+        durableAgentMemory(
+          createPromptOnlyMemoryView(opts.memoryAdapter, slug),
+        ),
       ),
     });
 
@@ -1667,7 +1670,7 @@ export class VoltAgentFramework {
     model: any;
     tools?: ITool[];
     maxSteps?: number;
-    memoryAdapter?: StorageAdapter;
+    memoryAdapter?: ConversationMemoryStorage;
     hooks?: IAgentHooks;
     durable?: { home: string; slug: string; definition: string };
   }): Promise<IAgent> {
@@ -1715,8 +1718,13 @@ export class VoltAgentFramework {
         ...(opts.memoryAdapter
           ? {
               memory: new Memory({
-                storage: durableAgentMemory(
-                  createPromptOnlyMemoryView(opts.memoryAdapter, opts.agentId),
+                storage: toVoltAgentStorage(
+                  durableAgentMemory(
+                    createPromptOnlyMemoryView(
+                      opts.memoryAdapter,
+                      opts.agentId,
+                    ),
+                  ),
                 ),
               }),
             }

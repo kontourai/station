@@ -94,7 +94,8 @@ concurrent old writers and installed runtime behavior need separate qualificatio
 ## Import boundary
 
 The package imports only `node:` builtins, the dependencies its
-`package.json` declares, and its own files. It never imports
+`package.json` declares, and its own files; its test files may also import
+`vitest`. It never imports
 `@kontourai/station` or any `@kontourai/station-*` package, contracts and
 shared included. Loaders the import graph cannot see (`node:module`, `node:vm`,
 `node:child_process` outside tests, `node:worker_threads`, `getBuiltinModule`,
@@ -157,9 +158,10 @@ vite or vitest configs are accepted limits, left to review.
   slot, so a claim that can never resolve does not lock its caller out of the
   per-caller cap, or everyone out of the store-wide one.
 - **Inbox:** submit expires safe settled follow-ups before
-  `inboxSettledRetentionMs`; display notes use the same expiry. Steer keys,
-  dismissed uncertain claims and retired follow-up keys survive until explicit
-  inbox deletion. A host retires a waiting input when it records a replacement
+  `inboxSettledRetentionMs`; display notes use the same expiry. Steer keys
+  and dismissed uncertain claims survive until explicit inbox deletion. So do
+  retired follow-up keys on the SQLite adapter; the in-memory adapter expires
+  them with other settled follow-ups. A host retires a waiting input when it records a replacement
   in the same transaction. Display
   notes have their own `inboxMaxDisplay` capacity (50 by default); a new note
   past the bound answers `capacity`, while an existing key remains idempotent. An

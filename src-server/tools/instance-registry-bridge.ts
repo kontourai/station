@@ -19,7 +19,11 @@ import {
   lookupProcessBirthFingerprint,
   resolveOwnProcessIdentity,
 } from '@kontourai/station-shared/process-identity';
-import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
+import {
+  ensureStationHomeSchemaSync,
+  StationHomeResetRequiredError,
+  StationHomeSchemaDowngradeError,
+} from '@kontourai/station-shared/station-home-schema';
 import { quarantineLegacyServiceManifest } from './legacy-service-manifest-quarantine.js';
 
 type Operation =
@@ -206,11 +210,8 @@ function redactedCode(
   )
     return 'SUPERVISOR_IDENTITY_UNAVAILABLE';
   if (
-    error &&
-    typeof error === 'object' &&
-    'code' in error &&
-    (error.code === 'STATION_HOME_RESET_REQUIRED' ||
-      error.code === 'STATION_HOME_SCHEMA_DOWNGRADE')
+    error instanceof StationHomeResetRequiredError ||
+    error instanceof StationHomeSchemaDowngradeError
   )
     return 'HOME_SCHEMA_INCOMPATIBLE';
   const message = error instanceof Error ? error.message : '';

@@ -1,0 +1,7 @@
+{
+  "revision": "1a5347738d04d9360b50cc7628ac633b9299410d",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"ModelIcon gains an optional fallback; picker rows pass a glyph so a model without a brand mark shows no initials outside the row's accessible name. The composer's picker claims (provider sections, reset, touch targets) are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/icons/ModelIcon.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "owner": "@briananderson1222",
+  "introducedAt": "2026-12-17",
+  "reviewBy": "2027-02-14",
+  "promotionCriteria": "Rehearse Station’s Blueprint and an independent example on personal Stations. Verify preview-off behavior, denied capabilities, changed definitions, restart, cancellation and human answers. Check that every stage states that no model ran.",
+  "extensions": []
+}

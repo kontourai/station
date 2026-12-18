@@ -1,0 +1,25 @@
+{
+  "path": "packages/sdk/src/terminal-view/vendor/nerd-symbols/README.upstream.md",
+
+  "kind": "historical",
+
+  "state": "source-reviewed",
+
+  "summary": "The upstream README shipped inside the Nerd Fonts v3.5.1 Symbols Only archive, kept beside the vendored symbols font the terminal view loads. Its release number and the font it accompanies were checked against the REVISION pin, the LICENSE file and the font loader.",
+
+  "limits": "The upstream icon-set table, versions, licenses and download links are third-party text and were not checked. The archive checksum in REVISION and the WOFF2 conversion were not reproduced; only the recorded WOFF2 digest was compared with the tracked file.",
+
+  "sources": [
+    "packages/sdk/src/terminal-view/vendor/nerd-symbols/REVISION",
+
+    "packages/sdk/src/terminal-view/vendor/nerd-symbols/LICENSE",
+
+    "packages/sdk/src/terminal-view/vendor/nerd-symbols/SymbolsNerdFontMono-Regular.woff2",
+
+    "packages/sdk/src/terminal-view/font.ts",
+
+    "packages/sdk/src/terminal-view/TerminalView.tsx"
+  ],
+
+  "checks": []
+}

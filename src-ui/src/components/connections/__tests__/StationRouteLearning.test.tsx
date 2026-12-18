@@ -46,10 +46,15 @@ vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
     new Set(state.publicationPreview ? ['dynamic-route-publications'] : []),
 }));
 
-import {
-  StationRouteLearning,
-  useStationRoutesQuery,
-} from '../useStationRoutes';
+vi.mock('../../CoreUpdateLaunchCheck', () => ({
+  CoreUpdateLaunchCheck: () => null,
+}));
+vi.mock('../../ServerOlderLaunchCheck', () => ({
+  ServerOlderLaunchCheck: () => null,
+}));
+
+import StationLaunchChecks from '../../StationLaunchChecks';
+import { useStationRoutesQuery } from '../useStationRoutes';
 
 const lanUrl = 'http://192.168.50.16:3774';
 const lanId = `endpoint:lan-http:${encodeURIComponent(lanUrl)}`;
@@ -104,7 +109,7 @@ function mount() {
   });
   render(
     <QueryClientProvider client={client}>
-      <StationRouteLearning />
+      <StationLaunchChecks apiBase={lanUrl} />
     </QueryClientProvider>,
   );
   return client;
@@ -149,7 +154,7 @@ describe('StationRouteLearning', () => {
       {
         wrapper: ({ children }) => (
           <QueryClientProvider client={client}>
-            <StationRouteLearning />
+            <StationLaunchChecks apiBase={window.location.origin} />
             {children}
           </QueryClientProvider>
         ),
@@ -170,7 +175,7 @@ describe('StationRouteLearning', () => {
       activeConnection: { ...station(), environmentId: null },
     };
     const client = mount();
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await vi.dynamicImportSettled();
     expect(client.isFetching()).toBe(0);
     expect(state.fetch).not.toHaveBeenCalled();
     expect(applyAdvertisedRoutes).not.toHaveBeenCalled();
@@ -191,10 +196,22 @@ describe('StationRouteLearning', () => {
 
   it('does not fetch or learn routes when both previews are off', () => {
     state.devicePreview = false;
-    mount();
+    const client = mount();
+    expect(
+      client.getQueryCache().findAll({ queryKey: ['station-routes'] }),
+    ).toHaveLength(0);
     expect(state.fetch).not.toHaveBeenCalled();
     expect(applyAdvertisedRoutes).not.toHaveBeenCalled();
     expect(state.refreshNativeRoutes).not.toHaveBeenCalled();
+  });
+
+  it('skips the authenticated request if canceled while loading the route parser', async () => {
+    const client = mount();
+    expect(client.isFetching()).toBe(1);
+    await client.cancelQueries({ queryKey: ['station-routes'] });
+    await vi.dynamicImportSettled();
+    expect(state.fetch).not.toHaveBeenCalled();
+    expect(applyAdvertisedRoutes).not.toHaveBeenCalled();
   });
 
   it('learns only app routes, not the approval publication', async () => {
@@ -211,7 +228,7 @@ describe('StationRouteLearning', () => {
   it('does not ask while the Station is not connected', async () => {
     state.status = 'error';
     mount();
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await vi.dynamicImportSettled();
     expect(state.fetch).not.toHaveBeenCalled();
   });
 
@@ -233,28 +250,6 @@ describe('StationRouteLearning', () => {
       expect(state.refreshNativeRoutes).not.toHaveBeenCalled();
     },
   );
-
-  it('drops a cancelled native read even if the response body still arrives', async () => {
-    state.isTauri = true;
-    state.connections = {
-      ...state.connections,
-      activeConnection: station('station-profile:kontour'),
-    };
-    let deliver!: (value: typeof report) => void;
-    const body = new Promise<typeof report>((resolve) => {
-      deliver = resolve;
-    });
-    const json = vi.fn(() => body);
-    state.fetch.mockResolvedValueOnce({ ok: true, status: 200, json });
-    const client = mount();
-    await waitFor(() => expect(json).toHaveBeenCalledOnce());
-    await client.cancelQueries({ queryKey: ['station-routes'] });
-    expect(state.fetch.mock.calls[0][1].signal.aborted).toBe(true);
-    deliver(report);
-    await body;
-    expect(state.refreshNativeRoutes).not.toHaveBeenCalled();
-    expect(applyAdvertisedRoutes).not.toHaveBeenCalled();
-  });
 
   it('refreshes native routes through the host without applying renderer advertisements', async () => {
     state.isTauri = true;

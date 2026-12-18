@@ -1,0 +1,7 @@
+{
+  "revision": "e51822b66fd3ed321e81de50e9343d3f21903bc1",
+
+  "notes": [
+    {"path":"docs/plans/feature-preview-review.md","note":"Checked after this PR edited feature-previews.md (Task review plus Shared Task agents gating and the presence fallback example). The plan's task-review and shared-task-agents rows and the lifecycle-review-by-and-outcomes link still hold. Like main's newer previews, shared-task-presence has no row yet; the plan only claims the post-#6601 inventory.","inputs":["docs/plans/feature-preview-review.md","docs/guides/feature-previews.md"]}
+  ]
+}

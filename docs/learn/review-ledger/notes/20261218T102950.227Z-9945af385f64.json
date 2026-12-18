@@ -1,0 +1,19 @@
+{
+  "revision": "ff19d57d6ab73050b5d43eb99cae93ae960812ff",
+
+  "notes": [
+    {"path":"docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md","note":"Added the client/session-engine-mode SDK subpath and load it on use from the dock's chat input hook; no documented behaviour changes beyond the SDK reference line","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/architecture.md","note":"Added the client/session-engine-mode SDK subpath and load it on use from the dock's chat input hook; no documented behaviour changes beyond the SDK reference line","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Added the client/session-engine-mode SDK subpath and load it on use from the dock's chat input hook; no documented behaviour changes beyond the SDK reference line","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Added the client/session-engine-mode SDK subpath and load it on use from the dock's chat input hook; no documented behaviour changes beyond the SDK reference line","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added the client/session-engine-mode SDK subpath and load it on use from the dock's chat input hook; no documented behaviour changes beyond the SDK reference line","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Added the client/session-engine-mode SDK subpath and load it on use from the dock's chat input hook; no documented behaviour changes beyond the SDK reference line","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"packages/sdk/README.md","note":"Added the client/session-engine-mode SDK subpath and load it on use from the dock's chat input hook; no documented behaviour changes beyond the SDK reference line","inputs":["packages/sdk/package.json#/exports"]}
+  ]
+}

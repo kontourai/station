@@ -862,7 +862,7 @@ export const APP_SETTINGS_REGISTRY = [
     // Seatbelt profile; a mechanism that cannot restrict the network
     // (bubblewrap, Codex's sandbox) refuses such a start by name.
     description:
-      'Open by default. Restricted applies only to sessions Station confines (full-access sessions started by someone other than you, on macOS): they reach the engine’s own model endpoint and the listed hosts, through Station’s broker. Such a session that cannot be confined with a restricted network (on Linux, with Codex, or one that would otherwise fall back to Auto) is refused rather than run open. Sessions at Auto or Ask, and your own sessions, are not confined, and their network is not restricted at all.',
+      'Open by default. Restricted applies only to sessions Station confines (full-access sessions started by someone other than you, on macOS): they reach the engine’s own model endpoint and the listed hosts, through Station’s broker. Station refuses the start if the sandbox or network restriction is unavailable. Linux and Codex cannot enforce this network restriction. Sessions at Auto or Ask, and your own sessions, are not confined, and their network is not restricted at all.',
     defaultValue: { mode: 'full' },
   }),
   defineSetting({

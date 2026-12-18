@@ -1331,7 +1331,8 @@ describe('the chat’s own worktree', () => {
     fixture.worktreeInspection = present;
     deviceSettingsStore.reset('chatDetailsCollapsed');
     renderDock();
-    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    // The chat header loads lazily.
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
     const details = await screen.findByRole('dialog', { name: 'This chat' });
 

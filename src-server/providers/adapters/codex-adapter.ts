@@ -2491,6 +2491,8 @@ export class CodexAdapter implements ProviderAdapterShape {
       ...codexConfinementConfigArgs(
         input.confinement,
         input.confinementPlan?.delegatedCodexGit,
+        configurationHome,
+        input.cwd,
       ),
     ];
     // Only a session start gets the per-session TMPDIR; quota, model and

@@ -1,0 +1,11 @@
+{
+  "revision": "a1090bf57269f8e6f1b1d51e23ad78ea84ff2693",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Rechecked the Apps switch and Board menu paths. Each menu retains its own focus and dismissal handler. Collapse leaves rename untouched, plugin discovery runs only for an open app menu, and disabling Apps clears the launcher without changing ownership, promotion or navigation.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Rechecked the Apps switch and Board menu paths. Each menu retains its own focus and dismissal handler. Collapse leaves rename untouched, plugin discovery runs only for an open app menu, and disabling Apps clears the launcher without changing ownership, promotion or navigation.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Rechecked the Apps switch and Board menu paths. Each menu retains its own focus and dismissal handler. Collapse leaves rename untouched, plugin discovery runs only for an open app menu, and disabling Apps clears the launcher without changing ownership, promotion or navigation.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]}
+  ]
+}

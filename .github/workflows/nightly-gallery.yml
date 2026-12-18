@@ -57,12 +57,12 @@ jobs:
     #
     # Pinned by digest, not by tag: a `vX.Y.Z-noble` tag can be republished, and a
     # rebuilt base image is a different renderer wearing the same name.
-    # Bump this in lockstep with lock-resolved `@playwright/test` (1.65.1).
+    # Bump this in lockstep with lock-resolved `@playwright/test` (1.66.0).
     # Review renderer differences separately; baseline changes need their own
     # reviewed commit.
     runs-on: ubuntu-22.04
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+      image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
       # --ipc=host is Playwright's documented remedy for Chromium crashing on
       # the 64MB /dev/shm a container job gets by default.
       #
@@ -106,8 +106,8 @@ jobs:
       - name: Setup pinned pnpm
         uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
 
-      # The Playwright image carries no C++ toolchain (verified against the
-      # pinned digest: no `make`, `g++`, `cc` or `gcc`), and
+      # node-gyp needs Python 3, make and a C++ compiler. Install all three
+      # explicitly because the Playwright image can omit any of them.
       # `packaging/node-pty-prebuilds/manifest.json` publishes no Linux
       # artifact yet (`"artifacts": {}`), so node-pty is the one dependency
       # that must compile from source here. Without this it fails and
@@ -133,7 +133,7 @@ jobs:
             --output "$bootstrap"
           printf 'Ubuntu bootstrap workflow source: %s@%s\n' "$BOOTSTRAP_SOURCE_REPOSITORY" "$BOOTSTRAP_SOURCE_SHA"
           sha256sum "$bootstrap"
-          bash "$bootstrap" build-essential
+          bash "$bootstrap" build-essential python3
 
       # `actions/checkout` adds the workspace to `safe.directory` in a
       # TEMPORARY global git config (it overrides HOME, writes, then reverts),

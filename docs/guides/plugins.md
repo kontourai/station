@@ -156,7 +156,10 @@ its layout definition (#2995):
   default) is the tab host. `primary: "chat"` needs `"stack"`.
 - `drillIns` lists, in rail order, the panes the stack pushes: up to 16 pane
   ids, each one of this layout's own tabs' panes
-  (`pane:plugin%3A<plugin>:<layout slug>:<tab id>`).
+  (`pane:plugin%3A<plugin>:<layout slug>:<tab id>`). Don't use the layout
+  slug `portable`: Station reserves `pane:plugin%3A<name>:portable:<view>` for
+  Kit panes, so a tab pane whose id matches an installed Kit pane's id is
+  left out of the catalogue.
 
 ```json
 {
@@ -381,6 +384,13 @@ its tab names, what it brings (agents, the distinct prompts its actions send,
 knowledge, required tool servers), the `capabilities` it declares in plain
 words, where its screen runs and where it can open. Station lists only what the
 manifest declares; it cannot see which SDK hooks your code calls.
+
+When an app already has a sidebar entry, Library offers **Open** with the
+saved name. With one Project, you can open its existing views or choose
+**Add another view**. If a screen needs the Plugin apps preview, choose
+**Feature previews**. If a contributed Agent needs a model, choose
+**Connect a model**. Apps with visual skills and no screen can offer
+**Choose a skill** to open the chooser in New chat.
 
 With the preview on, an app's row in the sidebar has the app's menu: **Open**,
 **Open beside chat**, **Add to a project as a view…** for a plugin that brings
@@ -650,7 +660,7 @@ and need registry access; a local catalog does not promise a network-free build.
 
 Releases using the default catalog also show **Kontour AI** in
 **Apps → Discover**. This separate source is a [local copy](../../examples/registry/kontour.json)
-of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/6de97c01e7bee83947eb1f0cd6f54dfc10021ae1/distributions/kontour-default/manifest.json).
+of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/8b75198f6d3fe485262c0169d55b1dd463cbcd60/distributions/kontour-default/manifest.json).
 Browsing works offline. Desktop and portable server releases include the
 Project Board package for offline installation. Other listings and source
 checkouts use Git tags and may need npm access. Review each installation
@@ -660,10 +670,16 @@ Disable the source under **Manage sources** to hide its listings.
 A configured `registryUrl` replaces both default catalogs.
 
 - [Meeting Notes](https://github.com/kontourai/station-plugins/tree/main/plugins/meeting-notes)
-  offers a transcript, linked notes and reviewed follow-ups. Its meeting
-  assistant, local speech and call alerts each require setup. The external
-  plugin shares the older text example's ID. Review an existing installation
-  before replacing it.
+  offers transcripts, linked notes and reviewed follow-ups. In **Capture**,
+  choose **Create and use personal store** if you have no save location.
+  The personal store belongs to the Station operator. In a Project you can
+  also choose a connected Project store. Readers of the selected store can
+  see the full transcript and any compiled notes. For a narrower handoff,
+  save personally and create a Task from a reviewed action item.
+  **Enable Meeting assistant** and turn on **Local speech** for audio.
+  Call reminders need the companion connected to an open Capture tab
+  in the same browser profile as the meeting. The external plugin shares
+  the older text example's ID. Review an existing installation before replacing it.
 - [Product Workshop](https://github.com/kontourai/station-plugins/tree/main/plugins/product-workshop)
   adds a visual skill for exploring a product decision. In **New chat**,
   choose **More start options → Use a visual skill**, then choose a focus.
@@ -838,6 +854,15 @@ sidebar; see [Let a pane be an app of its own](#let-a-pane-be-an-app-of-its-own)
 A pane that accepts a project is added to that project: open the project,
 expand **Open workspace** and choose **Add pane**.
 
+If a listing shares a name with an app installed separately, Discover shows
+**In library** and the local name and version when available. **Manage** opens
+that copy. Choose **Review** to check the package’s actual name before switching
+sources. If the installed copy blocks installation, choose **Open in library**
+to keep or recover it, or **Review removal** to see what removal affects.
+Removal asks for confirmation. A fresh installation may use separate data,
+even when Station retains the previous data. After removal, choose **Review**
+again to check the new source and permissions before installing.
+
 Removing a plugin from Discover or Library asks first, with the same question
 in both places; once confirmed it removes the installed contribution and
 returns the registry item to Available. Existing project layout records are
@@ -871,6 +896,74 @@ current under its content lock before building or publishing. Directory
 containment is checked when the path is
 resolved. Concurrent changes to parent directories and Windows reparse
 behavior require separate platform verification.
+
+### Follow publisher releases
+
+On a personal Station, enable **Settings → Advanced → Feature previews →
+Plugin updates**. In **Apps → Library**, select an installed Agent Plugin and
+expand **Updates**. **Pin installed version** keeps this version out of ordinary
+updates while the preview is on. **Remove policy** restores ordinary updates.
+An explicit reinstall replaces the installation and requires a new decision.
+
+For publisher updates, enter the exact original source, including any tag,
+and verify the publisher's base64 Ed25519 public key independently. The
+catalog can keep its reviewed starting version. For example, a Drops install
+from `https://github.com/kontourai/drops.git#v0.2.0` keeps that address even
+when a later release supplies the code. A catalog change of source or trust
+requirements needs review. A publisher must offer a signed list for this to
+work. Turning on the preview alone enrolls no apps.
+
+- **Follow Station default** starts with notifications. Changing the default
+  affects every enrolled app that follows it. Override that choice per app.
+- **Stable** skips prereleases. **Preview** includes them. Station checks
+  every six hours while running. **Check now** shows the candidate, notes
+  and digest. Automatic installs wait until idle, optionally from 1 to 5 AM
+  on the host. With protection on, enabled jobs for this app's Agents due
+  within 30 minutes or with unknown timing delay installation. A deferred
+  automatic check retries in five minutes.
+- **Development** checks a local folder or the GitHub default branch on
+  request. Review the unsigned digest before each install.
+- **Restore** selects the retained previous code and pins it. This keeps
+  current data. It cannot undo data changes. For activation that stays
+  pending, use [activation recovery](#recover-interrupted-activation).
+- **Run the app’s offline rehearsal** calls `station_update_check` on the
+  same-named MCP server before and after installation. Only enable this
+  for trusted apps supporting the check on both versions. Drops 0.3.0
+  checks simulations and saved watches. Upgrade an older version with
+  rehearsal off first. Station also compares associated jobs. A failed
+  post-install verification triggers a restore attempt and pins a verified
+  recovery. Review the result in **Updates**. No purchase or live store
+  test is part of the Drops check.
+
+#### Publish a signed list
+
+Use a clean export of the tagged install tree, excluding Git metadata and
+build outputs absent from the tag. Keep the Ed25519 private PEM outside
+that tree. From a Station checkout with dependencies installed, run the
+[signing helper](../../scripts/sign-plugin-release.mjs) in your release job.
+
+```sh
+node scripts/sign-plugin-release.mjs /clean/export v0.3.0 '>=0.2.0' \
+  'Verify saved reminders offline' < "$SIGNING_KEY_FILE" > drops.json
+```
+
+An optional final argument points to a previous signed list to carry
+forward. Publish stdout as `<plugin-name>.json` on the `station-releases`
+branch of the original public GitHub HTTPS `.git` repository. Distribute
+the public key printed on stderr through an independent trusted channel.
+Refresh before the 90-day expiry. For a local folder, put the list at
+`<absolute-folder>.releases.json` and replace the folder with the exact
+signed tree. Use the local form for a rehearsal with disposable keys.
+
+Sign only same-major compatible releases that preserve existing data.
+The signature covers the UTF-8 bytes of `station-releases/v1`, a newline
+and the literal JSON payload string. The payload binds the plugin, expiry,
+versions, tags, tree digests, release notes, compatible version ranges and
+the promise to preserve data. The envelope carries that string and the
+base64 signature. New permissions, changed Agent tool settings, dependencies,
+managed catalogs, trusted permissions or separately attested acquisitions
+require the normal review path. A signature authenticates the publisher.
+It cannot guarantee the behavior of new code.
 
 ### Recover interrupted activation
 
@@ -1707,6 +1800,7 @@ Report package readiness, visible controls and any Chat handoff separately.
 | What you see | What to check |
 | --- | --- |
 | The app is missing from Library | Check the Station menu and account. A local folder belongs on the machine hosting the selected Station. |
+| A reinstall lists an Agent conflict | Check the existing Agent’s owner before choosing what to keep. Preview recognizes the app’s own Agent when the ownership marker and installed manifest agree. Skipping an Agent omits it from the replacement. |
 | No sidebar entry | Look under **What it adds** for **Add to my apps**. A Project-only pane opens through **Add pane** in a Project. |
 | **Extensions are off on this device** | Review the origin in **Apps › Discover**. Permission applies to all extensions from that Station on this device. The same page offers **Turn off extensions**. |
 | **Couldn't load extensions** or an older client's **Unsupported layout tab** | Check extension access first, then retry. When several apps break together, check the Station version and asset responses before changing a manifest. |

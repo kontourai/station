@@ -1,0 +1,7 @@
+{
+  "revision": "09a3868d190c67bff94f6e5838ea1e06ef87c0f2",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Verified the index routes readers to setup, computer relationships and the Station connection design. The edited routing rule leaves those destinations, the preview and the recovery entry intact.","inputs":["docs/README.md","docs/design/station-connection.md"]}
+  ]
+}

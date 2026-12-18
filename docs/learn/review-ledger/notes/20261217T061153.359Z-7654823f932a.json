@@ -1,0 +1,9 @@
+{
+  "revision": "881349c8abcc70f595a09e86db21e632507a4111",
+
+  "notes": [
+    {"path":"docs/decisions/ended-task-resume.md","note":"Checked TaskGraphService.resumeTask and the Fleet claim check. Resume still requires current authorization and an eligible completed Task within the resume window. It records the transition to ready without starting work. A pending or running Fleet assignment can block the subsequent dispatch at claim time.","inputs":["docs/decisions/ended-task-resume.md","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Checked receiver admission, turn preparation and sweepIdleSessions. Fleet counts admitted portable turns. The idle sweep still checks whether a Session can be parked and uses the idle timeout or the attributed engine working set. Receiver capacity adds no macOS process tree memory limit.","inputs":["docs/decisions/engine-workload-memory-on-macos.md","src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

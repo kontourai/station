@@ -12,13 +12,18 @@ import {
   useAuthorityPersistence,
   useClientBootstrapReadiness,
 } from '../../contexts/AuthorityPersistenceContext';
+import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { usePublishConversationOnScreen } from '../../contexts/conversation-on-screen-store';
+import { readPendingHandoffIntent } from '../../hooks/pendingHandoffIntent';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import type { ContinuedConversation } from '../../lib/continue-in-project';
 import { approvalModeLabel } from '../../utils/approvalMode';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
-import { selectChatReadyAgents } from '../agent-selection-policy';
+import {
+  projectAgentScopeAllows,
+  selectChatReadyAgents,
+} from '../agent-selection-policy';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
 import {
   comparisonModelEffort,
@@ -50,6 +55,11 @@ import type {
   ChildChatTarget,
 } from './ChildChatNavigationContext';
 import { ChildChatOutlet } from './ChildChatNavigationContext';
+import {
+  acceptConversationHandoffUiState,
+  beginConversationHandoffUiState,
+  refuseConversationHandoffUiState,
+} from './conversationHandoffUiState';
 import { inboxRetryable, refreshInboxActionList } from './inboxRetry';
 import '../chat/TaskShaping.css';
 import './ChatDockDeepLinkOpening.css';
@@ -251,8 +261,12 @@ import {
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
 import { LandscapeSlot } from '../CustomAppearanceBridge';
+import {
+  ConversationCompanionContext,
+  useDockCompanion,
+} from '../chat/ChatInteractionContexts';
 import type { ChatTurnPatchTarget } from '../chat/ChatTurnPatchContext';
-import { durableMentionAuthority } from '../chat/composer-mentions';
+import { durableMentionAuthority } from '../chat/composer-mention-authority';
 import { publishReferenceableConversations } from '../chat/conversationReferenceDrag';
 import type {
   ForkTurnSource,
@@ -296,7 +310,7 @@ import {
   ChatPaneFileDropBoundary,
   isChatPaneFileDropEnabled,
 } from './ChatPaneFileDropBoundary';
-import { ChatWorkspaceHeader } from './ChatWorkspaceHeader';
+import './ChatWorkspaceHeader.css';
 import type { ComposerActionsMenuProps } from './ComposerActionsMenu';
 import { ConversationPickerRecovery } from './ConversationPickerRecovery';
 import type { ContinuedOnStation } from './ConversationStationHandoff';
@@ -517,6 +531,44 @@ const loadActiveWorkContextFrame = () =>
   import('./ActiveWorkContextFrame').then((module) => ({
     default: module.ActiveWorkContextFrame,
   }));
+
+const loadHandoffConfirm = () =>
+  import('../agent-model/HandoffConfirm').then((module) => ({
+    default: module.HandoffConfirm,
+  }));
+
+function HandoffConfirm(
+  props: ComponentProps<
+    typeof import('../agent-model/HandoffConfirm').HandoffConfirm
+  >,
+) {
+  return (
+    <LazyBoundary
+      load={loadHandoffConfirm}
+      pending={<SkeletonBlock label="Loading agent switch" />}
+      componentProps={props}
+    />
+  );
+}
+
+const loadWorkspaceHeader = () =>
+  import('./ChatWorkspaceHeader').then((module) => ({
+    default: module.ChatWorkspaceHeader,
+  }));
+
+function ChatWorkspaceHeader(
+  props: ComponentProps<
+    typeof import('./ChatWorkspaceHeader').ChatWorkspaceHeader
+  >,
+) {
+  return (
+    <LazyBoundary
+      load={loadWorkspaceHeader}
+      pending={<div className="chat-workspace-header" aria-hidden="true" />}
+      componentProps={props}
+    />
+  );
+}
 
 const loadMobileHeader = () =>
   import('./ChatDockMobileHeader').then((module) => ({
@@ -758,15 +810,20 @@ type ChatWorkspacePaneProps = ChatWorkspacePaneSharedProps &
 const chatRecovery = registerBuiltinRecovery('Chat');
 
 export function ChatWorkspacePane(props: ChatWorkspacePaneProps) {
+  const companion = useDockCompanion();
   return (
-    <RequiredSlotHost
-      slot="chat"
-      defaultContent={
-        <RequiredSlotRenderBoundary registration={chatRecovery}>
-          <BuiltinChatWorkspacePane {...props} />
-        </RequiredSlotRenderBoundary>
-      }
-    />
+    <ConversationCompanionContext.Provider
+      value={props.placement === 'dock' ? companion : null}
+    >
+      <RequiredSlotHost
+        slot="chat"
+        defaultContent={
+          <RequiredSlotRenderBoundary registration={chatRecovery}>
+            <BuiltinChatWorkspacePane {...props} />
+          </RequiredSlotRenderBoundary>
+        }
+      />
+    </ConversationCompanionContext.Provider>
   );
 }
 
@@ -2203,17 +2260,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // immutable project) still wins when active — it is a stronger, explicit
   // statement of "only this project's chats" than the dock's ambient memory.
   const dockProjectSlug = scopedProjectSlug ?? dockChromeProjectSlug;
-  const sessionSourceProjectSlug = activeSession?.projectSlug;
   const sessionProjectMismatchLabel = resolveSessionProjectMismatchLabel({
     scopedProjectSlug,
     dockProjectSlug,
-    sessionProjectSlug: sessionSourceProjectSlug,
+    sessionProjectSlug: activeSession?.projectSlug,
     sessionProjectName,
   });
   const executionSelection = useNewChatSelectionModel({
     agents,
     projects,
-    selectedContext: activeSessionForHook?.projectSlug ?? GLOBAL_CONTEXT,
+    selectedContext:
+      (hostConversation && activeSessionForHook?.projectSlug) || GLOBAL_CONTEXT,
   });
   const executionProfile = agents.find(
     (entry) => entry.slug === activeSessionForHook?.agentSlug,
@@ -3122,24 +3179,202 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
     report: (message) => showToast(message, 'error'),
   });
+  const switchBlockedReason = !conversationCanMutate
+    ? 'This chat can’t switch agents right now.'
+    : stagedAgentChange.pending
+      ? 'Check the pending agent change first.'
+      : stagedAgentChange.previewChecking
+        ? 'Checking agent change settings…'
+        : handoffDisabledReason;
   const modelAgentChoices =
-    chatWorkspace &&
-    conversationCanMutate &&
-    activeSession &&
-    !handoffDisabledReason &&
-    !stagedAgentChange.previewChecking &&
-    !stagedAgentChange.pending
+    activeSession && hostConversation
       ? {
-          agents: selectChatReadyAgents({
-            agents: conversationAgents,
-            agentConnections: executionSelection.agentConnections,
-            selectedProjectSlug: activeSession.projectSlug,
-            selectedProjectAgentFilter:
-              executionSelection.selectedProjectConfig?.agents,
-          }),
-          onSelect: (agent: AgentData) => {
-            chatInput.handleModelClose();
-            openConversationHandoff(chatInput.textareaRef.current, agent.slug);
+          agents: () =>
+            conversationAgents
+              .filter((candidate) =>
+                projectAgentScopeAllows(
+                  activeSession.projectSlug,
+                  executionSelection.selectedProjectConfig?.agents,
+                  candidate,
+                ),
+              )
+              .map((candidate) => ({
+                ...candidate,
+                models: executionSelection
+                  .executionModelsForAgent(candidate)
+                  .map((model) =>
+                    switchBlockedReason
+                      ? {
+                          ...model,
+                          available: false,
+                          unavailableReason: switchBlockedReason,
+                        }
+                      : model,
+                  ),
+              })),
+          defaultAgentSlug: executionSelection.newChatDefaultSlug,
+          renderConfirmation: (
+            choice:
+              | import('../agent-model/AgentModelPicker').AgentModelChoice
+              | undefined,
+            { cancel, close }: { cancel: () => void; close: () => void },
+          ) => {
+            const conversationId = activeSession.conversationId;
+            if (!conversationId || !conversationCanMutate) return null;
+            if (!choice) {
+              if (!readPendingHandoffIntent(apiBase, conversationId))
+                return null;
+              return (
+                <>
+                  <p role="status">The last switch hasn't finished.</p>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      close();
+                      openConversationHandoff(chatInput.textareaRef.current);
+                    }}
+                  >
+                    Details
+                  </Button>
+                </>
+              );
+            }
+            const candidates = selectChatReadyAgents({
+              agents: conversationAgents,
+              agentConnections: executionSelection.agentConnections,
+              selectedProjectSlug: activeSession.projectSlug,
+              selectedProjectAgentFilter:
+                executionSelection.selectedProjectConfig?.agents,
+            });
+            const target = conversationAgents.find(
+              (entry) => entry.slug === choice.agentSlug,
+            );
+            const executionAgentId = choice.model.executionAgentId;
+            const executionTarget = executionAgentId
+              ? conversationAgents.find(
+                  (entry) => entry.slug === executionAgentId,
+                )
+              : target;
+            const executionPreset =
+              choice.agentSlug === activeSession.agentSlug || executionAgentId
+                ? { executionAgentId, modelId: choice.model.id }
+                : undefined;
+            const sessionId = activeSession.id;
+            return (
+              <HandoffConfirm
+                key={JSON.stringify([
+                  conversationId,
+                  choice.agentSlug,
+                  executionAgentId,
+                  choice.model.providerId,
+                  choice.model.id,
+                ])}
+                onCancel={cancel}
+                onDetails={() => {
+                  close();
+                  if (choice.agentSlug === activeSession.agentSlug) {
+                    conversationBoundaryDialogs.openExecutionHandoff(
+                      choice.model,
+                      chatInput.textareaRef.current,
+                    );
+                  } else {
+                    openConversationHandoff(
+                      chatInput.textareaRef.current,
+                      choice.agentSlug,
+                      choice.model,
+                    );
+                  }
+                }}
+                run={{
+                  apiBase,
+                  conversationId,
+                  sessionId,
+                  projectSlug: activeSession.projectSlug,
+                  initialMessage: chatInput.input,
+                  draftQuotes: chatInput.quotes,
+                  prepareDraft: chatInput.prepareOutgoingText,
+                  hasAttachments: chatInput.attachments.length > 0,
+                  busyTurnId:
+                    activeChatsStore.getSnapshot()[sessionId]
+                      ?.pendingClientTurnId,
+                  blockedReason: switchBlockedReason,
+                  executionPreset,
+                  executionAgentId,
+                  targetId: choice.agentSlug,
+                  target,
+                  executionTarget,
+                  candidates,
+                  targetModels: target
+                    ? executionSelection
+                        .executionModelsForAgent(target)
+                        .filter(
+                          (route) =>
+                            route.executionAgentId === executionAgentId &&
+                            route.available !== false,
+                        )
+                    : [],
+                  targetName: target?.name ?? 'This agent',
+                  engineLabel:
+                    choice.model.engineName ??
+                    executionTarget?.engineDisplayName,
+                  modelId: choice.model.id,
+                  modelOptions: {},
+                  onStage:
+                    stagedAgentChange.enabled && !switchBlockedReason
+                      ? (agent, binding, modelId, resetEngine) =>
+                          stagedAgentChange.stage(
+                            agent,
+                            binding,
+                            modelId ?? choice.model.id,
+                            resetEngine,
+                          )
+                      : undefined,
+                  onDispatchStarted: (input) =>
+                    updateChat(
+                      sessionId,
+                      beginConversationHandoffUiState(
+                        activeChatsStore.getSnapshot()[sessionId],
+                        { ...input, now: Date.now() },
+                      ),
+                    ),
+                  onDefiniteFailure: (clientTurnId) =>
+                    updateChat(
+                      sessionId,
+                      refuseConversationHandoffUiState(
+                        activeChatsStore.getSnapshot()[sessionId],
+                        clientTurnId,
+                      ),
+                    ),
+                  onAccepted: ({
+                    receipt,
+                    target,
+                    clearsComposer,
+                    sentQuotes,
+                  }) => {
+                    updateChat(
+                      sessionId,
+                      acceptConversationHandoffUiState(
+                        activeChatsStore.getSnapshot()[sessionId],
+                        target,
+                        receipt,
+                        conversationAgents.find(
+                          (entry) =>
+                            entry.slug === receipt.target.executionAgentId,
+                        ),
+                      ),
+                    );
+                    if (clearsComposer) {
+                      chatInput.handleClearInput();
+                      chatDraftsStore.consumeQuotes(sessionId, sentQuotes);
+                    }
+                    invalidate(orchestrationQueries.sessions().queryKey);
+                    invalidate(conversationQueries.inventory().queryKey);
+                    close();
+                  },
+                  onClose: close,
+                }}
+              />
+            );
           },
         }
       : undefined;
@@ -5154,14 +5389,22 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   );
   const hideSummary = useDismissSessionSummaryMutation();
   const restoreSummary = useShowSessionSummaryMutation();
+  const openReplyModelPicker = () => {
+    selectInspectorTab(null);
+    setDockState(true, isMobile || isDockMaximized);
+    setMobileInboxOpen(false);
+    chatInput.openModelForExecution();
+  };
   const switchAgent = workspaceConversation
     ? {
         disabledReason: stagedAgentChange.pending
           ? 'Check the pending Agent change first.'
           : stagedAgentChange.previewChecking
             ? 'Checking Agent change settings…'
-            : handoffDisabledReason,
-        onSelect: () => openConversationHandoff(sessionContextChipRef.current),
+            : !conversationCanMutate
+              ? switchBlockedReason
+              : undefined,
+        onSelect: openReplyModelPicker,
       }
     : undefined;
   if (workspaceConversation) {
@@ -5381,13 +5624,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               onOpen: selectChatsRouteChat,
             }
           : undefined,
-        onOpenModel:
-          conversationCanMutate && chatInput.canModelSelect
-            ? () => {
-                selectInspectorTab(null);
-                chatInput.handleModelOpen();
-              }
-            : undefined,
+        onOpenModel: conversationCanMutate ? openReplyModelPicker : undefined,
+        modelBlockedReason: conversationCanMutate
+          ? undefined
+          : switchBlockedReason,
       }
     : undefined;
   const codingLayoutSlug = sessionCodingLayout?.slug ?? null;
@@ -7937,28 +8177,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       composerMenuTriggerRef.current?.focus(),
                     );
                   },
-                  onDelegated: (task, targetName) => {
+                  onDelegated: (task, _target, placement) => {
                     setIsDelegationLauncherOpen(false);
                     restoreComposerMenuFocus();
                     invalidate(orchestrationQueries.sessions().queryKey);
-                    showToast(
-                      `Delegated to ${targetName}`,
-                      task.sessionId,
-                      10_000,
-                      [
-                        {
-                          label: 'Open task',
-                          variant: 'primary',
-                          onClick: () => {
-                            // #1298: an attention-style link routed through the dock
-                            // — collapse a maximized dock first, same as the other
-                            // dock-owned navigation seams.
-                            collapseDockForNavigation();
-                            showSurface('chat', { session: task.sessionId });
-                          },
-                        },
-                      ],
-                    );
+                    notifyTaskStarted(task, placement.stationName);
                   },
                 }}
                 pending={null}
@@ -8013,7 +8236,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               <LazyBoundary
                 load={loadChatDockModalStack}
                 componentProps={{
-                  goalSessionId: activeSession?.currentSessionId,
+                  // A chat another Station owns has no Goal on this host.
+                  goalSessionId: hostConversation
+                    ? activeSession?.currentSessionId
+                    : undefined,
                   agents,
                   projects:
                     hasImmutableProjectScope && projectSlug

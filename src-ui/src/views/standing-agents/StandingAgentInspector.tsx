@@ -17,7 +17,8 @@ import { PageSection } from '../../components/PageSection';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { cronToHuman } from '../../lib/scheduleSentence';
 import { describeStationFailure } from '../../utils/stationFailure';
-import { PatchChoice, patchVariant } from './OrbitSetup';
+import { patchVariant } from './OrbitPatch';
+import { PatchChoice } from './OrbitSetup';
 import { StandingAgentChannels } from './StandingAgentChannels';
 import {
   useStandingAgentDetails,

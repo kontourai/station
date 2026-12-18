@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/private-memory-workspace-files.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for optional workspace file anchors on private memory decisions and file warnings on recall results.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility.",
+
+  "sources": [],
+
+  "checks": []
+}

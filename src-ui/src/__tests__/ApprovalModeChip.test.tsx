@@ -82,13 +82,14 @@ describe('ApprovalModeChip', () => {
     );
     await openSheet();
     expect(option(/^Ask first/)).toHaveProperty('checked', true);
+    expect(option(/^Ask first/).closest('label')?.textContent).toContain(
+      'Codex asks about untrusted commands',
+    );
     expect(
-      screen.getByText('Codex permissions and safety limits').closest('details')
-        ?.open,
-    ).toBe(true);
-    expect(
-      screen.getByText(/Codex asks about untrusted commands/),
-    ).toBeTruthy();
+      screen
+        .getByText(/Codex asks about untrusted commands/)
+        .closest('details'),
+    ).toBeNull();
     fireEvent.click(option(/^Auto/));
     expect(onChange).toHaveBeenCalledExactlyOnceWith('auto');
 
@@ -104,12 +105,12 @@ describe('ApprovalModeChip', () => {
     );
     await openSheet();
     expect(option(/^Ask first/)).toBeTruthy();
+    expect(option(/^Ask first/).closest('label')?.textContent).toContain(
+      'Claude asks before tool calls',
+    );
     expect(
-      screen
-        .getByText('Claude Code permissions and safety limits')
-        .closest('details')?.open,
-    ).toBe(true);
-    expect(screen.getByText(/Claude asks before tool calls/)).toBeTruthy();
+      screen.getByText(/Claude asks before tool calls/).closest('details'),
+    ).toBeNull();
     expect(screen.queryByText(/configured reviewer may approve/i)).toBeNull();
   });
 
@@ -367,13 +368,14 @@ describe('ApprovalModeChip', () => {
     await openSheet();
     const defaultOption = option(/^Default/);
     expect(defaultOption.getAttribute('aria-checked')).toBe('true');
+    expect(defaultOption.closest('label')?.textContent).toContain(
+      'Codex settings apply until you pick one',
+    );
     expect(
-      screen.getByText('Codex permissions and safety limits').closest('details')
-        ?.open,
-    ).toBe(true);
-    expect(
-      screen.getByText(/Codex settings apply until you pick one/),
-    ).toBeTruthy();
+      screen
+        .getByText(/Codex settings apply until you pick one/)
+        .closest('details'),
+    ).toBeNull();
   });
 
   test('selecting a non-escalating value emits the override immediately, with no confirm step', async () => {
@@ -721,11 +723,13 @@ describe('ApprovalModeChip', () => {
     );
 
     await openSheet();
-    expect(
-      screen.getByText('Codex permissions and safety limits').closest('details')
-        ?.open,
-    ).toBe(true);
-    const engineNote = screen.getByText(
+    const summary = screen.getByText('Compare other Codex modes');
+    const comparison = summary.closest('details')!;
+    expect(comparison.open).toBe(false);
+    fireEvent.click(summary);
+    expect(comparison.open).toBe(true);
+    expect(option(/^Ask first/)).toHaveProperty('checked', true);
+    const engineNote = within(comparison).getByText(
       /File writes stay sandboxed to the workspace/,
     );
     expect(engineNote).toBeTruthy();

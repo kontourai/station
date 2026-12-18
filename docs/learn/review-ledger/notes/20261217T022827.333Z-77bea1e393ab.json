@@ -1,0 +1,13 @@
+{
+  "revision": "de83e74e8e0b755d416b4e4bd10cf02648b11012",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Confirmed the replay approval list still includes only ask and auto. The tuple is used by both the request and stored record validators without widening the public choices.","inputs":["packages/contracts/src/task-benchmark-replay.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced replay requests through the contract approval enum. The route still rejects full access and the Task and operator checks are unchanged.","inputs":["src-server/routes/orchestration/task-benchmark-replay-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the run storage boundary checks every nested record on read, creation and transition. Prompt, criteria and credential fields are rejected. The documented receipt and human verdict remain separate from chat text.","inputs":["src-server/services/benchmarks/task-benchmark-replay-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the regression against the real run store and files. The original implementation accepted a prompt during an update. The new checks reject it without mutating the saved run and list only valid receipts.","inputs":["src-server/services/benchmarks/__tests__/task-benchmark-replay-runner.test.ts"]}
+  ]
+}

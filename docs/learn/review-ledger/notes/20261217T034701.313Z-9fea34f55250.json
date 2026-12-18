@@ -1,0 +1,7 @@
+{
+  "revision": "8e827dcc6381dbe1b32b27ab2968e55fd2ac053d",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked parser, Git and grant refusals against the documented failure envelope. The stable typed code and named diagnostics or revision stay available, with fixed public error copy. The response never interpolates an exception message. Focused route tests cover both missing Git branches and invalid JSON fields.","inputs":["docs/reference/api.md","src-server/routes/projects/__tests__/open-factory-run-routes.test.ts","src-server/routes/projects/open-factory-run-routes.ts"]}
+  ]
+}

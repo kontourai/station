@@ -1,8 +1,28 @@
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { type Browser, chromium, type Page } from '@playwright/test';
 import { build, type Plugin } from 'esbuild';
 
 const ROOT = resolve(import.meta.dirname, '../../..');
+
+export const fixtureRequestScope: Plugin = {
+  name: 'fixture-request-scope',
+  setup(builder) {
+    builder.onResolve({ filter: /ApiBaseContext$/ }, async (args) => {
+      if (args.pluginData?.real) return;
+      const real = await builder.resolve(args.path, {
+        resolveDir: args.resolveDir,
+        kind: args.kind,
+        pluginData: { real: true },
+      });
+      return { path: real.path, namespace: 'paired-scope' };
+    });
+    builder.onLoad({ filter: /.*/, namespace: 'paired-scope' }, (args) => ({
+      contents: `export * from ${JSON.stringify(args.path)}; export const useHostRequestAuthorityScope = () => window.scope;`,
+      loader: 'tsx',
+      resolveDir: dirname(args.path),
+    }));
+  },
+};
 
 /** Mount production React owners in Chromium without the app's API startup. */
 export async function scrollBrowserFixture(

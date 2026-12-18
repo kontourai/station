@@ -84,7 +84,14 @@ const {
   sendAdmission,
   openConversationAction,
   sideChats,
+  sessionGoals,
 } = vi.hoisted(() => ({
+  /**
+   * Session goals (#6294): when `enabled`, the preview is on and the host has
+   * a request scope, so the real goal control mounts; `reads` records the
+   * Session each mounted control asked the host about.
+   */
+  sessionGoals: { enabled: false, reads: [] as string[] },
   /**
    * Side chats (#5865): the preview's choice, the fork request the dock makes,
    * and what the dock asked Station to delete. Off by default, which is what
@@ -245,7 +252,27 @@ vi.mock('../../../contexts/ActiveChatsContext', async (importOriginal) => ({
 vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useApiBase: () => ({ apiBase: 'http://station.test' }),
-  useHostRequestAuthorityScope: () => undefined,
+  useHostRequestAuthorityScope: () =>
+    sessionGoals.enabled
+      ? {
+          apiBase: 'http://station.test',
+          authorityKey: 'owner',
+          isCurrent: () => true,
+        }
+      : undefined,
+}));
+vi.mock('@kontourai/station-sdk/session-goals', () => ({
+  useSessionGoalQuery: (sessionId: string) => {
+    sessionGoals.reads.push(sessionId);
+    return {
+      data: { state: 'unsupported' },
+      isFetching: false,
+      isPending: false,
+      error: null,
+      refetch: vi.fn(),
+    };
+  },
+  useSessionGoalMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock('../../../contexts/ProjectsContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -367,6 +394,17 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
         },
         () => sideChats.enabled,
       );
+      if (sessionGoals.enabled)
+        return {
+          data: [
+            {
+              id: 'session-goals',
+              label: 'Session goals',
+              description: '',
+              enabled: true,
+            },
+          ],
+        };
       return on
         ? {
             data: [
@@ -468,6 +506,8 @@ afterEach(async () => {
   activeChatsStore.removeChat('late-saved-tab');
   openConversationAction.mockReset().mockResolvedValue(null);
   sideChats.enabled = false;
+  sessionGoals.enabled = false;
+  sessionGoals.reads.length = 0;
   sideChats.fork.mockReset();
   sideChats.deleted.length = 0;
   sideChats.transcript = undefined;
@@ -514,6 +554,13 @@ function RouteScopedChatPane() {
       projectSlug={selectedProject}
       layoutSlug={selectedProjectLayout}
     />
+  );
+}
+
+// The phone header can finish loading after the composer is ready.
+async function togglePhoneInbox() {
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Open task switcher' }),
   );
 }
 
@@ -590,7 +637,10 @@ test('a remote start from the picker closes it, refreshes sessions, and names it
   const invalidate = vi.spyOn(paneQueryClient!, 'invalidateQueries');
 
   act(() =>
-    props.onTaskStarted({ sessionId: 'session:remote' }, 'brian-media'),
+    props.onTaskStarted(
+      { sessionId: 'session:remote', activityThreadId: 'activity:local' },
+      'brian-media',
+    ),
   );
 
   await waitFor(() =>
@@ -604,7 +654,7 @@ test('a remote start from the picker closes it, refreshes sessions, and names it
   const toast = toastStore
     .getSnapshot()
     .find((entry) => entry.message === 'Task started on brian-media.');
-  expect(toast?.sessionId).toBe('session:remote');
+  expect(toast?.sessionId).toBe('activity:local');
   expect(toast?.actions?.map((action) => action.label)).toEqual(['Open task']);
 });
 
@@ -1008,14 +1058,12 @@ test.each(['header', 'browser'] as const)(
       act(() => window.history.back());
       await flushHistory();
     } else {
-      fireEvent.click(
-        await screen.findByRole('button', { name: 'Open task switcher' }),
-      );
+      await togglePhoneInbox();
     }
     const inbox = await screen.findByRole('region', { name: 'Chats' });
     expect(composer.isConnected).toBe(true);
     expect(composer.closest('[hidden]')).not.toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Open task switcher' }));
+    await togglePhoneInbox();
     expect(screen.queryByRole('region', { name: 'Chats' })).toBeNull();
     expect(inbox.isConnected).toBe(true);
     expect(screen.getByRole('textbox', { name: 'Chat composer' })).toBe(
@@ -1044,9 +1092,7 @@ test.each([
     await screen.findByRole('textbox', { name: 'Chat composer' });
     const completeAdmission = sendAdmission.onActiveSessionChange!;
     if (destination === 'inbox') {
-      fireEvent.click(
-        await screen.findByRole('button', { name: 'Open task switcher' }),
-      );
+      await togglePhoneInbox();
       await screen.findByRole('region', { name: 'Chats' });
     } else if (destination === 'imported reader') {
       act(() => showSurface!('chat', { session: 'imported-thread' }));
@@ -1158,7 +1204,7 @@ test('Back to Chats on a linked fragment leaves Chats visible through the first 
   expect(window.location.href).toBe(`${linkedUrl}#anything`);
   const fragmentState = window.history.state;
 
-  fireEvent.click(screen.getByRole('button', { name: /^Chats$/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Chats$/ }));
   await screen.findByRole('region', { name: 'Chats' });
   expect(window.location.href).toBe(`${linkedUrl}#anything`);
   expect(window.history.state).toEqual(fragmentState);
@@ -1232,7 +1278,7 @@ test('the phone’s task switcher covers the chat, so it stops counting as viewe
   renderPane('pulse');
   await act(async () => {});
   expect(acknowledgeCalls.at(-1)).toEqual({ id: 'chat-a', visible: true });
-  fireEvent.click(screen.getByRole('button', { name: 'Open task switcher' }));
+  await togglePhoneInbox();
   await act(async () => {});
   expect(acknowledgeCalls.at(-1)).toEqual({ id: 'chat-a', visible: false });
 });
@@ -1920,9 +1966,7 @@ test.each([false, true])(
     await screen.findByRole('region', { name: 'New chat picker' });
     const mounts = pickerMounts.length;
     if (mobile) {
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Open task switcher' }),
-      );
+      await togglePhoneInbox();
       await screen.findByRole('region', { name: 'Chats' });
       expect(pickerProps.at(-1)!.historyActive).toBe(false);
     }
@@ -2078,13 +2122,11 @@ test('the ambient Inbox revokes foreground ownership and clears covered answer s
   const ids = { chatKey: 'chat-a', threadId: 'chat-a' };
   expect(isChatInForeground(ids)).toBe(true);
   expect(selection.toString()).toBe('Ready for review.');
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Open task switcher' }),
-  );
+  await togglePhoneInbox();
   await screen.findByRole('region', { name: 'Chats' });
   expect(isChatInForeground(ids)).toBe(false);
   expect(selection.isCollapsed).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Open task switcher' }));
+  await togglePhoneInbox();
   expect(isChatInForeground(ids)).toBe(true);
 });
 
@@ -2095,7 +2137,7 @@ test('the Inbox does not accept a drop for the hidden chat or retain its drag af
   renderDockedPane();
   await act(async () => {});
   expect(dragFileOverPane()).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Open task switcher' }));
+  await togglePhoneInbox();
   await screen.findByRole('region', { name: 'Chats' });
   expect(dragFileOverPane()).toBe(false);
   expect(screen.queryByTestId('chat-pane-file-drop-overlay')).toBeNull();
@@ -2195,7 +2237,7 @@ test('Inbox selects a cold saved chat with its authoritative title', async () =>
     renderDockedPane();
     await act(async () => {});
     act(addSavedConversation);
-    fireEvent.click(screen.getByRole('button', { name: 'Open task switcher' }));
+    await togglePhoneInbox();
     fireEvent.click(
       await screen.findByRole('button', { name: /^Saved conversation\b/ }),
     );
@@ -2328,7 +2370,7 @@ test('a real failed history open stays at Inbox instead of falling back to the i
   renderDockedPane();
   await act(async () => {});
   act(addSavedConversation);
-  fireEvent.click(screen.getByRole('button', { name: 'Open task switcher' }));
+  await togglePhoneInbox();
   const saved = await screen.findByRole('button', {
     name: /^Saved conversation\b/,
   });
@@ -2512,7 +2554,7 @@ test.each(['another-chat', 'new-chat', 'same-loading-chat'] as const)(
     renderDockedPane();
     await act(async () => {});
     act(addSavedConversation);
-    fireEvent.click(screen.getByRole('button', { name: 'Open task switcher' }));
+    await togglePhoneInbox();
     fireEvent.click(
       await screen.findByRole('button', { name: /^Saved conversation\b/ }),
     );
@@ -2530,12 +2572,8 @@ test.each(['another-chat', 'new-chat', 'same-loading-chat'] as const)(
         conversationId: 'saved-conversation',
         projectSlug: 'pulse',
       });
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Open task switcher' }),
-      );
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Open task switcher' }),
-      );
+      await togglePhoneInbox();
+      await togglePhoneInbox();
       act(() => openChatsStore.focus({ sessionId: 'late-saved-tab' }));
     } else if (next === 'another-chat')
       fireEvent.click(
@@ -2874,7 +2912,7 @@ test('a phone draft dismissed from a half sheet restores the half sheet', async 
 test('the phone header hides the chat’s project facts only while a draft is open', async () => {
   dockProbe.mobile = true;
   openForeignChatInPulseBoundDock();
-  await act(async () => {});
+  await screen.findByTestId('mobile-dock-mismatch');
   const mismatch = () =>
     screen.getByTestId('mobile-dock-mismatch').textContent ?? '';
   expect(mismatch()).not.toBe('');
@@ -4267,5 +4305,53 @@ describe('side chats', () => {
     ).toBeNull();
     expect(screen.queryByRole('button', { name: /^Back to/ })).toBeNull();
     expect(sideChats.fork).not.toHaveBeenCalled();
+  });
+});
+
+describe('Session goals in Chat settings with the Chat workspace preview off (#6294)', () => {
+  const peerBinding = {
+    version: 1,
+    environmentId: 'receiver',
+    stationName: 'Receiver',
+    affinity: {
+      kind: 'peer',
+      sourceEnvironmentId: 'source',
+      sourceConnectionId: 'source-profile',
+      principalNamespace: 'delegation',
+    },
+  };
+
+  async function openChatSettings(chat: Record<string, unknown>) {
+    sessionGoals.enabled = true;
+    dockProbe.sessions = [{ ...chatSession('chat-a'), ...chat }];
+    activeChatsStore.initChat('chat-a', {
+      agentSlug: 'assistant',
+      agentName: 'Assistant',
+      title: 'Pulse chat',
+      projectSlug: 'pulse',
+      ...chat,
+    } as Parameters<typeof activeChatsStore.initChat>[1]);
+    navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
+    renderDockedPane();
+    await screen.findByTestId('active-chat-body');
+    fireEvent.click(screen.getByRole('button', { name: 'Chat settings' }));
+    return within(await screen.findByRole('dialog', { name: 'Chat settings' }));
+  }
+
+  test("this Station's chat reaches its exact Session goal from Chat settings", async () => {
+    const settings = await openChatSettings({
+      currentSessionId: 'host-session',
+    });
+    expect(settings.getByRole('region', { name: 'Session goal' })).toBeTruthy();
+    expect(new Set(sessionGoals.reads)).toEqual(new Set(['host-session']));
+  });
+
+  test("a chat another Station owns never asks this host for its Session's goal", async () => {
+    const settings = await openChatSettings({
+      currentSessionId: 'peer-session',
+      stationBinding: peerBinding,
+    });
+    expect(settings.queryByRole('region', { name: 'Session goal' })).toBeNull();
+    expect(sessionGoals.reads).toEqual([]);
   });
 });

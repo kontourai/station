@@ -1,0 +1,7 @@
+{
+  "revision": "88d7bff47b30b581bc1f64cb55a2d43409bceb61",
+
+  "notes": [
+    {"path":"docs/patterns/backend.md","note":"Checked after index.ts and queries.ts exported sharedAnswerReviewQueryKey. The backend pattern guidance on route ownership, contracts and SDK clients is unchanged by one new query key export.","inputs":["docs/patterns/backend.md","packages/sdk/src/index.ts","packages/sdk/src/queries.ts"]}
+  ]
+}

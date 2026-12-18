@@ -21,7 +21,7 @@ import { foregroundMessageReceipt } from './helpers/execution-receipt';
 import { test } from './helpers/fixture-audit';
 import { composerModelTrigger, modelPicker } from './helpers/model-picker';
 import { waitForMockOrchestrationSse } from './helpers/orchestration';
-import { closeRunSetup, runSetupControl } from './helpers/run-setup';
+import { closeRunSetup } from './helpers/run-setup';
 
 /**
  * Mid-conversation switching journeys (archive#3307, mechanism map from the
@@ -157,7 +157,7 @@ async function selectComposerModel(
   currentName: string,
   optionName: RegExp,
 ) {
-  const modelButton = await composerModelTrigger(
+  const modelButton = composerModelTrigger(
     page.locator('.chat-dock'),
     currentName,
   );
@@ -166,8 +166,9 @@ async function selectComposerModel(
   const picker = modelPicker(page);
   await expect(picker).toBeVisible({ timeout: 5_000 });
   await picker.getByRole('button', { name: optionName }).click();
-  await expect(picker).toBeHidden({ timeout: 5_000 });
-  await closeRunSetup(page);
+  await expect(picker).toBeVisible();
+  await picker.press('Escape');
+  await expect(picker).toBeHidden();
 }
 
 /**
@@ -266,7 +267,7 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     // The composer names the switched model, so the switch is visible session
     // state rather than a silent per-turn side effect.
     await expect(
-      await composerModelTrigger(
+      composerModelTrigger(
         page.locator('.chat-dock'),
         'Agent & model: Claude Runtime, Claude Haiku Mid Switch',
       ),
@@ -511,12 +512,14 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await expect(dialog).toContainText(
       'Opens a new chat from here. This chat stays as it is.',
     );
-    const sourceAgent = dialog.getByRole('radio', { name: /Claude/ });
-    await expect(sourceAgent).toBeChecked();
+    const sourceAgent = dialog.getByRole('button', {
+      name: /^Agent & model: Claude/,
+    });
+    await expect(sourceAgent).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await forkFromHere(page);
-    await expect(sourceAgent).toBeChecked();
+    await expect(sourceAgent).toBeVisible();
     const forkWithSource = dialog.getByRole('button', {
       name: /^Fork with Claude/,
     });
@@ -638,7 +641,15 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await expectSettled(page);
     await forkFromHere(page);
     const dialog = page.getByRole('dialog', { name: 'Fork from here' });
-    await dialog.getByRole('radio', { name: /Codex/ }).check();
+    await dialog.getByRole('button', { name: /^Agent & model:/ }).click();
+    const picker = modelPicker(page);
+    await picker
+      .getByRole('button', { name: 'Codex Runtime', exact: true })
+      .click();
+    await picker
+      .getByRole('button', { name: 'GPT-5 Codex', exact: true })
+      .press('Enter');
+    await expect(picker).toBeHidden();
     await dialog.getByRole('button', { name: /^Fork with Codex/ }).click();
     await expect
       .poll(() => new URL(page.url()).searchParams.get('chat'))
@@ -795,18 +806,23 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     ]);
     await openChat(page, HANDOFF_CONVERSATION);
 
-    const agentTrigger = await runSetupControl(page, (panel) =>
-      panel.getByRole('button', {
-        name: /^Agent: .*\. Change Agent$/,
-      }),
-    );
-    await agentTrigger.focus();
-    await page.keyboard.press('Enter');
-    const dialog = page.getByRole('dialog', {
-      name: 'Switch agent',
-    });
+    const modelTrigger = page
+      .locator('#chat-dock')
+      .getByRole('button', { name: /^Agent & model: Claude Runtime,/ });
+    await modelTrigger.press('Enter');
+    const picker = modelPicker(page);
+    await picker
+      .getByRole('button', { name: 'Codex Runtime', exact: true })
+      .click();
+    await picker
+      .getByRole('button', { name: 'GPT-5 Codex', exact: true })
+      .click();
+    await picker.getByRole('button', { name: 'Details', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Switch agent' });
     await expect(dialog).toBeVisible({ timeout: 10_000 });
-    await dialog.getByRole('radio', { name: /Codex Runtime/ }).check();
+    await expect(
+      dialog.getByRole('radio', { name: /Codex Runtime/ }),
+    ).toBeChecked();
     // What carries over is under Details, not on the main path.
     // What carries over is under Details, in plain words.
     await expect(dialog).not.toContainText('Recent messages');
@@ -841,15 +857,11 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       .locator('.transcript-change--engine')
       .filter({ hasText: /Switched to Codex Runtime/ });
     await expect(boundary).toBeVisible({ timeout: 10_000 });
-    // The accepted target becomes current before focus restoration, so the
-    // same control now carries its new Agent and may temporarily be unavailable
-    // while that Agent starts. Its stable host selector proves return focus.
     await expect(
-      await runSetupControl(page, (panel) =>
-        panel.locator('.chat-input__agent-btn'),
-      ),
-    ).toBeFocused();
-    await closeRunSetup(page);
+      page.locator('#chat-dock').getByRole('button', {
+        name: /^Agent & model: Codex Runtime,/,
+      }),
+    ).toBeVisible();
     await boundary.getByText('What carried and reset').click();
     await expect(boundary).toContainText(
       CONVERSATION_HANDOFF_DISCLOSURE_LABELS.authorizedTranscript,
@@ -1058,13 +1070,21 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
       }).toPass({ timeout: 10_000 });
       return item;
     };
-    await more.click();
-    const blockedSwitch = page.getByRole('menuitem', { name: /Switch agent/ });
-    await expect(blockedSwitch).toHaveAttribute('aria-disabled', 'true');
-    await expect(blockedSwitch).toHaveAccessibleDescription(
+    const replyPicker = modelPicker(page);
+    await page
+      .locator('#chat-dock')
+      .getByRole('button', { name: /^Agent & model: Claude Runtime,/ })
+      .click();
+    await replyPicker
+      .getByRole('button', { name: 'Codex Runtime', exact: true })
+      .click();
+    await expect(
+      replyPicker.getByRole('button', { name: /^GPT-5 Codex Wait for/ }),
+    ).toBeDisabled();
+    await expect(replyPicker).toContainText(
       'Wait for the current turn to finish.',
     );
-    await page.keyboard.press('Escape');
+    await replyPicker.press('Escape');
 
     const reply = 'The migration can run in two steps.';
     await completeDispatchedTurn(page, {
@@ -1139,53 +1159,46 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
     await expect(setup).toHaveAttribute('aria-expanded', 'false');
     await setup.click();
     await details.getByRole('button', { name: 'Switch agent…' }).click();
-    const confirm = page.getByRole('dialog', { name: 'Switch agent' });
-    await expect(confirm).toContainText('approvals given in this chat');
-    await confirm.getByRole('button', { name: 'Cancel agent handoff' }).click();
-
-    await more.click();
-    await page.getByRole('menuitem', { name: 'Switch agent…' }).click();
-    await expect(confirm).toContainText('approvals given in this chat');
-    await confirm.getByRole('button', { name: 'Cancel agent handoff' }).click();
-
-    const dock = page.locator('#chat-dock');
-    const claudeModelName = 'Agent & model: Claude Runtime, Claude Sonnet 4';
-    const modelControl = () => composerModelTrigger(dock, claudeModelName);
-    const chooseCodex = async () => {
-      const agentTrigger = await runSetupControl(dock, (panel) =>
-        panel.getByRole('button', { name: /^Agent: .*Change Agent/ }),
-      );
-      await agentTrigger.click();
-      await confirm.getByRole('radio', { name: /Codex Runtime/ }).check();
-      await expect(
-        confirm.getByRole('button', { name: 'Model GPT-5 Codex', exact: true }),
-      ).toBeEnabled();
-    };
-    const modelTrigger = await modelControl();
-    await modelTrigger.click();
     const picker = modelPicker(page);
     await expect(
-      picker.getByRole('button', {
-        name: 'Claude Sonnet 4 Claude Runtime',
-        exact: true,
-      }),
+      picker.getByRole('button', { name: 'Claude Runtime' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await picker.press('Escape');
+    const dock = page.locator('#chat-dock');
+    const claudeModelName = 'Agent & model: Claude Runtime, Claude Sonnet 4';
+    const modelTrigger = dock.getByRole('button', {
+      name: claudeModelName,
+      exact: true,
+    });
+    await expect(modelTrigger).toBeFocused();
+
+    await (await openMenuItem('Switch agent…')).click();
+    await expect(picker).toBeVisible();
+    await picker.press('Escape');
+
+    const chooseCodex = async () => {
+      await picker
+        .getByRole('button', { name: 'Codex Runtime', exact: true })
+        .click();
+      await picker
+        .getByRole('button', { name: 'GPT-5 Codex', exact: true })
+        .click();
+      await expect(picker).toContainText('The transcript carries over.');
+    };
+    await modelTrigger.click();
+    await expect(
+      picker.getByRole('button', { name: 'Claude Sonnet 4', exact: true }),
     ).toHaveAttribute('aria-current', 'true');
     await expect(
-      picker.getByRole('button', { name: /GPT-5 Codex/ }),
-    ).toHaveCount(0);
-    await picker.getByRole('button', { name: 'Close model picker' }).click();
+      picker.getByRole('button', { name: 'Claude Runtime', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
     await chooseCodex();
-    await expect(confirm).toContainText('Recent messages, the workspace');
-    await expect(confirm).toContainText('approvals given in this chat');
-    await confirm.getByRole('button', { name: 'Cancel agent handoff' }).click();
-    await expect(confirm).toBeHidden();
+    await picker.getByRole('button', { name: 'Cancel', exact: true }).click();
     expect(handoffs).toHaveLength(0);
-    await expect(await modelControl()).toHaveAccessibleName(claudeModelName);
+    await expect(modelTrigger).toHaveAccessibleName(claudeModelName);
 
     await chooseCodex();
-    await confirm
-      .getByRole('button', { name: 'Continue with Codex Runtime', exact: true })
-      .click();
+    await picker.getByRole('button', { name: 'Switch', exact: true }).click();
     await expect.poll(() => handoffs.length).toBe(1);
     expect(handoffs[0]).toMatchObject({
       target: {
@@ -1193,14 +1206,13 @@ test.describe('daily-driver mid-conversation switching (station#3307)', () => {
         model: { override: 'gpt-5-codex' },
       },
     });
-    await expect(confirm).toBeHidden();
+    await expect(picker).toBeHidden();
     await expect(
-      await composerModelTrigger(
-        dock,
-        'Agent & model: Codex Runtime, GPT-5 Codex',
-      ),
+      dock.getByRole('button', {
+        name: 'Agent & model: Codex Runtime, GPT-5 Codex',
+        exact: true,
+      }),
     ).toBeVisible();
-    await closeRunSetup(dock);
     await expect(transcriptLocator(page)).toContainText(reply);
     expect(new URL(page.url()).searchParams.get('chat')).toBe(
       HANDOFF_CONVERSATION,

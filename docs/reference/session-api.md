@@ -472,8 +472,10 @@ reported applying at that start (`confined`, `no-mechanism` or
 record also lists the kinds of writes its profile grants (`writeGrants`), and
 says `network: 'restricted'` when the Station's
 [`confinedNetwork`](config.md#optional-fields) policy limited the started
-process to Station's egress broker (#4769); absent, its network was open. A start that asked for confinement
-but ran at Auto with none engaged names why in `fallback`
+process to Station's egress broker (#4769). An absent field means the network
+was open. New starts fail when required confinement is unavailable, including
+when full access comes from a delegating session. Older records can describe a
+downgrade to Auto without a sandbox. In those records `fallback` names the reason
 (`confined-credential-unavailable`, `config-root-pinned`,
 `resume-bound-elsewhere` or `workspace-too-broad`). It
 describes the start: a later per-turn re-tightening or grant revocation does
@@ -945,6 +947,22 @@ binding and expected fingerprint. Continuation reconstructs them from persisted
 session metadata. Changing the engine on a bound conversation requires an
 explicit handoff; omitting the override on that handoff restores the authored
 binding and model default.
+
+### Change an engine mode during a session
+
+`POST /api/orchestration/sessions/:threadId/engine-mode` accepts
+`{ "modeId": "plan" }` for the exact live session. This request applies an
+advertised mode without sending a message. The route requires a person with
+session control. An unavailable session returns HTTP 404 with the
+`session-unavailable` code. Busy sessions and modes outside the live catalog are
+refused.
+Station checks confinement, the full-access grant and managed policy before
+applying a mode that grants full access.
+
+An applied result includes the engine mode ID and publishes
+`session.engine-mode-observed`. If the result is indeterminate, check the
+observed mode in the chat before trying again. A successful mode change is
+retained across credential recovery for that session.
 
 ### Send a staged Agent change
 
@@ -3050,7 +3068,10 @@ A Station owner can browse the host's provider transcripts through the enabled
   the saved Session. Repeat with the same operation ID while `more` is true.
   Use `DELETE /api/orchestration/external-history/:id/import/:operationId` to
   cancel independently of the HTTP transport. Canceling stops pending work
-  between writes. Already committed records and progress remain available.
+  between writes. Batches an earlier request committed, and their progress,
+  remain available. A first request that is canceled, refused or fails saves
+  nothing, not even the Session's start record. Turning the preview off or
+  losing owner standing refuses the next write.
 
 The catalog IDs and cursors are opaque and scoped to the serving Station.
 Refresh the catalog if a source or its cursor expires.

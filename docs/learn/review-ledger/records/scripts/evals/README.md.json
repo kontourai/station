@@ -1,0 +1,29 @@
+{
+  "path": "scripts/evals/README.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Explains what an eval is, when to write one, how to run one and the rules cases must follow, using the one existing eval as the model. The run command, flags, key handling, output files, sampling rule and the claim that no package script or CI job reaches an eval were checked against the eval's runner, grader, case loader and package.json.",
+
+  "limits": "No eval was run and no model was called, so the run command, the skip message and the output files are established from the runner's code only. The rules about where cases come from and that a case failed before its fix are process rules this review cannot check.",
+
+  "sources": [
+    "scripts/evals/station-control-tool-use/run.ts",
+
+    "scripts/evals/station-control-tool-use/grade.ts",
+
+    "scripts/evals/station-control-tool-use/cases.ts",
+
+    "scripts/evals/station-control-tool-use/tools.ts",
+
+    "scripts/evals/station-control-tool-use/cases.json",
+
+    "scripts/__tests__/station-control-tool-use-eval.test.ts",
+
+    "package.json#/scripts"
+  ],
+
+  "checks": []
+}

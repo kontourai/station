@@ -1,0 +1,35 @@
+{
+  "revision": "b1e577260c1cba470fa13c1563c419b02d8727d2",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"#6081 adds createWorkloadOwnedStdioTransport to the MCP connection factory and moves the Strands stdio launch onto it. The overview's tool-server row (stdio, SSE and Streamable HTTP supported; negotiation, auth and engine delivery still need qualification) is unchanged and still accurate.","inputs":["docs/architecture.md","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6081: checked the shared MCP connection factory entries. The new createWorkloadOwnedStdioTransport export reuses the managed stdio pre-spawn checks for a caller that owns its workload (Strands custody); module ownership, custody and retirement claims are unchanged.","inputs":["docs/architecture/module-map.md","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"#6081 touches only the stdio launch path in mcp-connection.ts (shared secure-argument plan and a workload-owned stdio builder). Resource loading, CSP and transcript preview claims cite other parts of the factory and are unaffected.","inputs":["docs/design/mcp-ui-host.md","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"#6081: the MCP advisory paragraph records an inspection at its date. The Strands stdio caller now builds the patched @modelcontextprotocol/client 2.4.0 stdio transport through createWorkloadOwnedStdioTransport instead of the v1 SDK class; the OAuth issuer-binding claims and the exact override pins are unchanged.","inputs":["docs/guides/dependency-security.md","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/guides/development.md","note":"#6081: checked shared MCP construction guidance. The managed stdio launch behaves as before (its checks moved into a shared plan); Strands now uses the same secure field names and argument checks via createWorkloadOwnedStdioTransport. No developer-host or child-environment instruction changes.","inputs":["docs/guides/development.md","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"#6081: plugin tool-server guidance is unchanged. Secure argument references now resolve the same way on the Strands runtime as on the managed launcher, which matches what the guide already implies; no plugin-facing contract changed.","inputs":["docs/guides/plugins.md","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"#6081: added createWorkloadOwnedStdioTransport to the mcp helpers section: same argument handling as the managed launch, returns the transport and prepared launch for ownWorkloadTransport, throws the classification or missing-value error before preparing a workload, keeps placeholders in transport parameters and argv out of spawn errors. Checked against mcp-connection.ts and the Strands custody caller.","inputs":["docs/reference/shared.md","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6081: the runtime and tools.available rows for Strands are unchanged. The Strands loader now passes the definition's secure field names and values to the custody so ${NAME} arguments resolve as on VoltAgent; no configuration key or default changed.","inputs":["docs/reference/config.md","src-server/runtime/frameworks/strands-tool-loader.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"#6081 classifies one new process-heavy suite (strands-secure-arguments.process.test.ts) in vitest-resource-manifest.mjs. The manifest's groups, worker caps and validation that the guide describes are unchanged.","inputs":["docs/guides/testing.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"#6081 adds one process-heavy entry to vitest-resource-manifest.mjs, following this file's rule that new child-process tests are classified there. No routed path or script changed.","inputs":["scripts/AGENTS.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"#2901: the catalog now judges a portable Kit pane by its own portable instance or descriptor identity, so a same-named installed plugin's grant no longer reaches it; the resolver passes the candidate to canSeePlugin. The context's claim that plugin visibility comes from the server's caller-bound grant policy and cannot be overridden by a declaration remains accurate.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-server/services/projects/workspace-pane-availability-resolver.ts","src-server/services/projects/workspace-pane-catalog.ts"]},
+
+    {"path":"docs/guides/workspace-pane-authoring.md","note":"#2901 and #5752: checked the catalog and Home role claims. Kit panes now keep their own visibility when a plugin shares the name; the Home role consent warning now says the pane can read the person's projects, sessions and conversation history. The guide quotes neither the old visibility behavior nor the old warning text, so no prose change.","inputs":["docs/guides/workspace-pane-authoring.md","src-server/routes/plugins/plugin-home-role-routes.ts","src-server/services/projects/workspace-pane-catalog.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"#5752: the Home role remains a consent transaction on the distinct-origin listener with the same lapse rules. Only the consent warning wording changed to name the pane's reach (projects, sessions, conversation history). This design does not quote the warning.","inputs":["docs/design/shell-plugins-distributions.md","src-server/routes/plugins/plugin-home-role-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#5752: the Home role routes, request and response shapes are unchanged; only the consent page's warning text changed. The API reference does not quote it.","inputs":["docs/reference/api.md","src-server/routes/plugins/plugin-home-role-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#4735: the unknown-host ssh-keyscan probe now passes windowsHide: true. Its bounded timeouts, output cap, fingerprint evidence and trust command are unchanged, so the SSH host-key and probe claims remain accurate.","inputs":["docs/security/remote-access-threat-model.md","src-server/services/ssh/openssh-reachability.ts"]}
+  ]
+}

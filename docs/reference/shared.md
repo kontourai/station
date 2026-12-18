@@ -1482,11 +1482,26 @@ await manager.closeAll();
 | omitted | inferred as `stdio` if `command` is set |
 
 Stdio children inherit the host process environment plus the definition's
-overrides and optional working directory. In launch arguments, Station
-expands only references identified as secure by the caller, using the
-definition's resolved environment values. A missing or empty secure value
+overrides and optional working directory. Station filters [reserved credential
+names](env-vars.md#server) from both sources. Bind the tool's own credential
+under a name the tool supports. In launch arguments, Station expands only
+references identified as secure by the caller, using the definition's
+filtered environment values. A missing or empty secure value
 stops launch before a child starts. An unexpected argument classification
-error also stops launch before the child receives any arguments.
+error also stops launch before the child receives any arguments. So does a
+reference to a field the definition lists in `requiredEnvNames` but never
+saved, which throws `UnsavedToolServerSecureFieldError`.
+
+`createWorkloadOwnedStdioTransport(parameters, { values, names, required })` applies the
+same argument handling for a caller that owns its child's workload. It returns
+the transport and the prepared `launch`, which the caller retires with
+`ownWorkloadTransport` from `@kontourai/station-shared/child-workload`. The
+Strands runtime uses it for its stdio tool servers. Pass the definition's
+`requiredEnvNames` as `required`. It throws `UnsavedToolServerSecureFieldError`,
+`ToolServerArgumentClassificationError` or `MissingToolServerArgumentValueError`
+before it prepares a workload. The transport's parameters keep the placeholder,
+and a failed spawn's error carries no argv. See the
+[Strands custody caller](../../src-server/runtime/frameworks/strands-mcp-custody.ts).
 
 Streamable HTTP applies literal headers only at the configured origin, lets
 SDK headers take precedence, and refuses redirects. The SSE constructor receives the OAuth provider but not

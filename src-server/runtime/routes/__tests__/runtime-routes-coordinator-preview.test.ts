@@ -10,6 +10,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
+import { COORDINATOR_PICTURE_FINISHED_WINDOW_MS } from '@kontourai/station-contracts/coordinator';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -457,6 +458,179 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
     const accepted = await initialize();
     expect(accepted.status).toBe(200);
     await accepted.text();
+  });
+
+  test('the picture read follows both live choices, keeps notes while off and keeps each saved choice across a restart', async () => {
+    const hidden = new Set<string>();
+    const orchestration = {
+      canUserReadSession: (id: string) => !hidden.has(id),
+      canUserReadConversation: (id: string) => !hidden.has(id),
+    };
+    const first = await setup({ orchestration });
+    const notes = first.store.coordinatorStore();
+    for (const conversationId of ['work-a', 'work-b'])
+      expect(
+        notes.setPictureItem({
+          userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+          conversationId,
+          status: 'waiting',
+          summary: `Note for ${conversationId}`,
+          now: Date.now(),
+        }).outcome,
+      ).toBe('saved');
+    const readPicture = async (base: string) => {
+      const response = await fetch(
+        `${base}/api/orchestration/coordinator/picture`,
+        { headers: { authorization: `Bearer ${OPERATOR_CREDENTIAL}` } },
+      );
+      return { status: response.status, body: await response.json() };
+    };
+    const refusedBy = (previewId: string) => ({
+      status: 404,
+      body: expect.objectContaining({
+        code: 'feature_preview_disabled',
+        previewId,
+      }),
+    });
+    const shown = (...ids: string[]) => ({
+      status: 200,
+      body: {
+        success: true,
+        data: {
+          items: expect.arrayContaining(
+            ids.map((conversationId) =>
+              expect.objectContaining({ conversationId }),
+            ),
+          ),
+        },
+      },
+    });
+    const combinations = [
+      {
+        session: false,
+        picture: false,
+        expected: refusedBy('coordinator-session'),
+      },
+      {
+        session: false,
+        picture: true,
+        expected: refusedBy('coordinator-session'),
+      },
+      {
+        session: true,
+        picture: false,
+        expected: refusedBy('coordinator-picture'),
+      },
+      { session: true, picture: true, expected: shown('work-a', 'work-b') },
+    ];
+    for (const { session, picture, expected } of combinations) {
+      await first.registry.setEnabled('coordinator-session', session);
+      await first.registry.setEnabled('coordinator-picture', picture);
+      expect(await readPicture(first.base), `${session}/${picture}`).toEqual(
+        expected,
+      );
+      // Off keeps the notes; nothing is cleared by a refused read.
+      expect(notes.pictureItems(LOCAL_OPERATOR_PRINCIPAL_ID)).toHaveLength(2);
+    }
+    // Losing access to a source hides its note without deleting it.
+    hidden.add('work-b');
+    expect(await readPicture(first.base)).toEqual({
+      status: 200,
+      body: {
+        success: true,
+        data: {
+          items: [expect.objectContaining({ conversationId: 'work-a' })],
+        },
+      },
+    });
+    expect(notes.pictureItems(LOCAL_OPERATOR_PRINCIPAL_ID)).toHaveLength(2);
+    hidden.delete('work-b');
+
+    // A saved "picture off" with Coordinator chat on survives a restart.
+    await first.registry.setEnabled('coordinator-picture', false);
+    await first.closeServer?.();
+    const second = await setup({
+      reuse: { homeDir: first.homeDir, store: first.store },
+      orchestration,
+    });
+    expect(await readPicture(second.base)).toEqual(
+      refusedBy('coordinator-picture'),
+    );
+    // Turning it back on restores the same notes.
+    await second.registry.setEnabled('coordinator-picture', true);
+    expect(await readPicture(second.base)).toEqual(shown('work-a', 'work-b'));
+  });
+
+  test('turning the picture off leaves Coordinator chat working, and a finished note past seven days stays hidden after a restart until a write purges it', async () => {
+    const orchestration = {
+      canUserReadSession: () => true,
+      canUserReadConversation: () => true,
+    };
+    const first = await setup({ orchestration, previewEnabled: true });
+    await first.registry.setEnabled('coordinator-picture', true);
+    const notes = first.store.coordinatorStore();
+    const now = Date.now();
+    const save = (conversationId: string, at: number) =>
+      expect(
+        notes.setPictureItem({
+          userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+          conversationId,
+          status: 'finished',
+          summary: `Note for ${conversationId}`,
+          now: at,
+        }).outcome,
+      ).toBe('saved');
+    save('expired', now - COORDINATOR_PICTURE_FINISHED_WINDOW_MS - 60_000);
+    save('recent', now - COORDINATOR_PICTURE_FINISHED_WINDOW_MS + 600_000);
+    const read = async (base: string, path: string) => {
+      const response = await fetch(`${base}/api/orchestration/${path}`, {
+        headers: { authorization: `Bearer ${OPERATOR_CREDENTIAL}` },
+      });
+      return { status: response.status, body: await response.json() };
+    };
+    const shownIds = async (base: string) =>
+      (
+        (await read(base, 'coordinator/picture')).body as {
+          data: { items: Array<{ conversationId: string }> };
+        }
+      ).data.items.map((item) => item.conversationId);
+    expect(await shownIds(first.base)).toEqual(['recent']);
+
+    // Off mid-session: notes refused, Coordinator chat still answers.
+    await first.registry.setEnabled('coordinator-picture', false);
+    expect((await read(first.base, 'coordinator/picture')).status).toBe(404);
+    expect(await read(first.base, 'coordinator')).toMatchObject({
+      status: 200,
+      body: { data: { designation: { conversationId: COORDINATOR } } },
+    });
+    await first.registry.setEnabled('coordinator-picture', true);
+
+    await first.closeServer?.();
+    const second = await setup({
+      reuse: { homeDir: first.homeDir, store: first.store },
+      orchestration,
+    });
+    // The expired note is still stored but never shown again.
+    expect(await shownIds(second.base)).toEqual(['recent']);
+    expect(
+      notes
+        .pictureItems(LOCAL_OPERATOR_PRINCIPAL_ID)
+        .map((item) => item.conversationId)
+        .sort(),
+    ).toEqual(['expired', 'recent']);
+    notes.setPictureItem({
+      userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+      conversationId: 'fresh',
+      status: 'in-flight',
+      summary: 'Started',
+      now: Date.now(),
+    });
+    expect(
+      notes
+        .pictureItems(LOCAL_OPERATOR_PRINCIPAL_ID)
+        .map((item) => item.conversationId)
+        .sort(),
+    ).toEqual(['fresh', 'recent']);
   });
 
   // #5869: a held automation chat's notification still wakes the

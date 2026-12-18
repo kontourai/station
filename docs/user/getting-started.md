@@ -19,9 +19,10 @@ If the desktop app shows **Welcome to Station**, choose where to work.
 
 - **Set up on this computer** downloads and verifies Station after you
   confirm. You need an internet connection for this step. Save your work
-  and choose **Restart Station**, or choose **Later** and reopen the app
-  when you're ready. Your local Station runs while the app is open and
-  stops when you quit.
+  before choosing **Restart Station**. If you choose **Later**, you can
+  still use **Connect a Station** to pair with another computer. Reopen
+  the app when you're ready to start your local Station. It runs while
+  the app is open and stops when you quit.
 - **Connect to a Station** uses an address, sign-in link or pairing code.
 - **Skip for now** leaves the app open without installing a local Station.
   To return, choose **Set up on this computer** in the tray or under
@@ -337,7 +338,9 @@ remote tasks, and layouts are optional.
 Open **Settings → General → Your account** and use **New chats (all engines)**
 to set your default for engines that support Station approval modes. Set an
 engine override on the same page or use **Save as my … default** in the chat’s
-approval picker. Full access requires confirmation.
+approval picker. Check the box, then choose a mode or save the current one.
+**My default** marks your saved choice. Saving **Default** clears your override.
+Full access requires confirmation. A timed Autopilot grant stays separate.
 
 New chats use the first applicable choice in this order. Chat choice → Agent
 default → Project default → your engine override → your all-engines default →
@@ -621,6 +624,16 @@ Choose the simplest path for what you want to do:
 | Use an existing agent engine | A supported Engine and its External agent |
 | Use a hosted model through Station | A hosted provider and a Station agent |
 
+## Change the agent or model in a reply
+
+Open **Agent & model** in a reply to browse agents, their provider sections,
+and each model's available options. **Favorites** includes recent and saved
+models from other agents. A pick on the current route applies from your next
+message. A pick on a different route asks you to confirm before switching.
+The switch sends your draft, or a short catch-up request if your draft is empty.
+Select **Details** to see what carries over. To check or change approvals,
+use the control at the bottom of the picker.
+
 ## Start Your First Chat
 
 Home and the chat dock use the same start composer. On Home it sits under
@@ -641,14 +654,6 @@ show what **Start** will use:
   **Effort** shows the levels the selected model reports. **Speed** appears
   when the model offers more than one speed. Changing a setting keeps the
   picker open. The reset names what it restores, such as **Use project default**.
-  To use a different engine in a chat, switch to an Agent that uses it. The
-  handoff uses your draft or a catch-up request as the first message.
-  If the Agent’s default engine has changed, **Default differs** identifies
-  the change. The panel names the session engine and the Agent default. When the session has ended, **Next turn starts on …** names the next
-  engine above the message box.
-  Chats with an existing engine override can return to their Agent’s defaults
-  when the chat is ready for a handoff. A busy or read-only chat can limit when
-  you can apply a change.
 - The **project** control in the start heading shows its name, or **Without a project**.
   Open it to choose a project. Each project shows its Git repository, or without one
   the folder its chats run in. For a linked checkout, that is its resolved
@@ -725,9 +730,12 @@ With **Parallel worktree changes** enabled, you can also
 [share the last turn’s patch as context](https://github.com/kontourai/station/blob/main/docs/user/workspace-checkpoints.md#share-a-patch-with-a-paired-station).
 Review it for private data before including it. The other checkout stays unchanged.
 
-If Station can't confirm the handoff, **Retry safely** reuses the same request. A Station
-you added with a device sign-in can't take a chat: pair it as a Station from
-the Station menu first.
+If Station can't confirm the handoff, **Retry safely** reuses the same request.
+To move a chat, the two Stations need a task connection. If you already
+sign in directly, look for **Connect for tasks** on the saved Station.
+The receiving Station must approve the connection. The moved chat stays
+on the connection between Stations.
+New chats can still use your direct sign-in.
 
 Full access, choosing a folder, mentions, offline copies and local skill or
 workspace integrations are unavailable on a relayed chat. Turning the preview
@@ -801,9 +809,11 @@ so they can include delivery delays.
 - Choose **Pull requests** and group by repository or PR stack. The map uses
   local observations. Refresh reads Station again. Open the PR for a current
   review when status is unavailable or old.
-- Choose **Keep follow-up** on an eligible completed answer or **Add follow-up**
-  in the map. Review the next action before saving. The owner and resume text
-  are private notes. They neither assign work nor send a message.
+- For a completed answer on the current Station, open **More answer actions**
+  and choose **Keep follow-up**. For a chat on another Station, open that
+  Station first. You can also choose **Add follow-up** in the map. Review
+  the next action before saving. The owner and resume text are private
+  notes. Saving them does not assign work or send a message.
 - In **Notifications**, open **Work map** for **Needs attention** across
   Projects. Choose **Notifications** inside the map to opt into alerts or a
   daily summary. Completed reminders remain in activity. Open the item under
@@ -1379,9 +1389,8 @@ for the rest. Search always finds everything.
 The sidebar is quiet. **New chat** comes first. It starts the same chat the
 dock's own New chat does, and opens Chat when no dock is showing. **Home** and
 **Automations** sit above your Projects, with any item you pin from Customize
-under them. Below the Projects
-list, **Apps** has one row for each app you have, each with its own icon, and
-**Discover** last. A fresh install has only Discover and reads "Apps you add
+under them. By default, **Apps** follows Projects, with an icon for each
+app and **Discover** last. A fresh install has only Discover and reads "Apps you add
 get their own screen here." **Customize** and **Settings** are labelled rows
 pinned to the bottom. **Customize** carries a dot when one of its items needs
 you. Your initials beside Settings open a summary of your access with **My
@@ -1394,9 +1403,16 @@ sidebar button collapses the desktop map to a rail of icons, one for each row
 above; clicking a project icon opens its views without navigating first.
 Conversations and composer drafts stay in the chat dock and its inbox (⌘D).
 
+With the **Orbit** preview on, **Pin to sidebar** adds an agent to
+**Orbit agents**. Pins from Customize appear under **Shortcuts**. These
+sections appear when you pin something. Select a heading to collapse or
+expand its section. Use the heading’s **⋯** menu to move a section up or
+down, including **Projects** and **Apps**. Station remembers the layout
+on this device. The icon rail shows all the rows in your chosen order.
+
 To keep a Customize item one click away, open **Customize** and press the pin on
 its card (**Pin Providers to sidebar**). The item becomes a row of its own in the
-sidebar, above Projects, with its own dot when it needs you. Its **⋯** (or a
+sidebar with its own dot when it needs you. Its **⋯** (or a
 right-click, or the context-menu key) offers **Unpin from sidebar**, **Move up** and
 **Move down** in a small menu that floats over the rows below it, and the item's page has **Unpin from sidebar** in its header. Pins
 belong to your account, so they follow you to your other devices. Without an
@@ -1679,7 +1695,10 @@ Return sends. Shift+Return adds a line and Ctrl/Cmd+Return sends.
 ### Reference project files and earlier conversations
 
 In a project chat, type `@` followed by part of a file or folder path, then
-choose a result. A message can contain up to 64 file or folder mentions.
+choose a result. You can type it anywhere in the message, including after an
+opening bracket or quote. The closest matches come first, and files your
+`.gitignore` excludes, such as dependencies and build output, are not offered.
+A message can contain up to 64 file or folder mentions.
 Station keeps a compact chip in the draft. When you send the message, it
 expands the selection to a quoted full path within the selected workspace. Saved drafts retain the chip. If the
 workspace changes, or you reconnect or re-pair with different access, Station
@@ -2478,6 +2497,19 @@ Notifications opens on **Needs attention**. Select a row to review it beside
 the list. On a phone, use **Back to list** to return. **All** includes your
 mentions and activity. Choose **Group by Project** to keep related rows
 together. Opening a mention in its room marks it read.
+
+With this preview, choose **Settings → Notifications → Show alerts** on each
+device. **Important only** keeps requests and failures. **Quiet** keeps
+approvals and Undo. Sound settings are separate. Choose **Try an alert** to
+see the default animation. Use **Change motion settings** to reduce motion
+throughout Station or choose **Expressive** for a more playful success
+checkmark. Your device’s reduced-motion setting always takes priority.
+
+Select an alert to open its destination or details. Use its button for actions
+such as **Retry**. Choose **Review** to see a burst of updates together. Swipe
+sideways or choose **×** to hide an alert. This minimizes Undo for the time
+left. Find quiet and grouped updates under **Recent app messages** in
+Notifications while the Station is open.
 
 On the Notifications page, use **Mark done** for attention items and
 **Dismiss** for Activity notifications. **Undo** (or **⌘Z**) cancels the write

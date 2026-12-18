@@ -7,9 +7,18 @@ import {
 } from './contract-validation.js';
 import type { ExecutionModelRequest } from './execution-target.js';
 import type { TaskRoomAttachment } from './project-task-room.js';
-import { TASK_REVIEW_LIMITS } from './task-review-limits.js';
 
 export const TASK_ROOM_WORK_VERSION = 'station.task-room-work/v1' as const;
+
+/**
+ * Bounds for selected review comments. These equal the matching
+ * `TASK_REVIEW_LIMITS` entries; a contract test keeps them in step. They live
+ * here so shared work parsing does not load the full review contract.
+ */
+export const SHARED_REVIEW_SELECTION_LIMITS = Object.freeze({
+  eventsPerThread: 200,
+  bodyChars: 4000,
+});
 
 export const TASK_ROOM_CONTEXT_VERSION =
   'station.task-room-context/v1' as const;
@@ -370,8 +379,8 @@ export function sharedReviewSelectionText(value: unknown): string | undefined {
       typeof item.ordinal !== 'number' ||
       !Number.isSafeInteger(item.ordinal) ||
       item.ordinal < 1 ||
-      item.ordinal > TASK_REVIEW_LIMITS.eventsPerThread ||
-      !boundedText(item.body, TASK_REVIEW_LIMITS.bodyChars) ||
+      item.ordinal > SHARED_REVIEW_SELECTION_LIMITS.eventsPerThread ||
+      !boundedText(item.body, SHARED_REVIEW_SELECTION_LIMITS.bodyChars) ||
       !item.body.trim()
     )
       return;

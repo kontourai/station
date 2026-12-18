@@ -1,0 +1,7 @@
+{
+  "revision": "25fa52208f7f523c7ad8d3392a6f9aa4505f80c9",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Only cites docs/guides/commands.md for argument validation and literal substitution; this change edited the menu/evidence prose there, not argument handling, so the cited claim stands.","inputs":["docs/architecture/abstraction-review.md","docs/guides/commands.md"]}
+  ]
+}

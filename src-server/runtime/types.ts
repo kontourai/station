@@ -556,7 +556,7 @@ export interface IAgentFramework {
      * framework's own in-process default, which is what left Model-connection
      * agents with no conversation history at all (archive#914).
      */
-    memoryAdapter?: StorageAdapter;
+    memoryAdapter?: ConversationMemoryStorage;
     /**
      * archive#1834: the shared beforeToolCall gate for this agent's tools.
      * Any temp agent given tools MUST also be given hooks — omitting them
@@ -574,9 +574,10 @@ export interface IAgentFramework {
 // Shared state passed to extracted route modules so they can
 // access runtime internals without importing StationRuntime.
 
-import type { StorageAdapter, Tool } from '@voltagent/core';
+import type { Tool } from '@voltagent/core';
 import type { FileMemoryAdapter } from '../adapters/file/memory-adapter.js';
 import type { ConfigLoader } from '../domain/config-loader.js';
+import type { ConversationMemoryStorage } from '../domain/conversation-memory-storage.js';
 import type { IStorageAdapter } from '../domain/storage-adapter.js';
 import type { BedrockModelCatalog } from '../providers/llm/bedrock-models.js';
 import type { ACPManager } from '../services/acp/acp-bridge.js';

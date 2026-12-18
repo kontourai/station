@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/reviewed-lesson-lookup.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for formatLearningCitation and for published lesson reads that reject mismatched selections and clear withdrawn revisions across open readers.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility.",
+
+  "sources": [],
+
+  "checks": []
+}

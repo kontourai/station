@@ -1,10 +1,10 @@
 {
   "source": {
     "engine": "@agentclientprotocol/sdk",
-    "version": "2.9.1",
-    "revision": "ab16fb07b4e7e5dd8e55633b42930857223c4cd0",
+    "version": "2.15.0",
+    "revision": "757d4abe4a7486dd60302bbd148b746ab0c99644",
     "file": "schema/v1/schema.unstable.json",
-    "sha256": "fae41cc0d11b89001cf129c68c37c9c7233068a6f3cc7d08fbb54b6d9d8c5688"
+    "sha256": "2a6ae9243dacafe971d4372915bed60b77742f2c5452f562a94798856506d1b7"
   },
   "messages": {
     "SessionUpdate": {
@@ -229,7 +229,7 @@
           "sessionId": "string"
         },
         "required": ["modelId", "sessionId"],
-        "observation": "Legacy ACP session models dialect. This method is absent from SDK 2.9.1."
+        "observation": "Legacy ACP session models dialect. This method is absent from SDK 2.15.0."
       }
     },
     "ClientNotification": {
