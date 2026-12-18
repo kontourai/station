@@ -327,6 +327,24 @@ there is no per-provider consent store. Replace the switch with an ordinary
 setting that stays off by default, and keep hosted Stations without these
 routes.
 
+## Device access chat approval becomes a setting
+
+The December 17 review found no defect, so its January 12 review stands. The
+last fix on the approval path landed November 28, so it can qualify from
+December 28. The [route tests](../../src-server/routes/__tests__/device-agent.routes.test.ts)
+now cover a Station agent with operator credentials being refused a decision,
+a pending request refused once the preview is off, and an install failure
+followed by revocation. Every control call rereads Agent access, so turning it
+off refuses the next action in an open session.
+
+The operator approves every request, so the switch adds no consent. It lets
+the operator stop agents asking at all, which is worth keeping as an ordinary
+setting that stays off by default. A failed install leaves Agent access on,
+which the device control decision documents, but the chat card still says
+**Device access approved**. Decide whether the card should report the install
+failure, which needs a new proposal state, before the setting replaces the
+switch. A live on and off comparison is still owed.
+
 ## Original December 16 assessment
 
 The tables below preserve the original January dates and proposals for
