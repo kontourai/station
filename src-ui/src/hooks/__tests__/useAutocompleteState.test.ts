@@ -2,9 +2,37 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { mentionToken } from '../../components/chat/composer-mentions';
+import { detectComposerTrigger } from '../../lib/composerTrigger';
 import { commandQueryAt, useAutocompleteState } from '../useAutocompleteState';
 
 describe('commandQueryAt', () => {
+  test("agrees with the trigger detector's start-of-message slash case", () => {
+    const drafts = [
+      '/',
+      '/comp',
+      '/comp please',
+      ' /comp',
+      'please /comp',
+      '/usr/bin',
+      '//',
+      '/a\tb',
+      '(/comp',
+      `/${'x'.repeat(300)}`,
+      '',
+    ];
+    for (const draft of drafts)
+      for (let cursor = 0; cursor <= draft.length + 1; cursor++) {
+        const trigger = detectComposerTrigger(draft, cursor);
+        const expected =
+          trigger?.kind === 'slash' && trigger.atMessageStart
+            ? trigger.query
+            : null;
+        expect(commandQueryAt(draft, cursor), `${draft} @${cursor}`).toBe(
+          expected,
+        );
+      }
+  });
+
   test('opens for the first word of the message, wherever the caret is in it', () => {
     expect(commandQueryAt('/comp')).toBe('comp');
     expect(commandQueryAt('/')).toBe('');

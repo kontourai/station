@@ -1,18 +1,23 @@
 import { useCallback, useState } from 'react';
 import { composerDisplayValue } from '../components/chat/composer-mentions';
-import { detectComposerTrigger } from '../lib/composerTrigger';
 
 /**
  * The command query the caret is in, or null. A command runs as the whole
  * message, so only a `/` that begins the message opens the command menu; a
  * `/` later in the draft is text.
+ *
+ * This is `detectComposerTrigger`'s slash case written out (its test pins the
+ * two together): the dock loads this hook at Home's first paint, and the full
+ * detector, for `@` and `#` anywhere in a message, waits for the composer.
  */
 export function commandQueryAt(value: string, cursor?: number): string | null {
   const display = composerDisplayValue(value);
-  const trigger = detectComposerTrigger(display, cursor ?? display.length);
-  return trigger?.kind === 'slash' && trigger.atMessageStart
-    ? trigger.query
-    : null;
+  const end = cursor ?? display.length;
+  // As the detector: a word longer than 256 characters is pasted text.
+  if (!Number.isInteger(end) || end < 1 || end > display.length || end > 256)
+    return null;
+  const word = display.slice(0, end);
+  return /^\/[^\s/]*$/u.test(word) ? word.slice(1) : null;
 }
 
 export function useAutocompleteState() {
