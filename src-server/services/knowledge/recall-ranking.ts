@@ -164,6 +164,12 @@ export function recallQuery(text: string) {
           expected: new RegExp(`\\b${label[0]}\\b`, 'i'),
         }
       : undefined;
+  // A shared verb alone cannot identify what someone booked, bought or requested.
+  const action =
+    question &&
+    /\b(?:did|do|does|can|could|will|would|should|may) (?:i|we|you|they|he|she) ([a-z]+)\b/.exec(
+      phrase,
+    )?.[1];
   const attribute =
     /^what(?:'s| is) (?:the )?(?:[a-z-]+ ){0,4}([a-z]+) (?:of|for|at)\b/.exec(
       phrase,
@@ -179,6 +185,7 @@ export function recallQuery(text: string) {
     terms,
     tickets,
     references,
+    action: action && termKey(action),
     attribute: question && attribute && termKey(attribute),
     pattern: patterns.length ? new RegExp(patterns.join('|'), 'giu') : null,
     // Numbers in short lookups, questions and explicit # references are
@@ -398,7 +405,8 @@ function match(record: KitRecord, query: RecallQuery, indexed?: IndexedBody) {
   const weak =
     !query.tickets.length &&
     !query.references.length &&
-    query.terms.length >= 3 &&
+    (query.terms.length >= 3 ||
+      (query.terms.length === 2 && !!query.action && seen.has(query.action))) &&
     seen.size === 1 &&
     !heading.counts.size &&
     !measured &&
@@ -584,6 +592,7 @@ export function rankMatches(
           (query.evidence &&
             query.terms.length >= 4 &&
             !query.subjectPattern) ||
+          term === query.action ||
           query.asksForMeasure ||
           eastAsian.test(term) ||
           (df.get(term) ?? 0) > Math.max(1, count / 10) ||

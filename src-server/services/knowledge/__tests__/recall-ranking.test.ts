@@ -368,3 +368,17 @@ test('a second passage must match more than the shared object name', () => {
     ]).sort(),
   ).toEqual([policy, guide].sort());
 });
+
+test('the action alone does not answer a question about a different subject', () => {
+  const booked = 'Book a blue cabin by the lake.';
+  const allowed = 'Bring a camping stove.';
+  expect(rankedPassages('Which dentist did I book?', [booked])).toEqual([]);
+  expect(
+    rankedPassages('Can I bring a dog on the night train?', [allowed]),
+  ).toEqual([]);
+  expect(rankedPassages('Which cabin did I book?', [booked])).toEqual([booked]);
+  expect(rankedPassages('Can I bring a camping stove?', [allowed])).toEqual([
+    allowed,
+  ]);
+  expect(rankedPassages('book', [booked])).toEqual([booked]);
+});
