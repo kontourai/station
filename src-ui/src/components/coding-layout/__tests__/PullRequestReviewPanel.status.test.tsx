@@ -260,9 +260,16 @@ describe('pull request status', () => {
     await waitFor(() => expect(snapshot.reads.at(-1)).toBeUndefined());
     // The checks still read on the one page, with the forge excerpt only.
     await within(review).findByText('station CI');
-    fireEvent.click(within(review).getByText('Details'));
-    expect(within(review).getByText('Expected 1 to be 2')).toBeTruthy();
-    expect(within(review).queryByText('Job log line')).toBeNull();
+    const details = within(review)
+      .getByText('Details')
+      .closest('details') as HTMLDetailsElement;
+    if (!details.open) fireEvent.click(within(review).getByText('Details'));
+    expect(details.open).toBe(true);
+    expect(within(details).getByText('Expected 1 to be 2')).toBeTruthy();
+    // Settle any read an open disclosure would start.
+    await act(async () => {});
+    expect(within(details).queryByText('Reading job…')).toBeNull();
+    expect(within(details).queryByText('Job log line')).toBeNull();
     expect(getPullRequestCheckDetails).toHaveBeenCalledTimes(1);
   });
 
