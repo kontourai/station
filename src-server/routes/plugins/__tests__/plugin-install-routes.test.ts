@@ -388,11 +388,11 @@ describe('plugin-install-routes', () => {
     });
     const layoutBody = await readJson(layoutResponse);
     expect(layoutResponse.status).toBe(200);
-    expect(layoutBody.conflicts).toContainEqual({
-      type: 'layout',
-      id: 'portable',
-      existingSource: 'kit',
-    });
+    // A `portable` slug alone is not a conflict: the catalogue leaves out a
+    // tab pane only when its id actually equals an installed Kit pane's id.
+    expect(layoutBody.conflicts).not.toContainEqual(
+      expect.objectContaining({ type: 'layout', id: 'portable' }),
+    );
   });
 
   test('install forwards a component skip list to the lifecycle service', async () => {

@@ -158,8 +158,8 @@ its layout definition (#2995):
   ids, each one of this layout's own tabs' panes
   (`pane:plugin%3A<plugin>:<layout slug>:<tab id>`). Don't use the layout
   slug `portable`: Station reserves `pane:plugin%3A<name>:portable:<view>` for
-  Kit panes. The install preview reports that slug as a conflict, and a tab
-  pane that matches an installed Kit pane's id is left out of the catalogue.
+  Kit panes, so a tab pane whose id matches an installed Kit pane's id is
+  left out of the catalogue.
 
 ```json
 {

@@ -27,10 +27,7 @@ import {
 } from '@kontourai/station-contracts/plugin';
 import type { PluginRegistryTrust } from '@kontourai/station-contracts/registry-trust';
 import { errorMessage } from '../../routes/schemas/schemas.js';
-import {
-  isPortableKitPaneId,
-  PORTABLE_KIT_LAYOUT_SLUG,
-} from '../../services/projects/portable-kit-workspace-panes.js';
+import { isPortableKitPaneId } from '../../services/projects/portable-kit-workspace-panes.js';
 import { readCurrentWorkspacePaneCatalog } from '../../services/projects/workspace-pane-catalog.js';
 import { execGit, isLocalGitSource } from '../../utils/git-exec.js';
 import {
@@ -696,14 +693,10 @@ export function detectPluginConflicts(
     }
   }
 
-  // #2901: a layout with this slug would adapt panes into the reserved Kit
-  // pane id namespace (`pane:plugin%3A<plugin>:portable:<tab>`).
-  if (manifest.layout?.slug === PORTABLE_KIT_LAYOUT_SLUG)
-    conflicts.push({
-      type: 'layout',
-      id: manifest.layout.slug,
-      existingSource: 'kit',
-    });
+  // #2901: a layout slug of `portable` is not a conflict here. It collides
+  // only when an installed Kit's ref equals this plugin's name, and the pane
+  // catalogue already leaves out any tab pane whose id equals a Kit pane's id,
+  // so flagging every `portable` slug would untick a harmless layout.
   if (!manifest.layout && !manifest.workspacePanes?.length) return conflicts;
   if (!existsSync(pluginsDir)) return conflicts;
 
