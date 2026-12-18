@@ -634,7 +634,10 @@ describe('consent listener lifecycle (owner decision 3: fail closed, never fail 
 
   test('a healthy bind serves the real HTTP surface and closes cleanly', async () => {
     const { channel, app, id } = setup();
-    const started = await startConsentListener({ app, port: 0 });
+    // Bind the address the HTTP client actually dials. A wildcard ephemeral
+    // listener cannot guarantee which server handles an IPv4 loopback request.
+    const host = '127.0.0.1';
+    const started = await startConsentListener({ app, host, port: 0 });
     expect(started.status).toBe('listening');
     if (started.status !== 'listening') return;
     channel.markListening(started.listener.port);
@@ -646,7 +649,8 @@ describe('consent listener lifecycle (owner decision 3: fail closed, never fail 
         (resolve, reject) => {
           const request = httpRequest(
             {
-              host: '127.0.0.1',
+              host,
+              agent: false,
               port: started.listener.port,
               path: `/consent/${id}`,
               headers: {
@@ -670,8 +674,12 @@ describe('consent listener lifecycle (owner decision 3: fail closed, never fail 
           request.end();
         },
       );
-      expect(response.status).toBe(200);
+      const pageTitle = response.body.match(/<title>([^<]*)<\/title>/)?.[1];
+      expect(response.status, pageTitle ?? 'No review page title').toBe(200);
       expect(response.body).toContain('Trust Demo Plugin?');
+      expect(channel.store.auditTrail(channel.tenantId, id).at(-1)?.event).toBe(
+        'review-rendered',
+      );
     } finally {
       await started.listener.close();
     }

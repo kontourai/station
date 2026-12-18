@@ -1,0 +1,47 @@
+{
+  "revision": "f2289c175b0fe40155df4bea5f3a2e05cd4e648f",
+
+  "notes": [
+    {"path":"docs/reference/shared.md","note":"Checked the shared MCP transport, resolved secure names and launch arguments. Documented filtering at the stdio boundary, including after a caller provides its own environment. HTTP, SSE and resource ownership remain unchanged.","inputs":["docs/reference/shared.md","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the canonical collector and legacy telemetry variable names against the configuration resolver. Documented their scope, Station-only names and the limits of filtering. Other operator variables remain inherited.","inputs":["docs/reference/env-vars.md","src-server/runtime/bootstrap/station-control-runtime-env.ts","src-server/utils/child-process-environment.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the parent and explicit overlay merge, reserved names, mixed-case Windows aliases and supervisor settings. The environment reference now identifies the child processes receiving the filter.","inputs":["src-server/utils/child-process-environment.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked launcher registration, process ownership, the module map, supervisor claims and standalone use. The shared filter changes only callers that explicitly select it. Scope ownership, launch hooks and cleanup remain the same.","inputs":["packages/shared/src/child-workload.ts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Checked launcher registration, process ownership, the module map, supervisor claims and standalone use. The shared filter changes only callers that explicitly select it. Scope ownership, launch hooks and cleanup remain the same.","inputs":["packages/shared/src/child-workload.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked launcher registration, process ownership, the module map, supervisor claims and standalone use. The shared filter changes only callers that explicitly select it. Scope ownership, launch hooks and cleanup remain the same.","inputs":["packages/shared/src/child-workload.ts"]},
+
+    {"path":"packages/shared/README.md","note":"Checked launcher registration, process ownership, the module map, supervisor claims and standalone use. The shared filter changes only callers that explicitly select it. Scope ownership, launch hooks and cleanup remain the same.","inputs":["packages/shared/src/child-workload.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the stdio launch after environment resolution, secure argument expansion and SDK negotiation siblings. Updated the shared reference. Transport selection, HTTP and SSE handling, plugin consent, App UI and the workload lifecycle are unchanged.","inputs":["packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the stdio launch after environment resolution, secure argument expansion and SDK negotiation siblings. Updated the shared reference. Transport selection, HTTP and SSE handling, plugin consent, App UI and the workload lifecycle are unchanged.","inputs":["packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed the stdio launch after environment resolution, secure argument expansion and SDK negotiation siblings. Updated the shared reference. Transport selection, HTTP and SSE handling, plugin consent, App UI and the workload lifecycle are unchanged.","inputs":["packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the stdio launch after environment resolution, secure argument expansion and SDK negotiation siblings. Updated the shared reference. Transport selection, HTTP and SSE handling, plugin consent, App UI and the workload lifecycle are unchanged.","inputs":["packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed the stdio launch after environment resolution, secure argument expansion and SDK negotiation siblings. Updated the shared reference. Transport selection, HTTP and SSE handling, plugin consent, App UI and the workload lifecycle are unchanged.","inputs":["packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the stdio launch after environment resolution, secure argument expansion and SDK negotiation siblings. Updated the shared reference. Transport selection, HTTP and SSE handling, plugin consent, App UI and the workload lifecycle are unchanged.","inputs":["packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the stdio launch after environment resolution, secure argument expansion and SDK negotiation siblings. Updated the shared reference. Transport selection, HTTP and SSE handling, plugin consent, App UI and the workload lifecycle are unchanged.","inputs":["packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Checked Station Control, Station Knowledge and the Strands loader. The built-in cache is still attached only after removing private credentials. Instance authorization, deployment and ingress contracts are unchanged. Updated the environment reference.","inputs":["src-server/runtime/bootstrap/station-control-runtime-env.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked Station Control, Station Knowledge and the Strands loader. The built-in cache is still attached only after removing private credentials. Instance authorization, deployment and ingress contracts are unchanged. Updated the environment reference.","inputs":["src-server/runtime/bootstrap/station-control-runtime-env.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked Station Control, Station Knowledge and the Strands loader. The built-in cache is still attached only after removing private credentials. Instance authorization, deployment and ingress contracts are unchanged. Updated the environment reference.","inputs":["src-server/runtime/bootstrap/station-control-runtime-env.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked Station Control, Station Knowledge and the Strands loader. The built-in cache is still attached only after removing private credentials. Instance authorization, deployment and ingress contracts are unchanged. Updated the environment reference.","inputs":["src-server/runtime/bootstrap/station-control-runtime-env.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked in-process and supervisor paths for named commands and PTYs. A replacement environment still inherits no parent values. Both modes remove reserved credentials. API admission, journal lifetime, restart and terminal protocol are unchanged.","inputs":["src-server/services/terminal/shell-host.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked in-process and supervisor paths for named commands and PTYs. A replacement environment still inherits no parent values. Both modes remove reserved credentials. API admission, journal lifetime, restart and terminal protocol are unchanged.","inputs":["src-server/services/terminal/shell-host.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked in-process and supervisor paths for named commands and PTYs. A replacement environment still inherits no parent values. Both modes remove reserved credentials. API admission, journal lifetime, restart and terminal protocol are unchanged.","inputs":["src-server/services/terminal/shell-host.ts"]}
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "revision": "ecde0743c2f927cef826cf40c4559ec63f20ec37",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Checked the public SDK entry point for application integration. The folder query and reviewed connection removal remain available from the SDK root.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The folder browser still uses the same dialog, selection callbacks and responsive controls. The export change only separates the folder read from engine setup.","inputs":["docs/guides/responsive-ui.md","packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the SDK query exports. Moving folder browsing and peer removal leaves the theme signature, branding reads and accent handling untouched.","inputs":["docs/guides/theming.md","packages/sdk/src/queries.ts","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the query exports against the browse and peer routes. The existing server handlers still decide access, folder disclosure and the revision precondition for removal.","inputs":["docs/patterns/backend.md","packages/sdk/src/queries.ts","src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The query barrel forwards the public folder hook to a dedicated domain. Peer inventory now shares the SDK envelope reader, and removal loads with enrollment controls.","inputs":["docs/patterns/frontend.md","packages/sdk/src/queries.ts","src-ui/src/index.css"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the folder path parameter and the environment ID and revision in the removal request. The endpoints and required authority remain the same.","inputs":["docs/reference/api.md","packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the public export inventory, folder picker and Station removal caller. Scoped listings use the requesting Station and authority. Removal requires the reviewed revision and disables retries. The peer reader preserves refusal status and request deadlines.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/peerCredentials.test.ts","packages/sdk/src/__tests__/publicBarrel.test.ts","packages/sdk/src/query-domains/peerCredentials.ts","packages/sdk/src/query-domains/peerEnrollments.ts","packages/sdk/src/query-domains/fileSystemBrowse.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the SDK reference links and root exports for folder browsing and connection removal. Both stay within published SDK boundaries.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

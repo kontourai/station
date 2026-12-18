@@ -253,6 +253,76 @@ describe('ProjectContributionService', () => {
     });
   });
 
+  test('owner review reads an exact path-free offer guard for changes and withdrawal', async () => {
+    const { service, getConfig } = fixture({ bound: true });
+    const { localProjectId, portableProjectId } = OFFER;
+    const key = { localProjectId, portableProjectId };
+    expect(await service.reviewExecutionOffer(key)).toEqual({
+      ...key,
+      expected: null,
+    });
+    expect(getConfig()).toEqual({});
+    const enabled = await service.setExecutionOffer(OFFER, () => true);
+    const review = await service.reviewExecutionOffer(key);
+    expect(review).toEqual({ ...key, expected: enabled });
+    await expect(
+      service.reviewExecutionOffer({ ...key, localProjectId: 'replaced' }),
+    ).rejects.toThrow();
+    await service.setExecutionOffer(
+      { ...OFFER, ...review, enabled: false },
+      () => true,
+    );
+    expect((await service.reviewExecutionOffer(key)).expected?.enabled).toBe(
+      false,
+    );
+  });
+
+  test('reviewed offers check the confirmed folder and queued binding before writing', async () => {
+    const input = { ...OFFER, expectedFolder: '/private/not-projected' };
+    const f = fixture({ bound: true, verifiedAt: 42 });
+    await expect(
+      f.service.setExecutionOffer(
+        { ...input, expectedFolder: '/stale' },
+        () => true,
+      ),
+    ).rejects.toThrow('Project folder changed');
+    const missing = fixture();
+    await expect(
+      missing.service.setExecutionOffer(input, () => true),
+    ).rejects.toThrow('Project folder changed');
+    const queued = fixture({
+      bound: true,
+      verifiedAt: 42,
+      duringMutation: () => {
+        queued.getBinding().verifiedAt = 43;
+      },
+    });
+    await expect(
+      queued.service.setExecutionOffer(input, () => true),
+    ).rejects.toThrow('Project folder changed');
+    for (const failed of [f, missing, queued])
+      expect(failed.getConfig()).toEqual({});
+    const result = await f.service.setExecutionOffer(input, () => true);
+    expect(result.enabled).toBe(true);
+    expect(JSON.stringify(f.getConfig())).not.toContain(input.expectedFolder);
+  });
+
+  test('owner review refuses unknown settings or malformed scope lists', async () => {
+    const f = fixture({ offered: true });
+    for (const malformed of [
+      { file: '/private' },
+      { execution: { path: '/private' } },
+      { agents: { slugs: 'all' } },
+      { inference: { connectionIds: ['ok', 2] } },
+      { enabled: 1 },
+    ]) {
+      f.getConfig().contribution['project:prj_shared'] = malformed;
+      await expect(f.service.reviewExecutionOffer(OFFER)).rejects.toThrow(
+        'Invalid contribution settings',
+      );
+    }
+  });
+
   test('offer mutation uses exact config and Project association guards', async () => {
     const { service, getConfig } = fixture();
     await expect(

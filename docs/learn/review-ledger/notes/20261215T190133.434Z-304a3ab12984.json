@@ -1,0 +1,17 @@
+{
+  "revision": "ecc6ababf7e61f53e0dfa5adda6b1515698b9e8f",
+
+  "notes": [
+    {"path":"docs/README.md","note":"The Station connections entry still leads to the shared dock routing and relay contract. The new text describes which connection can offer follow-ups and live controls within that scope.","inputs":["docs/README.md","docs/design/station-connection.md"]},
+
+    {"path":"docs/design/station-connection.md","note":"Traced answer actions through the active conversation connection. Direct and relay answers cannot target local Task, Basis or Work map records. Relay drafts keep their session target while rewind and MCP reconnect receive no live control target.","inputs":["docs/design/station-connection.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Work map steps against TurnActionsMenu, MessageBubble and the personal Work map route. An eligible host answer opens Keep follow-up from More answer actions. A remote answer with matching IDs cannot start a local follow-up.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the Station Fleet preview and shared Graph selector. It traces the device to the active Station and its saved execution hosts. Selecting a Station focuses its card. Incoming grants and owner capacity controls remain separate.","inputs":["docs/user/settings.md","src-server/services/automation/automation-config-validation.ts","src-ui/src/views/station/FleetMap.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked Graph against the Fleet cards and connection details. The device link shows the selected route. Saved direct and SSH routes share the destination list and selecting one focuses the matching card. Incoming grants have a separate access review and do not create a reverse route.","inputs":["docs/guides/machine-relationships.md","src-ui/src/views/station/FleetMap.tsx","src-ui/src/components/ConnectionGraph.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that the Basis chip and host answer actions share eligibility. The current Station still offers Basis on settled answers and paired chats retain their own answer details. Relay drafts remain editable.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/MessageBubble.basisChip.test.tsx"]}
+  ]
+}

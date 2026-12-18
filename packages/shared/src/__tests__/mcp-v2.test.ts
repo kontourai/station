@@ -3,7 +3,9 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   connectMCP,
   createMCPTransport,
+  MissingToolServerArgumentValueError,
   REQUIRES_AUTHORIZATION_FETCH,
+  withMCPChildEnvironment,
 } from '../mcp.js';
 
 const MODERN_SERVER = fileURLToPath(
@@ -23,6 +25,26 @@ afterEach(async () => {
 });
 
 describe('MCP 2026 connection adapter', () => {
+  test('a secure argument cannot expand a reserved Station credential', () => {
+    const transport = (name: string) =>
+      createMCPTransport(
+        withMCPChildEnvironment(
+          {
+            id: 'bound',
+            kind: 'mcp',
+            command: process.execPath,
+            args: ['--token', `\${${name}}`],
+            storedEnvNames: [name],
+          },
+          { [name]: 'synthetic' },
+        ),
+      );
+    expect(() => transport('TOOL_CREDENTIAL')).not.toThrow();
+    expect(() => transport('STATION_UI_BOOTSTRAP_TOKEN')).toThrow(
+      MissingToolServerArgumentValueError,
+    );
+  });
+
   test('negotiates a modern server, advertises Apps, and preserves results', async () => {
     const onNegotiated = vi.fn();
     const connection = await connectMCP(

@@ -601,6 +601,16 @@ export async function callTool(
       },
     );
 
+    if (response.status === 404) {
+      // The tool route only knows active agents. An installed agent without
+      // a model can exist in the catalog and still get this response.
+      const body: unknown = await response.json().catch(() => null);
+      if (isJsonRecord(body) && body.error === 'Agent not found') {
+        throw new Error(
+          'This agent is unavailable. Check its setup in Agents.',
+        );
+      }
+    }
     if (!response.ok) {
       throw new Error(`Tool call failed: ${response.statusText}`);
     }

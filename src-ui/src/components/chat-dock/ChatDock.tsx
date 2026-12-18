@@ -2212,17 +2212,17 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // immutable project) still wins when active — it is a stronger, explicit
   // statement of "only this project's chats" than the dock's ambient memory.
   const dockProjectSlug = scopedProjectSlug ?? dockChromeProjectSlug;
-  const sessionSourceProjectSlug = activeSession?.projectSlug;
   const sessionProjectMismatchLabel = resolveSessionProjectMismatchLabel({
     scopedProjectSlug,
     dockProjectSlug,
-    sessionProjectSlug: sessionSourceProjectSlug,
+    sessionProjectSlug: activeSession?.projectSlug,
     sessionProjectName,
   });
   const executionSelection = useNewChatSelectionModel({
     agents,
     projects,
-    selectedContext: activeSessionForHook?.projectSlug ?? GLOBAL_CONTEXT,
+    selectedContext:
+      (hostConversation && activeSessionForHook?.projectSlug) || GLOBAL_CONTEXT,
   });
   const executionProfile = agents.find(
     (entry) => entry.slug === activeSessionForHook?.agentSlug,
@@ -7946,28 +7946,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       composerMenuTriggerRef.current?.focus(),
                     );
                   },
-                  onDelegated: (task, targetName) => {
+                  onDelegated: (task, _target, placement) => {
                     setIsDelegationLauncherOpen(false);
                     restoreComposerMenuFocus();
                     invalidate(orchestrationQueries.sessions().queryKey);
-                    showToast(
-                      `Delegated to ${targetName}`,
-                      task.sessionId,
-                      10_000,
-                      [
-                        {
-                          label: 'Open task',
-                          variant: 'primary',
-                          onClick: () => {
-                            // #1298: an attention-style link routed through the dock
-                            // — collapse a maximized dock first, same as the other
-                            // dock-owned navigation seams.
-                            collapseDockForNavigation();
-                            showSurface('chat', { session: task.sessionId });
-                          },
-                        },
-                      ],
-                    );
+                    notifyTaskStarted(task, placement.stationName);
                   },
                 }}
                 pending={null}
