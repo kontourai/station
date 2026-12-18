@@ -813,6 +813,13 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['approvalGuardian'],
   },
   {
+    id: 'chat-server-log-approval',
+    title: 'Log requests in chat',
+    section: 'permissions',
+    keywords: ['server logs', 'diagnostics', 'read_logs', 'agent approval'],
+    configKeys: ['chatServerLogApproval'],
+  },
+  {
     id: 'default-model',
     title: 'Default model',
     section: 'agent-runs',

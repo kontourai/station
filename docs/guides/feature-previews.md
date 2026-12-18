@@ -306,6 +306,14 @@ would erase the operator's choice. A graduated preview whose choice moved
 into a setting is the exception: the registry's `forgetGraduatedChoice`
 removes the entry only after the setting holds that choice.
 
+When a preview becomes an ordinary setting, carry its saved choice into the
+setting once at startup and mark the old entry with `migratedTo: <setting>`,
+so clearing the setting later does not restore the old choice. Keep the
+entry's `enabled` value for older builds that read the same home.
+[`retired-preview-choices.ts`](../../src-server/services/feature-previews/retired-preview-choices.ts)
+does this for Server log approvals in chat, which became **Log requests in
+chat** on December 18, 2026.
+
 ## Promote or remove
 
 Promote only after the feature's owner reviews the relevant correctness,

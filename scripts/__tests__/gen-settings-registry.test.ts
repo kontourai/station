@@ -260,6 +260,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'default-max-output-tokens': 'station',
   'default-chat-font-size': 'station',
   'chat-return-behavior': 'device',
+  'chat-server-log-approval': 'station',
   'reply-signature': 'device',
   'chat-title-model': 'station',
   'terminal-history': 'station',

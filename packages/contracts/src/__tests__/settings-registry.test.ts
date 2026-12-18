@@ -315,6 +315,9 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // #3386: confirmed against `attachedSessionsOutsideProjectsEnabled`
         // (`!== false`) — absent follows them.
         'attachedSessionsOutsideProjects',
+        // Confirmed against `requestChatLogRead` in runtime-routes.ts
+        // (`=== true`) — absent is off.
+        'chatServerLogApproval',
         // Confirmed against `resolveProjectCheckoutStaleThresholds`, which
         // falls through to 50 commits and 3 days.
         'checkoutStaleAfterCommits',

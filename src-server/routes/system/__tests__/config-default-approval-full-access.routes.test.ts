@@ -259,8 +259,9 @@ test('the owner can change the approval guardian and a Member cannot overwrite i
 test.each([
   { mcpUiHost: false },
   { registryTrust: { profiles: [] } },
+  { chatServerLogApproval: true },
 ] satisfies Partial<AppConfig>[])(
-  'only an Owner can change Station tool UI and registry trust settings (%j)',
+  'only an Owner can change Station tool UI, registry trust and chat log request settings (%j)',
   async (patch) => {
     const f = await fixture();
     const member = f.pairPhone();

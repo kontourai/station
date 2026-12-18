@@ -251,6 +251,7 @@ import {
   FeaturePreviewRegistry,
   type FeaturePreviewSelector,
 } from '../../services/feature-previews/feature-preview-registry.js';
+import { liftChatServerLogApprovalChoice } from '../../services/feature-previews/retired-preview-choices.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { OperatorPasskeyEnrollmentService } from '../../services/identity/operator-passkey-enrollment.js';
 import { LazyOperatorPasskeyRegistry } from '../../services/identity/operator-passkey-registry.js';
@@ -5389,6 +5390,18 @@ export class StationRuntime {
               '../../domain/migration.js'
             );
             await runStartupMigrations(projectHomeDir);
+            // The Server log approvals in chat preview became the
+            // `chatServerLogApproval` setting. An unreadable preview file
+            // leaves the setting off.
+            await liftChatServerLogApprovalChoice(
+              projectHomeDir,
+              this.configLoader,
+            ).catch((error: unknown) => {
+              this.logger.warn(
+                'Could not carry the server log approval preview choice into its setting.',
+                { error },
+              );
+            });
           },
           startHealthChecks: () => this.startHealthChecks(),
           // archive#208: assign appConfig/framework/modelCatalog as soon as they're
