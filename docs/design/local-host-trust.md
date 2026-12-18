@@ -156,6 +156,20 @@ The desktop side of L10 works as follows.
   the device record, and a new key after a keychain reset gets a new id.
 - **The saved Station** has setup source `existing` and no `localService`,
   so the sidecar and service paths never treat it as one they own.
+- **The CLI** shares the saved Stations and the keychain. Until it has a
+  pinned client it refuses to read or write a `host-enrolled:` credential,
+  matching the prefix without regard to case, and reports it as
+  unavailable. The desktop's self-provision probe, which sends a credential
+  over plain loopback HTTP, refuses one too.
+
+An independent review of this slice found the CLI and self-provision paths
+above before it shipped; tests for both fail when their refusal is removed.
+Two gaps remain. A connect that fails after its first saved-Station write
+leaves a `requires-auth` entry, and the next attempt saves under a new name.
+An earlier app build has no prefix refusal, so after a downgrade it would
+send the credential over ordinary TLS to the enrolled origin, which only a
+certificate the person's own trust store accepts for `127.0.0.1` could
+answer.
 
 Known gaps in what is built: on Windows the desktop client checks a file's
 access list by path and does not compare the opened handle with it, and
