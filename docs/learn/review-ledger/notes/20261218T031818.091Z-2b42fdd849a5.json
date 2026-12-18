@@ -1,0 +1,7 @@
+{
+  "revision": "4c04342c671c070a9c38fe0b13c3a2625f1d7f60",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Checked the Usage views and Usage by agent paragraph against UsageViews.tsx. Added the off-state fallback for edited and saved Agent tabs. The direct groupBy=agent API section is unchanged and accurate.","inputs":["docs/guides/monitoring.md","src-ui/src/components/usage-stats/UsageViews.tsx"]}
+  ]
+}

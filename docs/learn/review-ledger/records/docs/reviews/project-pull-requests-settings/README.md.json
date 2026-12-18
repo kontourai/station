@@ -1,0 +1,15 @@
+{
+  "path": "docs/reviews/project-pull-requests-settings/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Dated before and after Gallery captures of the Project Pull requests settings section, added with pull request #5172 on 2026-11-19. Checked its status line, its six images and captures.json, and whether the reviewed section still exists.",
+
+  "limits": "The captures were not re-run. The application and fixture revisions it names are not objects in this checkout. No tests were executed, and nothing here establishes reviewer runs, hosted deployment or device behavior.",
+
+  "sources": [],
+
+  "checks": []
+}

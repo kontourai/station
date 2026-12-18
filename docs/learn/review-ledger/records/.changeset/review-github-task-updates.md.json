@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/review-github-task-updates.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for the tracker update preview contract and reviewTrackerWrite, so a client can review an issue, account and proposed update before confirming it.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. No tracker write was reviewed or confirmed against a provider.",
+
+  "sources": [],
+
+  "checks": []
+}

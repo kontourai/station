@@ -1,0 +1,7 @@
+{
+  "revision": "4be1f4a8b04844d6987d73792a2cec123adaf5f5",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Adding the conversation-reference contracts export changes no architecture claim about explicit subpath exports","inputs":["docs/architecture.md","packages/contracts/package.json#/exports"]}
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "path": "scripts/evals/station-control-tool-use/README.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Describes the Station Control tool-use eval: what the model is offered, how to run it, its cases and its checks. The tool listing source, harness tools, instruction switch, refusal source, default model, exit code, client configuration, case table and check vocabulary were checked against the eval's source files, the case data and the Station Control server and policy code.",
+
+  "limits": "The eval was not run and no model was called. The token and cost figures and the statement that no results have been recorded were not verified.",
+
+  "sources": [
+    "scripts/evals/station-control-tool-use/run.ts",
+
+    "scripts/evals/station-control-tool-use/tools.ts",
+
+    "scripts/evals/station-control-tool-use/cases.ts",
+
+    "scripts/evals/station-control-tool-use/grade.ts",
+
+    "scripts/evals/station-control-tool-use/cases.json",
+
+    "scripts/__tests__/station-control-tool-use-eval.test.ts",
+
+    "src-server/tools/station-control-mcp-server.ts",
+
+    "src-server/tools/station-control-policy.ts",
+
+    "src-server/runtime/mcp/station-control-mcp-token.ts",
+
+    "src-server/services/orchestration/session-agent-resolution.ts",
+
+    "src-server/runtime/agents/station-orchestration-instructions.ts"
+  ],
+
+  "checks": []
+}

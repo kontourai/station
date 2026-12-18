@@ -33,7 +33,7 @@ directory and checks all of this.
 | `@kontourai/monument/recovery` | Recovery claim protocol, commands, and memory/SQLite adapters | Node 24 (`node:crypto`) |
 | `@kontourai/monument/session-boundary` | Host-bound turn authority and claims | Node 24 (`node:crypto`, `node:util`) |
 | `@kontourai/monument/session-control` | Request-key identity, digest and keyed execution | Node 24 (`node:crypto`) |
-| `@kontourai/monument/testing` | The conformance suite, the crash-point store, a fake process table, and the in-memory and `node:sqlite` harnesses | Node 24 (`node:assert`, `node:sqlite`) |
+| `@kontourai/monument/testing` | The conformance suite, the crash-point store, a fake process table, and the in-memory and `node:sqlite` harnesses | Node 24 (`node:assert`, `node:fs`, `node:os`, `node:path`, `node:sqlite`) |
 
 Adapter authors must implement
 `turnDedup.evictResolved({ maxEntries, minResolvedEntries, resolvedRetentionMs? }, now)`
@@ -225,7 +225,8 @@ the kernel uses it only within the deletion transaction. A forward wall-clock st
 elapsed window; this policy is not a trusted-clock guarantee.
 
 Read-only commands (`turnDedup.read`, `turnBoundary.list`,
-`turnBoundary.hasPossibleEffect`) run in a deferred transaction, so under WAL
+`turnBoundary.hasPossibleEffect`, `steerReceipts.read`, `inbox.read`,
+`inbox.list`, `inbox.listOpen`) run in a deferred transaction, so under WAL
 they are served while another connection holds the write lock. Every
 writing command, and a read observed by a participant with `observeReads`,
 takes `BEGIN IMMEDIATE`. A `commit` hook alone does not opt into reads.
@@ -259,8 +260,9 @@ const storage = openSqliteKernelStorage({
 - The host creates a bound table. The adapter checks its columns at open and
   never creates or alters it, and creates no `monument_*` table for a machine
   it is not given: bind it, or mark it `'unused'`, and its commands are
-  refused. An area left out keeps the adapter's own tables. The `inbox` area
-  has no bound form: it is the adapter's own table or `'unused'`.
+  refused. An area left out keeps the adapter's own tables, except
+  `steerReceipts`, which a custom `tables` configuration must name to use. The
+  `inbox` area has no bound form: it is the adapter's own table or `'unused'`.
 - `ownerIdField` is the `owner_json` field that names the owner. It is read
   and written under that name, never as `id`, so a writer from before the
   kernel still parses the rows.
@@ -333,7 +335,7 @@ and limits; it cannot change the terminal authority. Adapter authors pass
 `KernelTerminalFacts` as the final argument to `runKernelTransactionStep`
 (`./adapter`), from their storage-open configuration.
 Opening `terminalFacts: 'host'` without `terminalSeen`, or `'kernel'` with any
-host callback, is rejected before any command. Host mode creates no terminal table. With every area bound or unused, the adapter creates no `monument_*` tables.
+host callback, is rejected before any command. Host mode creates no terminal table. With every area bound or unused and the boundary in host mode, the adapter creates no `monument_*` tables.
 
 `creationSequence` is optional and specific to a bound SQLite table. Its
 column must already exist. The adapter captures its durable head under the
@@ -503,8 +505,11 @@ the write lock during reconciliation. A host lists the rows, plans the command, 
 
 ```ts
 const listed = await storage.execute({ type: 'turnBoundary.list' }, context);
+if (listed.kind !== 'records') throw new Error(listed.reason);
 const command = planTurnBoundaryReconcile(listed.records, { probe }, now);
-const { interrupted, resumable } = await storage.execute(command, context);
+const reconciled = await storage.execute(command, context);
+if (reconciled.kind !== 'reconciled') throw new Error(reconciled.reason);
+const { interrupted, resumable } = reconciled;
 ```
 
 `planTurnBoundaryReconcile` probes each process once. Inside the transaction
@@ -516,7 +521,8 @@ the planner decides for itself who is dead.
 ## Participants
 
 A `CommitParticipant` joins every writing command. For read-only commands
-(`turnDedup.read`, `turnBoundary.list`, `turnBoundary.hasPossibleEffect`) it
+(`turnDedup.read`, `turnBoundary.list`, `turnBoundary.hasPossibleEffect`,
+`steerReceipts.read`, `inbox.read`, `inbox.list`, `inbox.listOpen`) it
 is called only if it sets `observeReads`. On node:sqlite, a read with such a
 participant takes the write lock. A refusal from `admit` rolls the whole
 transaction back, including any earlier participant's writes. A kernel result

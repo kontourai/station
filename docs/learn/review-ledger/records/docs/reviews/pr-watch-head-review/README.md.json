@@ -1,0 +1,15 @@
+{
+  "path": "docs/reviews/pr-watch-head-review/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Dated before and after Gallery captures of the Task pull request watch panel, added with pull request #5172 on 2026-11-19. Checked that it declares itself historical, that its four images and captures.json exist, and that the reviewed surface still exists under the same name.",
+
+  "limits": "The captures were not re-run and the pixels were not compared. The after revision is not an object in this checkout, so the binding to that revision was not confirmed. No tests were executed.",
+
+  "sources": [],
+
+  "checks": []
+}

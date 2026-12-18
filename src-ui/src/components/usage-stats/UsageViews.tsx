@@ -88,7 +88,15 @@ function StationUsageViews({
   const [name, setName] = useState('');
   const [saveError, setSaveError] = useState(false);
   const [creating, setCreating] = useState(false);
-  const active = !agentEnabled && draft.groupBy === 'agent' ? 'day' : selected;
+  // An Agent tab, even one whose grouping was edited, and an Agent-grouped
+  // draft fall back to By day while the preview is off. The choice returns
+  // when it is on again.
+  const agentHidden =
+    !agentEnabled &&
+    (draft.groupBy === 'agent' ||
+      selected === 'agent' ||
+      saved.some((view) => view.id === selected && view.groupBy === 'agent'));
+  const active = agentHidden ? 'day' : selected;
   const activeSaved = saved.find((view) => view.id === active);
   const config =
     active !== selected
