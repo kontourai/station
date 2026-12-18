@@ -1,4 +1,5 @@
 import { surfaceDeepLink } from '@kontourai/station-contracts/surface-deep-link';
+import { idleAfterFirstView } from '../../app-shell/after-home-paint';
 import { requestCenterChatPage } from '../../app-shell/chat-placement';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { DEVELOPER_TOOLS_FLAG } from '../../app-shell/destination-registry';
@@ -667,9 +668,11 @@ const loadConversationOpenRevalidator = () =>
 /**
  * The first open after a page load otherwise waits on the revalidator chunk
  * and then its controller chunk (which carries the SDK open client) before
- * its `/open` request starts. Fetch both when the dock mounts, at idle, so
- * that request starts on the first effect. Fire-and-forget: the boundaries
- * report a failed import where they render.
+ * its `/open` request starts. Fetch both when the dock mounts, at the first
+ * idle period after the person's first view (`idleAfterFirstView`: on Home,
+ * once its composer has painted), so that request starts on the first effect
+ * without adding to what Home's first view waits on. Fire-and-forget: the
+ * boundaries report a failed import where they render.
  */
 export function preloadConversationOpenChunks(): Promise<unknown> {
   return Promise.all([
@@ -679,17 +682,10 @@ export function preloadConversationOpenChunks(): Promise<unknown> {
 }
 
 function useConversationOpenPreload() {
-  useEffect(() => {
-    const idle = globalThis.requestIdleCallback;
-    if (typeof idle === 'function') {
-      const handle = idle(() => void preloadConversationOpenChunks(), {
-        timeout: 2_000,
-      });
-      return () => globalThis.cancelIdleCallback?.(handle);
-    }
-    const timer = setTimeout(() => void preloadConversationOpenChunks(), 0);
-    return () => clearTimeout(timer);
-  }, []);
+  useEffect(
+    () => idleAfterFirstView(() => void preloadConversationOpenChunks()),
+    [],
+  );
 }
 
 /**
