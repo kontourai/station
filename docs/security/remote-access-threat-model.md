@@ -2711,7 +2711,8 @@ machine", and the difference is the residue, stated without softening:
   can grant access through the existing API. When the personal Station preview
   is on, the owner can approve one query or grant subsequent reads in the same
   session from the active chat. Chat-approved reads always use redacted output.
-  Station clears the in-memory grant when the session ends or resets.
+  Station clears the in-memory grant when the session ends or resets, and
+  turning the preview off clears every such grant and cancels open cards.
   Caller-less and weaker-assurance channels cannot use either path.
   Scrubbing the token from PTY/engine env closes the cheaper path that used
   to turn `printenv` into an ephemeral `home-possession` principal.
