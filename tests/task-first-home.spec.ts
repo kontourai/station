@@ -3897,29 +3897,46 @@ test('the sidebar collapses and expands without intermediate widths', async ({
   for (const name of ['Collapse workspace map', 'Expand workspace map']) {
     const toggle = page.getByRole('button', { name, exact: true });
     // Every sidebar width from the press until it has held still for 20
-    // frames.
-    const widths = await toggle.evaluate(
-      (control) =>
-        new Promise<number[]>((resolve) => {
-          const nav = document.querySelector<HTMLElement>(
-            'nav[aria-label="Primary navigation"]',
-          );
-          if (!nav) return resolve([]);
-          const seen: number[] = [nav.getBoundingClientRect().width];
-          let still = 0;
-          const sample = () => {
-            const width = nav.getBoundingClientRect().width;
-            if (width === seen.at(-1)) still += 1;
-            else {
-              seen.push(width);
-              still = 0;
-            }
-            if (still >= 20) resolve(seen);
-            else requestAnimationFrame(sample);
-          };
-          (control as HTMLElement).click();
-          requestAnimationFrame(sample);
-        }),
+    // frames. The sampler starts before the real press so the first frame
+    // after it is seen.
+    await page.evaluate(() => {
+      const nav = document.querySelector<HTMLElement>(
+        'nav[aria-label="Primary navigation"]',
+      );
+      const probe = {
+        widths: [nav?.getBoundingClientRect().width ?? 0],
+        done: false,
+      };
+      (window as unknown as { __sidebarWidths: typeof probe }).__sidebarWidths =
+        probe;
+      let still = 0;
+      let pressed = false;
+      addEventListener('pointerdown', () => (pressed = true), {
+        capture: true,
+        once: true,
+      });
+      const sample = () => {
+        const width = nav?.getBoundingClientRect().width ?? 0;
+        if (width === probe.widths.at(-1)) still += pressed ? 1 : 0;
+        else {
+          probe.widths.push(width);
+          still = 0;
+        }
+        if (still >= 20) probe.done = true;
+        else requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+    await toggle.click();
+    await page.waitForFunction(
+      () =>
+        (window as unknown as { __sidebarWidths: { done: boolean } })
+          .__sidebarWidths.done,
+    );
+    const widths = await page.evaluate(
+      () =>
+        (window as unknown as { __sidebarWidths: { widths: number[] } })
+          .__sidebarWidths.widths,
     );
     expect(widths, `${name} snaps`).toHaveLength(2);
   }
