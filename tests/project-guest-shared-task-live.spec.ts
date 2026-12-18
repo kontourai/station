@@ -15,6 +15,7 @@ import { readE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { test } from './helpers/fixture-audit';
 import { exerciseGuestAgentHandoff } from './helpers/guest-agent-handoff';
 import { openGuestPages } from './helpers/guest-browser';
+import { checkGuestPresence } from './helpers/guest-task-presence';
 import {
   allocateLiveStation,
   approveGuestBrowserOnHost,
@@ -229,7 +230,8 @@ async function reviewOffer(
 test.describe
   .serial('real guest shared Task acceptance (#488/#497)', () => {
     const pilotModel = process.env.STATION_GUEST_AGENT_PILOT_MODEL;
-    test.setTimeout(pilotModel === undefined ? 240_000 : 900_000);
+    // Include a real 30-second presence lease and the next 10-second sweep.
+    test.setTimeout((pilotModel === undefined ? 240_000 : 900_000) + 45_000);
     let live: Awaited<ReturnType<typeof allocateLiveStation>>;
     let operatorCredential = '';
 
@@ -395,10 +397,15 @@ test.describe
         mkdirSync(evidenceDir, { recursive: true });
         cpSync(testInfo.outputPath(name), join(evidenceDir, name));
       };
-      const capture = async (name: string, page: typeof operator) => {
+      const capture = async (
+        name: string,
+        page: typeof operator,
+        { fullPage = true } = {},
+      ) => {
         await page.screenshot({
           path: testInfo.outputPath(name),
-          fullPage: true,
+          fullPage,
+          animations: 'disabled',
         });
         retainCapture(name);
       };
@@ -1117,6 +1124,14 @@ test.describe
             device.id !== admittedDeviceId,
         );
         expect(newDevices).toHaveLength(1);
+        await checkGuestPresence(
+          live.api,
+          operatorHeaders,
+          guest,
+          viewer,
+          capture,
+        );
+
         // Grant both browsers participation. Only Project membership should now differ.
         const grant = await fetch(
           `${live.api}/api/pairing/devices/${newDevices[0].id}/scope`,

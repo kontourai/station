@@ -1396,6 +1396,7 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     '/api/tasks/:taskId/room/agent-decisions/shared',
     '/api/tasks/:taskId/room/agent-results/shared',
     '/api/tasks/:taskId/room/agent-results/:sessionId/:turnId',
+    '/api/tasks/:taskId/room/agent-results/:sessionId/:turnId/review',
   ].flatMap((prefix) =>
     READ_METHODS.map(
       (method): PairingScopeRouteRule => ({
@@ -4415,6 +4416,11 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // exact membership/share/Task checks own resource visibility. Administration
     // retains the family's operate tier and separately requires Station operator.
     { method: 'GET', path: '/api/projects/:slug/shared-work' },
+    { method: 'GET', path: '/api/projects/:slug/shared-work/:taskId/presence' },
+    {
+      method: 'POST',
+      path: '/api/projects/:slug/shared-work/:taskId/presence',
+    },
     { method: 'GET', path: '/api/projects/:slug/shared-work/:taskId/history' },
     { method: 'GET', path: '/api/projects/:slug/shared-work/:taskId/document' },
     {
@@ -4641,6 +4647,14 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // The personal Activity roster composes only current, visibility-filtered
     // room publications and an identity-free connected-client aggregate.
     { method: 'GET', path: '/api/live-activity' },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/room/agent-results/:sessionId/:turnId/review',
+    },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/room/agent-results/:sessionId/:turnId/review/:threadId',
+    },
     { method: 'POST', path: '/api/tasks/:taskId/room/agent-decisions/shared' },
     { method: 'POST', path: '/api/tasks/:taskId/room/agent-requests/shared' },
     {

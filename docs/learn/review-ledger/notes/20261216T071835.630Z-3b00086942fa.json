@@ -1,0 +1,21 @@
+{
+  "revision": "a3ccd7813dbd05f6df4b13e062d568b86e6308df",
+
+  "notes": [
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the picker and send path. The original Agent and model appear under the dialog title in both steps. Thread refresh, explicit selection, the original answer reference and the final send still control delivery.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/views/account/GuestReviewSelection.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Followed Select feedback through Preview and Send feedback. The destination retains its original spelling below the title, the expanded context still contains the Brief and answer and only checked notes go to the Agent.","inputs":["docs/guides/agent-configuration.md","src-ui/src/views/account/GuestReviewSelection.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the shared Dialog header, its labelled title and subtitle against the dialog scan. Documented the subtitle slot and the legacy restriction. The guest flow uses that slot and wraps long identifiers.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Compared the shared Dialog comments with the actual Station title and subtitle rules. The guest destination inherits subtitle typography and theme color. No overlay, token or focus owner changed.","inputs":["docs/guides/theming.md","src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the Dialog prop guidance and guest caller. The header change only affects presentation. It leaves server request validation, Agent binding and Project authorization untouched.","inputs":["docs/patterns/backend.md","src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Verified the standard Dialog still composes ResponsiveDialogSurface. Existing title, subtitle and footer slots handle both feedback steps, with the same dismiss and unsaved input handling.","inputs":["docs/patterns/frontend.md","src-ui/src/components/Dialog.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Matched the two-browser procedure to the guest handoff helper. Both accounts inspect the rendered model and Agent at two widths. The writer cancels, the reviewer submits one selected comment and the original published answer count is checked before sending.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/account/GuestReviewSelection.tsx","tests/helpers/guest-agent-handoff.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the shared dialog routing and typography guidance against the updated Dialog prop comment. ResponsiveDialogSurface retains focus and geometry. The caller supplies the identifier context through the standard subtitle.","inputs":["src-ui/AGENTS.md","src-ui/src/components/Dialog.tsx"]}
+  ]
+}

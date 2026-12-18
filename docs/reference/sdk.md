@@ -1268,8 +1268,9 @@ the caller lacks access or the recorded App is unavailable.
 Account-bound Devices admitted to a shared Task room can use the existing room
 reads, messages and presence calls subject to their Device scope and current
 membership. The account-bound allowlist does not admit the attachment routes,
-document batch settlement or agent-request routes in this slice; discovery
-reports document writing unavailable. See the [Task room API](api.md#account-bound-task-room-access)
+document batch settlement or personal agent requests. Discovery reports document
+writing unavailable. [Shared agent requests](#shared-task-agent-request-negotiation)
+have separate preview and execution checks. See the [Task room API](api.md#account-bound-task-room-access)
 for the exact leaves and action mapping.
 
 `@kontourai/station-sdk/project-task-rooms` exports
@@ -1289,6 +1290,32 @@ still supply nonempty message/prompt text. Existing bindings protect their bytes
 from age and size reclamation. See [Task room images and files](../design/task-room-agent-requests.md#images-and-files)
 for limits, persistence and mixed-version behavior.
 
+### Guest presence in a shared Task
+
+Use `@kontourai/station-sdk/project-shared-tasks` on the guest's own Station
+origin with the direct signed-in browser session. Keep the exact shared listing
+entry in `shared` and recheck the current account before and after reads.
+
+1. Pass `{ authentication: 'omit', presence: { principalId, onEvent } }` to
+   `watchProjectSharedTaskHistory` alongside the existing Brief and Chat
+   callbacks. This leaves authentication to the browser session. With no
+   `available` event, keep presence hidden.
+2. On `available` or `changed`, call
+   `readProjectSharedTaskPresence(apiBase, shared, { principalId, signal })`.
+   Render `people` as other visible participants. Offer the `selfLabel` for
+   review only if `canPublish` is true.
+3. After explicit confirmation, call
+   `changeProjectSharedTaskPresence(apiBase, shared, action, { principalId, signal })`.
+   Use [show, renew and hide](api.md#shared-task-presence) for one visit.
+   Discard the lease on departure, loss of access or a changed generation.
+4. Clear the roster on `unavailable`, disconnect or failed validation.
+   A reconnect can refresh the list. Only a new confirmation may show the guest.
+
+The [client](../../packages/sdk/src/client/shared-task-presence.ts) rejects a
+different publication, duplicate people or labels, and mismatched leases. It
+limits responses to 8 KiB. Keep visit identifiers and rosters out of durable
+storage. A guest can keep reading the Task if presence is unsupported.
+
 ### Shared Task agent request negotiation
 
 The [shared client](../../packages/sdk/src/client/task-room-work.ts) uses the
@@ -1300,9 +1327,11 @@ redirects and a separate request scope. Other callers must supply a matching
 `requestScope`. Neither path falls back to personal delegation.
 
 1. Call `fetchSharedTaskRoomCapabilities` for this Task. Stop if the host
-   cannot offer the requested Agent, model and context.
-2. Call `submitSharedTaskRoomAgentRequest` with the selected Brief and
-   answer references. Keep the original intent for `fetchSharedTaskRoomRequests`
+   cannot offer the requested Agent, model and context. Older hosts without
+   `definitionBinding: required` appear unavailable.
+2. Copy the selected Agent’s `definitionFingerprint` into
+   `expectedDefinitionFingerprint`. Call `submitSharedTaskRoomAgentRequest`
+   with that selection, the Brief and answer references. Keep the original intent for `fetchSharedTaskRoomRequests`
    or `withdrawSharedTaskRoomRequest`. A withdrawal must match the original
    operation, actor, Task, Project and input digest. It can only stop waiting work.
 3. Use `fetchSharedTaskRoomResults` to discover published references and
@@ -1337,10 +1366,62 @@ changes to discard stale reads.
 
 A matching acknowledgement binds the operation to the SHA-256 digest of
 its recursively key-sorted JSON. A missing acknowledgement is unconfirmed.
-Check the same operation before retrying. A closed, matching refusal under
-current authority can report `not-sent`. A refused withdrawal leaves the
+Check the same operation before retrying. A local `unavailable` result after
+an Agent edit prevents a new POST but cannot settle an earlier lost reply.
+A closed, matching refusal under current authority can report `not-sent`. A refused withdrawal leaves the
 original request outstanding. A durable `refused` record was accepted into
 the journal. Only a published result proves that an answer is available.
+
+### Shared answer comments
+
+Use `@kontourai/station-sdk/shared-answer-review` in a signed-in browser
+on the publishing Station's origin. Take `scope` (`SharedTaskIdentity`) and
+`reference` (`SharedResultRef`) from the [shared Task flow](#shared-task-agent-request-negotiation).
+Before anchoring a quote, verify the answer with `fetchSharedTaskRoomResult`
+from `@kontourai/station-sdk/client`.
+
+```ts
+import { fetchSharedAnswerReview } from '@kontourai/station-sdk/shared-answer-review'
+
+const options = { authentication: 'omit', shareId, isCurrent, signal } as const
+const args = [apiBase, scope, reference, principalId] as const
+const threads = await fetchSharedAnswerReview(...args, options)
+```
+
+Use the current account's `principalId`. The client sets the
+[actor header](api.md#shared-answer-comments) and rejects caller headers,
+explicit credentials and separate request scopes. Invalidate `isCurrent`
+when authority changes. The abort signal is optional.
+
+To cache these threads, key the query with
+`sharedAnswerReviewQueryKey(principalId, reference)` from the SDK root or query
+barrel. Add a per-visit value if each visit needs its own cache entry.
+
+| Call | Result |
+| --- | --- |
+| `fetchSharedAnswerReview(...args, options)` | Read-only list of `SharedAnswerReviewThread` |
+| `createSharedAnswerReview(...args, input, options)` | Thread opened with the requested anchor, author and body |
+| `appendSharedAnswerReview(...args, threadId, input, options)` | Selected thread ending with the requested action, author and text or reason |
+
+Use the [shared commands](contracts.md#shared-answer-comments) for `input`.
+The client caps responses at 8 MiB and checks the answer reference, thread
+history and unique thread IDs. A failed read leaves the comments unknown.
+If a write lacks a matching acknowledgement, read again before acting.
+Never replay it automatically.
+
+For explicit feedback, build [`review`](contracts.md#shared-answer-comments)
+from the chosen events in open threads. Preserve each `threadId`, the event's
+index in the full history plus one, and its exact `body`. Preview
+`sharedReviewSelectionText(review)` from `@kontourai/station-contracts/task-room-work`.
+Stop if it returns `undefined`.
+
+Pass `review` to `submitSharedTaskRoomAgentRequest` as part of the request
+with the original Agent and model, an existing thread target and
+`context.results: [reference]`. Keep the whole request for reconciliation.
+Read the source review again to discover `agentReplies`. The client rejects
+repeated or earlier turns, links outside the conversation and ordinals
+that do not identify comments or replies. Verify the linked Markdown with
+`fetchSharedTaskRoomResult`.
 
 ### Project Room coordinator
 
@@ -8215,6 +8296,9 @@ unavailability, never empty transcript success. The CLI and Station-control MCP
 use these same fetchers.
 
 ### Task review threads
+
+For a published answer in a guest browser, use the
+[shared answer comments client](#shared-answer-comments).
 
 `taskCodeReviewQueryKey(scope, projectId, taskId, taskCreatedAt)`,
 `useTaskCodeReviewQuery(scope, projectId, taskId, taskCreatedAt, enabled)` and

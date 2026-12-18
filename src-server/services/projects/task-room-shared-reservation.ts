@@ -56,7 +56,14 @@ export interface SharedOriginal<B> {
 export type SharedReservationOutcome<B> =
   | {
       kind: 'refused';
-      reason: 'access' | 'input' | 'capacity' | 'conflict' | 'context';
+      reason:
+        | 'access'
+        | 'input'
+        | 'capacity'
+        | 'conflict'
+        | 'context'
+        | 'thread'
+        | 'definition';
     }
   | { kind: 'unconfirmed' }
   | ({
@@ -122,6 +129,8 @@ function restore<B extends SharedReservationBinding>(
     original.ordinal !== ordinal ||
     !isSharedAgentRequest(intent) ||
     !bound(request, binding, intent) ||
+    (intent.expectedDefinitionFingerprint !== undefined &&
+      intent.expectedDefinitionFingerprint !== binding.definitionFingerprint) ||
     inputDigest !== digest(intent)
   )
     return;
@@ -223,7 +232,9 @@ export async function prepareSharedReservation<
   )
     return { kind: 'refused', reason: 'access' };
   if (!compatibleThread(turns, binding, intent))
-    return { kind: 'refused', reason: 'conflict' };
+    return { kind: 'refused', reason: 'thread' };
+  if (intent.expectedDefinitionFingerprint !== binding.definitionFingerprint)
+    return { kind: 'refused', reason: 'definition' };
   const source = structuredClone(await request.readContext());
   const context =
     source && captureSharedTaskRoomContext(task, intent.context, source);

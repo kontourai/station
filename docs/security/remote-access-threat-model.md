@@ -526,6 +526,16 @@ operation only. Missing or untrusted Origins remain refused, and the exception
 does not widen sign-in or other account operations. Account-tied personal tokens
 retain their separate conflict refusal described below.
 
+[Shared Task presence](../reference/api.md#shared-task-presence) uses direct
+account sign-in and an approved, account-bound browser. Its POST remains
+outside the read-only WhoIs exception. Only the exact presence leaf allows a
+guest to change their own visibility. No publication or membership write is
+implied. The service checks the person and Device behind each live visit and
+the reader's authority at delivery. The guest receives a publication-specific
+label and opaque key for each visible peer. Ordinary room joins, Device
+identifiers, draft text and typing activity stay out of this roster.
+A disconnected guest can remain visible until their 30-second lease expires.
+
 An approved account-bound Device exchange can supersede a Device with the same
 client-instance correlation only when both approved account issuer and subject
 match, in addition to the existing ingress replacement domain. A different

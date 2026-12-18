@@ -21,6 +21,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { GuestTaskReply } from '../GuestTaskReply';
@@ -51,12 +52,12 @@ const task = {
   projectId: shared.project.localProjectId,
 };
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
-const brief = {
+const makeBrief = (documentRevision: string, text: string) => ({
   version: TASK_ROOM_CONTEXT_VERSION,
   title: 'Rollout',
   description: '',
-  text: 'Friday at 11',
-  documentRevision: 'v1',
+  text,
+  documentRevision,
   digest: hash(
     JSON.stringify([
       TASK_ROOM_CONTEXT_VERSION,
@@ -65,11 +66,12 @@ const brief = {
       task.taskCreatedAt,
       'Rollout',
       '',
-      'v1',
-      'Friday at 11',
+      documentRevision,
+      text,
     ]),
   ),
-};
+});
+const brief = makeBrief('v1', 'Friday at 11');
 const markdown =
   '**Approved** [Notes](https://example.test) ![tracker](https://example.test/image) <img src="//example.test/pixel">';
 const thread = {
@@ -85,6 +87,12 @@ const reference = {
   sequence: 5,
   proposalDigest: 'b'.repeat(64),
   contentDigest: hash(markdown),
+};
+const revised = {
+  ...reference,
+  turnId: 'updated',
+  sequence: 6,
+  contentDigest: hash('Updated answer'),
 };
 const agentId = 'editor';
 const modelId = 'local-model';
@@ -103,7 +111,10 @@ function mount({
   holdAnswer,
   availableModels = [modelId],
   loseAck = false,
+  review,
+  revision = false,
   refuseRetry = false,
+  refusal = 'context',
 }: {
   link?: string;
   decided?: boolean;
@@ -114,7 +125,10 @@ function mount({
   holdAnswer?: Promise<void>;
   availableModels?: string[];
   loseAck?: boolean;
+  review?: (path: string, input?: Record<string, unknown>) => Response;
+  revision?: boolean;
   refuseRetry?: boolean;
+  refusal?: 'context' | 'thread' | 'definition';
 } = {}) {
   vi.stubGlobal('crypto', webcrypto);
   const commands: SharedAgentRequest[] = [];
@@ -124,6 +138,8 @@ function mount({
   const violations: string[] = [];
   let session = principalId;
   let accepted: SharedWorkRecord | undefined;
+  let currentBrief = brief;
+  let definitionFingerprint = `sha256:${'a'.repeat(64)}`;
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const request = new URL(url);
     const path = request.pathname;
@@ -176,14 +192,15 @@ function mount({
             resultVersion: TASK_ROOM_SHARED_RESULT_VERSION,
             mode: 'model-only',
             nextTurn: 'durable',
+            definitionBinding: 'required',
             agents: [
               {
                 agentId,
-                definitionFingerprint: `sha256:${'a'.repeat(64)}`,
+                definitionFingerprint,
                 modelIds: availableModels,
               },
             ],
-            context: brief,
+            context: currentBrief,
           })
         : new Response(null, { status: 404 });
     if (path.endsWith('/agent-decisions/shared')) {
@@ -211,7 +228,42 @@ function mount({
         { status: 404 },
       );
     if (path.endsWith('/agent-results/shared'))
-      return ok([{ agentId, modelId, requesterId: 'teammate', reference }]);
+      return ok([
+        { agentId, modelId, requesterId: 'teammate', reference },
+        ...(revision
+          ? [{ agentId, modelId, requesterId: principalId, reference: revised }]
+          : []),
+      ]);
+    if (path.endsWith('/agent-results/session/updated'))
+      return ok({ reference: revised, markdown: 'Updated answer' });
+    if (
+      /\/agent-results\/session\/(published|updated)\/review(?:\/|$)/.test(path)
+    ) {
+      const ref = path.includes('/updated/') ? revised : reference;
+      if (
+        new Headers(init?.headers).get('X-Station-Review-Actor') !==
+          encodeURIComponent(principalId) ||
+        request.searchParams.get('sequence') !== String(ref.sequence) ||
+        request.searchParams.get('contentDigest') !== ref.contentDigest ||
+        request.searchParams.get('proposalDigest') !== ref.proposalDigest
+      )
+        violations.push(path);
+      return (
+        review?.(
+          path,
+          init?.body ? JSON.parse(String(init.body)) : undefined,
+        ) ??
+        Response.json(
+          {
+            success: false,
+            code: 'feature_preview_disabled',
+            previewId: 'task-review',
+            error: 'Off',
+          },
+          { status: 404 },
+        )
+      );
+    }
     if (path.endsWith('/agent-results/session/published')) {
       await holdAnswer;
       return ok({ reference, markdown });
@@ -222,19 +274,22 @@ function mount({
         commands.push(command);
         if (loseAck && commands.length === 1)
           throw new Error('connection closed');
-        if (refuseRetry && commands.length === 2)
+        if (refuseRetry && commands.length === (loseAck ? 2 : 1)) {
+          if (command.review && refusal === 'context')
+            currentBrief = makeBrief('v2', 'Friday at 12');
           return ok({
             version: TASK_ROOM_SHARED_WORK_VERSION,
             kind: 'not-sent',
-            reason: 'context',
+            reason: refusal,
             ...task,
             expectedActorId: principalId,
             operationId: command.operationId,
             inputDigest: await taskRoomModelOptionsDigest(command),
           });
+        }
         const context = {
           version: TASK_ROOM_SHARED_CONTEXT_VERSION,
-          brief,
+          brief: currentBrief,
           results: command.context.results.map((reference) => ({
             reference,
             markdown,
@@ -301,6 +356,9 @@ function mount({
     auth,
     violations,
     client,
+    editAgent: () => {
+      definitionFingerprint = `sha256:${'b'.repeat(64)}`;
+    },
     reopen: () => {
       rendered.rerender(<div />);
       rendered.rerender(view(principalId));
@@ -362,6 +420,7 @@ test('inspects a teammate’s text without loading assets, refines the reviewed 
   fireEvent.change(field(), { target: { value: 'Improve it' } });
   expect(field().getAttribute('enterkeyhint')).toBe('enter');
   expect(fireEvent.keyDown(field(), { key: 'Enter' })).toBe(true);
+  expect(screen.getByText('Refining answer 1')).toBeTruthy();
   expect(result.commands).toHaveLength(0);
   fireEvent.click(await button('Send to agent'));
   fireEvent.click(await button('Withdraw'));
@@ -386,6 +445,66 @@ test('inspects a teammate’s text without loading assets, refines the reviewed 
   expect(result.auth).toEqual([]);
   expect(result.violations).toEqual([]);
 });
+
+test('an Agent edit while composing requires a new choice before dispatch, even for the only model', async () => {
+  const result = mount();
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.change(field(), { target: { value: 'Keep my draft' } });
+  result.editAgent();
+  fireEvent.click(await button('Send to agent'));
+  const picker = await screen.findByRole('combobox', {
+    name: 'Agent and model',
+  });
+  expect(picker).toHaveProperty('value', '');
+  expect(field()).toHaveProperty('value', 'Keep my draft');
+  expect(await button('Send to agent')).toHaveProperty('disabled', true);
+  expect(result.commands).toEqual([]);
+  const option = screen.getByRole<HTMLOptionElement>('option', {
+    name: 'editor · local-model',
+  });
+  fireEvent.change(picker, { target: { value: option.value } });
+  fireEvent.click(await button('Send to agent'));
+  await button('Withdraw');
+  expect(result.commands).toMatchObject([
+    {
+      prompt: 'Keep my draft',
+      expectedDefinitionFingerprint: `sha256:${'b'.repeat(64)}`,
+    },
+  ]);
+});
+
+test.each([false, true])(
+  'an incompatible answer keeps its draft until explicit detachment (lost reply %s)',
+  async (loseAck) => {
+    const result = mount({ loseAck, refuseRetry: true, refusal: 'thread' });
+    fireEvent.click(await button('Ask agent'));
+    fireEvent.click(await button('Answer 1 · Teammate'));
+    fireEvent.click(await button('Refine'));
+    fireEvent.change(field(), { target: { value: 'Keep this' } });
+    fireEvent.click(await button('Send to agent'));
+    if (loseAck) fireEvent.click(await button('Retry'));
+    const detach = await button('Detach');
+    expect(field()).toHaveProperty('value', 'Keep this');
+    expect(await button('Send to agent')).toHaveProperty('disabled', true);
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    fireEvent.click(detach);
+    expect(
+      screen.getByRole('region', { name: 'Published answer' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Refine' })).toBeNull();
+    expect(result.commands).toHaveLength(loseAck ? 2 : 1);
+    fireEvent.click(await button('Send to agent'));
+    await button('Withdraw');
+    expect(result.commands.at(-1)).toMatchObject({
+      prompt: 'Keep this',
+      target: { kind: 'new-thread' },
+      context: { results: [] },
+    });
+    expect(result.commands.at(-1)?.operationId).not.toBe(
+      result.commands[0]?.operationId,
+    );
+  },
+);
 
 test('an admin recovers a lost acceptance response and returns to the verified answer without another send', async () => {
   const result = mount({ role: 'admin' });
@@ -606,4 +725,565 @@ test('losing execute access removes the live answer and waiting request but reta
   expect(screen.queryByText('Approved', { selector: 'strong' })).toBeNull();
   expect(result.commands).toHaveLength(1);
   expect(result.violations).toEqual([]);
+});
+
+const reviewId = '3a2ba923-fa96-4a99-a0f7-44d92d308467';
+const fromTeammate = {
+  actorId: 'teammate',
+  createdAt: '2026-12-01T11:00:00.000Z',
+  kind: 'comment',
+  body: '<img src="//test/image"> Is Friday confirmed?',
+};
+const opening = {
+  threadId: reviewId,
+  anchor: { kind: 'whole' },
+  state: 'open',
+  events: [fromTeammate],
+};
+
+test('review waits for the exact answer and a disabled preview leaves discussion and refinement usable', async () => {
+  let release!: () => void;
+  const holdAnswer = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const result = mount({ holdAnswer });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  await waitFor(() =>
+    expect(result.calls.some((path) => path.endsWith('/published'))).toBe(true),
+  );
+  expect(result.calls.some((path) => path.endsWith('/review'))).toBe(false);
+  release();
+  await button('Refine');
+  await waitFor(() =>
+    expect(
+      result.calls.filter((path) => path.endsWith('/review')),
+    ).toHaveLength(1),
+  );
+  await waitFor(() => expect(result.client.isFetching()).toBe(0));
+  expect(
+    screen.queryByRole('button', { name: /Comments|Retry comments/ }),
+  ).toBeNull();
+  fireEvent.click(await button('Reply'));
+  await screen.findByRole('textbox', { name: 'Reply to this Task' });
+  expect(result.violations).toEqual([]);
+});
+
+test('the signed-in guest can reply, resolve with a reason and reopen a plain-text thread without sending agent work', async () => {
+  const events: unknown[] = [fromTeammate];
+  const commands: Record<string, unknown>[] = [];
+  let state = 'open';
+  const result = mount({
+    review: (path, input) => {
+      if (input) {
+        commands.push({ path, ...input });
+        const { operationId: _, ...payload } = input;
+        events.push({
+          actorId: principalId,
+          createdAt: '2026-12-01T12:00:00.000Z',
+          ...payload,
+        });
+        state = payload.kind === 'resolved' ? 'resolved' : 'open';
+      }
+      const thread = { ...opening, state, events };
+      return ok({ reference, ...(input ? { thread } : { threads: [thread] }) });
+    },
+  });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  const toggle = await button('Comments · 1');
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(toggle);
+  const article = await screen.findByRole('article', {
+    name: 'Thread 1 · open',
+  });
+  expect(article.textContent).toContain(fromTeammate.body);
+  expect(article.querySelector('img')).toBeNull();
+  fireEvent.click(
+    within(article).getByRole('button', { name: 'Reply to thread 1' }),
+  );
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Reply to this thread' }),
+    { target: { value: 'Yes' } },
+  );
+  fireEvent.click(await button('Post'));
+  await screen.findByText('Yes');
+  fireEvent.click(await button('Resolve'));
+  expect(await button('Resolve')).toHaveProperty('disabled', true);
+  fireEvent.change(screen.getByRole('textbox', { name: 'Resolution reason' }), {
+    target: { value: 'Confirmed by Sam' },
+  });
+  fireEvent.click(await button('Resolve'));
+  await screen.findByText('Confirmed by Sam');
+  fireEvent.click(await button('Reopen'));
+  fireEvent.click(await button('Reopen'));
+  await screen.findByText(/reopened this thread/);
+  const path = `/api/tasks/review/room/agent-results/session/published/review/${reviewId}`;
+  expect(commands).toMatchObject([
+    { path, kind: 'reply', body: 'Yes' },
+    { path, kind: 'resolved', reason: 'Confirmed by Sam' },
+    { path, kind: 'reopened' },
+  ]);
+  expect(new Set(commands.map((c) => c.operationId)).size).toBe(3);
+  expect(result.auth).toEqual([]);
+  expect(result.violations).toEqual([]);
+  expect(result.commands).toEqual([]);
+});
+
+test('an explicit quote uses the selected occurrence in source, and a lost acknowledgement cannot replay', async () => {
+  const writes: Record<string, unknown>[] = [];
+  const result = mount({
+    review: (_, input) => {
+      if (input) {
+        writes.push(input);
+        throw new Error('Lost acknowledgement');
+      }
+      return ok({ reference, threads: [] });
+    },
+  });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  await button('Comments');
+  fireEvent.click(await button('Plain text'));
+  const source = screen
+    .getByRole('region', { name: 'Published answer' })
+    .querySelector('pre')!.firstChild!;
+  const start = markdown.lastIndexOf('example.test');
+  const end = start + 'example.test'.length;
+  const range = document.createRange();
+  range.setStart(source, start);
+  range.setEnd(source, end);
+  document.getSelection()?.removeAllRanges();
+  document.getSelection()?.addRange(range);
+  fireEvent(document, new Event('selectionchange'));
+  fireEvent.click(await button('Quote'));
+  expect(screen.getByRole('blockquote').textContent).toBe('example.test');
+  const input = screen.getByRole('textbox', { name: 'Comment on this answer' });
+  fireEvent.change(input, { target: { value: 'Is this public?' } });
+  fireEvent.click(await button('Post'));
+  await screen.findByText(/Update unconfirmed/);
+  expect(input).toHaveProperty('value', 'Is this public?');
+  expect(input).toHaveProperty('readOnly', true);
+  expect(screen.queryByRole('button', { name: 'Post' })).toBeNull();
+  fireEvent.click(await button('Comments'));
+  fireEvent.click(await button('Comments'));
+  await act(async () => {
+    await result.client.refetchQueries({ queryKey: ['shared-answer-review'] });
+  });
+  expect(writes).toEqual([
+    {
+      operationId: expect.any(String),
+      body: 'Is this public?',
+      anchor: {
+        kind: 'text-quote',
+        start,
+        end,
+        exact: 'example.test',
+        prefix: markdown.slice(start - 32, start),
+        suffix: markdown.slice(end, end + 32),
+      },
+    },
+  ]);
+  expect(result.commands).toEqual([]);
+  expect(result.violations).toEqual([]);
+});
+
+test('switching to a revision asks before discarding a draft and posts only to the revised answer', async () => {
+  const writes: Record<string, unknown>[] = [];
+  const result = mount({
+    revision: true,
+    review: (path, input) => {
+      if (input) writes.push({ path, ...input });
+      const changed = path.includes('/updated/');
+      return ok({
+        reference: changed ? revised : reference,
+        ...(input
+          ? {
+              thread: {
+                ...opening,
+                events: [
+                  { ...fromTeammate, body: input.body, actorId: principalId },
+                ],
+              },
+            }
+          : { threads: changed ? [] : [opening] }),
+      });
+    },
+  });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  fireEvent.click(await button('Comments · 1'));
+  fireEvent.click(await button('Add comment'));
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Comment on this answer' }),
+    { target: { value: 'Only for the original' } },
+  );
+  expect(screen.getByText('Original')).toBeTruthy();
+  fireEvent.click(await button('Answer 2 · You'));
+  fireEvent.click(await button('Discard'));
+  fireEvent.click(await button('Comments'));
+  expect(screen.getByText('Revision 1')).toBeTruthy();
+  const field = screen.getByRole('textbox', { name: 'Comment on this answer' });
+  expect(field).toHaveProperty('value', '');
+  expect(screen.queryByText(fromTeammate.body)).toBeNull();
+  fireEvent.change(field, { target: { value: 'Looks good' } });
+  fireEvent.click(await button('Post'));
+  await waitFor(() => expect(field).toHaveProperty('value', ''));
+  expect(writes).toEqual([
+    {
+      path: '/api/tasks/review/room/agent-results/session/updated/review',
+      operationId: expect.any(String),
+      body: 'Looks good',
+      anchor: { kind: 'whole' },
+    },
+  ]);
+  expect(result.violations).toEqual([]);
+});
+
+test('an account change before posting removes comments and blocks the write', async () => {
+  const post = vi.fn();
+  const result = mount({
+    review: (_, input) => {
+      if (input) post(input);
+      return ok({ reference, threads: [opening] });
+    },
+  });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  fireEvent.click(await button('Comments · 1'));
+  fireEvent.click(await button('Add comment'));
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Comment on this answer' }),
+    { target: { value: 'Just for this account' } },
+  );
+  result.switchAccount();
+  fireEvent.click(await button('Post'));
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('region', { name: 'Answer comments' }),
+    ).toBeNull(),
+  );
+  expect(screen.queryByText(fromTeammate.body)).toBeNull();
+  expect(post).not.toHaveBeenCalled();
+});
+
+const selectedBody = '  Keep 11:00, please.\nThanks!  ';
+const discussion = {
+  ...opening,
+  events: [
+    fromTeammate,
+    {
+      kind: 'resolved',
+      actorId: principalId,
+      createdAt: fromTeammate.createdAt,
+      reason: 'Old reason',
+    },
+    {
+      kind: 'reopened',
+      actorId: principalId,
+      createdAt: fromTeammate.createdAt,
+    },
+    {
+      kind: 'reply',
+      actorId: principalId,
+      createdAt: fromTeammate.createdAt,
+      body: selectedBody,
+    },
+  ],
+};
+async function openReview() {
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  fireEvent.click(await button('Comments · 1'));
+}
+async function chooseReply() {
+  fireEvent.click(await button('Select feedback'));
+  const check = await screen.findByRole('checkbox', { name: /Keep 11:00/ });
+  expect(screen.getAllByRole('checkbox')).toHaveLength(2);
+  expect(await button('Preview')).toHaveProperty('disabled', true);
+  fireEvent.click(check);
+  fireEvent.click(await button('Preview'));
+  const prompt = await screen.findByRole('textbox', {
+    name: 'Instructions for agent',
+  });
+  fireEvent.change(prompt, { target: { value: 'Reconcile the timeline.' } });
+  return prompt;
+}
+
+test('explicit preview sends only checked events to the original agent and keeps unrelated drafts through withdrawal', async () => {
+  const result = mount({
+    availableModels: ['other', modelId],
+    review: () => ok({ reference, threads: [discussion] }),
+  });
+  await openReview();
+  fireEvent.change(field(), { target: { value: 'Unrelated question' } });
+  fireEvent.click(await button('Add comment'));
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'Comment on this answer' }),
+    { target: { value: 'Unposted draft' } },
+  );
+  const prompt = await chooseReply();
+  const dialog = screen.getByRole('dialog');
+  expect(dialog.textContent).toContain('editor · local-model');
+  expect(dialog.textContent).toContain(
+    `Selected review comments:\n1. ${JSON.stringify(selectedBody)}`,
+  );
+  expect(dialog.textContent).not.toContain(fromTeammate.body);
+  expect(dialog.textContent).not.toContain('Old reason');
+  fireEvent.keyDown(prompt, { key: 'Enter' });
+  expect(result.commands).toEqual([]);
+  const close = () =>
+    screen.queryByRole('button', { name: 'Close comment selection' });
+  expect(close()).toBeTruthy();
+  fireEvent.click(await button('Send feedback'));
+  expect(screen.getByRole('dialog')).toBe(dialog);
+  expect(close()).toBeNull();
+  fireEvent.click(await button('Withdraw'));
+  await screen.findByText('Request withdrawn');
+  expect(result.commands).toHaveLength(1);
+  expect(result.commands[0]).toMatchObject({
+    agentId,
+    modelId,
+    expectedActorId: principalId,
+    prompt: 'Reconcile the timeline.',
+    target: { kind: 'thread', thread },
+    context: {
+      results: [reference],
+      brief: { documentRevision: 'v1', digest: brief.digest },
+    },
+    review: [{ threadId: reviewId, ordinal: 4, body: selectedBody }],
+  });
+  expect(JSON.stringify(result.commands)).not.toContain('Unposted draft');
+  expect(field()).toHaveProperty('value', 'Unrelated question');
+  expect(
+    screen.getByRole('textbox', { name: 'Comment on this answer' }),
+  ).toHaveProperty('value', 'Unposted draft');
+  expect(result.violations).toEqual([]);
+});
+
+test.each([false, true])(
+  'a declined feedback request keeps its own instructions and requires another preview (lost reply: %s)',
+  async (loseAck) => {
+    const result = mount({
+      loseAck,
+      refuseRetry: true,
+      review: () => ok({ reference, threads: [discussion] }),
+    });
+    await openReview();
+    fireEvent.change(field(), { target: { value: 'Unrelated question' } });
+    await chooseReply();
+    fireEvent.click(await button('Send feedback'));
+    if (loseAck) {
+      fireEvent.click(await button('Retry'));
+      await waitFor(() => expect(result.commands).toHaveLength(2));
+      expect(result.commands[1]).toEqual(result.commands[0]);
+    }
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Select feedback',
+    });
+    await waitFor(() => expect(result.client.isFetching()).toBe(0));
+    expect(
+      within(dialog).getByRole('checkbox', { name: /Keep 11:00/ }),
+    ).toHaveProperty('checked', true);
+    fireEvent.click(await button('Preview'));
+    const prompt = await screen.findByRole('textbox', {
+      name: 'Instructions for agent',
+    });
+    expect(prompt).toHaveProperty('value', 'Reconcile the timeline.');
+    expect(screen.getByRole('dialog').textContent).toContain('Friday at 12');
+    fireEvent.click(await button('Send feedback'));
+    fireEvent.click(await button('Withdraw'));
+    await screen.findByText('Request withdrawn');
+    const updated = result.commands.at(-1);
+    expect(updated?.operationId).not.toBe(result.commands[0]?.operationId);
+    expect(updated).toMatchObject({
+      target: { kind: 'thread', thread },
+      context: { brief: { documentRevision: 'v2' }, results: [reference] },
+      review: [{ threadId: reviewId, ordinal: 4, body: selectedBody }],
+    });
+    expect(field()).toHaveProperty('value', 'Unrelated question');
+  },
+);
+
+test('an incompatible thread keeps the review instructions separate from the question', async () => {
+  const result = mount({
+    refuseRetry: true,
+    refusal: 'thread',
+    review: () => ok({ reference, threads: [discussion] }),
+  });
+  await openReview();
+  fireEvent.change(field(), { target: { value: 'Separate question' } });
+  await chooseReply();
+  fireEvent.click(await button('Send feedback'));
+  const dialog = screen.getByRole('dialog');
+  await within(dialog).findByText('This answer can no longer be refined.');
+  expect(
+    within(dialog).getByRole('textbox', { name: 'Instructions for agent' }),
+  ).toHaveProperty('value', 'Reconcile the timeline.');
+  expect(
+    within(dialog).queryByRole('button', { name: 'Send feedback' }),
+  ).toBeNull();
+  expect(result.commands).toHaveLength(1);
+  expect(field()).toHaveProperty('value', 'Separate question');
+});
+
+test('an Agent edit invalidates the feedback preview without losing selected comments or instructions', async () => {
+  const result = mount({
+    review: () => ok({ reference, threads: [discussion] }),
+  });
+  await openReview();
+  await chooseReply();
+  result.editAgent();
+  fireEvent.click(await button('Send feedback'));
+  fireEvent.click(await button('Preview'));
+  expect(result.commands).toEqual([]);
+  expect(
+    screen.getByRole('textbox', { name: 'Instructions for agent' }),
+  ).toHaveProperty('value', 'Reconcile the timeline.');
+  fireEvent.click(await button('Send feedback'));
+  await button('Withdraw');
+  expect(result.commands).toMatchObject([
+    {
+      expectedDefinitionFingerprint: `sha256:${'b'.repeat(64)}`,
+      review: [{ threadId: reviewId, ordinal: 4, body: selectedBody }],
+    },
+  ]);
+});
+
+test('preview names the selected revision and omits the original answer', async () => {
+  const result = mount({
+    revision: true,
+    review: (path) =>
+      path.includes('/updated/')
+        ? ok({ reference: revised, threads: [discussion] })
+        : ok({ reference, threads: [] }),
+  });
+  fireEvent.click(await button('Ask agent'));
+  fireEvent.click(await button('Answer 2 · You'));
+  fireEvent.click(await button('Comments · 1'));
+  await chooseReply();
+  const dialog = screen.getByRole('dialog');
+  fireEvent.click(within(dialog).getByText('Task brief and selected answer'));
+  const details = within(dialog).getByText('Updated answer').closest('details');
+  expect(details?.open).toBe(true);
+  expect(details?.textContent).toContain(brief.text);
+  expect(dialog.textContent).not.toContain(markdown);
+  expect(result.commands).toEqual([]);
+});
+
+test.each(['resolved', 'edited'])(
+  'a %s comment on the final read clears the preview and cannot dispatch stale text',
+  async (mode) => {
+    let thread = discussion;
+    const result = mount({
+      review: () => ok({ reference, threads: [thread] }),
+    });
+    await openReview();
+    await chooseReply();
+    thread =
+      mode === 'resolved'
+        ? {
+            ...discussion,
+            state: 'resolved',
+            events: [...discussion.events, discussion.events[1]],
+          }
+        : {
+            ...discussion,
+            events: [
+              ...discussion.events.slice(0, 3),
+              { ...fromTeammate, kind: 'reply', body: 'Changed' },
+            ],
+          };
+    fireEvent.click(await button('Send feedback'));
+    await screen.findByText('Comments changed. Choose again.');
+    expect(screen.queryByRole('button', { name: 'Send feedback' })).toBeNull();
+    expect(await button('Preview')).toHaveProperty('disabled', true);
+    expect(result.commands).toEqual([]);
+  },
+);
+
+test('a published reply is attributed once, opens only the exact revision and never becomes a selectable comment', async () => {
+  const linked = {
+    ...opening,
+    agentReplies: [
+      { reference: revised, agentId, requesterId: principalId, ordinals: [1] },
+    ],
+  };
+  const result = mount({
+    revision: true,
+    review: (path) =>
+      path.includes('/updated/')
+        ? ok({ reference: revised, threads: [] })
+        : ok({ reference, threads: [linked] }),
+  });
+  await openReview();
+  expect(screen.getByText(/Requested by you/)).toBeTruthy();
+  fireEvent.click(await button('Select feedback'));
+  const choices = await screen.findAllByRole('checkbox');
+  expect(choices).toHaveLength(1);
+  fireEvent.click(choices[0]);
+  fireEvent.click(await button('Cancel'));
+  fireEvent.click(await button('View answer 2'));
+  await screen.findByText('Revision 1');
+  await screen.findByText('Updated answer');
+  expect(screen.queryByRole('button', { name: 'View answer 2' })).toBeNull();
+  fireEvent.click(await button('Answer 1 · Teammate'));
+  fireEvent.click(await button('Comments · 1'));
+  fireEvent.click(await button('Select feedback'));
+  expect(await screen.findByRole('checkbox')).toHaveProperty('checked', false);
+  expect(result.commands).toEqual([]);
+});
+
+test('a reply with a different exact digest has no publication shortcut', async () => {
+  const linked = {
+    ...opening,
+    agentReplies: [
+      {
+        reference: { ...revised, proposalDigest: 'd'.repeat(64) },
+        agentId,
+        requesterId: principalId,
+        ordinals: [1],
+      },
+    ],
+  };
+  mount({ revision: true, review: () => ok({ reference, threads: [linked] }) });
+  await openReview();
+  await button('Select feedback');
+  expect(screen.queryByRole('button', { name: 'View answer 2' })).toBeNull();
+});
+
+test('a single oversized UTF-8 comment cannot enter the send preview', async () => {
+  const oversized = {
+    ...opening,
+    events: [{ ...fromTeammate, body: '月'.repeat(3000) }],
+  };
+  const result = mount({
+    review: () => ok({ reference, threads: [oversized] }),
+  });
+  await openReview();
+  fireEvent.click(await button('Select feedback'));
+  fireEvent.click(await screen.findByRole('checkbox'));
+  await screen.findByText('Select fewer or shorter comments.');
+  expect(await button('Preview')).toHaveProperty('disabled', true);
+  expect(result.commands).toEqual([]);
+});
+
+test('existing discussion keeps one Add comment action until requested and restores focus on cancel', async () => {
+  mount({ review: () => ok({ reference, threads: [discussion] }) });
+  await openReview();
+  expect(
+    screen.queryByRole('textbox', { name: 'Comment on this answer' }),
+  ).toBeNull();
+  expect(field()).toBeTruthy();
+  fireEvent.click(await button('Add comment'));
+  const composer = await screen.findByRole('textbox', {
+    name: 'Comment on this answer',
+  });
+  await waitFor(() => expect(document.activeElement).toBe(composer));
+  fireEvent.click(await button('Cancel'));
+  const add = await button('Add comment');
+  await waitFor(() => expect(document.activeElement).toBe(add));
+  expect(
+    screen.queryByRole('textbox', { name: 'Comment on this answer' }),
+  ).toBeNull();
 });
