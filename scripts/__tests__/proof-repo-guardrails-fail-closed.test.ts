@@ -321,21 +321,50 @@ describe('proof:repo-guardrails fails closed on a missing source', () => {
     const { status, output } = runProofCopy(undefined, {
       path: 'src-ui/src/hooks/usePushNotifications.ts',
       mutate: (source) => {
-        const call =
-          'await confirmBrowserPushRegistration(owner, subscription)';
+        const call = 'return syncBrowserPushSubscription({';
         expect(source).toContain(call);
-        return source.replace(
-          call,
-          'await retiredRegistration(owner, subscription)',
-        );
+        return source.replace(call, 'return retiredRegistration({');
       },
     });
     expect(output).toContain(
-      'usePushNotifications must call confirmBrowserPushRegistration from ./web-push-browser-registration.',
+      'usePushNotifications must call syncBrowserPushSubscription from ./web-push-browser-registration.',
     );
     expect(output).toContain('Repo guardrail proof failed');
     expect(status).toBe(1);
   });
+
+  test.each([
+    [
+      'confirmBrowserPushRegistration',
+      'await confirmBrowserPushRegistration(owner, subscription);',
+      `{
+        const confirmBrowserPushRegistration = async () => {};
+        await confirmBrowserPushRegistration(owner, subscription);
+      }`,
+    ],
+    [
+      'removeBrowserPushSubscription',
+      'await removeBrowserPushSubscription(subscription, owner, owners);',
+      '// await removeBrowserPushSubscription(subscription, owner, owners);',
+    ],
+  ])(
+    'Web Push sync must await the local %s',
+    (helper, call, replacement) => {
+      const { status, output } = runProofCopy(undefined, {
+        path: 'src-ui/src/hooks/web-push-browser-registration.ts',
+        mutate: (source) => {
+          expect(source).toContain(call);
+          return source.replace(call, replacement);
+        },
+      });
+      expect(output).toContain(
+        `syncBrowserPushSubscription must await its local ${helper}.`,
+      );
+      expect(output).toContain('Repo guardrail proof failed');
+      expect(status).toBe(1);
+    },
+    scaleLivenessMs(30_000),
+  );
 
   test('a same-named helper cannot replace the SDK Web Push binding', () => {
     const { status, output } = runProofCopy(undefined, {
