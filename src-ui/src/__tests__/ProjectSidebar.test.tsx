@@ -204,7 +204,7 @@ vi.mock('../contexts/NavigationContext', () => {
     navigate,
     setProject,
     setLayout,
-    pathname: '/',
+    pathname: presentation.pathname,
   });
   return {
     useNavigation: (
@@ -254,7 +254,7 @@ vi.mock('../contexts/ApiBaseContext', () => ({
  * `ProjectSidebarBoards` reads since #2158 — the section then threw on mount
  * and this file's lazy-boundary case saw the error alert it exists to refuse.
  */
-const presentation = vi.hoisted(() => ({ isMobile: false }));
+const presentation = vi.hoisted(() => ({ isMobile: false, pathname: '/' }));
 vi.mock('../hooks/useIsMobile', async (importActual) => ({
   ...(await importActual<typeof import('../hooks/useIsMobile')>()),
   useIsMobile: () => presentation.isMobile,
@@ -428,6 +428,7 @@ function InboxChrome() {
 function resetState() {
   sidebarPrincipal = undefined;
   projectedDecisions = [];
+  presentation.pathname = '/';
   presentation.isMobile = false;
   sidebarRegion.mainOccupant = undefined;
   for (const key of Object.keys(chats)) delete chats[key];
@@ -724,6 +725,15 @@ describe('ProjectSidebar Projects read failure (SH-09)', () => {
     renderSidebar(<ProjectSidebar />);
     expect(screen.getByText(/^From 4:52/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  });
+
+  test('Orbit keeps New Project without an empty project message', () => {
+    resetState();
+    presentation.pathname = '/standing-agents/daybreak';
+    projectsRead.confirmedEmpty = true;
+    renderSidebar(<ProjectSidebar />);
+    expect(screen.queryByText('No projects yet')).toBeNull();
+    expect(screen.getByRole('button', { name: 'New Project' })).toBeTruthy();
   });
 
   test('a confirmed zero-Projects answer is one shared empty row', () => {
