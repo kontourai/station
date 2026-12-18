@@ -10,6 +10,7 @@ import {
   publicRegistryCommandLine,
 } from '../engine-install/PublicRegistry';
 import { EngineSignInDisclosure } from '../engine-sign-in/EngineSignInDisclosure';
+import { EngineSignInPanel } from '../engine-sign-in/EngineSignInPanel';
 import { hostLabel } from '../host-action/host-action-copy';
 import { EngineStepHeader } from './EngineStepHeader';
 import type { ACPConnectionDraft } from './types';
@@ -248,6 +249,13 @@ export function ACPConnectionConfirmStage({
   const host = hostLabel(useDevicePresentation());
   // A public listing is confirmed by its exact command line; the server
   // refuses the add when the listing no longer matches it.
+  if (entry.managedRuntime) {
+    return (
+      <p className="acp-add-dialog__confirm-lead">
+        Station installs Kiro on {host}. Then you can connect your Kiro account.
+      </p>
+    );
+  }
   const launch =
     entry.source === 'registry' ? entry.publicRegistry?.hostLaunch : undefined;
   return (
@@ -391,6 +399,7 @@ export function ACPConnectionSetupStatus({
   attempt = 'add',
   engineName,
   connectionId,
+  managed = false,
   onSignedIn,
 }: {
   stage: ACPConnectionSetupStage;
@@ -398,6 +407,7 @@ export function ACPConnectionSetupStatus({
   error: string | null;
   /** The saved connection, so "Setup required" can offer its sign-in. */
   connectionId?: string;
+  managed?: boolean;
   /**
    * CI-R8: the probe's own most recent failure, when it has one. "This
    * provider needs more setup before it can run work" named nothing and both
@@ -432,6 +442,16 @@ export function ACPConnectionSetupStatus({
                   : `Checking ${engine}…`}
         </span>
       </div>
+    );
+  }
+  if (
+    stage === 'result' &&
+    managed &&
+    connectionId &&
+    label === 'Setup required'
+  ) {
+    return (
+      <EngineSignInPanel connectionId={connectionId} onSignedIn={onSignedIn} />
     );
   }
   if (stage === 'result' && label) {

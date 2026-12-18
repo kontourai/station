@@ -1,0 +1,7 @@
+{
+  "revision": "8231788a6da704bc11cbc967b44021cde22a3a9d",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the machine relationships guide against the new managed install and CLI account steps. The Station host continues to own the runtime and account action; supported approvals may be completed from the other device.","inputs":["docs/guides/connections.md"]}
+  ]
+}

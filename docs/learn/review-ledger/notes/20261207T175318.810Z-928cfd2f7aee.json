@@ -1,0 +1,13 @@
+{
+  "revision": "d118239c4fed69a76774dff11b78163e6f1aa773",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed managed Kiro confirmation after switching to the existing host label for paired clients. Agent setup, binding and tool activation keep the documented paths. The host copy guard and SDK readiness fixture passed.","inputs":["src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed managed Kiro confirmation after switching to the existing host label for paired clients. Agent setup, binding and tool activation keep the documented paths. The host copy guard and SDK readiness fixture passed.","inputs":["src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed managed Kiro confirmation after switching to the existing host label for paired clients. Agent setup, binding and tool activation keep the documented paths. The host copy guard and SDK readiness fixture passed.","inputs":["src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed managed Kiro confirmation after switching to the existing host label for paired clients. Agent setup, binding and tool activation keep the documented paths. The host copy guard and SDK readiness fixture passed.","inputs":["src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx"]}
+  ]
+}

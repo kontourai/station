@@ -1,0 +1,13 @@
+{
+  "revision": "8231788a6da704bc11cbc967b44021cde22a3a9d",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed agent setup and the self-configuring example against the changed add-engine stage. The managed Kiro result shows its install and sign-in inline. Existing Agent creation, binding and tool activation steps still use their documented paths.","inputs":["src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed agent setup and the self-configuring example against the changed add-engine stage. The managed Kiro result shows its install and sign-in inline. Existing Agent creation, binding and tool activation steps still use their documented paths.","inputs":["src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed agent setup and the self-configuring example against the changed add-engine stage. The managed Kiro result shows its install and sign-in inline. Existing Agent creation, binding and tool activation steps still use their documented paths.","inputs":["src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed agent setup and the self-configuring example against the changed add-engine stage. The managed Kiro result shows its install and sign-in inline. Existing Agent creation, binding and tool activation steps still use their documented paths.","inputs":["src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx"]}
+  ]
+}

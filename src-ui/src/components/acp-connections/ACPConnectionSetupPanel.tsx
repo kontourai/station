@@ -157,8 +157,10 @@ export function ACPConnectionSetupPanel({
     ? (registryEntries?.find((item) => item.id === state.selectedEntry?.id) ??
       state.selectedEntry)
     : null;
+  const managed = Boolean(liveEntry?.managedRuntime);
   const installed =
     !liveEntry || registryEntryDiscovery(liveEntry) !== 'not-installed';
+  const canConnect = managed || installed;
   // Look for the engine again: after Station's installer finished, or when the
   // person says they installed it another way.
   const checkAgain = () => {
@@ -196,7 +198,7 @@ export function ACPConnectionSetupPanel({
     (state.draft.name || 'this engine');
 
   const installer =
-    state.selectedEntry?.source === 'core' ? (
+    state.selectedEntry?.source === 'core' && !managed ? (
       <EngineInstallTerminal
         id={state.selectedEntry.id}
         installNeeded={!installed}
@@ -226,7 +228,7 @@ export function ACPConnectionSetupPanel({
         editing={editing}
         entry={state.selectedEntry}
         {...(editConnection ? { connection: editConnection } : {})}
-        installed={installed}
+        installed={canConnect}
       />
       <div className="engine-setup__body">
         {detectionNotice && installed ? (
@@ -234,10 +236,10 @@ export function ACPConnectionSetupPanel({
             {detectionNotice}
           </p>
         ) : null}
-        {state.stage === 'confirm' && liveEntry && installed && (
+        {state.stage === 'confirm' && liveEntry && canConnect && (
           <ACPConnectionConfirmStage entry={liveEntry} />
         )}
-        {state.stage === 'confirm' && liveEntry && !installed ? (
+        {state.stage === 'confirm' && liveEntry && !canConnect ? (
           liveEntry.source === 'core' ? (
             <EngineNotInstalledStep
               installer={installer}
@@ -279,6 +281,7 @@ export function ACPConnectionSetupPanel({
           firstContact={awaitingFirstContact}
           attempt={state.attempt}
           engineName={engineName}
+          managed={managed}
           onSignedIn={() => void retryCheck()}
         />
         {state.stage === 'result' &&
@@ -290,7 +293,7 @@ export function ACPConnectionSetupPanel({
           stage={state.stage}
           isCustom={isCustom}
           canSubmit={Boolean(state.draft.name && state.draft.command)}
-          canConfirm={installed && !installerRunning}
+          canConfirm={canConnect && !installerRunning}
           ready={readiness?.statusLabel === 'Ready'}
           firstContact={awaitingFirstContact}
           canRetryCheck={
@@ -299,7 +302,11 @@ export function ACPConnectionSetupPanel({
             readiness?.isSlow === true
           }
           errorKind={state.errorKind}
-          confirmLabel={`Connect ${state.selectedEntry?.name ?? engineName}`}
+          confirmLabel={
+            managed
+              ? 'Set up Kiro'
+              : `Connect ${state.selectedEntry?.name ?? engineName}`
+          }
           engineName={engineName}
           onBack={onBack}
           onConfirm={() => void submit(liveEntry)}

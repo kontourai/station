@@ -67,12 +67,14 @@ function InstallBlock({
   if (state.kind === 'installing')
     return (
       <small role="status" aria-live="polite">
-        {`Installing ${engineName} ${install.version}: ${megabytes(state.receivedBytes)} of ${megabytes(state.totalBytes)}.`}
+        {state.totalBytes
+          ? `Installing Kiro · ${megabytes(state.receivedBytes)} of ${megabytes(state.totalBytes)}`
+          : 'Installing Kiro…'}
       </small>
     );
   return (
     <div className="engine-sign-in__keys">
-      <strong>Install</strong>
+      <strong>Install the Kiro engine</strong>
       {state.kind === 'failed' && (
         <small role="alert">
           {INSTALL_FAILURE[state.reason]}
@@ -80,7 +82,8 @@ function InstallBlock({
         </small>
       )}
       <small>
-        {`Downloads ${engineName} ${install.version} and its Node.js build, checked against pinned checksums and installed read-only; it never updates itself.`}
+        Station downloads and verifies the engine on this computer. You'll
+        connect your account next.
       </small>
       {!allowed && (
         <small>This device is not allowed to install engines.</small>
@@ -96,7 +99,7 @@ function InstallBlock({
           pending={mutation.isPending}
           onClick={() => mutation.mutate({ consent: true })}
         >
-          {state.kind === 'failed' ? 'Try the install again' : 'Install'}
+          {state.kind === 'failed' ? 'Retry installation' : 'Install Kiro'}
         </Button>
       </div>
       {mutation.error && (
@@ -109,6 +112,18 @@ function InstallBlock({
 }
 
 type HostAuthIdentityChoice = EngineHostAuthView['identities'][number];
+
+const IDENTITY_LABEL: Record<HostAuthIdentityChoice, string> = {
+  'builder-id': 'AWS Builder ID',
+  'identity-center': 'IAM Identity Center',
+  social: 'Google or GitHub',
+};
+
+const IDENTITY_DETAIL: Record<HostAuthIdentityChoice, string> = {
+  'builder-id': 'Use a verification code on any device',
+  'identity-center': 'Use your organization’s AWS start URL',
+  social: 'Use a browser on the Station computer',
+};
 
 const SOCIAL_PROVIDER_LABEL: Record<string, string> = {
   google: 'Google',
@@ -125,6 +140,28 @@ function signedInLabel(
   return 'Signed in with AWS Builder ID.';
 }
 
+function CopyDeviceCode({ code }: { code: string }) {
+  const [feedback, setFeedback] = useState('');
+  return (
+    <>
+      <Button
+        size="sm"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(code);
+            setFeedback('Copied');
+          } catch {
+            setFeedback('Select and copy the code manually.');
+          }
+        }}
+      >
+        Copy code
+      </Button>
+      <small role="status">{feedback}</small>
+    </>
+  );
+}
+
 function LoginProgress({
   login,
   onCancel,
@@ -134,6 +171,7 @@ function LoginProgress({
   onCancel: () => void;
   cancelling: boolean;
 }) {
+  const verificationUri = login.verificationUri;
   if (login.phase === 'failed')
     return (
       <p className="engine-sign-in__attempt" role="alert">
@@ -156,23 +194,24 @@ function LoginProgress({
     <div className="engine-sign-in__attempt" role="status" aria-live="polite">
       {login.phase === 'awaiting-approval' && login.userCode ? (
         <>
-          <span>
-            Open the link and enter the code <code>{login.userCode}</code> to
-            approve the sign-in.
-          </span>
-          {login.verificationUri && (
-            <span className="engine-sign-in__link">
-              <code>{login.verificationUri}</code>
+          <strong>Approve sign-in on any device</strong>
+          <span>Open the verification page and enter this code.</span>
+          <div className="engine-sign-in__link">
+            <code>{login.userCode}</code>
+            <CopyDeviceCode code={login.userCode} key={login.userCode} />
+          </div>
+          {verificationUri && (
+            <div>
               <Button
                 size="sm"
-                onClick={() =>
-                  void openExternalLink(login.verificationUri as string)
-                }
+                variant="primary"
+                onClick={() => void openExternalLink(verificationUri)}
               >
-                Open link
+                Open verification page
               </Button>
-            </span>
+            </div>
           )}
+          <small>Waiting for approval…</small>
         </>
       ) : login.phase === 'awaiting-approval' && login.authorizationUrl ? (
         <>
@@ -257,9 +296,12 @@ export function EngineHostAuthSection({
     current?.phase === 'awaiting-approval' ||
     current?.phase === 'verifying';
   const status = hostAuth.status;
+  const installed =
+    !hostAuth.install || hostAuth.install.state.kind === 'installed';
   const error = loginMutation.error || signOut.error;
   const canStart =
     signInAllowed &&
+    installed &&
     engineOn &&
     !running &&
     hostAuth.policy === 'allowed' &&
@@ -279,9 +321,9 @@ export function EngineHostAuthSection({
           scope={scope}
         />
       )}
-      {status && (
+      {status && installed && (
         <>
-          <strong>Kiro sign-in kept by Station</strong>
+          <strong>Kiro account</strong>
           {hostAuth.policy === 'off' && (
             <small role="alert">
               Your organization's policy stops Station giving engines a sign-in.
@@ -306,17 +348,18 @@ export function EngineHostAuthSection({
               Kiro no longer accepts the saved sign-in. Sign in again.
             </small>
           )}
-          {current && (
-            <LoginProgress
-              login={current}
-              cancelling={
-                loginMutation.isPending &&
-                loginMutation.variables?.kind === 'cancel'
-              }
-              onCancel={() => loginMutation.mutate({ kind: 'cancel' })}
-            />
-          )}
-          {status.state !== 'signed-in' && (
+          {current &&
+            (current.phase !== 'completed' || status.state !== 'signed-in') && (
+              <LoginProgress
+                login={current}
+                cancelling={
+                  loginMutation.isPending &&
+                  loginMutation.variables?.kind === 'cancel'
+                }
+                onCancel={() => loginMutation.mutate({ kind: 'cancel' })}
+              />
+            )}
+          {status.state !== 'signed-in' && !running && (
             <form
               className="engine-sign-in__key"
               onSubmit={(event) => {
@@ -335,23 +378,24 @@ export function EngineHostAuthSection({
                 });
               }}
             >
-              <label htmlFor={`host-auth-identity-${connectionId}`}>
-                Sign in with
-              </label>
-              <select
-                id={`host-auth-identity-${connectionId}`}
-                value={identity}
-                disabled={!signInAllowed || !engineOn || running}
-                onChange={(event) =>
-                  setIdentity(event.target.value as HostAuthIdentityChoice)
-                }
-              >
-                <option value="builder-id">AWS Builder ID</option>
-                <option value="identity-center">IAM Identity Center</option>
-                {hostAuth.identities.includes('social') && (
-                  <option value="social">Google or GitHub</option>
-                )}
-              </select>
+              <fieldset className="engine-sign-in__providers">
+                <legend>Choose a sign-in provider</legend>
+                {hostAuth.identities.map((choice) => (
+                  <label key={choice}>
+                    <input
+                      type="radio"
+                      name={`host-auth-identity-${connectionId}`}
+                      checked={identity === choice}
+                      disabled={!signInAllowed || !engineOn}
+                      onChange={() => setIdentity(choice)}
+                    />
+                    <span>
+                      <strong>{IDENTITY_LABEL[choice]}</strong>
+                      <small>{IDENTITY_DETAIL[choice]}</small>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
               {identity === 'identity-center' && (
                 <>
                   <input
@@ -380,21 +424,18 @@ export function EngineHostAuthSection({
                   loginMutation.variables?.kind === 'start'
                 }
               >
-                Sign in
+                {current?.phase === 'failed' ? 'Try again' : 'Continue'}
               </Button>
             </form>
           )}
           {status.state !== 'signed-in' &&
+            !running &&
             hostAuth.socialSignIn === 'needs-browser-on-host' && (
               <small>
                 Google and GitHub sign-in needs a browser on the computer
                 Station runs on.
               </small>
             )}
-          <small>
-            For this engine only: {engineName} gets short-lived access tokens,
-            never the refresh token.
-          </small>
         </>
       )}
       {error && (

@@ -1,0 +1,13 @@
+{
+  "revision": "effe8b7f6b064f2a5701202866a85b33ee537a38",
+
+  "notes": [
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked the runtime wiring against the managed-engine installation and Kiro host-auth owners. The new personal-host selector and sign-in terminal journal reader belong to EngineSignInService. Managed KAS still uses the host-auth vault and its existing device and portal flows.","inputs":["docs/architecture/modules/background-services.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Compared the runtime route changes with the transcript preview decision. The sign-in reader accesses only the internal engine sign-in terminal scope. No MCP catalog lookup, workspace authorization, stamped result or app mounting path changes.","inputs":["docs/decisions/mcp-app-transcript-previews.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/engines.md","note":"Checked the Kiro CLI, Kiro (KAS), managed Kiro and Grok Build rows against the builtin ACP descriptors. The reviewed host CLI actions share the Kiro CLI login and keep Grok separate. They preserve engine identities, protocols and the separate managed installation.","inputs":["docs/user/engines.md","src-server/providers/llm/builtin-acp-engines.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reconciled the Task review evidence strip with the Engine account management listing. Verified the personal-host-only preview binding and disabled fallback, Kiro alias scope, supported logout checks, account-action opt-in and paired command permissions. Live provider consent and a paired phone remain unverified.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

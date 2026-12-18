@@ -1,0 +1,7 @@
+{
+  "owner": "@briananderson1222",
+  "introducedAt": "2026-11-24",
+  "reviewBy": "2027-01-25",
+  "promotionCriteria": "Verify the disabled path, paired-device authorization, cancellation without account changes, and a live Google account switch followed by a successful Kiro turn. Record the on/off comparison and 30 days without a fix.",
+  "extensions": []
+}
