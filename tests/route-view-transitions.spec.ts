@@ -15,6 +15,8 @@ import { json, mockTaskFirstHome } from './helpers/task-first-home';
 
 interface TransitionRecord {
   direction: string | null;
+  /** The departing page's heading in the frame the browser captures. */
+  capturedHeading: string | null;
   startedAt: number;
   readyAt: number | null;
   finishedAt: number | null;
@@ -52,6 +54,7 @@ async function recordViewTransitions(page: Page) {
     ) {
       const record: TransitionRecord = {
         direction: this.documentElement.getAttribute('data-route-transition'),
+        capturedHeading: null,
         startedAt: performance.now(),
         readyAt: null,
         finishedAt: null,
@@ -64,6 +67,12 @@ async function recordViewTransitions(page: Page) {
         dock: null,
       };
       records.push(record);
+      // Animation-frame callbacks run before the browser captures the old
+      // state in that frame, so this reads what the outgoing snapshot shows.
+      requestAnimationFrame(() => {
+        record.capturedHeading =
+          this.querySelector('main h1')?.textContent ?? null;
+      });
       const transition = native.apply(this, args);
       transition.ready.then(
         () => {
@@ -267,6 +276,8 @@ test.describe('page transitions', () => {
     await settled(page, 1);
     const [forward] = await transitions(page);
     expect(forward.direction).toBe('forward');
+    // The browser captured the page being left, not the arriving one.
+    expect(forward.capturedHeading).toBe('Mission Control');
     expect(forward.skipped).toBe(false);
     // The outlet is the one captured, animated element; the root — and with
     // it the sidebar, toolbar and banners — is not in any snapshot.
@@ -309,6 +320,19 @@ test.describe('page transitions', () => {
       'forward',
       'back',
     ]);
+    expect(records.map((record) => record.capturedHeading)).toEqual([
+      'Mission Control',
+      'Automations',
+      'Customize',
+    ]);
+
+    // Home is `main`'s occupant at `/`: the shell must not render it ahead of
+    // the capture either.
+    await goTo(page, 'Home', 'Mission Control');
+    await settled(page, 4);
+    const home = (await transitions(page))[3];
+    expect(home.direction).toBe('forward');
+    expect(home.capturedHeading).toBe('Automations');
   });
 
   test('a hop pressed during a transition is taken at once and ends the first', async ({

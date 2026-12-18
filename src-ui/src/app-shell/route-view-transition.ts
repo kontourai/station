@@ -56,6 +56,8 @@ export const ROUTE_TRANSITION_ATTRIBUTE = 'data-route-transition';
 
 /** Held work for a transition whose update callback has not run yet. */
 let held: (() => void)[] | null = null;
+/** The pathname of the page being left while work is held. */
+let heldPathname: string | null = null;
 let applying = 0;
 let latest: ViewTransition | null = null;
 
@@ -68,13 +70,29 @@ export function isApplyingRouteTransition(): boolean {
   return applying > 0;
 }
 
-function pathAndQuery(href: string): string {
+/**
+ * The pathname the shell renders its route from. The URL changes the moment a
+ * hop commits, but while the hop is held for capture the outgoing page is
+ * still the one on screen, and App's `/` check must keep agreeing with it: a
+ * region change made in the same press (Home placing itself in `main`) would
+ * otherwise re-render App onto the arriving page before the browser captured
+ * the departing one. Outside a held hop this is the live pathname.
+ */
+export function renderedLocationPathname(): string {
+  return heldPathname ?? window.location.pathname;
+}
+
+function parseHref(href: string): URL | null {
   try {
-    const url = new URL(href, 'http://station.invalid');
-    return `${url.pathname}${url.search}`;
+    return new URL(href, 'http://station.invalid');
   } catch {
-    return href;
+    return null;
   }
+}
+
+function pathAndQuery(href: string): string {
+  const url = parseHref(href);
+  return url ? `${url.pathname}${url.search}` : href;
 }
 
 function changesPage(hop: RouteHop): boolean {
@@ -129,17 +147,23 @@ export function commitRouteChange(apply: () => void, hop?: RouteHop): void {
     return;
   }
   const work = [apply];
+  const release = () => {
+    if (held !== work) return;
+    held = null;
+    heldPathname = null;
+  };
   held = work;
+  heldPathname = parseHref(hop.from)?.pathname ?? null;
   const root = document.documentElement;
   root.setAttribute(ROUTE_TRANSITION_ATTRIBUTE, hop.direction);
   let transition: ViewTransition;
   try {
     transition = document.startViewTransition(() => {
-      if (held === work) held = null;
+      release();
       runHeld(work);
     });
   } catch {
-    if (held === work) held = null;
+    release();
     root.removeAttribute(ROUTE_TRANSITION_ATTRIBUTE);
     runHeld(work);
     return;

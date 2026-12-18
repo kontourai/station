@@ -167,7 +167,9 @@ Suspense boundary on screen, so a cold chunk would hold the departing page with
 no skeleton and no pending route. Instead the navigation store holds its
 notification and App's location read for the one frame the browser needs to
 capture the outgoing page, then applies them together in one synchronous
-render. A cold page cross-fades to its skeleton; the page that later replaces
+render; until then App renders from the pathname being left, so a region
+change made by the same press (Home placing itself in `main`) cannot put the
+arriving page into the outgoing snapshot. A cold page cross-fades to its skeleton; the page that later replaces
 the skeleton enters through the ordinary entrance, and a page that arrives
 inside the transition skips it. A replaced entry (a redirect), a same-surface
 change, an open phone drawer, a hidden document and a browser without the API

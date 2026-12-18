@@ -21,7 +21,10 @@ import { PromptLinkHost } from './app-shell/PromptLinkHost';
 import { resolveLayoutChatPlacement } from './app-shell/project-layout-kind';
 import { MainRegionSurface, RegionShells } from './app-shell/RegionShells';
 import { resolveHomeSurface } from './app-shell/resolve-home-surface';
-import { commitRouteChange } from './app-shell/route-view-transition';
+import {
+  commitRouteChange,
+  renderedLocationPathname,
+} from './app-shell/route-view-transition';
 import {
   getLegacyPathRedirect,
   getParentView,
@@ -501,14 +504,17 @@ function App({
     currentView.type === 'chats' &&
     !currentView.usage &&
     visibility.previewsLoading;
+  // The live pathname, except while an opt-in page transition holds the
+  // outgoing page for capture (`renderedLocationPathname`).
+  const routePathname = renderedLocationPathname();
   const displayCurrentView: NavigationView =
-    window.location.pathname === '/'
+    routePathname === '/'
       ? { type: 'home' }
       : currentView.type === 'chats' &&
           !currentView.usage &&
           !chatWorkspace.enabled &&
           !chatsPreviewPending
-        ? { type: 'not-found', path: window.location.pathname }
+        ? { type: 'not-found', path: routePathname }
         : currentView;
   const isPanePopOut =
     isSecondaryWindow && displayCurrentView.type === 'workspace-pane';
@@ -697,7 +703,7 @@ function App({
   // scroll memory belongs here rather than in any route. Keyed on pathname —
   // the same key an in-app navigation and a browser Back both land on.
   const contentViewRef = useRef<HTMLDivElement>(null);
-  useScrollRestoration(contentViewRef, window.location.pathname);
+  useScrollRestoration(contentViewRef, routePathname);
   // On a folded display the route outlet keeps its column off the crease
   // (`.fold-avoid-crease`); a split layout inside it snaps to the crease
   // itself instead.
@@ -889,7 +895,7 @@ function App({
                         <WorkspaceStationState />
                       )}
                       <SetupReturnNotice />
-                      {window.location.pathname === '/' ? (
+                      {routePathname === '/' ? (
                         // #928 C2a: `/` renders the `main` region's occupant.
                         // Home (the default, and what a null occupant means) is
                         // `renderHomeRoute` above; any other surface renders its
