@@ -26,9 +26,171 @@
             <h1 id="whats-new">What's new</h1>
 <p>Nightly publications record what changed since the previous ship on that channel. This page is generated from the <a href="https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md">deploy ledger</a>. It lists up to 8 of the newest slices that carry a changelog. One slice covers every channel that shipped the same commit with the same feature and fix lines. The ledger keeps the gate result, the workflow run, and every older row.</p>
 <h2 id="2026-12-18">2026-12-18</h2>
+<p>Nightly desktop <code>0.2.0-nightly.20261218.1</code> · Nightly for Android <code>0.2.0-nightly.20261218.1</code></p>
+<p><a href="https://github.com/kontourai/station/commit/595ecb4cb12922b010a1c7277c62126d3f50693d"><code>595ecb4</code></a></p>
+<h3 id="features">Features</h3>
+<ul>
+<li><a href="https://github.com/kontourai/station/pull/6589">#6589</a> feat(orbit): customize dashboards, dock chat and organize sidebar pins
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6594">#6594</a> feat(projects): inspect Open Factory 0.2.0 declarations from a Project checkout
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6562">#6562</a> feat(ui): group actionable alerts and follow Appearance motion preferences
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6576">#6576</a> feat(plugins): follow signed publisher updates with verified recovery
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6599">#6599</a> feat(desktop): coordinate app and local server updates after confirmation
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6571">#6571</a> feat(plugins): let trusted apps read a personal MCP resource
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6546">#6546</a> feat(sharing): verify Task handoffs across reviewers, teams and Stations
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6586">#6586</a> feat(dev): walk through a Station review using Open Factory 0.2.0
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6138">#6138</a> feat(automation): set up and follow new issue and pull request triggers in Settings and the Task view, behind a preview (#5869)
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6579">#6579</a> feat(previews): graduate workload budgets and fix trust and recovery blockers
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6545">#6545</a> feat(connect): guide remote access, improve phone pairing and remember verified devices
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6568">#6568</a> feat(appearance): add theme-aware backgrounds and protect text over photos
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6577">#6577</a> feat(desktop): update signed local servers with idle or confirmed restarts
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6524">#6524</a> feat(tasks): import issues and review updates for GitHub, Jira and Linear
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6536">#6536</a> feat(ui): show live speech activity and agent identity in Station Voice calls
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6566">#6566</a> feat(knowledge): improve scoped search and benchmark retrieval against KiroCrew
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6569">#6569</a> feat(scheduler): wake one-time jobs on time and verify rehearsal runs
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6548">#6548</a> feat(orbit): give recurring work a dedicated chat, run reports and a schedule
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6541">#6541</a> feat(station): support native Windows room copies, moves and transfer controllers
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6544">#6544</a> feat(server): reserve safe idle restarts for desktop-managed Stations
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6543">#6543</a> feat(plugins): offer Project Board for offline installation
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6539">#6539</a> feat(desktop): restore the local Station home after an interrupted host update
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6458">#6458</a> feat(knowledge): search across sources and review chat corrections and routines
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6535">#6535</a> feat(ui): preview a decision-first Notifications inbox with project grouping
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6467">#6467</a> feat(station): keep room sends local and verify moves between paired Stations
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6501">#6501</a> feat(desktop): verify and stage signed host updates without replacing the running host
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6534">#6534</a> feat(ui): talk about a live Browser or Device view while driving it
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6332">#6332</a> feat(memory): control first-turn recall, review chat memories and protect room boundaries
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6459">#6459</a> feat(review): accept an exact shared Task answer and reopen it after handoff
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6498">#6498</a> feat(desktop): offer local setup at first launch and theme-aware workspace backgrounds
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6463">#6463</a> feat(rooms): inspect Project chat Agents and review Task team invitations
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6462">#6462</a> feat(native): upgrade to Tauri 2.13 and preview Project sites, badges and tray actions
+</li>
+</ul>
+<h3 id="fixes">Fixes</h3>
+<ul>
+<li><a href="https://github.com/kontourai/station/pull/6660">#6660</a> fix(copilot): send composed ambient context once
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6656">#6656</a> fix(desktop): explain when a newer Station home prevents startup
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6659">#6659</a> fix(android): raise the native library ceiling for embedded UI growth
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6641">#6641</a> fix(cli): create Windows instance state with private permissions atomically
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6646">#6646</a> fix(ci): require complete dependency audits before closing incidents
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6636">#6636</a> fix(apps): show separate installs and guide source changes in Discover
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6601">#6601</a> fix(previews): retire Chat apps and correct Session waits, sign-in reads and preview controls
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6612">#6612</a> fix(knowledge): improve scoped recall and speed up repeated searches
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6585">#6585</a> fix(desktop): clear Project browser cookies and storage on macOS and Windows
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6598">#6598</a> fix(release): find Tauri's versioned NSIS compiler in the Windows space proof
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6596">#6596</a> fix(automation): show the actual GitHub event before confirming a rule
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6550">#6550</a> fix(server): refuse full-access workspace starts without confinement
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6632">#6632</a> fix(chat): repair main after the phone composer redesign
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6574">#6574</a> fix(chat): compact the phone composer and surface project navigation in the header
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6564">#6564</a> fix(tooling): check edits before commit and require real focused test results
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6578">#6578</a> fix(chat): keep long model names clear of reply actions
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6573">#6573</a> fix(ui): give phone addresses, live questions and docked devices more room
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6567">#6567</a> fix(desktop): keep local apps on the supervised Station route
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6560">#6560</a> fix(search): show matching messages first and keep your place when you return
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6561">#6561</a> fix(native): update enrollment HPKE and retire withdrawn Rust packages
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6547">#6547</a> fix(ui): focus Settings results, restore Project search focus and prevent WebKit reload stalls
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6549">#6549</a> fix(desktop): simplify the tray around local server controls
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6540">#6540</a> fix(visual-assistance): route dev questions and keep pointer hints out of answers
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6538">#6538</a> fix(deps): remove the remaining Zod 3 dependency and expired exception
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6455">#6455</a> fix: harden credential masking, inventory access and verification guardrails
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6537">#6537</a> fix(deps): remove vulnerable VoltAgent telemetry and UUID resolutions
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6525">#6525</a> fix(ui): simplify Appearance and account settings and automate preview and native checks
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6533">#6533</a> fix(apps): align Discover sources and show mobile filter results
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6532">#6532</a> fix(deps): resolve Babel’s semver 6 to 6.3.2
+</li>
+</ul>
+<h2 id="2026-12-18-1">2026-12-18</h2>
+<p>Nightly npm package <code>0.13.0-nightly.20261218.50246286819</code></p>
+<p><a href="https://github.com/kontourai/station/commit/595ecb4cb12922b010a1c7277c62126d3f50693d"><code>595ecb4</code></a></p>
+<h3 id="features-1">Features</h3>
+<ul>
+<li><a href="https://github.com/kontourai/station/pull/6589">#6589</a> feat(orbit): customize dashboards, dock chat and organize sidebar pins
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6594">#6594</a> feat(projects): inspect Open Factory 0.2.0 declarations from a Project checkout
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6562">#6562</a> feat(ui): group actionable alerts and follow Appearance motion preferences
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6576">#6576</a> feat(plugins): follow signed publisher updates with verified recovery
+</li>
+</ul>
+<h3 id="fixes-1">Fixes</h3>
+<ul>
+<li><a href="https://github.com/kontourai/station/pull/6660">#6660</a> fix(copilot): send composed ambient context once
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6656">#6656</a> fix(desktop): explain when a newer Station home prevents startup
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6659">#6659</a> fix(android): raise the native library ceiling for embedded UI growth
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6641">#6641</a> fix(cli): create Windows instance state with private permissions atomically
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6646">#6646</a> fix(ci): require complete dependency audits before closing incidents
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6636">#6636</a> fix(apps): show separate installs and guide source changes in Discover
+</li>
+<li><a href="https://github.com/kontourai/station/pull/6601">#6601</a> fix(previews): retire Chat apps and correct Session waits, sign-in reads and preview controls
+</li>
+</ul>
+<h2 id="2026-12-18-2">2026-12-18</h2>
 <p>Nightly npm package <code>0.13.0-nightly.20261218.50197274028</code></p>
 <p><a href="https://github.com/kontourai/station/commit/62ef02f832e6a111e8335b3e9d0871a1917d96d8"><code>62ef02f</code></a></p>
-<h3 id="fixes">Fixes</h3>
+<h3 id="fixes-2">Fixes</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6612">#6612</a> fix(knowledge): improve scoped recall and speed up repeated searches
 </li>
@@ -44,7 +206,7 @@
 <h2 id="2026-12-17">2026-12-17</h2>
 <p>Nightly npm package <code>0.13.0-nightly.20261217.50162197277</code></p>
 <p><a href="https://github.com/kontourai/station/commit/f0731fc17ab58b70c9a71fae7d09e2e28188d2d8"><code>f0731fc</code></a></p>
-<h3 id="features">Features</h3>
+<h3 id="features-2">Features</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6599">#6599</a> feat(desktop): coordinate app and local server updates after confirmation
 </li>
@@ -58,7 +220,7 @@
 <h2 id="2026-12-17-1">2026-12-17</h2>
 <p>Nightly npm package <code>0.13.0-nightly.20261217.50107332195</code></p>
 <p><a href="https://github.com/kontourai/station/commit/24c7d22170abe9a4ccbc23374bf26a7c2947fcba"><code>24c7d22</code></a></p>
-<h3 id="features-1">Features</h3>
+<h3 id="features-3">Features</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6138">#6138</a> feat(automation): set up and follow new issue and pull request triggers in Settings and the Task view, behind a preview (#5869)
 </li>
@@ -79,7 +241,7 @@
 <li><a href="https://github.com/kontourai/station/pull/6569">#6569</a> feat(scheduler): wake one-time jobs on time and verify rehearsal runs
 </li>
 </ul>
-<h3 id="fixes-1">Fixes</h3>
+<h3 id="fixes-3">Fixes</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6632">#6632</a> fix(chat): repair main after the phone composer redesign
 </li>
@@ -95,14 +257,14 @@
 <h2 id="2026-12-17-2">2026-12-17</h2>
 <p>Nightly npm package <code>0.13.0-nightly.20261217.49962521657</code></p>
 <p><a href="https://github.com/kontourai/station/commit/d3352e502910499d286e1079ab835c1b3589990e"><code>d3352e5</code></a></p>
-<h3 id="features-2">Features</h3>
+<h3 id="features-4">Features</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6548">#6548</a> feat(orbit): give recurring work a dedicated chat, run reports and a schedule
 </li>
 <li><a href="https://github.com/kontourai/station/pull/6541">#6541</a> feat(station): support native Windows room copies, moves and transfer controllers
 </li>
 </ul>
-<h3 id="fixes-2">Fixes</h3>
+<h3 id="fixes-4">Fixes</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6567">#6567</a> fix(desktop): keep local apps on the supervised Station route
 </li>
@@ -114,7 +276,7 @@
 <h2 id="2026-12-16">2026-12-16</h2>
 <p>Nightly npm package <code>0.13.0-nightly.20261216.49914741743</code></p>
 <p><a href="https://github.com/kontourai/station/commit/c902ded4f1998a5b1997b6f2845d1987cf45bf0f"><code>c902ded</code></a></p>
-<h3 id="features-3">Features</h3>
+<h3 id="features-5">Features</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6544">#6544</a> feat(server): reserve safe idle restarts for desktop-managed Stations
 </li>
@@ -143,7 +305,7 @@
 <li><a href="https://github.com/kontourai/station/pull/6462">#6462</a> feat(native): upgrade to Tauri 2.13 and preview Project sites, badges and tray actions
 </li>
 </ul>
-<h3 id="fixes-3">Fixes</h3>
+<h3 id="fixes-5">Fixes</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6547">#6547</a> fix(ui): focus Settings results, restore Project search focus and prevent WebKit reload stalls
 </li>
@@ -167,7 +329,7 @@
 <h2 id="2026-12-16-1">2026-12-16</h2>
 <p>Nightly desktop <code>0.2.0-nightly.20261216.1</code> · Nightly for Android <code>0.2.0-nightly.20261216.1</code></p>
 <p><a href="https://github.com/kontourai/station/commit/5fc2f15765eddd30ae19b2617d78db5247024152"><code>5fc2f15</code></a></p>
-<h3 id="features-4">Features</h3>
+<h3 id="features-6">Features</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6349">#6349</a> feat(sharing): let contributors ask and refine an approved local agent on a shared Task
 </li>
@@ -208,7 +370,7 @@
 <li><a href="https://github.com/kontourai/station/pull/6445">#6445</a> feat(sharing): show who can see a Task before publishing it
 </li>
 </ul>
-<h3 id="fixes-4">Fixes</h3>
+<h3 id="fixes-6">Fixes</h3>
 <ul>
 <li><a href="https://github.com/kontourai/station/pull/6518">#6518</a> fix(native): update JSON, URL, TLS roots and async dependencies
 </li>
@@ -239,58 +401,6 @@
 <li><a href="https://github.com/kontourai/station/pull/6464">#6464</a> fix(plugins): serve desktop bundles with correct media types and show pane recovery actions
 </li>
 <li><a href="https://github.com/kontourai/station/pull/6457">#6457</a> fix(devices): keep guest access and editing controls together across layouts
-</li>
-</ul>
-<h2 id="2026-12-16-2">2026-12-16</h2>
-<p>Nightly npm package <code>0.13.0-nightly.20261216.49731097603</code></p>
-<p><a href="https://github.com/kontourai/station/commit/5fc2f15765eddd30ae19b2617d78db5247024152"><code>5fc2f15</code></a></p>
-<h3 id="features-5">Features</h3>
-<ul>
-<li><a href="https://github.com/kontourai/station/pull/6349">#6349</a> feat(sharing): let contributors ask and refine an approved local agent on a shared Task
-</li>
-<li><a href="https://github.com/kontourai/station/pull/6519">#6519</a> feat(apps): showcase five external workflows and make examples opt-in
-</li>
-<li><a href="https://github.com/kontourai/station/pull/6443">#6443</a> feat(ui): add opt-in Station Voice calls and speech services
-</li>
-<li><a href="https://github.com/kontourai/station/pull/6341">#6341</a> feat(mcp): connect clients to conversations across paired Stations
-</li>
-<li><a href="https://github.com/kontourai/station/pull/6068">#6068</a> feat(desktop): load a pinned custom frontend build per device (#6060)
-</li>
-<li><a href="https://github.com/kontourai/station/pull/6470">#6470</a> feat(telemetry): compare usage periods and preview opt-in installation outcomes
-</li>
-</ul>
-<h3 id="fixes-5">Fixes</h3>
-<ul>
-<li><a href="https://github.com/kontourai/station/pull/6518">#6518</a> fix(native): update JSON, URL, TLS roots and async dependencies
-</li>
-<li><a href="https://github.com/kontourai/station/pull/6522">#6522</a> fix(release): verify Linux packages without rpm2cpio failures
-</li>
-<li><a href="https://github.com/kontourai/station/pull/6514">#6514</a> fix(ci): retain dependency audit failures when scheduled scans are late
-</li>
-<li><a href="https://github.com/kontourai/station/pull/6515">#6515</a> fix(devices): align setup, sharing and Device lab on phones and desktop
-</li>
-<li><a href="https://github.com/kontourai/station/pull/6507">#6507</a> fix(deps): remove legacy tar and got from build tooling
-</li>
-</ul>
-<h2 id="2026-12-16-3">2026-12-16</h2>
-<p>Nightly npm package <code>0.13.0-nightly.20261216.49693917781</code></p>
-<p><a href="https://github.com/kontourai/station/commit/eba43d5071ac04b2e071ddbd188181f37df8598f"><code>eba43d5</code></a></p>
-<h3 id="features-6">Features</h3>
-<ul>
-<li><a href="https://github.com/kontourai/station/pull/6377">#6377</a> feat(search): find older chats by linked pull request
-</li>
-<li><a href="https://github.com/kontourai/station/pull/6476">#6476</a> feat(desktop): verify and install a local host outside the app bundle
-</li>
-<li><a href="https://github.com/kontourai/station/pull/6465">#6465</a> feat(ui): adapt chat and coding layouts to foldable touch screens
-</li>
-<li><a href="https://github.com/kontourai/station/pull/6423">#6423</a> feat(work): trace Tasks, PRs and chats through work and fleet graphs
-</li>
-</ul>
-<h3 id="fixes-6">Fixes</h3>
-<ul>
-<li><a href="https://github.com/kontourai/station/pull/6503">#6503</a> fix(release): restore Changesets versioning with pnpm and Biome
-</li>
-<li><a href="https://github.com/kontourai/station/pull/6437">#6437</a> fix(ui): keep Open chat selection stable and retry failed reads
 </li>
 </ul>
           </article>
