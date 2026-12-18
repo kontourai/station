@@ -270,10 +270,6 @@
 
     "packages/cli/src/commands/import-progress.ts",
 
-    "src-server/runtime/frameworks/voltagent-hono-runtime.ts",
-
-    "src-server/runtime/frameworks/__tests__/voltagent-hono-runtime.test.ts",
-
     "packages/cli/src/commands/group.ts",
 
     "packages/cli/src/__tests__/group.test.ts",
@@ -316,7 +312,11 @@
 
     "packages/cli/src/commands/knowledge-snapshot.ts",
 
-    "packages/cli/src/commands/knowledge-source-readers.ts"
+    "packages/cli/src/commands/knowledge-source-readers.ts",
+
+    "src-server/runtime/bootstrap/station-http-server.ts",
+
+    "src-server/runtime/bootstrap/__tests__/station-http-server.test.ts"
   ],
 
   "checks": [
