@@ -1,0 +1,7 @@
+{
+  "revision": "32e8260c09c587c3429ba748ab1db36833a29b10",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Only the Third-party history import bullet changed (first-request rollback, preview/owner refusal of the next write). Checked: no claim here depends on it.","inputs":["docs/reference/session-api.md"]}
+  ]
+}

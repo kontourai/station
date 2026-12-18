@@ -187,6 +187,7 @@ vi.mock('../components/chat-dock/useChatDockViewModel', () => ({
     dockProjectSlug: undefined,
     mobileProjectName: undefined,
     availableModels: [],
+    conversationAgents: [],
     modelSupportsAttachments: false,
     fileAttachmentsSupported: false,
   }),

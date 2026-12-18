@@ -1054,70 +1054,25 @@ for (const [label, viewport] of [
     await expect(stop).toBeVisible();
     await evidence(page, testInfo, `running-turn-empty-${label}.png`);
 
-    // The Agent chip's name ends before its caret, in an ellipsis.
-    const agentChip = await runSetupControl(page, (panel) =>
-      panel.locator('.chat-input__agent-btn'),
-    );
-    await expect(agentChip.locator('.chat-input__agent-name')).toHaveText(
-      AGENTS[0].name,
-    );
-    await expect(
-      await runSetupControl(page, (panel) =>
-        panel.locator('.chat-input__model-name'),
-      ),
-    ).toHaveText(LONG_MODEL_NAME);
-    const modelName = await runSetupControl(page, (panel) =>
-      panel.locator('.chat-input__model-name'),
-    );
+    const chip = page.getByRole('button', { name: /^Agent & model:/ });
+    for (const name of [AGENTS[0].name, LONG_MODEL_NAME]) {
+      await expect(chip).toHaveAccessibleName(
+        new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+      );
+    }
+    const modelName = chip.locator('.agent-model-trigger__model');
+    await expect(modelName).toHaveText(LONG_MODEL_NAME);
     expect(
       await modelName.evaluate(
         (element) => getComputedStyle(element).textOverflow,
       ),
     ).toBe('ellipsis');
-    if (label === 'phone') {
-      await closeRunSetup(page);
-      const trigger = page
-        .locator('.chat-controls-row')
-        .getByTestId('run-setup-trigger');
-      await expect(trigger).toHaveAccessibleName(
-        new RegExp(LONG_MODEL_NAME.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
-      );
-      await expect(
-        trigger.locator('.composer-run-control__agent-mark'),
-      ).toBeVisible();
-      const labelBox = await trigger
-        .locator('.chat-input__chip-stack')
-        .boundingBox();
-      expect(
-        labelBox?.width,
-        'the narrow trigger collapses the visible label',
-      ).toBe(0);
-      await runSetupControl(page, (panel) =>
-        panel.locator('.chat-input__model-name'),
-      );
-    }
-    for (const control of [
-      agentChip,
-      await runSetupControl(page, (panel) =>
-        panel.locator('.chat-input__model-btn'),
-      ),
-      stop,
-    ]) {
+    for (const control of [chip, stop]) {
       const box = await control.boundingBox();
-      expect(box).toBeTruthy();
+      expect(box).not.toBeNull();
       expect(box!.x).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
     }
-    const [nameBox, caretBox, nameClipped] = await Promise.all([
-      agentChip.locator('.composer-run-panel__identity-name').boundingBox(),
-      agentChip.locator('.choice-caret').boundingBox(),
-      agentChip
-        .locator('.composer-run-panel__identity-name')
-        .evaluate((element) => element.scrollWidth > element.clientWidth),
-    ]);
-    expect(nameBox!.x + nameBox!.width).toBeLessThanOrEqual(caretBox!.x);
-    if (label === 'phone')
-      expect(nameClipped, 'clipped, not wrapped').toBe(true);
 
     const stopBefore = (await stop.boundingBox())!;
     if (label === 'phone') {
@@ -1288,9 +1243,12 @@ test("a pasted image the new chat's engine cannot see keeps the message for the 
   // The chat's own intake answers for its engine, and the first send waits
   // for the person instead of going out without the file.
   await expect(messageComposer.getByText('cannot see images')).toBeVisible();
-  await expect(page.locator('.chat-input__agent-name')).toHaveText(
-    'Hypothetical text-only runtime',
-  );
+  // The reply trigger names the chat's Agent (#6559).
+  await expect(
+    page
+      .locator('.chat-input .chat-controls-row')
+      .getByRole('button', { name: /^Agent & model:/ }),
+  ).toHaveAccessibleName(/Hypothetical text-only runtime/);
   await expect(messageComposer.getByRole('textbox')).toHaveValue(
     'look at this screenshot',
   );

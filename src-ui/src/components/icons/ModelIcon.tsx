@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { SelectableModel } from '../../utils/modelCapabilities';
 import { BrandIcon, type BrandKey } from './BrandIcon';
 
@@ -74,9 +75,16 @@ export function resolveModelBrandKey(
 export function ModelIcon({
   model,
   size = 24,
+  fallback,
 }: {
   model: SelectableModel;
   size?: number;
+  /**
+   * Shown when no brand mark resolves, in place of the name's initials. A
+   * labelled control (a picker row) passes a glyph: initials are visible text
+   * its accessible name does not contain (WCAG 2.5.3, label in name).
+   */
+  fallback?: ReactNode;
 }) {
   const brand = resolveModelBrandKey(model);
   return (
@@ -84,6 +92,7 @@ export function ModelIcon({
       name={model.name}
       icon={brand ? `brand:${brand}` : undefined}
       size={size}
+      fallback={fallback}
     />
   );
 }

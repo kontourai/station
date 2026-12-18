@@ -112,13 +112,23 @@
 
     "scripts/run-ci-fast.mjs",
 
-    "package.json",
-
     "docs/adr/0005-require-a-second-consumer-before-extraction.md",
 
     "src-server/services/orchestration/thread-inbox.ts",
 
-    "src-server/domain/migrations/003-orchestration-events.ts"
+    "src-server/domain/migrations/003-orchestration-events.ts",
+
+    "package.json#/scripts/monument-import-boundary:gate",
+
+    "package.json#/scripts/ci:fast",
+
+    "package.json#/scripts/ci:fast:raw",
+
+    "package.json#/scripts/verify:static",
+
+    "package.json#/scripts/verify:static:raw",
+
+    "package.json#/scripts/gate:platform"
   ],
 
   "checks": []

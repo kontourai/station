@@ -2696,7 +2696,7 @@
 div.chat-input
   .chat-controls-row
   > .composer-choices.chat-input__settings:has(
-    > .choice-trigger.composer-run-control
+    > .choice-trigger.agent-model-trigger
   ) {
   flex: 0 1 auto;
   justify-content: flex-start;
@@ -2807,14 +2807,34 @@ div.chat-input
   height: 18px;
 }
 
-/* Compact phone composer */
+/* Compact phone composer. The bar sits inset from the screen's side edges
+   so its rounded border and focus ring are drawn whole, not cut by the
+   viewport. It takes no bottom inset: above the keyboard in a half dock,
+   every pixel below the bar comes out of the draft's two-line floor. */
 .chat-input[data-phone-compact] .chat-input__capsule {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: end;
   gap: 0;
+  margin-inline: var(--k-space-2);
   padding: var(--k-space-1);
   border-radius: var(--st-radius-card);
+}
+
+/* An empty draft at rest shows Mic, not Send (Mic yields when text arrives),
+   so a send group holding nothing visible takes no room: otherwise it leaves
+   a blank target after the Agent chip. The repeated class outranks the
+   toolbar's `.chat-controls-row > :not(…)` display reset. */
+.chat-input[data-phone-compact]
+  .chat-controls-row
+  > .chat-input__send-group.chat-input__send-group:not(
+    :has(
+      .chat-input__stop-btn,
+      .chat-input__submit-controls:not([data-concealed]),
+      .chat-input__queue-slot > *
+    )
+  ) {
+  display: none;
 }
 
 .chat-input[data-phone-compact]

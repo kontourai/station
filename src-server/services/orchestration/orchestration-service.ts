@@ -858,6 +858,8 @@ interface OrchestrationDispatchInternalOptions {
    * `startSessionInternal` can forward it structurally.
    */
   ephemeralSessionVisibility?: boolean;
+  /** #6583: see `SessionCommandInternalOptions.omitProjectSessionContext`. */
+  omitProjectSessionContext?: true;
   conversationIdentity?: {
     conversationId: string;
     environmentId: string;
@@ -5767,8 +5769,7 @@ export class OrchestrationService {
   async shutdown(): Promise<void> {
     // Revoke reattachment now; existing consumers still observe the room-parking exits below.
     this.eventConsumptionStopped = true;
-    this.serverLogReadGrants.clear();
-    for (const read of this.serverLogReads.values()) read.settle('cancelled');
+    this.revokeServerLogReads();
     this.adapterRegistryUnsubscribe?.();
     this.adapterRegistryUnsubscribe = undefined;
     this.stopCascadeDelivery();
@@ -9263,6 +9264,33 @@ export class OrchestrationService {
     return this.sessionAuthz.canReadSession(conversationId, authority);
   }
 
+  async setLiveEngineMode(
+    threadId: string,
+    modeId: string,
+    access: { current(): boolean; mayGrantFullAccess(): boolean },
+  ) {
+    this.initialize();
+    const conversationId =
+      this.conversationActivity?.conversationIdForThread(threadId);
+    const current = () =>
+      access.current() &&
+      (!conversationId ||
+        this.conversationActivity?.currentSessionId(conversationId) ===
+          threadId);
+    const adapter = this.sessionAdapters.get(threadId);
+    if (
+      !current() ||
+      !adapter?.setLiveEngineMode ||
+      !this.isAdapterCurrent(adapter) ||
+      this.isReadOnlyAttachedSession(threadId)
+    )
+      return { state: 'refused', reason: 'session-not-live' } as const;
+    return await adapter.setLiveEngineMode(threadId, modeId, {
+      ...access,
+      current,
+    });
+  }
+
   liveSessionGoalAdapter(
     threadId: string,
   ): Pick<ProviderAdapterShape, 'goals'> | undefined {
@@ -10430,10 +10458,13 @@ export class OrchestrationService {
           // reaches new Sessions, never a running one. A successor in the
           // same conversation carries its predecessor's record instead, so
           // a running conversation keeps what it started with.
-          const projectContext = await this.projectSessionContextForStart(
-            startInput,
-            lineage?.predecessorSessionId,
-          );
+          // #6583: a benchmark arm's chat starts from its prompt alone.
+          const projectContext = internal?.omitProjectSessionContext
+            ? undefined
+            : await this.projectSessionContextForStart(
+                startInput,
+                lineage?.predecessorSessionId,
+              );
           if (projectContext) {
             startInput = {
               ...startInput,
@@ -18078,6 +18109,17 @@ export class OrchestrationService {
   private retireServerLogReads(threadId: string): void {
     this.serverLogReadGrants.delete(threadId);
     this.serverLogReads.get(threadId)?.settle('cancelled');
+  }
+
+  /**
+   * Ends every session's server log grant and cancels every open log
+   * approval, as when the chat approval preview is turned off: turning it
+   * back on asks the owner again.
+   */
+  revokeServerLogReads(): void {
+    this.serverLogReadGrants.clear();
+    for (const read of [...this.serverLogReads.values()])
+      read.settle('cancelled');
   }
 
   async requestServerLogRead(
