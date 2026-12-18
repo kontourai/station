@@ -59,9 +59,18 @@ function renderAmbientChatPane(
 function AmbientChatPane(props: AmbientChatPaneProps) {
   const ChatPane = useMemo(() => lazy(loadAmbientChatPane), []);
   // The pane owner's boundary retains named-conversation recovery for both
-  // renderer failures and rejected imports.
+  // renderer failures and rejected imports. A collapsed dock is its bar
+  // alone: a placeholder there grew the bar while the module loaded, then
+  // shrank it back, moving the page above it.
+  const { isDockOpen, isCollapsedDragPreview } = props.shellChrome;
   return (
-    <Suspense fallback={<SkeletonBlock count={1} label="Loading Chat" />}>
+    <Suspense
+      fallback={
+        isDockOpen || isCollapsedDragPreview ? (
+          <SkeletonBlock count={1} label="Loading Chat" />
+        ) : null
+      }
+    >
       <ChatPane {...props} />
     </Suspense>
   );

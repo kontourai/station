@@ -2442,6 +2442,12 @@ button:hover:where(:not(:disabled)) {
   overflow: hidden;
 }
 
+/* The This chat card's column while its chunk loads (the card sets the
+   same width), so the transcript takes its final width once. */
+.session-context-card-slot {
+  flex: 0 0 auto;
+}
+
 /* A collapsed dock that holds a New chat draft keeps it mounted, hidden. */
 .chat-dock__workspace[hidden] {
   display: none;
