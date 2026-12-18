@@ -32,14 +32,15 @@ linked Tasks show history. A saved Chat apps choice alone cannot show it.
 ## December 18 owner decisions
 
 After the December 17 fixes, the owner decided on December 18, 2026 to retire
-three previews without waiting out their 30-day windows, and to turn a fourth
-into an ordinary setting. Each section below records what changed.
+four previews without waiting out their 30-day windows. Each section below
+records what changed.
 
 | Preview | Decision |
 | --- | --- |
 | `chat-host-images` | Graduated into a Station setting, on by default. A saved off choice stays off. |
 | `coordinator-picture` | Graduated into Coordinator chat. Removing a coordinator keeps the person's notes. |
 | `external-session-history` | Graduated into a setting, off by default, with consent for each engine. |
+| `chat-server-log-approval` | Replaced by a setting, off by default. It governs only the chat card, not a standing grant. |
 | `device-access-chat-approval` | Stays in preview. The chat card now reports the tool install. |
 
 ## How to work through the list
@@ -392,26 +393,33 @@ preview as enabled, so graduation needs an enabled, graduated entry for
 personal Stations. A live comparison with an eligible Task on a Project board
 item is still owed.
 
-## Server log approval becomes a setting
+## Server log approval replaced by a setting
 
 The December 17 review found that turning the preview off refused the next
 log read but kept each session's grant in memory, so turning it back on let
 that agent read logs again without a new approval. A card already open could
-also still be approved. Turning the preview off now ends every grant and
-cancels open cards, and an approval admits a read only while the preview is
-still on and unchanged since the card opened. The
-[next review](../../config/feature-previews/chat-server-log-approval.json)
-moves from January 11 to January 22.
+also still be approved. Turning it off now ends every grant and cancels open
+cards, and an approval admits a read only while the choice is still on and
+unchanged since the card opened.
+
+On December 18, 2026 the owner replaced the preview with **Log requests in
+chat** under **Settings → Permissions and safety**, off by default, and waived
+the rest of the window. Only the owner in person can change it. A home whose
+preview was on keeps the setting on; every other home has it off. The setting
+governs only agents asking in chat. A standing `diagnostics-session` grant the
+owner gives a session through unattended grants is separate, survives
+restarts and keeps working with the setting off, and the setting's description
+says so. No client read the old catalog entry, so none is kept. See
+[configuration](../reference/config.md).
 
 The [read scope test](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts)
 covers the off path, owner-only answers, single-query and session grants,
-revocation and asking again after re-enabling. The
+revocation, asking again after turning it back on, a card opened before a
+change, and the standing grant with the setting off. The
+[migration test](../../src-server/services/feature-previews/__tests__/retired-preview-choices.test.ts)
+covers saved on, saved off and no saved choice. The
 [approval integration tests](../../src-server/services/orchestration/__tests__/claude-inline-approval.integration.test.ts)
-cover card expiry after 60 seconds and a restart asking again. Keep it as an
-ordinary setting, off by default, with those rules. The owner can also give a
-session a standing `diagnostics-session` grant through unattended grants,
-which ignores this preview and survives restarts; decide whether the setting
-should say so.
+cover card expiry after 60 seconds and a restart asking again.
 
 ## Original December 16 assessment
 
