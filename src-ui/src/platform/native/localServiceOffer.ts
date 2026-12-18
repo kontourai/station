@@ -39,26 +39,26 @@ export async function readLocalServiceOffer(): Promise<LocalServiceOffer | null>
 // what to run: the offer requires a Station running as a background service,
 // which the `station` CLI manages.
 const OPEN_PREVIEW =
-  'Run “station open” in a terminal, turn on Settings → Advanced → Feature previews → Private connection for the Station app, then try again.';
+  'Run “station open”, then turn on Private connection for the Station app in Feature previews.';
 const REFUSALS: Record<string, string> = {
   'no-service':
-    'The Station on this computer is no longer running. Run “station service start” in a terminal, then try again.',
+    'The Station on this computer stopped. Run “station service start” in a terminal, then try again.',
   'ambiguous-service':
-    'More than one Station is running from this computer’s Station folder. Run “station service status” in a terminal to find them, stop the extra one, then try again.',
+    'More than one Station claims this computer’s Station folder. Run “station service status” to find the extra one.',
   'unverified-service':
-    'Station couldn’t confirm which process is running the Station on this computer. Run “station service stop”, then “station service start” in a terminal, and try again.',
+    'Station couldn’t confirm the Station on this computer. Run “station service stop”, then “station service start”.',
   'registry-unavailable':
-    'Station couldn’t read which Station is running on this computer. Try again. If it keeps happening, run “station doctor” in a terminal.',
+    'Station couldn’t tell which Station is running. Try again, or run “station doctor” in a terminal.',
   'host-too-old':
-    'The Station on this computer is too old to connect this way. Run “station upgrade” in a terminal, then try again.',
+    'The Station on this computer is too old for this. Run “station upgrade” in a terminal, then try again.',
   'home-unsafe':
-    'Other accounts on this computer can change its Station folder, so Station won’t connect to it. Run “station doctor” in a terminal to see what to fix.',
+    'Other accounts can change this computer’s Station folder, so Station won’t connect. Run “station doctor”.',
   'identity-changed':
-    'The Station on this computer has a new identity. Remove its saved Station under Manage Stations, then connect again.',
+    'The Station on this computer has a new identity. Remove its saved entry in your Stations, then connect again.',
   'identity-mismatch':
-    'Something other than your Station answered, and Station sent it nothing. Run “station service stop”, then “station service start” in a terminal, and try again.',
-  unreachable: `The Station on this computer isn’t accepting app connections yet. ${OPEN_PREVIEW}`,
-  'preview-disabled': `The Station on this computer has app connections turned off. ${OPEN_PREVIEW}`,
+    'Something else answered, and Station sent it nothing. Run “station service stop”, then “station service start”.',
+  unreachable: `The Station on this computer isn’t accepting the app yet. ${OPEN_PREVIEW}`,
+  'preview-disabled': `The Station on this computer has app connections off. ${OPEN_PREVIEW}`,
   'enrollment-expired': 'Connecting took too long. Try again.',
   'enrollment-limited':
     'Too many connection attempts. Wait a minute, then try again.',

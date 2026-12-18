@@ -1054,7 +1054,7 @@ describe('OnboardingGate', () => {
     );
     localServiceOffer = { state: 'available' };
     connectLocalServiceMock.mockRejectedValueOnce(
-      'Station couldn’t confirm which process is running the Station on this computer. Run “station service stop”, then “station service start” in a terminal, and try again.',
+      'Station couldn’t confirm the Station on this computer. Run “station service stop”, then “station service start”.',
     );
     render(
       <OnboardingGate>
@@ -1077,7 +1077,7 @@ describe('OnboardingGate', () => {
     fireEvent.click(use);
     expect(
       await screen.findByText(
-        'Station couldn’t confirm which process is running the Station on this computer. Run “station service stop”, then “station service start” in a terminal, and try again.',
+        'Station couldn’t confirm the Station on this computer. Run “station service stop”, then “station service start”.',
       ),
     ).toBeTruthy();
     expect(setActiveConnectionMock).not.toHaveBeenCalled();

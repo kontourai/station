@@ -56,7 +56,7 @@ describe('the running-Station offer adapter', () => {
       message: 'local-service:identity-mismatch',
     });
     await expect(connectLocalService()).rejects.toBe(
-      'Something other than your Station answered, and Station sent it nothing. Run “station service stop”, then “station service start” in a terminal, and try again.',
+      'Something else answered, and Station sent it nothing. Run “station service stop”, then “station service start”.',
     );
     // An unknown or uncoded refusal never echoes native text.
     vi.mocked(invokeTauri).mockRejectedValueOnce({

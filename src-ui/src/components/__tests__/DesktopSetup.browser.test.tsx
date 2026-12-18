@@ -236,7 +236,7 @@ const runningFixture = `
       localService={{ state: 'available' }}
       onUseLocalService={async () => {
         calls.push('use');
-        if (calls.length === 1) throw 'The Station on this computer is no longer running. Run “station service start” in a terminal, then try again.';
+        if (calls.length === 1) throw 'The Station on this computer stopped. Run “station service start” in a terminal, then try again.';
         show(false);
       }}
       onChange={() => calls.push('change')} onClose={() => { calls.push('close'); show(false); }}
@@ -294,7 +294,7 @@ test.each([480, 1200])(
       await use.click();
       await page
         .getByText(
-          'The Station on this computer is no longer running. Run “station service start” in a terminal, then try again.',
+          'The Station on this computer stopped. Run “station service start” in a terminal, then try again.',
         )
         .waitFor();
       if (out)
