@@ -4118,6 +4118,10 @@ The `seatbelt-kernel` profile pins the kernel legs of
   (#4769)` legs run real `sandbox-exec` children under the broker-only
   profile with an in-process egress broker and local listeners only; no
   leg reaches the internet.
+- With direct networking, the sandbox must allow DNS service lookup and
+  block access to the credential service and the data protection Keychain.
+  This required test queries a random service name, so it works even when
+  the runner has no saved login items.
 - **Allowed to skip at runtime:** the app-launch and `security`-tool Keychain
   legs skip when the host cannot provide their positive control, and so do
   three restricted-network legs: the host's own non-loopback address (a host
