@@ -1136,6 +1136,8 @@ export function ChatInputArea({
   const mentionKeyboardController = useRef<
     ((key: 'ArrowDown' | 'ArrowUp' | 'Enter') => boolean) | null
   >(null);
+  // Fences a menu choice's queued caret restore: a chat switch or any typing
+  // after the choice supersedes it.
   const mentionGeneration = useRef(0);
   const [pullRequestQuery, setPullRequestQuery] = useState<{
     start: number;
@@ -2360,6 +2362,8 @@ export function ChatInputArea({
             }}
             onChange={(e) => {
               if (startPending) return;
+              // Typing supersedes a caret restore a menu choice queued.
+              mentionGeneration.current += 1;
               const next = childReply
                 ? e.target.value
                 : reconcileComposerDisplay(input, e.target.value);

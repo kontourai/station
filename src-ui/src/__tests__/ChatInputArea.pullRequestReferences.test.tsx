@@ -361,6 +361,33 @@ describe('# pull request references in the reply composer', () => {
     expect(sdk.linkConversationPullRequest).not.toHaveBeenCalled();
   });
 
+  test('typing before the caret restore runs keeps the caret where the person typed', async () => {
+    sdk.getConversationPullRequestLinks.mockResolvedValue(
+      linksWith({ ref: '7', title: 'Fix login' }),
+    );
+    sdk.getPullRequestReferences.mockResolvedValue(available([]));
+    // Hold the frame the choice queues until after the next keystroke.
+    const frames: FrameRequestCallback[] = [];
+    const raf = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((callback) => {
+        frames.push(callback);
+        return frames.length;
+      });
+    try {
+      const { textarea } = renderComposer();
+      type(textarea, '#');
+      await waitFor(() => expect(optionTexts()).toHaveLength(1));
+      fireEvent.keyDown(textarea, { key: 'Tab' });
+      await waitFor(() => expect(textarea.value).toBe('#7 '));
+      type(textarea, '#7 and #');
+      for (const frame of frames.splice(0)) frame(0);
+      expect(textarea.selectionStart).toBe('#7 and #'.length);
+    } finally {
+      raf.mockRestore();
+    }
+  });
+
   test.each([
     [
       { available: false, reason: 'No remote', cause: 'no-remote' },
