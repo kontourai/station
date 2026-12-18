@@ -188,7 +188,15 @@
 
     "src-ui/src/platform/native/nativeCommandContract.json",
 
-    "tests/tauri-shell/native-shell-previews.e2e.ts"
+    "tests/tauri-shell/native-shell-previews.e2e.ts",
+
+    ".github/workflows/desktop-clean-checkout.yml",
+
+    "scripts/verify-windows-updater-install.ps1",
+
+    "src-desktop/src/desktop_update.rs",
+
+    "scripts/windows-installed-tree.mjs"
   ],
 
   "checks": [
