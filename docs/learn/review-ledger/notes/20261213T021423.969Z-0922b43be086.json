@@ -1,0 +1,7 @@
+{
+  "revision": "404885e710cdc98b9634b56d2b522c9cb6203df0",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the reply picker section against the model selection test. It locates the Models region by accessible name and still exercises the selected model action.","inputs":["src-ui/src/__tests__/ChatInputArea.test.tsx"]}
+  ]
+}

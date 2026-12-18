@@ -688,6 +688,7 @@ import {
   createSessionPersonWaitRoutes,
   createSessionTurnWaiter,
 } from '../../routes/orchestration/session-agent-control.js';
+import { createSessionEngineModeRoutes } from '../../routes/orchestration/session-engine-mode.js';
 import { createSessionGoalRoutes } from '../../routes/orchestration/session-goals.js';
 import {
   createSessionPersonActivityRoutes,
@@ -696,6 +697,7 @@ import {
 } from '../../routes/orchestration/session-project-activity.js';
 import { createSessionWorkClaimRoutes } from '../../routes/orchestration/session-work-claims.js';
 import { createStandingAgentRoutes } from '../../routes/orchestration/standing-agents.js';
+import { createTaskBenchmarkReplayRoutes } from '../../routes/orchestration/task-benchmark-replay-routes.js';
 import { createTaskBenchmarkRoutes } from '../../routes/orchestration/task-benchmark-routes.js';
 import { createTaskBriefRoutes } from '../../routes/orchestration/task-brief.js';
 import { createTaskLearningRoutes } from '../../routes/orchestration/task-learning.js';
@@ -732,6 +734,7 @@ import { createFleetPlacementRoutes } from '../../routes/projects/fleet-placemen
 import { createFsRoutes } from '../../routes/projects/fs.js';
 import { createWorkflowRoutes } from '../../routes/projects/layouts.js';
 import { createProjectLearningReviewRoutes } from '../../routes/projects/learning-review-routes.js';
+import { createOpenFactoryRunRoutes } from '../../routes/projects/open-factory-run-routes.js';
 import { createPluginPublishRoutes } from '../../routes/projects/plugin-publish-routes.js';
 import { createPluginScaffoldRoutes } from '../../routes/projects/plugin-scaffold-routes.js';
 import {
@@ -1382,6 +1385,7 @@ import {
   scheduledDedicatedStartPort,
 } from './conversation-start-ports.js';
 import { createFullAccessRefusalIdentity } from './full-access-refusal-identity.js';
+import { composeOpenFactoryRunService } from './open-factory-run-composition.js';
 import {
   configurePairingEndpointCheckRoute,
   type PairingEndpointCheckOptions,
@@ -1411,6 +1415,7 @@ import {
   createRuntimeSystemRouteDeps,
   readExecutionTargetAgent,
 } from './runtime-route-support.js';
+import { composeTaskBenchmarkReplayRouteDeps } from './runtime-task-benchmark-replay.js';
 import { createSetupBundleRoutes } from './setup-bundle-routes.js';
 import {
   configureStationReachabilityRoutes,
@@ -7351,6 +7356,61 @@ export function configureRuntimeRoutes(
         logger: context.logger,
       }),
     );
+    // #6583, second slice: replaying the case on several local models,
+    // behind its own preview. Each arm is a new chat in its own worktree at
+    // the Task's recorded starting commit; the person who starts a run must
+    // be able to dispatch this Task, as for resume.
+    const openFactoryBenchmarkRunsPreview = context.featurePreviews.bind({
+      // A literal, as docs:feature-previews:check reads it.
+      id: 'open-factory-benchmark-runs',
+      label: 'Open Factory benchmark runs',
+      description:
+        'Run a done Task’s pinned benchmark case on several local models you map, each in a new worktree at its starting commit, and compare the runs. Each run is a chat that may use provider credits.',
+    });
+    context.app.route(
+      '/api/tasks',
+      createTaskBenchmarkReplayRoutes(
+        composeTaskBenchmarkReplayRouteDeps({
+          casePreview: openFactoryBenchmarksPreview,
+          runPreview: openFactoryBenchmarkRunsPreview,
+          homeDir: context.configLoader.getProjectHomeDir(),
+          taskGraphService: context.taskGraphService,
+          projectService: context.projectService,
+          orchestrationService: context.orchestrationService,
+          ...(context.worktreeProvisioning
+            ? { worktreeProvisioning: context.worktreeProvisioning }
+            : {}),
+          inPersonPrincipal: (request) => {
+            try {
+              if (
+                !isOperatorInPersonNotAgent(request) ||
+                !isRequestPrincipalCurrent(request)
+              )
+                return undefined;
+              return conversationReadAuthorityForRequest(request).userId;
+            } catch {
+              return undefined;
+            }
+          },
+          authorizeTask: (request, principalId, task) =>
+            isOperatorInPersonNotAgent(request) &&
+            isRequestPrincipalCurrent(request) &&
+            canonicalTaskSourceMayRead(request, task.id) &&
+            canUseTaskSource(context, task, principalId, true) &&
+            runtimeRequestPrincipalMayAccessHttpRoute(
+              request,
+              context.environmentSecurityService,
+              {
+                method: 'POST',
+                path: `/api/tasks/${encodeURIComponent(task.id)}/dispatch`,
+              },
+            ),
+          principalMayRun: (principalId, task) =>
+            canUseTaskSource(context, task, principalId, true),
+          logger: context.logger,
+        }),
+      ),
+    );
   }
   // The runtime composition seam owns the only durable Starter Work adapter.
   // The store is a narrow correlation ledger, never a second task authority.
@@ -9397,6 +9457,14 @@ export function configureRuntimeRoutes(
     createWorktreeOutputSettlementRoutes({
       orchestration: context.orchestrationService,
       settlements: () => context.worktreeOutputSettlements?.(),
+      authority: conversationReadAuthorityForRequest,
+      current: isRequestPrincipalCurrent,
+    }),
+  );
+  context.app.route(
+    '/api/orchestration',
+    createSessionEngineModeRoutes({
+      orchestration: context.orchestrationService,
       authority: conversationReadAuthorityForRequest,
       current: isRequestPrincipalCurrent,
     }),
@@ -16934,6 +17002,61 @@ export function configureRuntimeRoutes(
         service: setupBundles,
         operator: automationOperator,
         jobOwner: agentSchedule.jobOwner,
+        logger: context.logger,
+      }),
+    );
+  }
+  // #6584: run a supported Open Factory Blueprint from a Project checkout,
+  // behind the off-by-default `open-factory-runs` preview. Personal Stations
+  // only: the run store, Tasks and checkouts are personal-home owners.
+  if (!isHostedTenantExecutionRequired()) {
+    const openFactoryRunsPreview = context.featurePreviews.bind({
+      // A literal, as docs:feature-previews:check reads it.
+      id: 'open-factory-runs',
+      label: 'Open Factory runs',
+      description:
+        "Review and run a supported Open Factory Blueprint from a Project's checkout on Station's read-only review host, with human checkpoints only the operator can answer. No model runs.",
+    });
+    // The run routes read and update Tasks outside /api/tasks/*. Bind the
+    // same request authority used by Task reads before resolving access.
+    context.app.use('/api/open-factory-runs/*', bindConversationReadAuthority);
+    context.app.use('/api/open-factory-runs/*', primeRoomRequestPrincipal);
+    context.app.route(
+      '/api/open-factory-runs',
+      createOpenFactoryRunRoutes({
+        service: composeOpenFactoryRunService({
+          homeDir: context.configLoader.getProjectHomeDir(),
+          projects: context.projectService,
+          taskGraph: context.taskGraphService,
+          logger: context.logger,
+        }),
+        enabled: () =>
+          openFactoryRunsPreview.select({
+            enabled: () => true,
+            disabled: () => false,
+          }),
+        operator: automationOperator,
+        principalCurrent: (request) =>
+          isRuntimeRequestPrincipalCurrent(
+            request,
+            context.environmentSecurityService,
+          ),
+        // The canonical Task owners, read now: Task read access and the
+        // Project execution admission Task wakes use.
+        mayUseTask: (request, _operatorId, task) => {
+          try {
+            const record = context.taskGraphService.readTaskView(task.id);
+            if (!record || record.createdAt !== task.createdAt) return false;
+            const principalId =
+              conversationReadAuthorityForRequest(request).userId;
+            return (
+              canonicalTaskSourceMayRead(request, task.id) &&
+              canUseTaskSource(context, record, principalId, true)
+            );
+          } catch {
+            return false;
+          }
+        },
         logger: context.logger,
       }),
     );

@@ -196,6 +196,8 @@ requests can have that guard without an explicit Basis request scope.
 
 A Task remains a durable work record before and after an engine runs. The [dispatcher](../../../src-server/services/projects/task-dispatcher.ts) turns a dispatch intent into an execution attempt; [TaskGraph](../../../src-server/services/projects/task-graph-service.ts) retains the Task, reservation, and resulting links. A dispatch receipt is not proof the Task succeeded.
 
+**Open Factory rehearsal.** On personal Stations the [run service](../../../src-server/services/open-factory/open-factory-run-service.ts) owns a Blueprint rehearsal and its human decisions. [Preview](../../../src-server/services/open-factory/open-factory-run-preview.ts) reads Git objects at the selected commit and plans against the read-only host. A separate operator grant binds the checkout, plan and allowed answers. Launch creates one Task through TaskGraph, using the Project slug for workspace resolution and the stable Project id for grants. The [run view](../../../src-server/services/open-factory/open-factory-run-view.ts) shows recorded stage facts and the pending gate. Only a current operator with Task access can answer. The host runs no model, starts no Session and produces no evidence verdict. See [Factory runs](../../user/settings.md#factory-runs-rehearsal).
+
 **Interface.** `TaskDispatcher.dispatch(taskId, intent)` is the canonical Task dispatch Interface and returns a total tagged `DispatchOutcome`. `TaskGraphService` owns durable graph reads and transitions; it does not expose dispatch as a second caller Interface. Independent [Task room agent requests](../../design/task-room-agent-requests.md) use existing delegation and retain their own executions without replacing the Task's current-session association.
 
 **Inbox projection.** [Task Inbox projection](../../../src-server/runtime/routes/task-inbox-projection.ts)
@@ -365,6 +367,18 @@ The [personal Station routes](../../../src-server/routes/orchestration/task-benc
 check the preview, the operator’s identity and current access to the same Task.
 Neither export nor inspection dispatches work. The operator writes the success
 criteria and chooses which files to download. See [Task benchmark cases](../../reference/api.md#task-benchmark-cases).
+
+The [replay planner](../../../src-server/services/benchmarks/task-benchmark-replay-plan.ts)
+reads the same files and refuses any field a run cannot honor. It requires a
+start pinned to the Task's recorded commit and explicit engine, model and
+approval mappings. The [replay runner](../../../src-server/services/benchmarks/task-benchmark-replay-runner.ts)
+uses the worktree provisioner to create each arm's fresh worktree at that commit
+without fetching. Before the next arm starts, it checks the receipt. The
+execution-workspace binding admits the worktree. The orchestration service starts
+the chat without an Agent, Task binding or Project brief and memory, then sends
+only the prompt. The [run store](../../../src-server/services/benchmarks/task-benchmark-replay-store.ts)
+keeps digests, receipts, reported figures and the operator's verdicts. Each
+transcript stays with its chat. See [Task benchmark runs](../../reference/api.md#task-benchmark-runs).
 
 ## Project session directory
 

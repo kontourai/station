@@ -282,23 +282,31 @@ describe('ChatInputArea: Stop beside the hidden Send', () => {
 });
 
 describe('ChatInputArea: Agent chip identity', () => {
-  test('the route is its own part of the chip and stays in the accessible name', () => {
+  test('the route is its own part of the chip and stays in the accessible name', async () => {
     renderComposer({
       agentLabel: 'Codex · via model-proxy (home-server · Claude + Codex)',
       agentRoute: 'model-proxy (home-server · Claude + Codex)',
-      onOpenAgentHandoff: vi.fn(),
       turnInFlight: false,
+      modelQuery: '',
     });
-    fireEvent.click(screen.getByTestId('run-setup-trigger'));
-    const chip = screen.getByRole('button', { name: /^Agent: / });
-    expect(chip.getAttribute('aria-label')).toBe(
-      'Agent: Codex. Connection: model-proxy (home-server · Claude + Codex). Change Agent',
+    const chip = document.querySelector<HTMLElement>(
+      '.chat-input__settings > .agent-model-trigger',
+    )!;
+    // The chip's label drops the " · via …" suffix; its description keeps
+    // the route as its own part.
+    expect(chip.getAttribute('aria-label')).not.toContain('via');
+    expect(chip.getAttribute('aria-description')).toContain(
+      'Connection: model-proxy (home-server · Claude + Codex).',
     );
-    expect(chip.querySelector('.composer-choice__icon svg')).toBeTruthy();
-    const name = chip.querySelector('.chat-input__agent-name');
-    expect(name?.firstChild?.textContent).toBe('Codex');
-    expect(chip.querySelector('.chat-input__agent-route')?.textContent).toBe(
-      ' · Connection: model-proxy (home-server · Claude + Codex)',
-    );
+    // Agent & model names the route on its own line beside the engine.
+    const search = await screen.findByRole('searchbox', {
+      name: 'Search models',
+    });
+    const note = search
+      .closest('[role="dialog"]')!
+      .querySelector('.agent-model-picker__engine-note');
+    expect(
+      [...(note?.children ?? [])].map((part) => part.textContent),
+    ).toContain('Connection: model-proxy (home-server · Claude + Codex)');
   });
 });

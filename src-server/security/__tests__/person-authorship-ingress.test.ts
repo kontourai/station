@@ -132,6 +132,10 @@ const TURN_INGRESS: Record<string, [Classification, string]> = {
     'never-person',
     'Answers a request; starts no turn.',
   ],
+  'src-server/services/benchmarks/task-benchmark-replay-runner.ts': [
+    'never-person',
+    'The operator authorizes replay, but each turn uses the prompt from the benchmark file.',
+  ],
   'src-server/services/discord/discord-gateway-service.ts': [
     'never-person',
     'Chat bridge (Discord).',

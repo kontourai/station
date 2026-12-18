@@ -12,6 +12,10 @@
   "sources": [
     "packages/sdk/src/query-domains/taskGraph.ts",
 
+    "packages/sdk/src/query-domains/taskList.ts",
+
+    "packages/sdk/src/query-domains/taskResponse.ts",
+
     "src-ui/src/workspace-panes/task-room-draft-recovery.ts",
 
     "src-ui/src/workspace-panes/TaskRoomComposer.tsx",
