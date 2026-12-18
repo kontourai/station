@@ -570,6 +570,20 @@ export const APP_SETTINGS_REGISTRY = [
       'A second model screens tool calls that would otherwise pause and ask for your approval, and clears the safe ones so they run without interrupting you. Off by default: each screening is an extra model call and needs a model configured.',
   }),
   defineSetting({
+    key: 'chatServerLogApproval',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Log requests in chat',
+    help: 'Agents can ask in their chat to read the server logs, and you approve each request.',
+    // Read at each request and again when the owner answers
+    // (runtime-routes.ts `requestChatLogRead`). Turning it off ends every
+    // session approval and cancels open cards. The unattended
+    // `diagnostics-session` grant is a separate path it does not gate.
+    description:
+      'Let agents ask in chat to read the server logs. Off by default. Log access you grant a chat yourself is separate and unaffected.',
+    defaultValue: false,
+  }),
+  defineSetting({
     key: 'mcpUiHost',
     scope: 'station',
     descriptor: { kind: 'boolean' },

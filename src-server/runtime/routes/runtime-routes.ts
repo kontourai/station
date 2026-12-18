@@ -4854,50 +4854,59 @@ export function configureRuntimeRoutes(
       context.environmentSecurityService,
     ),
   );
+  // `chatServerLogApproval` lets an agent ask in its chat to read the server
+  // logs. Hosted Stations never offer it. The revision counts observed
+  // changes of the setting: an answer to a card opened before a change
+  // admits nothing. Turning it off ends every session grant and cancels open
+  // cards, so turning it back on asks the owner again. Settings writes report
+  // through `observe`; each request also reads the saved value, which
+  // catches an edit made outside Station. The unattended
+  // `diagnostics-session` grant (`agentGrant` below) does not read this.
   const chatLogApproval = isHostedTenantExecutionRequired()
     ? undefined
-    : context.featurePreviews.bind({
-        id: 'chat-server-log-approval',
-        label: 'Server log approvals in chat',
-        description:
-          'Let the Station owner approve redacted agent log reads from its chat.',
-      });
-  // Turning the preview off ends every session grant and cancels open cards,
-  // so turning it back on asks the owner again.
-  if (chatLogApproval) {
-    const stopLogApprovalRevocation = context.featurePreviews.subscribe(
-      (id, enabled) => {
-        if (id === 'chat-server-log-approval' && !enabled)
-          context.orchestrationService.revokeServerLogReads();
-      },
-    );
-    context.orchestrationEventStore?.onClosing(stopLogApprovalRevocation);
-  }
+    : (() => {
+        let known: boolean | undefined;
+        let revision = 0;
+        const observe = (enabled: boolean) => {
+          if (enabled === known) return;
+          known = enabled;
+          revision += 1;
+          if (!enabled) context.orchestrationService.revokeServerLogReads();
+        };
+        return {
+          observe,
+          revision: () => revision,
+          async current() {
+            const startedAt = revision;
+            const saved =
+              (await context.configLoader.loadAppConfig())
+                .chatServerLogApproval === true;
+            // A change observed while this read was in flight is newer
+            // than what the read returned.
+            if (revision === startedAt) observe(saved);
+            return { enabled: known === true, revision };
+          },
+        };
+      })();
   const requestChatLogRead = async (
     sessionId: string,
     description: string,
     signal: AbortSignal,
   ): Promise<boolean> => {
     if (!chatLogApproval) return false;
-    const generation = context.featurePreviews.generation(
-      'chat-server-log-approval',
+    const opened = await chatLogApproval.current();
+    // Checked with no await before the card opens, so a change after this
+    // point cancels the card it opened.
+    if (!opened.enabled || chatLogApproval.revision() !== opened.revision)
+      return false;
+    const approved = await context.orchestrationService.requestServerLogRead(
+      sessionId,
+      description,
+      signal,
     );
-    const approved = await chatLogApproval.select({
-      enabled: () =>
-        context.orchestrationService.requestServerLogRead(
-          sessionId,
-          description,
-          signal,
-        ),
-      disabled: () => Promise.resolve(false),
-    });
-    // An answer to a card opened before the preview changed admits nothing.
-    return (
-      approved &&
-      context.featurePreviews.generation('chat-server-log-approval') ===
-        generation &&
-      chatLogApproval.select({ enabled: () => true, disabled: () => false })
-    );
+    if (!approved) return false;
+    const answered = await chatLogApproval.current();
+    return answered.enabled && answered.revision === opened.revision;
   };
   const storagePreview = isHostedTenantExecutionRequired()
     ? undefined
@@ -15804,6 +15813,7 @@ export function configureRuntimeRoutes(
       (request) =>
         isBoundRuntimeOwner(request) && isRequestPrincipalCurrent(request),
       async (config, telemetryConfirmationVia) => {
+        chatLogApproval?.observe(config.chatServerLogApproval === true);
         const telemetry = context.getUsageTelemetry?.();
         telemetry?.reconfigure(config, true);
         reconfigureOtelTelemetryDelivery(config);

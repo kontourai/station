@@ -169,6 +169,7 @@ const STATION_SAFETY_KEYS = [
   'confinedNetwork',
   'registryTrust',
   'mcpUiHost',
+  'chatServerLogApproval',
 ] satisfies readonly (keyof AppConfig)[];
 
 /**

@@ -31,7 +31,14 @@ export interface FeaturePreviewSelector {
   select<T>(branches: { enabled: () => T; disabled: () => T }): T;
 }
 
-type FeaturePreviewState = Record<string, { enabled: boolean }>;
+/**
+ * `migratedTo` marks a retired preview whose choice was carried into the
+ * setting it names (`retired-preview-choices.ts`).
+ */
+type FeaturePreviewState = Record<
+  string,
+  { enabled: boolean; migratedTo?: string }
+>;
 
 class FeaturePreviewStateUnavailableError extends GrantsStoreUnavailableError {
   constructor(
@@ -64,6 +71,20 @@ function stateProblems(value: unknown): string[] {
     }
   }
   return problems;
+}
+
+/** The saved choices, under the cross-process lock the registry also takes. */
+export function featurePreviewStateStore(
+  homeDir: string,
+): GrantsFileStore<FeaturePreviewState> {
+  return new GrantsFileStore<FeaturePreviewState>({
+    filePath: featurePreviewStatePath(homeDir),
+    storeLabel: 'feature-previews',
+    shapeProblems: stateProblems,
+    makeUnavailableError: (path, detail, cause) =>
+      new FeaturePreviewStateUnavailableError(path, detail, { cause }),
+    emptyValue: {},
+  });
 }
 
 /**
@@ -260,14 +281,7 @@ export class FeaturePreviewRegistry {
       label: 'Usage views',
       description: 'Chart recorded usage and save custom views on this device.',
     });
-    this.state = new GrantsFileStore<FeaturePreviewState>({
-      filePath: featurePreviewStatePath(homeDir),
-      storeLabel: 'feature-previews',
-      shapeProblems: stateProblems,
-      makeUnavailableError: (path, detail, cause) =>
-        new FeaturePreviewStateUnavailableError(path, detail, { cause }),
-      emptyValue: {},
-    });
+    this.state = featurePreviewStateStore(homeDir);
   }
 
   /**

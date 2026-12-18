@@ -554,6 +554,15 @@
       "configKey": "approvalGuardian"
     },
     {
+      "id": "chat-server-log-approval",
+      "label": "Log requests in chat",
+      "help": "Agents can ask in their chat to read the server logs, and you approve each request.",
+      "scope": "station",
+      "section": "permissions",
+      "route": "/settings?view=permissions&highlight=chat-server-log-approval",
+      "configKey": "chatServerLogApproval"
+    },
+    {
       "id": "default-model",
       "label": "Default model",
       "help": "The Station-level fallback uses this model when neither the agent, the project, nor the provider names one.",

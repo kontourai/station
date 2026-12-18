@@ -92,6 +92,8 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   // Past conversations in Knowledge, in the Your knowledge card; it was
   // a hidden setting until then.
   'knowledgeStores',
+  // Agents asking in chat to read the server logs (was a Feature Preview).
+  'chatServerLogApproval',
 ] as const;
 
 test('#2182: the split renders every key the one card used to, and no other', () => {
@@ -435,6 +437,32 @@ test('#2144 slice 6: a stored value is what the row shows', () => {
       }) as HTMLSelectElement
     ).value,
   ).toBe('never');
+});
+
+test('log requests in chat is an off-by-default switch that says the access you grant a chat is separate', () => {
+  const onChange = vi.fn();
+  render(
+    <StationConfigSection
+      containerScope="station"
+      section="permissions"
+      config={{}}
+      onChange={onChange}
+    />,
+  );
+  const toggle = screen.getByRole('switch', { name: 'Log requests in chat' });
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  expect(
+    screen.getByText(/Let agents ask in chat to read the server logs/),
+  ).toBeTruthy();
+  expect(
+    screen.getByText(
+      /Log access you grant a chat yourself is separate and unaffected/,
+    ),
+  ).toBeTruthy();
+  fireEvent.click(toggle);
+  expect(onChange).toHaveBeenCalledWith(
+    expect.objectContaining({ chatServerLogApproval: true }),
+  );
 });
 
 test('publisher controls render registry publishers without borrowing Kontour identity or choices', () => {

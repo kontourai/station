@@ -18113,8 +18113,8 @@ export class OrchestrationService {
 
   /**
    * Ends every session's server log grant and cancels every open log
-   * approval, as when the chat approval preview is turned off: turning it
-   * back on asks the owner again.
+   * approval, as when the `chatServerLogApproval` setting is turned off:
+   * turning it back on asks the owner again.
    */
   revokeServerLogReads(): void {
     this.serverLogReadGrants.clear();

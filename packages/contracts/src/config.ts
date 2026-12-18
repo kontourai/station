@@ -207,6 +207,16 @@ export interface AppConfig {
   disableDefaultSkillRegistries?: boolean;
   approvalGuardian?: ApprovalGuardianConfig;
   /**
+   * Lets an agent on a personal Station ask in its active chat to read the
+   * server logs: the owner approves one query or the rest of that session.
+   * **Default off**, and only the operator in person may change it. Turning
+   * it off ends every session's approval and cancels open requests, so
+   * turning it back on asks again. A standing `diagnostics-session` grant
+   * given through unattended grants is separate and ignores this setting.
+   * Replaced the `chat-server-log-approval` Feature Preview.
+   */
+  chatServerLogApproval?: boolean;
+  /**
    * #4769: the network a confined session may reach. Absent or `full`: open,
    * as before. `restricted`: every start that requires confinement reaches
    * only Station's loopback egress broker, which admits the engine's own
