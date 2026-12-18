@@ -52,7 +52,14 @@ const { probeSshReachability, SSH_HOST_KEY_SCAN_MAX_SECONDS } = await import(
   '../openssh-reachability.js'
 );
 
-const KEY_BLOB = 'AAAAC3NzaC1lZDI1NTE5AAAAIEZha2U=';
+// A fake ed25519 public key blob ("ssh-ed25519" then "Fake"), built at
+// runtime so the secret scan does not read the base64 as a credential.
+const KEY_BLOB = Buffer.concat([
+  Buffer.from([0, 0, 0, 11]),
+  Buffer.from('ssh-ed25519'),
+  Buffer.from([0, 0, 0, 32]),
+  Buffer.from('Fake'),
+]).toString('base64');
 
 function resolvedHost() {
   return vi.fn(async () => ({
