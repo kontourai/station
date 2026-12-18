@@ -3620,7 +3620,7 @@ the mistake is visible.
 The UI server's own origin is a genuine reverse proxy for backend HTTP + SSE
 calls (`/api/*` and the bare backend mounts — `/agents`, `/acp`, `/events`,
 `/integrations`, `/config`, `/bedrock`, `/monitoring`, `/scheduler`,
-`/notifications`, `/tools`, `/observability`), and by default the UI client
+`/notifications`), and by default the UI client
 talks to **its own origin** (`window.location.origin`) — no configuration is
 required to reach Station from:
 

@@ -5,21 +5,24 @@ import {
   type TaskBenchmarkDraftView,
   type TaskBenchmarkExportRequest,
   type TaskBenchmarkExportView,
-  type TaskBenchmarkFieldIssue,
   type TaskBenchmarkFile,
   type TaskBenchmarkInspectView,
-  type TaskBenchmarkPrivacyFinding,
   type TaskBenchmarkStartingPoint,
   type TaskBenchmarkUnpinnedReason,
 } from '@kontourai/station-contracts/task-benchmark';
+import { TASK_BENCHMARK_REPLAY_PREVIEW_ID } from '@kontourai/station-contracts/task-benchmark-replay';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
-import {
-  type ApiRequestScope,
-  authenticatedFetch,
-} from '@kontourai/station-sdk/client';
+import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { Checkbox, Field, Input, Textarea } from '@kontourai/ui/react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { type FormEvent, useId, useState } from 'react';
+import {
+  type FormEvent,
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useState,
+} from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { StatusChip } from '../../components/StatusChip';
@@ -27,97 +30,19 @@ import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
-import { errorText } from '../../utils/errorText';
+import {
+  benchmarkErrorText,
+  benchmarkRequest,
+  readFiles,
+  TaskBenchmarkRequestError,
+} from './taskBenchmarkRequest';
 import './TaskBenchmarkPanel.css';
 
-class TaskBenchmarkRequestError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string | undefined,
-    readonly details: {
-      issues?: TaskBenchmarkFieldIssue[];
-      findings?: TaskBenchmarkPrivacyFinding[];
-    } = {},
-  ) {
-    super('Benchmark request failed.');
-    this.name = 'TaskBenchmarkRequestError';
-  }
-}
-
-function benchmarkErrorText(error: unknown): string {
-  if (!(error instanceof TaskBenchmarkRequestError)) return errorText(error);
-  switch (error.code) {
-    case 'feature_preview_disabled':
-      return 'Turn on this preview in Settings.';
-    case 'task_benchmark_not_permitted':
-      return 'Only the Station operator can do this in person.';
-    case 'task_benchmark_task_changed':
-      return 'This Task changed. Reopen it.';
-    case 'task_benchmark_not_done':
-      return 'Only a done Task can become a benchmark case.';
-    case 'task_benchmark_too_large':
-      return 'Choose one suite and up to 50 tasks, at most 128 KiB per file and 1 MiB total.';
-    case 'task_benchmark_invalid':
-      return 'Check the benchmark fields and file names.';
-    case 'task_benchmark_privacy':
-      return 'Remove credentials and paths on this computer.';
-    default:
-      return error.status === 404
-        ? 'This Station doesn’t support Task benchmarks. Try updating the host.'
-        : errorText(error);
-  }
-}
-
-async function benchmarkRequest<T>(
-  scope: ApiRequestScope,
-  path: string,
-  body?: unknown,
-  signal?: AbortSignal,
-): Promise<T> {
-  const response = await authenticatedFetch(
-    `${scope.apiBase}/api/tasks/${path}`,
-    {
-      method: body === undefined ? 'GET' : 'POST',
-      requestScope: scope,
-      // Neither POST changes state: one renders files, the other reads them.
-      readOnly: true,
-      ...(body !== undefined
-        ? {
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
-          }
-        : {}),
-      ...(signal ? { signal } : {}),
-    },
-  );
-  let payload: unknown;
-  try {
-    payload = await response.json();
-  } catch {
-    payload = undefined;
-  }
-  const envelope = (
-    typeof payload === 'object' && payload !== null ? payload : {}
-  ) as {
-    success?: unknown;
-    data?: unknown;
-    code?: unknown;
-    issues?: TaskBenchmarkFieldIssue[];
-    findings?: TaskBenchmarkPrivacyFinding[];
-  };
-  if (!response.ok || envelope.success !== true)
-    throw new TaskBenchmarkRequestError(
-      response.status,
-      typeof envelope.code === 'string' ? envelope.code : undefined,
-      {
-        ...(Array.isArray(envelope.issues) ? { issues: envelope.issues } : {}),
-        ...(Array.isArray(envelope.findings)
-          ? { findings: envelope.findings }
-          : {}),
-      },
-    );
-  return envelope.data as T;
-}
+const TaskBenchmarkReplay = lazy(() =>
+  import('./TaskBenchmarkReplay').then(({ TaskBenchmarkReplay }) => ({
+    default: TaskBenchmarkReplay,
+  })),
+);
 
 const UNPINNED_WORDS: Record<TaskBenchmarkUnpinnedReason, string> = {
   'no-task-worktree':
@@ -216,6 +141,7 @@ export function TaskBenchmarkPanel({ task }: { task: TaskRecord }) {
       key={`${scope.apiBase}:${scope.authorityKey}:${task.id}:${task.createdAt}`}
       scope={scope}
       task={task}
+      replay={flags.has(TASK_BENCHMARK_REPLAY_PREVIEW_ID)}
     />
   );
 }
@@ -223,12 +149,16 @@ export function TaskBenchmarkPanel({ task }: { task: TaskRecord }) {
 function TaskBenchmarkForScope({
   scope,
   task,
+  replay,
 }: {
   scope: ApiRequestScope;
   task: TaskRecord;
+  /** `open-factory-benchmark-runs` is on: offer **Run on models**. */
+  replay: boolean;
 }) {
   const titleId = useId();
   const [open, setOpen] = useState(false);
+  const [previewedFiles, setPreviewedFiles] = useState<TaskBenchmarkFile[]>();
   const draft = useQuery({
     queryKey: [
       'task-benchmark-draft',
@@ -295,9 +225,28 @@ function TaskBenchmarkForScope({
           task={task}
           draft={draft.data}
           onClose={() => setOpen(false)}
+          onPreview={setPreviewedFiles}
         />
       )}
-      {open ? <BenchmarkFileCheck scope={scope} task={task} /> : null}
+      {open ? (
+        <BenchmarkFileCheck scope={scope} task={task} replay={replay} />
+      ) : null}
+      {open && replay ? (
+        <Suspense fallback={<SkeletonBlock label="Loading benchmark runs" />}>
+          <TaskBenchmarkReplay
+            scope={scope}
+            task={task}
+            {...(previewedFiles
+              ? {
+                  previewedFiles: previewedFiles.map((file) => ({
+                    name: file.path,
+                    content: file.content,
+                  })),
+                }
+              : {})}
+          />
+        </Suspense>
+      ) : null}
     </section>
   );
 }
@@ -340,11 +289,14 @@ function BenchmarkCaseForm({
   task,
   draft,
   onClose,
+  onPreview,
 }: {
   scope: ApiRequestScope;
   task: TaskRecord;
   draft: TaskBenchmarkDraftView;
   onClose: () => void;
+  /** The exact files the current preview shows; undefined once stale. */
+  onPreview?: (files: TaskBenchmarkFile[] | undefined) => void;
 }) {
   const id = useId();
   const [fields, setFields] = useState<TaskBenchmarkCaseFields>(draft.fields);
@@ -369,6 +321,8 @@ function BenchmarkCaseForm({
   const preview =
     render.data && renderedKey === currentKey ? render.data : undefined;
   const stale = Boolean(render.data) && renderedKey !== currentKey;
+  const previewFiles = preview?.files;
+  useEffect(() => onPreview?.(previewFiles), [onPreview, previewFiles]);
   const dirty =
     JSON.stringify({ ...fields, tags: tagsFrom(tagText) }) !==
       JSON.stringify(draft.fields) || Boolean(render.data);
@@ -595,33 +549,14 @@ function PreviewFiles({ view }: { view: TaskBenchmarkExportView }) {
   );
 }
 
-async function readFiles(
-  list: FileList,
-): Promise<{ name: string; content: string }[]> {
-  const files = Array.from(list);
-  const limits = TASK_BENCHMARK_LIMITS;
-  if (
-    files.length > limits.inspectFiles ||
-    files.some((file) => file.size > limits.inspectFileBytes) ||
-    files.reduce((bytes, file) => bytes + file.size, 0) >
-      limits.inspectRequestBytes
-  ) {
-    throw new TaskBenchmarkRequestError(413, 'task_benchmark_too_large');
-  }
-  return Promise.all(
-    files.map(async (file) => ({
-      name: file.webkitRelativePath || file.name,
-      content: await file.text(),
-    })),
-  );
-}
-
 function BenchmarkFileCheck({
   scope,
   task,
+  replay,
 }: {
   scope: ApiRequestScope;
   task: TaskRecord;
+  replay: boolean;
 }) {
   const id = useId();
   const inspect = useMutation({
@@ -664,13 +599,19 @@ function BenchmarkFileCheck({
             description={benchmarkErrorText(inspect.error)}
           />
         ) : null}
-        {view ? <InspectionResult view={view} /> : null}
+        {view ? <InspectionResult view={view} replay={replay} /> : null}
       </div>
     </details>
   );
 }
 
-function InspectionResult({ view }: { view: TaskBenchmarkInspectView }) {
+function InspectionResult({
+  view,
+  replay,
+}: {
+  view: TaskBenchmarkInspectView;
+  replay: boolean;
+}) {
   return (
     <div
       className="content-stack"
@@ -755,7 +696,9 @@ function InspectionResult({ view }: { view: TaskBenchmarkInspectView }) {
         </p>
       ) : null}
       <p className="task-benchmark__meta">
-        Running benchmarks and mapping configurations aren’t available yet.
+        {replay
+          ? 'To run a pinned case, map its configurations under Run on models.'
+          : 'Running benchmarks and mapping configurations aren’t available yet.'}
       </p>
     </div>
   );

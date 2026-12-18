@@ -1,8 +1,6 @@
 // This non-distributable composition replaces only the compiled refusal; released composition is covered separately.
-import '@modelcontextprotocol/server';
 import { DEFAULT_GRANT_PAIRING_SCOPE } from '@kontourai/station-contracts/environment-security';
-import { MCPServerRegistry, type ServerProviderDeps } from '@voltagent/core';
-import { createVoltAgentApp } from '@voltagent/server-hono';
+import { Hono } from 'hono';
 import { expect, test, vi } from 'vitest';
 import {
   issuer,
@@ -20,7 +18,7 @@ vi.mock('../../../security/outside-agent-release-guard.js', () => ({
     next(),
 }));
 
-test('every credential type crosses every MCP family through runtime admission and the real VoltAgent/internal routers', async () => {
+test('every credential type crosses every MCP family through runtime admission and the real internal routers', async () => {
   const f = await outsideMcpFixture();
   const security = new EnvironmentSecurityService({ homeDir: f.home });
   const operator = await security.initialize();
@@ -47,29 +45,6 @@ test('every credential type crosses every MCP family through runtime admission a
     proof: offer.challenge,
     requestId: pending.requestId,
   });
-  const voltEffects = vi.fn();
-  const registry = new MCPServerRegistry();
-  const example = {
-    initialize() {},
-    getMetadata: () => ({
-      id: 'example',
-      name: 'Example',
-      protocols: { http: true },
-    }),
-    handleStreamableHttpRequest: async ({
-      res,
-    }: {
-      res: {
-        writeHead(status: number, headers: Record<string, string>): void;
-        end(body: string): void;
-      };
-    }) => {
-      voltEffects();
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end('{"jsonrpc":"2.0","id":1,"result":{}}');
-    },
-  };
-  registry.register(example, {});
   const logger = {
     info: vi.fn(),
     warn: vi.fn(),
@@ -81,39 +56,31 @@ test('every credential type crosses every MCP family through runtime admission a
     setLevel: vi.fn(),
     getLevel: () => 'info' as const,
   };
-  const { app } = await createVoltAgentApp(
-    { mcp: { registry } } as ServerProviderDeps,
-    {
-      configureFullApp({ app, routes }) {
-        configureRuntimeHttp({
-          app,
-          logger,
-          eventBus: { emit: vi.fn() } as never,
-          security: {
-            verifyCredential: (token, request) =>
-              request
-                ? security.authorizeCredential(token, request)
-                : security.verifyCredential(token),
-            recognizeCredential: (token) => security.verifyCredential(token),
-            resolveGrantedScope: (token) => security.resolveGrantedScope(token),
-            resolveCredentialAuthority: (token) =>
-              security.verifyOperatorCredential(token)
-                ? 'operator-credential'
-                : security.identifyDevice(token)
-                  ? 'device-credential'
-                  : undefined,
-            maxFailures: 1000,
-          },
-        });
-        app.route('', f.server.app);
-        app.route('', createStationControlMcpRoutes({ port: 43141 }));
-        app.route('', createEngineOAuthProxyRoutes());
-        app.get('/api/projects', (c) => c.json({ success: true }));
-        routes.mcp();
-      },
+  const app = new Hono();
+  configureRuntimeHttp({
+    app,
+    logger,
+    eventBus: { emit: vi.fn() } as never,
+    security: {
+      verifyCredential: (token, request) =>
+        request
+          ? security.authorizeCredential(token, request)
+          : security.verifyCredential(token),
+      recognizeCredential: (token) => security.verifyCredential(token),
+      resolveGrantedScope: (token) => security.resolveGrantedScope(token),
+      resolveCredentialAuthority: (token) =>
+        security.verifyOperatorCredential(token)
+          ? 'operator-credential'
+          : security.identifyDevice(token)
+            ? 'device-credential'
+            : undefined,
+      maxFailures: 1000,
     },
-    43141,
-  );
+  });
+  app.route('', f.server.app);
+  app.route('', createStationControlMcpRoutes({ port: 43141 }));
+  app.route('', createEngineOAuthProxyRoutes());
+  app.get('/api/projects', (c) => c.json({ success: true }));
   // Generic Station CORS must not answer this feature's preflight or grant cookie authority.
   const cors = await f.request(
     '/mcp',
@@ -128,8 +95,8 @@ test('every credential type crosses every MCP family through runtime admission a
   );
   expect(cors.status).toBe(403);
   expect(cors.headers.get('access-control-allow-credentials')).toBeNull();
-  expect(app.routes.some((r) => r.path === '/mcp/servers')).toBe(true);
-  expect(app.routes.some((r) => r.path === '/mcp/:serverId/mcp')).toBe(true);
+  // #6654: the agent framework's MCP server routes are gone.
+  expect(app.routes.some((r) => r.path.startsWith('/mcp/servers'))).toBe(false);
   const tokens = f.grant();
   const internal = mintStationControlMcpToken(
     'matrix-internal',
@@ -167,13 +134,9 @@ test('every credential type crosses every MCP family through runtime admission a
     for (const [method, path] of [
       ['POST', '/mcp'],
       ['POST', '/mcp/station-control'],
-      ['GET', '/mcp/servers'],
-      ['GET', '/mcp/servers/example'],
-      ['POST', '/mcp/example/mcp'],
       ['POST', '/mcp/oauth-proxy/example'],
       ['GET', '/api/projects'],
     ]) {
-      const before = voltEffects.mock.calls.length;
       const response = await f.request(
         path,
         {
@@ -209,12 +172,7 @@ test('every credential type crosses every MCP family through runtime admission a
         (path === '/mcp' && kind === 'outside') ||
         (path === '/mcp/station-control' && kind === 'station-control') ||
         (['device', 'operator', 'raw-internal'].includes(kind!) &&
-          [
-            '/mcp/servers',
-            '/mcp/servers/example',
-            '/mcp/example/mcp',
-            '/api/projects',
-          ].includes(path!));
+          path === '/api/projects');
       expect(
         response.status,
         `${kind} -> ${method} ${path}: ${await response.clone().text()}`,
@@ -229,12 +187,11 @@ test('every credential type crosses every MCP family through runtime admission a
               : 401,
       );
       await response.body?.cancel();
-      if (!positive) expect(voltEffects.mock.calls.length).toBe(before);
     }
   }
   // Even a valid internal attestation cannot launder an outside bearer into another family.
   const mixed = await f.request(
-    '/mcp/servers',
+    '/api/projects',
     {
       headers: {
         authorization: `Bearer ${tokens.accessToken}`,

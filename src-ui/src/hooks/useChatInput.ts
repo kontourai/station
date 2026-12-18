@@ -1307,14 +1307,69 @@ export function useChatInput({
   );
 
   const handleAcpSessionModeChange = useCallback(
-    (modeId: string) => {
+    async (modeId: string) => {
       if (!sessionId) return;
       const current = activeChatsStore.getSnapshot()[sessionId];
-      const requested = current?.requestedProviderOptions;
-      if ((requested?.mode ?? current?.currentModeId) === modeId) return;
-      handleModelRuntimeOptionChange('mode', modeId);
+      if (!current || connection?.isCurrent() === false) return;
+      if (!current.orchestrationSessionStarted) {
+        return 'Send a message to start the session before changing engine mode.';
+      }
+      if (current.currentModeId === modeId) return;
+      const threadId = current.currentSessionId ?? sessionId;
+      const scope = connection?.requestScope;
+      try {
+        // Loaded on use: the dock loads this hook at Home's first paint.
+        const { setSessionEngineMode } = await import(
+          '@kontourai/station-sdk/client/session-engine-mode'
+        );
+        const result = await setSessionEngineMode(apiBase, threadId, modeId, {
+          requestScope: scope,
+        });
+        const latest = activeChatsStore.getSnapshot()[sessionId];
+        if (
+          !latest ||
+          (latest.currentSessionId ?? sessionId) !== threadId ||
+          connection?.isCurrent() === false
+        )
+          return;
+        if (result.state === 'applied') {
+          updateChat(sessionId, {
+            currentModeId: result.modeId,
+            providerOptions: updateModelRuntimeOption(
+              latest.providerOptions ?? {},
+              'mode',
+              result.modeId,
+            ),
+            ...(latest.requestedProviderOptions
+              ? {
+                  requestedProviderOptions: updateModelRuntimeOption(
+                    latest.requestedProviderOptions,
+                    'mode',
+                    undefined,
+                  ),
+                }
+              : {}),
+          });
+          return;
+        }
+        if (result.state === 'unsupported')
+          return 'Update Station to change engine mode here.';
+        if (result.state === 'refused')
+          return result.reason === 'busy'
+            ? 'Wait for the current turn to finish before changing engine mode.'
+            : 'This session can’t use the selected engine mode.';
+        return 'The engine hasn’t confirmed the mode change.';
+      } catch {
+        const latest = activeChatsStore.getSnapshot()[sessionId];
+        if (
+          latest &&
+          (latest.currentSessionId ?? sessionId) === threadId &&
+          connection?.isCurrent() !== false
+        )
+          return 'The engine hasn’t confirmed the mode change.';
+      }
     },
-    [sessionId, handleModelRuntimeOptionChange],
+    [sessionId, connection, apiBase, updateChat],
   );
 
   const handleModelReset = useCallback(() => {

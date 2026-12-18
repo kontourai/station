@@ -1,0 +1,39 @@
+{
+  "revision": "9cbfb67464069a6a305f2bbca9af6665e73936aa",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the Project invitation and Review together steps against the deployment guide. New browsers start read-only. Reply needs participation and discussion access. Reviewing answers also requires Contributor access and both previews.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Traced definitionBinding through the shared client and its capability tests. New work requires the selected definition fingerprint. A cancelled turn with no answer is refused during placement. Recovery still binds the original request and never publishes a cancelled answer.","inputs":["docs/design/task-room-agent-requests.md","packages/sdk/src/__tests__/task-room-work.test.ts","packages/sdk/src/client/task-room-work.ts","src-server/services/projects/task-room-shared-placement.ts"]},
+
+    {"path":"docs/glossary.md","note":"Compared the Task workspace, Project and Agent terminology with the shared Task presence and review contracts. A visit label identifies a participant in one publication. It confers no role and creates no Agent identity.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the new settings entries against the preview guidance. Guest presence and shared answer discussion leave the independent learning, supervision, automation and tool permissions unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Matched the settings IDs and rollout behavior. Presence starts hidden and has its own switch. Commenting on an answer requires both Task review and Shared Task agents as well as current access.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the authentication adapter and API links against the new guest visit commands. Presence requires direct sign-in and a matching browser. Integrators still need current session verification and exact server contracts.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the new guest rows in the action surface inventory against the live 390 and 1440 pixel checks. Resolve, Refine and Select feedback meet the trailing edge within one pixel and keep at least 44 pixels of height.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed light and dark answer comments at both widths and traced the action inventory to the guest review helper. The checks cover layout in both themes and introduce no theme token or preference.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Traced both added responsive inventory rows to browser measurements of review actions and the send control. These assertions leave publication checks, server authorization and request validation with their existing owners.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Compared the guest composer and comment actions with the responsive inventory. The browser checks measure wrapping, a trailing send button and phone targets. Both examples use existing UI controls.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Checked the shared Agent setup and feedback instructions. A revision uses the selected Project Agent and model. Participant labels and comment authors introduce no persisted Agent identity or migration.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the moved recording job parser byte for byte with its prior implementation. The Task device recording endpoints, allowed job states and malformed response handling remain unchanged. Thread filtering still uses the same open and outdated predicates.","inputs":["docs/reference/api.md","packages/contracts/src/task-review.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reassembled the filter and recording modules byte for byte and checked their task-review re-exports. The Inbox still treats unknown freshness as open. The SDK still validates recording IDs and rejects extra fields. The new source is included in the review record.","inputs":["docs/reference/contracts.md","packages/contracts/src/task-review-read.ts","packages/contracts/src/task-review-recording.ts","packages/contracts/src/task-review.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the shared result reader, binding negotiation and recovery tests. Answer reads check the captured publication and digest, and withdrawal binds the original selected comments. Device recording still calls the same parser via the task-review subpath.","inputs":["docs/reference/sdk.md","packages/contracts/src/task-review.ts","packages/sdk/src/client/task-room-work.ts","packages/sdk/src/__tests__/task-room-work-recovery.test.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the sharing setup link and account requirements against the deployment guide. A guest accepts a Project role and needs browser approval. Guest visibility remains optional and personal device pairing stays separate.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the Shared Task presence and Task review rows against the guest consent dialog and feedback flow. Visibility starts hidden, offline visits expire within 30 seconds and sending selected comments requires a separate preview and send action.","inputs":["docs/user/settings.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Compared the domain import and purity guidance against the task-review exports. Recording validation is still a pure contract helper, and the SDK and Inbox use the same public subpath without adding a second implementation.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

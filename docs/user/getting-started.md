@@ -624,6 +624,16 @@ Choose the simplest path for what you want to do:
 | Use an existing agent engine | A supported Engine and its External agent |
 | Use a hosted model through Station | A hosted provider and a Station agent |
 
+## Change the agent or model in a reply
+
+Open **Agent & model** in a reply to browse agents, their provider sections,
+and each model's available options. **Favorites** includes recent and saved
+models from other agents. A pick on the current route applies from your next
+message. A pick on a different route asks you to confirm before switching.
+The switch sends your draft, or a short catch-up request if your draft is empty.
+Select **Details** to see what carries over. To check or change approvals,
+use the control at the bottom of the picker.
+
 ## Start Your First Chat
 
 Home and the chat dock use the same start composer. On Home it sits under
@@ -647,14 +657,6 @@ show what **Start** will use:
   **Effort** shows the levels the selected model reports. **Speed** appears
   when the model offers more than one speed. Changing a setting keeps the
   picker open. The reset names what it restores, such as **Use project default**.
-  To use a different engine in a chat, switch to an Agent that uses it. The
-  handoff uses your draft or a catch-up request as the first message.
-  If the Agent’s default engine has changed, **Default differs** identifies
-  the change. The panel names the session engine and the Agent default. When the session has ended, **Next turn starts on …** names the next
-  engine above the message box.
-  Chats with an existing engine override can return to their Agent’s defaults
-  when the chat is ready for a handoff. A busy or read-only chat can limit when
-  you can apply a change.
 - The **project** control in the start heading shows its name, or **Without a project**.
   Open it to choose a project. Each project shows its Git repository, or without one
   the folder its chats run in. For a linked checkout, that is its resolved

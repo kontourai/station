@@ -11,6 +11,7 @@
   "exports": {
     "./session-goals": "./src/session-goals.ts",
     "./client/session-goals": "./src/client/session-goals.ts",
+    "./client/session-engine-mode": "./src/client/session-engine-mode.ts",
     "./tool-library": "./src/tool-library.ts",
     "./relay-management": "./src/relay-management.ts",
     "./agent": "./src/agent/index.ts",
@@ -67,6 +68,7 @@
     "./project-access-client": "./src/client/project-access.ts",
     "./account-authentication": "./src/client/account-authentication.ts",
     "./project-task-rooms": "./src/query-domains/projectTaskRooms.ts",
+    "./shared-answer-review": "./src/client/shared-answer-review.ts",
     "./project-shared-tasks": "./src/client/project-shared-tasks.ts",
     "./live-activity": "./src/live-activity.ts",
     "./action-operations": "./src/action-operations.ts",

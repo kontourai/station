@@ -1,0 +1,9 @@
+{
+  "revision": "69fbd17ca784a49fafc4a4e25d03e4ad81101ee2",
+
+  "notes": [
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Verified the replay store is registered as home state beside the Task worktree store. The normal backup and maintenance rules still apply, while development seeding excludes replay state. The internal option for benchmark chats omits Project context at startup without changing leases, shutdown or recovery ownership.","inputs":["docs/architecture/modules/runtime-and-infra.md","packages/shared/src/station-home-store-registry.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked the orchestration start path. Only a server-supplied benchmark option skips first-turn Project brief and memory injection. Event persistence, content references, authorized digest lookup and the spill design remain unchanged.","inputs":["docs/design/event-content-spill.md","src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

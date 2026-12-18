@@ -20,6 +20,7 @@ import {
 } from '@kontourai/station-contracts/environment-security';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
+import type { TaskBenchmarkReplayEnginesView } from '@kontourai/station-contracts/task-benchmark-replay';
 import { createSampleWorkspaceSeed } from '@kontourai/station-shared/sample-workspace';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { execFileSyncBounded } from '../scripts/lib/bounded-capture.mjs';
@@ -3462,16 +3463,23 @@ function pullRequestWatchScreens(): Screen[] {
   );
 }
 
-function taskBenchmarkScreens(enabled = true): Screen[] {
+function taskBenchmarkScreens(enabled = true, replay = false): Screen[] {
   return (['dark', 'light'] as const).flatMap((theme) =>
     [DESKTOP, MOBILE].map((viewport): Screen => {
       const form = viewport.width === DESKTOP.width ? 'desktop' : 'mobile';
-      const variant = enabled ? theme : `off-${theme}`;
+      const variant = replay
+        ? `replay-${theme}`
+        : enabled
+          ? theme
+          : `off-${theme}`;
       const slug = `gallery-benchmark-${variant}-${form}`;
       const api = resolveE2EApiBase();
       const previewUrl = `${api}/api/feature-previews/open-factory-benchmarks`;
       let request: ReturnType<typeof createAuthenticatedE2ERequest>;
       let previous: boolean | undefined;
+      const replayUrl = `${api}/api/feature-previews/open-factory-benchmark-runs`;
+      let priorReplay: boolean | undefined;
+      let removeEngines: (() => Promise<void>) | undefined;
       let projectCreated = false;
       const screen: Screen = {
         name: `task-benchmark-${variant}-${form}`,
@@ -3483,11 +3491,20 @@ function taskBenchmarkScreens(enabled = true): Screen[] {
           request = createAuthenticatedE2ERequest(page.request);
           const previews = await request.get(`${api}/api/feature-previews`);
           expect(previews.ok()).toBe(true);
-          const entry = (await previews.json()).data.find(
+          const all = (await previews.json()).data;
+          const entry = all.find(
             (item: { id: string }) => item.id === 'open-factory-benchmarks',
           );
           expect(entry).toBeDefined();
           previous = entry.enabled;
+          const runEntry = all.find(
+            (item: { id: string }) => item.id === 'open-factory-benchmark-runs',
+          );
+          expect(runEntry).toBeDefined();
+          priorReplay = runEntry.enabled;
+          expect(
+            (await request.put(replayUrl, { data: { enabled: replay } })).ok(),
+          ).toBe(true);
           expect(
             (await request.put(previewUrl, { data: { enabled } })).ok(),
           ).toBe(true);
@@ -3513,6 +3530,22 @@ function taskBenchmarkScreens(enabled = true): Screen[] {
               { data: { status } },
             );
             expect(updated.ok()).toBe(true);
+          }
+          if (replay) {
+            // Only engine discovery is synthetic. Never launch a provider.
+            const data: TaskBenchmarkReplayEnginesView = {
+              engines: ['claude', 'codex'].map((engine) => ({
+                engine,
+                models: [
+                  { id: `${engine}-fixture`, name: `${engine} example` },
+                ],
+              })),
+            };
+            removeEngines = await withRoute(
+              page,
+              `**/api/tasks/${id}/benchmark/open-factory/replay/engines?*`,
+              (route) => route.fulfill({ json: { success: true, data } }),
+            );
           }
           screen.path = `/tasks/${id}?taskView=plan`;
         },
@@ -3546,6 +3579,32 @@ function taskBenchmarkScreens(enabled = true): Screen[] {
           await expect(
             preview.getByText(/can’t be replayed reproducibly/),
           ).toBeVisible();
+          const setup = panel.getByTestId('task-benchmark-replay');
+          if (replay) {
+            await setup.getByRole('button', { name: 'Set up a run' }).click();
+            await expect(
+              setup.getByTestId('task-benchmark-replay-arm'),
+            ).toHaveCount(2);
+            await expect(setup.getByLabel('Approvals').first()).toHaveValue(
+              'ask',
+            );
+            await expect(
+              setup.getByRole('button', { name: 'Review plan' }),
+            ).toBeEnabled();
+            await expect(
+              setup.getByRole('button', { name: /Start .* runs/ }),
+            ).toHaveCount(0);
+            await setup.evaluate((element) =>
+              element.scrollIntoView({ block: 'start' }),
+            );
+            expect(
+              await setup.evaluate(
+                (element) => element.scrollWidth <= element.clientWidth + 1,
+              ),
+            ).toBe(true);
+            return;
+          }
+          await expect(setup).toHaveCount(0);
           const files = [];
           for (const name of ['suite.yaml', 'prevent-duplicate-charges.yaml']) {
             // Bound both the browser event and the write to disk. A stalled
@@ -3609,6 +3668,15 @@ function taskBenchmarkScreens(enabled = true): Screen[] {
                 (await request.delete(`${api}/api/projects/${slug}`)).ok(),
               ).toBe(true);
           } finally {
+            await removeEngines?.();
+            if (priorReplay !== undefined)
+              expect(
+                (
+                  await request.put(replayUrl, {
+                    data: { enabled: priorReplay },
+                  })
+                ).ok(),
+              ).toBe(true);
             if (previous !== undefined)
               expect(
                 (
@@ -10182,15 +10250,16 @@ const SCREENS: Screen[] = [
             await composer
               .getByRole('textbox', { name: 'Message', exact: true })
               .fill('Follow up on this');
-            const trigger = composer.getByTestId('run-setup-trigger');
+            const trigger = composer.getByRole('button', {
+              name: /^Agent & model:/,
+            });
             await expect(trigger).toHaveAccessibleName(new RegExp(agent));
-            await expect(trigger).toHaveAttribute(
-              'title',
-              new RegExp(
-                names === 'long'
-                  ? 'Reasoning Model With A Very Long Version Id 2026'
-                  : model,
-              ),
+            await expect(
+              trigger.locator('.agent-model-trigger__model'),
+            ).toHaveText(
+              names === 'long'
+                ? /reasoning.model.with.a.very.long.version.id.2026/i
+                : model,
             );
             const send = composer.locator('.chat-input__send-btn');
             const controlBox = (await trigger.boundingBox())!;
@@ -10219,7 +10288,7 @@ const SCREENS: Screen[] = [
               // Read glyph geometry through every clipping ancestor. textContent
               // alone includes the Agent and separator even when neither paints.
               const firstVisibleGlyph = await trigger
-                .locator('.composer-run-control__label')
+                .locator('.agent-model-trigger__model')
                 .evaluate((label) => {
                   const walker = document.createTreeWalker(
                     label,
@@ -10260,11 +10329,12 @@ const SCREENS: Screen[] = [
               expect(firstVisibleGlyph).not.toBe('·');
             }
             if (width <= 412) {
+              // The one-row phone bar shows the chip's marks, not its label.
               await expect(
-                trigger.locator('.composer-run-control__agent-mark'),
+                trigger.locator('.agent-model-trigger__marks'),
               ).toBeVisible();
               await expect(
-                trigger.locator('.composer-choice__value'),
+                trigger.locator('.agent-model-trigger__model'),
               ).toBeHidden();
             }
             if (width === 320 && names === 'short') {
@@ -10595,6 +10665,18 @@ const SCREENS: Screen[] = [
             const box = await picker.boundingBox();
             expect(box!.x).toBeGreaterThanOrEqual(0);
             expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
+            // The picker owns its styles: opened from New chat (no reply chip
+            // loaded), its Agent rail is still a narrow column beside the
+            // models, not full-width rows.
+            const rail = picker.getByRole('navigation', { name: 'Agents' });
+            const railBox = (await rail.boundingBox())!;
+            const modelsBox = (await picker
+              .getByRole('region', { name: 'Models', exact: true })
+              .boundingBox())!;
+            expect(railBox.width).toBeLessThan(80);
+            expect(railBox.x + railBox.width).toBeLessThanOrEqual(
+              modelsBox.x + 0.5,
+            );
           },
           true,
         ),
@@ -10908,6 +10990,7 @@ const SCREENS: Screen[] = [
   ...stationSwitcherScreens(),
   ...taskBenchmarkScreens(false),
   ...taskBenchmarkScreens(),
+  ...taskBenchmarkScreens(true, true),
   ...taskCapabilityScreens(),
   ...pullRequestWatchScreens(),
   // Canceling a rehearsal retains Task history even after Project deletion.

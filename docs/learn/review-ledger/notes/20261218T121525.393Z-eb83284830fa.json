@@ -1,0 +1,11 @@
+{
+  "revision": "ffb1401cb8dc64d2247f18fae3cbeb9452a3a604",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Classifies the new engine-mode route test; manifest rules unchanged","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Classifies the new engine-mode route test; manifest rules unchanged","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"Classifies the new engine-mode route test; manifest rules unchanged","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

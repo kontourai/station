@@ -154,6 +154,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // The benchmark route fixture creates a real repository with distinct base and final commits.
   'src-server/routes/orchestration/__tests__/task-benchmark-routes.test.ts',
   'src-server/services/benchmarks/__tests__/task-benchmark-source.test.ts',
+  // Benchmark replay creates real repositories and a real worktree per arm.
+  'src-server/routes/orchestration/__tests__/task-benchmark-replay-routes.test.ts',
+  'src-server/services/benchmarks/__tests__/task-benchmark-replay-runner.test.ts',
   'src-server/routes/agents/__tests__/tools.intake.process.test.ts',
   // The real report subprocess reads fixture databases while the writer is live.
   'src-server/services/infra/__tests__/storage-report.test.ts',
@@ -222,7 +225,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Exercises the real provider budget/HTTP relay with synthetic transport and Docker command boundaries.
   'src-server/services/automation/__tests__/repair-worker.test.ts',
   // Exercises the serialized CLI UI listener in an owned Node child.
-  'src-server/runtime/frameworks/__tests__/http-receive.integration.test.ts',
+  'src-server/runtime/bootstrap/__tests__/http-receive.integration.test.ts',
   // Runs the preview-docs CLI against private source/doc fixtures and the real repo.
   'scripts/__tests__/feature-preview-docs-check.test.ts',
   // Drives a fake `security` binary through the macOS keyring store's child processes.
@@ -1812,6 +1815,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-ui/src/__tests__/startup-presentation.browser.test.tsx',
   // Owns Chromium to render the approval pickers under a managed ceiling (#4518).
   'src-ui/src/__tests__/approval-ceiling-pickers.browser.test.tsx',
+  'src-ui/src/__tests__/agent-model-picker.browser.test.tsx',
   // Owns Chromium to render the composer approval sheet under a managed ceiling (#4518).
   'src-ui/src/__tests__/composer-mode-sheet-managed.browser.test.tsx',
   // Mounted Coding tool navigation and sticky controls own a Chromium instance.

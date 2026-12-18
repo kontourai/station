@@ -32,8 +32,6 @@
 
     "src-server/runtime/bootstrap/runtime-http.ts",
 
-    "src-server/runtime/frameworks/voltagent-hono-runtime.ts",
-
     "src-server/services/media-tools/transfer-deadline.ts",
 
     "packages/cli/src/commands/lifecycle.ts",
@@ -41,8 +39,6 @@
     "packages/shared/src/http-upload.ts",
 
     "src-server/services/walkthroughs/__tests__/walkthrough-media-regressions.integration.test.ts",
-
-    "src-server/runtime/frameworks/__tests__/http-receive.integration.test.ts",
 
     "src-server/services/projects/task-browser-recording.ts",
 
@@ -68,7 +64,11 @@
 
     "src-server/services/walkthroughs/__tests__/walkthrough-video.integration.test.ts",
 
-    "src-server/services/projects/__tests__/task-device-recording.test.ts"
+    "src-server/services/projects/__tests__/task-device-recording.test.ts",
+
+    "src-server/runtime/bootstrap/station-http-server.ts",
+
+    "src-server/runtime/bootstrap/__tests__/http-receive.integration.test.ts"
   ],
 
   "checks": [

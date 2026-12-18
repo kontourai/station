@@ -1,0 +1,7 @@
+{
+  "revision": "88d7bff47b30b581bc1f64cb55a2d43409bceb61",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked after taskReview.ts added sharedAnswerReviewQueryKey(principalId, reference), exported from the root and query barrel and documented under Shared answer comments beside fetchSharedAnswerReview. task-review.ts exports, the shared-answer-review subpath and GuestAnswerReview's per-visit key use match the text.","inputs":["docs/reference/sdk.md","packages/contracts/src/task-review.ts","packages/sdk/src/index.ts","packages/sdk/src/query-domains/taskReview.ts","src-ui/src/views/account/GuestAnswerReview.tsx"]}
+  ]
+}

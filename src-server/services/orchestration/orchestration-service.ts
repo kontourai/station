@@ -873,6 +873,8 @@ interface OrchestrationDispatchInternalOptions {
    * `startSessionInternal` can forward it structurally.
    */
   ephemeralSessionVisibility?: boolean;
+  /** #6583: see `SessionCommandInternalOptions.omitProjectSessionContext`. */
+  omitProjectSessionContext?: true;
   conversationIdentity?: {
     conversationId: string;
     environmentId: string;
@@ -9382,6 +9384,33 @@ export class OrchestrationService {
     return this.sessionAuthz.canReadSession(conversationId, authority);
   }
 
+  async setLiveEngineMode(
+    threadId: string,
+    modeId: string,
+    access: { current(): boolean; mayGrantFullAccess(): boolean },
+  ) {
+    this.initialize();
+    const conversationId =
+      this.conversationActivity?.conversationIdForThread(threadId);
+    const current = () =>
+      access.current() &&
+      (!conversationId ||
+        this.conversationActivity?.currentSessionId(conversationId) ===
+          threadId);
+    const adapter = this.sessionAdapters.get(threadId);
+    if (
+      !current() ||
+      !adapter?.setLiveEngineMode ||
+      !this.isAdapterCurrent(adapter) ||
+      this.isReadOnlyAttachedSession(threadId)
+    )
+      return { state: 'refused', reason: 'session-not-live' } as const;
+    return await adapter.setLiveEngineMode(threadId, modeId, {
+      ...access,
+      current,
+    });
+  }
+
   liveSessionGoalAdapter(
     threadId: string,
   ): Pick<ProviderAdapterShape, 'goals'> | undefined {
@@ -10582,10 +10611,13 @@ export class OrchestrationService {
           // reaches new Sessions, never a running one. A successor in the
           // same conversation carries its predecessor's record instead, so
           // a running conversation keeps what it started with.
-          const projectContext = await this.projectSessionContextForStart(
-            startInput,
-            lineage?.predecessorSessionId,
-          );
+          // #6583: a benchmark arm's chat starts from its prompt alone.
+          const projectContext = internal?.omitProjectSessionContext
+            ? undefined
+            : await this.projectSessionContextForStart(
+                startInput,
+                lineage?.predecessorSessionId,
+              );
           if (projectContext) {
             startInput = {
               ...startInput,

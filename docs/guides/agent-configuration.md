@@ -51,8 +51,14 @@ instructions. Keep secrets out of them.
    for personal work unchanged. If the row says **Check setup**, open the
    Agent and review its audience, model and shared Task policy before trying again.
 3. Have a Contributor open the published Task on a participating browser
-   and choose **Ask agent**. Another authorized Contributor can choose
+   and choose **Ask agent**. Enter adds a line. Use the send arrow to submit.
+   Another authorized Contributor can choose
    the numbered answer and **Refine**. **Reply** stays a human message.
+
+If the host edits the Agent while you type, choose the Agent and model
+again. If an older answer can no longer be refined, **Detach** keeps your
+draft and removes that answer. Send when you’re ready to ask a new question.
+Selected comments stay with their original answer.
 
 For [API setup](../reference/api.md#create-agent), include these fields
 alongside the Project slug, name and instructions in `prompt`. Substitute
@@ -83,6 +89,41 @@ versions. The preview excludes plugin Agents, external engines, custom
 endpoints, provider credentials, model options and runtime options.
 Changes to a selection require a fresh thread. See the
 [access checks](../plans/multiplayer-access-control.md#release-conditions-for-shared-agent-work).
+
+### Comment on a shared answer
+
+On a personal Station, [set up a shared Agent](#inspect-shared-task-models)
+and enable **Task review** alongside **Shared Task agents** in **Settings →
+Advanced → Feature previews**. Publish the Task and invite a **Contributor**.
+In **Devices → Change access**, allow **Participate in shared Projects** on
+their approved browser. This choice applies across that browser's Projects.
+Viewers and Commenters cannot read shared answers or their comments.
+
+As a Contributor, open **Ask agent** and choose a numbered answer.
+
+| To | Choose |
+| --- | --- |
+| Comment on the answer | **Comments** → write a note → **Post**. For another thread, choose **Add comment**. |
+| Quote a passage | Select text → **Quote** → write a note → **Post**. For repeated text, select the occurrence in **Plain text**. |
+| Respond to a teammate | **Reply** → write a response → **Post** |
+| Close or revisit a thread | Choose **Resolve** and give a reason, or choose **Reopen**. Confirm the change. |
+
+Resolving a thread leaves the Task status unchanged. **Refine**
+starts a request without comments. Any eligible Contributor can also send
+selected comments, including a teammate's, to the original Agent and model.
+
+1. Open **Comments → Select feedback**. Select up to eight notes or replies
+   from open threads on this answer.
+2. Choose **Preview**. Check the selected text, Agent and model.
+   Expand **Task brief and selected answer** to inspect the context.
+3. Write **Instructions for agent** and choose **Send feedback**.
+   If the selection changed, choose again. For an unconfirmed send, use
+   **Check status**. You can withdraw while the request is waiting.
+
+After publication, the source thread shows the Agent and whether you or a
+teammate requested the reply. Choose **View answer** to open it. The new
+revision starts without comments. Sending leaves the source thread open.
+To revisit the discussion, choose the earlier numbered answer, then **Comments**.
 
 ### MCP Tool Configuration
 

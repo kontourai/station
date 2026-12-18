@@ -1778,6 +1778,54 @@ waiting for a heartbeat. No final content or reason is sent. On disconnect,
 read again against that publication before treating it as current. Network
 loss can also end a stream.
 
+### Shared Task presence
+
+On a personal Station, the **Shared Task presence** preview is off by default.
+The [guest endpoint](../../src-server/routes/projects/shared-task-presence.ts)
+uses `/api/projects/:slug/shared-work/:taskId/presence?share=<publication-id>`.
+Send exactly one `share` query parameter. Supply `X-Station-Presence` as
+`encodeURIComponent(JSON.stringify({ project, task: { id, createdAt }, principalId }))`.
+Use the exact Project scope and Task from the shared listing and the signed-in
+account ID. These values identify the expected visit. Station independently
+checks the account, approved browser, membership, Task incarnation and share.
+
+| Request | Required access | Result |
+| --- | --- | --- |
+| GET | Direct account session, matching approved Device with `orchestration:read`, Project `view` | Other people who chose to appear in this publication |
+| POST `show` | Same plus `orchestration:operate` and a current participating Device | Start a 30-second visit and return its `leaseId` |
+| POST `renew` | Same person, browser, session, publication, generation and live lease | Extend this visit for another 30 seconds |
+| POST `hide` | Same checks as renewal | End this visit. A second visible tab can keep the person visible. |
+
+POST accepts up to 2 KiB of JSON. Send `{ command, generation, visitId }` for
+`show`, using the generation from GET and a new visit UUID. Include the
+returned `leaseId` on `renew` and `hide`. Renew every 10 seconds while visible.
+Neither a GET nor a subscription publishes a person.
+
+A successful response wraps `data` in `{ success: true, data }`. Its version is
+`station.shared-task-presence/v1`. It includes `shareId`, `generation`,
+`canPublish` and `people` with opaque `key` and `label` pairs. A publisher
+can preview `selfLabel` before consenting. Only show and renew return a
+lease ID. The [service](../../src-server/services/projects/shared-task-presence.ts)
+counts each person once across visits and excludes the reader. A label such as
+**Participant 123** applies to this publication. It cannot identify a message
+author, a Device or a member in another Task. No draft or typing state is sent.
+
+The [history watch](#shared-task-updates) accepts the same optional header.
+Eligible subscribers get `presence-available` on admission and
+`presence-changed` when a fresh GET is due. A refresh hint also arrives on
+the 10-second sweep while others are visible. `presence-unavailable` clears
+the roster. Each frame carries only `{}`. Losing access to the underlying
+publication can end the stream. Clear presence on disconnect and wait for
+a new admission. An older host or a disabled preview leaves the ordinary
+Brief and Chat watch unchanged.
+
+A disabled preview returns 404 with `code: 'feature_preview_disabled'` and
+`previewId: 'shared-task-presence'`. Unknown routes, stale visits and denied
+requests can also return 404. Earlier authentication gates can refuse access
+first. A full publication or exhausted lease capacity returns 429 on show.
+The service permits two live visits per person and 32 people per publication.
+Withdrawing and sharing again requires fresh consent. Restart clears all visits.
+
 ## Task room attachments
 
 Personal Task rooms expose these authenticated routes:
@@ -2427,8 +2475,8 @@ also return 404. A failed response cannot establish a command's outcome.
 
 | Method | Path | Result or input |
 | --- | --- | --- |
-| GET | `/agent-requests/shared-capabilities` | Eligible Agent IDs, exact local model IDs and the current Brief snapshot. |
-| POST | `/agent-requests/shared` | Submit a versioned `SharedAgentRequest` as JSON. Keep its operation ID and selected context for reconciliation. |
+| GET | `/agent-requests/shared-capabilities` | Eligible Agent IDs with definition fingerprints, exact local model IDs, `definitionBinding: required` and the current Brief snapshot. |
+| POST | `/agent-requests/shared` | Submit a versioned `SharedAgentRequest` with `expectedDefinitionFingerprint` copied from the selected Agent. Keep the exact request for reconciliation. |
 | GET | `/agent-requests/shared` | Request records for this requester, original sign-in, browser grant and membership revision. |
 | DELETE | `/agent-requests/shared/:operationId` | Send the matching `SharedWithdrawalCommand` as JSON. Only a waiting request can be withdrawn. |
 | GET | `/agent-results/shared` | Published answer references, Agent, model and requester IDs. |
@@ -2443,15 +2491,60 @@ A conflicting decision, lost permission or disabled review returns 404.
 Read the decisions again after a lost acknowledgement. Acceptance starts no
 run, grants no tool permission and leaves Task status unchanged.
 
-A POST can return `not-sent` for a new request when the selected context
-no longer matches (`context`) or the request exceeds the journal limits
-(`capacity`). Check the actor, Project, Task, creation time, operation ID
+A POST can return `not-sent` for a new request when the reviewed Agent
+definition is missing or stale (`definition`), the original thread can no
+longer accept refinements (`thread`), the selected context changed (`context`)
+or the request exceeds the journal limits (`capacity`).
+Check the actor, Project, Task, creation time, operation ID
 and input digest before treating that reply as proof of non-acceptance.
 An exact retry of an accepted request uses its original snapshot even if
 the Brief has since changed.
 
 See the [HTTP handlers](../../src-server/routes/orchestration/task-room-shared-http.ts)
 and [SDK retry rules](sdk.md#shared-task-agent-request-negotiation).
+
+### Shared answer comments
+
+Enable **Task review** alongside **Shared Task agents**. The account,
+browser and Project checks above apply even to reads. Start with the exact
+answer URL and append `/review` before the query string. Supply only
+`share`, `sequence`, `proposalDigest` and `contentDigest`, once each. Send
+`X-Station-Review-Actor: <encoded-id>` on every call, using
+`encodeURIComponent(principalId)` for the signed-in account. The header
+checks that the account still matches. It grants no access.
+
+Paths below are relative to `/api/tasks/:taskId/room/agent-results/:sessionId/:turnId`.
+Success returns HTTP 200 with `{success: true, data}`.
+
+| Method | Path | JSON body | `data` |
+| --- | --- | --- | --- |
+| GET | `/review` | — | `{reference, threads}` |
+| POST | `/review` | `SharedAnswerReviewCreate` | `{reference, thread}` |
+| POST | `/review/:threadId` | `SharedAnswerReviewAppend` | `{reference, thread}` |
+
+The [review commands](contracts.md#shared-answer-comments) cover only that
+published answer. A disabled preview on these routes returns 404 with
+`feature_preview_disabled`. A mismatched account, selection or publication
+returns a generic 404.
+The [response guard](../../src-server/services/projects/project-response-guard.ts)
+rechecks access and preview state as it releases the uncached body. A response
+can stop after the 200 headers. [Read the thread again](sdk.md#shared-answer-comments)
+before acting on an uncertain write.
+
+To send feedback, use `POST /api/tasks/:taskId/room/agent-requests/shared?share=<uuid>`
+with the existing thread, one exact answer, a new prompt and the optional
+[`review` selection](contracts.md#shared-answer-comments). Use the original
+Agent and model. Supply `expectedActorId` in the request body. Both previews
+must be on. Invalid selections and disabled review can return a generic 404.
+With current access, a new request whose selected events all match but
+include a resolved thread returns `not-sent` with reason `context` and the
+input digest. An exact retry of an accepted request still returns its receipt
+after resolution.
+
+An `accepted` response records the request. After publication, `GET /review`
+relative to the source answer adds `agentReplies` to each selected thread.
+Follow the returned reference through the exact answer route. Comment
+mutations return the human thread without these links.
 
 ## Personal Task room agent requests
 
@@ -2673,6 +2766,72 @@ or stage exists in the repository. Other refusals: `403`
 `task_benchmark_not_permitted` (also for a missing Task), `409`
 `task_benchmark_task_changed` or `task_benchmark_not_done` (draft and export
 only), `413` `task_benchmark_too_large`, and `503` `task_benchmark_unavailable`.
+
+### Task benchmark runs
+
+Six routes replay a done Task's benchmark case on local models and compare the
+runs (#6583). They require both `open-factory-benchmarks` and the default-off
+`open-factory-benchmark-runs` Feature Preview, and only a personal Station
+mounts them. With either preview off, every route except cancellation answers `404` `feature_preview_disabled` with
+`previewIds` and `settingsPath`. The caller must be the Station operator in
+person, with current access to this Task incarnation at the level that may
+dispatch it. The engine and run lists use the task family's read tier; the
+`POST`s take operate. No Station Control tool names them. Shapes are in
+`@kontourai/station-contracts/task-benchmark-replay`.
+
+- `GET …/benchmark/open-factory/replay/engines?taskCreatedAt=` answers the
+  engines and models an arm can use now. ACP-family engines, engines missing a
+  required prerequisite and engines that cannot apply an approval mode are
+  listed with `unavailable` and never accepted.
+- `POST …/benchmark/open-factory/replay/plan` takes `{taskCreatedAt, files,
+  arms}` and starts nothing. Files are read with the
+  [case codec](#task-benchmark-cases). A run needs `scopeMode: task`, exactly
+  one task with exactly one starting reference equal to this Task's recorded
+  starting commit, no `correctnessScorer`, no extension other than the task's
+  `x-station` provenance, at most one worker per configuration and no harness
+  credentials (`422` `task_benchmark_replay_unsupported` or
+  `task_benchmark_replay_unpinned`, with `issues`). Each of two to four arms maps
+  a suite configuration (or, with none declared, a label) to an engine, a model
+  and `approvalMode` `ask` or `auto` (`422` `task_benchmark_replay_mapping`). A
+  configuration that names its own worker model maps once. It answers
+  `TaskBenchmarkReplayPlanView`: `planDigest`, the case's starting reference,
+  exact prompt for review, input and prompt digests, each arm (with `declared-model-differs` when the
+  choice is not the file's model), isolation, cost (`estimate: 'unavailable'`)
+  and warnings. Every worktree shares Git history. `task-history-visible` means
+  Station detected later commits or could not check. Planning refuses known
+  credential shapes, local paths and prompts containing the full success criteria.
+- `POST …/benchmark/open-factory/replay/runs` takes the plan request with
+  `planDigest` and `confirm: {scope, isolation, cost}` all `true`, plus
+  `visibleHistory: true` when the plan warned `task-history-visible`. It plans
+  again and answers `409` `task_benchmark_replay_inputs_changed` when the digest
+  differs, `400` `task_benchmark_replay_unconfirmed` without every confirmation,
+  and `409` `task_benchmark_replay_busy` while another run of this Task
+  incarnation is under way. Otherwise it answers `202` with the run. Each arm,
+  in order, gets a new worktree for its own chat at the starting commit from
+  the local repository with no fetch, checked before the next arm starts (the
+  arm's own, in the Task's repository, at the commit, no changed files or
+  submodules, not the Task's checkout or the Project folder); the chat starts on
+  the chosen engine and model with no Agent, Task binding or Project brief and
+  memory, must report that folder, and receives the task prompt only. A failed
+  receipt stops later arms. The run stops an arm when a preview turns off, the
+  Task changes or the operator loses access, and after an hour. A failed or
+  timed-out stop request records `stop-unconfirmed`. Check the chat before retrying.
+- `GET …/benchmark/open-factory/replay/runs?taskCreatedAt=` answers this Task
+  incarnation's runs, newest first, with `warnings` derived now
+  (`task-changed`, `starting-commit-changed`, `reported-model-differs`,
+  `incomplete`). Cost, tokens and the reported model appear only when the
+  engine reported them. `grader` is `{kind: 'none'}` and `checks` is
+  `{state: 'not-run'}`. A run under way when Station stopped reads
+  `interrupted` with `station-restarted`. `unreadable: true` means the run
+  record could not be read.
+- `POST …/replay/runs/:runId/cancel` takes `{taskCreatedAt}` and stops a run
+  under way. An authorized operator can still cancel with previews off.
+- `POST …/replay/runs/:runId/arms/:index/verdict` takes `{taskCreatedAt,
+  verdict: 'meets' | 'does-not-meet' | null, note?}` for an arm that ran, and
+  records it as the operator's, never as a model score.
+
+Other refusals match the case routes; `404` `task_benchmark_replay_not_found`
+names a run or arm that is not this Task's.
 
 ### Pull request workspace
 
@@ -2973,11 +3132,6 @@ reason or the fixed `Tool call failed.` message; policy-denial badges remain.
 Any other frame field holding a raw error object (for example a `tool-error`
 part's `error`) is sent as the fixed text "The response stream failed.", and a
 mid-stream `error` part ends the turn with a single outward error frame.
-
-The framework compatibility route `POST /agents/:slug/chat` remains behind
-Station authentication. Its HTTP 5xx responses contain fixed failure text and
-a correlation ID, never the provider's raw error message. Successful streams
-and client-side 4xx refusals keep the framework's response contract.
 
 <a id="agent-management-1"></a>
 
@@ -9990,9 +10144,15 @@ coverage, not an empty receipt array alone, when assessing availability.
 ### Custom Endpoint Registration
 
 [Runtime composition](../../src-server/runtime/routes/runtime-routes.ts) mounts
-Station's Hono handlers and supplies their service dependencies. The framework
-server also has its own routes. Follow the composition call and the specific
-handler together; a relative path inside a route factory is not its public URL.
+Station's Hono handlers and supplies their service dependencies. Station builds
+the app and runs the server itself ([API server](../../src-server/runtime/bootstrap/station-http-server.ts),
+[route composition](../../src-server/runtime/bootstrap/station-http-composition.ts));
+the agent framework mounts no routes. Follow the composition call and the
+specific handler together; a relative path inside a route factory is not its
+public URL. `GET /` is Station's static landing page, and the agent framework's
+former routes (`/agents/:id/text`, `/agents/:id/stream`, `POST /agents/:slug/chat`,
+`/observability/*`, `/tools`, `/workflows`, `/api/memory`, `/api/logs`,
+`/updates`, `/triggers`, `/mcp/servers`, `/a2a`) no longer exist.
 
 ### Authentication
 
@@ -11200,6 +11360,9 @@ current authority before receipt/index and submission commits; a Project change
 or revocation during execution cannot redirect publication to its replacement.
 
 ### Anchored feedback
+
+For Project members reviewing a published answer, use the separate
+[shared answer comments](#shared-answer-comments) routes.
 
 Personal runtimes mount review routes under `/api/tasks/:taskId/review`, using
 Task room request authority. Reads require `orchestration:read`; comment

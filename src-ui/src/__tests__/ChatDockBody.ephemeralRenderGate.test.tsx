@@ -186,7 +186,7 @@ function buildChatInput(): Parameters<typeof ChatDockBody>[0]['chatInput'] {
     setAttachmentError: vi.fn(),
     retryAttachmentStage: vi.fn(async () => {}),
     cancelAttachmentStage: vi.fn(async () => {}),
-    handleAcpSessionModeChange: vi.fn(async () => {}),
+    handleAcpSessionModeChange: vi.fn(async () => undefined),
     openModelForExecution: vi.fn(),
     handleRestorePortableDraft: vi.fn(),
     handleRemoveAttachment: vi.fn(),

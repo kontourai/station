@@ -1890,3 +1890,54 @@ describe('summarizeThreadView', () => {
     ).toThrow('Missing opening comment');
   });
 });
+
+describe('shared answer review commands', () => {
+  const opening = { operationId: 'op', body: 'One change', anchor: quote };
+  test('accepts only a quote or whole answer, with server-owned attribution and scope', () => {
+    for (const anchor of [quote, { kind: 'whole' }]) {
+      const input = { ...opening, anchor };
+      expect(review.parseSharedAnswerReviewCreate(input)).toEqual(input);
+    }
+    for (const change of [
+      { anchor: { kind: 'block', startLine: 1, endLine: 1 } },
+      { anchor: { ...quote, start: 12 } },
+      { body: 'x'.repeat(4001) },
+      { actorId: 'other' },
+      { artifact: {} },
+      { shareId: 'another' },
+      { author: { kind: 'person', principalId: 'other' } },
+    ])
+      expect(
+        review.parseSharedAnswerReviewCreate({ ...opening, ...change }),
+      ).toBeNull();
+  });
+  test('requires reasons for resolution, excludes Agent commands and refuses extra fields', () => {
+    for (const event of [
+      { kind: 'reply', body: 'Hi' },
+      { kind: 'resolved', reason: 'Fixed' },
+      { kind: 'reopened' },
+      { kind: 'reopened', reason: 'Again' },
+    ]) {
+      const input = { ...event, operationId: 'op' };
+      expect(review.parseSharedAnswerReviewAppend(input)).toEqual(input);
+      expect(
+        review.parseSharedAnswerReviewAppend({
+          ...input,
+          deliveryKey: 'other',
+        }),
+      ).toBeNull();
+    }
+    for (const event of [
+      { kind: 'comment', body: 'Hi' },
+      { kind: 'reply', body: '' },
+      { kind: 'resolved' },
+      { kind: 'reopened', reason: 'x'.repeat(501) },
+      { kind: 'agent-reply', body: 'Forged' },
+      { kind: 'sent' },
+      { kind: 'send-failed' },
+    ])
+      expect(
+        review.parseSharedAnswerReviewAppend({ ...event, operationId: 'op' }),
+      ).toBeNull();
+  });
+});

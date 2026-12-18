@@ -55,11 +55,13 @@ first-time user evidence.**
 | Work alone | Desktop and phone-width [first run](../../tests/first-run-live.spec.ts) with an isolated home and a local model fixture for the phone reply | Repeat on an installed build. Compare setup and private work before sharing, during sharing and after turning it off. No new team steps. |
 | Send one answer | At `0b650f7379`, an [unpaired Chromium reader](../../tests/answer-share-live.spec.ts) on the same Mac saw only the answer and limited provenance. Reopening in the same tab after revocation or expiry cleared the answer. | Have a first-time reader open the [link](../user/sharing-answers.md) on another device. Check whether both people understand that it grants no replies and revocation cannot recall a delivered copy. |
 | Invite a Commenter | [Guest browser journey](../../tests/project-guest-shared-task-live.spec.ts) on macOS, Linux and Windows with Project activation from a private Task and host approval | Have two people set up access, accept, approve the browser with an owner passkey, allow replies and exchange feedback using only visible controls. |
+| See who is here | [Separate Linux and Windows browsers](#three-computer-recheck-on-december-14-2026) checked per-tab consent, hiding, expiry after simulated network loss, fresh consent on return and disabling the preview. | Ask first-time guests who can see them. Repeat on a suspended phone and with two tabs for the same person. |
 | Work concurrently | [Personal room fixture](../reference/project-task-room-collaboration-acceptance.md) with two paired devices. The guest test separately checks an unsent draft. | Two accounts send while one is reading. Preserve draft, focus, position and attribution. Observe simultaneous edits and stale revisions separately. |
 | Withdraw access | Open Chat and Brief cleared on two computers. Saved links and history were refused. Membership was removed separately. [Account lab](../guides/local-collaboration-lab.md) covers session changes. | Repeat on a suspended phone and while typing, queued and running. Check the affected stream, delayed result and reopened link. Another authorized person's work continues. |
 | Resume after interruption | Personal room persistence and local account restart checks | Interrupt a real request before and after acknowledgement. Reconnect, restart and upgrade. Verify one effect, the original author and result, or an explicit unknown outcome. |
-| Hand off to an agent | [Shared request negotiation](../design/task-room-agent-requests.md#shared-work-negotiation) and [SDK](../../packages/sdk/src/client/task-room-work.ts). The opt-in [two-account journey](../reference/project-task-room-collaboration-acceptance.md#shared-agent-extension) requires local Ollama. | Two independent people refine the same published answer through a real model. A Project Room request or personal turn cannot substitute. |
-| Review and approve | [Review and comment work](https://github.com/kontourai/station/issues/4137) and [shared approval plan](https://github.com/kontourai/station/issues/4139) | Bind a review to one version. Two eligible people answer a pending decision. Observe one effect and the same actor and outcome for both. |
+| Hand off to an agent | [Two automated guest accounts](#two-account-model-check-on-december-12-2026) refined the same answer with a real local model. The [December 14 recheck](#three-computer-recheck-on-december-14-2026) also exposed a cold-start failure. | Have two people set up the Agent and refine the same answer unaided. Check how they handle a request with no confirmed answer. |
+| Comment on a published answer | [Two accounts reviewed the same version](#answer-comments-on-december-12-2026) with a real model, keyboard and touch emulation. | The [December 14 check](#selected-feedback-on-december-14-2026) covered selected feedback. Check whether first-time readers can choose the right note and find the original discussion again. |
+| Approve a shared decision | [Shared approval plan](https://github.com/kontourai/station/issues/4139) | Two eligible people answer one pending decision. Observe one effect and the same actor and outcome for both. |
 | Reuse a lesson | [Project memory](../../src-server/services/projects/project-memory-store.ts) is owner-only | Deliberately publish a correction. Show its source in a second person's fresh Task, then remove it. Private notes and another Project stay separate. |
 | Run ongoing work | [Project schedules](../user/automations.md#project-schedules) act for their creator | Show requester, runner, funding and tool account. Exhaust the budget and remove the creator. Work must pause or use an explicitly accepted transfer. |
 | Join remotely | Separate [transport and enrollment profiles](../guides/local-collaboration-lab.md) | Join on a different network from a clean browser, then a physical phone. Test an unreachable address, a sleeping host and a resumed connection. Record each transport separately. |
@@ -226,6 +228,48 @@ and the CLI for browser approval. The setup and guest controls ran in
 Chromium. A separate remount test caught a stale offer on immediate
 return. Queries now belong to one visit and recheck access on reopen.
 
+## Guest presence on December 12, 2026
+
+At `dd239ba45e`, the [automated guest journey](../../tests/project-guest-shared-task-live.spec.ts)
+passed in 3.8 minutes. An isolated macOS Station served Chromium on Linux and
+Windows with independent guest accounts. The operator used the API to toggle
+**Shared Task presence** and the host CLI for browser approval.
+
+| Action | Observation on the other computer |
+| --- | --- |
+| A Commenter typed a private draft and opened **Show me here** with Enter. | The Viewer saw no one. Their read-only browser had no action to publish their own presence. |
+| The Commenter confirmed the displayed label. | **Here now · 1** appeared. The Viewer saw that three-digit participant label and no draft text. |
+| The Commenter chose **Hide me**. | The Viewer's list closed. Escape returned focus to the Commenter's trigger and the original draft remained editable. |
+| The Commenter appeared again and the operator disabled the preview. | Both controls disappeared. The Commenter could still reply. |
+
+The [presence assertions](../../tests/helpers/guest-task-presence.ts) run before
+the Viewer receives a participating browser grant. The rest of the journey
+checked discussion, Brief updates and withdrawal. The preview was off during
+withdrawal. The run does not demonstrate an interrupted lease expiring across
+machines, a suspended phone, or two people completing onboarding without help.
+
+## Answer comments on December 12, 2026
+
+At `b6af8bd331`, the [automated guest journey](../reference/project-task-room-collaboration-acceptance.md#shared-agent-extension)
+passed in eight minutes with zero retries. An isolated macOS Station served
+separate accounts in Chromium on Linux and Windows. Both read the same
+Friday 11 am answer from `qwen3.6:27b` on Windows through a private tunnel.
+
+| Action | What the other account saw |
+| --- | --- |
+| The writer selected the plain text and posted “Please credit Support.” using Enter. | The reviewer saw the quote and comment on Answer 1. |
+| The reviewer tapped **Reply**. The writer resolved the thread and the reviewer reopened it. | The other browser showed each change. The open discussion fit at 390 and 1440 pixels in both themes. |
+| The reviewer chose **Refine this answer** and supplied new instructions. | Answer 2 began with “Support confirmed” in the same Agent thread. The new version had no comments. Returning to Answer 1 restored the discussion. |
+| The operator changed the reviewer's role to Viewer. | The affected browser lost answer and review access. The writer could still ask the Agent. |
+
+The operator set up the Agent through Project settings. Browser approval used
+the host CLI. The API configured the provider, roles and previews. Touch was
+emulated. This run covers member comments and a separate refinement. It does
+not establish selected feedback delivery, physical phone use or unassisted
+onboarding. [Mounted requests](../../src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts)
+also checked that a held response could not release comments after a preview
+cycle or a downgrade.
+
 ## Three-computer recheck on December 14, 2026
 
 On `425533c427` the first model request never left the guest browser.
@@ -246,6 +290,58 @@ The operator created the Agent in Settings. The test still used the API
 for roles, provider and preview, and the CLI for approval. Window widths
 do not qualify a physical phone. This run predates the audience review
 step added in [#6413](https://github.com/kontourai/station/pull/6413).
+
+At `664a8890a9`, both guests completed the [presence check](../reference/project-task-room-collaboration-acceptance.md#guest-presence)
+after the operator reviewed the Task audience. The Linux Commenter went
+offline through Playwright with the tab open. The Windows Viewer received
+the same guest label and then an empty roster from the same publication.
+The list closed while the Brief stayed available. Reconnecting left the
+Commenter hidden until they gave fresh consent. The host used its normal
+clock. A sleeping device and loss of the physical network remain untested.
+
+The first model request in that run was accepted and marked dispatched.
+The second browser still had no published answer after 315 seconds. The
+host retained the uncertain request. A separate load of the Windows model
+without a prompt exceeded two minutes. This makes startup time worth
+measuring separately but does not establish why the answer was missing.
+
+In a fresh home at the same revision, the isolated Windows Ollama server
+loaded `qwen3.6:27b` with an 8,192-token context in 181 seconds before the
+test. The guest journey then passed in 6.5 minutes without retries. Both
+guests read the original and revised answers, checked attribution and saw
+the effect of demotion and Task withdrawal. The operator used the CLI for
+browser approval and the API for roles, preview and provider setup. These
+are automated accounts. Cold loading within the normal request deadline
+and independent human onboarding remain open.
+
+## Selected feedback on December 14, 2026
+
+At `3ded00cc9c` both automated guests followed one review comment to
+the revision it requested. Demotion removed the answer and discussion.
+The last reload failed while the first browser was still reading the Brief.
+The five-second assertion expired with the document request outstanding.
+The [handoff check](../../tests/helpers/guest-agent-handoff.ts) now allows
+15 seconds for that specific publication read after reload. It checks the
+HTTP status, Project, Task and text before verifying the visible Brief.
+
+At `f0da0b257f` the complete journey passed in 6.9 minutes without retries.
+The Mac hosted Station. Linux and Windows ran separate Chromium accounts.
+The isolated Windows Ollama process loaded `qwen3.6:27b` before the trial.
+
+1. Both guests read Answer 1. One posted a comment asking for the opening
+   words “Support confirmed”. The other replied with a different note.
+   Both saw the thread resolve and reopen.
+2. The second guest selected only the first comment. The preview included
+   the saved Brief and original answer, and excluded the reply. The Agent
+   produced Answer 2 beginning with the requested words. Both guests
+   followed the link from the original discussion to the same new turn.
+3. After demotion the Viewer could still read the Brief but lost the answer
+   and discussion. Both browsers reopened the same Brief with the previews
+   off. Withdrawing the Task then cleared both pages.
+
+The host CLI approved browsers and the operator API changed roles, provider
+and previews. Touch input was emulated. This verifies the automated path
+with synthetic content. Independent human use remains untested.
 
 ## Shared answer acceptance on December 14, 2026
 
@@ -370,35 +466,42 @@ independent human use and execution on a second runner unverified.
    Record every detour and operator intervention. An operator who needs
    the CLI has left the browser-only path. Time that route separately.
    A direct API call ends the usability attempt at that step.
-4. **Return and revoke.** Exchange replies while one person has a draft.
+4. **Check visibility with two guests.** When a second guest can join, enable
+   **Shared Task presence** and reopen the Task. Ask each person who can see
+   them before and after confirmation. Try hiding, changing tabs and losing
+   connectivity. Have the observer record when the label disappears. Check the
+   draft on the sender's screen and confirm no draft text reaches the observer.
+5. **Return and revoke.** Exchange replies while one person has a draft.
    Reopen from a bookmark. Show the protected message before withdrawing
    access. Check the open view, refresh and reopen. Repeat separately for
    Task publication, membership and Device changes. Check private work and
    the operator's ability to continue throughout.
-5. **Refine a result when supported.** Start a clean, explicitly shared
+6. **Refine a result when supported.** Start a clean, explicitly shared
    thread. A Contributor selects the published checklist and asks the agent
    to add a rollback step. Record exactly which revision, agent, model,
    payer and execution host were used. Both participants should find the
    revised answer without pasting history. Verify that a Viewer and a
    Commenter cannot launch work. No private context, tools or filesystem
    access belongs in the model-only pilot.
-6. **Hand off.** Close the initiator's client with the execution host still
+7. **Hand off.** Close the initiator's client with the execution host still
    available. Have the other person explain what changed, what remains
    uncertain and who should act. Repeat with the host offline. Record the
    difference between closing the client and stopping the host.
 
 For the single-host [acceptance check](../reference/project-task-room-collaboration-acceptance.md),
 enable **Task review** alongside **Shared Task agents**. Use a Contributor
-and a Project admin in separate participating browsers. Leave the operator
-and Contributor pages blank while the admin refines and accepts. Time the
-setup from operator pairing through both accounts opening the agent. Time
-the revision request and visible acceptance from departure. Count manual
-context transfers, operator interventions, requests and durable decisions.
+and a Project admin in separate participating browsers. Have both discuss
+the first answer and preview one selected comment. Leave the operator
+and Contributor pages blank while the admin sends only that comment and
+accepts the revision. Time setup from operator pairing through both accounts
+opening the agent. Time the revision request and visible acceptance from
+departure. Count manual context transfers, operator interventions, requests
+and durable decisions.
 The scripted run includes viewport changes and screenshots. Keep those
 numbers separate from unassisted human timings.
 
 Open the original shared Task again as the Contributor. Follow **Open
-accepted answer** and compare the Markdown and decision with the admin’s.
+accepted answer 2** and compare the Markdown and decision with the admin’s.
 Use **Copy decision link** and open the link from a second participating
 browser. Confirm it shows the same accepted version. Replace the digest
 and check that no substitute answer opens. Test an older link after

@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/open-factory-task-benchmark.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for the `@kontourai/station-contracts/task-benchmark` export: reviewing a completed Task, exporting Open Factory 0.2.0 benchmark files and inspecting uploaded suites, with types that separate a verified starting commit from an unpinned case.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. Export and upload behavior were not exercised.",
+
+  "sources": [],
+
+  "checks": []
+}

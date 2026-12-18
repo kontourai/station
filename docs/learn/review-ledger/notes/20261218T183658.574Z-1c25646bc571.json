@@ -1,0 +1,7 @@
+{
+  "revision": "04b280d994ceda8376471c76428cb013f9d6efae",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Checked after sdk.md documented sharedAnswerReviewQueryKey beside the shared answer comments client. The integration guide's host, SDK entry and authentication guidance is unchanged by a new public query key.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]}
+  ]
+}

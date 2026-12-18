@@ -82,6 +82,16 @@
 
     "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
 
+    "config/feature-previews/open-factory-benchmark-runs.json",
+
+    "src-ui/src/views/task-workspace/TaskBenchmarkReplay.css",
+
+    "src-ui/src/views/task-workspace/TaskBenchmarkReplay.tsx",
+
+    "src-ui/src/views/task-workspace/__tests__/TaskBenchmarkReplay.test.tsx",
+
+    "src-ui/src/views/task-workspace/taskBenchmarkRequest.ts",
+
     "src-ui/src/views/task-workspace/__tests__/TaskBenchmarkPanel.test.tsx",
 
     "src-ui/src/hooks/useSurfaceVisibilityFlags.ts",
@@ -351,6 +361,18 @@
     "src-ui/src/components/chat-dock/__tests__/put-in-orbit-action.test.ts",
 
     "src-ui/src/views/standing-agents/__tests__/orbitChatDraft.test.ts",
+
+    "src-ui/src/views/account/GuestTaskPresence.tsx",
+
+    "src-ui/src/views/account/guest-task-presence.ts",
+
+    "config/feature-previews/shared-task-presence.json",
+
+    "src-ui/src/views/account/GuestAnswerReview.tsx",
+
+    "src-server/routes/orchestration/task-room-shared-http.ts",
+
+    "src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx",
 
     "src-ui/src/views/standing-agents/OrbitDashboard.tsx",
 

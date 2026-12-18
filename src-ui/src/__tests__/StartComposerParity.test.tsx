@@ -228,6 +228,51 @@ vi.mock('@kontourai/station-sdk/authority-observation', () => ({
     grant: { kind: 'operator' },
   }),
 }));
+// The shared Agent & model picker opens from Start and the dock; its own UI
+// has its own tests, so here it is only the choice it makes.
+vi.mock(
+  '../components/agent-model/AgentModelPicker',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('../components/agent-model/AgentModelPicker')
+    >()),
+    AgentModelPicker: ({
+      onSelect,
+      onRuntimeOptionChange,
+      reset,
+    }: {
+      onSelect: (
+        choice: { agentSlug: string; model: { id: string; name: string } },
+        options: { keepOpen: boolean },
+      ) => void;
+      onRuntimeOptionChange: (key: string, value: string) => void;
+      reset?: { onReset: () => void };
+    }) => (
+      <>
+        <button
+          type="button"
+          onClick={() =>
+            onSelect(
+              { agentSlug: 'claude', model: { id: 'sonnet', name: 'Sonnet' } },
+              { keepOpen: false },
+            )
+          }
+        >
+          Choose Sonnet
+        </button>
+        <button
+          type="button"
+          onClick={() => onRuntimeOptionChange('effort', 'high')}
+        >
+          Set effort high
+        </button>
+        <button type="button" onClick={() => reset?.onReset()}>
+          Use default
+        </button>
+      </>
+    ),
+  }),
+);
 // The Model picker's own UI has its own tests; here it is the choice it makes.
 vi.mock('../components/session/SessionModelPicker', () => ({
   SessionModelPicker: ({

@@ -1482,6 +1482,8 @@
   margin-bottom: var(--k-space-2);
 }
 .task-room-avatars {
+  /* Keep the status menu in place while the first participant loads. */
+  min-inline-size: var(--room-avatar-size, var(--k-space-6));
   margin-left: auto;
 }
 .task-room-avatars ul {

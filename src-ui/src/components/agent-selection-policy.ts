@@ -16,7 +16,7 @@ import { agentRunnability } from './agent-runnability';
  * owned agent never appears (A1 resolution). A global agent (no `project`)
  * uses exact clean Agent ids in the project filter.
  */
-function projectAgentScopeAllows(
+export function projectAgentScopeAllows(
   selectedProjectSlug: string | undefined,
   selectedProjectAgentFilter: readonly AgentId[] | undefined,
   agent: Pick<AgentData, 'slug' | 'project'>,

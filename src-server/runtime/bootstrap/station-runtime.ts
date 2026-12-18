@@ -168,7 +168,7 @@ import {
   acquireStationHomeRuntimeLease,
   type StationHomeRuntimeLease,
 } from '@kontourai/station-shared/station-home-lifecycle';
-import { Agent, AgentRegistry, type Tool, VoltAgent } from '@voltagent/core';
+import { Agent, AgentRegistry, VoltAgent } from '@voltagent/core';
 import packageJson from '../../../package.json' with { type: 'json' };
 import { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
 import type { UsageAggregator } from '../../analytics/usage-aggregator.js';
@@ -373,6 +373,7 @@ import { externalMcpWildcardRequiresConsent } from '../tools/tool-approval.js';
 import { isAutoApprovedExternalTool } from '../tools/tool-executor.js';
 import { composeLocalMedia } from './local-media-runtime.js';
 import type { StationHttpApp } from './station-http-app.js';
+import type { StationHttpServer } from './station-http-server.js';
 
 /**
  * The recovery Adapter accepts only Station runtime connection identities.
@@ -600,6 +601,7 @@ import { guardRuntimeGenerationTools } from '../tools/runtime-generation-tools.j
 import type {
   DispatchEvidenceSource,
   DispatchFleetRouting,
+  ITool,
   RuntimeContext,
 } from '../types.js';
 import {
@@ -779,6 +781,8 @@ export class StationRuntime {
     AgentHooksDeps['resolveUnattendedGrant']
   >;
   private voltAgent?: VoltAgent;
+  /** #6654: Station's API server; Station, not VoltAgent, stops it. */
+  private httpServer?: StationHttpServer;
   private mcpConfigs: Map<string, MCPConnection> = new Map();
   private readonly mcpCustody = new MCPLocalConnectionCustody();
   private mcpConnectionStatus: Map<
@@ -794,8 +798,8 @@ export class StationRuntime {
   private agentMetadataMap: Map<string, any> = new Map();
   private agentSpecs: Map<string, AgentSpec> = new Map(); // Cache agent specs
   private memoryAdapters: Map<string, FileMemoryAdapter> = new Map();
-  private agentTools: Map<string, Tool<any>[]> = new Map(); // Cache loaded tools per agent
-  private globalToolRegistry: Map<string, Tool<any>> = new Map(); // All unique tools by name
+  private agentTools: Map<string, ITool[]> = new Map(); // Cache loaded tools per agent
+  private globalToolRegistry: Map<string, ITool> = new Map(); // All unique tools by name
   private agentFixedTokens: Map<
     string,
     { systemPromptTokens: number; mcpServerTokens: number }
@@ -5714,6 +5718,9 @@ export class StationRuntime {
           onVoltAgentCreated: (voltAgent) => {
             this.voltAgent = voltAgent;
           },
+          onHttpServerCreated: (server) => {
+            this.httpServer = server;
+          },
         }),
       );
       await this.kitLifecycleReady;
@@ -5907,6 +5914,10 @@ export class StationRuntime {
     ) {
       if (this.notificationService === notifications)
         this.notificationService = undefined;
+    }
+    const httpServer = this.httpServer;
+    if (await attempt(httpServer ? () => httpServer.stop() : undefined)) {
+      if (this.httpServer === httpServer) this.httpServer = undefined;
     }
     const voltAgent = this.voltAgent;
     await attempt(voltAgent ? () => voltAgent.shutdown() : undefined);
@@ -7452,6 +7463,7 @@ export class StationRuntime {
         },
         attachedSessionFollowService: this.attachedSessionFollowService,
         consoleBridgeService: this.consoleBridgeService,
+        httpServer: this.httpServer,
         voltAgent: this.voltAgent,
         mcpConfigs: this.mcpConfigs,
         retiredMcpConfigs: this.retiredMcpConfigs,

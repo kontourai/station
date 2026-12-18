@@ -12,6 +12,7 @@ export type SelectableModel = Pick<
     providerId?: string;
     providerName?: string;
     providerType?: string;
+    agentSlug?: string;
     executionAgentId?: string;
     engineId?: string;
     engineName?: string;

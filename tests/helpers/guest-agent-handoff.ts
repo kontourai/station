@@ -3,8 +3,9 @@ import {
   changeProjectAccess,
   getProjectAccess,
 } from '@kontourai/station-sdk/project-access-client';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { test } from './fixture-audit';
+import { exerciseAnswerReview } from './guest-answer-review';
 
 // Opt-in only. This journey makes two real requests with synthetic input.
 // The ordinary guest suite must never use an operator's installed model.
@@ -20,7 +21,11 @@ export async function exerciseGuestAgentHandoff(input: {
   viewer: Page;
   operatorHeaders: Record<string, string>;
   operatorOptions: NonNullable<Parameters<typeof getProjectAccess>[2]>;
-  capture(name: string, page: Page): Promise<void>;
+  capture(
+    name: string,
+    page: Page,
+    options?: { fullPage: boolean },
+  ): Promise<void>;
 }) {
   const {
     api,
@@ -108,6 +113,12 @@ export async function exerciseGuestAgentHandoff(input: {
   });
   expect(provider.id).toBeTruthy();
   await choice(true);
+  await viewer.evaluate(() => {
+    localStorage.setItem(
+      'station-device-settings-v1',
+      JSON.stringify({ version: 2, values: { theme: 'dark' } }),
+    );
+  });
   const setup = await operator.context().newPage();
   const agentId = 'release-editor';
   try {
@@ -212,40 +223,49 @@ export async function exerciseGuestAgentHandoff(input: {
         }),
     ).toBeVisible();
   }
-  const send = async (page: Page, text: string) => {
-    const field = page.getByRole('textbox', { name: 'Ask about this Task' });
+  const send = async (page: Page, text: string, review = false) => {
+    const field = page.getByRole('textbox', {
+      name: review ? 'Instructions for agent' : 'Ask about this Task',
+    });
     await field.fill(text);
     const sendButton = page.getByRole('button', {
-      name: 'Send to agent',
+      name: review ? 'Send feedback' : 'Send to agent',
       exact: true,
     });
     await expect(sendButton).toBeEnabled();
-    for (const width of [390, 1440]) {
-      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-      await expect(field).toHaveValue(text);
-      await expect
-        .poll(() =>
-          field.evaluate((node) => node.scrollHeight <= node.clientHeight + 1),
-        )
-        .toBe(true);
-      expect(throttled).toEqual([]);
-      const inputBox = await field.boundingBox();
-      const sendBox = await sendButton.boundingBox();
-      if (!inputBox || !sendBox) throw Error('Missing shared request controls');
-      const rightInset =
-        inputBox.x + inputBox.width - (sendBox.x + sendBox.width);
-      expect(rightInset).toBeGreaterThanOrEqual(-1);
-      expect(rightInset).toBeLessThanOrEqual(16);
-      if (width === 390) {
-        expect(sendBox.width).toBeGreaterThanOrEqual(44);
-        expect(sendBox.height).toBeGreaterThanOrEqual(44);
+    if (!review)
+      for (const width of [390, 1440]) {
+        await page.setViewportSize({
+          width,
+          height: width === 390 ? 844 : 900,
+        });
+        await expect(field).toHaveValue(text);
+        await expect
+          .poll(() =>
+            field.evaluate(
+              (node) => node.scrollHeight <= node.clientHeight + 1,
+            ),
+          )
+          .toBe(true);
+        expect(throttled).toEqual([]);
+        const inputBox = await field.boundingBox();
+        const sendBox = await sendButton.boundingBox();
+        if (!inputBox || !sendBox)
+          throw Error('Missing shared request controls');
+        const rightInset =
+          inputBox.x + inputBox.width - (sendBox.x + sendBox.width);
+        expect(rightInset).toBeGreaterThanOrEqual(-1);
+        expect(rightInset).toBeLessThanOrEqual(16);
+        if (width === 390) {
+          expect(sendBox.width).toBeGreaterThanOrEqual(44);
+          expect(sendBox.height).toBeGreaterThanOrEqual(44);
+        }
+        expect(sendBox.x + sendBox.width).toBeLessThanOrEqual(width);
+        await capture(
+          `shared-agent-${page === guest ? 'ask' : 'refine'}-${width}.png`,
+          page,
+        );
       }
-      expect(sendBox.x + sendBox.width).toBeLessThanOrEqual(width);
-      await capture(
-        `shared-agent-${page === guest ? 'ask' : 'refine'}-${width}.png`,
-        page,
-      );
-    }
     const submitted = page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
@@ -253,6 +273,19 @@ export async function exerciseGuestAgentHandoff(input: {
     );
     await sendButton.click();
     const response = await submitted;
+    if (review) {
+      const input = response.request().postDataJSON();
+      expect(input.review).toEqual([
+        {
+          threadId: expect.any(String),
+          ordinal: 1,
+          body: 'Begin with the exact words Support confirmed.',
+        },
+      ]);
+      expect(JSON.stringify(input)).not.toContain(
+        'Unselected note: Pineapple.',
+      );
+    }
     expect(response.status()).toBe(200);
     expect(await response.json()).toMatchObject({
       success: true,
@@ -293,22 +326,90 @@ export async function exerciseGuestAgentHandoff(input: {
   await send(guest, 'Write the rollout window in one sentence.');
   const original = await inspect(viewer, 1);
   expect(await inspect(guest, 1)).toEqual(original);
+  expect(original.text).not.toMatch(/Support confirmed|Pineapple/i);
+  const checkOriginal = await exerciseAnswerReview(guest, viewer, capture);
+  for (const [page, theme] of [
+    [guest, 'light'],
+    [viewer, 'dark'],
+  ] as const) {
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    const activate = (control: Locator) =>
+      page === viewer ? control.tap() : control.click();
+    await activate(page.getByRole('button', { name: 'Select feedback' }));
+    const choose = page.getByRole('dialog', { name: 'Select feedback' });
+    await expect(choose.getByRole('checkbox')).toHaveCount(2);
+    await activate(
+      choose.getByRole('checkbox', { name: /Begin with the exact words/ }),
+    );
+    await activate(choose.getByRole('button', { name: 'Preview' }));
+    const dialog = page.getByRole('dialog', { name: 'Review request' });
+    await expect(dialog).toContainText(
+      'Begin with the exact words Support confirmed.',
+    );
+    await expect(dialog).not.toContainText('Unselected note: Pineapple.');
+    await activate(dialog.getByText('Task brief and selected answer'));
+    await expect(dialog).toContainText(/Friday/i);
+    const target = dialog.getByText(`${agentId} · ${modelId}`, { exact: true });
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      await expect(target).toHaveText(`${agentId} · ${modelId}`, {
+        useInnerText: true,
+      });
+      await expect(target).toBeInViewport({ ratio: 1 });
+      await expect
+        .poll(() =>
+          dialog.evaluate((node) => node.scrollWidth <= node.clientWidth),
+        )
+        .toBe(true);
+      await capture(`review-preview-${width}-${theme}.png`, page, {
+        fullPage: false,
+      });
+    }
+    if (page === guest) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await dialog.getByRole('button', { name: 'Back', exact: true }).click();
+      await choose.getByRole('button', { name: 'Cancel' }).click();
+      await expect(choose).toHaveCount(0);
+    }
+  }
+  const preview = viewer.getByRole('dialog', { name: 'Review request' });
+  expect((await read(guest, publications)).body.data).toHaveLength(1);
+  await expect(
+    guest.getByRole('button', { name: 'Accept this answer' }),
+  ).toHaveCount(0);
   const guestLink = guest.url();
   const operatorLink = operator.url();
   await Promise.all([guest.goto('about:blank'), operator.goto('about:blank')]);
   const away = Date.now();
-  await viewer.getByRole('button', { name: 'Refine' }).click();
   await send(
     viewer,
-    'Keep the same schedule. Begin with the exact words Support confirmed.',
+    'Apply the selected feedback exactly. Keep the same day and time.',
+    true,
   );
   const requested = Date.now();
+  await expect(preview).toHaveCount(0);
+  const followRevision = async (page: Page, author: 'you' | 'teammate') => {
+    const thread = page.getByRole('article', { name: 'Thread 1 · open' });
+    const link = thread.getByRole('button', { name: 'View answer 2' });
+    await expect(link).toBeVisible({ timeout: 315000 });
+    await expect(thread).toContainText(`Requested by ${author}`);
+    await expect(thread).toContainText(agentId);
+    await capture(`review-linked-${author}.png`, page);
+    await link.click();
+    await expect(
+      page.getByRole('region', { name: 'Published answer' }),
+    ).toContainText(/Support confirmed/i);
+  };
+  await followRevision(viewer, 'you');
   const revision = await inspect(viewer, 2);
-  expect(revision.text).toMatch(/Support confirmed/i);
+  expect(revision.text).toMatch(/^\s*Support confirmed/i);
+  expect(revision.text).not.toMatch(/Pineapple/i);
   expect(revision.reference.turnId).not.toBe(original.reference.turnId);
   expect(revision.reference.originSessionId).toBe(
     original.reference.originSessionId,
   );
+  await checkOriginal();
+  await viewer.getByRole('button', { name: 'Answer 2 · You' }).click();
   const accept = viewer.getByRole('button', { name: 'Accept this answer' });
   await expect(accept).toBeVisible();
   const decide = (reference: typeof revision.reference) =>
@@ -355,7 +456,9 @@ export async function exerciseGuestAgentHandoff(input: {
       expect(
         await viewer.evaluate(() => document.documentElement.scrollWidth),
       ).toBeLessThanOrEqual(width);
-      await capture(`accept-answer-${theme}-${width}.png`, viewer);
+      await capture(`accept-answer-${theme}-${width}.png`, viewer, {
+        fullPage: false,
+      });
     }
   }
   await accept.press('Enter');
@@ -390,11 +493,25 @@ export async function exerciseGuestAgentHandoff(input: {
   ).toHaveText(revision.text);
   expect((await read(guest, decisions)).body.data.accepted).toEqual(receipts);
   await capture('accepted-answer-return.png', guest);
+  await guest.getByRole('button', { name: 'Answer 1 · You' }).click();
+  await guest.getByRole('button', { name: 'Comments · 1' }).click();
+  await followRevision(guest, 'teammate');
+  expect(await inspect(guest, 2)).toEqual(revision);
   await operator.goto(operatorLink);
   await operator
     .getByRole('tab', { name: 'Conversation', exact: true })
     .click();
+  await viewer.getByRole('button', { name: 'Answer 1 · Teammate' }).tap();
+  await viewer.getByRole('button', { name: 'Comments · 1' }).tap();
+  const otherVersion = viewer.getByText('Another version was accepted', {
+    exact: true,
+  });
+  await expect(otherVersion).toBeVisible();
+  await expect(
+    viewer.getByRole('article', { name: 'Thread 1 · open' }),
+  ).toContainText('Begin with the exact words Support confirmed.');
   await role(viewer, 'viewer');
+  await expect(otherVersion).toHaveCount(0, { timeout: 15000 });
   expect((await decide(revision.reference)).status).toBe(404);
   expect((await read(viewer, decisions)).status).toBe(404);
   await expect(
@@ -405,6 +522,14 @@ export async function exerciseGuestAgentHandoff(input: {
   await expect(ask(viewer)).toHaveCount(0, { timeout: 15000 });
   await expect(
     viewer.getByRole('region', { name: 'Published answer' }),
+  ).toHaveCount(0);
+  await expect(
+    viewer.getByRole('region', { name: 'Answer comments' }),
+  ).toHaveCount(0);
+  await expect(
+    viewer.getByText('Begin with the exact words Support confirmed.', {
+      exact: true,
+    }),
   ).toHaveCount(0);
   await expect(ask(guest)).toBeVisible();
   const history = await read(viewer, `${room}/history`);
@@ -427,16 +552,40 @@ export async function exerciseGuestAgentHandoff(input: {
     body: JSON.stringify(metrics),
     contentType: 'application/json',
   });
+  const brief = 'The rollout is now scheduled for Friday at 11 am.';
+  const documentPath = `/api/projects/${encodeURIComponent(slug)}/shared-work/${encodeURIComponent(taskId)}/document`;
   for (const page of [guest, viewer]) {
-    await page.reload();
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (reply) => {
+          const url = new URL(reply.url());
+          return (
+            reply.request().method() === 'GET' &&
+            url.pathname === documentPath &&
+            url.searchParams.get('share') === shareId
+          );
+        },
+        { timeout: 15_000 },
+      ),
+      page.reload(),
+    ]);
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toMatchObject({
+      success: true,
+      data: {
+        kind: 'snapshot',
+        project: { slug },
+        task: { id: taskId },
+        text: brief,
+      },
+    });
     await expect(
       page
-        .getByRole('tabpanel')
-        .getByText('The rollout is now scheduled for Friday at 11 am.', {
-          exact: true,
-        }),
+        .getByRole('tabpanel', { name: 'Brief' })
+        .getByText(brief, { exact: true }),
     ).toBeVisible();
     await expect(ask(page)).toHaveCount(0);
   }
+  expect(throttled).toEqual([]);
   return metrics;
 }

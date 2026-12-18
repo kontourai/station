@@ -1,0 +1,7 @@
+{
+  "revision": "b6ec9a0d911b520c84676f9126c6b2a45a975b09",
+
+  "notes": [
+    {"path":"docs/user/html-replies.md","note":"HTML reply rendering is unaffected; ConversationBody edits here only change the reply composer's picker props and + handoff entry.","inputs":["docs/user/html-replies.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}
