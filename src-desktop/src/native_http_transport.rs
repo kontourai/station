@@ -414,7 +414,14 @@ pub(crate) fn run(
     deadline: Option<Instant>,
     revalidate: impl FnOnce() -> Result<(), NativeHttpBrokerFailure>,
 ) -> Result<ureq::http::Response<ureq::Body>, NativeHttpBrokerFailure> {
-    run_with(agent, request, cancel, deadline, revalidate, super::native_http_agent)
+    run_with(
+        agent,
+        request,
+        cancel,
+        deadline,
+        revalidate,
+        super::native_http_agent,
+    )
 }
 
 /// [`run`] with the agent a safe replay uses. A request made over a pinned

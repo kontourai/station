@@ -4590,14 +4590,21 @@ impl NativePinnedTarget {
     }
 
     fn agent(&self) -> ureq::Agent {
+        self.agent_from(native_http_agent_config())
+    }
+
+    /// An agent from `builder`, narrowed to the pinned listener.
+    fn agent_from(
+        &self,
+        builder: ureq::config::ConfigBuilder<ureq::typestate::AgentScope>,
+    ) -> ureq::Agent {
         #[cfg(not(mobile))]
         {
-            native_http_agent_with(
-                pinned_host::pin_anchor(&self.host, native_http_agent_config()).build(),
-            )
+            native_http_agent_with(pinned_host::pin_anchor(&self.host, builder).build())
         }
         #[cfg(mobile)]
         {
+            let _ = builder;
             match self.never {}
         }
     }
@@ -5607,23 +5614,27 @@ fn station_native_consent_review_blocking(
             }
         })?;
     // A host-enrolled credential goes only to its pinned listener (#6019).
-    let pinned = native_http_pinned_target(&app, &reference, &credential)
-        .map_err(|code| NativeCommandError::new(code, "the local Station could not be reached safely"))?;
+    let pinned = native_http_pinned_target(&app, &reference, &credential).map_err(|code| {
+        NativeCommandError::new(code, "the local Station could not be reached safely")
+    })?;
     let send_origin = match &pinned {
         Some(target) => target
             .rebase(&origin)
             .map(|url| url.trim_end_matches('/').to_string())
-            .ok_or_else(|| NativeCommandError::new("request_binding_stale", "request_binding_stale"))?,
+            .ok_or_else(|| {
+                NativeCommandError::new("request_binding_stale", "request_binding_stale")
+            })?,
         None => origin.clone(),
     };
-    let agent: ureq::Agent = match &pinned {
-        Some(target) => target.agent(),
-        None => ureq::Agent::config_builder()
+    let consent_config = || {
+        ureq::Agent::config_builder()
             .max_redirects(0)
             .timeout_global(Some(std::time::Duration::from_secs(20)))
             .http_status_as_error(false)
-            .build()
-            .into(),
+    };
+    let agent: ureq::Agent = match &pinned {
+        Some(target) => target.agent_from(consent_config()),
+        None => consent_config().build().into(),
     };
     let scope_query = requester
         .as_ref()
@@ -9002,6 +9013,13 @@ fn station_local_self_provision_blocking(
             "local_profile_not_owned",
             "only this desktop channel's local Station may self-provision",
         ));
+    }
+    // The probe and exchange below send a credential over plain loopback
+    // HTTP. A host-enrolled credential (#6019) never takes that path, even if
+    // its saved Station was edited to look like this channel's own.
+    if let Some(reference) = &profile.credential_ref {
+        refuse_unpinned_credential(reference)
+            .map_err(|message| NativeCommandError::new("local_profile_not_owned", message))?;
     }
     let state = app.try_state::<DesktopServerState>().ok_or_else(|| {
         NativeCommandError::new(

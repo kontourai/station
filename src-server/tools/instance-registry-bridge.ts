@@ -15,7 +15,6 @@ import {
   removeOwnedInstance,
 } from '@kontourai/station-shared/instance-registry';
 import {
-  birthProvesReuse,
   lookupProcessBirthFingerprint,
   resolveOwnProcessIdentity,
 } from '@kontourai/station-shared/process-identity';
@@ -231,16 +230,10 @@ function redactedCode(
  * (#6020 L10): the desktop offers a running service only on this proof,
  * while `pidAlive` stays fail-open because it fences a second writer.
  */
-function identityVerified(
-  instance: { pid?: number; birth?: string },
-  liveness: ProcessLiveness | undefined,
-  lookupBirth: (pid: number) => string | null,
-): boolean | null {
-  if (typeof instance.pid !== 'number') return null;
-  if (liveness !== 'alive') return false;
-  if (typeof instance.birth !== 'string' || instance.birth.length === 0)
-    return false;
-  return lookupBirth(instance.pid) === instance.birth;
+function recordedBirth(instance: { birth?: string }): string | undefined {
+  return typeof instance.birth === 'string' && instance.birth.length > 0
+    ? instance.birth
+    : undefined;
 }
 
 export function readRegistryInstances(
@@ -262,6 +255,12 @@ export function readRegistryInstances(
       typeof instance.pid === 'number'
         ? processLiveness(instance.pid, options.processProbe)
         : undefined;
+    const birth = recordedBirth(instance);
+    // One birth lookup serves both fields; on Windows each is a process call.
+    const observedBirth =
+      typeof instance.pid === 'number' && liveness === 'alive' && birth
+        ? lookupBirth(instance.pid)
+        : null;
     return {
       id,
       ...instance,
@@ -280,9 +279,18 @@ export function readRegistryInstances(
             // A reused birth proves staleness only after the signal probe
             // succeeded. An ambiguous probe must keep the registry fence.
             (liveness !== 'alive' ||
-              !birthProvesReuse(instance.birth, instance.pid))
+              // No birth or no observation proves nothing (fail-open).
+              observedBirth == null ||
+              observedBirth === birth)
           : null,
-      identityVerified: identityVerified(instance, liveness, lookupBirth),
+      // Fail-closed for trust (#6020 L10): the desktop offers a running
+      // service only when its process is proven to be the one registered.
+      identityVerified:
+        typeof instance.pid === 'number'
+          ? liveness === 'alive' &&
+            birth !== undefined &&
+            observedBirth === birth
+          : null,
     };
   });
 }

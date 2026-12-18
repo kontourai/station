@@ -1859,10 +1859,10 @@ describe('instance registry bridge legacy manifest transaction (archive#4457)', 
       verified({ processProbe: unavailableProcessProbe('EPERM') }),
     ).toEqual([[true, false]]);
     expect(verified({ lookupBirth: () => null })).toEqual([[true, false]]);
-    // A reused pid with a different birth is not verified either; the entry
-    // survives here only because reconciliation probes the real birth.
+    // A reused pid with a different birth is neither live nor verified; the
+    // entry survives here only because reconciliation probes the real birth.
     expect(verified({ lookupBirth: () => `${birth}-other` })).toEqual([
-      [true, false],
+      [false, false],
     ]);
     expect(verified({})).toEqual([[true, true]]);
   });

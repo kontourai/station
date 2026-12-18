@@ -38,7 +38,13 @@ const ENROLLMENT_KEY_PREFIX: &str = "host-enrollment-key:v1";
 const PROFILE_NAME: &str = "this-computer";
 
 pub(crate) fn is_host_enrolled(reference: &NativeCredentialReference) -> bool {
-    reference.kind == "station-bearer" && reference.id.starts_with(REFERENCE_PREFIX)
+    // Case-insensitive: some credential stores match account names that way,
+    // so a case variant of the prefix could name the same secret.
+    reference.kind == "station-bearer"
+        && reference
+            .id
+            .get(..REFERENCE_PREFIX.len())
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case(REFERENCE_PREFIX))
 }
 
 /// Refuses a host-enrolled credential on a path that does not pin the
@@ -92,9 +98,7 @@ pub(crate) fn assess_registry(
     let services = entries
         .iter()
         .filter(|entry| {
-            entry.instance_type == "service"
-                && entry.pid.is_some()
-                && entry.pid_alive == Some(true)
+            entry.instance_type == "service" && entry.pid.is_some() && entry.pid_alive == Some(true)
         })
         .collect::<Vec<_>>();
     match services.as_slice() {
@@ -300,9 +304,7 @@ pub(crate) fn pinned_host_for(binding: &HostBinding) -> Result<PinnedHost, Pinne
 /// Maps a pinned-transport refusal onto the broker's refusal codes.
 pub(crate) fn broker_refusal(failure: PinnedHostFailure) -> &'static str {
     match failure {
-        PinnedHostFailure::IdentityChanged | PinnedHostFailure::IdentityMismatch => {
-            "transport_tls"
-        }
+        PinnedHostFailure::IdentityChanged | PinnedHostFailure::IdentityMismatch => "transport_tls",
         PinnedHostFailure::Unreachable => "transport_refused",
         _ => "request_binding_stale",
     }
@@ -350,7 +352,10 @@ pub(crate) fn host_binding_reader<'a>(
     owner: &'a NativeDeviceCustodyOwner,
 ) -> impl Fn(&NativeCredentialReference) -> Option<HostBinding> + 'a {
     move |reference| {
-        let bearer = crate::credential_entry(reference).ok()?.get_password().ok()?;
+        let bearer = crate::credential_entry(reference)
+            .ok()?
+            .get_password()
+            .ok()?;
         native_device_custody::host_binding_for(
             owner,
             reference,
@@ -471,9 +476,12 @@ fn connect_blocking(
     let (host, environment_id) = assess_local(&local).map_err(command_error)?;
     let custody = NativeDeviceCustodyOwner::for_app(&app).map_err(NativeCommandError::from)?;
     let store = crate::parse_station_profile_store(&crate::read_station_profile_contents(&app)?)?;
-    if let Some(profile) =
-        enrolled_profile_for(&store, &host.pin, &local.home, host_binding_reader(&custody))
-    {
+    if let Some(profile) = enrolled_profile_for(
+        &store,
+        &host.pin,
+        &local.home,
+        host_binding_reader(&custody),
+    ) {
         let name = profile.name.clone();
         crate::station_profile_authorize_active_internal(&app, &authority, &name)?;
         return Ok(name);
@@ -621,7 +629,11 @@ pub(crate) fn enrollment_device_name(host_name: &str) -> String {
 mod tests {
     use super::*;
 
-    fn entry(instance_type: &str, alive: Option<bool>, verified: Option<bool>) -> RegistryInstanceEntry {
+    fn entry(
+        instance_type: &str,
+        alive: Option<bool>,
+        verified: Option<bool>,
+    ) -> RegistryInstanceEntry {
         RegistryInstanceEntry {
             id: format!("{instance_type}-entry"),
             instance_type: instance_type.into(),
@@ -651,7 +663,10 @@ mod tests {
         let dead = [entry("service", Some(false), Some(false))];
         assert_eq!(assess_registry(Some(Ok(&dead))), Err(NotOffered::NoService));
         let sidecar = [entry("sidecar", Some(true), Some(true))];
-        assert_eq!(assess_registry(Some(Ok(&sidecar))), Err(NotOffered::NoService));
+        assert_eq!(
+            assess_registry(Some(Ok(&sidecar))),
+            Err(NotOffered::NoService)
+        );
         let two = [
             entry("service", Some(true), Some(true)),
             entry("service", Some(true), Some(true)),
@@ -698,6 +713,11 @@ mod tests {
             id: format!("local-grant:{}", uuid::Uuid::new_v4()),
         };
         assert!(refuse_unpinned(&host).is_err());
+        let variant = NativeCredentialReference {
+            kind: "station-bearer".into(),
+            id: "Host-Enrolled:variant".into(),
+        };
+        assert!(refuse_unpinned(&variant).is_err());
         assert!(refuse_unpinned(&paired).is_ok());
     }
 
@@ -780,7 +800,10 @@ mod tests {
             .header("Authorization", format!("Bearer {credential}"))
             .body(Vec::new())
             .unwrap();
-        target.agent().run(request).map(|response| response.status().as_u16())
+        target
+            .agent()
+            .run(request)
+            .map(|response| response.status().as_u16())
     }
 
     #[test]
@@ -791,7 +814,10 @@ mod tests {
         let first = target(&enrolled).unwrap().expect("a pinned target");
         // The renderer still names the origin it enrolled under.
         let renderer_url = format!("{}/api/auth/status", first.host.origin());
-        assert_eq!(broker_request(&first, &renderer_url, &enrolled.credential).unwrap(), 200);
+        assert_eq!(
+            broker_request(&first, &renderer_url, &enrolled.credential).unwrap(),
+            200
+        );
 
         // The Station restarts and binds another port; the binding finds it.
         // The old port is held by a listener that must hear nothing.
@@ -843,8 +869,7 @@ mod tests {
         // A record without a host binding, as every ordinary pairing writes.
         let unbound = MemoryCustodyMetadataStore::default();
         unbound.lock().insert(
-            native_device_custody::metadata_account(&enrolled.owner, &enrolled.reference)
-                .unwrap(),
+            native_device_custody::metadata_account(&enrolled.owner, &enrolled.reference).unwrap(),
             serde_json::to_string(
                 &NativeDeviceCustodyMetadata::for_pairing(
                     &enrolled.owner,
@@ -909,7 +934,9 @@ mod tests {
         // Another Station's key answers on the port.
         let other_home = station_home();
         let mut impostor = Station::start(other_home.path());
-        let impostor_port = pinned_host::resolve(other_home.path(), None).unwrap().tls_port;
+        let impostor_port = pinned_host::resolve(other_home.path(), None)
+            .unwrap()
+            .tls_port;
         let redirected = crate::NativePinnedTarget {
             host: pinned.host.on_port(impostor_port),
         };

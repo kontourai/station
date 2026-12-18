@@ -1573,6 +1573,55 @@ describe('CLI surface commands over HTTP', () => {
     );
   });
 
+  test('never sends the desktop app’s host-enrolled credential, which only a pinned client may use', async () => {
+    const { runCli } = await import('../cli.js');
+    const previousCredentialStore = getProfileCredentialStore();
+    const previousHome = process.env.STATION_HOME;
+    const previousRoot = process.env.STATION_ROOT;
+    const profileHome = mkdtempSync(join(tmpdir(), 'station-host-enrolled-'));
+    const credential = 'host-enrolled-secret';
+    const reads: string[] = [];
+    try {
+      process.env.STATION_HOME = profileHome;
+      process.env.STATION_ROOT = profileHome;
+      setProfileCredentialStore({
+        get: (ref) => {
+          reads.push(ref.id);
+          return credential;
+        },
+        set: () => {},
+        delete: () => {},
+        status: () => 'available',
+      });
+      for (const id of ['host-enrolled:app', 'Host-Enrolled:app']) {
+        upsertProfile({
+          name: 'this-computer',
+          endpoint: apiBase,
+          credentialRef: { kind: 'station-bearer', id },
+          makeDefault: true,
+          force: true,
+        });
+        await expect(
+          runCli(['connections', 'models', '--station=this-computer']),
+        ).rejects.toThrow('The CLI cannot use it yet');
+        expect(
+          getProfileCredentialStore().status({ kind: 'station-bearer', id }),
+        ).toBe('unavailable');
+      }
+    } finally {
+      setProfileCredentialStore(previousCredentialStore);
+      rmSync(profileHome, { recursive: true, force: true });
+      if (previousHome === undefined) delete process.env.STATION_HOME;
+      else process.env.STATION_HOME = previousHome;
+      if (previousRoot === undefined) delete process.env.STATION_ROOT;
+      else process.env.STATION_ROOT = previousRoot;
+    }
+    expect(reads).toEqual([]);
+    expect(JSON.stringify(state.authorizationHeaders)).not.toContain(
+      credential,
+    );
+  });
+
   test('uses a saved Station credential for a connections surface without printing it', async () => {
     const { runCli } = await import('../cli.js');
     const previousCredentialStore = getProfileCredentialStore();
