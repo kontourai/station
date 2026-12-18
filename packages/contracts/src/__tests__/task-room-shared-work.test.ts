@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
+import { TASK_REVIEW_LIMITS } from '../task-review.js';
 import {
   isSharedAgentRequest,
+  SHARED_REVIEW_SELECTION_LIMITS,
   TASK_ROOM_SHARED_CONTEXT_VERSION,
   TASK_ROOM_SHARED_RESULT_VERSION,
   TASK_ROOM_SHARED_WORK_VERSION,
@@ -121,4 +123,11 @@ test('shared refusal requires a closed versioned pre-acceptance identity', async
     { ...value, taskCreatedAt: 'bad' },
   ])
     expect(isSharedWorkRefusalReply(bad)).toBe(false);
+});
+
+test('keeps review selection bounds equal to the review contract limits', () => {
+  expect(SHARED_REVIEW_SELECTION_LIMITS).toEqual({
+    eventsPerThread: TASK_REVIEW_LIMITS.eventsPerThread,
+    bodyChars: TASK_REVIEW_LIMITS.bodyChars,
+  });
 });
