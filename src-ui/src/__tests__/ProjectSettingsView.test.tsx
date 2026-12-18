@@ -1086,6 +1086,38 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     expect(screen.getByRole('link', { name: 'Schedules' })).toBeTruthy();
   });
 
+  test('the Factory item shows only while its preview is on, and reads nothing until asked', () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    try {
+      const off = renderProjectSettings('open-factory');
+      expect(
+        off.container.querySelector('#section-workspace')?.closest('[hidden]'),
+      ).toBeNull();
+      expect(screen.getByRole('heading', { name: 'Workspace' })).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'Factory' })).toBeNull();
+      expect(
+        Array.from(
+          screen
+            .getByLabelText('Project settings section')
+            .querySelectorAll('option'),
+        ).map((option) => option.textContent),
+      ).not.toContain('Factory');
+      off.unmount();
+      sdkMocks.previews = [{ id: 'open-factory-inspection', enabled: true }];
+      renderProjectSettings('open-factory');
+      expect(screen.getByRole('link', { name: 'Factory' })).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: 'Inspect factory.yaml' }),
+      ).toBeTruthy();
+      expect(
+        fetch.mock.calls.some(([url]) => String(url).includes('/open-factory')),
+      ).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   test('section picker shows one topic and keeps hidden project drafts mounted', () => {
     renderProjectSettings('basic-info');
     fireEvent.change(screen.getByRole('textbox', { name: 'Name *' }), {

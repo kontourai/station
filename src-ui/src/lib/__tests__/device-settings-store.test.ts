@@ -774,6 +774,19 @@ describe('device-settings-store', () => {
       });
     });
 
+    test.each([
+      { order: ['apps', 'apps'] },
+      { order: ['unknown'] },
+      { orbit: 'false' },
+    ])('rejects invalid sidebar sections: %j', async (sidebarSections) => {
+      const { deviceSettingsStore } = await freshStore();
+      const result = deviceSettingsStore.importEnvelope({
+        version: 1,
+        values: { sidebarSections },
+      });
+      expect(result.droppedKeys).toEqual(['sidebarSections']);
+    });
+
     test('imports a partial inbox order without losing fold choices', async () => {
       const { deviceSettingsStore } = await freshStore();
       const result = deviceSettingsStore.importEnvelope({

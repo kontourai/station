@@ -343,6 +343,10 @@ export function resolveViewFromPath(
   path = queryIndex >= 0 ? path.slice(0, queryIndex) : path;
   const exactDestination = APP_DESTINATION_REGISTRY.resolveExactRoute(path);
   if (exactDestination) return exactDestination;
+  const orbitId = decodeUrlSelection(
+    path.match(/^\/standing-agents\/([^/]+)\/?$/)?.[1],
+  );
+  if (orbitId) return { type: 'standing-agents', orbitId };
   const chats = path.match(/^\/chats(?:\/([^/]+))?\/?$/);
   if (chats) {
     const chatId = decodeUrlSelection(chats[1]);
@@ -707,7 +711,9 @@ export function getPathForView(view: NavigationView): string | null {
     case 'developer':
       return view.tab ? `/developer/${view.tab}` : '/developer';
     case 'standing-agents':
-      return '/standing-agents';
+      return view.orbitId
+        ? `/standing-agents/${encodeURIComponent(view.orbitId)}`
+        : '/standing-agents';
     case 'schedule':
       return '/automations';
     case 'automation':

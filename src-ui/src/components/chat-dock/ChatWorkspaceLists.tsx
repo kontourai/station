@@ -197,7 +197,10 @@ export function ChatWorkspaceLists({
   const [openError, setOpenError] = useState<string>();
   const pathname = useNavigation((state) => state.pathname);
   const showSidebarRows =
-    pathname !== '/chats' && !pathname?.startsWith('/chats/');
+    pathname !== '/chats' &&
+    !pathname?.startsWith('/chats/') &&
+    pathname !== '/standing-agents' &&
+    !pathname?.startsWith('/standing-agents/');
   const sidebarSlots = showSidebarRows
     ? slots
     : slots.filter(({ name }) => name.startsWith('start:'));

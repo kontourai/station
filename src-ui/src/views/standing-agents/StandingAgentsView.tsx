@@ -2,10 +2,8 @@ import {
   STANDING_AGENT_PREVIEW,
   type StandingAgentRecord,
 } from '@kontourai/station-contracts/standing-agents';
-import type { ApiRequestScope } from '@kontourai/station-sdk/client';
-
 import { useEffect, useState, useSyncExternalStore } from 'react';
-
+import { getPathForView } from '../../app-shell/routing';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageFrameActions, usePageHeader } from '../../components/page-frame';
@@ -24,10 +22,13 @@ import {
 } from '../../lib/put-in-orbit';
 import type { AgentSummary } from '../../types';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { orbitPinId, useCustomizePins } from '../customize/useCustomizePins';
 import { OrbitAgenda } from './OrbitAgenda';
-import { OrbitMark, OrbitPatch, OrbitThread } from './OrbitPatch';
+import { OrbitMark, OrbitPatch, OrbitThread, patchVariant } from './OrbitPatch';
 import { OrbitRuns } from './OrbitRuns';
-import { OrbitSetup, patchVariant } from './OrbitSetup';
+import { OrbitSetup } from './OrbitSetup';
+import { OrbitSwitcher } from './OrbitSwitcher';
+import type { OrbitScope } from './orbitDashboardLayout';
 import { PutInOrbit } from './PutInOrbit';
 import { StandingAgentHomeChat } from './StandingAgentHomeChat';
 import { StandingAgentInspector } from './StandingAgentInspector';
@@ -46,7 +47,13 @@ const orbitHeader = {
   ),
 };
 
-export function StandingAgentsView({ agents }: { agents: AgentSummary[] }) {
+export function StandingAgentsView({
+  agents,
+  orbitId,
+}: {
+  agents: AgentSummary[];
+  orbitId?: string;
+}) {
   usePageHeader(orbitHeader);
   const flags = useSurfaceVisibilityFlags();
   const scope = useHostRequestAuthorityScope();
@@ -60,9 +67,10 @@ export function StandingAgentsView({ agents }: { agents: AgentSummary[] }) {
   if (!scope) return <SkeletonBlock />;
   return (
     <StandingAgentWorkspace
-      key={JSON.stringify([scope.apiBase, scope.authorityKey])}
+      key={JSON.stringify([scope.apiBase, scope.authorityKey, orbitId])}
       scope={scope}
       templates={agents}
+      orbitId={orbitId}
     />
   );
 }
@@ -70,13 +78,17 @@ export function StandingAgentsView({ agents }: { agents: AgentSummary[] }) {
 function StandingAgentWorkspace({
   scope,
   templates,
+  orbitId,
 }: {
-  scope: ApiRequestScope;
+  orbitId?: string;
+  scope: OrbitScope;
   templates: AgentSummary[];
 }) {
   const mobile = useIsMobile();
   const inventory = useStandingAgents(scope);
-  const [selected, setSelected] = useState<string>();
+  const pins = useCustomizePins();
+  // Finish clearing dirty state before replacing the setup URL after a save.
+  const [saved, setSaved] = useState<StandingAgentRecord | null>();
   const [creating, setCreating] = useState(false);
   const [tab, setTab] = useState<
     'Latest' | 'Conversation' | 'Runs' | 'Setup' | 'Agenda'
@@ -104,9 +116,20 @@ function StandingAgentWorkspace({
       setFromChat(offer);
     });
   }, [offer, scope, guard]);
+  useEffect(() => {
+    if (saved === undefined || dirty) return;
+    if (saved === null) {
+      if (orbitId) navigate('/standing-agents', undefined, { replace: true });
+      return;
+    }
+    const path = getPathForView({ type: 'standing-agents', orbitId: saved.id });
+    if (path) navigate(path, undefined, { replace: true });
+  }, [saved, dirty, navigate, orbitId]);
   const agent =
-    inventory.data?.agents.find((row) => row.id === selected) ??
-    inventory.data?.agents[0];
+    saved ??
+    (orbitId
+      ? inventory.data?.agents.find((row) => row.id === orbitId)
+      : inventory.data?.agents[0]);
   if (inventory.isPending) return <SkeletonBlock />;
   if (inventory.data === null)
     return (
@@ -129,8 +152,12 @@ function StandingAgentWorkspace({
       />
     );
 
-  const tabs =
-    agent?.home.started && agent.host.kind === 'local'
+  const hasDashboard =
+    inventory.data.supportsDashboard && agent?.host.kind === 'local';
+  const dashboard = hasDashboard && agent.home.started;
+  const tabs = dashboard
+    ? (['Latest', 'Runs', 'Setup', 'Agenda'] as const)
+    : agent?.home.started && agent.host.kind === 'local'
       ? (['Latest', 'Conversation', 'Runs', 'Setup', 'Agenda'] as const)
       : (['Latest', 'Setup', 'Agenda'] as const);
   const openChat = (row: StandingAgentRecord) => {
@@ -139,7 +166,8 @@ function StandingAgentWorkspace({
     setTab(row.host.kind === 'local' ? 'Conversation' : 'Latest');
   };
   const visibleTab =
-    tab === 'Conversation' && activeChat !== agent?.home.conversationId
+    tab === 'Conversation' &&
+    (dashboard || activeChat !== agent?.home.conversationId)
       ? 'Latest'
       : tab;
   const start = () =>
@@ -147,15 +175,17 @@ function StandingAgentWorkspace({
       mutation.reset();
       setCreating(true);
     });
-  const select = (row: StandingAgentRecord) =>
-    guard(() => {
-      mutation.reset();
-      setSelected(row.id);
-      setTab('Latest');
-    });
+  const select = (row: StandingAgentRecord) => {
+    if (row.id === agent?.id) {
+      if (tab !== 'Latest') guard(() => setTab('Latest'));
+      return;
+    }
+    const path = getPathForView({ type: 'standing-agents', orbitId: row.id });
+    if (path) navigate(path);
+  };
   const add = (
     <Button disabled={mutation.isPending} variant="primary" onClick={start}>
-      Add to Orbit
+      Create Orbit agent
     </Button>
   );
   const { agents, peers, supportsPatches } = inventory.data;
@@ -195,7 +225,7 @@ function StandingAgentWorkspace({
             onDone={(created) => {
               setDirty(false);
               setFromChat(undefined);
-              setSelected(created.id);
+              setSaved(created);
               setTab('Latest');
             }}
           />
@@ -225,7 +255,7 @@ function StandingAgentWorkspace({
                 {
                   onSuccess: (created) => {
                     setDirty(false);
-                    setSelected(created.id);
+                    setSaved(created);
                     setCreating(false);
                     setTab('Latest');
                   },
@@ -235,38 +265,14 @@ function StandingAgentWorkspace({
           />
         ) : agent ? (
           <>
-            <nav className="standing-agent-list" aria-label="Orbit agents">
-              {agents.map((row) => (
-                <Button
-                  key={row.id}
-                  variant="ghost"
-                  aria-label={row.name}
-                  disabled={mutation.isPending}
-                  aria-current={
-                    tab !== 'Agenda' && row.id === agent.id ? 'page' : undefined
-                  }
-                  onClick={() => {
-                    if (row.id !== agent.id || tab === 'Agenda') select(row);
-                  }}
-                >
-                  <OrbitPatch
-                    compact
-                    name={row.name}
-                    variant={patchVariant(row)}
-                  />
-                  <span>
-                    <strong>{row.name}</strong>
-                    <small>
-                      {!row.home.started
-                        ? 'Chat not started'
-                        : row.host.kind === 'peer'
-                          ? 'Saved Station'
-                          : `Agent · ${templates.find((item) => item.slug === row.agentSlug)?.name ?? row.agentSlug}`}
-                    </small>
-                  </span>
-                </Button>
-              ))}
-            </nav>
+            <OrbitSwitcher
+              agent={agent}
+              agents={agents}
+              templates={templates}
+              disabled={mutation.isPending}
+              select={select}
+              create={start}
+            />
             <nav className="orbit-tabs" aria-label="Agent views">
               {tabs.map((name) => (
                 <Button
@@ -283,7 +289,7 @@ function StandingAgentWorkspace({
                       });
                   }}
                 >
-                  {name}
+                  {hasDashboard && name === 'Latest' ? 'Dashboard' : name}
                 </Button>
               ))}
             </nav>
@@ -305,15 +311,25 @@ function StandingAgentWorkspace({
                   setDeleteOpen(true);
                 }}
               />
-            ) : tab === 'Conversation' &&
-              agent.home.started &&
-              agent.host.kind === 'local' &&
-              activeChat === agent.home.conversationId ? (
+            ) : (dashboard && visibleTab === 'Latest') ||
+              (tab === 'Conversation' &&
+                agent.home.started &&
+                agent.host.kind === 'local' &&
+                activeChat === agent.home.conversationId) ? (
               <section
-                className="standing-agent-conversation"
-                aria-label={`${agent.name} home conversation`}
+                className="orbit-conversation"
+                aria-label={`${agent.name} workspace`}
               >
-                <StandingAgentHomeChat key={agent.home.conversationId} />
+                <StandingAgentHomeChat
+                  key={agent.id}
+                  agent={agent}
+                  scope={scope}
+                  supportsDashboard={inventory.data.supportsDashboard}
+                  startOpen={tab === 'Conversation'}
+                  setup={() => setTab('Setup')}
+                  onDirty={setDirty}
+                  guard={guard}
+                />
               </section>
             ) : agent.home.started && agent.host.kind === 'local' ? (
               <OrbitRuns
@@ -369,13 +385,23 @@ function StandingAgentWorkspace({
               </section>
             )}
           </>
+        ) : orbitId ? (
+          <ErrorState
+            title="Orbit agent unavailable"
+            description="This agent may have been removed or belongs to another Station."
+            action={
+              <Button onClick={() => navigate('/standing-agents')}>
+                All Orbit agents
+              </Button>
+            }
+          />
         ) : (
           <section className="orbit-welcome">
             <div className="content-stack">
-              <h2>Some work deserves a name.</h2>
+              <h2>Create your first Orbit agent</h2>
               <p>
-                Choose an Agent for its tools and engine. Give it a recurring
-                job in Orbit, with one chat, notes and routines.
+                Describe the work and choose an Agent template for its tools and
+                engine. Each Orbit agent has its own chat, notes and routines.
               </p>
               {add}
             </div>
@@ -408,7 +434,9 @@ function StandingAgentWorkspace({
             {
               onSuccess: () => {
                 setDeleteOpen(false);
-                setSelected(undefined);
+                if (pins.isPinned(orbitPinId(agent.id)))
+                  pins.unpin(orbitPinId(agent.id));
+                setSaved(null);
                 setTab('Latest');
                 if (
                   agent.host.kind === 'local' &&
