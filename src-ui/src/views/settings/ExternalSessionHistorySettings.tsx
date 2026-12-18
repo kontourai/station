@@ -11,6 +11,7 @@ import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { SettingsToggle } from './feature-toggle';
+import { settingsRow } from './settings-catalog';
 
 const PROVIDER_NAMES: Record<ExternalSessionHistoryProvider, string> = {
   claude: 'Claude Code',
@@ -38,8 +39,7 @@ export function ExternalSessionHistorySettings() {
   return (
     <section
       className="settings__subsection"
-      id="external-session-history"
-      data-catalog-id="external-session-history"
+      {...settingsRow('external-session-history')}
       tabIndex={-1}
       aria-labelledby="external-session-history-title"
     >
