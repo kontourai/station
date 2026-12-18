@@ -437,6 +437,7 @@ export function GuestDeviceOnboarding({
               apiBase,
               principalId,
               initialShareId: work?.shareId,
+              accepted: work?.accepted,
               onSelectShare: (shareId?: string) =>
                 openWork({ projectId: selected.id, shareId }),
               project: {

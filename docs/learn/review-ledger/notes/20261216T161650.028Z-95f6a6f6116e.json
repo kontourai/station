@@ -1,0 +1,25 @@
+{
+  "revision": "96d838f6b9b3864592065bc5dc17a911b0749cdc",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Traced the one subscription from the sidebar into the lazy panel and retry flow. Both rows use the same app snapshot without fetching a second state. The update control remains the launch point.","inputs":["src-ui/src/components/updates/UpdatesControl.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the sidebar, release notices and diagnostics with the shared app snapshot and managed server observation. Version ownership, connection selection, feature flags and disclosure boundaries remain as documented.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Reviewed the sidebar, release notices and diagnostics with the shared app snapshot and managed server observation. Version ownership, connection selection, feature flags and disclosure boundaries remain as documented.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Reviewed the sidebar, release notices and diagnostics with the shared app snapshot and managed server observation. Version ownership, connection selection, feature flags and disclosure boundaries remain as documented.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Reviewed the sidebar, release notices and diagnostics with the shared app snapshot and managed server observation. Version ownership, connection selection, feature flags and disclosure boundaries remain as documented.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Reviewed the sidebar, release notices and diagnostics with the shared app snapshot and managed server observation. Version ownership, connection selection, feature flags and disclosure boundaries remain as documented.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Reviewed the sidebar, release notices and diagnostics with the shared app snapshot and managed server observation. Version ownership, connection selection, feature flags and disclosure boundaries remain as documented.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Reviewed the sidebar, release notices and diagnostics with the shared app snapshot and managed server observation. Version ownership, connection selection, feature flags and disclosure boundaries remain as documented.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the sidebar, release notices and diagnostics with the shared app snapshot and managed server observation. Version ownership, connection selection, feature flags and disclosure boundaries remain as documented.","inputs":["src-ui/src/components/updates/UpdatesPanel.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The mounted test requires exactly one app subscription and one initial read through the native boundary. The server reports through its own channel. No updater or signed channel is assumed from the app name.","inputs":["src-ui/src/components/updates/__tests__/UpdatesControl.test.tsx"]}
+  ]
+}

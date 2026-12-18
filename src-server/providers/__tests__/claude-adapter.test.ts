@@ -2930,6 +2930,9 @@ describe('ClaudeAdapter', () => {
         await adapter.startSession({
           provider: 'claude',
           threadId: 'thread-setting-sources',
+          ...(modelOptions?.approvalMode === 'never'
+            ? { confinement: 'host' as const }
+            : {}),
           cwd: '/workspace/project',
           ...(modelOptions ? { modelOptions } : {}),
         });
@@ -7057,10 +7060,13 @@ describe('ClaudeAdapter', () => {
       await adapter.startSession({
         provider: 'claude',
         threadId: `thread-pre-tool-${approvalMode}-${behavior}`,
+        confinement: approvalMode === 'never' ? 'host' : 'workspace',
         agent: { slug: 'engine-lab' },
         modelOptions: { approvalMode },
       });
       const queryArgs = mockQuery.mock.calls.at(-1)?.[0];
+      if (approvalMode === 'never')
+        expect(queryArgs.options.permissionMode).toBe('bypassPermissions');
       return (await preToolUse(queryArgs)(
         preToolInput,
         preToolInput.tool_use_id,
@@ -9273,6 +9279,7 @@ describe('ClaudeAdapter', () => {
     await adapter.startSession({
       provider: 'claude',
       threadId: 'thread-plan',
+      confinement: 'host',
       modelOptions: { approvalMode: 'never', permissionMode: 'plan' },
     });
 

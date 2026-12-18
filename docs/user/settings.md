@@ -458,6 +458,7 @@ removed, or kept for a stated reason
 | `inline-browser-activity` | Inline browser activity | Shows the browser beside its calls in a conversation, with floating and Browser pane placements. | Off by default. Uses the existing browser session and access checks; recording remains explicit. |
 | `plugin-tool-gateway` | Plugin tools for external engines | Let an installed Agent use its plugin's [approved tools](https://github.com/kontourai/station/blob/main/docs/guides/plugins.md) from Codex, OpenCode, Claude and compatible ACP engines. | Off by default on personal Stations. Approve individual tools for unattended use, then start a new session. Tools can run plugin code or contact outside services. Disabling the preview blocks further gateway calls. |
 | `plugin-agent-engine-choice` | Plugin Agent engine choice | Installing a plugin puts each of its Agents that names no engine on the engine your Station's Agent uses. The install preview lets you pick another engine first. | Off by default. The choice is kept like an engine picked under Agents, so plugin updates keep it. With no engine set up, the Agent stays on Station's engine. Applies to installs from a source and from Discover. Update gives this engine only to Agents the new version adds. |
+| `plugin-updates` | Plugin updates | In **Apps → Library**, choose a plugin and open **Updates** to pin the current version or follow a publisher. | Off by default on personal Stations. Automatic installation runs code with existing access. Verify the publisher key independently. Turning the preview off stops new checks and releases the ordinary update controls. |
 | `plugin-recovery-inventory` | Plugin recovery inventory | Enables the operator's retained plugin backup listing and manual recovery guidance. | The listing reveals local backup paths to the operator; it does not restore backups. |
 | `plugin-operational-contributions` | Plugin operational contributions | Enables operator discovery of consented Automation triggers and Orbit agent templates. Custom Chat-App delivery requires an embedding host that supplies `chatChannelAdapters`. | Catalog reads inspect installed package bytes. Custom delivery sends messages to a bound external channel. Operator UI and routes for channel binding, identity linking, and kill switches are pending. Turning the preview off stops new sends. |
 | `visual-assistance` | Visual assistance | [Ask about a screen](https://github.com/kontourai/station/blob/main/docs/guides/visual-assistance.md), get a pointer or prepare a chat draft. | Off by default. Ask and Guide send the pictures and question to the Station model and may use credits. Draft adds attachments for review before Send. |
@@ -488,6 +489,7 @@ removed, or kept for a stated reason
 | `task-answer-handoff` | Task answer handoff | Adds **Include this answer in new Task sessions** when you answer a Task question. | Future agents can read the selected answer within the brief’s size limit. Turning the preview off keeps previously saved selections. |
 | `task-review` | Task review | Adds Review, Timeline, committed-code review, and a verification evidence strip to eligible Tasks. | Sending comments starts or queues a lead-agent turn; code review may incur provider charges. Screen capture needs a committed workspace. |
 | `member-passkeys` | Member passkeys | Lets invited people with Station accounts create an account, sign in and recover with a passkey (see [member passkeys](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#member-passkeys-feature-preview)). | Passkeys work only at the configured sign-in address, selected in Settings or supplied by `STATION_AUTHENTICATION_ORIGIN`; changing its hostname orphans them. Turning it off keeps stored passkeys, but they cannot sign in. |
+| `connected-app-data` | Connected app data | Allows trusted apps to read a configured JSON resource using your personal MCP sign-in. | Off by default. Reads contact the integration and can display private data. Turning this off stops new reads without disconnecting your account. |
 | `pane-apps` | Plugin apps | Adds **Add to my apps** to an installed plugin's layout, and to its pane that needs no project, in **Apps › Library**, and **Where it goes** to the install review. The app becomes your own: a row under Apps in the sidebar that opens it. | Off by default. Adds one personal Board per layout or pane, only for you; adding it again opens the same one. Plugin visibility still applies. Turning it off hides the actions; apps you added stay. While it is on, removing a plugin also removes the apps you added from its panes and have not changed. |
 | `apps-library` | Apps library | Adds a searchable launcher for your personal Boards and plugin layouts, with name, icon and description editing. | Uses existing personal-layout permissions; does not install plugins or grant access. |
 | `storage-report` | Database storage report | Shows database sizes, growth and large Sessions under **Settings → Diagnostics**. | Station keeps one local size sample per UTC day. Opening the report can briefly increase disk activity. |
@@ -630,8 +632,12 @@ participating browser and choose **Ask agent**. Select a published answer
 and expand **Answer details** to check the requester, model and revision.
 A Project admin can choose **Accept this answer** on the latest version.
 One answer can be accepted per conversation. Contributors can return through
-**Open accepted answer** while they have access. Acceptance leaves the Task
-open and spends no model credits.
+**Open accepted answer** while they have access. Choose **Copy decision link**
+to bring that revision back to the original conversation. Paste it yourself
+after checking the recipients. The link uses the address you are visiting
+and grants no access. Recipients need to reach the same Station, sign in and
+have permission to read the answer. Acceptance leaves the Task open and
+spends no model credits.
 
 Choose **Capture** beside **Screens**, then select a Browser or Device session
 from the Task's Project and capture it. Commit workspace changes first. Place a
@@ -1113,8 +1119,17 @@ New turns pause for up to 30 seconds. Choose **Continue** and confirm in the
 desktop prompt to interrupt those turns and restart. Closing the review or
 letting it expire cancels this restart, including any previous wait for idle.
 
-If you see **Update the Station app first**, install a compatible app before
-checking again. **Rolled back** means Station restored your previous server
+With **Station updates preview** and local server updates enabled, the
+**Station app** and **Station server** rows show each version separately.
+When both have updates and your desktop supports it, choose **Update all**.
+Review any turns the app restart will interrupt, then choose **Restart now**.
+After the app restarts, Station checks the same server update again. If it
+is compatible, Station applies it when idle, even under **Ask me**. This
+choice applies once and leaves your restart preference unchanged.
+
+The app-only preview currently has no app update channel. If you see
+**Update the Station app first** without **Update all**, install a
+compatible app before checking again. **Rolled back** means Station restored your previous server
 and data. It won't automatically retry that release.
 
 Enable **Station updates preview** under **Settings → Advanced → Developer

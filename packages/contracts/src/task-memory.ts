@@ -192,6 +192,10 @@ export interface TaskSummaryHistoryView {
  */
 export interface TaskMemoryAttention {
   readonly openQuestionCount: number;
+  /** A failed projection, distinct from a successful read with no questions. */
+  readonly openQuestionCountUnavailable?: true;
+  /** With Task Inbox actions, the exact automation waits counted for this reader. */
+  readonly openAutomationWaitIds?: readonly string[];
 }
 
 /** The longest {@link TaskLatestReport.text} the Tasks list carries. */

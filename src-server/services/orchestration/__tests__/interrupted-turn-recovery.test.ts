@@ -4074,6 +4074,25 @@ describe('#3562: a per-record recovery failure is retried within the boot, then 
     );
   });
 
+  // Other work in the worker may also schedule timeouts. Track the minute
+  // retries and the specific handle stop() must cancel, even if an unrelated
+  // timer stays live throughout recovery.
+  function observeSlowRetries() {
+    const scheduled = vi.spyOn(globalThis, 'setTimeout');
+    const cleared = vi.spyOn(globalThis, 'clearTimeout');
+    return {
+      handles: () =>
+        scheduled.mock.results
+          .filter((_, index) => scheduled.mock.calls[index]![1] === 60_000)
+          .map((result) => result.value as NodeJS.Timeout),
+      cleared,
+      restore() {
+        cleared.mockRestore();
+        scheduled.mockRestore();
+      },
+    };
+  }
+
   test('after the bounded attempts a slow retry keeps going: a write that fails five times recovers on the sixth, with no restart', async () => {
     const { path, threadId, eventStore } = crashedThread('accepted');
     const adapter = occupied();
@@ -4085,6 +4104,7 @@ describe('#3562: a per-record recovery failure is retried within the boot, then 
     const recovery = (serviceFor(eventStore, adapter, warn) as any)
       .interruptedTurns;
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const retries = observeSlowRetries();
     try {
       // The bounded passes are unchanged: four attempts, then it returns.
       const unrecovered = await recovery.consume();
@@ -4118,12 +4138,13 @@ describe('#3562: a per-record recovery failure is retried within the boot, then 
       ).toHaveLength(1);
       expect(methods(eventStore, threadId, 'turn.aborted')).toHaveLength(1);
 
-      // Recovered: nothing is left armed.
-      expect(vi.getTimerCount()).toBe(0);
+      // No third slow pass after recovery.
+      expect(retries.handles()).toHaveLength(2);
       await vi.advanceTimersByTimeAsync(120_000);
       expect(adapter.addMessage).toHaveBeenCalledTimes(6);
     } finally {
       recovery.stop();
+      retries.restore();
       vi.useRealTimers();
     }
   });
@@ -4136,19 +4157,23 @@ describe('#3562: a per-record recovery failure is retried within the boot, then 
     });
     const service = serviceFor(eventStore, adapter);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const retries = observeSlowRetries();
     try {
       await (service as any).interruptedTurns.consume();
       await vi.advanceTimersByTimeAsync(60_000);
       expect(adapter.addMessage).toHaveBeenCalledTimes(5);
-      expect(vi.getTimerCount()).toBe(1);
+      const handles = retries.handles();
+      expect(handles).toHaveLength(2);
+      expect(retries.cleared).not.toHaveBeenCalledWith(handles[1]);
 
       // The production path: `OrchestrationService.shutdown()` stops it.
       (service as any).interruptedTurns.stop();
-      expect(vi.getTimerCount()).toBe(0);
+      expect(retries.cleared).toHaveBeenCalledWith(handles[1]);
       await vi.advanceTimersByTimeAsync(180_000);
       expect(adapter.addMessage).toHaveBeenCalledTimes(5);
       expect(rowsLeftForNextBoot(path)).toHaveLength(1);
     } finally {
+      retries.restore();
       vi.useRealTimers();
     }
   });
@@ -4160,17 +4185,15 @@ describe('#3562: a per-record recovery failure is retried within the boot, then 
       throw new Error('simulated persistent FileMemory outage');
     });
     const recovery = (serviceFor(eventStore, adapter) as any).interruptedTurns;
-    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
+    const retries = observeSlowRetries();
     try {
       await recovery.consume();
-      const slow = setTimeoutSpy.mock.results.filter(
-        (_result, index) => setTimeoutSpy.mock.calls[index]![1] === 60_000,
-      );
+      const slow = retries.handles();
       expect(slow).toHaveLength(1);
-      expect((slow[0]!.value as NodeJS.Timeout).hasRef()).toBe(false);
+      expect(slow[0]!.hasRef()).toBe(false);
     } finally {
       recovery.stop();
-      setTimeoutSpy.mockRestore();
+      retries.restore();
     }
   });
 
@@ -4185,6 +4208,7 @@ describe('#3562: a per-record recovery failure is retried within the boot, then 
     const other = new EventStore(databasePath());
     stores.push(other);
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const retries = observeSlowRetries();
     try {
       const unrecovered = await (service as any).interruptedTurns.consume();
       (service as any).options.eventStore = other;
@@ -4195,10 +4219,13 @@ describe('#3562: a per-record recovery failure is retried within the boot, then 
         expect.stringContaining('stopped before it finished'),
         { boundaryIds: unrecovered, reason: 'event-store-changed' },
       );
-      expect(vi.getTimerCount()).toBe(0);
+      expect(retries.handles()).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(adapter.addMessage).toHaveBeenCalledTimes(4);
       expect(rowsLeftForNextBoot(path)).toHaveLength(1);
     } finally {
       (service as any).interruptedTurns.stop();
+      retries.restore();
       vi.useRealTimers();
     }
   });

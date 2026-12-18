@@ -5,6 +5,7 @@ import {
   agentCreateSchema,
   agentUpdateSchema,
   appConfigUpdateSchema,
+  appResourceSchema,
   integrationSchema,
   localSkillCreateSchema,
   localSkillUpdateSchema,
@@ -434,6 +435,15 @@ const REVIEWED_PATHS: Record<string, Partial<Record<HttpMethod, Operation>>> = {
       tags: ['integrations'],
     },
   },
+  '/integrations/{id}/app-resource': {
+    post: {
+      operationId: 'readConnectedAppResource',
+      summary:
+        'Check or read the personal JSON resource configured for trusted apps',
+      tags: ['integrations'],
+      requestBodySchema: appResourceSchema,
+    },
+  },
   '/integrations/{id}/reconnect': {
     post: {
       operationId: 'reconnectIntegration',
@@ -805,6 +815,7 @@ const schemaEntries = {
   AgentCatalogResponse: agentCatalogResponseSchema,
   EngineInventoryResponse: engineInventoryResponseSchema,
   AgentUpdate: agentUpdateSchema,
+  AppResource: appResourceSchema,
   Integration: integrationSchema,
   IntegrationUpdate: integrationUpdateSchema,
   PluginInstall: pluginInstallSchema,

@@ -64,6 +64,8 @@
 
     "packages/contracts/src/plugin.ts",
 
+    "src-server/routes/plugins/plugin-rollout-routes.ts",
+
     "packages/contracts/src/product-telemetry.ts",
 
     "packages/contracts/src/project-membership.ts",

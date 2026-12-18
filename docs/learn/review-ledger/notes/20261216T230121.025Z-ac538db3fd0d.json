@@ -1,0 +1,45 @@
+{
+  "revision": "057a9f40923d0fda5a9ad205e5ae76acf69bc8ea",
+
+  "notes": [
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the manual native shell lane with a disposable HTTPS origin. The test reads cookies and local storage after closing and clearing a profile, checks a second principal and distinguishes Linux temporary storage from persistence. Physical iOS and signed artifact checks remain separate.","inputs":["docs/guides/native-shell-verification.md","src-desktop/Cargo.lock","tests/tauri-shell/native-shell-previews.e2e.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"Reviewed the Station dependency list. It now directly references the existing WebKit, WebView2 and Windows bindings. No package resolution, build channel, mobile keyring patch, tray dependency or release settings changed.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the Station dependency list. It now directly references the existing WebKit, WebView2 and Windows bindings. No package resolution, build channel, mobile keyring patch, tray dependency or release settings changed.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed the Station dependency list. It now directly references the existing WebKit, WebView2 and Windows bindings. No package resolution, build channel, mobile keyring patch, tray dependency or release settings changed.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed the Station dependency list. It now directly references the existing WebKit, WebView2 and Windows bindings. No package resolution, build channel, mobile keyring patch, tray dependency or release settings changed.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed the Station dependency list. It now directly references the existing WebKit, WebView2 and Windows bindings. No package resolution, build channel, mobile keyring patch, tray dependency or release settings changed.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the Station dependency list. It now directly references the existing WebKit, WebView2 and Windows bindings. No package resolution, build channel, mobile keyring patch, tray dependency or release settings changed.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed the Station dependency list. It now directly references the existing WebKit, WebView2 and Windows bindings. No package resolution, build channel, mobile keyring patch, tray dependency or release settings changed.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed the Station dependency list. It now directly references the existing WebKit, WebView2 and Windows bindings. No package resolution, build channel, mobile keyring patch, tray dependency or release settings changed.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed the Station dependency list. It now directly references the existing WebKit, WebView2 and Windows bindings. No package resolution, build channel, mobile keyring patch, tray dependency or release settings changed.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Reviewed the Station dependency list. It now directly references the existing WebKit, WebView2 and Windows bindings. No package resolution, build channel, mobile keyring patch, tray dependency or release settings changed.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed the desktop-only bindings used to clear Project site data. The Tauri version, capability grants, Android keyring patch, release profile and per-channel build settings remain unchanged.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/android-build.md","note":"Reviewed the desktop-only bindings used to clear Project site data. The Tauri version, capability grants, Android keyring patch, release profile and per-channel build settings remain unchanged.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the desktop-only bindings used to clear Project site data. The Tauri version, capability grants, Android keyring patch, release profile and per-channel build settings remain unchanged.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed the desktop-only bindings used to clear Project site data. The Tauri version, capability grants, Android keyring patch, release profile and per-channel build settings remain unchanged.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed the desktop-only bindings used to clear Project site data. The Tauri version, capability grants, Android keyring patch, release profile and per-channel build settings remain unchanged.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed the desktop-only bindings used to clear Project site data. The Tauri version, capability grants, Android keyring patch, release profile and per-channel build settings remain unchanged.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Reviewed the desktop-only bindings used to clear Project site data. The Tauri version, capability grants, Android keyring patch, release profile and per-channel build settings remain unchanged.","inputs":["src-desktop/Cargo.toml"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the closed-site check, scope hash and platform storage callbacks. Desktop cleanup clears the selected profile while preserving other local profiles. It adds no authority to shared browser participants or agents.","inputs":["src-desktop/src/project_browser.rs"]},
+
+    {"path":"docs/reference/browser-and-devices.md","note":"Reviewed the closed-site check, scope hash and platform storage callbacks. Desktop cleanup clears the selected profile while preserving other local profiles. It adds no authority to shared browser participants or agents.","inputs":["src-desktop/src/project_browser.rs"]}
+  ]
+}
