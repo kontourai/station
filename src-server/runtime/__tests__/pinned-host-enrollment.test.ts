@@ -39,6 +39,10 @@ import {
   hostIdentityPaths,
   loadOrCreateHostIdentity,
 } from '../../security/host-identity.js';
+import {
+  findUnclassifiedRuntimeHttpRoutes,
+  requiredExternalSurfaceCapability,
+} from '../../security/pairing-route-scopes.js';
 import { privateLanInterfaces } from '../../services/connections/lan-listener.js';
 import {
   getInternalApiToken,
@@ -287,7 +291,6 @@ describe('#6019 pinned local listener', () => {
     const credentialed: Array<Record<string, string>> = [
       { authorization: `Bearer ${enrolled.credential}` },
       { cookie: `station-device=${enrolled.credential}` },
-      { origin: 'https://station.example.test' },
     ];
     for (const headers of credentialed) {
       const response = await post(headers);
@@ -296,6 +299,12 @@ describe('#6019 pinned local listener', () => {
         error: 'credential_not_allowed',
       });
     }
+    // A browser page: the security boundary refuses its origin first.
+    const fromPage = await post({ origin: 'https://station.example.test' });
+    expect(fromPage.status).toBe(403);
+    expect(JSON.parse(fromPage.body.toString())).toEqual({
+      error: { code: 'origin_forbidden' },
+    });
     const forwarded: Array<Record<string, string>> = [
       { 'x-forwarded-for': '203.0.113.7' },
       { forwarded: 'for=203.0.113.7' },
@@ -413,6 +422,43 @@ describe('#6019 pinned local listener', () => {
     expect((await probe(underNewIdentity, enrolled.credential)).status).toBe(
       401,
     );
+  });
+});
+
+describe('#6019 the enrollment routes in the capability table', () => {
+  test('both routes are classified public and nothing beside them is', () => {
+    const id = 'a'.repeat(64);
+    const capability = (path: string) =>
+      requiredExternalSurfaceCapability('http', 'POST', path)?.capability;
+
+    expect(capability(PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH)).toBe('public');
+    expect(
+      capability(`${PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH}/${id}/complete`),
+    ).toBe('public');
+    // As Hono registers it: what the startup guard reads.
+    expect(
+      findUnclassifiedRuntimeHttpRoutes([
+        { method: 'POST', path: PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH },
+        {
+          method: 'POST',
+          path: `${PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH}/:id/complete`,
+        },
+      ]),
+    ).toEqual([]);
+    for (const path of [
+      `${PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH}/${id}`,
+      `${PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH}/${id}/other`,
+      `${PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH}/${id}/complete/more`,
+    ]) {
+      expect(capability(path), path).toBeUndefined();
+    }
+    expect(
+      requiredExternalSurfaceCapability(
+        'http',
+        'GET',
+        PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH,
+      ),
+    ).toBeUndefined();
   });
 });
 

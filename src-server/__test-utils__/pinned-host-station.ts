@@ -17,6 +17,10 @@ import {
 } from '../runtime/routes/host-enrollment-routes.js';
 import { configureRuntimePublicRoutes } from '../runtime/routes/runtime-routes.js';
 import {
+  assertRuntimeHttpRouteCoverage,
+  type RuntimeHttpRouteRegistration,
+} from '../security/pairing-route-scopes.js';
+import {
   getRuntimeAuthenticatedRequestPrincipal,
   isBoundLocalGrantMintedOperator,
   isBoundRuntimeLocalOperator,
@@ -71,18 +75,13 @@ export async function startPinnedHostStation(options: {
   }> = [];
   const pinned = new PinnedHostListener({ homeDir, intervalMs: 20 });
   pinned.setPreview(() => state.preview);
-  const config: Parameters<typeof stationHonoServer>[0] = {
+  const config = {
     port: 0,
     hostname: '127.0.0.1',
     enableWebSocket: false,
     configureFullApp: ({ app }) => {
-      configureRuntimePublicRoutes(app as never, security);
-      configureHostEnrollmentRoutes(app as never, {
-        pairing: security.devicePairing,
-        listener: () => pinned,
-        audit: (record) => audit.push(record),
-        issued: (event) => issued.push(event),
-      });
+      // The order production uses: the security boundary first, so every
+      // route below is admitted by it.
       configureRuntimeHttp({
         app: app as never,
         logger,
@@ -109,6 +108,13 @@ export async function startPinnedHostStation(options: {
           allowedOrigins: [],
         },
       });
+      configureRuntimePublicRoutes(app as never, security);
+      configureHostEnrollmentRoutes(app as never, {
+        pairing: security.devicePairing,
+        listener: () => pinned,
+        audit: (record) => audit.push(record),
+        issued: (event) => issued.push(event),
+      });
       (app as unknown as ProbeApp).get(PINNED_HOST_PROBE_PATH, async (c) => {
         await options.onProbe?.(c.req.raw);
         const principal = getRuntimeAuthenticatedRequestPrincipal(c.req.raw);
@@ -119,8 +125,12 @@ export async function startPinnedHostStation(options: {
           mayApprove: isBoundLocalGrantMintedOperator(c.req.raw),
         });
       });
+      // The startup guard production runs: an unclassified route stops boot.
+      assertRuntimeHttpRouteCoverage(
+        (app as unknown as { routes: RuntimeHttpRouteRegistration[] }).routes,
+      );
     },
-  };
+  } as Parameters<typeof stationHonoServer>[0];
   const provider = stationHonoServer(
     config,
     () => DIRECT_LISTENER_LINK,

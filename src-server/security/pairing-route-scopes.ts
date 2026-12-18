@@ -3526,8 +3526,8 @@ export const EXTERNAL_SURFACE_CAPABILITY_TABLE: readonly ExternalSurfaceCapabili
       id: 'public:host-enrollment-complete',
       transport: 'http',
       method: 'POST',
-      prefix: `${PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH}/`,
-      match: 'prefix',
+      prefix: `${PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH}/:id/complete`,
+      match: 'exact',
       capability: 'public',
       reason:
         'pinned-listener host enrollment: completes a reserved request against its challenge',
