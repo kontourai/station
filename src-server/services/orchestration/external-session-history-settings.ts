@@ -250,10 +250,9 @@ export class ExternalSessionHistorySettingsStore {
         const state = this.complete(current);
         state[MASTER_KEY] = { enabled: previewEnabled };
         for (const provider of EXTERNAL_SESSION_HISTORY_PROVIDERS)
-          state[provider] = {
-            enabled:
-              previewEnabled && (provider !== 'acp' || this.acpListing()),
-          };
+          state[provider] = { enabled: previewEnabled };
+        // ACP sessions were listed only with the environment opt-in.
+        state.acp = { enabled: previewEnabled && this.acpListing() };
         return state;
       },
       { skipUnchanged: true },

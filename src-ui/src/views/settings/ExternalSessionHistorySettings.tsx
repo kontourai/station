@@ -20,6 +20,10 @@ const PROVIDER_NAMES: Record<ExternalSessionHistoryProvider, string> = {
   acp: 'Custom engines',
 };
 
+/** Shown under an engine whose sessions also need a startup opt-in. */
+const STARTUP_OPT_IN: Partial<Record<ExternalSessionHistoryProvider, string>> =
+  { acp: 'Also needs STATION_EXTERNAL_ACP_SESSIONS=1 when Station starts.' };
+
 /**
  * Third-party history: one switch for the feature, then one per engine.
  * Station reads an engine's local history only while both are on. Shown to
@@ -85,7 +89,9 @@ export function ExternalSessionHistorySettings() {
           <ul className="content-stack" aria-label="Engines">
             {EXTERNAL_SESSION_HISTORY_PROVIDERS.map((provider) => {
               const name = PROVIDER_NAMES[provider];
-              const needsListing = provider === 'acp' && !data.acpListing;
+              const optIn = data.acpListing
+                ? undefined
+                : STARTUP_OPT_IN[provider];
               return (
                 <li key={provider}>
                   <SettingsToggle
@@ -98,7 +104,7 @@ export function ExternalSessionHistorySettings() {
                       })
                     }
                     describedBy={
-                      needsListing
+                      optIn
                         ? `external-session-history-${provider}-desc`
                         : undefined
                     }
@@ -106,13 +112,12 @@ export function ExternalSessionHistorySettings() {
                   >
                     <div>
                       <div className="settings__toggle-label">{name}</div>
-                      {needsListing && (
+                      {optIn && (
                         <div
                           className="settings__toggle-desc"
                           id={`external-session-history-${provider}-desc`}
                         >
-                          Also needs STATION_EXTERNAL_ACP_SESSIONS=1 when
-                          Station starts.
+                          {optIn}
                         </div>
                       )}
                     </div>
