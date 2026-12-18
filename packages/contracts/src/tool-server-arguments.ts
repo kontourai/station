@@ -12,7 +12,7 @@ const QUERY_CREDENTIAL =
 const HEADER_FLAG = /^(?:-h(?:[=\s])?|--headers?(?:[=\s]|$))([\s\S]*)$/i;
 const HEADER_PAIR = /^([a-z][a-z0-9_-]*)\s*:\s*([\s\S]*)$/i;
 const HEADER_NAME = /^[a-z][a-z0-9_-]*$/i;
-const INLINE_JSON = /^--[a-z][a-z0-9_-]*\s+([\[{][\s\S]*)$/i;
+const INLINE_JSON = /^--[a-z][a-z0-9_-]*\s+([[{][\s\S]*)$/i;
 const FLAG = /^--([a-z][a-z0-9_-]*)(?:=([\s\S]*))?$/i;
 const ASSIGNMENT = /^(?:-e)?([a-z_][a-z0-9_]*)=([\s\S]*)$/i;
 const PATH = /^(?:\/|\.\.?\/|~\/|file:\/\/|[a-z]:[\\/])/i;
@@ -30,6 +30,9 @@ export const TOOL_SERVER_ARGUMENTS_UNVERIFIED =
   'Station could not verify the tool server arguments. Review them in Advanced and try again.';
 export const MISSING_TOOL_SERVER_ARGUMENT_VALUE =
   'A secure field used in the tool server arguments has no value. Open the tool server and fill in the missing secure field under Environment.';
+/** An argument names a secure field the tool server declared but never saved. */
+export const UNSAVED_TOOL_SERVER_SECURE_FIELD =
+  'Save the secure environment fields before checking the tool server.';
 
 export type ToolServerArgumentRule =
   | 'R1'
@@ -82,9 +85,7 @@ export function expandSecureArgumentReferences(
 ): string[] | undefined {
   return args?.map((arg) =>
     arg.replace(REFERENCE, (reference, name: string) =>
-      names?.includes(name) &&
-      values &&
-      Object.prototype.hasOwnProperty.call(values, name)
+      names?.includes(name) && values && Object.hasOwn(values, name)
         ? values[name]
         : reference,
     ),

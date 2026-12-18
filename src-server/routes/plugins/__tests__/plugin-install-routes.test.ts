@@ -6,9 +6,12 @@ import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { PluginContentLockCycleError } from '../../../services/plugins/plugin-content-integrity.js';
 import { PluginConsentRefusedError } from '../../../services/plugins/plugin-install-consent.js';
 import { registerPluginInstallRoutes } from '../plugin-install-routes.js';
+
+const makeTempDir = trackTempDirs();
 
 const installPluginFromSource = vi.hoisted(() => vi.fn());
 const resolvePluginRegistryInstall = vi.hoisted(() => vi.fn());
@@ -323,6 +326,73 @@ describe('plugin-install-routes', () => {
         conflict: expect.objectContaining({ type: 'pane' }),
       }),
     );
+  });
+
+  test('preview reports a Pane id or layout slug in the reserved Kit pane namespace (#2901)', async () => {
+    const root = makeTempDir('station-plugin-preview-');
+    const sourceDir = join(root, 'source-plugin');
+    mkdirSync(sourceDir, { recursive: true });
+    const reserved = 'pane:plugin%3Apreview-plugin:portable:run_summary';
+    writeFileSync(
+      join(sourceDir, 'plugin.json'),
+      JSON.stringify({
+        name: 'preview-plugin',
+        version: '1.0.0',
+        workspacePanes: [
+          {
+            version: '1.0',
+            id: reserved,
+            name: 'Run summary',
+            rendererId: 'preview-plugin.run-summary',
+            renderer: { kind: 'plugin-component', name: 'run-summary' },
+            placement: { supportedRegions: ['primary'] },
+            modes: [{ id: 'default' }],
+            provenance: { origin: 'plugin', pluginId: 'preview-plugin' },
+            lifecycle: { stage: 'stable' },
+          },
+        ],
+      }),
+    );
+
+    const response = await createApp(root).request('/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: sourceDir }),
+    });
+    const body = await readJson(response);
+    expect(response.status).toBe(200);
+    expect(body.conflicts).toContainEqual({
+      type: 'pane',
+      id: reserved,
+      existingSource: 'kit',
+    });
+
+    const layoutDir = join(root, 'layout-plugin');
+    mkdirSync(layoutDir, { recursive: true });
+    writeFileSync(
+      join(layoutDir, 'plugin.json'),
+      JSON.stringify({
+        name: 'layout-plugin',
+        version: '1.0.0',
+        layout: { slug: 'portable', source: 'layout.json' },
+      }),
+    );
+    writeFileSync(
+      join(layoutDir, 'layout.json'),
+      JSON.stringify({ name: 'Portable', slug: 'portable', tabs: [] }),
+    );
+    const layoutResponse = await createApp(root).request('/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: layoutDir }),
+    });
+    const layoutBody = await readJson(layoutResponse);
+    expect(layoutResponse.status).toBe(200);
+    expect(layoutBody.conflicts).toContainEqual({
+      type: 'layout',
+      id: 'portable',
+      existingSource: 'kit',
+    });
   });
 
   test('install forwards a component skip list to the lifecycle service', async () => {

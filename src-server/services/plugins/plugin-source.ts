@@ -27,6 +27,10 @@ import {
 } from '@kontourai/station-contracts/plugin';
 import type { PluginRegistryTrust } from '@kontourai/station-contracts/registry-trust';
 import { errorMessage } from '../../routes/schemas/schemas.js';
+import {
+  isPortableKitPaneId,
+  PORTABLE_KIT_LAYOUT_SLUG,
+} from '../../services/projects/portable-kit-workspace-panes.js';
 import { readCurrentWorkspacePaneCatalog } from '../../services/projects/workspace-pane-catalog.js';
 import { execGit, isLocalGitSource } from '../../utils/git-exec.js';
 import {
@@ -692,6 +696,14 @@ export function detectPluginConflicts(
     }
   }
 
+  // #2901: a layout with this slug would adapt panes into the reserved Kit
+  // pane id namespace (`pane:plugin%3A<plugin>:portable:<tab>`).
+  if (manifest.layout?.slug === PORTABLE_KIT_LAYOUT_SLUG)
+    conflicts.push({
+      type: 'layout',
+      id: manifest.layout.slug,
+      existingSource: 'kit',
+    });
   if (!manifest.layout && !manifest.workspacePanes?.length) return conflicts;
   if (!existsSync(pluginsDir)) return conflicts;
 
@@ -734,6 +746,10 @@ export function detectWorkspacePaneCatalogConflicts(
     '__plugin-install-preflight__',
   );
   return manifest.workspacePanes.flatMap((pane) => {
+    // #2901: Kit pane ids are reserved even when no Kit holds this one yet;
+    // a Kit installed later would otherwise share the plugin pane's id.
+    if (isPortableKitPaneId(pane.id))
+      return [{ type: 'pane' as const, id: pane.id, existingSource: 'kit' }];
     const existing = existingCatalog.descriptors.find(
       (descriptor) => descriptor.id === pane.id,
     );

@@ -156,7 +156,10 @@ its layout definition (#2995):
   default) is the tab host. `primary: "chat"` needs `"stack"`.
 - `drillIns` lists, in rail order, the panes the stack pushes: up to 16 pane
   ids, each one of this layout's own tabs' panes
-  (`pane:plugin%3A<plugin>:<layout slug>:<tab id>`).
+  (`pane:plugin%3A<plugin>:<layout slug>:<tab id>`). Don't use the layout
+  slug `portable`: Station reserves `pane:plugin%3A<name>:portable:<view>` for
+  Kit panes. The install preview reports that slug as a conflict, and a tab
+  pane that matches an installed Kit pane's id is left out of the catalogue.
 
 ```json
 {
