@@ -1,11 +1,13 @@
 import {
   conversationReferenceLinkTargets,
+  conversationReferenceUrl,
   parseConversationReferenceIds,
 } from '@kontourai/station-contracts/conversation-reference';
 import { describe, expect, test } from 'vitest';
 import { expandComposerMentions } from '../composer-mention-wire';
 import {
   appendComposerSessionReference,
+  canonicalSessionReferenceUrl,
   composerDisplayValue,
   composerMentionWireLength,
   durableMentionAuthority,
@@ -261,6 +263,16 @@ describe('composer file mentions', () => {
       ),
     ).toBe(true);
     expect(parseConversationReferenceIds(sent)).toEqual(['conversation/a b']);
+  });
+
+  test('the composer spells a reference link as the contract does (#5900)', () => {
+    // The composer keeps its own copy, so the chunk Home loads at first paint
+    // does not grow; this pins the two spellings together.
+    for (const id of ['conv:1', 'conversation/a b', 'x&y=z', 'é?#']) {
+      expect(canonicalSessionReferenceUrl(id)).toBe(
+        conversationReferenceUrl(id),
+      );
+    }
   });
 
   test('uses one block reason for revoked, duplicate, self, and capped references', () => {
