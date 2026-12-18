@@ -16,12 +16,17 @@ import { inspect } from 'node:util';
 import {
   MISSING_TOOL_SERVER_ARGUMENT_VALUE,
   TOOL_SERVER_ARGUMENTS_UNVERIFIED,
+  UNSAVED_TOOL_SERVER_SECURE_FIELD,
 } from '@kontourai/station-contracts/tool-server-arguments';
 import {
   type ChildWorkloadLaunch,
   installChildWorkloadLauncher,
 } from '@kontourai/station-shared/child-workload';
-import { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
+import {
+  connectMCP,
+  MCPLocalConnectionCustody,
+  withMCPChildEnvironment,
+} from '@kontourai/station-shared/mcp';
 import { McpClient } from '@strands-agents/sdk';
 import { afterEach, expect, test, vi } from 'vitest';
 import { failFixtureArgumentUrlIteration } from '../../../../packages/contracts/src/__tests__/tool-server-arguments.fixture.js';
@@ -209,24 +214,45 @@ test('a classification failure starts no child and reports the Station-owned rec
   expect(reported()).not.toContain(resolvedValue);
 });
 
-test('a failed spawn keeps the resolved value out of the status and logs', async () => {
-  const home = makeTempDir('strands-secure-absent-program-');
+test('a reference to a declared secure field that was never saved starts no child and reports the Station message, as the managed launch does', async () => {
+  // A reviewed create before its secrets are saved, or an import: the
+  // argument names a field the definition declares as required, and no value
+  // was ever stored. An inherited value of the same name must not fill it.
+  vi.stubEnv('FIXTURE_TOKEN', resolvedValue);
+  const workload = recordingLauncher();
+  const marker = join(makeTempDir('strands-secure-unsaved-'), 'argv.json');
   const def = {
-    ...recorderDefinition(join(home, 'argv.json'), {
-      FIXTURE_TOKEN: resolvedValue,
-    }),
-    command: join(home, 'no-program'),
-    args: [`Authorization: Bearer ${placeholder}`],
+    id: 'fixture',
+    kind: 'mcp',
+    transport: 'stdio',
+    command: process.execPath,
+    args: [recorder, marker, placeholder],
+    requiredEnvNames: ['FIXTURE_TOKEN'],
   };
-  const { run, opts, reported } = loader(def);
+  const { run, state, opts, reported } = loader(def);
 
   expect(await run()).toEqual([]);
 
-  expect(opts.mcpConnectionStatus.get('fixture')).toMatchObject({
+  expect(existsSync(marker)).toBe(false);
+  expect(workload.prepared).toEqual([]);
+  expect(state.mcpClients.size).toBe(0);
+  expect(opts.mcpConnectionStatus.get('fixture')).toEqual({
     connected: false,
+    error: UNSAVED_TOOL_SERVER_SECURE_FIELD,
   });
   expect(reported()).not.toContain(resolvedValue);
-  expect(def.args).toEqual([`Authorization: Bearer ${placeholder}`]);
+
+  // The managed launch refuses the same definition with the same error.
+  const managed = await connectMCP(
+    withMCPChildEnvironment(def as never, undefined),
+    { singleStdioProcess: true },
+  ).then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+  expect(managed).toMatchObject({ message: UNSAVED_TOOL_SERVER_SECURE_FIELD });
+  expect(existsSync(marker)).toBe(false);
+  expect(workload.prepared).toEqual([]);
 });
 
 test('the Strands custody prepares the workload for the resolved argv and still retires it with the transport', async () => {

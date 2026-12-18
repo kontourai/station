@@ -400,6 +400,7 @@ export async function loadStrandsTools(options: {
               // the inherited process environment, exactly as it does there.
               {
                 names: toolServerSecureEnvironmentNames(toolDef),
+                required: toolDef.requiredEnvNames,
                 values:
                   withStationControlRuntimeEnv(toolId, toolDef, {
                     ...toolDef.env,

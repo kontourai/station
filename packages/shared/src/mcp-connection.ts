@@ -17,6 +17,7 @@ import {
   secureReferenceNames,
   TOOL_SERVER_ARGUMENTS_UNVERIFIED,
   toolServerSecureEnvironmentNames,
+  UNSAVED_TOOL_SERVER_SECURE_FIELD,
 } from '@kontourai/station-contracts/tool-server-arguments';
 import {
   type AuthProvider,
@@ -841,6 +842,17 @@ export class ToolServerArgumentClassificationError extends Error {
   }
 }
 
+/**
+ * An argument references a secure field the definition declared as required
+ * (`requiredEnvNames`) but whose value was never saved, as after a reviewed
+ * create before its secrets are entered, or an import.
+ */
+export class UnsavedToolServerSecureFieldError extends Error {
+  constructor() {
+    super(UNSAVED_TOOL_SERVER_SECURE_FIELD);
+  }
+}
+
 type StdioLaunchParameters = ConstructorParameters<
   typeof StdioClientTransport
 >[0];
@@ -848,8 +860,9 @@ type StdioSpawn = NonNullable<StdioLaunchParameters['spawnProcess']>;
 
 /**
  * The managed pre-spawn checks for a stdio tool server's arguments. It
- * refuses, before anything is prepared or spawned, an argument list the
- * classifier could not verify and a secure reference with no value, and
+ * refuses, before anything is prepared or spawned, a reference to a declared
+ * secure field that was never saved, an argument list the classifier could
+ * not verify, and a secure reference with no value, and
  * returns how to build the child's argv: secure references resolved, legacy
  * hidden arguments kept opaque. The stored definition and the transport's
  * own parameters keep the placeholders.
@@ -858,7 +871,16 @@ function planSecureStdioArguments(
   parameters: StdioLaunchParameters,
   resolvedEnv: Readonly<Record<string, string>>,
   secureNames: readonly string[],
+  requiredNames: readonly string[] = [],
 ) {
+  if (
+    secureReferenceNames(parameters.args ?? []).some(
+      (name) =>
+        requiredNames.includes(name) &&
+        (!secureNames.includes(name) || !Object.hasOwn(resolvedEnv, name)),
+    )
+  )
+    throw new UnsavedToolServerSecureFieldError();
   const { hiddenIndexes, hideCommand, classificationFailed } =
     hideRefusedArguments(
       parameters.args ?? [],
@@ -915,8 +937,14 @@ function createStdioTransport(
   singleProcess: boolean,
   resolvedEnv: Readonly<Record<string, string>> = {},
   secureNames: readonly string[] = [],
+  requiredNames: readonly string[] = [],
 ): StdioClientTransport {
-  const plan = planSecureStdioArguments(parameters, resolvedEnv, secureNames);
+  const plan = planSecureStdioArguments(
+    parameters,
+    resolvedEnv,
+    secureNames,
+    requiredNames,
+  );
 
   // The pinned SDK retains the callback for negotiation siblings.
   const spawnProcess: StdioSpawn = (command, args, options, defaultSpawn) =>
@@ -938,8 +966,9 @@ function createStdioTransport(
  * owns its child's workload itself (the Strands runtime pairs this with
  * `ownWorkloadTransport`, which retires the workload with the transport).
  *
- * The same checks as the managed launch run first, so a classification
- * failure or a missing secure value throws the same Station-owned error
+ * The same checks as the managed launch run first, so an unsaved required
+ * field, a classification failure or a missing secure value throws the same
+ * Station-owned error
  * before any workload is prepared or child spawned. `secure.values` are the
  * child's own configured and resolved fields, never the inherited process
  * environment; `secure.names` are the definition's secure field names
@@ -954,6 +983,8 @@ export function createWorkloadOwnedStdioTransport(
   secure: {
     values?: Readonly<Record<string, string>>;
     names?: readonly string[];
+    /** The definition's `requiredEnvNames`: declared secure fields still to be saved. */
+    required?: readonly string[];
   } = {},
 ): {
   transport: StdioClientTransport;
@@ -963,6 +994,7 @@ export function createWorkloadOwnedStdioTransport(
     parameters,
     secure.values ?? {},
     secure.names ?? [],
+    secure.required ?? [],
   );
   const launch = prepareChildWorkload(
     parameters.command,
@@ -1148,17 +1180,6 @@ export function createMCPTransport(
     case 'stdio':
       if (!def.command)
         throw new Error(`Tool '${def.id}': stdio transport requires 'command'`);
-      if (
-        secureReferenceNames(def.args ?? []).some(
-          (name) =>
-            def.requiredEnvNames?.includes(name) &&
-            (!def[CHILD_SECURE_NAMES]?.includes(name) ||
-              !Object.hasOwn(def.env ?? {}, name)),
-        )
-      )
-        throw new Error(
-          'Save the secure environment fields before checking the tool server.',
-        );
       return createStdioTransport(
         {
           command: def.command,
@@ -1169,6 +1190,7 @@ export function createMCPTransport(
         singleStdioProcess,
         def.env,
         def[CHILD_SECURE_NAMES],
+        def.requiredEnvNames,
       );
 
     case 'sse':
