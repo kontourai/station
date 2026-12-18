@@ -27,7 +27,7 @@ import { tightenToOwnerOnly } from './engine-spawn-tmpdir.js';
  * Without it every engine shares `<home>/tmp/engine-spawn`
  * (`engine-spawn-tmpdir.ts`), which holds every session's files and so can
  * never be a place Station reads one session's images from. With the
- * `chat-host-images` Feature Preview on, a session gets a directory named
+ * Chat images from the host setting on, a session gets a directory named
  * `<station pid>-<thread digest>`: the digest keeps the thread id out of the
  * path. Capture reads the root recorded when the engine launched
  * ({@link sessionTempRoot}). The directory is removed when the session exits; one a crash left
@@ -51,7 +51,7 @@ import { tightenToOwnerOnly } from './engine-spawn-tmpdir.js';
  * budget, and Windows (no POSIX socket paths in a temp directory) always
  * uses the home path.
  *
- * The decision is taken when an engine starts. Turning the preview on does
+ * The decision is taken when an engine starts. Turning the setting on does
  * not move a running engine, and turning it off does not remove a running
  * session's directory before the session ends.
  */
@@ -145,7 +145,7 @@ let policy: ((threadId: string) => boolean) | undefined;
  * `session-<pid>-<random>`, in the same short root or
  * `<home>/tmp/confined-sessions`). Capture and the agent
  * instruction read this rather than recomputing a path, so a session whose
- * engine never got a per-session root (preview off when it started, an
+ * engine never got a per-session root (setting off when it started, an
  * in-process engine, a confinement Station did not record) has none.
  */
 export interface LaunchedRoot {
@@ -162,8 +162,8 @@ export interface LaunchedRoot {
 const launchedRoots = new Map<string, LaunchedRoot>();
 
 /**
- * Install the start-time decision (runtime composition binds it to the
- * preview's selector). Returns the uninstall used by tests and shutdown.
+ * Install the start-time decision (runtime composition binds it to
+ * `ChatHostImagesSetting.enabled`). Returns the uninstall used by tests and shutdown.
  */
 export function installSessionTmpDirPolicy(
   enabled: (threadId: string) => boolean,

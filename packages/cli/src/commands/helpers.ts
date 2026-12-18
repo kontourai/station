@@ -133,7 +133,7 @@ const SYSTEM_TEMP_HOME_ROOT = join('/tmp', STATION_TEMP_ROOT_NAME);
  * The Station-owned `<home>/tmp` tree containing `candidate`, for the homes an
  * agent can inherit: `STATION_HOME` and the resolved Station root (which is
  * that home when it is self-rooted). Station hands spawned engines
- * `<home>/tmp/engine-spawn`, reaped by age, or (chat-host-images preview) a
+ * `<home>/tmp/engine-spawn`, reaped by age, or (Chat images from the host) a
  * per-session `<home>/tmp/session-tmp/...` (or one in a short root, below)
  * removed when the session exits, so
  * nothing durable for the length of a run may live there. Only that subtree is refused: a temp root

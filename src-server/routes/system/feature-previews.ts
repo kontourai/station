@@ -119,9 +119,16 @@ export function createFeaturePreviewRoutes(
 
   app.get('/', (c) => {
     try {
+      // `previews.graduated()`: entries composition keeps for a preview
+      // whose setting can still be off (Chat images from the host), read
+      // from that setting on every answer.
       return c.json({
         success: true,
-        data: [...previews.list(), ...compatibilityEntries],
+        data: [
+          ...previews.list(),
+          ...compatibilityEntries,
+          ...previews.graduated(),
+        ],
       });
     } catch (error) {
       logger.error('Failed to load feature previews', { error });

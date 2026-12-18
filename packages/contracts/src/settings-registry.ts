@@ -661,6 +661,20 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: false,
   }),
   defineSetting({
+    key: 'chatHostImages',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Chat images from the host',
+    help: 'Replies show images an agent saves on this Station, on every device.',
+    // Graduated from the `chat-host-images` preview. Read at each engine
+    // start (session TMPDIR) and each settled turn (capture) through
+    // `ChatHostImagesSetting` (chat-host-images-setting.ts), which reads an
+    // absent key as the home's saved preview choice, else on.
+    description:
+      'When a reply finishes, Station copies the images it names (PNG, JPEG, GIF or WebP, up to 5 of 512 KiB each, from the chat’s folder or its own temporary folder) into the chat. Turning it off stops new copies and the per-chat temporary folders; copies already made stay.',
+    defaultValue: true,
+  }),
+  defineSetting({
     key: 'distributionProfile',
     scope: 'station',
     descriptor: { kind: 'composite' },

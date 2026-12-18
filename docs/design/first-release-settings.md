@@ -147,7 +147,7 @@ On a phone: As the previous screen.
 | Developer destination | Simplify | Becomes a Settings group behind Developer mode. It duplicated Advanced. |
 | Two preview systems (server and device) | Simplify | Become Feature previews and Developer previews. Same word, two scopes. |
 | Continue after restart (merged with Continue unattended work) | Turn on by default | On by default, with no toggle. |
-| Chat images from the host | Turn on by default | Already on. Becomes an ordinary feature. |
+| Chat images from the host | Turn on by default | Already on. Graduated on December 18, 2026 into a Station setting under Agent runs, still on by default; a Station whose operator turned the preview off keeps it off. |
 | Crash-durable Station Agent | Turn on by default | On by default, with no toggle. |
 | Guided engine setup | Turn on by default | Needed for setup from chat. Graduated in slice 1.10b (#5410). |
 | Open and settled inbox | Turn on by default | On by default, with no toggle. |

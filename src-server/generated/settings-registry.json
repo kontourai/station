@@ -680,6 +680,15 @@
       "configKey": "claudeArtifactsEnabled"
     },
     {
+      "id": "chat-host-images",
+      "label": "Chat images from the host",
+      "help": "Replies show images an agent saves on this Station, on every device.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=chat-host-images",
+      "configKey": "chatHostImages"
+    },
+    {
       "id": "review-guides",
       "label": "Review guides",
       "help": "Allow AI-written tours of pull requests on this server.",

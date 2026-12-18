@@ -73,6 +73,8 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'noProjectChatFolder',
   // Whether new Claude Code sessions get the Artifact tool.
   'claudeArtifactsEnabled',
+  // Graduated from the chat-host-images preview.
+  'chatHostImages',
   // #3386: whether Activity follows conversations outside every project.
   'attachedSessionsOutsideProjects',
   'reviewGuidesEnabled',

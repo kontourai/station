@@ -122,8 +122,8 @@ interface RuntimeInitializationContext {
   ) => Promise<BuiltinAgentEngineBinding | null>;
   onACPConnectionsReady?: () => void | Promise<void>;
   orchestrationEventStore: EventStore;
-  /** The `chat-host-images` Feature Preview selector (station-runtime binds it). */
-  hostImagesPreview?: FeaturePreviewSelector;
+  /** Chat images from the host, the setting station-runtime composes. */
+  hostImagesEnabled?: () => boolean;
   coordinatorSessionPreview?: FeaturePreviewSelector;
   /** Station tools from chat (`chat-station-tools`). */
   chatStationToolsPreview?: FeaturePreviewSelector;
@@ -235,7 +235,7 @@ export function createRuntimeInitializationDeps(
     resolveBuiltinEngineBinding: context.resolveBuiltinEngineBinding,
     onACPConnectionsReady: context.onACPConnectionsReady,
     orchestrationEventStore: context.orchestrationEventStore,
-    hostImagesPreview: context.hostImagesPreview,
+    hostImagesEnabled: context.hostImagesEnabled,
     coordinatorSessionPreview: context.coordinatorSessionPreview,
     chatStationToolsPreview: context.chatStationToolsPreview,
     stationAgentPromptPolicy: context.stationAgentPromptPolicy,

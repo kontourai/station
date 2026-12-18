@@ -163,6 +163,47 @@ describe('feature preview routes', () => {
     expect(toggled.status).toBe(404);
   });
 
+  test('a graduated entry kept for older clients reads its setting on every answer and is not a switch', async () => {
+    const registry = registryWithConsumer();
+    let setting = false;
+    registry.keepGraduated({
+      id: 'chat-host-images',
+      label: 'Chat images from the host',
+      description: 'Now a Station setting.',
+      enabled: () => setting,
+    });
+    const app = createFeaturePreviewRoutes(registry, logger);
+    const entry = async () => {
+      const response = await app.request('/');
+      expect(response.status).toBe(200);
+      const { data } = (await response.json()) as {
+        data: { id: string; enabled: boolean; transitional?: boolean }[];
+      };
+      return data.filter((preview) => preview.id === 'chat-host-images');
+    };
+    expect(await entry()).toEqual([
+      {
+        id: 'chat-host-images',
+        label: 'Chat images from the host',
+        description: 'Now a Station setting.',
+        enabled: false,
+        graduated: true,
+      },
+    ]);
+    setting = true;
+    expect(await entry()).toEqual([
+      expect.objectContaining({ enabled: true, graduated: true }),
+    ]);
+    const toggled = await app.request('/chat-host-images', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: false }),
+    });
+    expect(toggled.status).toBe(404);
+    expect(await toggled.json()).toMatchObject({ persisted: false });
+    expect(await entry()).toEqual([expect.objectContaining({ enabled: true })]);
+  });
+
   test('serializes the bound catalog and persists a server-side toggle', async () => {
     const registry = registryWithConsumer();
     const app = createFeaturePreviewRoutes(registry, logger);

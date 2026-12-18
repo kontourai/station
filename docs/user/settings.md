@@ -637,7 +637,6 @@ removed, or kept for a stated reason
 | `device-developer-loop` | Device developer loop | Enables app-filtered logs, Device clips and agent-open auto-float. | Device clips also require Walkthroughs; logs and recordings may contain private information. |
 | `station-voice` | Station Voice | Adds Talk to eligible chats, reply playback, voice previews and speech management in Customize → Providers. | Audio or reply text may leave the device. Calls can submit messages and use the chat’s normal allowance. Automatic sending requires a choice on each call. |
 | `local-speech` | Local speech | Offers Station (local) in Voice → Speech-to-text: record a message, then transcribe it on this Station. | One-time consented tool/model download; English batch dictation only; microphone permission; shares one recognizer and a bounded wait queue with Walkthroughs. |
-| `chat-host-images` | Chat images from the host | On by default. Shows images an agent saves on this Station and names by absolute path in its reply, on any device, and tells agents where to save them. | Station copies each admitted image (up to 5 per reply, 512 KiB each) into the chat's attachment storage; engines started while it is on get a per-session temporary folder. |
 | `stale-project-checkout` | Stale checkout warning | Warns in a Project's Workspace settings, and in `get_project` for agents, when the Project's checkout is far behind its upstream branch. | Reads local git refs (cached for ten seconds); never fetches or updates the checkout. |
 | `github-task-updates` | GitHub Task updates | In **Task → Details → Written to the issue**, review a comment, link, completed summary or status label change before sending it to the verified GitHub issue. | Off by default on personal Stations. Uses the host’s GitHub CLI account and GitHub API requests. Anyone who can read the issue can see the posted content. Turning this off stops new requests and leaves past updates in place. |
 | `tracker-issues` | Jira and Linear | [Connect a Jira Cloud project or Linear team](getting-started.md#connect-jira-cloud-or-linear), import issues into Project Tasks and review changes on the Task. | Off by default on personal Stations. Starts read-only. Turning it off leaves credentials in the host keyring. Disconnect first to remove them. |
@@ -955,18 +954,6 @@ changed since, and a run cut off by a Station restart reads interrupted. Each
 arm's worktree is kept with its chat. If Station cannot confirm a stop, check the
 chat for ongoing work before starting another run. See the
 [run reference](https://github.com/kontourai/station/blob/main/docs/reference/api.md#task-benchmark-runs).
-
-**Chat images from the host** (`chat-host-images`): when a reply finishes,
-Station copies the PNG, JPEG, GIF and WebP images it names by absolute path or
-`file:` URL, from the chat's working folder, a verified worktree of it, or the
-chat's own temporary folder, and shows them in the reply on every device. See
-[visual replies](html-replies.md#images-saved-on-the-host) for what is admitted
-and what each "not available" message means. Turning it off stops new copies;
-copies already made stay with their chat. While it is off, replies show their
-images as they did before the preview, and stored copies appear again when it
-is turned back on. A chat on another Station follows that Station's choice,
-since its copies are kept there. The default applies to new and existing
-Station homes unless an operator has explicitly turned it off.
 
 **Prompt links** (`prompt-links`): a prompt link is an address on your Station
 that opens a new chat draft with the request already written. Use one to keep
