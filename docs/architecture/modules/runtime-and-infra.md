@@ -5,7 +5,7 @@
 | Module | Intent | Primary source |
 | --- | --- | --- |
 | [DesktopStartupReadiness](#desktopstartupreadiness) | Admit the main desktop window only after an exact sidecar identity ticket commits. | `src-desktop/src/startup_readiness.rs` |
-| [JsonFileMutationAuthority](#jsonfilemutationauthority) | Serialize bounded JSON read/derive/publish work without blocking the server event loop. | `src-server/domain/file-storage-helpers.ts` |
+| [JsonFileMutationAuthority](#jsonfilemutationauthority) | Serialize bounded JSON read/derive/publish work without blocking the server event loop. | `packages/shared/src/json-file-storage.ts` |
 | [StationHomeArchive](#stationhomearchive) | Validate, back up, and atomically restore one inactive Station home. | `packages/shared/src/station-home-archive.ts` |
 | [StationHomeRecoveryPreflight](#stationhomerecoverypreflight) | Observe bounded recovery metadata without granting mutation or execution authority. | `packages/shared/src/station-home-recovery-preflight.ts` |
 | [RuntimeResourcePostureController](#runtimeresourceposturecontroller) | Report host CPU diagnostics without influencing product work. | `src-server/services/infra/resource-posture.ts` |
@@ -30,8 +30,10 @@ initialization stays a restore-backup refusal. See [desktop build](../../guides/
 and [missing saved connections](../../user/native-recovery.md#missing-saved-connections).
 
 **Identity and reveal.** [Tauri composition](../../../src-desktop/src/lib.rs) owns
-the current ticket, credential-bearing profile selected for the exact channel
-home, OS-held credential and authenticated `/api/system/identity` check.
+the current ticket, the single configured profile bound to the exact channel
+home, that home's owner-only local grant secret and the loopback
+`local-grant-startup-proof` request that checks instance, boot and environment
+IDs. That profile may have no credential reference yet.
 It rereads profile binding after network I/O and the supervisor ticket before
 commit. Renderer-selected profiles and historical `setupSource` do not authorize
 this bundled-startup proof. Native page/ticket callbacks request the proof;
@@ -182,8 +184,9 @@ Two important exceptions explain why the function name is not enforcement:
 [memory-adapter conversations](../../../src-server/adapters/file/memory-adapter-conversations.ts)
 use their own per-conversation in-process queue, not this cross-process lock;
 the [telemetry disclosure receipt](../../../src-server/services/usage-telemetry-service.ts)
-is a complete value with no read-derived update, so concurrent publication is
-last-rename-wins. Its acknowledgement must name the displayed current inventory
+is a complete value with no read-derived update; its writers serialize on the
+service's per-home consent lock (`config/telemetry-consent.lock`), not this
+path lock. Its acknowledgement must name the displayed current inventory
 revision; that consent check remains in the route/service, outside the publisher.
 Atomic publication prevents torn values; it does not by itself
 prevent a read/modify/write race or coordinate other processes' queues.
@@ -264,10 +267,15 @@ Publication/schema failure attempts rollback, and rollback failure remains an
 error. Successful restore keeps the replaced home instead of deleting it and
 records that recovery did not transfer execution authority.
 
-EventStore and SchedulerLedger share the SQLite integrity policy before
+SchedulerLedger runs the shared SQLite integrity check before its
 schema/migration writes. A completed non-OK quick-check or explicit corruption
 error is corrupt; lock, permission, I/O and unknown faults are unavailable.
-Neither outcome authorizes an automatic reset.
+Neither outcome authorizes an automatic reset of the scheduler ledger.
+EventStore has no per-start quick-check: it classifies an explicit corruption
+error where SQLite raises it, and its watched connection records a corruption
+marker. At the next start, a marker plus a completed corrupt verdict moves the
+orchestration store into the home's quarantine directory under maintenance
+ownership. A live runtime or an unavailable verdict leaves the store in place.
 
 [Archive tests](../../../packages/shared/src/__tests__/station-home-archive.test.ts)
 cover real SQLite round-trip, tampering, bounds, confirmation and publication
