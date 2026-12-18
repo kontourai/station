@@ -110,6 +110,7 @@ export const ROOT_DECISIONS = Object.freeze({
   'project-creation-requests': 'pending-work',
   'proposed-changes.json': 'pending-work',
   'setup-imports.json': 'pending-work',
+  'task-benchmark-runs.json': 'pending-work',
   'task-room-work.json': 'pending-work',
   'task-worktrees.json': 'pending-work',
   'turn-patch-comments': 'pending-work',
