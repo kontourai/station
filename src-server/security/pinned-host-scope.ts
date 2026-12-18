@@ -87,9 +87,11 @@ export function markPinnedHostRequest(request: Request, pin: string): void {
  */
 export function runAsRequest<T>(request: Request, run: () => T): T {
   const pin = pinnedRequests.get(request);
+  // Pinned for the check alone: like a request's own scope, it ends when
+  // `run` has returned or settled, so nothing created inside stays pinned.
   return pin === undefined
     ? scope.run(undefined, run)
-    : scope.run({ pin, live: true }, run);
+    : runInPinnedHostScope(pin, run);
 }
 
 /** The identity pin of the pinned request being handled, if any. */

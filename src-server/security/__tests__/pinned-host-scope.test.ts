@@ -121,4 +121,27 @@ describe('pinned host scope', () => {
     ).toBeUndefined();
     expect(pinnedHostScopePin()).toBeUndefined();
   });
+
+  it('leaves nothing pinned behind a later check either', async () => {
+    const pinnedRequest = new Request('https://127.0.0.1/api/auth/status');
+    markPinnedHostRequest(pinnedRequest, PIN);
+
+    // A listener opened inside the check is pinned only until it settles.
+    const origin = await runAsRequest(pinnedRequest, () =>
+      listenReportingPin(),
+    );
+    expect(await (await fetch(origin)).text()).toBe('undefined');
+
+    // A timer started inside a synchronous check fires unpinned.
+    let afterwards: string | undefined = 'unset';
+    await new Promise<void>((resolve) => {
+      runAsRequest(pinnedRequest, () => {
+        setTimeout(() => {
+          afterwards = pinnedHostScopePin();
+          resolve();
+        }, 10);
+      });
+    });
+    expect(afterwards).toBeUndefined();
+  });
 });
