@@ -1346,11 +1346,21 @@ export function ChatInputArea({
     };
     let draftWidth = textarea.clientWidth;
     const body = root.parentElement;
+    // Not rendered (a phone's Inbox covers the reader with `hidden`): every
+    // reading below would be zero, and acting on them leaves the composer
+    // squeezed, its actions unstacked and the transcript without its padding
+    // (data-composer-priority), shifting the reader's place when it returns.
+    // Keep the last reservation instead and redo it as soon as a resize
+    // shows the composer, before that frame paints.
+    const rendered = () => root.getClientRects().length > 0;
+    let reserveWhenShown = false;
     // The composer reserves room for that floor plus every row that does not
     // shrink (chips, messages, controls). Without this the dock squeezed the
     // composer itself and the controls row painted over the draft; with it,
     // the banner and the transcript give way instead.
     const reserve = () => {
+      reserveWhenShown = !rendered();
+      if (reserveWhenShown) return;
       // A sideways cover leaves little room beside Send. Stack actions when
       // the visible chat body can fit the draft, controls and a few lines
       // of transcript. The body already excludes the keyboard and header.
@@ -1520,7 +1530,7 @@ export function ChatInputArea({
     let frame = 0;
     let disposed = false;
     const placeNow = () => {
-      if (body?.classList.contains('chat-dock__body'))
+      if (body?.classList.contains('chat-dock__body') && rendered())
         placeStatusRow(body, root);
     };
     const flushReserve = () => {
@@ -1566,8 +1576,12 @@ export function ChatInputArea({
     // the status row back into the composer before that frame paints (the
     // reservation waits a frame).
     const observer = new ResizeObserver(() => {
-      placeNow();
-      scheduleReserve();
+      // Shown again: a frame's wait would paint the reservation it skipped.
+      if (reserveWhenShown && rendered()) flushReserve();
+      else {
+        placeNow();
+        scheduleReserve();
+      }
     });
     const observeRows = () => {
       observer.disconnect();

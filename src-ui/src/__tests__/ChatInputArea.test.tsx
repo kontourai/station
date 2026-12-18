@@ -14,7 +14,15 @@ import {
 } from '@testing-library/react';
 import type React from 'react';
 import { createRef, useRef, useState } from 'react';
-import { beforeAll, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import {
   ChatWorkspacePreviewContext,
   DEFAULT_CHAT_WORKSPACE_PREVIEW,
@@ -2570,6 +2578,15 @@ describe('ChatInputArea', () => {
   });
 });
 
+/** Reports one client rect for every element: rendered, as jsdom's are not. */
+function stubRenderedElements() {
+  return vi
+    .spyOn(Element.prototype, 'getClientRects')
+    .mockImplementation(
+      () => [new DOMRect(0, 0, 1, 1)] as unknown as DOMRectList,
+    );
+}
+
 function renderProps(overrides: Record<string, unknown> = {}) {
   return {
     agentSlug: 'station',
@@ -2618,6 +2635,15 @@ function renderProps(overrides: Record<string, unknown> = {}) {
 }
 
 describe('ChatInputArea dock reservation', () => {
+  // jsdom renders no boxes, so every element reports no client rects, which
+  // is how a composer hidden behind a phone's Inbox looks. These tests are
+  // about a composer on screen.
+  let shown: ReturnType<typeof stubRenderedElements>;
+  beforeEach(() => {
+    shown = stubRenderedElements();
+  });
+  afterEach(() => shown.mockRestore());
+
   test('sizes a visible draft once on mount and again when the text changes', () => {
     const mirrors = new Set<HTMLTextAreaElement>();
     const height = vi
@@ -2782,6 +2808,75 @@ describe('ChatInputArea dock reservation', () => {
       expect(body?.hasAttribute('data-composer-priority')).toBe(false);
     } finally {
       restore();
+    }
+  });
+
+  test('a composer the Inbox hides keeps its reservation and redoes it in the resize that shows it', async () => {
+    // A phone's Inbox covers the reader with `hidden`. Every box then reads
+    // zero; reserving from those readings dropped the transcript's padding
+    // and the composer's room, and the first frames back painted the
+    // transcript in the wrong place.
+    const callbacks: Array<() => void> = [];
+    class CapturingObserver {
+      constructor(callback: () => void) {
+        callbacks.push(callback);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', CapturingObserver);
+    let hidden = false;
+    shown.mockImplementation(
+      () => (hidden ? [] : [new DOMRect(0, 0, 1, 1)]) as unknown as DOMRectList,
+    );
+    const clientHeight = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return !hidden && this.classList.contains('chat-dock__body') ? 50 : 0;
+      });
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        const height =
+          !hidden && this.classList.contains('chat-input') ? 200 : 0;
+        return { height, top: 0, bottom: height } as DOMRect;
+      });
+    const frame = () =>
+      act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    try {
+      const view = render(
+        <div className="chat-dock__body">
+          <div className="chat-messages" />
+          <ChatInputArea {...renderProps({ dockHeight: 120 })} />
+        </div>,
+      );
+      const body = view.container.querySelector('.chat-dock__body');
+      const composer = view.container.querySelector<HTMLElement>('.chat-input');
+      await frame();
+      expect(body?.getAttribute('data-composer-priority')).toBe('');
+      const reserved = composer?.style.minHeight;
+      expect(reserved).toBe('50px');
+
+      hidden = true;
+      for (const run of callbacks) run();
+      await frame();
+      expect(body?.getAttribute('data-composer-priority')).toBe('');
+      expect(composer?.style.minHeight).toBe(reserved);
+
+      // Shown, with a different room to give: redone in this callback, not
+      // a frame later.
+      hidden = false;
+      clientHeight.mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('chat-dock__body') ? 400 : 0;
+      });
+      for (const run of callbacks) run();
+      expect(body?.hasAttribute('data-composer-priority')).toBe(false);
+      expect(composer?.style.minHeight).toBe('200px');
+    } finally {
+      clientHeight.mockRestore();
+      rect.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 
@@ -3286,6 +3381,7 @@ test('a draft sized while hidden is measured again once it shows, not pinned at 
     },
   });
   const callbacks: Array<() => void> = [];
+  let shown: ReturnType<typeof stubRenderedElements> | undefined;
   const previousObserver = globalThis.ResizeObserver;
   globalThis.ResizeObserver = class {
     constructor(callback: () => void) {
@@ -3302,6 +3398,7 @@ test('a draft sized while hidden is measured again once it shows, not pinned at 
     expect(textarea.style.height).not.toBe('0px');
     // Shown: the next resize measures it.
     measured = 46;
+    shown = stubRenderedElements();
     await act(async () => {
       for (const callback of callbacks) callback();
       await new Promise((resolve) =>
@@ -3310,6 +3407,7 @@ test('a draft sized while hidden is measured again once it shows, not pinned at 
     });
     expect(textarea.style.height).toBe('46px');
   } finally {
+    shown?.mockRestore();
     globalThis.ResizeObserver = previousObserver;
     if (scrollHeight)
       Object.defineProperty(

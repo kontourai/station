@@ -27,6 +27,10 @@ import {
   THREAD_ID,
   UPDATED_AT,
 } from './helpers/stored-conversation-fixture';
+import {
+  recordPaintedRowTops,
+  transcriptRowKey,
+} from './helpers/transcript-frame-sampler';
 
 const APPROVAL_REFERENCE = {
   threadId: THREAD_ID,
@@ -217,6 +221,12 @@ for (const viewport of [
     const transcriptTop = await answer.evaluate(
       (element) => element.getBoundingClientRect().top,
     );
+    const answerRow = await transcriptRowKey(answer);
+    const answerRowTop = await answer.evaluate(
+      (element) =>
+        element.closest('.chat-message-anchor')?.getBoundingClientRect().top ??
+        Number.NaN,
+    );
     if (viewport.width === 390)
       await page.getByRole('button', { name: 'Chats', exact: true }).click();
     await expect(inbox).toBeVisible();
@@ -288,9 +298,22 @@ for (const viewport of [
     await clickObservation.dispose();
     if (viewport.width === 390) {
       await trigger.click();
+      // Every frame that shows the reader again keeps its place, not only the
+      // one a final read happens to land on: a reservation made while the
+      // Inbox hid the reader painted a squeezed composer and an unpadded
+      // transcript for the first frames back.
+      const painted = await recordPaintedRowTops(page, answerRow);
       await page
         .getByRole('menuitem', { name: 'Back to chat', exact: true })
         .click();
+      const shown = (await painted.stop()).filter(
+        (top): top is number => top !== null,
+      );
+      const drift = shown.map((top) => Math.abs(top - answerRowTop));
+      expect(
+        Math.max(...drift),
+        `answer row top per frame: ${shown.join(', ')}; before ${answerRowTop}`,
+      ).toBeLessThanOrEqual(2);
     }
     await expect(page).toHaveURL(readerUrl);
     await expect(composer).toHaveValue(draft);
