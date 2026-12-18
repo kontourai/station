@@ -1,0 +1,7 @@
+{
+  "revision": "8ce7e2c703e7e55038fbc7afeaf4ae4eb29fa3fa",
+
+  "notes": [
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the ProjectSidebarBoards change: it only closes the Apps library launcher when its preview turns off. Plugin trust, slots and layout distribution claims are unaffected.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]}
+  ]
+}

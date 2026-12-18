@@ -14,6 +14,7 @@ import { Input, Select } from '@kontourai/ui/react';
 import { useId } from 'react';
 import { Button } from '../../components/Button';
 import { Checkbox } from '../../components/Checkbox';
+import { ToastSettings } from '../../components/notifications/ToastSettings';
 import {
   ErrorState,
   ReadFailure,
@@ -21,6 +22,7 @@ import {
   useRetainedReadFailure,
 } from '../../components/state';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { HiddenWarnings } from './HiddenWarnings';
 
@@ -59,8 +61,10 @@ function browserTimeZone(): string | undefined {
  */
 export default function NotificationDeliverySettings() {
   const { namespace } = useAuthorityPersistence();
+  const inbox = useSurfaceVisibilityFlags().has('notification-inbox');
   return (
     <>
+      {inbox && <ToastSettings />}
       <NotificationDeliveryPreferences />
       {namespace && <HiddenWarnings />}
     </>

@@ -28,6 +28,8 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-18T01:16:19Z | nightly-npm | 0.13.0-nightly.20261218.50197274028 | `62ef02f` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/50197274028) |
+| 2026-12-17T21:46:44Z | nightly-npm | 0.13.0-nightly.20261217.50162197277 | `f0731fc` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/50162197277) |
 | 2026-12-17T17:58:21Z | nightly-npm | 0.13.0-nightly.20261217.50107332195 | `24c7d22` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/50107332195) |
 | 2026-12-17T03:26:06Z | nightly-npm | 0.13.0-nightly.20261217.49962521657 | `d3352e5` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/49962521657) |
 | 2026-12-16T22:13:04Z | nightly-npm | 0.13.0-nightly.20261216.49914741743 | `c902ded` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/49914741743) |
@@ -669,6 +671,56 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-18T01:16:19Z · nightly-npm · 0.13.0-nightly.20261218.50197274028
+
+- Ship SHA: `62ef02f832e6a111e8335b3e9d0871a1917d96d8`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261218.50197274028 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `f0731fc` ([full sha](https://github.com/kontourai/station/commit/f0731fc17ab58b70c9a71fae7d09e2e28188d2d8)):
+
+**Fixes**
+
+- [#6612](https://github.com/kontourai/station/pull/6612) fix(knowledge): improve scoped recall and speed up repeated searches
+- [#6585](https://github.com/kontourai/station/pull/6585) fix(desktop): clear Project browser cookies and storage on macOS and Windows
+- [#6598](https://github.com/kontourai/station/pull/6598) fix(release): find Tauri's versioned NSIS compiler in the Windows space proof
+- [#6596](https://github.com/kontourai/station/pull/6596) fix(automation): show the actual GitHub event before confirming a rule
+- [#6550](https://github.com/kontourai/station/pull/6550) fix(server): refuse full-access workspace starts without confinement
+
+**CI / workflow**
+
+- [#6602](https://github.com/kontourai/station/pull/6602) ci(security): require fresh dependency decisions through release promotion
+
+**Other**
+
+- [#6621](https://github.com/kontourai/station/pull/6621) perf(projects): index workspace files once for @ mentions
+- [#6614](https://github.com/kontourai/station/pull/6614) perf(ui): cache conversation pull request status across consumers
+
+## 2026-12-17T21:46:44Z · nightly-npm · 0.13.0-nightly.20261217.50162197277
+
+- Ship SHA: `f0731fc17ab58b70c9a71fae7d09e2e28188d2d8`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261217.50162197277 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `24c7d22` ([full sha](https://github.com/kontourai/station/commit/24c7d22170abe9a4ccbc23374bf26a7c2947fcba)):
+
+**Features**
+
+- [#6599](https://github.com/kontourai/station/pull/6599) feat(desktop): coordinate app and local server updates after confirmation
+- [#6571](https://github.com/kontourai/station/pull/6571) feat(plugins): let trusted apps read a personal MCP resource
+- [#6546](https://github.com/kontourai/station/pull/6546) feat(sharing): verify Task handoffs across reviewers, teams and Stations
+- [#6586](https://github.com/kontourai/station/pull/6586) feat(dev): walk through a Station review using Open Factory 0.2.0
+
+**Other**
+
+- [#6588](https://github.com/kontourai/station/pull/6588) test(station): verify live room moves between two hosts
 
 ## 2026-12-17T17:58:21Z · nightly-npm · 0.13.0-nightly.20261217.50107332195
 

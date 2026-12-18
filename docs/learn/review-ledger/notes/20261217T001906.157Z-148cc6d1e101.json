@@ -1,0 +1,7 @@
+{
+  "revision": "86882957527866cebdca6b4e5fd3777cf53653b2",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Edited for #6294: waitForSession's SessionWaitAnswer now types waitingOnPerson (SessionWaitingOnPerson), matching packages/sdk/src/client/session-reads.ts and the route in session-agent-control.ts. Other fetcher claims unchanged.","inputs":["docs/reference/sdk.md","src-server/providers/adapters/station-agent-adapter.ts"]}
+  ]
+}

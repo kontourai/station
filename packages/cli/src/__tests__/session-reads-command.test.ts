@@ -197,6 +197,121 @@ describe('waitOnSession (the wait loop)', () => {
     });
   });
 
+  test('a Session blocked on a person keeps being waited on, carries waitingOnPerson, and tells the person once per request set', async () => {
+    const blocked = (ids: string[]) => ({
+      count: ids.length,
+      requests: ids.map((requestId) => ({
+        requestId,
+        type: 'command',
+        title: `Run \u001b[31mnpm test\u001b[0m ${requestId}`,
+        internalOnly: 'never projected',
+      })),
+    });
+    const answers = [
+      answer({ eventCursor: 2, waitingOnPerson: blocked(['r-1']) }),
+      answer({ eventCursor: 3, waitingOnPerson: blocked(['r-1']) }),
+      answer({ eventCursor: 4, waitingOnPerson: blocked(['r-2', 'r-1']) }),
+      answer({ eventCursor: 5 }),
+      answer({
+        settled: true,
+        timedOut: false,
+        state: 'idle',
+        eventCursor: 6,
+        settledTurn: { turnId: 't', sequence: 6, outcome: 'completed' },
+      }),
+    ];
+    const notices: string[] = [];
+    const call = vi.fn(async (_query: WaitQuery) => answers.shift() as never);
+    const result = await waitOnSession({
+      sessionId: 'session-1',
+      until: 'turn-settled',
+      timeoutMs: 600_000,
+      onNotice: (message) => notices.push(message),
+      deps: { call },
+    });
+    // Blocked is still running: the wait goes on to the real outcome, and
+    // an answered request leaves no stale waitingOnPerson on the result.
+    expect(result).toMatchObject({ outcome: 'completed', exitCode: 0 });
+    expect(result.waitingOnPerson).toBeUndefined();
+    expect(call.mock.calls.map(([query]) => query.afterEventCursor)).toEqual([
+      undefined,
+      2,
+      3,
+      4,
+      5,
+    ]);
+    expect(notices).toEqual([
+      'Session session-1 is waiting on a person: 1 unanswered request (command: Run [31mnpm test [0m r-1). Answer in Station to let the turn continue.',
+      'Session session-1 is waiting on a person: 2 unanswered requests (command: Run [31mnpm test [0m r-2; command: Run [31mnpm test [0m r-1). Answer in Station to let the turn continue.',
+    ]);
+  });
+
+  test('a request set is told once whatever order its requests arrive in, and ids containing commas stay distinct', async () => {
+    const blocked = (ids: string[]) =>
+      answer({
+        waitingOnPerson: {
+          count: ids.length,
+          requests: ids.map((requestId) => ({ requestId, title: requestId })),
+        },
+      });
+    const answers = [
+      blocked(['r-1', 'r-2']),
+      blocked(['r-2', 'r-1']),
+      blocked(['a,b', 'c']),
+      blocked(['a', 'b,c']),
+      answer({ settled: true, timedOut: false, state: 'idle' }),
+    ];
+    const notices: string[] = [];
+    await waitOnSession({
+      sessionId: 'session-1',
+      until: 'idle',
+      timeoutMs: 600_000,
+      onNotice: (message) => notices.push(message),
+      deps: { call: async () => answers.shift() as never },
+    });
+    expect(notices).toEqual([
+      'Session session-1 is waiting on a person: 2 unanswered requests (r-1; r-2). Answer in Station to let the turn continue.',
+      'Session session-1 is waiting on a person: 2 unanswered requests (a,b; c). Answer in Station to let the turn continue.',
+      'Session session-1 is waiting on a person: 2 unanswered requests (a; b,c). Answer in Station to let the turn continue.',
+    ]);
+  });
+
+  test('a wait that runs out while blocked on a person is still wait-timeout, with the requests in its result', async () => {
+    let t = 0;
+    const result = await waitOnSession({
+      sessionId: 'session-1',
+      until: 'turn-settled',
+      timeoutMs: 60_000,
+      deps: {
+        now: () => t,
+        call: async (query) => {
+          t += query.timeoutMs;
+          return answer({
+            eventCursor: 8,
+            waitingOnPerson: {
+              count: 4,
+              requests: [
+                { requestId: 'r-4', type: 'question', title: 'Which branch?' },
+              ],
+            },
+          }) as never;
+        },
+      },
+    });
+    expect(result).toMatchObject({
+      outcome: 'wait-timeout',
+      exitCode: 5,
+      state: 'running',
+      eventCursor: 8,
+      waitingOnPerson: {
+        count: 4,
+        requests: [
+          { requestId: 'r-4', type: 'question', title: 'Which branch?' },
+        ],
+      },
+    });
+  });
+
   /** A clock the loop's sleeps advance, so retry windows run instantly. */
   function fakeTime() {
     let t = 0;
@@ -426,6 +541,12 @@ describe('the session reads over HTTP', () => {
   /** Handshake answers to give, in order, before the real one. */
   let handshakeScript: Array<{ status: number; raw: string }>;
   let waitReplies: Array<{ status: number; body: unknown }>;
+  /**
+   * The answer once `waitReplies` runs out (default: an unblocked running
+   * answer). With `hold`, the call's `timeoutMs` passes on the clock before
+   * it answers, as when the route holds a wait the whole time.
+   */
+  let waitFallback: { status: number; body: unknown; hold?: true } | undefined;
   const requests: Array<{
     method: string;
     pathname: string;
@@ -441,6 +562,7 @@ describe('the session reads over HTTP', () => {
     capabilities = { sessionPersonReads: true };
     handshakeScript = [];
     waitReplies = [];
+    waitFallback = undefined;
     server = createServer(async (req, res) => {
       const url = new URL(req.url || '/', 'http://127.0.0.1');
       const body = await readBody(req).catch(() => undefined);
@@ -466,10 +588,7 @@ describe('the session reads over HTTP', () => {
       if (
         /^\/api\/orchestration\/session-reads\/[^/]+\/wait$/.test(url.pathname)
       ) {
-        const reply = waitReplies.shift() ?? {
-          status: 200,
-          body: { success: true, data: answer({}) },
-        };
+        const reply = nextWaitReply(url);
         return send(reply.status, reply.body);
       }
       if (url.pathname === '/api/orchestration/session-reads/s-1/digest')
@@ -579,9 +698,28 @@ describe('the session reads over HTTP', () => {
   });
 
   afterEach(async () => {
+    vi.useRealTimers();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     vi.restoreAllMocks();
   });
+
+  /**
+   * The wait route's next reply. A held reply moves only the faked Date
+   * past the call's `timeoutMs` (network timers stay real), so the CLI's
+   * wait budget runs out without real waiting; `afterEach` restores it.
+   */
+  function nextWaitReply(url: URL) {
+    const reply = waitReplies.shift() ??
+      waitFallback ?? {
+        status: 200,
+        body: { success: true, data: answer({}) },
+      };
+    if ('hold' in reply && reply.hold) {
+      if (!vi.isFakeTimers()) vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(Date.now() + Number(url.searchParams.get('timeoutMs')));
+    }
+    return reply;
+  }
 
   async function runExpectingExit(args: string[]) {
     const originalExitCode = process.exitCode;
@@ -724,6 +862,96 @@ describe('the session reads over HTTP', () => {
       /Settings → Advanced → Feature previews/,
     );
   });
+
+  test('wait --json carries the route’s waitingOnPerson and keeps exit 5; plain output tells the person on stderr', async () => {
+    const blockedReply = {
+      hold: true as const,
+      status: 200,
+      body: {
+        success: true,
+        data: answer({
+          eventCursor: 12,
+          waitingOnPerson: {
+            count: 1,
+            requests: [
+              { requestId: 'req-1', type: 'command', title: 'Run npm test' },
+            ],
+          },
+        }),
+      },
+    };
+    waitFallback = blockedReply;
+    expect(
+      await runExpectingExit([
+        'sessions',
+        'wait',
+        'session-1',
+        '--timeout=1',
+        '--json',
+      ]),
+    ).toBe(5);
+    expect(JSON.parse(printed())).toMatchObject({
+      ok: false,
+      kind: 'sessions.wait',
+      data: {
+        outcome: 'wait-timeout',
+        exitCode: 5,
+        eventCursor: 12,
+        waitingOnPerson: {
+          count: 1,
+          requests: [
+            { requestId: 'req-1', type: 'command', title: 'Run npm test' },
+          ],
+        },
+      },
+    });
+    const stderr = vi.mocked(process.stderr.write);
+    // --json keeps stderr quiet.
+    expect(stderr).not.toHaveBeenCalled();
+
+    consoleLog.mockClear();
+    expect(
+      await runExpectingExit(['sessions', 'wait', 'session-1', '--timeout=1']),
+    ).toBe(5);
+    expect(printed()).toBe(
+      'Wait budget reached; Session session-1 is still running, blocked on 1 unanswered request. Waiting never stops the Session: wait again to keep watching (--after-cursor=12).',
+    );
+    expect(stderr.mock.calls.map((call) => String(call[0])).join('')).toBe(
+      'Session session-1 is waiting on a person: 1 unanswered request (command: Run npm test). Answer in Station to let the turn continue.\n',
+    );
+  });
+
+  test.each([
+    [401, 'authentication_required', 'HTTP 401 (authentication_required)'],
+    [403, 'forbidden', 'HTTP 403 (forbidden)'],
+    [404, 'feature_preview_disabled', 'HTTP 404 (feature_preview_disabled)'],
+  ])(
+    'losing access mid-wait (%s %s) is observation-lost, exit 2, never an outcome',
+    async (status, code, category) => {
+      waitReplies = [
+        {
+          status: 200,
+          body: { success: true, data: answer({ eventCursor: 7 }) },
+        },
+        { status, body: { success: false, code, error: 'secret detail' } },
+      ];
+      expect(
+        await runExpectingExit(['sessions', 'wait', 'session-1', '--json']),
+      ).toBe(2);
+      const payload = JSON.parse(printed());
+      expect(payload).toMatchObject({
+        ok: false,
+        data: {
+          outcome: 'observation-lost',
+          exitCode: 2,
+          state: 'running',
+          eventCursor: 7,
+          lastError: `wait call failed with ${category}`,
+        },
+      });
+      expect(printed()).not.toMatch(/secret detail/);
+    },
+  );
 
   test('a failure after an answer is observation-lost, exit 2', async () => {
     waitReplies = [

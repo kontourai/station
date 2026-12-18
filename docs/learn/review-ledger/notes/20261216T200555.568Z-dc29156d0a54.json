@@ -1,0 +1,9 @@
+{
+  "revision": "e6f0df1516e58c789c2a0b075bdff7e1ff56491a",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Confirmed the overflow action has a stable menu key and rechecks the selected app without authorizing installation.","inputs":["src-ui/src/views/plugin-management/PluginUpdates.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Confirmed the overflow action has a stable menu key and rechecks the selected app without authorizing installation.","inputs":["src-ui/src/views/plugin-management/PluginUpdates.tsx"]}
+  ]
+}
