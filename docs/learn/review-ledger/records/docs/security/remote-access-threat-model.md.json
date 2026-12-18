@@ -236,7 +236,11 @@
 
     "src-server/services/projects/shared-task-presence.ts",
 
-    "src-server/routes/projects/__tests__/shared-task-presence.test.ts"
+    "src-server/routes/projects/__tests__/shared-task-presence.test.ts",
+
+    "src-ui/src/views/account/GuestTaskPresence.tsx",
+
+    "src-ui/src/views/account/guest-task-presence.ts"
   ],
 
   "checks": [

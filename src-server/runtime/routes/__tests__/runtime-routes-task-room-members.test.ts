@@ -1388,6 +1388,7 @@ test('two paired contributors publish and refine an approved agent answer throug
       },
     },
   });
+  let installed = false;
   const sent: string[] = [];
   const transport = vi.fn<typeof fetch>(async (url, init) => {
     if (
@@ -1395,7 +1396,7 @@ test('two paired contributors publish and refine an approved agent answer throug
       init?.method === 'GET'
     )
       return Response.json({
-        models: [{ name: modelId, model: modelId, size: 100 }],
+        models: installed ? [{ name: modelId, model: modelId, size: 100 }] : [],
       });
     if (
       String(url) !== `${DEFAULT_OLLAMA_BASE_URL}/v1/chat/completions` ||
@@ -1455,6 +1456,9 @@ test('two paired contributors publish and refine an approved agent answer throug
   });
   expect(transport).not.toHaveBeenCalled();
   await f.featurePreviews.setEnabled('shared-task-agents', true);
+  // No eligible model and no prior publication. No history to offer.
+  expect((await f.request(alice, capabilities)).status).toBe(404);
+  installed = true;
   const offered = await read<SharedWorkCapability>(alice, capabilities);
   expect(offered).toMatchObject({
     kind: 'available',
@@ -1598,7 +1602,7 @@ test('two paired contributors publish and refine an approved agent answer throug
   const reviewPath = (reference: SharedResultRef, id?: string) =>
     result(reference).replace(
       '?',
-      `/review${id ? '/' + encodeURIComponent(id) : ''}?`,
+      `/review${id ? `/${encodeURIComponent(id)}` : ''}?`,
     );
   const options = (person: typeof alice, body?: object) => ({
     ...(body ? post(body) : {}),
@@ -1905,6 +1909,48 @@ test('two paired contributors publish and refine an approved agent answer throug
   expect(
     (await f.request(alice, decisions.replace(share, 'share=old'))).status,
   ).toBe(404);
+  const history = {
+    version: TASK_ROOM_SHARED_WORK_VERSION,
+    kind: 'unavailable',
+    reason: 'agent',
+  };
+  installed = false;
+  expect(await read(alice, capabilities)).toEqual(history);
+  installed = true;
+  await f.loader.updateAgent(agentId, {
+    execution: { modelConnectionId: providerId },
+  });
+  const calls = transport.mock.calls.length;
+  expect(await read(bob, capabilities)).toEqual(history);
+  expect(await read(bob, publications)).toHaveLength(3);
+  expect(await read(alice, decisions)).toEqual({
+    canApprove: false,
+    accepted: [receipt],
+  });
+  expect(await read(bob, result(first))).toEqual({
+    reference: first,
+    markdown: 'Friday at 10.',
+  });
+  expect(await read(bob, review, options(bob))).toMatchObject({
+    reference: first,
+    threads: [
+      { threadId: selected.threadId, agentReplies: [{ reference: addressed }] },
+    ],
+  });
+  expect(
+    (
+      await f.request(
+        alice,
+        requests,
+        post({ ...input, operationId: 'after-turn-off' }),
+      )
+    ).status,
+  ).toBe(404);
+  expect(transport).toHaveBeenCalledTimes(calls);
+  await f.featurePreviews.setEnabled('shared-task-agents', false);
+  for (const path of [capabilities, publications, result(first)])
+    expect((await f.request(bob, path)).status).toBe(404);
+  await f.featurePreviews.setEnabled('shared-task-agents', true);
   const delayed = await f.request(bob, review, options(bob));
   expect(delayed.status).toBe(200);
   await f.membership.service.changeMember(
@@ -1915,6 +1961,8 @@ test('two paired contributors publish and refine an approved agent answer throug
     authority,
   );
   await expect(delayed.text()).rejects.toThrow(/authorization ended/);
+  for (const path of [capabilities, publications])
+    expect((await f.request(bob, path)).status).toBe(404);
   expect((await f.request(bob, review, options(bob))).status).toBe(404);
   expect((await f.request(bob, thread, options(bob, reply))).status).toBe(404);
   expect((await approve(addressed)).status).toBe(404);
@@ -2126,6 +2174,7 @@ test('shared Task presence starts hidden, requires each guest’s consent and dr
       method: command ? 'POST' : 'GET',
       headers: {
         'Content-Type': 'application/json',
+        'X-Station-Typing': '1',
         'X-Station-Presence': encodeURIComponent(
           JSON.stringify({
             principalId: person.principal.id,
@@ -2173,6 +2222,21 @@ test('shared Task presence starts hidden, requires each guest’s consent and dr
   ]);
   expect(JSON.stringify(visible)).not.toContain(alice.principal.id);
   expect(JSON.stringify(visible)).not.toContain(shown.leaseId!);
+  expect(shown.canType).toBe(true);
+  const signal = {
+    ...show,
+    command: 'typing',
+    leaseId: shown.leaseId,
+    typing: true,
+    sequence: 1,
+  };
+  await read(alice, signal);
+  expect((await read(bob)).people).toEqual([
+    { ...visible.people[0], typing: true },
+  ]);
+  await read(alice, { ...signal, typing: false, sequence: 2 });
+  expect((await presence(alice, signal)).status).toBe(404);
+  expect((await read(bob)).people).toEqual(visible.people);
   expect((await read(alice)).people).toEqual([]);
   await read(alice, { ...show, command: 'hide', leaseId: shown.leaseId });
   expect((await read(bob)).people).toEqual([]);

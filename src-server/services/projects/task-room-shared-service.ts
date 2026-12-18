@@ -170,7 +170,26 @@ export function sharedTaskRequester(
     actorId,
     shareId,
     async capabilities(): Promise<SharedWorkCapability | undefined> {
-      if (!current() || !rows()) return;
+      if (!current()) return;
+      const turns = rows();
+      if (!turns) return;
+      // Only advertise existing publications to this exact, current reader.
+      // Missing permission, disabled hosts and empty rooms stay indistinguishable.
+      const historyOnly = (): SharedWorkCapability | undefined => {
+        if (
+          !current() ||
+          !turns.some(
+            ({ original, disposition }) =>
+              disposition?.kind === 'published' && belongs(original.binding),
+          )
+        )
+          return;
+        return {
+          version: TASK_ROOM_SHARED_WORK_VERSION,
+          kind: 'unavailable',
+          reason: 'agent',
+        };
+      };
       const candidates = await sources.catalog.listAgents();
       const admitted = [];
       for (const { slug: agentId, execution, project } of candidates) {
@@ -210,7 +229,8 @@ export function sharedTaskRequester(
         if (definitionFingerprint)
           admitted.push({ agentId, modelIds, definitionFingerprint });
       }
-      if (!admitted.length || !current()) return;
+      if (!admitted.length) return historyOnly();
+      if (!current()) return;
       const installed = await sources.localModels(request.signal);
       const agents = admitted
         .map((agent) => ({
@@ -218,7 +238,8 @@ export function sharedTaskRequester(
           modelIds: agent.modelIds.filter((id) => installed.has(id)),
         }))
         .filter((agent) => agent.modelIds.length);
-      if (!agents.length || !current()) return;
+      if (!agents.length) return historyOnly();
+      if (!current()) return;
       const context = await sources.readBrief(request, taskId);
       if (!context || !current()) return;
       return {
