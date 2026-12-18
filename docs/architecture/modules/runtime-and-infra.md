@@ -32,7 +32,7 @@ and [missing saved connections](../../user/native-recovery.md#missing-saved-conn
 **Identity and reveal.** [Tauri composition](../../../src-desktop/src/lib.rs) owns
 the current ticket, the single configured profile bound to the exact channel
 home, that home's owner-only local grant secret and the loopback
-`local-grant-startup-proof` request that checks instance, boot and environment
+startup-proof pairing request that checks instance, boot and environment
 IDs. That profile may have no credential reference yet.
 It rereads profile binding after network I/O and the supervisor ticket before
 commit. Renderer-selected profiles and historical `setupSource` do not authorize
