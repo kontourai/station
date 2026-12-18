@@ -214,10 +214,29 @@ describe('hit-target audit paint containment', { timeout: 60_000 }, () => {
     });
     // The border paints over the control's 30-50px band (Chromium still hit
     // tests it there), so the visible target is the 30px inside the padding
-    // box, the same edge overflow: hidden cuts at.
+    // box, where the browser clips the control's paint.
     expect(result.unreachable).toEqual([]);
     expect(result.small).toEqual(['Cut 60x30']);
   });
+
+  it.each(['hidden', 'clip', 'auto'])(
+    'keeps the padding box when overflow is %s as well',
+    async (overflow) => {
+      const result = await audit(
+        `<div style="contain:paint;overflow:${overflow};height:30px;border-bottom:20px solid #888;width:300px"><button aria-label="Cut" style="display:block;width:60px;height:60px">Cut</button></div>`,
+      );
+      expect(await pressAt('[aria-label="Cut"]', 30, 20)).toEqual({
+        onTarget: true,
+        landedOn: 'button',
+      });
+      expect(await pressAt('[aria-label="Cut"]', 30, 55)).toMatchObject({
+        onTarget: false,
+      });
+      // As with visible overflow, the border paints over the 30-50px band;
+      // a scroller credits reach up to its padding box, not its border.
+      expect(result.small).toEqual(['Cut 60x30']);
+    },
+  );
 
   it('a control inside the contained box stays reachable', async () => {
     const result = await audit(

@@ -2277,7 +2277,7 @@ photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
 - hit targets (`tests/helpers/hit-target-audit.ts`): controls a clip hides
   on screen (an `overflow` clip, or paint containment: an ancestor whose
   `contain` includes `paint`, `strict` or `content` cuts at its padding box
-  on both axes even while its overflow is visible), overlapping targets
+  on both axes whatever its overflow, even visible), overlapping targets
   that both centres can confirm (a pair with a pinned control, in a fixed
   or sticky layer, counts unless a covering sheet is on top: `aria-modal`,
   a modal `<dialog>`, or the expanded chat dock. Content behind, or partly
