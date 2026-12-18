@@ -29,6 +29,11 @@ import {
   resolvePinnedHost,
 } from '@kontourai/station-shared/pinned-host-client';
 import { afterEach, describe, expect, test } from 'vitest';
+import {
+  PINNED_HOST_PROBE_PATH,
+  type PinnedHostStation,
+  startPinnedHostStation,
+} from '../../__test-utils__/pinned-host-station.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import {
   hostIdentityPaths,

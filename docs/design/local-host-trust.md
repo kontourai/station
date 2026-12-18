@@ -3,8 +3,11 @@
 > **Status: proposal (2026-12-08). Independent security review (2026-12-09,
 > [#6019](https://github.com/kontourai/station/issues/6019#issuecomment-7542386446)):
 > approve with changes. Revised 2026-12-14 for B1–B3 and the owner's
-> confinement decision. Independent confirmation is pending.** This proposal
-> changes no runtime behavior. Under the [lifecycle decision](../decisions/desktop-host-lifecycle.md#l9-the-app-trusts-a-local-service-only-through-a-credential-it-was-given),
+> confinement decision. Independent confirmation is pending.** The host
+> side and both client libraries are implemented behind the
+> `pinned-local-host` Feature Preview, which is off by default; see
+> [What is built](#what-is-built). The desktop app does not use them yet.
+> Under the [lifecycle decision](../decisions/desktop-host-lifecycle.md#l9-the-app-trusts-a-local-service-only-through-a-credential-it-was-given),
 > background connections and adoption of an existing service remain blocked.
 > App-only setup can ship separately with its existing startup proof.
 >
@@ -39,6 +42,7 @@ for the limits of that choice.
 
 ## Contents
 
+- [What is built](#what-is-built)
 - [Background: what exists today](#background-what-exists-today)
 - [Findings that affect the decision or today's security](#findings-that-affect-the-decision-or-todays-security)
 - [Threat model](#threat-model)
@@ -51,6 +55,61 @@ for the limits of that choice.
 - [Evidence plan for the implementing slices](#evidence-plan-for-the-implementing-slices)
 - [NOT_VERIFIED](#not_verified)
 - [Questions for the owner](#questions-for-the-owner)
+
+## What is built
+
+As of 2026-12-18 the following exists behind the `pinned-local-host` Feature
+Preview. With the preview off, a Station creates no identity key, binds no
+extra port and refuses both enrollment routes.
+
+| Part | Where | Tested by |
+| --- | --- | --- |
+| Identity key and certificates | [`host-identity.ts`](../../src-server/security/host-identity.ts), [`host-identity-certificate.ts`](../../src-server/security/host-identity-certificate.ts) | [`host-identity.test.ts`](../../src-server/security/__tests__/host-identity.test.ts): real TLS handshakes with the right and the wrong anchor |
+| Pinned listener | [`pinned-host-listener.ts`](../../src-server/services/connections/pinned-host-listener.ts) | [`pinned-host-enrollment.test.ts`](../../src-server/runtime/__tests__/pinned-host-enrollment.test.ts) |
+| Enrollment requests and routes | [`host-enrollment-requests.ts`](../../src-server/security/host-enrollment-requests.ts), [`host-enrollment-routes.ts`](../../src-server/runtime/routes/host-enrollment-routes.ts) | [`host-enrollment-requests.test.ts`](../../src-server/security/__tests__/host-enrollment-requests.test.ts) and the suite above |
+| Credential kinds and where they are accepted | [`pinned-host-scope.ts`](../../src-server/security/pinned-host-scope.ts), [`host-enrolled-devices.ts`](../../src-server/services/ssh/host-enrolled-devices.ts) | [`host-enrolled-devices.test.ts`](../../src-server/services/ssh/__tests__/host-enrolled-devices.test.ts) |
+| Node client (CLI, tests) | [`pinned-host-client.ts`](../../packages/shared/src/pinned-host-client.ts), [`owner-only-file.ts`](../../packages/shared/src/owner-only-file.ts) | the listener suite: impostor TLS key, plain listener, redirect, closed port |
+| Desktop client | [`pinned_host.rs`](../../src-desktop/src/pinned_host.rs) | its own tests, which start the production host and check the same refusals from `rustls` |
+
+The implementation follows the [recommended protocol](#recommended-protocol)
+with these differences. Each keeps the property the proposal asked for.
+
+- **The port is published by the host, not in the registry.** The host
+  writes `<home>/runtime/host-tls.json` when the listener binds and removes
+  it when the listener closes. The registry has several writers (the CLI,
+  the service supervisor, the app) and none of them is the process that
+  binds the port. The file is still only a hint: a wrong port fails the
+  handshake. The listener is not held across a supervisor handoff, so its
+  port can change; a client reads the file again when a connection fails.
+- **No certificate library.** The host encodes its two certificate shapes
+  itself. Both clients verify them with their stock TLS stacks, so an
+  encoding mistake can only fail a handshake. This settles the certificate
+  dependency question.
+- **A credential is accepted by scope, not by a check at each route.** The
+  listener runs every request and terminal upgrade inside a request scope
+  that names the identity pin. The pairing store finds a `desktop-host` or
+  `cli-host` credential only inside that scope and under the pin it was
+  issued for. Every other listener and every lookup outside a request fails
+  closed, including ones added later.
+- **The registry keeps an ordinary record.** The paired-device registry
+  refuses unknown fields, so a new field would make it unreadable to an
+  earlier Station after a rollback. The record stays ordinary, its
+  credential hash uses a separate domain, and the kind, pin and device key
+  live in `security/host-enrolled-devices.json`. An earlier Station can read
+  the registry and can never match the bearer. A record that has lost its
+  entry in that file authenticates nowhere.
+- **Completion also proves the device key.** The client signs the completion
+  transcript with the key it asked the host to record. A client id belongs
+  to the key it enrolled with: the same key replaces the earlier record, and
+  another key is refused.
+- **Idle expiry is implemented as proposed**, at 90 days, pending the
+  owner's answer.
+
+Not built yet: credential rotation, host key rotation, the device-proof
+requirement for privileged requests on the listener, binding terminal
+tickets to the listener that issued them, use by the desktop app and the
+CLI ([S5](#evidence-plan-for-the-implementing-slices) onward), and the
+retirement of `local-grant.secret`. Evidence items S3, S4 and S7 are open.
 
 ## Background: what exists today
 
@@ -715,8 +774,8 @@ S5 and S8 still require production clients.
 6. That a confined agent cannot reach Secret Service through any session bus.
 7. End-to-end enforcement of the pin, redirect and resumption rules by
    the native broker and CLI, including every profile mutation.
-8. Which certificate-generation library the host can use, and its
-   dependency approval.
+8. Resolved: the host needs no certificate-generation library. See
+   [What is built](#what-is-built).
 9. That libuv sets `SO_EXCLUSIVEADDRUSE` on Windows listeners.
 10. Two items about today's exposures, recorded in the private advisories.
 11. That a LaunchAgent registered through `SMAppService` reads the home and
@@ -735,5 +794,6 @@ S5 and S8 still require production clients.
 1. **Findings 1 and 2.** Prioritise the fixes tracked in the private
    security advisories.
 2. **Idle expiry** of 90 days for `desktop-host` records.
-3. **Certificate dependency** in the host for the TLS listener.
+3. **Certificate dependency.** Resolved: none is needed, because the host
+   encodes its own certificates.
 4. **Compatibility release** length for the old `local-grant` routes.
