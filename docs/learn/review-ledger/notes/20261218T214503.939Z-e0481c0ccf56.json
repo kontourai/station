@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"Checked against shared-task-presence.ts and its route test: typing needs X-Station-Typing and the original roster stays unchanged without it; with the preview off no roster, typing indicator or renewal timer runs.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/routes/projects/shared-task-presence.ts","src-server/routes/projects/__tests__/shared-task-presence.test.ts","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]}
+  ]
+}
