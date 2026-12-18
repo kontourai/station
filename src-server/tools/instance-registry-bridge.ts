@@ -224,10 +224,35 @@ function redactedCode(
   return 'OPERATION_FAILED';
 }
 
+/**
+ * Whether the entry's process is proven to be the one that registered it:
+ * the signal probe answered, a birth was recorded, and the observed birth
+ * equals it. Every uncertainty is `false`. This is the trust direction
+ * (#6020 L10): the desktop offers a running service only on this proof,
+ * while `pidAlive` stays fail-open because it fences a second writer.
+ */
+function identityVerified(
+  instance: { pid?: number; birth?: string },
+  liveness: ProcessLiveness | undefined,
+  lookupBirth: (pid: number) => string | null,
+): boolean | null {
+  if (typeof instance.pid !== 'number') return null;
+  if (liveness !== 'alive') return false;
+  if (typeof instance.birth !== 'string' || instance.birth.length === 0)
+    return false;
+  return lookupBirth(instance.pid) === instance.birth;
+}
+
 export function readRegistryInstances(
   stationHome: string,
-  options: { processProbe?: ProcessProbe } = {},
+  options: {
+    processProbe?: ProcessProbe;
+    lookupBirth?: (pid: number) => string | null;
+  } = {},
 ) {
+  const lookupBirth =
+    options.lookupBirth ??
+    ((pid: number) => lookupProcessBirthFingerprint(pid));
   // Desktop startup is the reconciliation boundary for a sidecar left by a
   // force-killed parent. This mutates only records whose pid/birth identity
   // proves they are stale; a live sibling remains a live owner.
@@ -259,6 +284,7 @@ export function readRegistryInstances(
             (liveness !== 'alive' ||
               !birthProvesReuse(instance.birth, instance.pid))
           : null,
+      identityVerified: identityVerified(instance, liveness, lookupBirth),
     };
   });
 }
