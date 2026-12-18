@@ -29,7 +29,7 @@ function packageVersion(packageRef: string): string | null {
  * or a plugin layout with slug `portable` (whose adapted panes take the same
  * shape), could collide with a Kit pane installed now or later.
  */
-export const PORTABLE_KIT_LAYOUT_SLUG = 'portable';
+const PORTABLE_KIT_LAYOUT_SLUG = 'portable';
 
 export function isPortableKitPaneId(id: string): boolean {
   return /^pane:plugin%3A[^:]+:portable:[^:]+$/.test(id);
