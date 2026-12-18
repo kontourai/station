@@ -890,7 +890,7 @@
   > .chat-stream-status[data-chat-stream-status]:not(:has(button)):has(
     ~ .chat-input
   )
-  > span {
+  > .chat-stream-status__label {
   padding: var(--k-space-1) var(--k-space-2);
   border: var(--k-border-thin) solid var(--k-line-strong);
   border-radius: var(--k-radius-control);

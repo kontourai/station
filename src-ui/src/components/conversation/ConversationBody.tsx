@@ -2499,7 +2499,9 @@ function LiveConversationBody({
           data-chat-stream-status={activeSession.id}
           title="Live updates are paused; the remote request may still be running."
         >
-          <span>{streamStatus.label}</span>
+          <span className="chat-stream-status__label">
+            {streamStatus.label}
+          </span>
           {streamStatus.blocked && (
             <button
               type="button"

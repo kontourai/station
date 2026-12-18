@@ -2211,10 +2211,18 @@
   .chat-input
     .chat-controls-row:has([data-follow-up-mode])
     .composer-run-control
-    > span:has(> .composer-run-control__label),
+    > :is(
+      .composer-choice__icon,
+      .chat-input__chip-stack,
+      .composer-choice__safety
+    ):has(> .composer-run-control__label),
   .chat-input[data-phone-compact]
     .composer-run-control
-    > span:has(> .composer-run-control__label) {
+    > :is(
+      .composer-choice__icon,
+      .chat-input__chip-stack,
+      .composer-choice__safety
+    ):has(> .composer-run-control__label) {
     display: none;
   }
 
