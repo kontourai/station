@@ -519,19 +519,8 @@ const PAIRING_SCOPE_DOMAIN_PREFIXES: readonly string[] = [
   '/api/feedback',
   '/api/insights',
   '/api/voice',
-  // VoltAgent's framework-owned HTTP/RPC surface. These mount after
-  // Station's routes during full-app composition, so they are classified by
-  // the same table before the runtime enumeration guard accepts startup.
-  '/tools',
-  '/workflows',
-  '/api/logs',
-  '/updates',
-  '/api/memory',
-  '/observability',
-  '/setup-observability',
-  '/triggers',
-  '/mcp',
-  '/a2a',
+  // Station's API reference (`openapi/runtime.ts`). #6654 removed the agent
+  // framework's own route groups; their paths are unmapped and refused.
   '/doc',
   '/ui',
 ];
@@ -1052,9 +1041,9 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
       }),
     ),
   ]),
-  // VoltAgent's landing document is a concrete root endpoint, not a catch-all
-  // family. Keep it method-specific so an added root mutation remains
-  // unclassified until deliberately reviewed.
+  // Station's landing document (`station-landing-route.ts`) is a concrete
+  // root endpoint, not a catch-all family. Keep it method-specific so an
+  // added root mutation remains unclassified until deliberately reviewed.
   {
     id: '/:landing-read',
     method: 'GET',

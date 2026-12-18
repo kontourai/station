@@ -7,7 +7,7 @@ import { PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH } from '@kontourai/station-cont
  * parameter or fragment would turn this page into an open redirect that a
  * hostile link could point anywhere, using Station's own origin for cover.
  */
-// Preserve VoltAgent's production default: only the JSON document is mounted.
+// In production only the JSON document is mounted; Swagger UI is for development.
 export const API_DOCS_PATH =
   process.env.NODE_ENV === 'production' ? '/doc' : '/ui';
 
