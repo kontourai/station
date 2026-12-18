@@ -565,6 +565,131 @@ const draftRowSizes = new WeakMap<
 >();
 
 /**
+ * Everything about the draft's box and text that decides where its lines
+ * wrap and how tall they stand. The mirror below copies these from the
+ * draft's computed style, because no stylesheet reaches inside its shadow
+ * root.
+ */
+const DRAFT_TEXT_METRICS = [
+  'box-sizing',
+  'padding-top',
+  'padding-right',
+  'padding-bottom',
+  'padding-left',
+  'border-top-style',
+  'border-right-style',
+  'border-bottom-style',
+  'border-left-style',
+  'border-top-width',
+  'border-right-width',
+  'border-bottom-width',
+  'border-left-width',
+  'overflow-x',
+  'overflow-y',
+  'scrollbar-gutter',
+  'scrollbar-width',
+  'font-family',
+  'font-size',
+  'font-size-adjust',
+  'font-style',
+  'font-weight',
+  'font-stretch',
+  'font-kerning',
+  'font-optical-sizing',
+  'font-feature-settings',
+  'font-variation-settings',
+  'font-variant-caps',
+  'font-variant-ligatures',
+  'font-variant-numeric',
+  'font-variant-east-asian',
+  'font-variant-alternates',
+  'font-variant-position',
+  'font-synthesis',
+  'line-height',
+  'letter-spacing',
+  'word-spacing',
+  'text-transform',
+  'text-indent',
+  'text-rendering',
+  'tab-size',
+  'white-space',
+  'white-space-collapse',
+  'text-wrap-mode',
+  'text-wrap-style',
+  'overflow-wrap',
+  'word-break',
+  'line-break',
+  'hyphens',
+  'direction',
+  'unicode-bidi',
+  'writing-mode',
+  'text-orientation',
+] as const;
+
+/**
+ * The draft's measuring twin: a textarea of the same width and text metrics,
+ * kept beside the draft for the draft's lifetime and given each new value.
+ *
+ * It lives in a closed shadow root and stays put. Inserting and removing a
+ * fresh clone on every key (what this did first) is a DOM insertion and a
+ * removal per key, and in this app every insertion schedules a `:has()`
+ * invalidation on each affected ancestor up to the root, two document-wide
+ * style passes per keystroke. Setting a textarea's value is not an insertion.
+ * The shadow root keeps the twin out of document selectors, so no stylesheet
+ * or `.chat-input textarea` query ever finds a second draft.
+ */
+interface DraftMirror {
+  mirror: HTMLTextAreaElement;
+  metrics: string;
+}
+const draftMirrors = new WeakMap<Element, DraftMirror>();
+
+function draftMirror(textarea: HTMLTextAreaElement): DraftMirror | null {
+  const parent = textarea.parentElement;
+  if (!parent) return null;
+  const existing = draftMirrors.get(parent);
+  if (existing?.mirror.isConnected) return existing;
+  const host = textarea.ownerDocument.createElement('span');
+  draftMeasurementMirrors.add(host);
+  host.setAttribute('aria-hidden', 'true');
+  // The fieldset is positioned and has no padding. The twin takes its full
+  // width, as the draft does, so it can join the draft's first layout instead
+  // of forcing an earlier one to read the draft's pixel width.
+  Object.assign(host.style, {
+    position: 'absolute',
+    top: '0',
+    left: '0',
+    width: '100%',
+    height: '0',
+    overflow: 'hidden',
+    visibility: 'hidden',
+    pointerEvents: 'none',
+    // The twin's own layout and paint stay inside this box: a new value
+    // invalidates nothing around it and never paints.
+    contain: 'strict',
+  });
+  const mirror = textarea.ownerDocument.createElement('textarea');
+  mirror.tabIndex = -1;
+  // Nothing reads the twin's words, so the browser need not check them.
+  mirror.spellcheck = false;
+  mirror.autocomplete = 'off';
+  Object.assign(mirror.style, {
+    display: 'block',
+    margin: '0',
+    width: '100%',
+    height: 'auto',
+    minHeight: '0',
+    maxHeight: 'none',
+    resize: 'none',
+  });
+  host.attachShadow({ mode: 'closed' }).append(mirror);
+  parent.appendChild(host);
+  const created = { mirror, metrics: '' };
+  draftMirrors.set(parent, created);
+  return created;
+}
+
+/**
  * The textarea's auto-height, clamped to the viewport, and the draft's floor:
  * two lines (or its whole content, when shorter). In a short dock the draft
  * may shrink to the floor and scroll, never below it.
@@ -580,33 +705,15 @@ function sizeDraft(
 ): number | null {
   // Measure out of flow: collapsing the live draft lets the browser clamp
   // the pinned transcript while the composer is temporarily shorter (#3661).
-  const mirror = textarea.cloneNode(false) as HTMLTextAreaElement;
-  draftMeasurementMirrors.add(mirror);
-  mirror.removeAttribute('id');
-  mirror.removeAttribute('name');
-  mirror.setAttribute('aria-hidden', 'true');
-  mirror.tabIndex = -1;
-  mirror.value = textarea.value;
-  // The fieldset is positioned and has no padding. Both textareas can use
-  // its full width, so the mirror can join the draft's first layout instead
-  // of forcing an earlier one to read the draft's pixel width.
-  Object.assign(mirror.style, {
-    position: 'absolute',
-    top: '0',
-    left: '0',
-    visibility: 'hidden',
-    pointerEvents: 'none',
-    width: '100%',
-    height: 'auto',
-    minHeight: '0',
-    maxHeight: 'none',
-  });
-  const known = draftRowSizes.get(textarea);
-  if (known) mirror.rows = 1;
-  textarea.parentElement?.appendChild(mirror);
-  // Computed style is live. Read all of it before removing the mirror so
-  // a later read does not force another style pass on every key.
+  const twin = draftMirror(textarea);
+  if (!twin) return null;
+  const { mirror } = twin;
+  // Computed style is live. Read all of it before writing the twin so the
+  // reads cost one style pass on every key, not one per property.
   const style = getComputedStyle(textarea);
+  const textMetrics = DRAFT_TEXT_METRICS.map((name) =>
+    style.getPropertyValue(name),
+  );
   const fontSize = Number.parseFloat(style.fontSize) || 16;
   const line = Number.parseFloat(style.lineHeight) || fontSize * 1.2;
   const chrome =
@@ -614,9 +721,20 @@ function sizeDraft(
     (Number.parseFloat(style.paddingBottom) || 0) +
     (Number.parseFloat(style.borderTopWidth) || 0) +
     (Number.parseFloat(style.borderBottomWidth) || 0);
+  const signature = textMetrics.join('|');
+  if (twin.metrics !== signature) {
+    twin.metrics = signature;
+    DRAFT_TEXT_METRICS.forEach((name, index) =>
+      mirror.style.setProperty(name, textMetrics[index] ?? ''),
+    );
+  }
+  if (mirror.placeholder !== textarea.placeholder)
+    mirror.placeholder = textarea.placeholder;
+  mirror.value = textarea.value;
   // Only the intrinsic two-row minimum is independent of the draft and
   // wrapping width. Measure text at one row on every key, including deletes
   // and IME edits, without a second layout to rediscover the same minimum.
+  const known = draftRowSizes.get(textarea);
   const metrics = [
     style.fontFamily,
     style.fontSize,
@@ -627,7 +745,7 @@ function sizeDraft(
     textarea.rows,
   ].join('|');
   const minimum = known?.metrics === metrics ? known.height : 0;
-  if (known && !minimum) mirror.rows = textarea.rows;
+  mirror.rows = known && minimum ? 1 : textarea.rows;
   const measured = mirror.scrollHeight;
   const draftHeight = measured && Math.max(minimum, measured);
   let contentHeight = measured;
@@ -639,7 +757,6 @@ function sizeDraft(
       contentHeight = mirror.scrollHeight;
     }
   }
-  mirror.remove();
   // Not laid out (the composer mounted hidden, e.g. behind a phone's inbox):
   // a measurement of 0 would pin the draft at zero height until the next
   // keystroke. Leave it alone and let the caller measure again once shown.

@@ -2646,11 +2646,13 @@ describe('ChatInputArea dock reservation', () => {
 
   test('sizes a visible draft once on mount and again when the text changes', () => {
     const mirrors = new Set<HTMLTextAreaElement>();
+    const measuredValues: string[] = [];
     const height = vi
       .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
       .mockImplementation(function (this: HTMLElement) {
         if (!(this instanceof HTMLTextAreaElement)) return 0;
         mirrors.add(this);
+        measuredValues.push(this.value);
         return this.value.includes('\n') ? 76 : 42;
       });
     try {
@@ -2660,10 +2662,54 @@ describe('ChatInputArea dock reservation', () => {
         name: 'Message',
       });
       expect(field.style.height).toBe('42px');
-      expect(mirrors.size).toBe(1);
+      expect(measuredValues).toEqual(['hello']);
       view.rerender(<ChatInputArea {...props} input={'first\nsecond'} />);
       expect(field.style.height).toBe('76px');
-      expect(mirrors.size).toBe(2);
+      expect(measuredValues).toEqual(['hello', 'first\nsecond']);
+      // One measuring twin for the draft's lifetime, never the draft itself.
+      expect(mirrors.size).toBe(1);
+      expect(mirrors.has(field)).toBe(false);
+    } finally {
+      height.mockRestore();
+    }
+  });
+
+  test('measures each keystroke without inserting or removing an element', () => {
+    // Every element insertion or removal schedules a `:has()` invalidation on
+    // each affected ancestor up to the root, a document-wide style pass. A
+    // per-key measuring clone cost two of those on every keystroke.
+    const height = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        if (!(this instanceof HTMLTextAreaElement)) return 0;
+        return this.value.length > 8 ? 76 : 42;
+      });
+    try {
+      const props = chatInputAreaProps();
+      const view = render(<ChatInputArea {...props} input="a" />);
+      const field = screen.getByRole<HTMLTextAreaElement>('textbox', {
+        name: 'Message',
+      });
+      const fieldset = field.parentElement as HTMLElement;
+      const changed: Node[] = [];
+      const observer = new MutationObserver((records) => {
+        for (const record of records)
+          changed.push(...record.addedNodes, ...record.removedNodes);
+      });
+      observer.observe(fieldset, { childList: true });
+      for (const input of ['ab', 'a wrapping draft', 'c', '']) {
+        view.rerender(<ChatInputArea {...props} input={input} />);
+        expect(field.style.height).toBe(input.length > 8 ? '76px' : '42px');
+      }
+      changed.push(
+        ...observer
+          .takeRecords()
+          .flatMap((record) => [...record.addedNodes, ...record.removedNodes]),
+      );
+      observer.disconnect();
+      expect(changed).toEqual([]);
+      // No second textarea for document selectors or assistive technology.
+      expect(fieldset.querySelectorAll('textarea')).toHaveLength(1);
     } finally {
       height.mockRestore();
     }
@@ -2671,24 +2717,18 @@ describe('ChatInputArea dock reservation', () => {
 
   test('measures each edit once after learning the native two-row height', () => {
     const reads: number[] = [];
-    const measuredTogether = new WeakSet<Element>();
+    const styleReads: Element[] = [];
     const computed = window.getComputedStyle;
     const styles = vi
       .spyOn(window, 'getComputedStyle')
       .mockImplementation((element, pseudo) => {
-        if (element instanceof HTMLTextAreaElement) {
-          const mirror = element.parentElement?.querySelector(
-            'textarea[aria-hidden="true"]',
-          );
-          if (mirror && mirror !== element) measuredTogether.add(mirror);
-        }
+        if (element instanceof HTMLTextAreaElement) styleReads.push(element);
         return computed.call(window, element, pseudo);
       });
     const height = vi
       .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
       .mockImplementation(function (this: HTMLElement) {
         if (!(this instanceof HTMLTextAreaElement)) return 0;
-        expect(measuredTogether.has(this)).toBe(true);
         reads.push(this.rows);
         return this.value.length > 8 ? 90 : this.clientHeight;
       });
@@ -2704,8 +2744,11 @@ describe('ChatInputArea dock reservation', () => {
       expect(reads).toEqual([2, 1]);
       for (const input of ['ab', 'a wrapping draft', 'c']) {
         reads.length = 0;
+        styleReads.length = 0;
         view.rerender(<ChatInputArea {...props} input={input} />);
         expect(reads).toEqual([1]);
+        // The draft's computed style is read once per edit, all of it at once.
+        expect(styleReads).toEqual([draft]);
         expect(draft.style.height).toBe(input.length > 8 ? '90px' : '40px');
       }
       draft.style.fontSize = '22px';
