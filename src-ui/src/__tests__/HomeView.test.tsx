@@ -34,6 +34,7 @@ import {
 } from '../hooks/useStartSelection';
 import { writeSnooze } from '../utils/activity-snooze-store';
 import { TERMINAL_LINGER_MS } from '../views/home/home-lane-model';
+import { loadHomeTaskStatus } from '../views/home/home-task-status-loader';
 import * as homeLanes from '../views/home/useHomeWorkLanes';
 import { peerRecordSummary } from './fixtures/peer-delegation-record';
 
@@ -543,6 +544,13 @@ function continueRow(): HTMLElement {
   if (!row) throw new Error('The Continue card has no work row');
   return row;
 }
+
+// Durable Tasks are worded by a derivation Home loads once Tasks arrive
+// (`home-task-status-loader.test.tsx` covers that wait); these tests read
+// the loaded wording.
+beforeAll(async () => {
+  await loadHomeTaskStatus();
+});
 
 describe('HomeView', () => {
   test.each(['ready', 'closed'] as const)(

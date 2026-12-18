@@ -4,7 +4,7 @@ import type {
   TaskListRecord,
   TaskRecord,
 } from '@kontourai/station-sdk';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   FOLD_FIRST_EVENT_AT,
   FOLD_FIXTURES,
@@ -16,6 +16,7 @@ import {
 } from '../contexts/active-chats-state';
 import { formatDuration } from '../utils/relativeTime';
 import { partitionHomeWorkItems } from '../views/home/home-lane-model';
+import { loadHomeTaskStatus } from '../views/home/home-task-status-loader';
 import {
   buildHomeWorkItems,
   buildOrchestrationItems,
@@ -102,6 +103,13 @@ function statusOf(summary: OrchestrationSessionSummary) {
   const { line, lane, rung } = workStatus(item, NOW, facts);
   return { line, lane, rung };
 }
+
+// Durable Tasks are worded by a derivation Home loads once Tasks arrive
+// (`home-task-status-loader.test.tsx` covers that wait); these tests read
+// the loaded wording.
+beforeAll(async () => {
+  await loadHomeTaskStatus();
+});
 
 it('keeps an armed check-back in Working after its turn settles, without hiding running work or attention', () => {
   const nextWakeUpAt = '2026-09-30T10:10:00.000Z';

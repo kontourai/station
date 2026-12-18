@@ -236,6 +236,7 @@ import {
   isCurrentInboxItem,
   rowReadsUnread,
 } from '../../views/home/conversation-read-state';
+import { useHomeTaskStatus } from '../../views/home/home-task-status-loader';
 import { chatTaskSessionId } from '../../views/home/home-view-model';
 import {
   openChatInboxRows,
@@ -1031,6 +1032,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const { resolveModelLabel } = useCatalogModelLabel();
   // The one inbox derivation, shared with the sidebar's Open-chats rows.
   const durableTasks = useTasksQuery();
+  // Tasks are held back until their wording has loaded (#5057).
+  const durableTaskStatus = useHomeTaskStatus(durableTasks.data);
   const remoteInboxSessions = useRemoteSessionsQuery(
     stationViewReadQueryOptions,
   );
@@ -1054,6 +1057,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const taskItemsPending =
     orchestrationSessionsStatus === 'pending' ||
     durableTasks.isPending ||
+    durableTaskStatus.pending ||
     inventory.isPending ||
     remoteInboxSessions.isLoading ||
     !agentsLoaded;

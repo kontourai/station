@@ -10,10 +10,6 @@ import {
   isFirstSendFailure,
   SESSION_STATUS_WORDS,
 } from '@kontourai/station-contracts/session-attention';
-import {
-  deriveTaskLane,
-  type TaskLaneDerivation,
-} from '@kontourai/station-contracts/task-lane';
 import type {
   OrchestrationSessionSummary,
   SessionControlMode,
@@ -47,7 +43,8 @@ import {
   sessionTitle,
 } from '../../utils/sessionDisplay';
 import { chatWaitsOnUser } from '../../utils/waiting-approvals';
-import { currentExecution } from '../project-page/task-run-session';
+import type { HomeTaskStatus } from './home-task-status';
+import { loadedHomeTaskStatus } from './home-task-status-loader';
 import {
   isPeerDelegationRecord,
   remoteWorkItemId,
@@ -376,7 +373,8 @@ export function withProjectNames(
 export function buildHomeWorkItems({
   chats,
   sessions,
-  tasks = [],
+  tasks: suppliedTasks = [],
+  taskStatus = loadedHomeTaskStatus(),
   retainTaskChildren = false,
   agents,
   remoteEnvironments = [],
@@ -387,6 +385,11 @@ export function buildHomeWorkItems({
   chats: Record<string, ChatUIState>;
   sessions: OrchestrationSessionSummary[];
   tasks?: TaskListRecord[];
+  /**
+   * How a Task is worded (`home-task-status.ts`), loaded once Tasks arrive.
+   * Until it has loaded, Tasks are held back as if their read were pending.
+   */
+  taskStatus?: HomeTaskStatus;
   retainTaskChildren?: boolean;
   agents: AgentSummary[];
   /**
@@ -408,12 +411,13 @@ export function buildHomeWorkItems({
   const chatItems =
     suppliedChatItems ??
     buildActiveChatTaskItems({ chats, agents, sessions, resolveModelLabel });
+  const tasks = taskStatus ? suppliedTasks : [];
   const sessionsById = new Map(
     sessions.map((session) => [session.threadId, session]),
   );
-  const taskItems = tasks.map((task) =>
-    buildDurableTaskItem(task, sessionsById),
-  );
+  const taskItems = taskStatus
+    ? tasks.map((task) => buildDurableTaskItem(task, sessionsById, taskStatus))
+    : [];
   const orchestrationItems = buildOrchestrationItems(
     sessions,
     agents,
@@ -965,51 +969,26 @@ export const TASK_BLOCKED_LABELS: ReadonlySet<string> = new Set([
   'Task · Marked blocked',
 ]);
 
-/**
- * A durable Task, filed and worded by the Tasks board's own derivation
- * (#5057), so one Task reads the same on Home and on the board. Home reads no
- * pull request facts, so only the run and the Task decide the rung; a run the
- * session list does not hold is unread, exactly as on the board.
- */
+/** A durable Task, worded by the Tasks board's derivation (#5057). */
 function buildDurableTaskItem(
   task: TaskListRecord,
   sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
+  taskStatus: HomeTaskStatus,
 ): HomeWorkItem {
-  const sessionId = task.sessionId?.trim();
-  const derivation = deriveTaskLane({
-    task,
-    session: sessionId ? currentExecution(sessionsById, sessionId) : undefined,
-    pullRequests: undefined,
-  });
+  const { word, lifecycleLabel } = taskStatus(task, sessionsById);
   return {
     id: task.id,
     kind: 'task',
-    kindLabel: `Task · ${derivation.word}`,
+    kindLabel: `Task · ${word}`,
     title: task.title,
     projectLabel: task.projectId || 'Project unavailable',
     projectSlug: task.projectId || undefined,
     agentLabel: task.agentId || 'Task',
     modelLabel: 'Model unavailable',
     updatedAt: timestamp(task.updatedAt),
-    lifecycleLabel: taskLifecycleLabel(derivation),
+    lifecycleLabel,
     taskSessionId: task.sessionId,
   };
-}
-
-/** Home's lifecycle for the board's placement of a Task. */
-function taskLifecycleLabel(
-  derivation: TaskLaneDerivation,
-): HomeWorkItem['lifecycleLabel'] {
-  const { placement } = derivation;
-  if (placement.kind === 'shelf') {
-    if (placement.shelf === 'done') return 'Completed';
-    if (placement.shelf === 'canceled') return 'Stopped';
-    return 'Ready';
-  }
-  if (derivation.rung === 'failed') return 'Failed';
-  if (placement.lane === 'needs_you') return 'Needs attention';
-  if (placement.lane === 'running') return 'Running';
-  return 'Ready';
 }
 
 /**
