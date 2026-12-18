@@ -284,10 +284,8 @@ async function readFacts(repository: ReadRepository): Promise<RepositoryFacts> {
   // case-insensitive file system finds it whatever the folder's case). It
   // exits 1 for a missing ref; a missing object (a damaged repository) is
   // another failure, `unreadable` rather than an absent upstream.
-  // Resolved once, to the commit it names (peeling an annotated tag), and
-  // every later step compares against that commit: a fetch between steps
-  // cannot make the counts, the reported commit and the fetch record
-  // describe different tips.
+  // Peel annotated tags and use one commit for the counts, the reported
+  // tip and the FETCH_HEAD match. Reflog times remain estimates by ref.
   let upstreamCommit: string;
   try {
     await git(['show-ref', '--verify', '--quiet', upstreamRef]);

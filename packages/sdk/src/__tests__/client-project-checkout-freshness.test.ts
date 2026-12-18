@@ -18,7 +18,9 @@ const olderStale = {
 };
 
 function respond(status: number, body: unknown) {
-  const fetch = vi.fn(async () => Response.json(body, { status }));
+  const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+    Response.json(body, { status }),
+  );
   vi.stubGlobal('fetch', fetch);
   return fetch;
 }
@@ -28,7 +30,7 @@ test('reads the comparison from its route, including an older Station’s answer
   await expect(
     getProjectCheckoutFreshness('https://station.example', 'al pha'),
   ).resolves.toEqual(olderStale);
-  expect(String((fetch.mock.calls[0] as unknown[])[0])).toBe(
+  expect(String(fetch.mock.calls[0][0])).toBe(
     'https://station.example/api/projects/al%20pha/checkout-freshness',
   );
 });

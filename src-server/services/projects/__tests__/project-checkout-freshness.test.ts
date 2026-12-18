@@ -13,9 +13,9 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join, relative } from 'node:path';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-import { execGitSync } from '../../../utils/git-exec.js';
+import * as gitExec from '../../../utils/git-exec.js';
 import { createProjectCheckoutFreshnessReader } from '../project-checkout-freshness.js';
 
 const temp = trackTempDirs();
@@ -30,18 +30,19 @@ function git(cwd: string, args: string[], date?: Date): string {
   const stamp = date
     ? `@${Math.floor(date.getTime() / 1000)} +0000`
     : undefined;
-  return execGitSync(
-    ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args],
-    {
-      cwd,
-      encoding: 'utf-8',
-      // The fixture's upstream is a local bare repository.
-      hardening: { allowFileProtocol: true },
-      ...(stamp
-        ? { env: { GIT_AUTHOR_DATE: stamp, GIT_COMMITTER_DATE: stamp } }
-        : {}),
-    },
-  )
+  return gitExec
+    .execGitSync(
+      ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args],
+      {
+        cwd,
+        encoding: 'utf-8',
+        // The fixture's upstream is a local bare repository.
+        hardening: { allowFileProtocol: true },
+        ...(stamp
+          ? { env: { GIT_AUTHOR_DATE: stamp, GIT_COMMITTER_DATE: stamp } }
+          : {}),
+      },
+    )
     .toString()
     .trim();
 }
@@ -658,6 +659,51 @@ describe('project checkout freshness', () => {
       behind: 0,
       upstreamFetchedAt: old.toISOString(),
     });
+  });
+
+  test('a fetch during the read keeps each comparison pinned and recovers on retry', async () => {
+    const { checkout, land } = fixture();
+    const compared = git(checkout, ['rev-parse', 'origin/main']);
+    land(1);
+    const original = gitExec.execGit;
+    let fetched: string | undefined;
+    const run = vi
+      .spyOn(gitExec, 'execGit')
+      .mockImplementation(async (args, options) => {
+        const result = await original(args, options);
+        if (!fetched && args.includes('--left-right')) {
+          git(checkout, ['fetch', '-q']);
+          fetched = git(checkout, ['rev-parse', 'origin/main']);
+        }
+        return result;
+      });
+    try {
+      const result = await createProjectCheckoutFreshnessReader().read(
+        checkout,
+        THRESHOLDS,
+      );
+      expect(fetched).toBeDefined();
+      expect(fetched).not.toBe(compared);
+      expect(result).toMatchObject({
+        upstreamCommit: fetched,
+        behind: 1,
+        ahead: 0,
+      });
+      // The repository guard retries with a fresh snapshot after the fetch.
+      // No snapshot should resolve the upstream again to match FETCH_HEAD.
+      const resolutions = run.mock.calls.filter(
+        ([args]) =>
+          args.includes('rev-parse') &&
+          args.some((arg) => arg.startsWith('refs/remotes/origin/main')),
+      );
+      const comparisons = run.mock.calls.filter(([args]) =>
+        args.includes('--left-right'),
+      );
+      expect(comparisons.length).toBeGreaterThanOrEqual(2);
+      expect(resolutions).toHaveLength(comparisons.length);
+    } finally {
+      run.mockRestore();
+    }
   });
 
   test('a fetch of another remote does not count as a fetch of the upstream', async () => {

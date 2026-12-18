@@ -142,6 +142,21 @@ answer” in [project activity](../../src-server/runtime/routes/__tests__/runtim
 and “off, the preview refuses with its typed answer and waits for nothing” in
 [Session control](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts).
 
+## Stale checkout warning
+
+The [next review](../../config/feature-previews/stale-project-checkout.json)
+moves from January 15 to January 29. Allow 30 days without a further fix after
+the reader starts reporting the commit behind an annotated tag and matching
+`FETCH_HEAD` against that same commit. Recheck the warning on a live Station
+when a fetch changes the upstream during a read.
+
+The [route test](../../src-server/routes/projects/__tests__/project-checkout-freshness.routes.test.ts)
+“refuses with the preview discriminant, and reads no git, while the preview is off”
+checks the disabled path. Shared members get the same response as for an
+unknown Project in both states, before any Git read. The [SDK tests](../../packages/sdk/src/__tests__/client-project-checkout-freshness.test.ts)
+cover older hosts. Older clients still need an enabled, graduated catalog
+entry if the warning graduates.
+
 ## Original December 16 assessment
 
 The tables below preserve the original January dates and proposals for
