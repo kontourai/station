@@ -2303,6 +2303,17 @@ width. Fixed and sticky controls still count as covered if the dock blocks
 them. The browser tests check both a row that scrolls clear and a last row
 whose centre still hits the dock.
 
+The same check reports any other fixed or sticky layer that covers a
+control without holding a control of its own, as
+`hit-target:occluded-by-bar`: a press at the control's on-screen centre
+lands on a non-interactive part of the layer. A layer that holds a control
+there is left to the overlap check. Content behind a modal (`aria-modal`, a
+modal `<dialog>`, or a full-viewport scrim while a dialog is open), behind
+the expanded chat dock, or under an open popup (a menu, listbox, tooltip,
+dialog or popover) is exempt, and a row in a scroll area that can bring
+it fully above the layer is credited as it is for the dock. No other scroll
+position is credited.
+
 At widths up to 600px, Gallery reports editable fields below 16px as
 `field-text:small` findings. New findings fail the product check. The capture
 keeps each computed size in `uiAudit.measured.smallFieldText`.

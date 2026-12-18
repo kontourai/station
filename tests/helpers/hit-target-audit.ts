@@ -88,6 +88,14 @@ export interface HitTargetAudit {
   }>;
 }
 
+/**
+ * A layer that covers what is behind it rather than competing with it: a
+ * modal (`aria-modal`, a modal `<dialog>`) or the expanded chat dock. A
+ * collapsed chat dock is a bar.
+ */
+export const COVERING_SHEET_SELECTOR =
+  '[aria-modal="true"], dialog:modal, .chat-dock:not(.is-collapsed)';
+
 export const HIT_TARGET_AUDIT = `(() => {
   ${STABLE_ANCHOR_SOURCE}
   const root = document.getElementById('root');
@@ -228,7 +236,7 @@ export const HIT_TARGET_AUDIT = `(() => {
   // credited: a bar over content that could scroll clear is still reported,
   // which errs conservative (attempts to model scroll clearance kept hiding
   // real defects). A collapsed chat dock is a bar.
-  const SHEET = '[aria-modal="true"], dialog:modal, .chat-dock:not(.is-collapsed)';
+  const SHEET = ${JSON.stringify(COVERING_SHEET_SELECTOR)};
   // meet is what a press lands on at the centre of the two targets'
   // intersection. Content partly behind a sheet (its centre still visible
   // above an expanded dock) loses only the covered part, where the sheet is

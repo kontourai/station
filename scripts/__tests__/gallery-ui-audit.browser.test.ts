@@ -286,10 +286,11 @@ describe('gallery finding identities', { timeout: 60_000 }, () => {
       `<button aria-label="Background" style="position:fixed;left:10px;bottom:35px;width:100px;height:44px">Background</button><div class="chat-dock is-collapsed" style="position:fixed;left:0;right:0;bottom:0;height:55px;background:#333;z-index:1"></div><div style="position:fixed;inset:0;z-index:10;background:#0008"></div><div role="dialog" style="position:fixed;top:10px;left:10px;z-index:11;background:white">Dialog</div>`,
     );
     const audit = await auditGalleryScreen(page, 'fixture');
+    // Neither the dock rule nor the bar rule: the backdrop is not a bar.
     expect(
       audit.findings.some(
         (finding) =>
-          finding.identity.startsWith('hit-target:occluded-by-dock:') &&
+          finding.identity.startsWith('hit-target:occluded-by-') &&
           finding.identity.includes('Background'),
       ),
     ).toBe(false);
@@ -402,6 +403,168 @@ describe('gallery finding identities', { timeout: 60_000 }, () => {
     expect(audit.findings.map(({ identity }) => identity)).toContain(
       'hit-target:occluded-by-dock:button[Last row]',
     );
+  });
+
+  const occlusions = async (body: string) => {
+    await render(body);
+    const audit = await auditGalleryScreen(page, 'fixture');
+    return audit.findings
+      .map(({ identity }) => identity)
+      .filter((identity) => identity.startsWith('hit-target:occluded-by-'));
+  };
+  const plainBar = (style: string) =>
+    `<div class="plain-bar" style="position:fixed;left:0;right:0;background:#222;${style}">Title</div>`;
+
+  it('reports a flow control a plain fixed bar covers', async () => {
+    const found = await occlusions(
+      `<button class="flow-action" aria-label="Flow action" style="display:block;width:200px;height:60px;margin-top:20px">Flow</button>${plainBar('top:0;height:100px')}`,
+    );
+    expect(await pressAt('.flow-action')).toEqual({
+      onTarget: false,
+      landedOn: 'div.plain-bar',
+    });
+    expect(found).toEqual([
+      'hit-target:occluded-by-bar:button.flow-action[Flow action]',
+    ]);
+  });
+
+  it('reports a fixed control a plain fixed bar covers', async () => {
+    const found = await occlusions(
+      `<button class="pinned-action" aria-label="Pinned action" style="position:fixed;left:10px;bottom:10px;width:200px;height:44px">Pinned</button>${plainBar('bottom:0;height:80px;z-index:2')}`,
+    );
+    expect(await pressAt('.pinned-action')).toEqual({
+      onTarget: false,
+      landedOn: 'div.plain-bar',
+    });
+    expect(found).toEqual([
+      'hit-target:occluded-by-bar:button.pinned-action[Pinned action]',
+    ]);
+  });
+
+  it('reports a row a non-interactive sticky header covers', async () => {
+    const found = await occlusions(
+      `<div id="pane" style="height:400px;overflow:auto"><div class="sticky-title" style="position:sticky;top:0;height:80px;background:#222;z-index:1">Heading</div><div style="height:300px"></div><button class="row-action" aria-label="Row action" style="display:block;width:200px;height:44px">Row</button><div style="height:2000px"></div></div><script>document.getElementById('pane').scrollTop = 350</script>`,
+    );
+    expect(await pressAt('.row-action')).toEqual({
+      onTarget: false,
+      landedOn: 'div.sticky-title',
+    });
+    expect(found).toEqual([
+      'hit-target:occluded-by-bar:button.row-action[Row action]',
+    ]);
+  });
+
+  it('does not report a control clear of a plain bar', async () => {
+    const found = await occlusions(
+      `<button class="clear-action" aria-label="Clear action" style="display:block;width:200px;height:60px;margin-top:120px">Clear</button>${plainBar('top:0;height:100px')}`,
+    );
+    expect(await pressAt('.clear-action')).toEqual({
+      onTarget: true,
+      landedOn: 'button.clear-action',
+    });
+    expect(found).toEqual([]);
+  });
+
+  it('leaves a bar holding a control over the control to the overlap check', async () => {
+    await render(
+      `<button class="under-action" aria-label="Under" style="display:block;width:200px;height:60px;margin-top:20px">Under</button><div style="position:fixed;top:0;left:0;right:0;height:100px;z-index:2"><button class="bar-action" aria-label="Bar action" style="width:390px;height:100px">B</button></div>`,
+    );
+    const audit = await auditGalleryScreen(page, 'fixture');
+    const identities = audit.findings.map(({ identity }) => identity);
+    expect(identities).toContain(
+      'hit-target:overlap:button.under-action[Under] / button.bar-action[Bar action]',
+    );
+    expect(
+      identities.filter((identity) =>
+        identity.startsWith('hit-target:occluded-by-'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('exempts content behind an open modal from bar coverage', async () => {
+    const body = (modal: string) =>
+      `<button class="behind-action" aria-label="Behind" style="display:block;width:200px;height:60px;margin-top:20px">Behind</button>${plainBar('top:0;height:100px')}<div role="dialog" ${modal} style="position:fixed;left:0;right:0;bottom:0;height:200px;background:#fff">Sheet</div>`;
+    // Without the modal, the same bar over the same control is a finding.
+    expect(await occlusions(body(''))).toEqual([
+      'hit-target:occluded-by-bar:button.behind-action[Behind]',
+    ]);
+    expect(await occlusions(body('aria-modal="true"'))).toEqual([]);
+    expect(await pressAt('.behind-action')).toEqual({
+      onTarget: false,
+      landedOn: 'div.plain-bar',
+    });
+  });
+
+  it('exempts content a modal backdrop covers', async () => {
+    const backdrop = (dialog: string) =>
+      `<button class="backdrop-behind" aria-label="Backdrop behind" style="display:block;width:200px;height:60px;margin-top:20px">Behind</button><div class="scrim" style="position:fixed;inset:0;z-index:10;background:#0008"></div>${dialog}`;
+    // A full-viewport layer with no dialog open is not a backdrop.
+    expect(await occlusions(backdrop(''))).toEqual([
+      'hit-target:occluded-by-bar:button.backdrop-behind[Backdrop behind]',
+    ]);
+    expect(
+      await occlusions(
+        backdrop(
+          '<div role="dialog" style="position:fixed;top:300px;left:10px;z-index:11;background:white">Dialog</div>',
+        ),
+      ),
+    ).toEqual([]);
+    expect(await pressAt('.backdrop-behind')).toEqual({
+      onTarget: false,
+      landedOn: 'div.scrim',
+    });
+  });
+
+  it.each([
+    ['a menu', 'role="menu" aria-label="Row actions"'],
+    ['a tooltip', 'role="tooltip"'],
+    ['an anchored menu surface', 'role="presentation" data-surface="menu"'],
+    ['a popover', 'popover="manual" id="tip"'],
+  ])('exempts content under %s the user opened', async (_kind, attributes) => {
+    const found = await occlusions(
+      `<button class="popup-behind" aria-label="Popup behind" style="display:block;width:200px;height:60px;margin-top:20px">Behind</button><div class="popup-panel" ${attributes} style="position:fixed;margin:0;inset:0 auto auto 0;width:300px;height:120px;background:#333;border:0;padding:0">Heading</div><script>document.getElementById('tip')?.showPopover()</script>`,
+    );
+    expect(await pressAt('.popup-behind')).toEqual({
+      onTarget: false,
+      landedOn: 'div.popup-panel',
+    });
+    expect(found).toEqual([]);
+  });
+
+  it('exempts content the expanded chat dock covers', async () => {
+    const dock = (state: string) =>
+      `<button class="docked-behind" aria-label="Docked behind" style="display:block;width:200px;height:60px;margin-top:400px">Behind</button><section class="chat-dock${state}" style="position:fixed;left:0;right:0;top:380px;bottom:0;background:#111">Chat</section>`;
+    expect(await occlusions(dock(''))).toEqual([]);
+    expect(await pressAt('.docked-behind')).toEqual({
+      onTarget: false,
+      landedOn: 'section.chat-dock',
+    });
+    // Collapsed, the same chrome is the dock rule's, reported once.
+    expect(await occlusions(dock(' is-collapsed'))).toEqual([
+      'hit-target:occluded-by-dock:button.docked-behind[Docked behind]',
+    ]);
+  });
+
+  it('credits a Settings row that scrolls fully above a fixed footer', async () => {
+    const pane = (tail: string) =>
+      `<div id="pane" style="position:fixed;inset:0;overflow:auto"><div class="settings__section" style="height:${tail}"><button class="settings-row" aria-label="Settings row" style="position:absolute;top:790px;width:100px;height:44px" onclick="this.dataset.clicked=1">Row</button></div></div>${plainBar('bottom:0;height:80px;z-index:2')}`;
+    expect(await occlusions(pane('1300px'))).toEqual([]);
+    expect(await pressAt('.settings-row')).toEqual({
+      onTarget: false,
+      landedOn: 'div.plain-bar',
+    });
+    await page.mouse.move(200, 400);
+    await page.mouse.wheel(0, 300);
+    await page.getByRole('button', { name: 'Settings row' }).click();
+    expect(
+      await page
+        .getByRole('button', { name: 'Settings row' })
+        .getAttribute('data-clicked'),
+    ).toBe('1');
+    // With no scroll left to bring it clear, the same row is reported.
+    expect(await occlusions(pane('100%'))).toEqual([
+      'hit-target:occluded-by-bar:button.settings-row[Settings row]',
+    ]);
   });
 
   it('does not call a control clipped out by its own ancestor a dock occlusion', async () => {
