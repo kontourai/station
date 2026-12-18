@@ -169,7 +169,6 @@ import {
   type StationHomeRuntimeLease,
 } from '@kontourai/station-shared/station-home-lifecycle';
 import { Agent, AgentRegistry, type Tool, VoltAgent } from '@voltagent/core';
-import type { HonoServerConfig } from '@voltagent/server-hono';
 import packageJson from '../../../package.json' with { type: 'json' };
 import { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
 import type { UsageAggregator } from '../../analytics/usage-aggregator.js';
@@ -373,6 +372,7 @@ import {
 import { externalMcpWildcardRequiresConsent } from '../tools/tool-approval.js';
 import { isAutoApprovedExternalTool } from '../tools/tool-executor.js';
 import { composeLocalMedia } from './local-media-runtime.js';
+import type { StationHttpApp } from './station-http-app.js';
 
 /**
  * The recovery Adapter accepts only Station runtime connection identities.
@@ -2652,6 +2652,10 @@ export class StationRuntime {
       // same composition seam for the identical reason.
       this.taskGraphService = new TaskGraphService(projectHomeDir, {
         projectService: this.projectService,
+        fleetAssignmentProject: (subject) =>
+          this.orchestrationEventStore
+            .flowAssignmentStore()
+            .activeProject(subject),
         localProjectIdFor: (identity) =>
           localProjectIdFor(this.projectService, identity),
         workflowSidecarReader: new WorkflowSidecarService({
@@ -6198,7 +6202,7 @@ export class StationRuntime {
    * Extracted from the configureApp callback for readability.
    */
   private configureRoutes(
-    app: Parameters<NonNullable<HonoServerConfig['configureApp']>>[0],
+    app: StationHttpApp,
     externalSessionHistory: Parameters<
       InitializeRuntimeDeps['configureRoutes']
     >[1],

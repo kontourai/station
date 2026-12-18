@@ -187,6 +187,13 @@ function deepStub<T extends object>(overrides: T): T {
 
 const OPERATOR_CREDENTIAL = 'test-only-operator-credential-read-scope';
 const TELEMETRY_OPERATOR_CREDENTIAL = 'test-only-telemetry-operator-credential';
+/** The operator credential with the scope that answers a server log request. */
+const ACCESS_MANAGER_CREDENTIAL = 'test-only-access-manager-credential';
+const OPERATOR_CREDENTIALS = new Set([
+  OPERATOR_CREDENTIAL,
+  TELEMETRY_OPERATOR_CREDENTIAL,
+  ACCESS_MANAGER_CREDENTIAL,
+]);
 const A = LOCAL_OPERATOR_PRINCIPAL_ID;
 const B_REF = deploymentAccountPrincipal(
   'https://id.example.test',
@@ -545,20 +552,19 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       projectService: projects,
       environmentSecurityService: deepStub({
         verifyCredential: (credential: string) =>
-          credential === OPERATOR_CREDENTIAL ||
-          credential === TELEMETRY_OPERATOR_CREDENTIAL,
+          OPERATOR_CREDENTIALS.has(credential),
         authorizeCredential: (credential: string) =>
-          credential === OPERATOR_CREDENTIAL ||
-          credential === TELEMETRY_OPERATOR_CREDENTIAL,
+          OPERATOR_CREDENTIALS.has(credential),
         verifyOperatorCredential: (credential: string) =>
-          credential === OPERATOR_CREDENTIAL ||
-          credential === TELEMETRY_OPERATOR_CREDENTIAL,
+          OPERATOR_CREDENTIALS.has(credential),
         resolveGrantedScope: (credential: string) =>
           credential === TELEMETRY_OPERATOR_CREDENTIAL
             ? 'orchestration:read orchestration:operate telemetry:manage'
-            : credential === OPERATOR_CREDENTIAL
-              ? `orchestration:read orchestration:operate${terminalProof ? ' terminal:operate' : ''}`
-              : undefined,
+            : credential === ACCESS_MANAGER_CREDENTIAL
+              ? 'orchestration:read orchestration:operate access:manage'
+              : credential === OPERATOR_CREDENTIAL
+                ? `orchestration:read orchestration:operate${terminalProof ? ' terminal:operate' : ''}`
+                : undefined,
         identifyDevice: ():
           | {
               id?: string;
@@ -1537,6 +1543,141 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     expect(apiKeys(await asOperatorUi(base, '/api/diagnostics/logs'))).toEqual([
       '[REDACTED]',
     ]);
+  });
+
+  test('chat-server-log-approval: only the owner grants a read, and turning the preview off revokes grants and open cards', async () => {
+    const { base, store, featurePreviews } = await setup();
+    // The operator's Agent session, now running a turn that may ask.
+    const threadId = 'a-agent';
+    store.upsertSession({
+      threadId,
+      provider: 'claude',
+      status: 'running',
+      createdAt: NOW,
+      updatedAt: NOW,
+    });
+    store.appendEvent({
+      eventId: `${threadId}:log-turn`,
+      threadId,
+      turnId: `${threadId}-log-turn`,
+      provider: 'claude',
+      method: 'turn.started',
+      createdAt: NOW,
+      prompt: 'check the server logs',
+    });
+    const payloads = () =>
+      store.listEvents(threadId).map(({ payload }) => payload);
+    const approvals = () =>
+      payloads().filter((event) => event.method === 'request.opened');
+    const resolution = (requestId: string) =>
+      payloads().find(
+        (event) =>
+          event.method === 'request.resolved' && event.requestId === requestId,
+      );
+    const card = async (index: number) => {
+      await expect.poll(() => approvals().length).toBeGreaterThan(index);
+      const opened = approvals()[index];
+      if (opened?.method !== 'request.opened')
+        throw new Error('Expected a log approval card');
+      expect(opened).toMatchObject({ approvalOrigin: 'server-log' });
+      return opened;
+    };
+    const command = (
+      opened: { requestId: string; eventId: string },
+      decision: 'accept' | 'acceptForSession' | 'decline',
+    ) =>
+      JSON.stringify({
+        type: 'respondToRequest',
+        threadId,
+        requestId: opened.requestId,
+        expectedRequestEventId: opened.eventId,
+        decision,
+      });
+    const answer = async (
+      credential: string,
+      opened: { requestId: string; eventId: string },
+      decision: 'accept' | 'acceptForSession' | 'decline',
+    ) =>
+      (
+        await fetch(`${base}/api/orchestration/commands`, {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${credential}`,
+            'content-type': 'application/json',
+          },
+          body: command(opened, decision),
+        })
+      ).status;
+    // One token for the whole session: minting another retires this one.
+    const { token } = mintStationControlMcpToken(threadId, 'sdk-in-process');
+    const asAgent = (path: string, init?: RequestInit) =>
+      withStationControlCallerContext({ token, resolve: () => null }, () =>
+        api(path, init),
+      );
+    const read = () => asAgent('/api/diagnostics/logs');
+    const refused = { error: 'Diagnostics log access is not granted' };
+    const entries = (body: any) =>
+      ((body?.entries ?? []) as { config?: { apiKey?: string } }[]).map(
+        (entry) => entry.config?.apiKey,
+      );
+
+    // Off: no card opens and nothing is read.
+    expect(await read()).toEqual(refused);
+    expect(approvals()).toEqual([]);
+
+    await featurePreviews.setEnabled('chat-server-log-approval', true);
+    // One query: neither the asking Agent nor an operator without
+    // access:manage can answer it; the owner's answer admits exactly one
+    // redacted read.
+    const first = read();
+    const single = await card(0);
+    const agentAnswer = await asAgent('/api/orchestration/commands', {
+      method: 'POST',
+      body: command(single, 'acceptForSession'),
+    });
+    expect(agentAnswer?.success).not.toBe(true);
+    expect(
+      await answer(OPERATOR_CREDENTIAL, single, 'acceptForSession'),
+    ).not.toBe(200);
+    expect(resolution(single.requestId)).toBeUndefined();
+    expect(await answer(ACCESS_MANAGER_CREDENTIAL, single, 'accept')).toBe(200);
+    const firstBody = await first;
+    expect(entries(firstBody)).toEqual(['[REDACTED]']);
+    expect(JSON.stringify(firstBody)).not.toContain(LOG_SECRET);
+
+    // The next query asks again; a session answer covers the ones after it.
+    const second = read();
+    const session = await card(1);
+    expect(
+      await answer(ACCESS_MANAGER_CREDENTIAL, session, 'acceptForSession'),
+    ).toBe(200);
+    expect(entries(await second)).toEqual(['[REDACTED]']);
+    expect(entries(await read())).toEqual(['[REDACTED]']);
+    expect(approvals()).toHaveLength(2);
+
+    // Off mid-session: the next read is refused without a card, and turning
+    // the preview back on needs the owner's consent again.
+    await featurePreviews.setEnabled('chat-server-log-approval', false);
+    expect(await read()).toEqual(refused);
+    expect(approvals()).toHaveLength(2);
+    await featurePreviews.setEnabled('chat-server-log-approval', true);
+    const renewed = read();
+    const again = await card(2);
+    expect(await answer(ACCESS_MANAGER_CREDENTIAL, again, 'decline')).toBe(200);
+    expect(await renewed).toEqual(refused);
+
+    // An open card is cancelled when the preview turns off, and a late
+    // answer cannot admit the read.
+    const pending = read();
+    const open = await card(3);
+    await featurePreviews.setEnabled('chat-server-log-approval', false);
+    await expect
+      .poll(() => resolution(open.requestId))
+      .toMatchObject({ status: 'cancelled' });
+    expect(await answer(ACCESS_MANAGER_CREDENTIAL, open, 'accept')).not.toBe(
+      200,
+    );
+    expect(await pending).toEqual(refused);
   });
 
   test('monitoring: an agent reads its owner’s rows; another person’s rows need a bound operator', async () => {

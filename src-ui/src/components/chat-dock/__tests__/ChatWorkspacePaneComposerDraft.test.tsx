@@ -637,7 +637,10 @@ test('a remote start from the picker closes it, refreshes sessions, and names it
   const invalidate = vi.spyOn(paneQueryClient!, 'invalidateQueries');
 
   act(() =>
-    props.onTaskStarted({ sessionId: 'session:remote' }, 'brian-media'),
+    props.onTaskStarted(
+      { sessionId: 'session:remote', activityThreadId: 'activity:local' },
+      'brian-media',
+    ),
   );
 
   await waitFor(() =>
@@ -651,7 +654,7 @@ test('a remote start from the picker closes it, refreshes sessions, and names it
   const toast = toastStore
     .getSnapshot()
     .find((entry) => entry.message === 'Task started on brian-media.');
-  expect(toast?.sessionId).toBe('session:remote');
+  expect(toast?.sessionId).toBe('activity:local');
   expect(toast?.actions?.map((action) => action.label)).toEqual(['Open task']);
 });
 

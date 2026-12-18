@@ -39,7 +39,8 @@ const FEATURE_META: Array<{
   {
     catalogId: 'tts-readback',
     key: 'ttsReadbackEnabled',
-    description: 'Read each reply with the selected speech service.',
+    description:
+      'Read replies from this Station’s chats with the selected speech service.',
   },
 ];
 

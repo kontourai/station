@@ -1,4 +1,8 @@
 export {
+  checkFleetPlacement,
+  useRunnerCapacity,
+} from './query-domains/fleetPlacement';
+export {
   fetchIntegrationStatus,
   type IntegrationStatus,
   IntegrationStatusUnsupportedError,
@@ -10,6 +14,7 @@ export {
   useCancelPeerEnrollmentMutation,
   useCompletePeerEnrollmentMutation,
   usePeerEnrollmentQuery,
+  useRemovePeerCredentialMutation,
   useStartPeerEnrollmentMutation,
 } from './query-domains/peerEnrollments';
 export {
@@ -51,8 +56,6 @@ export {
   createACPConnection,
   deleteACPConnection,
   EngineStillStartingError,
-  type FileSystemBrowseEntry,
-  type FileSystemBrowseResult,
   fetchACPConnectionProbeStatuses,
   fetchACPConnectionRegistry,
   fetchACPConnections,
@@ -72,7 +75,6 @@ export {
   useCheckACPConnectionMutation,
   useCreateACPConnectionMutation,
   useDeleteACPConnectionMutation,
-  useFileSystemBrowseQuery,
   useInstallACPConnectionRegistryEntryMutation,
   useReconnectACPConnectionMutation,
   useTemplatesQuery,
@@ -403,6 +405,11 @@ export {
   useDiffCommentsQuery,
   useResolveDiffCommentMutation,
 } from './query-domains/diffComments';
+export {
+  type FileSystemBrowseEntry,
+  type FileSystemBrowseResult,
+  useFileSystemBrowseQuery,
+} from './query-domains/fileSystemBrowse';
 export {
   type AcceptFlowExceptionInput,
   acceptFlowException,
@@ -1036,6 +1043,7 @@ export {
   type StartTaskFromWorkItemResult,
   startTaskFromWorkItem,
   type TaskWorkItemObservationResponse,
+  useFlowFleetAssignments,
   useStartTaskFromWorkItemMutation,
   useTaskWorkItemQuery,
   useWorkItemClaimQuery,

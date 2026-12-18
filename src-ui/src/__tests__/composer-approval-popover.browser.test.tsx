@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { waitForPickerPaint } from './approval-picker-fixture';
 import {
   captureSettledScreenshot,
   scrollBrowserFixture,
@@ -91,6 +92,7 @@ test('the approval picker replaces Agent & model and stays inside the chat colum
       await approval.click({ force: width === 390 });
       const sheet = page.getByRole('dialog', { name: 'Approval mode' });
       await sheet.getByRole('radiogroup').waitFor();
+      await waitForPickerPaint(page);
       await captureSettledScreenshot(
         page,
         `${out}/approval-${width}-${theme}.png`,
@@ -204,6 +206,7 @@ test('the Codex reviewer disclosure is visible and keyboard-accessible in the ap
           'Codex approval reviewer: Automatic.',
         );
         await disclosure.waitFor({ state: 'visible' });
+        await waitForPickerPaint(page);
         await captureSettledScreenshot(
           page,
           `${output}/codex-reviewer-${width}-${theme}.png`,

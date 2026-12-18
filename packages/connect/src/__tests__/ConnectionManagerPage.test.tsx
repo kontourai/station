@@ -215,6 +215,13 @@ describe('the saved Stations on the page', () => {
     expect(
       screen.getByRole('button', { name: 'Switch to Build Box' }).textContent,
     ).toBe('Switch');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'View details for Build Box' }),
+    );
+    expect(screen.getByRole('button', { name: 'Edit Station' })).toBeTruthy();
+    expect(
+      screen.getAllByRole('button', { name: 'Switch to Build Box' }),
+    ).toHaveLength(1);
   });
 
   it('retries a Station that did not answer with the same check', async () => {
@@ -224,6 +231,12 @@ describe('the saved Stations on the page', () => {
       name: 'Retry Build Box',
     });
     expect(retry.textContent).toBe('Retry');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'View details for Build Box' }),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Switch to Build Box' }),
+    ).toBeNull();
     await waitFor(() => expect(checkHealth).toHaveBeenCalledTimes(2));
     fireEvent.click(retry);
     await waitFor(() => expect(checkHealth).toHaveBeenCalledTimes(3));

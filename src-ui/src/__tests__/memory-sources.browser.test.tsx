@@ -11,6 +11,8 @@ test('source results and Standing Agent notes fit narrow panes with keyboard and
     import {KnowledgeSearchPanel,useKnowledgeSources} from './src-ui/src/views/KnowledgeSearchPanel';
     import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
     import {ContextInjectionDisclosure} from './src-ui/src/components/chat/ContextInjectionDisclosure';
+    // The app header loads the shared phone field sizes. This fixture mounts the panel alone.
+    import './src-ui/src/components/control-surfaces.css';
     import './src-ui/src/views/KnowledgeConnectionView.css';
     import {StandingAgentInspector} from './src-ui/src/views/standing-agents/StandingAgentInspector';
     import './src-ui/src/views/standing-agents/standing-agents.css';

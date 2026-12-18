@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { waitForPickerPaint } from './approval-picker-fixture';
 import {
   captureSettledScreenshot,
   scrollBrowserFixture,
@@ -61,6 +62,7 @@ test('the approval picker under a managed ceiling disables the modes above it at
             { exact: false },
           )
           .waitFor();
+        await waitForPickerPaint(page);
         const disabled = await sheet.evaluate((root) =>
           Object.fromEntries(
             [...root.querySelectorAll('input[type="radio"]')].map((input) => [

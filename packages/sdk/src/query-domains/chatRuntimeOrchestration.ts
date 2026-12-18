@@ -1097,16 +1097,21 @@ export function useInterruptDelegatedTaskMutation(apiBase?: string) {
 
 export async function fetchDelegationOptions(
   input: DelegationOptionsInput & { apiBase?: string },
+  requestScope?: ApiRequestScope,
 ): Promise<DelegationOptions> {
   const resolvedApiBase = await resolveApiBase(input.apiBase);
   const { apiBase: _apiBase, ...body } = input;
-  return discoverDelegationOptionsClient(resolvedApiBase, body);
+  return discoverDelegationOptionsClient(
+    resolvedApiBase,
+    body,
+    requestScope ? { requestScope } : undefined,
+  );
 }
 
 export function useDelegationOptionsQuery(
   input: DelegationOptionsInput,
   apiBase?: string,
-  config?: QueryConfig<DelegationOptions>,
+  config?: QueryConfig<DelegationOptions> & { requestScope?: ApiRequestScope },
 ) {
   return useApiQuery(
     [
@@ -1115,8 +1120,9 @@ export function useDelegationOptionsQuery(
       input.environmentId ?? 'current',
       input.projectSlug ?? '',
       input.projectPath ?? '',
+      ...(config?.requestScope ? [config.requestScope.authorityKey] : []),
     ],
-    () => fetchDelegationOptions({ ...input, apiBase }),
+    () => fetchDelegationOptions({ ...input, apiBase }, config?.requestScope),
     {
       staleTime: config?.staleTime ?? 10_000,
       gcTime: config?.gcTime,

@@ -43,8 +43,9 @@
     --touch-target-min: var(--st-touch);
   }
 
-  .page-frame__body :is(input.control, select.control) {
-    min-height: var(--touch-target-min);
+  .page-frame__body :is(input.control, select.control),
+  .page-select-wrap__value.control {
+    min-height: var(--touch-target-min, var(--st-touch));
     font-size: max(var(--st-field-floor), var(--st-heading));
   }
 
@@ -1175,6 +1176,43 @@
    provider, Add engine). */
 .page-measure {
   max-inline-size: 44rem;
+}
+
+/* A closed native select clips long labels. Let the same label size the
+   field, leaving the menu, keyboard, screen reader and hit area to the Select. */
+.page-select-wrap__value {
+  display: none;
+}
+
+@media (forced-colors: none) {
+  .page-select-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page-select-wrap > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
+  .page-select-wrap:has(.page-select-wrap__value) select {
+    height: 100%;
+    color: transparent;
+  }
+
+  .page-select-wrap option {
+    color: var(--k-text);
+  }
+
+  .page-select-wrap__value {
+    display: block;
+    position: relative;
+    align-content: center;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+    background: transparent;
+    border-color: transparent;
+  }
 }
 
 /* The one select look (index.css, `select` and `.editor-select`) is a drawn

@@ -150,10 +150,7 @@ import { safeSanitizeUIBlockEventProvenance } from '../conversation/ui-block-pro
 import { withPrivateOrchestrationAdapter } from '../frameworks/orchestration-adapter-registry.js';
 import type { StrandsFramework } from '../frameworks/strands-adapter.js';
 import { VoltAgentFramework } from '../frameworks/voltagent-adapter.js';
-import {
-  type HonoServerConfig,
-  stationHonoServer,
-} from '../frameworks/voltagent-hono-runtime.js';
+import { stationHonoServer } from '../frameworks/voltagent-hono-runtime.js';
 import * as MCPManager from '../mcp/mcp-manager.js';
 import {
   coordinatorGeneration,
@@ -173,6 +170,10 @@ import {
 } from '../work-item-capture.js';
 import { acpResumeCursorSupport } from './acp-resume-cursor-support.js';
 import { composeAgentExecutionConfigLoader } from './agent-execution-config-loader.js';
+import {
+  type FrameworkAppComposition,
+  mountFrameworkRouteGroups,
+} from './framework-route-hits.js';
 import { credentialPrincipal } from './orchestration-request-principal.js';
 import {
   scheduleRuntimeEngineSpawnTmpReaping,
@@ -1343,28 +1344,17 @@ export async function initializeRuntime(
     // configureApp. Full-app composition lets Station install its two exact
     // public routes and centralized fail-closed boundary first, then mount
     // every framework-owned surface behind it.
-    configureFullApp: ({
-      app,
-      routes,
-      middlewares,
-    }: Parameters<NonNullable<HonoServerConfig['configureFullApp']>>[0]) => {
+    configureFullApp: (composition: FrameworkAppComposition) => {
+      const { app } = composition;
       configureRoutes(
         app,
         archivePreview
           ? { follow: attachedSessionFollowService, preview: archivePreview }
           : undefined,
       );
-      middlewares.landingPage();
-      routes.agents();
-      routes.workflows();
-      routes.tools();
-      routes.logs();
-      routes.updates();
-      routes.observability();
-      routes.memory();
-      routes.triggers();
-      routes.mcp();
-      routes.a2a();
+      // #6642: VoltAgent's landing page and route groups, in their existing
+      // order, with route-hit recording ahead of them.
+      mountFrameworkRouteGroups(composition, { logger });
       registerApiDocs(app);
       // archive#2000: inspect Hono's live registration list only after both
       // Station and VoltAgent framework surfaces have mounted. A missing

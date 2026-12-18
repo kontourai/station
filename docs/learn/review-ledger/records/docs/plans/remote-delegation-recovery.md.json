@@ -1,0 +1,29 @@
+{
+  "path": "docs/plans/remote-delegation-recovery.md",
+
+  "kind": "design",
+
+  "state": "source-reviewed",
+
+  "summary": "Execution plan for the personal fleet recovery acceptance in #485: milestones with estimates, the sender-attempt persistence and recovery sequence, issue ownership, and suggested product copy with the evidence each line needs. Its one section about shipped behavior, 'Show the work in the product', was checked against the Task remote delegation section, the peer delegation recovery service and the preview registration.",
+
+  "limits": "Source inspection only; no test or two-Station run was executed. The milestones, estimates, recovery sequence and product copy are proposals and are not established as shipped. The external announcement link was not opened.",
+
+  "sources": [
+    "src-ui/src/views/task-workspace/TaskRemoteDelegationSection.tsx",
+
+    "src-ui/src/views/task-workspace/__tests__/TaskRemoteDelegationSection.test.tsx",
+
+    "src-ui/src/views/TaskWorkspaceView.tsx",
+
+    "src-server/services/orchestration/peer-delegation-recovery.ts",
+
+    "src-server/services/orchestration/__tests__/peer-delegation-recovery.test.ts",
+
+    "packages/contracts/src/execution-preparation.ts",
+
+    "docs/guides/delegation-attempt-claims.md"
+  ],
+
+  "checks": []
+}

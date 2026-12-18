@@ -8,6 +8,7 @@ import { parseBoardPath } from '../../app-shell/board-route';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { DashboardGlyph } from '../../components/icons/Glyph';
+import { LayoutIcon } from '../../components/icons/LayoutIcon';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import {
   Empty,
@@ -184,7 +185,11 @@ function Library({
                         onClick={() => onOpen(board.slug)}
                       >
                         <span className="apps-library__icon" aria-hidden="true">
-                          {board.icon || <DashboardGlyph />}
+                          {board.plugin || board.icon ? (
+                            <LayoutIcon layout={board} size={24} />
+                          ) : (
+                            <DashboardGlyph />
+                          )}
                         </span>
                         <strong>{board.name}</strong>{' '}
                         <span className="apps-library__source">

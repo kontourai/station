@@ -14,7 +14,15 @@
 
     "src-server/runtime/bootstrap/station-runtime.ts",
 
-    "src-server/services/projects/project-membership-runtime.ts"
+    "src-server/services/projects/project-membership-runtime.ts",
+
+    "src-server/routes/system/linked-conversation-history.ts",
+
+    "src-server/services/identity/linked-conversation-history.ts",
+
+    "src-server/routes/system/__tests__/linked-conversation-history.routes.test.ts",
+
+    "src-ui/src/components/chat/LinkedConversationHistory.tsx"
   ],
 
   "checks": [

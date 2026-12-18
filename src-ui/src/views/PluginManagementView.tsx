@@ -2,6 +2,7 @@ import { pluginLifecycleTargetName } from '@kontourai/station-sdk';
 import { useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { PlugGlyph } from '../components/icons/Glyph';
+import { LayoutIcon } from '../components/icons/LayoutIcon';
 import { SplitPaneLayout } from '../components/SplitPaneLayout';
 import './PluginManagementView.css';
 import './page-layout.css';
@@ -49,6 +50,10 @@ export function PluginManagementView() {
     reloadRejectedPending,
     reloadRejectedPlugin,
     items,
+    apps,
+    projectViews,
+    personalApps = [],
+    retrySettings,
     layoutAssignment,
     loadingProviderDetails,
     message,
@@ -121,7 +126,13 @@ export function PluginManagementView() {
         listClassName="plugins__list"
         title="Apps"
         subtitle={APPS_SUBTITLE}
-        items={items}
+        items={items.map((item) => {
+          const app = personalApps.find((board) => board.plugin === item.id);
+          return {
+            ...item,
+            icon: <LayoutIcon layout={app ?? { name: item.name }} />,
+          };
+        })}
         loading={isLoading}
         error={pluginsError}
         onRetry={() => void refetchPlugins()}
@@ -187,6 +198,9 @@ export function PluginManagementView() {
         {selected && (
           <PluginDetailPanel
             selected={selected}
+            apps={apps}
+            projectViews={projectViews}
+            retrySettings={retrySettings}
             updates={updates}
             message={message}
             settingsData={settingsData}

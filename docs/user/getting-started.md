@@ -19,9 +19,10 @@ If the desktop app shows **Welcome to Station**, choose where to work.
 
 - **Set up on this computer** downloads and verifies Station after you
   confirm. You need an internet connection for this step. Save your work
-  and choose **Restart Station**, or choose **Later** and reopen the app
-  when you're ready. Your local Station runs while the app is open and
-  stops when you quit.
+  before choosing **Restart Station**. If you choose **Later**, you can
+  still use **Connect a Station** to pair with another computer. Reopen
+  the app when you're ready to start your local Station. It runs while
+  the app is open and stops when you quit.
 - **Connect to a Station** uses an address, sign-in link or pairing code.
 - **Skip for now** leaves the app open without installing a local Station.
   To return, choose **Set up on this computer** in the tray or under
@@ -337,7 +338,9 @@ remote tasks, and layouts are optional.
 Open **Settings → General → Your account** and use **New chats (all engines)**
 to set your default for engines that support Station approval modes. Set an
 engine override on the same page or use **Save as my … default** in the chat’s
-approval picker. Full access requires confirmation.
+approval picker. Check the box, then choose a mode or save the current one.
+**My default** marks your saved choice. Saving **Default** clears your override.
+Full access requires confirmation. A timed Autopilot grant stays separate.
 
 New chats use the first applicable choice in this order. Chat choice → Agent
 default → Project default → your engine override → your all-engines default →
@@ -725,9 +728,12 @@ With **Parallel worktree changes** enabled, you can also
 [share the last turn’s patch as context](https://github.com/kontourai/station/blob/main/docs/user/workspace-checkpoints.md#share-a-patch-with-a-paired-station).
 Review it for private data before including it. The other checkout stays unchanged.
 
-If Station can't confirm the handoff, **Retry safely** reuses the same request. A Station
-you added with a device sign-in can't take a chat: pair it as a Station from
-the Station menu first.
+If Station can't confirm the handoff, **Retry safely** reuses the same request.
+To move a chat, the two Stations need a task connection. If you already
+sign in directly, look for **Connect for tasks** on the saved Station.
+The receiving Station must approve the connection. The moved chat stays
+on the connection between Stations.
+New chats can still use your direct sign-in.
 
 Full access, choosing a folder, mentions, offline copies and local skill or
 workspace integrations are unavailable on a relayed chat. Turning the preview
@@ -801,9 +807,11 @@ so they can include delivery delays.
 - Choose **Pull requests** and group by repository or PR stack. The map uses
   local observations. Refresh reads Station again. Open the PR for a current
   review when status is unavailable or old.
-- Choose **Keep follow-up** on an eligible completed answer or **Add follow-up**
-  in the map. Review the next action before saving. The owner and resume text
-  are private notes. They neither assign work nor send a message.
+- For a completed answer on the current Station, open **More answer actions**
+  and choose **Keep follow-up**. For a chat on another Station, open that
+  Station first. You can also choose **Add follow-up** in the map. Review
+  the next action before saving. The owner and resume text are private
+  notes. Saving them does not assign work or send a message.
 - In the **Inbox**, open **Work map** for **Needs attention** across
   Projects. Choose **Notifications** inside the map to opt into alerts or a
   daily summary. Completed reminders remain in activity. Open the item under
@@ -1684,9 +1692,10 @@ Return sends. Shift+Return adds a line and Ctrl/Cmd+Return sends.
 ### Reference project files and earlier conversations
 
 In a project chat, type `@` followed by part of a file or folder path, then
-choose a result. The closest matches come first, and files your `.gitignore`
-excludes, such as dependencies and build output, are not offered. A message can
-contain up to 64 file or folder mentions.
+choose a result. You can type it anywhere in the message, including after an
+opening bracket or quote. The closest matches come first, and files your
+`.gitignore` excludes, such as dependencies and build output, are not offered.
+A message can contain up to 64 file or folder mentions.
 Station keeps a compact chip in the draft. When you send the message, it
 expands the selection to a quoted full path within the selected workspace. Saved drafts retain the chip. If the
 workspace changes, or you reconnect or re-pair with different access, Station

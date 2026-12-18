@@ -108,9 +108,9 @@ export type DelegationAttemptClaimState =
    */
   | 'accepted'
   /**
-   * A CLEAN pre-effect refusal was recorded (resolution/admission refused
-   * before any adapter invocation). Terminal tombstone: the key is still
-  ﻿ * retained, and a refused key never re-executes under changed intent.
+   * The initial turn was definitively refused. The receiver may have
+   * opened a Session before the turn's capacity check. This terminal
+   * tombstone keeps the task reference and never authorizes replay.
    */
   | 'refused'
   /**
@@ -213,6 +213,16 @@ const EMPTY_LEDGER: DelegationAttemptClaimLedger = Object.freeze({
 });
 
 const CLOSED_REFUSAL_CODE = /^[a-z][a-z0-9_]{0,63}$/;
+
+function recordRefusal(record: DelegationAttemptClaimRecord, code?: string) {
+  record.state = 'refused';
+  if (code !== undefined) record.refusalCode = code;
+  // A matched checkout is not evidence that a refused turn ran.
+  if (record.admitted?.preparation) {
+    const { preparation: _dropped, ...admitted } = record.admitted;
+    record.admitted = admitted;
+  }
+}
 
 function isWellFormedVersion(value: unknown): boolean {
   if (!value || typeof value !== 'object') return false;
@@ -479,6 +489,20 @@ export type OwnerTransitionOutcome =
   | { readonly kind: 'not-owner' }
   | { readonly kind: 'stale' };
 
+/** Only receiver admission can issue these codes before the provider runs. */
+export function isRunnerAdmissionRefusal(
+  code: unknown,
+): code is
+  | 'receiver_capacity_exhausted'
+  | 'receiver_capacity_unavailable'
+  | 'receiver_draining' {
+  return (
+    code === 'receiver_capacity_exhausted' ||
+    code === 'receiver_capacity_unavailable' ||
+    code === 'receiver_draining'
+  );
+}
+
 export interface DelegationAttemptClaimStore {
   readonly createRequests?: CreateRequestClaims;
   read(key: string): Promise<DelegationAttemptClaimRecord | undefined>;
@@ -507,6 +531,11 @@ export interface DelegationAttemptClaimStore {
     key: string,
     ownerToken: string,
     refusalCode?: string,
+  ): Promise<OwnerTransitionOutcome>;
+  settleTurnFailure(
+    key: string,
+    ownerToken: string,
+    failure: unknown,
   ): Promise<OwnerTransitionOutcome>;
   markUnresolved(
     key: string,
@@ -794,16 +823,40 @@ export class FileDelegationAttemptClaimStore
       ownerToken,
       ['reserved', 'admitted'],
       (record) => {
-        record.state = 'refused';
-        if (code !== undefined) record.refusalCode = code;
-        // #2875: a refused attempt never ran, so it keeps no "version
-        // matched" receipt — the pre-start recheck may be what refused it.
-        if (record.admitted?.preparation) {
-          const { preparation: _dropped, ...admitted } = record.admitted;
-          record.admitted = admitted;
-        }
+        recordRefusal(record, code);
       },
     );
+  }
+
+  /** A Session alone proves nothing about its first turn. Only a persisted
+   * capacity rejection of that exact turn can close a started claim. */
+  async settleTurnFailure(
+    key: string,
+    ownerToken: string,
+    failure: unknown,
+  ): Promise<OwnerTransitionOutcome> {
+    const { OrchestrationCommandDispatchError } = await import(
+      './orchestration-service.js'
+    );
+    if (!(failure instanceof OrchestrationCommandDispatchError))
+      return this.markUnresolved(key, ownerToken);
+    const { receipt, code } = failure;
+    if (
+      failure.receiptStatus !== 'persisted' ||
+      failure.outcome === 'indeterminate' ||
+      receipt.commandType !== 'sendTurn' ||
+      receipt.status !== 'rejected' ||
+      !receipt.threadId ||
+      !isRunnerAdmissionRefusal(code)
+    )
+      return this.markUnresolved(key, ownerToken);
+    return this.#transition(key, ownerToken, ['session-started'], (record) => {
+      if (record.taskId !== receipt.threadId) {
+        record.state = 'unresolved';
+        return;
+      }
+      recordRefusal(record, code);
+    });
   }
 
   async markUnresolved(

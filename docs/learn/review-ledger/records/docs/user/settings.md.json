@@ -76,6 +76,14 @@
 
     "src-ui/src/views/TaskWorkspaceView.tsx",
 
+    "config/feature-previews/open-factory-benchmarks.json",
+
+    "src-ui/src/views/task-workspace/TaskBenchmarkPanel.css",
+
+    "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
+
+    "src-ui/src/views/task-workspace/__tests__/TaskBenchmarkPanel.test.tsx",
+
     "src-ui/src/hooks/useSurfaceVisibilityFlags.ts",
 
     "src-server/services/pull-requests/github-feedback-observation.ts",
@@ -245,6 +253,12 @@
     "src-ui/src/components/chat/ReplySignatureCustomization.tsx",
 
     "src-ui/src/components/chat/reply-signature-fields.ts",
+
+    "config/feature-previews/owner-task-connections.json",
+
+    "config/feature-previews/linked-conversation-history.json",
+
+    "src-ui/src/views/station/FleetMap.tsx",
 
     "src-ui/src/contexts/station-history.ts",
 

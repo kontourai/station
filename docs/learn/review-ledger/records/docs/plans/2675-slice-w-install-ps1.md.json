@@ -1,0 +1,63 @@
+{
+  "path": "docs/plans/2675-slice-w-install-ps1.md",
+
+  "kind": "historical",
+
+  "state": "source-reviewed",
+
+  "summary": "Completed design and as-built record for slice W of #2675, the Windows archive installer install.ps1 and the Windows service in the supervised update path. Its banner says it is implemented and names the installer, its tests and the guide section as current owners; its as-built sections were checked against the installer core, the service commands, the launcher and the smoke workflow.",
+
+  "limits": "Source inspection only; no test, generator, installer or Windows run was executed. Sections 1 to 5 keep the pre-implementation analysis, line references and recommendations as written, and several of those no longer match the code. Live Windows, Task Scheduler and published-manifest behaviour is not established.",
+
+  "sources": [
+    "install.ps1",
+
+    "scripts/install-script-generated.mjs",
+
+    "config/portable-server-node-runtime.json",
+
+    "packages/shared/src/installer/manifest.ts",
+
+    "packages/shared/src/installer/download.ts",
+
+    "packages/shared/src/installer/zip.ts",
+
+    "packages/shared/src/installer/install.ts",
+
+    "packages/shared/src/installer/full-install.ts",
+
+    "packages/shared/src/prebuilt-archive.ts",
+
+    "packages/shared/src/windows-path-trust.ts",
+
+    "packages/cli/src/commands/service-command.ts",
+
+    "packages/cli/src/commands/service-launcher-link.ts",
+
+    "packages/cli/src/commands/service.ts",
+
+    "packages/cli/src/commands/service-windows.ts",
+
+    "packaging/portable-server/bin/station-launcher.mjs",
+
+    "packaging/portable-server/bin/station.mjs",
+
+    "scripts/lib/portable-server-archive.mjs",
+
+    "scripts/smoke-install-ps1.mjs",
+
+    ".github/workflows/install-smoke.yml",
+
+    "scripts/__tests__/install-ps1.test.ts",
+
+    "scripts/__tests__/install-ps1-full.test.ts",
+
+    "scripts/__tests__/service-launcher.test.ts",
+
+    "scripts/__tests__/release-manifest-vectors.test.ts",
+
+    "docs/guides/release-channel-ports.md"
+  ],
+
+  "checks": []
+}

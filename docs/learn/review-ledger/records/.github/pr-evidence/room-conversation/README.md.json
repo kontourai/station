@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/room-conversation/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Before and after gallery captures for #4790, #4791 and #4793 of the shared room conversation list and composer in Project and Task rooms, across empty, short, long, new-message, failed-send, mention, agent and keyboard scenes. Images are linked from an orphan asset branch at a pinned commit. Added on 2026-11-12 by commit a8813c1cd1 (PR #4810).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says there was no tracked baseline or pixel comparison and that native shells and physical devices are not covered. The image links are web addresses that were not fetched.",
+
+  "sources": [],
+
+  "checks": []
+}

@@ -1,7 +1,14 @@
 {
   "owner": "@briananderson1222",
   "introducedAt": "2026-11-26",
-  "reviewBy": "2027-01-10",
+  "reviewBy": "2027-01-22",
   "promotionCriteria": "Recorded on/off comparison, tested disabled path, and 30 days without a fix; then promote, or remove if it is unused.",
-  "extensions": []
+  "extensions": [
+    {
+      "grantedAt": "2026-12-17",
+      "from": "2027-01-10",
+      "to": "2027-01-22",
+      "reason": "The workspace offered a Head review tab that could only report it was unavailable while agent feedback was off; it now appears only where head review is offered. Allow 30 days without another fix after this lands, and record a live on/off comparison."
+    }
+  ]
 }

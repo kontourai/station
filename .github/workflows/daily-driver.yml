@@ -114,7 +114,7 @@ jobs:
       matrix:
         browser: [chromium, webkit]
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+      image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
       options: --ipc=host --init
     defaults:
       run:
@@ -131,7 +131,7 @@ jobs:
           node-version-file: .nvmrc
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with: { install: false }
-      - run: bash scripts/install-ci-ubuntu-packages.sh build-essential
+      - run: bash scripts/install-ci-ubuntu-packages.sh build-essential python3
       - run: npm run dependencies:ci
       - run: npm run build:connect && npm run build:sdk
       - run: npm run typecheck:e2e && npm run test:fixtures:check

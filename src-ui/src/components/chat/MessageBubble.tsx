@@ -31,6 +31,7 @@ import { Button } from '../Button';
 import { useDockDeliveryPort } from '../chat-dock/useDockDeliveryPort';
 import {
   AutomationChatHeldContext,
+  supportsHostAnswerActions,
   useOptionalConversationConnection,
 } from '../conversation/ConversationConnectionContext';
 import { ConversationDeliveryNotice } from '../conversation/ConversationDeliveryNotice';
@@ -325,14 +326,9 @@ function MessageBubbleComponent({
   const chatWorkspace = useChatWorkspacePreview().enabled;
   const isMobile = useIsMobile();
   const connection = useOptionalConversationConnection();
-  // #5869: a held chat's content stays in it, so its messages offer no
-  // Add to Task and no share link; the menus list what is withheld,
-  // disabled, with the reason.
+  const hostAnswerActions = supportsHostAnswerActions(connection);
   const automationChatHeld = useContext(AutomationChatHeldContext);
-  const hostTaskSurface =
-    !connection?.record &&
-    (!connection?.station || connection.station.routeKind === 'host');
-  const hostTaskActions = !automationChatHeld && hostTaskSurface;
+  const canExportContent = hostAnswerActions && !automationChatHeld;
   const textContent = typeof msg.content === 'string' ? msg.content : '';
   // The user's own message until the agent has it (`messageDeliveryState`).
   // Hoisted above the early returns below: hooks run unconditionally.
@@ -591,9 +587,22 @@ function MessageBubbleComponent({
     isAssistant && !rowIsLiveTurn && resendSource && onResendFromMessage
       ? () => onResendFromMessage({ ...resendSource, mode: 'regenerate' })
       : undefined;
-  const feedbackConversationId = replaying
-    ? undefined
-    : (activeSession.conversationId ?? activeSession.id);
+  const rating =
+    hostAnswerActions &&
+    !replaying &&
+    isAssistant &&
+    textContent &&
+    rowAgentSlug ? (
+      <MessageRating
+        conversationId={activeSession.conversationId ?? activeSession.id}
+        messageIndex={idx}
+        messagePreview={textContent.slice(0, 200)}
+        agentSlug={rowAgentSlug}
+        turnId={msg.turnId}
+        sessionId={msg.sessionId}
+        projectSlug={activeSession.projectSlug}
+      />
+    ) : null;
   const registeredRowAgent = rowAgentSlug
     ? agents.find((candidate) => candidate.slug === rowAgentSlug)
     : undefined;
@@ -728,7 +737,7 @@ function MessageBubbleComponent({
   // carry no surrogate action. On desktop it is a row of the bubble's ⋯ menu,
   // like an answer's "Add to Task"; the phone sheet lists it itself.
   const userTaskTarget =
-    hostTaskActions &&
+    canExportContent &&
     !replaying &&
     msg.role === 'user' &&
     msg.sourceEventId &&
@@ -758,7 +767,7 @@ function MessageBubbleComponent({
       ? {
           reason: automationChatHeld,
           addToTask: Boolean(
-            hostTaskSurface &&
+            hostAnswerActions &&
               !replaying &&
               msg.sourceEventId &&
               msg.sessionId &&
@@ -819,7 +828,7 @@ function MessageBubbleComponent({
       />
     ) : null;
   const traceLink =
-    developerToolsEnabled && msg.traceId && !hasTurnFooter ? (
+    hostAnswerActions && developerToolsEnabled && msg.traceId ? (
       <a
         href={`/developer/telemetry?filters=${encodeURIComponent(JSON.stringify({ trace: [msg.traceId] }))}`}
         target="_blank"
@@ -860,7 +869,7 @@ function MessageBubbleComponent({
     ) : null;
   const metadataControls = (
     <>
-      {traceLink}
+      {!hasTurnFooter && traceLink}
 
       {/* Desktop: the user's bubble carries the same copy icon as an
           answer, sharing its corner with the overflow menu. */}
@@ -874,21 +883,7 @@ function MessageBubbleComponent({
       )}
       {msg.role === 'assistant' && !hasTurnFooter && desktopCopy}
 
-      {msg.role === 'assistant' &&
-        textContent &&
-        !hasTurnFooter &&
-        feedbackConversationId &&
-        rowAgentSlug && (
-          <MessageRating
-            conversationId={feedbackConversationId}
-            messageIndex={idx}
-            messagePreview={textContent.slice(0, 200)}
-            agentSlug={rowAgentSlug}
-            turnId={msg.turnId}
-            sessionId={msg.sessionId}
-            projectSlug={activeSession.projectSlug}
-          />
-        )}
+      {!hasTurnFooter && rating}
     </>
   );
   // The row's identity facts. The phone sheet states them first, above its
@@ -962,12 +957,12 @@ function MessageBubbleComponent({
   const basisLabels = answerBasisLabels(textContent, settledAt);
   const answerTurnId = msg.turnId;
   const answerReady =
+    hostAnswerActions &&
     answerTurnId &&
     answerSessionId &&
     msg.answerEligible === true &&
     (!isLastMessage || !activeSession.isThinking);
   const basisChip =
-    !connection?.record &&
     isAssistant &&
     answerReady &&
     turnCompletedNormally(msg) &&
@@ -1005,13 +1000,7 @@ function MessageBubbleComponent({
     automationChatHeld && isAssistant
       ? {
           reason: automationChatHeld,
-          addToTask: Boolean(
-            hostTaskSurface &&
-              msg.turnId &&
-              answerSessionId &&
-              msg.answerEligible === true &&
-              (!isLastMessage || !activeSession.isThinking),
-          ),
+          addToTask: Boolean(answerReady),
           regenerate: Boolean(!rowIsLiveTurn && resendSource),
           fork: Boolean((!isMobile || showSignatureActions) && turnForkSource),
         }
@@ -1030,7 +1019,7 @@ function MessageBubbleComponent({
           load={loadTurnActionsMenu}
           componentProps={{
             taskTarget:
-              hostTaskActions && answerReady
+              canExportContent && answerReady
                 ? {
                     sessionId: answerSessionId,
                     followUpMessageId: activeSession.followUpEnabled
@@ -1047,7 +1036,7 @@ function MessageBubbleComponent({
               !isMobile || showSignatureActions ? onForkFromTurn : undefined,
             readAgent: rowAgentSlug,
             readText:
-              hostTaskActions && isAssistant && !rowIsLiveTurn
+              hostAnswerActions && isAssistant && !rowIsLiveTurn
                 ? textContent
                 : undefined,
             onRegenerate: regenerate,
@@ -1066,7 +1055,7 @@ function MessageBubbleComponent({
                     },
                     accountableHuman,
                     shareContent:
-                      !automationChatHeld && msg.provenance !== undefined ? (
+                      canExportContent && msg.provenance !== undefined ? (
                         <LazyBoundary
                           load={loadShareAnswerButton}
                           componentProps={{ provenance: msg.provenance }}
@@ -1093,30 +1082,10 @@ function MessageBubbleComponent({
   // sheet's action group.
   const footerActions = (
     <>
-      {developerToolsEnabled && msg.traceId && (
-        <a
-          href={`/developer/telemetry?filters=${encodeURIComponent(JSON.stringify({ trace: [msg.traceId] }))}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="message__trace"
-          title={`Trace: ${msg.traceId}`}
-        >
-          {msg.traceId.slice(-8)}
-        </a>
-      )}
+      {traceLink}
       {desktopCopy}
       {!isMobile && turnActions}
-      {textContent && feedbackConversationId && rowAgentSlug && (
-        <MessageRating
-          conversationId={feedbackConversationId}
-          messageIndex={idx}
-          messagePreview={textContent.slice(0, 200)}
-          agentSlug={rowAgentSlug}
-          turnId={msg.turnId}
-          sessionId={msg.sessionId}
-          projectSlug={activeSession.projectSlug}
-        />
-      )}
+      {rating}
     </>
   );
   // #926 amendment (owner, 2026-10): Basis stays visible at rest, beside
@@ -1558,29 +1527,53 @@ function MessageBubbleComponent({
               }
             />
           </HostImagesContext.Provider>
-          {taskProposal && msg.turnId && answerSessionId && (
-            <LazyBoundary
-              load={loadTaskProposalCard}
-              shareAcrossMounts
-              componentProps={{
-                proposal: taskProposal,
-                sessionId: answerSessionId,
-                conversationId: activeSession.conversationId,
-                turnId: msg.turnId,
-                projectId: activeSession.projectSlug,
-              }}
-              pending={<TaskProposalDetails proposal={taskProposal} />}
-              unavailable={(retry) => (
-                <>
-                  <TaskProposalDetails proposal={taskProposal} />
-                  <LazyBoundaryError
-                    surface={{ id: 'task-proposal', label: 'Task proposal' }}
-                    onRetry={retry}
-                  />
-                </>
-              )}
-            />
-          )}
+          {taskProposal &&
+            msg.turnId &&
+            answerSessionId &&
+            (canExportContent ? (
+              <LazyBoundary
+                load={loadTaskProposalCard}
+                shareAcrossMounts
+                componentProps={{
+                  proposal: taskProposal,
+                  sessionId: answerSessionId,
+                  conversationId: activeSession.conversationId,
+                  turnId: msg.turnId,
+                  projectId: activeSession.projectSlug,
+                }}
+                pending={<TaskProposalDetails proposal={taskProposal} />}
+                unavailable={(retry) => (
+                  <>
+                    <TaskProposalDetails proposal={taskProposal} />
+                    <LazyBoundaryError
+                      surface={{ id: 'task-proposal', label: 'Task proposal' }}
+                      onRetry={retry}
+                    />
+                  </>
+                )}
+              />
+            ) : (
+              <section className="task-proposal" aria-label="Task proposal">
+                <span className="task-proposal__eyebrow">
+                  Task proposal · Read only
+                </span>
+                <TaskProposalDetails proposal={taskProposal} />
+                <p className="task-proposal__note">
+                  {automationChatHeld ? (
+                    automationChatHeld
+                  ) : connection?.record ||
+                    !connection?.station?.stationName ? (
+                    'Open the original chat to create this Task.'
+                  ) : (
+                    <>
+                      Open this chat on{' '}
+                      <strong>{connection.station.stationName}</strong> to
+                      create this Task.
+                    </>
+                  )}
+                </p>
+              </section>
+            ))}
         </div>
         {msg.role === 'assistant' && msg.turnCutOff === 'max-tokens' ? (
           // The engine stopped at its output limit, so the reply above ends
@@ -1669,20 +1662,7 @@ function MessageBubbleComponent({
         >
           {profileAvatar}
           {msg.role === 'user' ? userMessageMenu : turnActions}
-          {isAssistant &&
-            textContent &&
-            feedbackConversationId &&
-            rowAgentSlug && (
-              <MessageRating
-                conversationId={feedbackConversationId}
-                messageIndex={idx}
-                messagePreview={textContent.slice(0, 200)}
-                agentSlug={rowAgentSlug}
-                turnId={msg.turnId}
-                sessionId={msg.sessionId}
-                projectSlug={activeSession.projectSlug}
-              />
-            )}
+          {rating}
           {replySignature}
         </MessageActionBar>
       ) : (

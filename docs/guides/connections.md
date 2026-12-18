@@ -432,14 +432,26 @@ approval of that request supersedes the unsaved grant. Nothing needs removing
 on the computer. A phone's first Station, including a plain-HTTP loopback
 address, saves its approved access even though saving it selects that Station.
 
-On the sending Station, operators can choose either or both requests.
-Other sign-ins can still connect their own device. The saved address form
-offers task setup only to an operator. The connection dialog checks the
-sending Station again before enabling that choice.
+On the sending Station, operators can choose either or both requests. To
+use a normal sign-in on that computer, enable **Local task connections** in
+**Settings → Advanced → Feature previews** on a personal Station. Open
+Station in the desktop app or start a browser with `station open`. Other
+sign-ins can still connect their own device.
 
 - **Use the destination from this device** saves this device's approved access.
 - **Let the current Station send work to the destination** requests a separate,
   server-held delegation grant.
+
+Already paired this device? Stay on the Station that should **send** the
+work. In **Stations you can open**, expand the destination’s saved direct
+address and choose **Connect for tasks**. Check the direction and the
+address before continuing. Station checks that the saved identity still
+matches. This shortcut leaves your device pairing alone. If the sender
+already has a connection, choose **Review task access** to see what it
+allows. A connection saved for room mirroring alone cannot send tasks.
+
+For a tunnel or broker address that only this device can use, open **Other
+Stations → Connect for tasks** and enter an address the sender can reach.
 
 Use **Fleet name** to give the task connection a short, familiar name.
 Leave it blank to use the destination address. Another address for the
@@ -448,16 +460,34 @@ already saved, review it in **Other Stations**. Starting setup again keeps
 the saved connection, even if another request finishes during approval.
 Check the receiving Station and revoke any unused grant before trying again.
 
+With the preview, choose **Review in the desktop app** or **Review in a new tab**.
+Check the sending Station, the receiving Station and its address. Choose
+**Request task access** and return to setup. Only then does the sender ask the
+receiver. After a reload or a Station switch, use the same sign-in and
+destination address in this tab to resume the request. Each review opens
+independently, so check the destination in that window before approving.
+The operator can still request
+access directly and is the only one who can replace or remove a saved connection.
+
 Each request has its own six-digit number. Give the receiver’s approver the
 number shown for the access they are reviewing. A different number turns that
-request down. Peer enrollment also requires an
-operator-authorized session on the controlling Station; ordinary paired-device
-access cannot manage peer credentials. If that authority is unavailable, the
-dialog explains the limitation instead of asking for an operator key. Existing
-trusted approval surfaces remain the remedy; this flow does not implement
-remote operator elevation. A refused peer request keeps its reference for retry
-from an operator session. **Request access for this device** remains available
-independently, so peer setup cannot prevent Device pairing.
+request down. Choose **Check approval** to save the task connection.
+**Request access for this device** remains available independently.
+
+To end a task connection, check both Stations.
+
+- On the **receiver**, open **Manage Station → Devices with access**. Find
+  the **Incoming Station** entry and choose **Change access → Revoke access**.
+  This stops future use of that grant. If you see a message to ask the
+  operator, have them revoke it on this Station.
+- On the **sender**, the operator can choose **Manage Station → Other
+  Stations → Remove** with **Local task connections** enabled. Check the name
+  and address before confirming. This forgets the stored credential here.
+  The receiver's grant, saved SSH profile and this device's own sign-in
+  are separate.
+
+Running tasks can continue. Check their status where they started before
+sending the same work again.
 
 Peer enrollment presents the receiver's own address as its `Origin`. A receiver
 published through a local Tailscale Serve HTTPS mapping to its own API or
@@ -1860,6 +1890,13 @@ history but cannot stage or commit. It can still create a `.claude` or
 would load: check for one before you start such a session yourself. The readiness entry is macOS-only;
 `station doctor` answers both questions on Linux too.
 
+If Station refuses a Linux start because it cannot isolate the D-Bus session
+address, check `DBUS_SESSION_BUS_ADDRESS` in the desktop session and the
+connection settings. Every listed address must use a filesystem socket
+(`unix:path`) outside the workspace and other mounted folders. Use the
+filesystem bus provided by your desktop session. Removing the variable
+alone leaves abstract sockets reachable on the shared network.
+
 A confined session also gets only an allowlisted environment. Variables you
 set in the connection's `env` pass, as do paths, locale, proxy and TLS
 settings, `CLAUDE_*` and `ANTHROPIC_*`, the git author and committer
@@ -1928,7 +1965,15 @@ from a device you granted full access) runs under a Codex permission profile
 Station defines, `station-workspace`. Its sandbox lets it write only inside
 its folder and its temp directories, and on macOS it cannot create, change or
 read any `.codex` or `.claude` directory in the folder, at any depth, which
-other sessions there would load. It ignores every
+other sessions there would load. The profile also denies commands access to
+Station's private data and common credential locations, including SSH keys
+and the selected Codex login file. If a project or its Git directory would
+reopen one of those locations, Station stops the launch. Choose a project
+outside the private folder. Chats without a project can still use their
+own workspace. Codex itself uses its own login to reach the model. This
+command sandbox does not isolate the entire engine.
+
+Station ignores every
 `sandbox_workspace_write.writable_roots` setting and every `sandbox_mode` or
 `default_permissions` setting, whether from the folder's configuration or
 your own. It also ignores `sandbox_workspace_write.network_access`: to give

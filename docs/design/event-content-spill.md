@@ -1,13 +1,13 @@
 # Event content spill: keep runtime events small, store large values once
 
-> **Reading status: accepted direction, implemented on
-> `feat/event-content-spill-20261026` (not yet merged).** Owner decisions on
+> **Reading status: accepted direction, implemented; merged from
+> `feat/event-content-spill-20261026` in #4247 on 2026-10-27.** Owner decisions on
 > the original open questions are recorded in [Owner decisions](#owner-decisions);
 > where the implementation differs from this note, see
 > [Implementation status](#implementation-status). Current behavior is owned by
 > [EventStore](../../src-server/services/orchestration/event-store.ts), the
 > spill planner ([event-content-spill.ts](../../src-server/services/orchestration/event-content-spill.ts))
-> and the [Module map](../architecture/module-map.md). Line references in the
+> and the [orchestration module map](../architecture/modules/orchestration.md#sessionquerymodule). Line references in the
 > problem and reader sections are to `origin/main` at `2ae604ccc1c`. Claims
 > marked **(source)** were inferred from reading the code path.
 

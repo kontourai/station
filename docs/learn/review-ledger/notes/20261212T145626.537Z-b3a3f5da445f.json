@@ -1,0 +1,19 @@
+{
+  "revision": "e607ac98cfb8e245d483d5a437ca604b4ea7853b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The shared conversation body now imports the chat control directly. The Permissions page retains the separate form for managing all chats.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked ComposerModeSheet and its draft Autopilot section. Choosing a duration still respects the managed block, and the engine policy and approval path are unchanged.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/badges/ComposerModeSheet.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified the reply chip, duration choices, Stop and managed refusal. Station switches now close the menu even if the destination reuses a session ID. Settings can still stop an active grant when the preview is off.","inputs":["docs/design/chat-composer.md","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/conversation/AutopilotPostureControl.tsx","src-ui/src/views/settings/__tests__/AutopilotGrantSettings.test.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the shared conversation renderer. Moving the grant controls leaves Activity, transcript state, draft identity and the focus destination in their existing owners.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the host match and scoped grant reader for both chat controls. A new Station or sign-in gets a separate query key. The same-ID switch tests cover the badge and an open Autopilot menu.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/conversation/DelegationGrantPostureBadge.tsx","src-ui/src/hooks/useGrantAuthority.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Account-bound browser participation uses the shared Project label. The incoming Station row retains its own revocation check. The invitation still starts read-only, and the role and Device grant both limit replies.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the grant control imports and authority partitioning against the conversation boundary rules. The gate and both same-ID Station switch scenarios passed.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

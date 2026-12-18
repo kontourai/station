@@ -1,0 +1,15 @@
+{
+  "revision": "b0052982ae886a3cab1957cbbab482f3e7c14665",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Verified the new Flow cancellation, active assignment and reconciliation rules against the assignment routes. The terminal operator socket, S3 source API, and the versioned integration requirements retain their existing behavior and anchors.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Verified the new Flow cancellation, active assignment and reconciliation rules against the assignment routes. The terminal operator socket, S3 source API, and the versioned integration requirements retain their existing behavior and anchors.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/automations.md","note":"Compared sender consent cookies and runner refusal evidence to the Automations ingress assumptions. Neither change permits Funnel or adds a public listener. The GitHub monitor still needs no incoming webhook.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the Station Fleet entry and public links. The saved Station chooser remains within the Fleet preview. Enabling previews confers no new permission, and has no effect on Codex tool families, learning controls or their defaults.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Station Fleet entry and public links. The saved Station chooser remains within the Fleet preview. Enabling previews confers no new permission, and has no effect on Codex tool families, learning controls or their defaults.","inputs":["docs/user/settings.md"]}
+  ]
+}

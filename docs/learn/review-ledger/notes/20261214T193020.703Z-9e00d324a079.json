@@ -1,0 +1,7 @@
+{
+  "revision": "5b32a6e17474005e270e6bf136c2168a4f13ca12",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the merged Devices editor and tests. Save applies the selected permissions to the expected scope, Cancel discards edits and restores keyboard focus on both layouts, and guest terminal restrictions still apply. Incoming Stations retain a distinct, permission-gated revocation action.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/station/__tests__/StationDevices.test.tsx"]}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "revision": "00a4975dbd481de2ccefba8df3c4d9435994e542",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Traced the Station list through the desktop welcome, skip, retry and deferred restart states. Connect a Station opens remote pairing after Later and while approval is pending. The engine chooser still lives on Home and the task access decision remains separate.","inputs":["docs/design/connections-onboarding.md","src-ui/src/__tests__/OnboardingGate.test.tsx","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked desktop setup state and the existing connection event handler. The new branch changes which dialog is offered. It leaves native profile restoration, mobile readiness, credential custody and pairing deep links alone.","inputs":["docs/design/native-capabilities.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Compared the saved Station page and the connection manager after local setup. Set up on this computer remains a separate action. Connecting remotely opens the existing consent dialog, and requesting task access still checks the sending sign-in and destination identity.","inputs":["docs/guides/connections.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the Station manager route and its independent broker setup action. The desktop dialog choice does not affect the iOS fixture entry or broaden the historical simulator evidence.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the desktop choice against first-run usage sharing. Opening a connection dialog does not acknowledge a destination, persist a preference or publish usage.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/components/OnboardingGate.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified welcome, skip, installation and deferred restart against DesktopSetup and OnboardingGate. After Later the connection list can still open the remote form. The saved Stations page and tray keep their explicit local setup action.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

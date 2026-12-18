@@ -111,7 +111,8 @@ rows expose their metadata and link to the Session for surrounding context.
 No input or result body is read until that row is selected. The compact answer
 inspection remains a separate entry point.
 
-On phones, **Answer details and actions** contains **Basis**. On desktop, the
+For answers on the current Station, **Answer details and actions** on a
+phone contains **Basis**. On desktop, the
 settled answer's **Basis** chip stays visible. Both open Chat inventory scoped to that answer
 ([#926 amendment](https://github.com/kontourai/station/issues/926#issuecomment-6273381066)).
 It reads plain **Basis** for an unassessed answer, which is nearly every answer
@@ -140,7 +141,28 @@ the dock is maximized. Slash commands, `/model` and `@` file results all open
 through one anchored popup outside the composer, so no composer clipping can cut
 them off. The `@` list closes when the input loses focus (pressing inside the
 list does not take focus) and reopens when focus returns with the caret in an
-`@` query. Child transcripts use the chat pane. Its title becomes an ancestor breadcrumb while the dock controls stay visible. Back, Escape and system Back return to the parent; each child keeps its own reader. Engine tool results join their recorded call IDs in the shared tool rows. Live child-work state refreshes the reader and stops polling when the child settles.
+`@` query.
+
+These menus follow the caret, read by the
+[trigger detector](../../src-ui/src/lib/composerTrigger.ts). `@` opens for the
+word at the caret anywhere in the draft, including after an opening bracket or
+quote, but not inside a word such as an email address. `/` opens only for the
+message's first word, because a command runs as the whole message; with text
+after that word, choosing a command replaces the word and keeps the text.
+`#` is detected for pull request references but opens no menu yet. Moving the
+caret out of the word closes its list, and a word longer than 256 characters
+is treated as pasted text. One
+[ranking rule](../../src-ui/src/components/AutocompleteSelector.tsx) orders commands and
+the `/model` list: whole name, name prefix, a word
+in the name, anywhere in the name, letters in order from a word start, then
+description words. Aliases count as names; ties keep a fixed order. `@` files
+keep the order the Station's workspace index ranks them in. The lists
+take Arrow keys, Enter and Tab from the textarea (Enter that ends an IME
+composition stays with the IME), name the highlighted row through
+`aria-activedescendant`, keep it on the same item while results refresh and
+scroll it into view. A pointer press selects without moving focus.
+
+Child transcripts use the chat pane. Its title becomes an ancestor breadcrumb while the dock controls stay visible. Back, Escape and system Back return to the parent; each child keeps its own reader. Engine tool results join their recorded call IDs in the shared tool rows. Live child-work state refreshes the reader and stops polling when the child settles.
 A child reader names its parent above the transcript. A running engine child
 with a reported steer target can receive text in its own bottom composer when
 the operator can continue its parent conversation. The child's reported model
@@ -517,9 +539,10 @@ server keeps each paired Station's last handshake answer and returns it with
 `GET /api/environments/peers` without waiting on a probe
 ([peer readiness](../../src-server/services/peers/peer-readiness-service.ts));
 each read refreshes stale answers in the background, and the open list re-reads
-every 5 seconds. A peer not yet probed, or one from an older host that reports
-no readiness, stays choosable. The
-current choice is never hidden. A caller
+every 5 seconds. A stale or future-dated success is omitted during refresh.
+Missing readiness is unknown and the peer stays choosable. The task launcher
+offers **Connect a Station for this task** only when the sender confirms that
+this sign-in can request access. The current choice is never hidden. A caller
 whose authority observation reports a grant without `orchestration:operate`
 is offered This Station only; any failed read of the observation (an older
 Station without it, a refusal, a server error or an unreadable body) hides
@@ -532,8 +555,12 @@ when Paired Station chats is off or the destination uses SSH,
 retaining portable Project/resource admission and the explicit no-fallback
 refusals; **Run task** starts a task and does not place or migrate a
 foreground chat on a peer. Once the task is accepted the composer closes
-and the dock shows **Task started on <Station>.** with **Open task** into
-Chat. **Connect a Station for this task** keeps the
+and the dock shows **Task started on <Station>.** The dock and the start
+composer share one **Open task** action. It opens the sender’s Activity
+record for a peer and the local child Session for a local run. If a remote
+dispatch returns no sender record, the confirmation has no link. With
+Paired Station chats off, a peer record shows read-only task output through
+the sender’s authorized events API. **Connect a Station for this task** keeps the
 task draft, chosen Station and Project resource while setup opens; returning
 refreshes discovery and still requires an explicit **Run task** action.
 Editing the task message updates the originating draft, so Cancel retains
@@ -584,6 +611,10 @@ enforcement still applies when its summary cannot be read. A failed Stop stays
 visible and retryable; a failed Task stop keeps the confirmation open.
 Full access, arbitrary folders, remote mentions, offline copies/replay, personal
 defaults and local skill/workspace integrations are unavailable on relayed chats.
+A relayed chat uses the receiver’s Project list. Project details, Project
+approval defaults and live rewind are unavailable over this route. Direct
+and relayed chats omit the sender’s **Basis** action because it looks up
+answers on the sender.
 
 ### Continuing a chat on a paired Station
 
@@ -616,9 +647,10 @@ earlier ones. The source conversation is left as it was.
 
 Recovery matches the Agent handoff. The request is kept in session storage under
 one key until a definite answer, and the receiver answers a repeated key with the
-conversation it created. The dock then opens a tab bound to that Station's
-connection under the imported id. The first turn goes through the tab's own
-durable sender and relay `chat` leaf, like any paired chat message.
+conversation it created. The picker reads Projects through the peer connection
+that imports the chat. The dock binds the imported id to that same peer, even
+if this browser also has a direct Device sign-in. The first turn goes through
+the tab's durable sender and the relay `chat` leaf.
 
 With **Parallel worktree changes** enabled on the source and **Paired Station
 chats** on both Stations, choose **Review last turn’s patch**. Read the diff,
@@ -1566,12 +1598,19 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   on Home.
   On desktop a picker opened from **Run settings** stays inside the
   composer’s column. Escape returns to **Run settings** and a click outside
-  closes both. The approval picker's first line says
-  the mode in effect as the engine confirmed it, or that the engine has not
-  confirmed one yet; its list and the chip both call the broadest mode
-  **Full access**.
+  closes both. The approval picker says when changes apply. Above the choices it
+  shows the mode the engine confirmed or says it has yet to report one. The
+  selected row explains that engine’s limits. The comparison below the list shows
+  engine-specific details for other available choices. Managed modes remain
+  disabled and the policy and reviewer stay visible. The list and chip both
+  call the broadest mode **Full access**. Choosing it requires confirmation,
+  including when saving it as a default for new chats.
   The running chip shows engine-confirmed values or a pending/restart state. Personal defaults
-  apply to new interactive chats; saving a future default is explicit.
+  apply to new interactive chats. Checking the save box prepares a future
+  default. Picking a mode saves it and applies it to this chat. Saving the
+  current mode leaves the chat’s own choice alone. The picker marks the
+  saved preference after Station acknowledges it. A timed Autopilot grant
+  sits outside that choice and never becomes a default.
 - New-chat and running-chat selectors use `ComposerChoice` for the caption,
   value, optional Agent icon, and chevron; picker behavior stays with each caller.
   In the tool row a chip is one 28px line (44px on touch): the caption is in the
@@ -2031,7 +2070,10 @@ request opens a single draft.
 A completed answer with a valid proposal and a known source Session displays
 the brief while Station loads its controls. If loading fails, the title, goal,
 checklist and first step remain readable. **Retry** loads the controls again
-without creating a Task.
+without creating a Task. In a paired chat or a conversation record, the brief
+is read-only. Open the original chat on its Station to create the Task.
+While an automation rule holds the original chat, the brief stays readable
+and explains why **Create Task** is unavailable.
 
 Chat actions offers **New Task from this** for a writable Station conversation,
 sending shaping instructions in the same conversation after its tools and
@@ -2286,6 +2328,15 @@ The inbox list has no list-level overflow menu (each row has its own ⋯): a
 failed read offers Retry, disabled while the re-read runs. Full-size cards in the desktop and mobile Inbox share the title and project
 column. Status and one time align on the right. Hover or keyboard focus exposes
 the desktop row's ⋯ menu. A touch row keeps the agent named beside its mark.
+
+With **Station Fleet** enabled, global History offers other Stations this
+device can open. Select a saved sign-in to browse its recent chats. The
+[chooser](../../src-ui/src/components/chat/StationHistoryChooser.tsx)
+checks that [exact connection](../../src-ui/src/connections/history-profile.ts)
+and its current permissions. It never borrows a task connection. Selecting a
+chat switches to the original Station after normal navigation checks.
+Project-scoped History stays on its own Station. This is a live view. It
+neither merges histories nor changes the owner of a conversation.
 
 With the Pull request agent feedback preview enabled, the inbox also shows
 linked pull request chips and observed worktree diff counts. The PR chip opens

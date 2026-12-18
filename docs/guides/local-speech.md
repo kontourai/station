@@ -152,6 +152,11 @@ Leaving the foreground, closing the chat surface or changing services ends
 the call. To hear an individual answer, choose **Read aloud** in its answer
 actions.
 
+**Read aloud** and **Read replies aloud** use the selected speech service
+for chats on the active Station. Replies from paired Stations stay out of
+that service, even when you open the chat through a direct connection.
+To use playback there, open that Station as your active connection.
+
 The floating **Voice pill** uses a separate Nova session. Its transport and
 tool availability are independent of speech in an existing chat.
 
