@@ -312,6 +312,10 @@
   max-width: calc(100vw - 24px);
   opacity: 1;
   visibility: visible;
+  /* The kit (1.21) offsets a hidden bubble toward its trigger and eases it
+     out from there on hover; this tip is shown while it exists, so it
+     rests where its own style places it. */
+  translate: none;
   white-space: normal;
   overflow-wrap: anywhere;
 }

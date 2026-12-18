@@ -24,7 +24,8 @@ export const MOTION_ATTRIBUTE = 'data-motion';
  * Present (`on`) when the person opted into page and component transitions.
  * Styles gate on it together with the absence of reduced motion — see
  * `prefersMotionTransitions` (lib/reduced-motion.ts) and the
- * `motion-transitions.css` contract — so the attribute alone never animates.
+ * gates in `app-shell/view-transitions.css` and `styles/component-motion.css`
+ * — so the attribute alone never animates.
  */
 export const MOTION_TRANSITIONS_ATTRIBUTE = 'data-motion-transitions';
 
