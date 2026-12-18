@@ -143,6 +143,7 @@ export const STATION_HOME_ROOTS: Readonly<
   'setup-imports.json': 'state',
   skills: 'state',
   'station-home-recovery.json': 'state',
+  'task-benchmark-runs.json': 'state',
   'task-captures': 'state',
   // #4508: recorded GitHub follow-ups and their cursors, per Task.
   'task-follow-ups': 'state',

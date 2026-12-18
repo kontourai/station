@@ -176,6 +176,7 @@ describe('Station home store registry (#2675 D)', () => {
     expect(
       classifyStationHomeRoot('principal-notifications.json.previous'),
     ).toBe('state');
+    expect(classifyStationHomeRoot('task-benchmark-runs.json')).toBe('state');
     expect(classifyStationHomeRoot('instances.json.previous')).toBe('live');
     expect(classifyStationHomeRoot('never-heard-of-it')).toBeUndefined();
   });
