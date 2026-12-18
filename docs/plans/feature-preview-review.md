@@ -345,6 +345,24 @@ which the device control decision documents, but the chat card still says
 failure, which needs a new proposal state, before the setting replaces the
 switch. A live on and off comparison is still owed.
 
+## Task resume stays in preview
+
+The December 17 review found that turning the preview off did not stop a
+resume already waiting for the Task's worktree custody and the store lock: the
+write still moved the Task to ready. The service now rechecks the preview
+under the lock, before authority, any write or any retry, and refuses with
+`task_resume_unavailable`. The [next review](../../config/feature-previews/task-resume.json)
+moves from January 12 to January 22.
+
+Main already covered the 14-day boundary, canceled Tasks, an eligible Task
+resumed and dispatched, and refused agents and devices. The new
+[route test](../../src-server/runtime/routes/__tests__/runtime-routes-task-resume.test.ts)
+covers turning the preview off after admission, an in-progress Task and an
+unknown Task. Older clients show **Resume** only while the catalog lists the
+preview as enabled, so graduation needs an enabled, graduated entry for
+personal Stations. A live comparison with an eligible Task on a Project board
+item is still owed.
+
 ## Original December 16 assessment
 
 The tables below preserve the original January dates and proposals for
