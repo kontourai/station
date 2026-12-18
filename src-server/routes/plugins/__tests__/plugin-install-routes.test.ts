@@ -328,7 +328,7 @@ describe('plugin-install-routes', () => {
     );
   });
 
-  test('preview reports a Pane id or layout slug in the reserved Kit pane namespace (#2901)', async () => {
+  test('preview reports a Pane id in the reserved Kit pane namespace, not a portable layout slug alone (#2901)', async () => {
     const root = makeTempDir('station-plugin-preview-');
     const sourceDir = join(root, 'source-plugin');
     mkdirSync(sourceDir, { recursive: true });
