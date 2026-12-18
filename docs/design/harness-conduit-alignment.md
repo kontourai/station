@@ -12,7 +12,8 @@
 >
 > **Evidence snapshot:** source inspection of Station `origin/main` at
 > `cfded76c8d`, Conduit (`kontourai/conduit`) `origin/main` at `6d3d0fe`
-> (the 0.9.0 release commit; npm `latest` was still 0.8.0, which Station pins),
+> (the 0.9.0 release commit; npm `latest` was 0.8.0 at inspection time and
+> 0.9.0 published later on 2026-12-17, while Station still pins 0.8.0),
 > and primary protocol documentation read on 2026-12-17. No tests were run and no
 > live engine was exercised for this record. Line numbers refer to that
 > Station commit. Harness versions and protocol pages change often (ACP v2,
@@ -51,10 +52,10 @@ The alternatives are in [§5](#5-options).
 ### 1.1 Scope and the AI SDK engine work
 
 [#6634](https://github.com/kontourai/station/issues/6634) moves *Station's own
-engine* (VoltAgent and Strands) to the AI SDK. Its design record
-(`docs/design/ai-sdk-engine-consolidation.md`, on branch
-`docs/ai-sdk-own-the-seam` until that PR lands) owns the AI SDK host
-profile, which Conduit shipped in
+engine* (VoltAgent and Strands) to the AI SDK. Its [consolidation record](ai-sdk-engine-consolidation.md) (updated on
+[#6640](https://github.com/kontourai/station/pull/6640), branch
+`docs/ai-sdk-own-the-seam`) and [slice 4 engine design](ai-sdk-engine.md) own
+the AI SDK host profile, which Conduit shipped in
 [conduit#51](https://github.com/kontourai/conduit/pull/51) as
 `createAiSdkAdapter` and `@kontourai/conduit/ai-sdk`. This record does not
 touch `IAgentFramework`, `conduit-framework-adapter.ts` or that profile. It
@@ -87,7 +88,8 @@ for Claude.**
   ACP agent. One ACP profile would cover 21 built-in engines
   ([builtin-acp-engines.ts](../../src-server/providers/llm/builtin-acp-engines.ts)).
 - **OpenCode.** Conduit's `openCodeCapabilities` is a plugin profile, with
-  every phase `native`. Station drives `opencode serve` (HTTP and SSE) or
+  native decision and context injection on every phase (only the `stop` event
+  is `approximated`). Station drives `opencode serve` (HTTP and SSE) or
   `opencode acp`. It also *refuses* to start in a project that has plugins or
   custom tools, because their code runs without a permission request
   ([opencode-project-config.ts:396-431](../../src-server/services/acp/opencode-project-config.ts)).
@@ -168,7 +170,7 @@ Station's answer vocabulary is `accept | acceptForSession | decline | cancel`
 ([input-request.ts:210-219](../../packages/contracts/src/input-request.ts)).
 The staged evaluator's is `allow | deny | ask | defer`, where `ask` routes to
 a person and `defer` means no opinion
-([pre-tool-policy.ts:62-88](../../src-server/runtime/agents/pre-tool-policy.ts)).
+([pre-tool-policy.ts:62-89](../../src-server/runtime/agents/pre-tool-policy.ts)).
 Each adapter translates the result to its wire:
 
 | Harness | allow | session grant | deny | cancel | reason reaches the model | translator |
@@ -562,9 +564,15 @@ Each slice lands separately and can stop the plan.
    Extend `generate-runtime-conformance.mjs` with their rows. Each row is
    `host-bound` to the locked SDK version or, for binaries Station does not
    ship, to a host version recorded as `person-supplied`. Add a contract test
-   that each adapter's before-tool fidelity agrees with the matrix:
-   `toolPolicy` `partial` must be decision `native` or `approximated`, and
-   `unsupported` must be `unavailable` or `observational`. The test must also
+   that each adapter's before-tool fidelity agrees with the matrix. In
+   `ENGINE_CAPABILITY_MATRICES`, `toolPolicy` tracks Station's authored
+   pre-tool policy chain rather than interactive approval callbacks, so
+   `codex`, `copilot-sdk` and `muse` declare `toolPolicy: 'unsupported'` while
+   still having `before-tool` decision `native` on their approval channels.
+   The test checks that `toolPolicy` `partial` has `before-tool` decision
+   `native` or `approximated`, and that `unsupported` has decision
+   `unavailable` or `observational` unless the engine is explicitly listed as
+   approval-only. The test must also
    check that `systemPrompt` and `instructionsInFirstTurn` agree with
    session-start context. *Exit:* `npm run conduit:conformance:check` covers
    eight rows, and changing one matrix cell without its constant fails the
@@ -607,9 +615,9 @@ other after slice 1.
 
 ## 9. Proposed issues
 
-Only the first slice's issues are filed: Station slice 1 (Station items 1
-and 2 below) is #6665, and Conduit's `/acp` profile (Conduit item 1) is
-[kontourai/conduit#54](https://github.com/kontourai/conduit/issues/54). The
+Only the first Station and Conduit slices are filed: Station slice 1 (Station
+items 1 and 2 below) is #6665, and Conduit slice 2 (the `/acp` profile, Conduit
+item 1) is [kontourai/conduit#54](https://github.com/kontourai/conduit/issues/54). The
 rest wait until this record is accepted.
 
 **kontourai/conduit**

@@ -4,9 +4,9 @@
 > designs slice 4 of #6634: an engine that drives Station's agent loop on
 > the AI SDK directly, behind a Feature Preview. The engine seam it plugs
 > into is typed by #6653. Nothing here has shipped. The direction (option D,
-> AI SDK only, with a Station-owned seam) comes from the consolidation record
-> `docs/design/ai-sdk-engine-consolidation.md`, which lands with
-> [#6640](https://github.com/kontourai/station/pull/6640). Until then, the
+> AI SDK only, with a Station-owned seam) comes from the
+> [consolidation record](ai-sdk-engine-consolidation.md) (updated with that
+> decision on [#6640](https://github.com/kontourai/station/pull/6640)). Until then, the
 > [runtime types](../../src-server/runtime/types.ts), the
 > [framework adapters](../../src-server/runtime/frameworks/) and the
 > [configuration reference](../reference/config.md) own current behavior.
@@ -56,7 +56,7 @@ the seam, what the two current engines do:
 | Usage and cost | `onStepFinish` calls `afterModelGeneration` (line 1103). `onEnd` reads `totalUsage ?? usage` for `afterInvocation` (line 1341) | Sums `modelMetadataEvent` usage (strands-adapter.ts, lines 440–490) |
 | Structured output | `generateObject(prompt, schema)` with no tools. Callers that need tools run a tool pass, then a separate format pass with `tools: []` ([invoke-global.ts](../../src-server/routes/agents/invoke-global.ts), lines 196–219) | `structuredOutputSchema` on Strands (strands-adapter.ts, line 526) |
 | Abort | `abortSignal` passed through (line 789). Durable turns pass the lease signal ([durable-agent-invocation.ts](../../src-server/runtime/agents/durable-agent-invocation.ts)) | `cancelSignal` (strands-adapter.ts, line 228) |
-| Durable turns | `stationVoltModel` journals the model (line 1417). `native-entry:voltagent` records history (line 1395) | `durableStrandsModel` plus `native-entry:strands` (strands-adapter.ts, line 399) |
+| Durable turns | `stationVoltModel` journals the model (line 1417). `native-entry:voltagent` records history (line 1395) | `durableStrandsModel` ([framework-model-factory.ts](../../src-server/runtime/frameworks/framework-model-factory.ts), lines 379, 394 and 492) plus `native-entry:strands` (strands-adapter.ts, line 399) |
 
 ## 3. The loop: `streamText`, not `ToolLoopAgent`
 
@@ -250,7 +250,9 @@ composition runs outside it. `conformAgentHooks`
 lines 92–152) projects those hooks through Conduit.
 `stationFrameworkCapabilities` (lines 28–39) declares session-start and before-model unavailable,
 before-tool and after-tool native, stop approximated, and context injection
-unavailable.
+unavailable; it omits per-phase `influence` and sets deprecated
+`blocking: 'native'`, which Conduit expands to `decision: 'native'` on every
+phase.
 
 ### 5.2 Option one: Conduit's loop callbacks
 
@@ -323,8 +325,20 @@ gains a third row:
   (Conduit `docs/reference.md`, lines 132–133), which the journal also
   refuses.
 
-Whether Conduit's probe accepts a Station native after-tool claim over a
-framework profile that says approximated has not been checked
+Inspecting Conduit `v0.9.0` (`src/index.ts`, lines 387–406, 582–589 and
+784–803) shows two distinct probe behaviors. First, `lifecycle-after-tool`
+checks only `unavailable` versus non-`unavailable`, so Station's `native`
+after-tool lifecycle claim passes over `aiSdkCapabilities`'s `approximated`.
+Second, `decision-after-tool`, `decision-context-after-tool`, `decision-stop`
+and `decision-context-stop` fail as currently written:
+`stationFrameworkCapabilities` omits per-phase `influence` and relies on legacy
+`blocking: 'native'` (expanding `decision` to `native` on `after-tool` and
+`stop`), whereas `aiSdkCapabilities` declares `decision: 'unavailable'` on both
+phases and downgrades `deny` to `observe`. Step 4e must give
+`stationFrameworkCapabilities` explicit per-phase `influence` with
+`decision: 'native'` only on `before-tool` (matching `IAgentHooks`, where
+`afterToolCall` and `afterInvocation` only observe), which also updates the
+`after-tool` and `stop` decision cells on the Strands and VoltAgent rows
 ([open question 3](#11-open-questions)).
 
 ## 6. The stream event union
@@ -378,9 +392,11 @@ which nothing produces.
 - Type the 12 engine events (`start-step`, `finish-step`, the three `text-*`,
   the three `reasoning-*`, `tool-call`, `tool-result`, `finish` and `error`)
   and the 2 Station-injected requests as a discriminated union of 14 variants.
-  Carry a Station `finishReason` vocabulary (the relay recognizes stop,
-  tool-calls, max-tokens, length and cancelled, plus `tool-denied`, at
-  station-agent-adapter.ts, lines 435–448) instead of each engine's own words.
+  Carry a Station `finishReason` vocabulary (the relay recognizes `stop`,
+  `tool-calls`, `max-tokens`, `length` and `cancelled`/`canceled`/`aborted` at
+  station-agent-adapter.ts, lines 435–448, mapping anything else to `other`,
+  while `CompletionHandler` records `TOOL_DENIED_FINISH_REASON`, `'tool-denied'`,
+  from runtime types, line 80) instead of each engine's own words.
 - Move `usage` off the stream into the `IStreamResult.usage` promise, which is
   what the route reads.
 - Have each adapter map its native events into the union and drop the rest.
@@ -583,7 +599,7 @@ Each step is one PR.
 | 4b. Engine core | `ai-sdk-adapter.ts`: the `streamText` loop, the tool wrapper and hook projection, the stream mapper, usage, abort, `generateText` and `generateObject`, message assembly and persistence, the journal bindings. A registry entry, no setting yet | Durable conformance passes on three engines; adapter-internal tests pass; a VoltAgent-written conversation reads back | `UIMessage` shape differences from VoltAgent; denial parity (a denial ends the turn, [§3.3](#33-how-each-need-maps-onto-streamtext)) |
 | 4c. Behavior matrix | Move the [§9.2](#92-engine-behavior-matrix) cases into a seam-level suite | VoltAgent and Strands pass unchanged; the AI SDK engine passes, or each divergence has an issue | A moved case that stops reaching its behavior. Prove each one with fault injection |
 | 4d. Setting and preview | `ai-sdk` in the enums, the `ai-sdk-engine` preview, the selecting framework, the write refusal, and the single definitions in [§8.2–8.4](#82-step-limits), with their docs | With the preview off, the value is refused and VoltAgent runs; with it on, a turn runs on the AI SDK engine through `/chat`. Enabled and disabled paths tested at each entry point | Behavior changes for Strands users (`topP`, tool filters); a saved value on a downgraded Station |
-| 4e. Conduit row | `StationFrameworkKind`, the generator and the test add `ai-sdk` | Three rows, `conduit:conformance:check` passes | Probe rejecting a Station claim stronger than Conduit's AI SDK profile |
+| 4e. Conduit row | `StationFrameworkKind`, the generator and the test add `ai-sdk`; give `stationFrameworkCapabilities` explicit per-phase `influence` (`decision: 'native'` on `before-tool` only) | Three rows, `conduit:conformance:check` passes | Explicit per-phase `influence` changes the `after-tool` and `stop` decision cells on the existing `station-strands` and `station-voltagent` rows from `native` to `unavailable` |
 | 4f. Telemetry | `experimental_telemetry` gated by managed policy | With telemetry forbidden, no AI SDK span is created; with an OTLP destination, the turn's spans nest under `station.chat` | Span content leaking prompts if `recordInputs` defaults change |
 
 **Slice 4 exit:** conformance parity with the VoltAgent engine: the durable
@@ -611,9 +627,14 @@ Risks that span the slice:
 2. **Should the preview alone select the engine,** instead of `runtime: "ai-sdk"`
    plus the preview? `runtime` is not user-facing, so the preview is the only
    control a person sees.
-3. **Does Conduit's probe accept Station's native after-tool claim** on top of
-   an AI SDK profile that rates after-tool approximated? If not, the AI SDK
-   row records approximated until Station's own evidence is accepted.
+3. **Should the `station-ai-sdk` row declare `after-tool` lifecycle `native` or
+   `approximated`?** Conduit `v0.9.0`'s probe accepts `native` (`lifecycle-*`
+   checks only `unavailable` vs non-`unavailable`), and fails instead on
+   `after-tool` and `stop` `decision` unless `stationFrameworkCapabilities`
+   declares explicit per-phase `influence`
+   ([§5.4](#54-what-becomes-native-and-the-matrix)). Whether the row claims
+   `native` (Station's per-tool wrapper) or `approximated` (matching Conduit's
+   AI SDK profile) is a reporting choice, not a probe blocker.
 4. **Which tool-filter rule wins?** VoltAgent's narrower one is recommended.
    Check saved agents for trailing-`*` patterns that only Strands matches
    before deciding.
@@ -629,6 +650,6 @@ Risks that span the slice:
   [`src/ai-sdk.ts`](https://github.com/kontourai/conduit/blob/v0.9.0/src/ai-sdk.ts),
   [`docs/framework-bindings.md`](https://github.com/kontourai/conduit/blob/v0.9.0/docs/framework-bindings.md)
   and [`docs/reference.md`](https://github.com/kontourai/conduit/blob/v0.9.0/docs/reference.md)
-- The consolidation record, on [#6640](https://github.com/kontourai/station/pull/6640)
+- The [consolidation record](ai-sdk-engine-consolidation.md), updated on [#6640](https://github.com/kontourai/station/pull/6640)
 - The durable engine registry, on [#6647](https://github.com/kontourai/station/pull/6647)
 - npm registry metadata for `ai` and `@kontourai/conduit`, read on 2026-12-18
