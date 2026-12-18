@@ -87,7 +87,7 @@ On a phone: Switches are 44px, and sub-option indents are kept.
 
 1. **"11 previews are now ordinary features", with a link to where each went.** Two are partial: Brief graduates without Memory or Models, and Archive graduates without Pause. The examples named (Continue after a restart, Open and settled inbox, Snooze, Guided engine setup, Project overview) graduate fully. _(copy; slice 5.23)_
 2. **Ten user-visible previews in four groups, each stating its cost before you turn it on.** Examples are "Each wake is a model call" and "Your code leaves this computer". The copy is condensed from today's descriptions. _(copy; slice 5.23)_
-3. **Dependent previews are sub-options of their parent (Coordinator, then working picture and project supervision).** Today they are separate rows that say "Needs Coordinator chat". _(layout; slice 5.23)_
+3. **Dependent previews are sub-options of their parent (Coordinator, then project supervision).** The working picture became part of Coordinator chat on 2026-12-18. Today they are separate rows that say "Needs Coordinator chat". _(layout; slice 5.23)_
 4. **"Developer mode" sits at the foot of the page. It reveals the Developer group.** Developer pages are for people who ask for them. Today the switch sits in Settings › Advanced beside unrelated sections. _(layout; slice 5.23)_
 
 ### `settings-11` Developer: Logs
@@ -159,7 +159,7 @@ On a phone: As the previous screen.
 | Pause and archive Projects | Turn on by default | Only Archive graduates. Pause stays hidden. |
 | Project brief, memory and models | Turn on by default | Only the Brief graduates, as "Instructions for agents" under Project settings › General. Memory stays hidden, and "Models and effort" is removed as a section. |
 | Project schedules (inside Automations) | Hide for the first release | Owned by Projects. Stays off and hidden for the first release. Automations already supports editing and deleting these jobs. The form has no project picker, and failed runs have no Task link. |
-| Coordinator chat | Keep | Stays visible. Sub-options: working picture, project supervision, and Coordinator in #general (owned by Projects). |
+| Coordinator chat | Keep | Stays visible. Sub-options: project supervision, and Coordinator in #general (owned by Projects). The working picture graduated into it on 2026-12-18. |
 | Private memory | Keep | Stays visible, with its cost stated. |
 | Pull request agent feedback | Keep | Stays visible. Sub-option: Pull request head review. |
 | Cloud coding agents (Remote task engines) | Keep | Stays visible, with its cost stated. |

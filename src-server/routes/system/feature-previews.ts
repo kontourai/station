@@ -66,24 +66,48 @@ const TRANSITIONAL_PREVIEWS = [
 export function createFeaturePreviewRoutes(
   previews: FeaturePreviewRegistry,
   logger: Logger,
-  { hostSettings = false }: { hostSettings?: boolean } = {},
+  {
+    hostSettings = false,
+    coordinatorNotes = false,
+  }: {
+    hostSettings?: boolean;
+    /** This Station keeps coordinator notes (not hosted, durable store). */
+    coordinatorNotes?: boolean;
+  } = {},
 ) {
   const app = new Hono();
-  // Clients that already filter "transitional" still need this entry to
-  // open the editor. Hosted Stations have no workload settings routes.
-  const compatibilityEntries = hostSettings
-    ? [
-        ...TRANSITIONAL_PREVIEWS,
-        {
-          id: 'workload-budget-settings',
-          label: 'Workload budget settings',
-          description:
-            'Now part of Host options. This switch can no longer be changed.',
-          enabled: true,
-          graduated: true,
-        },
-      ]
-    : TRANSITIONAL_PREVIEWS;
+  // Clients that already filter "transitional" still need these entries to
+  // open the feature. Hosted Stations have no workload settings routes and no
+  // coordinator.
+  const compatibilityEntries = [
+    ...TRANSITIONAL_PREVIEWS,
+    ...(hostSettings
+      ? [
+          {
+            id: 'workload-budget-settings',
+            label: 'Workload budget settings',
+            description:
+              'Now part of Host options. This switch can no longer be changed.',
+            enabled: true,
+            graduated: true,
+          },
+        ]
+      : []),
+    // Graduated 2026-12-18: older Home pages show the coordinator's notes
+    // only while this entry reads as on.
+    ...(coordinatorNotes
+      ? [
+          {
+            id: 'coordinator-picture',
+            label: 'Coordinator working picture',
+            description:
+              'Now part of Coordinator chat. This switch can no longer be changed.',
+            enabled: true,
+            graduated: true,
+          },
+        ]
+      : []),
+  ];
   previews.bind({
     id: 'hidden-warnings',
     label: 'Hide warnings until they change',
