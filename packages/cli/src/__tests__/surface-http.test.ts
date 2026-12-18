@@ -13,6 +13,7 @@ import {
   test,
   vi,
 } from 'vitest';
+import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.js';
 import {
   acpConnectionUpdateSchema,
   connectionUpdateSchema,
@@ -27,6 +28,8 @@ import {
   completedReviewRequest,
   reviewReceipt,
 } from './helpers/review-evidence-fixtures.js';
+
+const makeTempDir = trackTempDirs();
 
 describe('CLI surface commands over HTTP', () => {
   let server: ReturnType<typeof createServer>;
@@ -1578,7 +1581,7 @@ describe('CLI surface commands over HTTP', () => {
     const previousCredentialStore = getProfileCredentialStore();
     const previousHome = process.env.STATION_HOME;
     const previousRoot = process.env.STATION_ROOT;
-    const profileHome = mkdtempSync(join(tmpdir(), 'station-host-enrolled-'));
+    const profileHome = makeTempDir('station-host-enrolled-');
     const credential = 'host-enrolled-secret';
     const reads: string[] = [];
     try {
@@ -1610,7 +1613,6 @@ describe('CLI surface commands over HTTP', () => {
       }
     } finally {
       setProfileCredentialStore(previousCredentialStore);
-      rmSync(profileHome, { recursive: true, force: true });
       if (previousHome === undefined) delete process.env.STATION_HOME;
       else process.env.STATION_HOME = previousHome;
       if (previousRoot === undefined) delete process.env.STATION_ROOT;
