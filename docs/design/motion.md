@@ -13,6 +13,15 @@ decoration layer. Components consume the semantic tokens in `tokens.css`; new
 hard-coded durations/easings and `transition: all` are rejected by
 `motion-contract:ratchet`.
 
+The three duration steps read the shared kit's tokens: `--motion-fast`,
+`--motion-base` and `--motion-slow` are `--k-dur-fast`, `--k-dur` and
+`--k-dur-slow`, which `@kontourai/ui` 1.21 sets to 0.12s, 0.16s and 0.24s.
+`--ease-standard` and `--ease-emphasized` read the kit's matching easing
+roles. Script that keeps an element mounted for its CSS exit
+(`useExitTransition`) reads the live token through `motionDurationMs`
+([reduced-motion.ts](../../src-ui/src/lib/reduced-motion.ts)) instead of
+restating a number, so a retune in the kit reaches both.
+
 ## Categories
 
 | Category | Contract | Typical tokens |
@@ -178,9 +187,9 @@ from what they represent rather than express:
   republished on every microphone frame (`NovaVoiceSessionAdapter.ts`
   `handleMicrophoneFrame`) — Direct manipulation, not Feedback/state: the
   duration is a signal-smoothing time constant tied to how fast the signal
-  itself updates, not a motion category. `--motion-fast` was tried and
-  reverted: at 150ms the transition restarts before completing on every new
-  frame and never resolves.
+  itself updates, not a motion category. `--motion-fast` (150ms at the time;
+  120ms now) was tried and reverted: at that length the transition restarts
+  before completing on every new frame and never resolves.
 
 Each carries a local test pinning its literal
 (`NotificationHistory.motion-exception.test.ts`,
