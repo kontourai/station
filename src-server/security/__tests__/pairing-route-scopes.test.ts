@@ -944,22 +944,28 @@ describe('external surface capability table (station#2000)', () => {
       capability: 'pairing-scope',
       scope: 'orchestration:read',
     });
-    expect(
-      requiredExternalSurfaceCapability(
-        'http',
-        'GET',
-        '/api/memory/conversations',
-      ),
-    ).toMatchObject({
-      capability: 'pairing-scope',
-      scope: 'orchestration:read',
-    });
-    expect(
-      requiredExternalSurfaceCapability('http', 'POST', '/setup-observability'),
-    ).toMatchObject({
-      capability: 'pairing-scope',
-      scope: 'orchestration:operate',
-    });
+    expect(requiredExternalSurfaceCapability('http', 'GET', '/')).toMatchObject(
+      { capability: 'pairing-scope', scope: 'orchestration:read' },
+    );
+    // #6654: the agent framework's removed route groups are unmapped, so the
+    // classification gate refuses them like any unknown path.
+    for (const [method, path] of [
+      ['GET', '/api/memory/conversations'],
+      ['POST', '/setup-observability'],
+      ['GET', '/observability/status'],
+      ['GET', '/tools'],
+      ['POST', '/workflows/example/execute'],
+      ['GET', '/api/logs'],
+      ['GET', '/updates'],
+      ['POST', '/triggers/example'],
+      ['GET', '/mcp/servers'],
+      ['GET', '/a2a/example'],
+    ] as const) {
+      expect(
+        requiredExternalSurfaceCapability('http', method, path),
+        `${method} ${path}`,
+      ).toBeUndefined();
+    }
     expect(
       requiredExternalSurfaceCapability('voice-ws', 'CONNECT', '/'),
     ).toMatchObject({

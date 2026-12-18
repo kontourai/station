@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * Station's API server provider: the VoltAgent app, bound through the
+ * Station's API server (#6654): Station's own Hono app, bound through the
  * listener link.
  */
 
@@ -10,7 +10,6 @@ import type { Server as HttpServer } from 'node:http';
 import net from 'node:net';
 import { networkInterfaces } from 'node:os';
 import type { HttpBindings } from '@hono/node-server';
-import type { ServerProviderDeps } from '@voltagent/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -22,15 +21,15 @@ import {
 } from '../../../services/terminal/terminal-gateway.js';
 import { TerminalSessions } from '../../../services/terminal/terminal-sessions.js';
 import { TerminalTickets } from '../../../services/terminal/terminal-tickets.js';
+import { stationHttpServer } from '../station-http-server.js';
 import {
   DIRECT_LISTENER_LINK,
   type ListenerLink,
   type SupervisorChannelProcess,
   SupervisorLink,
-} from '../../bootstrap/supervisor-link.js';
-import { stationHonoServer } from '../voltagent-hono-runtime.js';
+} from '../supervisor-link.js';
 
-type HonoConfig = Parameters<typeof stationHonoServer>[0];
+type HonoConfig = Parameters<typeof stationHttpServer>[0];
 
 const cleanups: Array<() => unknown> = [];
 afterEach(async () => {
@@ -61,15 +60,12 @@ function recordingLink() {
 function config(extra: Partial<HonoConfig> = {}): HonoConfig {
   return {
     port: 0,
-    enableWebSocket: false,
-    configureFullApp: ({ app }) => {
+    configure: (app) => {
       app.get('/probe', (c) => c.text(new URL(c.req.url).host));
     },
     ...extra,
   } as HonoConfig;
 }
-
-const deps = {} as ServerProviderDeps;
 
 /** A raw HTTP/1.0 request with no Host header. */
 function hostlessGet(port: number): Promise<string> {
@@ -86,10 +82,10 @@ function hostlessGet(port: number): Promise<string> {
   });
 }
 
-describe('stationHonoServer', () => {
+describe('stationHttpServer', () => {
   it('binds the api listener on all interfaces by default and answers a request without Host', async () => {
     const { link, calls } = recordingLink();
-    const provider = stationHonoServer(config(), () => link)(deps);
+    const provider = stationHttpServer(config(), () => link);
     expect(provider.isRunning()).toBe(false);
     const { port } = await provider.start();
     expect(provider.isRunning()).toBe(true);
@@ -125,16 +121,16 @@ describe('stationHonoServer', () => {
       tickets,
       reserved: () => true,
     });
-    const provider = stationHonoServer(
+    const provider = stationHttpServer(
       config({
         hostname: '127.0.0.1',
-        configureFullApp: ({ app }) => {
+        configure: (app) => {
           app.get('/probe', (c) => c.text('API'));
           registerTerminalGateway(app, gateway);
         },
       }),
       () => link,
-    )(deps);
+    );
     cleanups.push(() => provider.stop());
     const { port } = await provider.start();
     expect(await (await fetch(`http://127.0.0.1:${port}/probe`)).text()).toBe(
@@ -161,10 +157,7 @@ describe('stationHonoServer', () => {
     'binds the configured hostname %s without a duplicate loopback socket',
     async (hostname) => {
       const { link, calls } = recordingLink();
-      const provider = stationHonoServer(
-        config({ hostname }),
-        () => link,
-      )(deps);
+      const provider = stationHttpServer(config({ hostname }), () => link);
       await provider.start();
       expect(calls.map(({ host }) => host)).toEqual([hostname]);
       await provider.stop();
@@ -181,10 +174,10 @@ describe('stationHonoServer', () => {
     );
     const { port } = taken.address() as net.AddressInfo;
     const { link } = recordingLink();
-    const provider = stationHonoServer(
+    const provider = stationHttpServer(
       config({ port, hostname: '127.0.0.1' }),
       () => link,
-    )(deps);
+    );
     await expect(provider.start()).rejects.toMatchObject({
       code: 'EADDRINUSE',
     });
@@ -200,10 +193,10 @@ describe('stationHonoServer', () => {
       'a local LAN interface is required for this bind proof',
     ).toBeDefined();
     const { link, calls } = recordingLink();
-    const provider = stationHonoServer(
+    const provider = stationHttpServer(
       config({
         hostname: address,
-        configureFullApp: ({ app }) => {
+        configure: (app) => {
           app.get('/probe', (context) =>
             context.text(
               (context.env as HttpBindings).incoming.socket.remoteAddress ?? '',
@@ -212,7 +205,7 @@ describe('stationHonoServer', () => {
         },
       }),
       () => link,
-    )(deps);
+    );
     cleanups.push(() => provider.stop());
     const { port } = await provider.start();
     expect(calls.map(({ name, host }) => ({ name, host }))).toEqual([
@@ -246,10 +239,10 @@ describe('stationHonoServer', () => {
     );
     const { port } = taken.address() as net.AddressInfo;
     const { link, calls } = recordingLink();
-    const provider = stationHonoServer(
+    const provider = stationHttpServer(
       config({ hostname: address, port }),
       () => link,
-    )(deps);
+    );
     await expect(provider.start()).rejects.toMatchObject({
       code: 'EADDRINUSE',
     });
@@ -260,10 +253,10 @@ describe('stationHonoServer', () => {
 
   it('stops cleanly after a drain already stopped its listener', async () => {
     const { link, calls } = recordingLink();
-    const provider = stationHonoServer(
+    const provider = stationHttpServer(
       config({ hostname: '127.0.0.1' }),
       () => link,
-    )(deps);
+    );
     await provider.start();
     const server = calls[0]?.server as net.Server;
     // What a supervisor drain does to the listener.
@@ -283,11 +276,11 @@ describe('stationHonoServer', () => {
       exit: () => {},
     } as unknown as SupervisorChannelProcess;
     const supervised = new SupervisorLink({ process: channel, log: () => {} });
-    const provider = stationHonoServer(
+    const provider = stationHttpServer(
       config({
         hostname: '127.0.0.1',
         // The device toolchain proxy's guard (routes/device-toolchain.ts).
-        configureFullApp: ({ app }) => {
+        configure: (app) => {
           app.all('/hub/*', (c) =>
             c.req.header('upgrade') !== undefined
               ? c.json({ code: 'method-not-allowed' }, 405)
@@ -296,7 +289,7 @@ describe('stationHonoServer', () => {
         },
       }),
       () => supervised,
-    )(deps);
+    );
     const { port } = await provider.start();
     cleanups.push(() => provider.stop());
     const reply = await new Promise<string>((resolve, reject) => {
@@ -323,17 +316,17 @@ describe('stationHonoServer', () => {
 
 it('bodyless responses do not inherit upload receive-idle timeouts', async () => {
   const { link } = recordingLink();
-  const provider = stationHonoServer(
+  const provider = stationHttpServer(
     config({
       hostname: '127.0.0.1',
-      configureFullApp: ({ app }) => {
+      configure: (app) => {
         app.get('/receive-timeout', (c) =>
           c.text(String((c.env as HttpBindings).incoming.socket.timeout ?? 0)),
         );
       },
     }),
     () => link,
-  )(deps);
+  );
   const { port } = await provider.start();
   cleanups.push(() => provider.stop());
   expect(
@@ -345,17 +338,17 @@ it.each([401, 413])(
   'ordinary %s response racing body end retains Node keep-alive close',
   async (status) => {
     const { link, calls } = recordingLink();
-    const provider = stationHonoServer(
+    const provider = stationHttpServer(
       config({
         hostname: '127.0.0.1',
-        configureFullApp: ({ app }) => {
+        configure: (app) => {
           app.post('/api/ordinary', (c) =>
             c.json({ refused: true }, status as 401),
           );
         },
       }),
       () => link,
-    )(deps);
+    );
     const { port } = await provider.start();
     cleanups.push(() => provider.stop());
     const server = calls[0]!.server as HttpServer;
@@ -401,10 +394,10 @@ it('ordinary receive total and upload idle refresh survive several idle windows'
         ...args,
       )) as typeof setTimeout);
   const { link } = recordingLink();
-  const provider = stationHonoServer(
+  const provider = stationHttpServer(
     config({
       hostname: '127.0.0.1',
-      configureFullApp: ({ app }) => {
+      configure: (app) => {
         app.post('*', async (c) => {
           await c.req.text();
           return c.text('complete');
@@ -412,7 +405,7 @@ it('ordinary receive total and upload idle refresh survive several idle windows'
       },
     }),
     () => link,
-  )(deps);
+  );
   try {
     const { port } = await provider.start();
     cleanups.push(() => provider.stop());
@@ -473,10 +466,10 @@ it('ordinary receive total includes time already spent receiving headers', async
         ...args,
       )) as typeof setTimeout);
   const { link, calls } = recordingLink();
-  const provider = stationHonoServer(
+  const provider = stationHttpServer(
     config({
       hostname: '127.0.0.1',
-      configureFullApp: ({ app }) => {
+      configure: (app) => {
         app.post('*', async (c) => {
           await c.req.text();
           return c.text('complete');
@@ -484,7 +477,7 @@ it('ordinary receive total includes time already spent receiving headers', async
       },
     }),
     () => link,
-  )(deps);
+  );
   try {
     const { port } = await provider.start();
     const server = calls[0]!.server as HttpServer;

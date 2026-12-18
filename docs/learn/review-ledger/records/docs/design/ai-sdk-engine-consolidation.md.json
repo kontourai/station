@@ -12,8 +12,6 @@
   "sources": [
     "src-server/runtime/frameworks/voltagent-adapter.ts",
 
-    "src-server/runtime/frameworks/voltagent-hono-runtime.ts",
-
     "src-server/runtime/frameworks/strands-adapter.ts",
 
     "src-server/runtime/frameworks/conduit-framework-adapter.ts",
@@ -44,7 +42,9 @@
 
     "pnpm-workspace.yaml",
 
-    "docs/reference/config.md"
+    "docs/reference/config.md",
+
+    "src-server/runtime/bootstrap/station-http-server.ts"
   ],
 
   "checks": []

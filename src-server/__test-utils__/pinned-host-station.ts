@@ -7,10 +7,9 @@
  * middleware are served by the real API server provider, with the real
  * pinned listener beside the plain one.
  */
-import type { ServerProviderDeps } from '@voltagent/core';
 import { configureRuntimeHttp } from '../runtime/bootstrap/runtime-http.js';
+import { stationHttpServer } from '../runtime/bootstrap/station-http-server.js';
 import { DIRECT_LISTENER_LINK } from '../runtime/bootstrap/supervisor-link.js';
-import { stationHonoServer } from '../runtime/frameworks/voltagent-hono-runtime.js';
 import {
   configureHostEnrollmentRoutes,
   type HostEnrollmentAuditRecord,
@@ -78,8 +77,7 @@ export async function startPinnedHostStation(options: {
   const config = {
     port: 0,
     hostname: '127.0.0.1',
-    enableWebSocket: false,
-    configureFullApp: ({ app }) => {
+    configure: (app) => {
       // The order production uses: the security boundary first, so every
       // route below is admitted by it.
       configureRuntimeHttp({
@@ -130,14 +128,14 @@ export async function startPinnedHostStation(options: {
         (app as unknown as { routes: RuntimeHttpRouteRegistration[] }).routes,
       );
     },
-  } as Parameters<typeof stationHonoServer>[0];
-  const provider = stationHonoServer(
+  } satisfies Parameters<typeof stationHttpServer>[0];
+  const provider = stationHttpServer(
     config,
     () => DIRECT_LISTENER_LINK,
     undefined,
     undefined,
     pinned,
-  )({} as ServerProviderDeps);
+  );
   const { port } = await provider.start();
   return {
     homeDir,

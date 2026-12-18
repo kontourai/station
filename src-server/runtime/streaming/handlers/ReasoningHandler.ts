@@ -298,16 +298,17 @@ export class ReasoningHandler implements StreamHandler {
 
   // Factory methods for creating chunks
 
-  private createReasoningStart(id: string): StreamChunk {
-    return { type: 'reasoning-start', id } as StreamChunk;
+  // `id` is the enclosing text block's, which a Strands stream may omit.
+  private createReasoningStart(id: string | undefined): StreamChunk {
+    return { type: 'reasoning-start', id };
   }
 
   private createReasoningDelta(id: string, text: string): StreamChunk {
-    return { type: 'reasoning-delta', id, text } as StreamChunk;
+    return { type: 'reasoning-delta', id, text };
   }
 
-  private createReasoningEnd(id: string): StreamChunk {
-    return { type: 'reasoning-end', id } as StreamChunk;
+  private createReasoningEnd(id: string | undefined): StreamChunk {
+    return { type: 'reasoning-end', id };
   }
 
   private createTextStart(id: string): StreamChunk {
