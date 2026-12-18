@@ -1,0 +1,7 @@
+{
+  "revision": "6a152d6220dad6eb59f900ac919c0865ea6ed037",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Only the commands guide link moved; no abstraction claim affected","inputs":["docs/architecture/abstraction-review.md","docs/guides/commands.md"]}
+  ]
+}
