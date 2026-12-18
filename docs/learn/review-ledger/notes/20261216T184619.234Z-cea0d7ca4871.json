@@ -1,0 +1,7 @@
+{
+  "revision": "2ccbfb24d2eeedd2750dca557a0c09248c8fde49",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reviewed the new Change motion settings wording alongside the product journey that opens the link, checks keyboard focus and saves Expressive.","inputs":["docs/user/getting-started.md","tests/notifications-attention.spec.ts"]}
+  ]
+}

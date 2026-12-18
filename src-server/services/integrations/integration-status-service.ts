@@ -103,6 +103,21 @@ function githubAuthentication(
   }
 }
 
+function rejectsNoRefreshFlag(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const failure = error as {
+    code?: unknown;
+    killed?: unknown;
+    stderr?: unknown;
+  };
+  return (
+    failure.code === 1 &&
+    failure.killed !== true &&
+    typeof failure.stderr === 'string' &&
+    /^unknown flag: --no-refresh$/m.test(failure.stderr)
+  );
+}
+
 function githubFailure(error: unknown): string {
   const failure =
     error && typeof error === 'object'
@@ -147,30 +162,28 @@ export function createIntegrationStatusProbes(deps: {
       let timer: ReturnType<typeof setTimeout> | undefined;
       let timedOut = false;
       try {
-        const output = await Promise.race([
-          exec(
-            'gh',
-            [
-              'auth',
-              'status',
-              '--hostname',
-              'github.com',
-              ...(includeAuthentication
-                ? ['--json', 'hosts', '--no-refresh']
-                : []),
-            ],
-            {
-              timeout: timeoutMs,
-              maxBuffer: 8_192,
-              windowsHide: true,
-              signal: controller.signal,
-              env: {
-                GH_PROMPT_DISABLED: '1',
-                GH_NO_UPDATE_NOTIFIER: '1',
-                NO_COLOR: '1',
-              },
+        const status = (args: string[]) =>
+          exec('gh', ['auth', 'status', '--hostname', 'github.com', ...args], {
+            timeout: timeoutMs,
+            maxBuffer: 8_192,
+            windowsHide: true,
+            signal: controller.signal,
+            env: {
+              GH_PROMPT_DISABLED: '1',
+              GH_NO_UPDATE_NOTIFIER: '1',
+              NO_COLOR: '1',
             },
-          ),
+          });
+        const jsonArgs = includeAuthentication ? ['--json', 'hosts'] : [];
+        const output = await Promise.race([
+          // A status read never refreshes a credential. gh added token
+          // refresh and `--no-refresh` together (2.103.0), so only a gh that
+          // rejects the flag by name, and therefore cannot refresh, is
+          // re-asked without it, within the same deadline.
+          status([...jsonArgs, '--no-refresh']).catch((error: unknown) => {
+            if (!rejectsNoRefreshFlag(error)) throw error;
+            return status(jsonArgs);
+          }),
           new Promise<never>((_, reject) => {
             timer = setTimeout(() => {
               timedOut = true;

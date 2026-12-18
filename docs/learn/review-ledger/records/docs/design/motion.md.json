@@ -30,7 +30,11 @@
 
     "src-ui/src/index.css",
 
-    "src-ui/src/hooks/useSwipeActions.ts"
+    "src-ui/src/hooks/useSwipeActions.ts",
+
+    "src-ui/src/components/notifications/ToastStack.css",
+
+    "src-ui/src/__tests__/toast-swipe.browser.test.tsx"
   ],
 
   "checks": [

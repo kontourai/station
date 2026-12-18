@@ -299,15 +299,16 @@ jobs:
         with:
           script: |
             const { consolidateTracker, greenHasHeld, listTrackers, trackerTitle } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-comment-policy.mjs`);
-            const { dependencyAuditOwner, isOverdueBody } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-schedules.mjs`);
+            const { cronIntervalMs, decideOverdue, dependencyAuditOwner, isOverdueBody, readWatchedSchedules } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/main-health-schedules.mjs`);
             const workflowName = process.env.WORKFLOW_NAME;
             const runUrl = process.env.RUN_URL;
             const headSha = process.env.HEAD_SHA;
             const title = trackerTitle(workflowName);
+            const run = context.payload.workflow_run;
             const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
               owner: context.repo.owner,
               repo: context.repo.repo,
-              run_id: context.payload.workflow_run.id,
+              run_id: run.id,
               per_page: 100,
             });
             // A run conclusion of `success` is not evidence the gate ran.
@@ -321,9 +322,36 @@ jobs:
             const hasSuccessfulJob = jobs.some((job) => job.conclusion === 'success');
             const hasSkippedJob = jobs.some((job) => job.conclusion === 'skipped');
             if (dependencyAuditOwner(workflowName)) {
-              // Setup or diagnostics can pass even when the audit was skipped.
-              if (hasSkippedJob || !jobs.some(job => job.name === 'audit' && job.conclusion === 'success' &&
-                job.steps?.some(step => step.name === 'Audit every committed dependency scope' && step.conclusion === 'success'))) return;
+              // The jobs API can already reflect a newer attempt. Require both
+              // scans and the native receipt together on the triggering attempt.
+              const requiredSteps = [
+                'Audit every committed dependency scope',
+                'Audit both Cargo locks even if the npm audit failed',
+                'Retain native dependency decision',
+              ];
+              const audit = jobs.find(job =>
+                job.name === 'audit' && job.run_id === run.id && job.run_attempt === run.run_attempt
+              );
+              const complete = audit?.conclusion === 'success' && requiredSteps.every(name =>
+                audit.steps?.some(step => step.name === name && step.conclusion === 'success')
+              );
+              if (hasSkippedJob || !run.run_attempt || !complete) {
+                core.info(`main-health: ${title} stays open without a complete dependency audit on this attempt.`);
+                return;
+              }
+              // Rerunning an old scheduled run updates its finish time without
+              // showing that GitHub created a new run on the current cadence.
+              if (run.event === 'schedule') {
+                const schedule = readWatchedSchedules(process.env.GITHUB_WORKSPACE).find(({ name }) => name === workflowName);
+                if (!schedule || decideOverdue({
+                  intervalMs: cronIntervalMs(schedule.crons),
+                  lastRunAt: run.created_at,
+                  now: Date.now(),
+                }).overdue) {
+                  core.info(`main-health: ${title} stays open without a recent scheduled run.`);
+                  return;
+                }
+              }
             } else if (workflowName === 'Nightly') {
               // The incomplete-cohort receipt job and the unused half of the
               // reusable iOS workflow are intentionally skipped even in a
@@ -357,7 +385,6 @@ jobs:
             // workflow on main in the day before this green. A workflow that
             // alternates red and green keeps one open tracker instead of
             // opening and closing it several times a day.
-            const run = context.payload.workflow_run;
             const { data: history } = await github.rest.actions.listWorkflowRuns({
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -480,7 +507,7 @@ jobs:
                 }
                 continue;
               }
-              // Only close-after-success inspects the actual audit step.
+              // Only close-after-success verifies both scans and the native receipt.
               if (dependencyAuditOwner(name)) continue;
               // Running again: clear only a tracker this check opened, and
               // only once a scheduled run has succeeded. A run still going or

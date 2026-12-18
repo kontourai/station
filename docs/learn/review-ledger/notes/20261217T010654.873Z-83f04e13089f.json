@@ -1,0 +1,7 @@
+{
+  "revision": "502ba9fa07e26df8c06e5bef30934b5f60e3410a",
+
+  "notes": [
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the TaskWorkspaceView test delta: the write-back section mock was replaced by SDK reader spies, and the Chat apps test now asserts no panel and no history read. Agent request dispatch, URL-selected tabs and authority remount tests are untouched.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]}
+  ]
+}
