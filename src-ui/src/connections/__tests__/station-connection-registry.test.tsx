@@ -346,7 +346,7 @@ describe('Station connection registry', () => {
       registry,
       profiles: [],
       environmentId: 'receiver',
-      legacyPeer: true,
+      freshPeer: true,
     });
     expect(recovered.connection.runtimeKey).not.toBe(
       lease.connection.runtimeKey,

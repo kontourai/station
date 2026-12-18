@@ -118,7 +118,6 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { steerRefusalMessage } from '../../utils/steerTurn';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
-import { AutopilotPostureControl } from '../../views/settings/AutopilotPostureControl';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
 import {
@@ -162,8 +161,12 @@ import { resolveNewChatAgentEnable } from '../modals/new-chat-agent-enable';
 import { StatusChip } from '../StatusChip';
 import { SessionFailureAlert } from '../session-failure/SessionFailureAlert';
 import { ErrorState, SkeletonList } from '../state';
+import { AutopilotPostureControl } from './AutopilotPostureControl';
 import { ConversationComposer } from './ConversationComposer';
-import { useConversationConnection } from './ConversationConnectionContext';
+import {
+  supportsHostAnswerActions,
+  useConversationConnection,
+} from './ConversationConnectionContext';
 import {
   ConversationLoadingStage,
   type ConversationLoadingStep,
@@ -674,12 +677,13 @@ function LiveConversationBody({
     useState<HTMLDivElement | null>(null);
   const composerLayoutReservationRef = useRef<(() => void) | null>(null);
   const hostAgents = useAgents();
+  const connection = useConversationConnection();
   const {
     apiBase,
     requestScope: mentionRequestScope,
     station,
     record: connectionRecord,
-  } = useConversationConnection();
+  } = connection;
   const visibilityFlags = useSurfaceVisibilityFlags();
   const showContextCache =
     visibilityFlags.has('context-cache-inspector') &&
@@ -768,14 +772,11 @@ function LiveConversationBody({
   const approvalModeIsNewSession =
     !activeSession?.orchestrationSessionStarted &&
     !activeSession?.conversationId;
-  // A new chat in a Project starts in that Project's approval layer
-  // (`project-chat-defaults.ts`). Read only while the chat has not started:
-  // a started session reports what its engine applied. The cached answer is
-  // also what the first send consults before queuing a personal default.
-  // `null`: this Station applies no Project layer here; `undefined`: no
-  // answer yet (loading or failed).
+  // A relay offers neither Project defaults nor live rewind. Keep an
+  // unavailable Project layer distinct from a confirmed absence (null).
+  const relay = station?.routeKind === 'relay';
   const { data: projectChatDefaultsAnswer } = useScopedProjectChatDefaultsQuery(
-    approvalModeIsNewSession ? activeSession?.projectSlug : undefined,
+    approvalModeIsNewSession && !relay ? activeSession?.projectSlug : undefined,
   );
   const projectChatDefaults = projectChatDefaultsAnswer ?? undefined;
   const mentionCredentialEvidence = captureCredentialEvidence();
@@ -808,9 +809,8 @@ function LiveConversationBody({
     [activeAcpConnection],
   );
   const accountableHuman = useMemo(
-    () =>
-      station?.routeKind === 'relay' ? null : accountableHumanFromUser(user),
-    [user, station],
+    () => (relay ? null : accountableHumanFromUser(user)),
+    [user, relay],
   );
 
   const { settings } = useFeatureSettings();
@@ -1486,17 +1486,40 @@ function LiveConversationBody({
     ? (activeOrchestrationSession?.engineStartWait ?? streamedEngineStartWait)
     : undefined;
 
-  // TTS readback when streaming ends
-  const prevStatusRef = useRef(isExecutionActive);
+  // Switching from a running chat to an idle one is not a completed reply.
+  const readbackKey =
+    settings.ttsReadbackEnabled &&
+    !callActive &&
+    !activeSession.replay &&
+    supportsHostAnswerActions(connection)
+      ? JSON.stringify([
+          station?.runtimeKey ?? mentionRequestScope?.authorityKey ?? apiBase,
+          activeSession.id,
+          conversationKey,
+        ])
+      : undefined;
+  const readingTurn = useRef<string | undefined>(undefined);
   useEffect(() => {
-    const wasStreaming = prevStatusRef.current;
-    prevStatusRef.current = isExecutionActive;
-    if (!wasStreaming || isExecutionActive) return;
-    if (callActive || !settings.ttsReadbackEnabled) return;
+    const previous = readingTurn.current;
+    readingTurn.current = isExecutionActive ? readbackKey : undefined;
+    if (
+      isExecutionActive ||
+      !readbackKey ||
+      previous !== readbackKey ||
+      station?.isCurrent() === false ||
+      mentionRequestScope?.isCurrent() === false
+    )
+      return;
+    // A stopped or refused send must not replay the preceding answer.
     const lastMsg = [...activeSession.messages]
       .reverse()
-      .find((m) => m.role === 'assistant');
-    if (!lastMsg) return;
+      .find((m) => m.role !== 'system' || m.sendFailure);
+    if (
+      lastMsg?.role !== 'assistant' ||
+      lastMsg.ephemeral ||
+      lastMsg.answerEligible === false
+    )
+      return;
     const text =
       lastMsg.contentParts
         ?.filter((p) => p.type === 'text')
@@ -1508,8 +1531,9 @@ function LiveConversationBody({
   }, [
     isExecutionActive,
     activeSession.messages,
-    callActive,
-    settings.ttsReadbackEnabled,
+    readbackKey,
+    station,
+    mentionRequestScope,
     tts.speak,
   ]);
 
@@ -1719,6 +1743,8 @@ function LiveConversationBody({
   const executionThreadId = readOnlyTranscript
     ? undefined
     : (activeSession.currentSessionId ?? activeSession.id);
+  // Relay chats support drafts, but neither rewind nor live MCP controls.
+  const liveControlThreadId = relay ? undefined : executionThreadId;
   const companion = React.useContext(ConversationCompanionContext);
   const replyDraftTarget = useReplyDraftTarget({
     enabled:
@@ -2231,7 +2257,7 @@ function LiveConversationBody({
     : undefined;
   const content = (
     <SessionRewindProvider
-      executionThreadId={executionThreadId}
+      executionThreadId={liveControlThreadId}
       openTurnId={activeSession.conversationActivity?.openTurn?.turnId}
     >
       {!activeSession.replay && (
@@ -2254,7 +2280,7 @@ function LiveConversationBody({
             engineMcpReconnect: activeSession.engineMcpReconnect === true,
             engineMcpComplete: activeSession.engineMcpComplete === true,
             engineName: activeAcpConnection?.name,
-            executionThreadId,
+            executionThreadId: liveControlThreadId,
           }}
         />
       )}
