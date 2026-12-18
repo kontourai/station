@@ -27,6 +27,10 @@ import {
 } from 'node:path';
 import { fileTreeOps } from '../../telemetry/metrics.js';
 import { createLogger } from '../../utils/logger.js';
+import {
+  FileMentionIndex,
+  WALK_SKIP_DIRS as SKIP_DIRS,
+} from './file-mention-index.js';
 
 const logger = createLogger({ name: 'file-tree-service' });
 
@@ -39,16 +43,9 @@ export interface FileEntry {
   children?: FileEntry[];
 }
 
-const SKIP_DIRS = new Set([
-  '.git',
-  'node_modules',
-  'dist',
-  'build',
-  '.cache',
-  '__pycache__',
-]);
 const MAX_ENTRIES = 500;
 const MAX_PREVIEW_BYTES = 2 * 1024 * 1024;
+const SEARCH_SPARE_CANDIDATES = 16;
 
 export class FilePreviewError extends Error {
   constructor(
@@ -65,6 +62,12 @@ export class FilePreviewError extends Error {
 }
 
 export class FileTreeService {
+  private readonly mentionIndex: FileMentionIndex;
+
+  constructor(options: { mentionIndex?: FileMentionIndex } = {}) {
+    this.mentionIndex = options.mentionIndex ?? new FileMentionIndex();
+  }
+
   async listDirectory(
     dirPath: string,
     opts?: { depth?: number; maxEntries?: number },
@@ -160,69 +163,67 @@ export class FileTreeService {
     }
   }
 
+  /**
+   * Ranked `@` mention lookup (#6603). The per-workspace index decides which
+   * paths to consider; each returned path is then checked on disk exactly as
+   * the old walk checked it (no symlink, realpath inside the workspace), so
+   * a stale or hostile index entry is dropped rather than disclosed.
+   * `scanTruncated` means the answer may be incomplete: the index hit its
+   * cap, or more paths matched than `maxResults`.
+   */
   async searchFiles(
     dirPath: string,
     query: string,
     maxResults = 50,
-    maxScanned = 5_000,
   ): Promise<{ entries: FileEntry[]; scanTruncated: boolean }> {
     fileTreeOps.add(1, { operation: 'searchFiles' });
-    const lower = query.replaceAll('\\', '/').toLowerCase();
     const base = this._realWorkspaceRoot(dirPath);
+    const limit = Math.max(1, Math.floor(maxResults));
+    // A few spares cover candidates that vanished since the index was built.
+    const ranked = await this.mentionIndex.query(
+      base,
+      query,
+      limit + SEARCH_SPARE_CANDIDATES,
+    );
+    const verified = await Promise.all(
+      ranked.candidates.map((candidate) =>
+        this._verifiedEntry(base, candidate.path),
+      ),
+    );
     const entries: FileEntry[] = [];
-    let scanned = 0;
-    let scanTruncated = false;
-    const walk = async (current: string, depth: number): Promise<void> => {
-      if (depth < 0 || entries.length >= maxResults || scanTruncated) return;
-      let names: string[];
-      try {
-        names = await readdirAsync(current);
-      } catch {
-        scanTruncated = true;
-        return;
-      }
-      for (const name of names) {
-        if (entries.length >= maxResults) {
-          scanTruncated = true;
-          return;
-        }
-        scanned += 1;
-        if (scanned > maxScanned) {
-          scanTruncated = true;
-          return;
-        }
-        const fullPath = join(current, name);
-        let resolvedPath: string;
-        let stat: Awaited<ReturnType<typeof statAsync>>;
-        try {
-          if ((await lstatAsync(fullPath)).isSymbolicLink()) continue;
-          resolvedPath = await realpathAsync(fullPath);
-          this._assertWithin(base, resolvedPath, name);
-          stat = await statAsync(resolvedPath);
-        } catch {
-          continue;
-        }
-        const isDir = stat.isDirectory();
-        if (isDir && SKIP_DIRS.has(name)) continue;
-        const path = relative(base, resolvedPath);
-        if (
-          !lower ||
-          path.replaceAll('\\', '/').toLowerCase().includes(lower)
-        ) {
-          entries.push({
-            name,
-            path,
-            type: isDir ? 'directory' : 'file',
-            size: isDir ? undefined : stat.size,
-            modified: stat.mtime.toISOString(),
-          });
-        }
-        if (isDir && depth > 0) await walk(resolvedPath, depth - 1);
-        else if (isDir) scanTruncated = true;
-      }
+    let dropped = false;
+    for (const entry of verified) {
+      if (!entry) dropped = true;
+      else if (entries.length < limit) entries.push(entry);
+    }
+    if (dropped) this.mentionIndex.markStale(base);
+    return {
+      entries,
+      scanTruncated: ranked.truncated || ranked.matched > limit,
     };
-    await walk(base, 10);
-    return { entries, scanTruncated };
+  }
+
+  private async _verifiedEntry(
+    base: string,
+    rel: string,
+  ): Promise<FileEntry | undefined> {
+    const fullPath = join(base, ...rel.split('/'));
+    try {
+      if ((await lstatAsync(fullPath)).isSymbolicLink()) return undefined;
+      const resolvedPath = await realpathAsync(fullPath);
+      this._assertWithin(base, resolvedPath, rel);
+      const stat = await statAsync(resolvedPath);
+      const isDir = stat.isDirectory();
+      return {
+        name: basename(resolvedPath),
+        path: relative(base, resolvedPath),
+        type: isDir ? 'directory' : 'file',
+        size: isDir ? undefined : stat.size,
+        modified: stat.mtime.toISOString(),
+      };
+    } catch {
+      return undefined;
+    }
   }
 
   async readFile(filePath: string): Promise<string> {
@@ -339,6 +340,7 @@ export class FileTreeService {
     try {
       writeFileSync(temporary, content, { flag: 'wx' });
       renameSync(temporary, target.abs);
+      this.mentionIndex.invalidate(target.abs);
       const resolved = realpathSync(target.abs);
       this._assertWithin(target.realRoot, resolved, rel);
       return this._entryFor(target.realRoot, resolved);
@@ -459,6 +461,7 @@ export class FileTreeService {
       this._ensureParentWithin(realRoot, abs, rel);
       writeFileSync(abs, '', { flag: 'wx' });
     }
+    this.mentionIndex.invalidate(abs);
     const resolved = realpathSync(abs);
     this._assertWithin(realRoot, resolved, rel);
     return this._entryFor(realRoot, resolved);
@@ -471,6 +474,8 @@ export class FileTreeService {
     const { realRoot, abs: absTo } = this._resolveNewWithin(root, to);
     this._ensureParentWithin(realRoot, absTo, to);
     renameSync(absFrom, absTo);
+    this.mentionIndex.invalidate(absFrom);
+    this.mentionIndex.invalidate(absTo);
     const resolved = realpathSync(absTo);
     this._assertWithin(realRoot, resolved, to);
     return this._entryFor(realRoot, resolved);
@@ -481,5 +486,6 @@ export class FileTreeService {
     fileTreeOps.add(1, { operation: 'deleteEntry' });
     const abs = this._resolveExistingWithin(root, rel);
     rmSync(abs, { recursive: true, force: true });
+    this.mentionIndex.invalidate(abs);
   }
 }

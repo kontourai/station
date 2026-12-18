@@ -26,6 +26,10 @@
 
     "config/feature-previews/native-project-browser.json",
 
+    "config/feature-previews/plugin-updates.json",
+
+    "src-ui/src/views/plugin-management/PluginUpdates.tsx",
+
     "docs/user/html-replies.md",
 
     "src-ui/src/components/task-references/TaskReferenceMenu.tsx",

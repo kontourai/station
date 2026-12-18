@@ -1,8 +1,15 @@
 import { createHash } from 'node:crypto';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
+import { FileStorageAdapter } from '../../src-server/domain/file-storage-adapter.js';
 import corpus from '../fixtures/knowledge-retrieval.json' with { type: 'json' };
+import challenge from '../fixtures/knowledge-retrieval-challenge.json' with {
+  type: 'json',
+};
 import independent from '../fixtures/knowledge-retrieval-independent.json' with {
+  type: 'json',
+};
+import replication from '../fixtures/knowledge-retrieval-replication.json' with {
   type: 'json',
 };
 import {
@@ -38,6 +45,100 @@ test('multilingual questions reach supporting passages with bounded noise', asyn
   expect(score.evidenceInTopFive).toBeGreaterThanOrEqual(52);
   expect(score.unwantedResults).toBeLessThanOrEqual(11);
 }, 60000);
+
+// Keep both the first blind trial and its independent replication. Check
+// support alongside noise so abstaining indiscriminately cannot pass.
+test.each([
+  {
+    name: 'challenge',
+    notes: challenge,
+    first: 57,
+    supported: 60,
+    negatives: 36,
+    unwanted: 27,
+  },
+  {
+    name: 'replication',
+    notes: replication,
+    first: 47,
+    supported: 47,
+    negatives: 27,
+    unwanted: 19,
+  },
+])(
+  '$name keeps supported passages while rejecting more missing facts than the original search',
+  async ({ notes, first, supported, negatives, unwanted }) => {
+    const run = await benchmarkStation(
+      temp('station-retrieval-regression-'),
+      notes,
+    );
+    const score = scoreRetrieval(run, notes);
+    expect(score.answerable).toBe(supported);
+    expect(score.negatives).toBe(negatives);
+    expect(score.first).toBeGreaterThanOrEqual(first);
+    expect(score.evidenceInTopFive).toBe(supported);
+    expect(score.unwantedResults).toBeLessThanOrEqual(unwanted);
+  },
+  60000,
+);
+
+test('preloaded and live searches return the same ranked citations on repeated lookups', async () => {
+  const notes = {
+    documents: Object.fromEntries(
+      Array.from({ length: 64 }, (_, i) => [
+        `${i}.md`,
+        [
+          'The canyon observatory has a silver telescope.',
+          'An old telescope sits in storage.',
+        ][i] ?? `Outpost ${i} has a sundial.`,
+      ]),
+    ),
+    cases: [
+      ['0.md', 'silver telescope', 'silver telescope'],
+      [null, 'compass', null],
+      ['0.md', 'canyon observatory', 'canyon observatory'],
+    ],
+  };
+  const live = await benchmarkStation(temp('station-live-'), notes);
+  const preloaded = await benchmarkStation(
+    temp('station-preloaded-'),
+    notes,
+    true,
+  );
+  expect(scoreRetrieval(live, notes)).toMatchObject({
+    engine: 'Station local',
+    first: 2,
+    evidenceInTopFive: 2,
+    unwantedResults: 0,
+  });
+  expect(live.rows[0].hits.map((hit) => hit.title)).toEqual(['0.md', '1.md']);
+  expect(preloaded.engine).toBe('Station preloaded');
+  expect(preloaded.rows.map((row) => row.hits)).toEqual(
+    live.rows.map((row) => row.hits),
+  );
+});
+
+test('the public scorer refuses a skipped live read even when the preloaded notes would answer', async () => {
+  const set = {
+    name: 'Unavailable source',
+    documents: [['1', 'The telescope is silver.']] as [string, string][],
+    queries: { a: 'telescope' },
+    pairs: [['a', '1']] as [string, string][],
+  };
+  const lease = vi
+    .spyOn(FileStorageAdapter.prototype, 'withKnowledgeStoreRoot')
+    .mockRejectedValue(new Error('Disconnected'));
+  try {
+    await expect(scorePublicRetrieval(set)).rejects.toThrow(
+      'Incomplete source read',
+    );
+    await expect(scorePublicRetrieval(set, 'preloaded')).resolves.toMatchObject(
+      { engine: 'Station preloaded', rank1: 1 },
+    );
+  } finally {
+    lease.mockRestore();
+  }
+});
 
 function perfect() {
   const documents: Record<string, string> = corpus.documents;
@@ -114,7 +215,12 @@ test('public scoring distinguishes a relevant result from complete recall and bi
       { id: 'b', query: 'two', hits: [], ms: 1 },
     ],
   };
-  expect(await scorePublicRetrieval(set, 'External', run)).toMatchObject({
+  expect(
+    await scorePublicRetrieval(set, { engine: 'External', run }),
+  ).toMatchObject({
+    firstQueryMs: 3,
+    p50Ms: 1,
+    p95Ms: 3,
     rank1: 0,
     hit5: 1,
     empty: 1,
@@ -123,10 +229,13 @@ test('public scoring distinguishes a relevant result from complete recall and bi
     ndcg5: 0.19343,
   });
   await expect(
-    scorePublicRetrieval(set, 'External', { ...run, corpusSha256: 'other' }),
+    scorePublicRetrieval(set, {
+      engine: 'External',
+      run: { ...run, corpusSha256: 'other' },
+    }),
   ).rejects.toThrow();
   run.rows[0].hits = ['2', '2'];
-  await expect(scorePublicRetrieval(set, 'External', run)).rejects.toThrow(
-    /Invalid document IDs/,
-  );
+  await expect(
+    scorePublicRetrieval(set, { engine: 'External', run }),
+  ).rejects.toThrow(/Invalid document IDs/);
 });

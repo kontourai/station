@@ -1534,9 +1534,18 @@ The hook accepts `{ projectSlug, workingDir }`, a search string, and an `ApiRequ
 extended with `isCurrent()`. Its cache identity includes the exact API origin
 and opaque authority key. The request is cancelled or its result withheld when
 that captured authority is no longer current, so a reconnect cannot rebind an
-old result to a new account. Results are bounded to 200 entries. `partial: true`
-means the server stopped at its scan/result budget and the caller should ask the
-user to refine the path.
+old result to a new account. Results are bounded to 200 entries and ranked best
+first: exact basename, prefix, word boundary, substring, then subsequence
+matches. The host lists the working directory once into a short-lived index
+(`git ls-files` for tracked and untracked files that ignore rules do not exclude,
+or a walk that reads `.gitignore` outside a repository), refreshes it after about
+10 seconds, and checks each returned path on disk before answering.
+`partial: true` means more paths matched than were returned, or the index reached
+its size cap, and the caller should ask the user to refine the path. The hook
+reuses an answer to the same query for 15 seconds. While the next query's lookup
+runs it keeps the previous answer with `isPlaceholderData: true`; mark that
+render as updating. See the
+[mention index](../../src-server/services/projects/file-mention-index.ts).
 
 ```tsx
 import { useCodingFileMentionCandidatesQuery } from
@@ -2843,7 +2852,9 @@ CLI digest Feature Preview.
 
 - `waitForSession(apiBase, sessionId, { until, timeoutMs?, afterEventCursor? }, options?)`
   makes one bounded wait of at most 50 seconds. Give the request a deadline
-  longer than `timeoutMs` (`options.timeoutMs`).
+  longer than `timeoutMs` (`options.timeoutMs`). Its `SessionWaitAnswer` carries
+  `waitingOnPerson` (`SessionWaitingOnPerson`) while a running Session is
+  blocked on unanswered approval or input requests (#6292).
 - `getSessionDigest(apiBase, sessionId, { turnLimit?, cursor? }, options?)`
 - `listSessionActivity(apiBase, { projectSlug?, limit?, cursor?, activeWithinMinutes? }, options?)`
 

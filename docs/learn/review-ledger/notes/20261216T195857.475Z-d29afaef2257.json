@@ -1,0 +1,19 @@
+{
+  "revision": "78694c867e07048814f6b2d1228c59f1ed161cf2",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked authored refusals against the operator contract. The route and saved status expose only Station guidance. A rejected rehearsal carrying private details is covered by the installation test.","inputs":["src-server/routes/plugins/plugin-rollout-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked authored refusals against the operator contract. The route and saved status expose only Station guidance. A rejected rehearsal carrying private details is covered by the installation test.","inputs":["src-server/routes/plugins/plugin-rollout-routes.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Checked authored refusals against the operator contract. The route and saved status expose only Station guidance. A rejected rehearsal carrying private details is covered by the installation test.","inputs":["src-server/routes/plugins/__tests__/plugin-rollouts.test.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked authored refusals against the operator contract. The route and saved status expose only Station guidance. A rejected rehearsal carrying private details is covered by the installation test.","inputs":["src-server/services/plugins/plugin-release-feed.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Checked authored refusals against the operator contract. The route and saved status expose only Station guidance. A rejected rehearsal carrying private details is covered by the installation test.","inputs":["src-server/services/plugins/plugin-rollout.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked authored refusals against the operator contract. The route and saved status expose only Station guidance. A rejected rehearsal carrying private details is covered by the installation test.","inputs":["src-server/services/plugins/plugin-rollout.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked authored refusals against the operator contract. The route and saved status expose only Station guidance. A rejected rehearsal carrying private details is covered by the installation test.","inputs":["src-server/services/plugins/plugin-rollout.ts"]}
+  ]
+}

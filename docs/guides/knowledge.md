@@ -141,8 +141,14 @@ aliases come first. For partial matches, words that are unusual in the
 selected sources count more. Station also considers nearby words, common
 English word endings and adjacent characters in unspaced East Asian text.
 Include a ticket, version or event name such as `INC-874`, `v3.10.1` or
-`invoice.paid` to narrow the results. Check the excerpt before relying on
-it. A related note can mention a subject without answering your question.
+`invoice.paid` to narrow the results.
+
+Try **What time does the tram leave?** to look for a departure time.
+Search **tram** to see related notes even if they omit the time. For some
+questions about times, prices, counts and other values, Station checks for
+a possible answer in the excerpt. These checks work mainly in English.
+They can miss paraphrases or match a value that belongs to something else.
+Check the excerpt before relying on it.
 
 Direct searches exclude retired and expired records.
 They examine up to 1,000 records using up to 16 distinct query terms, with
@@ -159,6 +165,12 @@ record. Exact text IDs and aliases come first. Direct matches can use
 tags, word proximity and links within a source. Try “latest release”
 to favor newer updates among equally strong matches. The scan shares
 its record budget across sources, so narrow a partial search and try again.
+
+For repeated searches of one source with at least 64 current records,
+Station can keep the last source’s text and word positions in memory.
+It rereads the authorized records and compares their text and headings
+before reusing positions. Larger sources and complex queries can fall back
+to scanning the text. This adds no files or separate index to maintain.
 
 A folder-only search stays local. Mixed searches send the query to the
 model. Filters and queries longer than 1,024 characters skip direct reads.
@@ -603,9 +615,11 @@ Choose one set per run.
 | [`--independent`](../../scripts/fixtures/knowledge-retrieval-independent.json) | 48 | 54 | 20 |
 | [`--final`](../../scripts/fixtures/knowledge-retrieval-final.json) | 38 | 54 | 18 |
 | [`--confirmation`](../../scripts/fixtures/knowledge-retrieval-confirmation.json) | 30 | 60 | 25 |
+| [`--challenge`](../../scripts/fixtures/knowledge-retrieval-challenge.json) | 48 | 60 | 36 |
+| [`--replication`](../../scripts/fixtures/knowledge-retrieval-replication.json) | 40 | 47 | 27 |
 
-All six sets are synthetic. Separate authors prepared the last four.
-The first four informed development. The last two were first scored after
+All eight sets are synthetic. Separate authors prepared the last six.
+The first four informed development. The last four were first scored after
 freezing successive versions of the ranking code. Once inspected, use them
 for regression checks. For a fresh blind comparison, set aside new notes
 and questions before changing the ranking.
@@ -641,10 +655,18 @@ other engine the same documents and ordered questions without answer keys.
 ```sh
 work=$(mktemp -d)
 node --import tsx scripts/knowledge-retrieval-public.ts "$data"
+node --import tsx scripts/knowledge-retrieval-public.ts "$data" --preloaded
 node --import tsx scripts/knowledge-retrieval-public.ts "$data" --export > "$work/corpus.json"
 HOME="$work" python3 -IB scripts/knowledge-retrieval-kiro.py --public "$work/corpus.json" > "$work/results.json"
 node --import tsx scripts/knowledge-retrieval-public.ts "$data" "$work/results.json"
 ```
+
+The default run searches the live folder. `--preloaded` ranks the same
+records already in memory, skipping permission checks and file reads for
+each query. Use this offline mode to compare lookup costs. `firstQueryMs`
+includes any initial word indexing during that search. The first query also
+counts toward `p50Ms` and `p95Ms`. KiroCrew builds its SQLite index before
+timing begins. Compare on the same machine and repeat runs under similar load.
 
 ADI uses all 82 documents and 35 queries. SciFact uses all 300 test claims
 but only 900 of 5,183 papers to fit the live scan. Both engines see all
