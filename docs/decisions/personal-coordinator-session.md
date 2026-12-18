@@ -151,8 +151,10 @@ short notes per person, each tied to one conversation and classified as in
 flight, waiting or finished. Only the bound designated coordinator may update
 or remove a note, using Station Control. A wake asks it to read the work before
 updating the picture. Reads recheck access to each source; unreadable notes
-are withheld and kept, except that a full picture drops the writer's oldest
-unreadable note to admit a new one, since no reader can see or remove it.
+are withheld and kept, except that a full picture drops the oldest note its
+person can no longer read to admit a new one, since no reader can see or
+remove it. A note the person can read but the coordinator's narrower scope
+cannot stays, and the full picture refuses the new note.
 Deleting a conversation removes every person's note about it. Finished notes
 stop showing after seven days and are pruned on a later write. A replacement coordinator inherits the person's picture. Notes
 are the coordinator's account, not a live status or evidence that work is done.

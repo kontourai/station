@@ -842,7 +842,9 @@ The default-off coordinator-picture preview, which also needs
 the person and coordinator reads recheck each conversation's access. Finished
 notes expire after seven days. Deleting a conversation removes every person's
 note about it (`forgetConversation`). An unreadable note is hidden and kept,
-but a full picture drops the writer's oldest unreadable note to admit a new one.
+but a full picture drops the oldest note its person can no longer read to
+admit a new one (the route passes the person's read check, not the narrower
+coordinator scope).
 The preview and normal caller scope both gate the
 operation; the picture is authored context, not an authoritative live status.
 

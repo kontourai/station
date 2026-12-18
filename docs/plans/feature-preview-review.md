@@ -7,20 +7,19 @@ the desktop installer have separate controls.
 
 ## January 8 decisions after #6601
 
-Four of the original 14 reviews remain due **January 8, 2027**.
+Three of the original 14 reviews remain due **January 8, 2027**.
 
 | Preview | Evidence through [#6601](https://github.com/kontourai/station/pull/6601) | Remaining decision |
 | --- | --- | --- |
 | `chat-host-images` | The [host image tests](../../src-server/services/orchestration/__tests__/orchestration-host-images.test.ts) cover switching off during capture, shared storage, access loss and deletion. | Check for new fixes since the November 18 temporary folder repairs. The 30-day window ends December 18. Preserve the operator’s opt-out and verify older clients can still display admitted images. |
 | `chat-workspace` | Handoffs, partial history and review are still under development. | Keep the switch independent. Compare first unread, handoffs and patch review on desktop and phone. |
-| `coordinator-picture` | The [mounted routes](../../src-server/runtime/routes/__tests__/runtime-routes-coordinator-preview.test.ts) cover all four combinations with Coordinator chat, loss of source access and saved choices after restart. | Check note expiry and recovery before combining the switches. Preserve the choice to run Coordinator chat without notes. |
 | `fleet-consumer-probes` | A [loopback peer](../../src-server/runtime/bootstrap/__tests__/station-runtime-fleet-consumer-probes.test.ts) saw no completion while off, one while on and no more after switching off. | Verify with a contributing Station and keep separate consent for spending a completion. |
 
-Workload budget settings graduated in #6579. Nine other reviews moved to
+Workload budget settings graduated in #6579. Ten other reviews moved to
 **January 22**. Content trust and plugin recovery moved in #6579. Attention
 snoozes, GitHub automation observations, local speech, CLI Session reads,
-Session goals and Task review moved in #6601. Walkthroughs moved with its
-Task recording fix below. Each record gives its own reason.
+Session goals and Task review moved in #6601. Walkthroughs and Coordinator
+notes moved with their fixes below. Each record gives its own reason.
 
 The [December 16 inventory](https://github.com/kontourai/station/tree/f62fef8f4e3742b2ad135b0965c161d5a5ed6413/config/feature-previews)
 had 123 records. [The inventory after #6601](https://github.com/kontourai/station/tree/04d552f5b4d235028342475a19a27f72161acb5e/config/feature-previews)
@@ -249,6 +248,28 @@ cover the three feedback combinations and no job log read once turned off. The
 [browser journey](../../tests/conversation-pull-request-links.spec.ts) checks
 the original design at 390 and 1440 pixels in both themes. A live on and off
 comparison is still owed. Older clients fall back to the original design.
+
+## Coordinator notes stay in preview
+
+The December 17 review found two defects. Deleting a conversation removed its
+designation but kept every person's note about it, and notes for work still
+in flight never expire. Unreadable notes also kept their places, so thirty of
+them filled the picture for good. Deleting a conversation now removes its
+notes, and a full picture drops the oldest note its person can no longer read.
+A note the person still sees on Home is never dropped, even when the
+coordinator's narrower scope cannot read it. The
+[next review](../../config/feature-previews/coordinator-picture.json) moves
+from January 8 to January 22, alongside Coordinator chat.
+
+The [route tests](../../src-server/routes/orchestration/__tests__/coordinator.routes.test.ts)
+cover a removed or replaced coordinator, eviction and the refusal when every
+note is still visible. The [mounted routes](../../src-server/runtime/routes/__tests__/runtime-routes-coordinator-preview.test.ts)
+cover turning the notes off mid-session and expiry across a restart.
+Combining with Coordinator chat should keep the chat usable without notes,
+keep notes while either switch is off and keep `DELETE /coordinator`
+available. First decide whether removing the coordinator should keep its
+notes, which come back on the next designation, and record a live on and off
+comparison.
 
 ## Original December 16 assessment
 
