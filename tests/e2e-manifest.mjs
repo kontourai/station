@@ -345,6 +345,8 @@ export const PR_BROWSER_SMOKE_CONTRACT = {
 export const PRODUCT_E2E_EXECUTION_PROFILE = {
   parallelWorkers: 2,
   parallelSafetyExceptions: {
+    'tests/boot-stability.spec.ts':
+      'browser-local page.route fixtures and staged read and chunk delays installed per page; the only filesystem write is each test’s boot report at its own testInfo.outputPath',
     'tests/chat-dock-row-menu.spec.ts':
       'Every API read is a page.route installed per page by mockChatShell and the shared stored-conversation fixture; Mark done and snooze write only this browser context’s storage.',
     'tests/new-project-choices.spec.ts':
@@ -377,6 +379,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
   parallelSafe: [
     'tests/new-project-choices.spec.ts',
     'tests/branding-theme-boot.spec.ts',
+    'tests/boot-stability.spec.ts',
     'tests/buffered-answer-delivery.spec.ts',
     'tests/agents-pane.spec.ts',
     'tests/subagent-transcript-cards.spec.ts',
@@ -880,6 +883,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       "#2836: the white-label branding theme's first paint. Both server answers are held — GET /api/branding, and the branding section of GET /api/boot, answered as an error section so its seed cannot stand in. The built app must carry the cached, re-validated theme inline on <html> from before the first render (main.tsx pre-render path), keep it until the live answer is released, then apply that answer (BrandingThemeBridge); a hostile cached copy must never write anything. An in-page MutationObserver records every inline value, so an early clear is an observed failure rather than a timing window. Unit tests cover the helpers; only the built app proves main.tsx calls them.",
+    exceptions: [],
+  },
+  {
+    path: 'tests/boot-stability.spec.ts',
+    bucket: 'product',
+    surface: 'Shell',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'An established person reopening Station: a first visit fills the persisted query cache, then a new document loads the same address with reads, and named app chunks, answering late. Layout Instability then bounds what moved: the collapsed dock at its bar while Chat loads, a phone Project page as its lists answer, and an open chat while its side panels load. STATION_BOOT_SURVEY=1 adds a 16-capture measurement set for comparing builds.',
     exceptions: [],
   },
   {
