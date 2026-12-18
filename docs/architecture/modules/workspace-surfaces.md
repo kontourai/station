@@ -142,8 +142,11 @@ departing pathname until then. A replaced entry passes no hop, so a redirect
 never animates. The seam itself is small and on the startup path; the held
 state and the transition are
 [`route-view-transition-start.ts`](../../../src-ui/src/app-shell/route-view-transition-start.ts),
-which the Expressive chunk installs once someone chooses Expressive, so
-until then nothing is held. [Motion](../../design/motion.md#expressive-page-transitions) owns
+part of the Expressive chunk. `loadComponentMotion`
+([component-motion.ts](../../../src-ui/src/lib/component-motion.ts)) installs
+it in the seam once that chunk has loaded, which `applyMotion` requests when
+Expressive applies (on start for a person who chose it earlier). Until then
+every change applies at once and nothing is held. [Motion](../../design/motion.md#expressive-page-transitions) owns
 the visual contract and the reasons for not using React's `<ViewTransition>`;
 `tests/route-view-transitions.spec.ts` covers it in Chromium only.
 
