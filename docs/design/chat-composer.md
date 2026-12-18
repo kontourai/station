@@ -1995,7 +1995,10 @@ simple per-device preference rather than claiming to detect an attached keyboard
   the draft shrinks below two lines — scrolling, never overlapped, with Send
   always on screen. The transcript is never taken out of the layout, and the
   composer re-measures whenever a sibling in the dock appears, leaves or
-  resizes.
+  resizes. While a phone's Inbox hides the reader, the composer keeps its
+  last reservation instead of measuring zero, and redoes it in the resize
+  that shows the reader again, before that frame paints, so the reader's
+  place does not shift on return.
 - A send the engine refuses because of its attachments
   (`attachment_input_unsupported`) is shown as one chat error with **Remove
   attachments** instead of Retry, because the same send would be refused
