@@ -366,14 +366,7 @@ export function shouldIgnoreShortcut(
     shortcut.id !== 'browser.closeTab'
   )
     return true;
-  if (!desktopQuit && isModalDialogOpen(ownerDocument)) {
-    const pickerOwnsShortcut =
-      /^agentModel\.row[1-9]$/.test(shortcut.id) &&
-      targetElement
-        ?.closest('[aria-modal="true"]')
-        ?.hasAttribute('data-agent-model-picker');
-    if (!pickerOwnsShortcut) return true;
-  }
+  if (!desktopQuit && isModalDialogOpen(ownerDocument)) return true;
   const hasCommandModifier = shortcut.modifiers.some((m) => m !== 'shift');
   const key = normalizeShortcutKey(shortcut.key);
   const isSpace = key === 'space';

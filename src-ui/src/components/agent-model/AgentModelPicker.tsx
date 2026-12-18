@@ -286,6 +286,26 @@ export function AgentModelPicker({
       release();
     };
   }, [registry]);
+  // A modal dialog silences app shortcuts, so while the picker is modal its
+  // own panel takes the number keys it registered above; the registry still
+  // lists them and handles them while the picker is a non-modal popover.
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const mac = registry?.isMac ?? /Mac/i.test(navigator.platform);
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (panel.getAttribute('aria-modal') !== 'true') return;
+      if (!/^[1-9]$/.test(event.key) || event.altKey || event.shiftKey) return;
+      if (mac ? !event.metaKey || event.ctrlKey : !event.ctrlKey) return;
+      const model = shortcuts.current.selectable[Number(event.key) - 1];
+      if (!model) return;
+      event.preventDefault();
+      event.stopPropagation();
+      shortcuts.current.choose(model, false);
+    };
+    panel.addEventListener('keydown', onKeyDown);
+    return () => panel.removeEventListener('keydown', onKeyDown);
+  }, [registry]);
   useEffect(() => {
     selectedRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, []);
