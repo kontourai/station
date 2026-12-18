@@ -79,6 +79,7 @@ const PUBLIC_QUERY_DOMAINS = [
   'systemRuntime',
   'taskCodeReview',
   'taskGraph',
+  'taskList',
   'taskRemoteDelegations',
   'taskMemory',
   'taskReview',
@@ -101,6 +102,8 @@ const PUBLIC_QUERY_DOMAINS = [
  * inline reason.
  */
 const INTERNAL_QUERY_DOMAINS: Record<string, string> = {
+  taskResponse:
+    'Shared Task envelope reader for taskList and taskGraph. Plugins use the public queries and fetchers.',
   projectTaskConnections:
     'The project-task-connections subpath owns the Station owner review and attachment controls.',
   linkedConversationHistory:
