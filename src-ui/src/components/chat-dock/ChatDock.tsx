@@ -3236,13 +3236,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const [sessionContextCardPresent, setSessionContextCardPresent] =
     useState(false);
   const sessionContextCardShown =
-    sessionContextCardVisible && sessionContextCardPresent;
+    sessionContextCardVisible === true && sessionContextCardPresent;
   // The header chip stands in for the card while the dock is too narrow for
   // it. Both play an exit before they unmount (`SESSION_CONTEXT_EXIT`), so
   // trading one for the other is a crossfade, not a snap.
   const sessionContextChipPresence = useExitTransition(
     sessionContextAvailable &&
-      !sessionContextCardVisible &&
+      sessionContextCardVisible === false &&
       (isPaneOpen || isCollapsedDragPreview),
     SESSION_CONTEXT_EXIT,
   );
@@ -4702,7 +4702,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // The card stays mounted for its exit with the props it last showed: the
   // live props go to null the moment the chat stops offering a card.
   const sessionContextCardPresence = useExitTransition(
-    sessionContextCardVisible && sessionContextCardProps !== null,
+    sessionContextCardVisible === true && sessionContextCardProps !== null,
     SESSION_CONTEXT_EXIT,
   );
   const lastSessionContextCardPropsRef = useRef(sessionContextCardProps);
