@@ -547,6 +547,10 @@ const request = async (
  */
 const ELSEWHERE = new Map<string, string>([
   [
+    'POST /api/plugins/:name/releases',
+    'src-server/routes/plugins/__tests__/plugin-rollouts.test.ts',
+  ],
+  [
     // Real handler over a real DistributionProfileService; asserts a hidden
     // plugin's 404 body equals a never-installed one's (#6000).
     'POST /api/me/layouts/from-plugin-pane',

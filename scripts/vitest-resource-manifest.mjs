@@ -240,9 +240,15 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/runtime/routes/__tests__/runtime-routes-task-review-engine.test.ts',
   // Small loopback responses exercise dependency stream ownership in naturally exiting children.
   'scripts/__tests__/dependency-http-availability.process.test.ts',
+  // Two real Station children (target and source) exchange room setup, copy,
+  // a timed listener outage and move over one loopback port.
+  'scripts/__tests__/room-copy-live.process.test.ts',
   'src-server/runtime/frameworks/__tests__/voltagent-stream-finish-flush.process.test.ts',
   // Fresh Node children import VoltAgent and record which modules load.
   'src-server/runtime/frameworks/__tests__/voltagent-otlp-on-first-use.process.test.ts',
+  // #6081: real stdio MCP children started by the Strands loader record the
+  // argv they received; each test owns and retires its own children.
+  'src-server/runtime/frameworks/__tests__/strands-secure-arguments.process.test.ts',
   // Fake startup/cleanup owners and real Windows ConPTY releases;
   // an owned child exercises 30 concurrent native shell exits and resizes.
   'src-server/adapters/__tests__/node-pty-adapter.test.ts',
@@ -561,6 +567,10 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/services/projects/__tests__/plugin-publish-service.test.ts',
   // Creates and observes real Git checkouts through the portable identity owner.
   'src-server/services/projects/__tests__/project-identity-service.test.ts',
+  // #6582 exercises real Git checkouts and hardened status reads during inspection.
+  'src-server/services/projects/__tests__/project-open-factory.test.ts',
+  'src-server/routes/projects/__tests__/project-open-factory.routes.test.ts',
+  'src-ui/src/views/project-settings/__tests__/ProjectOpenFactorySection.test.tsx',
   // Owns real CPU-blocking worker_threads and canonical TaskGraph file fixtures.
   'src-server/services/search/__tests__/isolated-task-search.test.ts',
   // Type-only child_process import; the macro's spawn boundary is simulated
@@ -923,6 +933,8 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Bounded node children run the CLI ↔ Station Control parity entry point
   // against fixture manifests, and read the ratchet base through git.
   'scripts/__tests__/cli-mcp-parity.test.ts',
+  // Review a committed diff in a disposable Git repository.
+  'scripts/__tests__/open-factory-review.test.ts',
   // Bounded node children prove generation and check failures in disposable
   // roots; bounded git children prove regenerated catalogs merge cleanly.
   'scripts/__tests__/metric-reference.test.ts',
@@ -1240,6 +1252,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'scripts/__tests__/proof-repo-guardrails-fail-closed.test.ts',
   'scripts/__tests__/release-workflow.test.ts',
   'scripts/__tests__/release-advisory-gate.test.ts',
+  'scripts/__tests__/release-advisory-window.test.ts',
   // Bounded Git calls on isolated candidate, policy and database fixtures.
   'scripts/__tests__/native-advisory-gate.test.ts',
   // #2783: runs release-artifacts.mjs assemble and validate as real child
@@ -1793,6 +1806,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Owns Chromium for real Station history traversal, including the guard bounce.
   'src-ui/src/__tests__/station-history.browser.test.tsx',
   'src-ui/src/__tests__/conversation-history-controls.browser.test.tsx',
+  'src-ui/src/__tests__/FleetPlacement.browser.test.tsx',
+  'src-ui/src/__tests__/project-task-connections.browser.test.tsx',
+  'src-ui/src/__tests__/linked-history.browser.test.tsx',
   'src-ui/src/__tests__/chat-message-appearance.browser.test.tsx',
   // Mounted local restart notice recovery owns a Chromium instance.
   'src-ui/src/__tests__/local-restart-notice.browser.test.tsx',

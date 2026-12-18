@@ -26,6 +26,11 @@ import { useDockSlotDevice, useIsMobile } from '../../hooks/useIsMobile';
 import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import type { SlashCommand } from '../../hooks/useSlashCommands';
 import { DEFAULT_CHAT_SEND_MODE } from '../../lib/account-preference-values';
+import {
+  commandQueryAt,
+  mentionQueryAt,
+  pullRequestQueryAt,
+} from '../../lib/composerTrigger';
 import { scaledPx } from '../../lib/font-preferences';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import type {
@@ -93,9 +98,7 @@ import {
   composerMentionWireLength,
   insertComposerMention,
   insertComposerPullRequestReference,
-  mentionQueryAt,
   parseComposerTokens,
-  pullRequestQueryAt,
   reconcileComposerDisplay,
   sessionReferenceBlockReason,
 } from './composer-mentions';
@@ -457,8 +460,11 @@ interface ChatInputAreaProps {
     attachments: FileAttachment[],
     quotes?: readonly DraftQuote[],
   ) => void;
-  /** `cursor` is the caret in the displayed draft; omitted, the draft's end. */
-  updateFromInput: (value: string, cursor?: number) => void;
+  /**
+   * The draft changed; `commandQuery` is the command the caret is in
+   * (`commandQueryAt`), which the composer reads with its trigger detector.
+   */
+  updateFromInput: (value: string, commandQuery: string | null) => void;
   closeAll: () => void;
   // Voice mode (optional — omit to hide the mic button)
   voiceCall?: React.ReactNode;
@@ -1333,7 +1339,7 @@ export function ChatInputArea({
       },
     );
     onInputChange(next);
-    updateFromInput?.(next);
+    updateFromInput?.(next, commandQueryAt(next));
     setPullRequestQuery(null);
     setPullRequestLinkOffer(choice.linked ? null : reference);
     requestAnimationFrame(() => {
@@ -1369,7 +1375,8 @@ export function ChatInputArea({
   /** Re-read the triggers at the caret: the menus follow it, not the draft's end. */
   const syncTriggersAtCaret = (value: string, caret: number) => {
     lastSyncedCaret.current = { value, caret };
-    if (!modelPickerOpen) updateFromInput?.(value, caret);
+    if (!modelPickerOpen)
+      updateFromInput?.(value, commandQueryAt(value, caret));
     syncMentionQuery(value, caret);
     syncPullRequestQuery(value, caret);
   };
@@ -2168,7 +2175,7 @@ export function ChatInputArea({
                 value={input}
                 onChange={(next) => {
                   onInputChange(next);
-                  updateFromInput?.(next);
+                  updateFromInput?.(next, commandQueryAt(next));
                 }}
                 onFocusInput={() => textareaRef.current?.focus()}
                 tokens={composerTokens}
@@ -2203,7 +2210,7 @@ export function ChatInputArea({
                       },
                     );
                     onInputChange(next);
-                    updateFromInput?.(next);
+                    updateFromInput?.(next, commandQueryAt(next));
                     setMentionQuery(null);
                     requestAnimationFrame(() => {
                       if (mentionGeneration.current !== generation) return;
@@ -2313,7 +2320,7 @@ export function ChatInputArea({
               scheduleReserveRef.current?.();
               setShortcutContext('composerFocused', true);
               if (startPending) return;
-              updateFromInput?.(input);
+              updateFromInput?.(input, commandQueryAt(input));
               // Blur closes the file picker; refocusing inside an `@` query brings it
               // back, as it does for the other pickers. Read the caret a frame later: a
               // click focuses on mousedown, before the caret moves to the click point.
@@ -2348,7 +2355,7 @@ export function ChatInputArea({
               onInputChange(next);
               const caret = e.target.selectionStart ?? e.target.value.length;
               lastSyncedCaret.current = { value: next, caret };
-              updateFromInput?.(next, caret);
+              updateFromInput?.(next, commandQueryAt(next, caret));
               syncMentionQuery(next, caret);
               syncPullRequestQuery(next, caret);
             }}
@@ -2451,7 +2458,7 @@ export function ChatInputArea({
                 authority: mentionAuthority!,
               });
               onInputChange(next);
-              updateFromInput?.(next);
+              updateFromInput?.(next, commandQueryAt(next));
               setSessionReferencesOpen(false);
               textareaRef.current?.focus();
             }}
@@ -2526,7 +2533,7 @@ export function ChatInputArea({
                   if (e.key === 'Backspace' || e.key === 'Delete') {
                     const next = `${input.slice(0, adjacentMention.canonicalStart)}${input.slice(adjacentMention.canonicalEnd)}`;
                     onInputChange(next);
-                    updateFromInput?.(next);
+                    updateFromInput?.(next, commandQueryAt(next));
                   }
                   const nextCursor =
                     e.key === 'ArrowRight'
@@ -3241,7 +3248,7 @@ export function ChatInputArea({
               requestScope={mentionRequestScope}
               onChange={(next) => {
                 onInputChange(next);
-                updateFromInput?.(next);
+                updateFromInput?.(next, commandQueryAt(next));
               }}
               onClose={() => setSessionReferencesOpen(false)}
               onCandidateDragged={(candidate) =>

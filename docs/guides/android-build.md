@@ -146,7 +146,11 @@ builds package all four, two of them 32-bit). Ceilings in
 `config/android-native-size-budget.json` are per ABI; only arm64-v8a, the
 measured ABI that phones install, carries one. It has about 15% headroom and
 fails only on growth past it; raise it in a reviewed change that names what
-grew. Debug builds are unstripped by design and are not gated.
+grew. Tauri compresses the `dist-ui` frontend into this library, so UI growth
+counts against the ceiling as well as Rust. The ceiling moved from 24,000,000
+to 27,500,000 bytes after Nightly 0.2.0-nightly.20261217.2 measured 24,054,640
+bytes. That build range changed no Rust dependencies and only desktop-gated
+Rust, so the growth is attributed to the embedded frontend. Debug builds are unstripped by design and are not gated.
 The same checker additionally caps multi-ABI universal APKs at 150,000,000
 bytes, including resources and non-native payload. This initial absolute cap
 is a packaging policy, not a measured size improvement; single-ABI Nightly

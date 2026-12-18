@@ -8,7 +8,7 @@
 | [AgentPluginLoader](#agentpluginloader) | Consume one installed Agent Plugins package without copying portable components or widening failure boundaries. | `src-server/services/plugins/agent-plugin-loader.ts` |
 | [PackageMcpAdmissionJournal](#packagemcpadmissionjournal) | Retain package-incarnation admission evidence without inventing destructive retirement authority. | `src-server/services/plugins/package-mcp-admission.ts` |
 | [InstalledPluginInventory](#installedplugininventory) | Keep valid and rejected installed plugin directories visible from one filesystem-backed inventory. | `src-server/services/plugins/installed-plugin-inventory.ts` |
-| [LocalSkillMutationAuthority and SetupImportEffectJournal](#localskillmutationauthority-and-setupimporteffectjournal) | Serialize every local Skill mutation and retain each reviewed import effect through recovery. | `src-server/services/agents/skill-service.ts`, `src-server/services/setup/existing-agent-setup-import.ts` |
+| [LocalSkillMutationAuthority and SetupImportEffectJournal](#localskillmutationauthority-and-setupimporteffectjournal) | Serialize every local Skill mutation and retain each reviewed import effect through recovery. | `src-server/services/agents/skill-local-mutation.ts`, `src-server/services/setup/existing-agent-setup-import.ts` |
 | [PluginCompositionModule](#plugincompositionmodule) | Stage and atomically activate scoped, reversible plugin capability graphs. | `src-server/services/plugins/plugin-composition.ts` |
 | [PluginGrantReconciliation](#plugingrantreconciliation) | Converge runtime capability generations after a durable plugin grant change. | `src-server/services/plugins/plugin-grant-reconciliation.ts` |
 | [PluginCommandEffects](#plugincommandeffects) | Admit plugin palette effects for browser documents, one per request, and report withdrawals honestly until each captured effect settles. | `src-server/services/plugins/plugin-command-effects.ts` |
@@ -34,7 +34,7 @@ composes the existing visible Skill/plugin providers with sources a person
 adds by location and optional ref. [Detection](../../../src-server/providers/registries/registry-source-detection.ts)
 reads each source within fixed bounds, refusing rather than truncating past
 them, and [reads a folder source only inside itself](../../../src-server/providers/registries/confined-local-read.ts),
-following no link. Root indexes (a Station manifest, a Claude Code marketplace) decide the
+following no link below the source root. Root indexes (a Station manifest, a Claude Code marketplace) decide the
 kinds they declare, a structural scan finds the rest, and one source can supply
 skills, plugins and agents through one catalog entry per kind
 ([decision](../../decisions/registry-sources-detected-by-structure.md)). It
@@ -73,7 +73,8 @@ collision, unavailable sources, revision changes, retained installed packages,
 signed acquisition, caller projection and provider revocation; UI tests cover
 source actions and retained selection. These are local behavioral evidence,
 not hosted marketplace, native device, release or arbitrary private-source
-qualification. Other index formats and credential-bearing URLs are refused.
+qualification. A readable source in no recognized format is added as
+`nothing-recognized` and supplies no catalog; credential-bearing URLs are refused.
 
 ## Registry trust policy decisions
 
@@ -131,8 +132,10 @@ bind validated definitions to an exact package incarnation/materialization;
 SkillService applies the current discovered Skill precedence. Neither that
 snapshot nor author capability requirements authorize execution. The controlled
 route proof is `src-server/routes/agents/__tests__/skill-experiences.routes.test.ts`.
-Directory/git install validates recognized packages through the same loader
-while the legacy parser remains an explicit #346 fallback. Behavioral and
+Directory/git install validates a recognized package's manifest through the
+shared manifest parser this loader also uses; it does not run the loader's
+Skill and MCP component checks. The legacy parser remains an explicit #346
+fallback. Behavioral and
 real-child-process evidence lives in `agent-plugin-loader.test.ts`,
 `plugin-install-transaction.test.ts`, and `mcp-v2.test.ts`. **Do not reintroduce:**
 recursive Agent Plugin Skill discovery, copied MCP snapshots, schema fetching,
@@ -168,10 +171,11 @@ memoized journal before later runtime service composition. `PluginInstallationSe
 composes asynchronous installation-state and materialization backends; the local
 implementation reuses this journal. Portable loader definitions carry captured admission
 into existing MCP custody, and portable install/remove routes publish or withdraw
-generation selection while retaining old code and the independent data scope. Two real
-EventStore processes in `package-mcp-admission.test.ts` cover concurrent
-reservation/fencing, owner crash, exact no-effect release, same-content incarnation ABA,
-commit uncertainty and fixed-capacity refusal. See [MCP UI
+generation selection while retaining old code and the independent data scope.
+`package-mcp-admission.test.ts` covers concurrent reservation/fencing and owner
+crash with two real EventStore processes, and exact no-effect release,
+same-content incarnation ABA, commit uncertainty and fixed-capacity refusal
+against one real store. See [MCP UI
 host](../../design/mcp-ui-host.md#shared-package-admission-evidence-control-plane-prerequisite).
 **Do not reintroduce:** new database opens, bare SDK-close drain receipts,
 dead-parent/TTL release, declaration absence as historical proof, or a mutable caller
@@ -344,8 +348,9 @@ retained server-side composition mechanism, with fixture callers and no producti
 profile loader or activation route. Its guarantees describe the injected authorities
 below, not the current global plugin provider registry.
 
-**Intent and Interface.** `createPluginCompositionModule()` accepts one named Project-
-or Agent-scoped profile and publishes a generation only after every selected
+**Intent and Interface.** The module from `createPluginCompositionModule()` accepts one
+named Project- or Agent-scoped profile through `apply(profile)` and publishes a
+generation only after every selected
 contribution has been authorized and staged. Contribution-instance identity binds
 profile, scope, plugin, contribution, and local instance while configuration has a
 separate content digest, so reconfiguration preserves identity without sharing state

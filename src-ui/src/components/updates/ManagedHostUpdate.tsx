@@ -1,3 +1,4 @@
+import type { DesktopUpdateState } from '@kontourai/station-contracts/desktop-update';
 import { Field, Select, type SemanticTone } from '@kontourai/ui/react';
 import { useEffect, useId, useState } from 'react';
 import {
@@ -12,6 +13,7 @@ import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { StatusSummary } from '../StatusSummary';
 import { ErrorState, SkeletonBlock } from '../state';
+import { UpdateAll } from './UpdateAll';
 
 const badges: Record<
   ManagedUpdateView['state'],
@@ -37,6 +39,8 @@ const badges: Record<
 function hint(view: ManagedUpdateView) {
   if (!view.supported)
     return 'This server can’t confirm a safe restart. Update it manually.';
+  if (view.continuing)
+    return 'App updated. Station is verifying the server update before restarting when idle.';
   switch (view.state) {
     case 'app-first':
       return 'Update the Station app first. Then check for server updates again.';
@@ -98,10 +102,12 @@ function useManagedUpdate() {
 
 export function ManagedHostUpdate({
   apiBase,
+  updateAllApp,
   headingId,
   isCurrent,
 }: {
   apiBase: string;
+  updateAllApp?: DesktopUpdateState | null;
   headingId?: string;
   isCurrent: () => boolean;
 }) {
@@ -166,6 +172,18 @@ export function ManagedHostUpdate({
     reviewing || ['checking', 'downloading', 'restarting'].includes(view.state);
   const canReview =
     view.canReview === true && (ready || waiting) && !!view.version;
+  const combinedApp =
+    view.canUpdateAll &&
+    view.supported &&
+    !disabled &&
+    view.version &&
+    (view.state === 'app-first' || view.state === 'ready') &&
+    updateAllApp &&
+    ['available', 'downloading', 'ready', 'installing'].includes(
+      updateAllApp.phase.status,
+    )
+      ? updateAllApp
+      : null;
   const action = view.supported && !disabled && !busy && (
     <Button
       className="tap-target"
@@ -225,7 +243,11 @@ export function ManagedHostUpdate({
       <Field
         htmlFor={policyId}
         label="Local server updates (preview)"
-        hint={hint(view)}
+        hint={
+          combinedApp && view.state === 'app-first'
+            ? 'This server needs a newer Station app.'
+            : hint(view)
+        }
       >
         <Select
           id={policyId}
@@ -255,6 +277,14 @@ export function ManagedHostUpdate({
           </option>
         </Select>
       </Field>
+      {combinedApp && (
+        <UpdateAll
+          key={view.sequence}
+          app={combinedApp}
+          server={view}
+          isCurrent={isCurrent}
+        />
+      )}
       {view.error && <ErrorState variant="compact" title={view.error} />}
     </>
   );

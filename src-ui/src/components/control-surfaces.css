@@ -1568,6 +1568,7 @@
    the transcript than its rows need. */
 .composer-popover-panel.composer-mode-sheet {
   --composer-popover-width: 340px;
+  --responsive-header-padding: var(--k-space-3);
 }
 .chat-input__model-popover-panel .session-model-picker {
   position: relative;
@@ -2890,6 +2891,13 @@ div.chat-input
 
 .chat-input[data-phone-compact] .composer-run-control .composer-choice__value {
   display: none;
+}
+
+/* The phone bar hides the label at every width, so a hint beside the marks
+   (Default differs) drops its separator here too, not only below the
+   label's width collapse. */
+.chat-input[data-phone-compact] .composer-run-control__notice-separator {
+  max-width: 0;
 }
 
 .chat-input[data-phone-compact] .composer-run-control {

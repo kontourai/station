@@ -1,0 +1,51 @@
+{
+  "path": "docs/design/ended-task-resume.md",
+
+  "kind": "design",
+
+  "state": "source-reviewed",
+
+  "summary": "Reviewed design for letting the Station operator in person move a done GitHub-backed Task back to ready, with an Implementation section recording what shipped behind the default-off `task-resume` Feature Preview on personal Stations. The decision record docs/decisions/ended-task-resume.md is the current answer; docs/reference/api.md, docs/architecture/modules/work-and-projects.md and the user concepts page describe the shipped route and behavior. Checked against the contract, service mutation, route, runtime composition, capability flag and their tests.",
+
+  "limits": "Source inspection only; no tests were run. Behavior across two Station processes, live GitHub follow-up delivery and real worktree recovery are not established, and the UI section was checked only for its preview gate and the Resume and dispatch action. The sections before Implementation are the dated pre-implementation design and are not current behavior.",
+
+  "sources": [
+    "packages/contracts/src/task-resume.ts",
+
+    "packages/contracts/src/task-graph.ts",
+
+    "src-server/services/projects/task-graph-service.ts",
+
+    "src-server/routes/orchestration/task-resume.ts",
+
+    "src-server/runtime/routes/runtime-routes.ts",
+
+    "src-server/capabilities/station-capability-flags.ts",
+
+    "src-server/security/pairing-route-scopes.ts",
+
+    "src-server/security/coding-authority.ts",
+
+    "src-server/services/work-item-providers/task-follow-up-poller.ts",
+
+    "src-server/services/work-item-providers/task-follow-up-wake.ts",
+
+    "packages/sdk/src/task-resume.ts",
+
+    "src-ui/src/views/task-workspace/TaskResumeSection.tsx",
+
+    "config/feature-previews/task-resume.json",
+
+    "scripts/cli-mcp-parity.json",
+
+    "src-server/services/projects/__tests__/task-resume.service.test.ts",
+
+    "src-server/services/projects/__tests__/task-resume-wakes.test.ts",
+
+    "src-server/runtime/routes/__tests__/runtime-routes-task-resume.test.ts",
+
+    "docs/decisions/ended-task-resume.md"
+  ],
+
+  "checks": []
+}

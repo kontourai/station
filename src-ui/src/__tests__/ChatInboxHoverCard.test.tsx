@@ -50,7 +50,7 @@ import {
   type HomeWorkItem,
 } from '../views/home/home-view-model';
 import { useHomeWorkLanes } from '../views/home/useHomeWorkLanes';
-import type { WorkFacts } from '../views/home/work-facts';
+import { buildWorkFacts, type WorkFacts } from '../views/home/work-facts';
 
 vi.mock(
   '@kontourai/station-sdk',
@@ -639,6 +639,29 @@ describe('the git section on Home', () => {
       workingDir: '/repo/station-worktrees/release-gate',
     });
     expect(card.textContent).toContain('feat/release-gate');
+  });
+
+  it('keeps the sender record readable without looking up the receiver conversation on the host', async () => {
+    const session = homeSession({
+      conversationId: 'conv-1',
+      delegation: {
+        taskId: 'task:remote',
+        environmentKind: 'peer',
+        environmentId: 'remote',
+        environmentName: 'Anderson',
+      },
+    });
+    const items = buildOrchestrationItems([session], []);
+    const item = items[0]!;
+    const facts = buildWorkFacts({ items, sessions: [session] }).get(item.id);
+    expect(item.conversationId).toBe('conv-1');
+    expect(facts?.station?.label).toBe('Anderson');
+    renderRow(item, session.cwd, { facts });
+    await userEvent.setup().tab();
+    const card = await screen.findByTestId('inbox-row-hover-card');
+    expect(getConversationPullRequestLinks).not.toHaveBeenCalled();
+    expect(vi.mocked(useGitStatusQuery).mock.calls.at(-1)?.[0]).toBeNull();
+    expect(card.textContent).not.toContain('Pull requests');
   });
 
   it('a Home row whose session names no Project reads no git', async () => {

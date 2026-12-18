@@ -369,6 +369,50 @@ test('a lost Orbit create response can be retried only by the same owner with th
   expect(await second.json()).not.toMatchObject({ data: { id: first.id } });
 });
 
+test('keeps reviewed dashboard cards per owner and refuses invalid or executable content', async () => {
+  const f = fixture();
+  await f.registry.setEnabled('standing-agents', true);
+  const agent = await f.createAgent();
+  const path = `/${agent.id}`;
+  const dashboard = {
+    sections: ['schedule', 'pullRequests'],
+    shortcuts: [{ label: 'Brief', prompt: 'Summarize open work.' }],
+  };
+  expect((await f.request('PATCH', path, { dashboard }, other)).status).toBe(
+    404,
+  );
+  expect((await f.request('PATCH', path, { dashboard })).status).toBe(200);
+  for (const invalid of [
+    { ...dashboard, sections: ['reply', 'reply'] },
+    { ...dashboard, sections: ['html'] },
+    {
+      ...dashboard,
+      shortcuts: [{ label: 'Update', prompt: 'Do it', command: 'deploy' }],
+    },
+    { ...dashboard, shortcuts: [{ label: 'Blank', prompt: ' ' }] },
+    { ...dashboard, shortcuts: [{ label: 'Long', prompt: 'x'.repeat(801) }] },
+    { sections: [], shortcuts: [] },
+  ])
+    expect(
+      (await f.request('PATCH', path, { dashboard: invalid })).status,
+    ).toBe(400);
+  f.restart();
+  expect(await (await f.request('GET')).json()).toMatchObject({
+    data: { supportsDashboard: true, agents: [{ id: agent.id, dashboard }] },
+  });
+  expect(
+    await (await f.request('GET', '', undefined, other)).json(),
+  ).toMatchObject({ data: { agents: [] } });
+  const file = join(f.homeDir, 'config', 'standing-agents.json');
+  const stored = JSON.parse(readFileSync(file, 'utf8'));
+  stored[agent.id].dashboard = { sections: ['future'] };
+  writeFileSync(file, JSON.stringify(stored));
+  f.restart();
+  const result = await (await f.request('GET', path)).json();
+  expect(result).toMatchObject({ data: { id: agent.id } });
+  expect(result).not.toHaveProperty('data.dashboard');
+});
+
 test('persists Orbit patches across restarts and keeps unknown artwork on disk', async () => {
   const f = fixture();
   await f.registry.setEnabled('standing-agents', true);

@@ -22,8 +22,12 @@ coordinate one compatible repair. After 20 hours without a scheduled run,
 Main: Health puts a notice above the last failure on the same tracker.
 It assigns the policy owner even if the schedule has never run. Check the
 workflow status and the linked run before dispatching a diagnostic scan.
-A manual run cannot clear a missed schedule. Recovery requires a successful
-scheduled audit of every scope and the usual day without a failed run.
+Main: Health closes the tracker only after one successful `audit` job in the
+reported run attempt passes the npm and Cargo checks and uploads the native
+decision. The workflow must also have gone a day without a failed run.
+For a missed schedule, GitHub must have created the scheduled run within the
+20-hour tolerance. A manual dispatch or a rerun of an older scheduled run
+cannot clear that notice.
 
 Stable RC/final publication requires a fresh blocking scan of the
 exact candidate graph. [The release gate](../../scripts/release-advisory-gate.mjs)
@@ -49,6 +53,16 @@ TestFlight upload, including the internal cohort entrypoint. Nightly TestFlight
 skips the advisory job and retains its existing source, artifact and provider
 gates. Operational failures retain a separate `NOT_VERIFIED` receipt with
 `scanCompleted: false`; it cannot stand in for a completed clean scan.
+
+The [admission check](../../scripts/release-advisory-window.mjs) combines the
+successful native and npm decisions for one run, attempt, publication step,
+source and policy revision. Both receipts must be retained. The decision
+expires six hours after the earlier scan began, matching the schedule interval.
+The seven-day RustSec database limit and UTC midnight on an npm approval's
+expiry date can shorten that window. The first step of each distributing job
+checks the decision after runner and environment waits. It reserves the
+job's entire timeout so even its last write has time left. A later pointer
+job checks again. See [release recovery](releasing.md#expired-release-scans).
 
 This workflow coverage starts with tags whose `release.yml` contains the new
 gate. Old tag-push definitions and reruns retain their old YAML and are not
@@ -355,10 +369,10 @@ policy is changed.
 
 ## Shell quoting and MCP credential issuer advisories (2026-10)
 
-The workspace pins `shell-quote` 1.11.0, `@modelcontextprotocol/client` 2.4.0
+The workspace pins `shell-quote` 1.11.0, `@modelcontextprotocol/client` 2.5.0
 in the root and Shared importer, and `@modelcontextprotocol/sdk` 1.32.2.
-Exact overrides cover transitive client/SDK consumers. The client brings its
-exact core 2.4.0 dependency; server 2.4.0 brings its exact core 2.4.0 dependency.
+Exact overrides cover transitive client/SDK consumers. The client and server
+both require `@modelcontextprotocol/core` 2.5.0.
 No Station code imports core directly.
 
 The [shell-quote advisory](https://github.com/advisories/GHSA-pqg4-j6r4-53mv)
@@ -481,9 +495,9 @@ no test runs the deferred serializers. An exporter package that cannot load now
 fails inside VoltAgent's existing processor setup, which drops VoltOps export
 quietly, as it already did for an exporter that could not be constructed.
 
-The stream finish tests pin Core 2.11.0 and AI SDK 6.0.346. The installed
+The stream finish tests pin Core 2.11.0 and AI SDK 6.0.347. The installed
 CommonJS and ESM entry points for `ai` and `ai/test` matched the registry
-archive verified against the lockfile. Between 6.0.336 and 6.0.346, only the
+archive verified against the lockfile. Between 6.0.346 and 6.0.347, only the
 version constant changed in the `ai` entry points. The `ai/test` entry points
 were byte-identical.
 

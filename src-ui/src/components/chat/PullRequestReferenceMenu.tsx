@@ -21,9 +21,9 @@ import {
   useRef,
   useState,
 } from 'react';
-import { rankSearchResults } from '../../lib/composerSearch';
 import {
   type AutocompleteKeyboardController,
+  rankSearchResults,
   scrollOptionIntoView,
 } from '../AutocompleteSelector';
 import { ComposerAnchoredPopup } from '../ComposerAnchoredPopup';

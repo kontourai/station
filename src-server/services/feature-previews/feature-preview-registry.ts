@@ -74,6 +74,7 @@ function stateProblems(value: unknown): string[] {
 export class FeaturePreviewRegistry {
   readonly chatWorkspace: FeaturePreviewSelector;
   readonly pullRequestWorkspace: FeaturePreviewSelector;
+  readonly taskInboxActions: FeaturePreviewSelector;
   readonly stationFleet: FeaturePreviewSelector;
   private readonly consumers = new Map<string, FeaturePreviewDefinition>();
   private readonly generations = new Map<string, number>();
@@ -140,7 +141,7 @@ export class FeaturePreviewRegistry {
       description:
         'Review requests beside the list, see mentions and group notifications by Project.',
     });
-    this.rememberConsumer({
+    this.taskInboxActions = this.bind({
       id: 'task-inbox-actions',
       label: 'Task Inbox actions',
       description:
@@ -162,7 +163,7 @@ export class FeaturePreviewRegistry {
       id: 'station-fleet-dashboard',
       label: 'Station Fleet',
       description:
-        'See connection health and available activity for this Station and its enrolled execution hosts.',
+        'Compare connected Stations for Project tasks. Set how many incoming tasks can run at once or pause new work.',
     });
     this.rememberConsumer({
       id: 'navigation-history',
@@ -193,12 +194,6 @@ export class FeaturePreviewRegistry {
       label: 'Apps library',
       description:
         'Browse, search and personalize your Boards in an app launcher.',
-    });
-    this.rememberConsumer({
-      id: 'chat-apps',
-      label: 'Chat apps',
-      description:
-        'Show integration capability status and Task write-back history.',
     });
     this.rememberConsumer({
       id: 'native-attention-badge',

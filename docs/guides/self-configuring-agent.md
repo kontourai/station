@@ -421,9 +421,9 @@ delegated Session (`delegate_task`) then starts at the approval level of the
 chat that delegated it: Ask, Auto or Full access, above the target Agent's
 saved default. Otherwise it uses the Agent's saved default, else this
 Station's default. The inherited level is a start default, not a grant: the
-delegated Session stays confined to its workspace, so Full access there means
-full access inside the sandbox, and a managed approval ceiling still lowers
-it. A later change in the delegating chat does not reach a delegated Session
+delegated Session receives no host authority. A managed approval ceiling
+can lower the mode. If the resulting mode is Full access, the delegate
+needs a workspace sandbox. Station refuses the start if none is available. A later change in the delegating chat does not reach a delegated Session
 that has started.
 
 Saved-Environment discovery and remote dispatch require a bound operator caller.
@@ -447,7 +447,13 @@ repeats the folder decision; tool approval does not bypass them.
 When a person references another conversation in a message (the composer's
 conversation picker, or a conversation dragged in from the inbox),
 the message carries a link to it, its id, and a line telling the receiving
-Agent to read it with `read_conversation`. The read returns up to 50 messages
+Agent to read it with `read_conversation`. The link is
+`[title](/?surface=chat&session=<id>)`, spelled as `conversationReferenceUrl` in
+[`@kontourai/station-contracts/conversation-reference`](../../packages/contracts/src/conversation-reference.ts);
+the reference rule below matches links with that module's
+`parseConversationReferenceIds`, which also reads the
+`/activity?session=<id>` form in messages sent before chats moved off
+Activity. The read returns up to 50 messages
 per page, at most 64 KB serialized, oldest first, with a `nextCursor` for the
 next page. A `limit` above 50 is refused, not truncated. A message whose text
 exceeds 16 KB once serialized is clipped and reports its full size. Every page states that the
@@ -1108,10 +1114,17 @@ An agent cannot create an Automation source or rule. It can ask for one
   `grants`. Each grant names a Project id, an Agent slug and
   `["dispatch-task"]`.
 - `propose_automation_rule` proposes a rule on an existing `sourceId`, or on
-  the `sourceProposalId` of a source this chat proposed. It takes a `match`
-  on `github.workflow_run.completed` fields, an optional `episode`, a
-  `dispatch-task` `action` (Project id, Agent slug, instructions, budget) and
-  a `rateLimit`.
+  the `sourceProposalId` of a source this chat proposed. Supply a `name`,
+  a `match`, a `dispatch-task` `action` (Project id, Agent slug, instructions,
+  budget) and a `rateLimit`.
+
+Set `match.type` to `github.workflow_run.completed` for completed workflow
+runs. Only these rules accept an `episode`. With a `github-poll` source and
+[the new item preview](../design/automations.md#new-issues-and-pull-requests),
+you can also propose `github.issue.opened` or `github.pull_request.opened`.
+Include `issue.author_association` or `pull_request.author_association`,
+respectively, in `match.where`. Station checks the preview again when the
+person confirms. The card names the event separately from your conditions.
 
 Station answers with the proposal's id and the description the person will
 see. The person confirms or declines it on a card in this chat; nothing is
@@ -1246,9 +1259,10 @@ observed, interrupted and resumed through the owning execution environment.
 Because **Delegate** is opened from a chat's task context, the sheet identifies
 the new task as a **Child worker of** that chat and sends its session ID as the
 parent linkage. The result is the same resumable task exposed by
-`delegate_task`, not a separate UI-only job. Use **Open task** from the
-confirmation to follow its existing session, approvals, output, and interrupt
-controls.
+`delegate_task`, not a separate UI-only job. Use **Open task** in the confirmation
+to return to a local Session or the sender’s record of a peer task. With
+**Paired Station chats** off, peer results are read-only. If the remote
+connection returns no sender record, follow the task on the receiving Station.
 
 ## Orchestration instructions
 

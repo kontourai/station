@@ -64,6 +64,8 @@
 
     "packages/contracts/src/plugin.ts",
 
+    "src-server/routes/plugins/plugin-rollout-routes.ts",
+
     "packages/contracts/src/product-telemetry.ts",
 
     "packages/contracts/src/project-membership.ts",
@@ -444,6 +446,8 @@
 
     "src-server/services/projects/__tests__/task-close-out.test.ts",
 
+    "packages/contracts/src/contribution.ts",
+
     "src-server/capabilities/__tests__/consumed-capability-flag-names.ts",
 
     "packages/contracts/src/pull-request-watch.ts",
@@ -464,7 +468,9 @@
 
     "packages/contracts/src/task-write-back.ts",
 
-    "packages/contracts/src/installation-analytics.ts"
+    "packages/contracts/src/installation-analytics.ts",
+
+    "packages/contracts/src/project-open-factory.ts"
   ],
 
   "checks": [

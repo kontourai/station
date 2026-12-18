@@ -25,6 +25,9 @@ export const fixtures: Plugin = {
         export const useNotificationPreferencesQuery=()=>query({perProject:{}});
         export const useBoardAvailabilityQuery=()=>query(undefined);
         export const useProjectDeletionPreviewQuery=()=>query(undefined);
+        // Task connections imports both hooks, but this fixture has Fleet off.
+        const unexpectedFleetQuery=()=>{throw new Error('Unexpected Project folder read with Fleet disabled')};
+        export const useProjectIdentityQuery=unexpectedFleetQuery,useProjectResolutionQuery=unexpectedFleetQuery;
         export const usePullRequestContextQuery=()=>query({available:false,reason:'The project has no repository connection.'});
         export const useProjectIconCandidatesQuery=()=>query([]),useModelConnectionsQuery=()=>query([]),
           useEngineConnectionsQuery=()=>query([]),useAgentsQuery=()=>query(agents),

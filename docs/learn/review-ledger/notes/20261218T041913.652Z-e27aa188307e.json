@@ -1,0 +1,15 @@
+{
+  "revision": "4a4fe8ef6f637690f6d1defc849ac9c7ce1c4952",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"4a4fe8ef6f changed only a local type annotation in this test (turnedOff: Promise<void> -> Promise<unknown>, because previews.setEnabled resolves to the preview). No assertion, fixture, or behavior changed; the Walkthroughs Task recording claims these pages cite were reviewed at 23191561f8 and remain accurate.","inputs":["src-server/routes/__tests__/browser-agent-capture.test.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"4a4fe8ef6f changed only a local type annotation in this test (turnedOff: Promise<void> -> Promise<unknown>, because previews.setEnabled resolves to the preview). No assertion, fixture, or behavior changed; the Walkthroughs Task recording claims these pages cite were reviewed at 23191561f8 and remain accurate.","inputs":["src-server/routes/__tests__/browser-agent-capture.test.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"4a4fe8ef6f changed only a local type annotation in this test (turnedOff: Promise<void> -> Promise<unknown>, because previews.setEnabled resolves to the preview). No assertion, fixture, or behavior changed; the Walkthroughs Task recording claims these pages cite were reviewed at 23191561f8 and remain accurate.","inputs":["src-server/routes/__tests__/browser-agent-capture.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"4a4fe8ef6f changed only a local type annotation in this test (turnedOff: Promise<void> -> Promise<unknown>, because previews.setEnabled resolves to the preview). No assertion, fixture, or behavior changed; the Walkthroughs Task recording claims these pages cite were reviewed at 23191561f8 and remain accurate.","inputs":["src-server/routes/__tests__/browser-agent-capture.test.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"4a4fe8ef6f changed only a local type annotation in this test (turnedOff: Promise<void> -> Promise<unknown>, because previews.setEnabled resolves to the preview). No assertion, fixture, or behavior changed; the Walkthroughs Task recording claims these pages cite were reviewed at 23191561f8 and remain accurate.","inputs":["src-server/routes/__tests__/browser-agent-capture.test.ts"]}
+  ]
+}

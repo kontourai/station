@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/discard-worktree-leave-folder.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for discarding a chat's branch while leaving the folder, clearing a record when nothing is left, and reporting why cleanup kept a branch or was blocked.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. Git behavior for offline worktrees, rebase and bisect was not exercised.",
+
+  "sources": [],
+
+  "checks": []
+}

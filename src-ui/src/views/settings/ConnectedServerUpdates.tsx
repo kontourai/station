@@ -1,3 +1,4 @@
+import type { DesktopUpdateState } from '@kontourai/station-contracts/desktop-update';
 import {
   type CoreUpdateStatus,
   useCoreUpdateStatusQuery,
@@ -128,6 +129,7 @@ function ServerIdentityDetails({
 export function ConnectedServerUpdates({
   active = true,
   headingId,
+  updateAllApp,
   notices,
   downloadPolicy,
   variant = 'settings',
@@ -135,6 +137,7 @@ export function ConnectedServerUpdates({
   active?: boolean;
   /** Renders the server's name as the heading this id labels (Updates). */
   headingId?: string;
+  updateAllApp?: DesktopUpdateState | null;
   /** Update notices for this server, shown under its header. */
   notices?: ReactNode;
   downloadPolicy?: ReactNode;
@@ -173,6 +176,7 @@ export function ConnectedServerUpdates({
             <ManagedHostUpdate
               key={coreUpdateScopeFromContext(context)}
               apiBase={context.apiBase}
+              updateAllApp={updateAllApp}
               headingId={headingId}
               isCurrent={context.isCurrent}
             />

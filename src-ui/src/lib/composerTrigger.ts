@@ -1,3 +1,8 @@
+import {
+  composerDisplayValue,
+  parseComposerTokens,
+} from '../components/chat/composer-mentions';
+
 /**
  * Finds the composer trigger the caret is in: `/` for commands, `@` for
  * mentions and `#` for pull request references. The trigger is the word that
@@ -77,4 +82,61 @@ export function detectComposerTrigger(
     range: { start: triggerIndex, end: cursor },
     atMessageStart: triggerIndex === 0,
   };
+}
+
+/**
+ * The `@` mention being typed at `cursor` in a composer value, read on its
+ * display text (chips count as one character). Kept here rather than in
+ * `composer-mentions`, which Home loads at first paint, so the detector loads
+ * only with the composer that uses it.
+ */
+export function mentionQueryAt(
+  value: string,
+  cursor: number,
+): { start: number; query: string } | null {
+  const trigger = detectComposerTrigger(
+    composerDisplayValue(value, parseComposerTokens(value)),
+    cursor,
+  );
+  return trigger?.kind === 'mention'
+    ? { start: trigger.range.start, query: trigger.query }
+    : null;
+}
+
+/**
+ * The command query the caret is in, or null. A command runs as the whole
+ * message, so only a `/` that begins the message opens the command menu; a
+ * `/` later in the draft is text. `cursor` is the caret in the displayed
+ * draft; omitted, the draft's end.
+ */
+export function commandQueryAt(value: string, cursor?: number): string | null {
+  const display = composerDisplayValue(value);
+  const trigger = detectComposerTrigger(display, cursor ?? display.length);
+  return trigger?.kind === 'slash' && trigger.atMessageStart
+    ? trigger.query
+    : null;
+}
+
+/**
+ * The `#` query the caret is in, in display offsets. A `#123` that is already
+ * a chosen pull request is not a query.
+ */
+export function pullRequestQueryAt(
+  value: string,
+  cursor: number,
+): { start: number; query: string } | null {
+  const tokens = parseComposerTokens(value);
+  const trigger = detectComposerTrigger(
+    composerDisplayValue(value, tokens),
+    cursor,
+  );
+  if (trigger?.kind !== 'pr') return null;
+  const { start } = trigger.range;
+  if (
+    tokens.some(
+      (token) => start >= token.displayStart && start < token.displayEnd,
+    )
+  )
+    return null;
+  return { start, query: trigger.query };
 }

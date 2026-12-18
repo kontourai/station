@@ -423,6 +423,17 @@ describe('device-settings-store', () => {
     });
   });
 
+  test('rejects an unknown alert mode', async () => {
+    const featureSettings = { toastMode: 'maybe' };
+    const { deviceSettingsStore } = await freshStore();
+    expect(
+      deviceSettingsStore.importEnvelope({
+        version: 2,
+        values: { featureSettings },
+      }).droppedKeys,
+    ).toEqual(['featureSettings']);
+  });
+
   test('drops an imported featureSettings value with an invalid notification sound', async () => {
     const { deviceSettingsStore } = await freshStore();
 
@@ -761,6 +772,19 @@ describe('device-settings-store', () => {
         snoozed: false,
         earlier: false,
       });
+    });
+
+    test.each([
+      { order: ['apps', 'apps'] },
+      { order: ['unknown'] },
+      { orbit: 'false' },
+    ])('rejects invalid sidebar sections: %j', async (sidebarSections) => {
+      const { deviceSettingsStore } = await freshStore();
+      const result = deviceSettingsStore.importEnvelope({
+        version: 1,
+        values: { sidebarSections },
+      });
+      expect(result.droppedKeys).toEqual(['sidebarSections']);
     });
 
     test('imports a partial inbox order without losing fold choices', async () => {

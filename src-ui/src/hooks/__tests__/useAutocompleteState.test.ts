@@ -2,7 +2,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, test } from 'vitest';
 import { mentionToken } from '../../components/chat/composer-mentions';
-import { commandQueryAt, useAutocompleteState } from '../useAutocompleteState';
+import { commandQueryAt } from '../../lib/composerTrigger';
+import { useAutocompleteState } from '../useAutocompleteState';
 
 describe('commandQueryAt', () => {
   test('opens for the first word of the message, wherever the caret is in it', () => {
@@ -36,16 +37,26 @@ describe('commandQueryAt', () => {
 });
 
 describe('useAutocompleteState', () => {
-  test('follows the caret for commands and keeps the /model argument picker', () => {
+  test('holds the command the composer reads and keeps the /model argument picker', () => {
     const { result } = renderHook(() => useAutocompleteState());
-    act(() => result.current.updateFromInput('/co please', 3));
+    act(() =>
+      result.current.updateFromInput(
+        '/co please',
+        commandQueryAt('/co please', 3),
+      ),
+    );
     expect(result.current.commandQuery).toBe('co');
     expect(result.current.modelQuery).toBeNull();
 
-    act(() => result.current.updateFromInput('/co please'));
+    act(() =>
+      result.current.updateFromInput(
+        '/co please',
+        commandQueryAt('/co please'),
+      ),
+    );
     expect(result.current.commandQuery).toBeNull();
 
-    act(() => result.current.updateFromInput('/model son', 2));
+    act(() => result.current.updateFromInput('/model son', null));
     expect(result.current.modelQuery).toBe('son');
     expect(result.current.commandQuery).toBeNull();
 

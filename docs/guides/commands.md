@@ -202,7 +202,7 @@ owns file loading/watching. MCP prompts are listed and run by the
 the dispatcher matches an offered prompt.
 The [command menu](../../src-ui/src/components/chat/SlashCommandSelector.tsx)
 ranks offered commands with the shared
-[composer search](../../src-ui/src/lib/composerSearch.ts); the
+[composer search](../../src-ui/src/components/AutocompleteSelector.tsx); the
 [autocomplete state](../../src-ui/src/hooks/useAutocompleteState.ts) opens it
 only for a `/` that begins the message, using the
 [trigger detector](../../src-ui/src/lib/composerTrigger.ts).

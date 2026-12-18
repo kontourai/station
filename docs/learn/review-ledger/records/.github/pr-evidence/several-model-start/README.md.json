@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/several-model-start/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Captures of starting one request on several models: the composer with a second scripted model at 1440 by 900 and 390 by 844 in both themes, a preview-off baseline, start outcomes such as Stop and a refused middle chat, a scripted verification table, and the controls after the Autopilot update. Added on 2026-12-09 by commit 827cd2f253 (PR #6040, for #5866).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. Models were scripted and several cases used controlled browser state.",
+
+  "sources": [],
+
+  "checks": []
+}

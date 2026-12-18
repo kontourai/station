@@ -2648,17 +2648,9 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit',
   },
-  // archive#1123: `/api/environments/peers/**` reads and writes the
-  // outbound peer-credential store — bearer credentials this Station
-  // presents to OTHER Stations, plus the leaf that returns one in the
-  // clear to an internal caller (see `peer-credential-routes.ts`). Every
-  // method, one tier, the same access:manage ceiling `/api/pairing` uses:
-  // this is provisioning/admin surface, not something any merely-paired
-  // remote device — however broadly scoped — should ever reach. archive#2051
-  // sends every ordinary protected caller, including direct loopback and SSH,
-  // through this table after credential verification. The only no-scope path
-  // is Station's exact internal-token attestation, not an address-derived
-  // compatibility exception.
+  // The peer family requires access:manage. Enrollment, credential changes
+  // and chat have separate live authority checks. The outbound bearer stays
+  // on this Station. Loopback and SSH callers also pass through this table.
   {
     id: '/api/environments/peers:manage',
     method: '*',
@@ -4865,6 +4857,9 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // admits only GET/HEAD on this path, so no other verb rides this
     // audit.)
     { method: 'GET', path: '/api/auth/authority' },
+    { method: 'GET', path: '/api/auth/history-link' },
+    { method: 'POST', path: '/api/auth/history-link' },
+    { method: 'GET', path: '/api/auth/history-link/conversations' },
     { method: 'POST', path: '/api/auth/terminal' },
     { method: 'GET', path: '/api/branding' },
     // #2412 (owner decision 2026-09-23): the coding family stays at its
@@ -5013,6 +5008,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // read or clear only the request principal's own credential.
     { method: 'GET', path: '/integrations/:id/account' },
     { method: 'DELETE', path: '/integrations/:id/account' },
+    // A resource read contacts the saved server. The handler also requires a verified person.
+    { method: 'POST', path: '/integrations/:id/app-resource' },
     { method: 'POST', path: '/integrations/:id/oauth/authorize' },
     { method: 'POST', path: '/integrations/:id/oauth/callback' },
     { method: 'POST', path: '/integrations/:id/reconnect' },
@@ -5515,7 +5512,11 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
       path: '/api/projects/:slug/identity/execution-root',
     },
     { method: 'POST', path: '/api/projects/attach' },
+    { method: 'GET', path: '/api/project-contributions/offer' },
     { method: 'PUT', path: '/api/project-contributions/offer' },
+    { method: 'GET', path: '/api/project-contributions/capacity' },
+    { method: 'PUT', path: '/api/project-contributions/capacity' },
+    { method: 'POST', path: '/api/project-contributions/placement' },
     { method: 'POST', path: '/api/project-contributions/query' },
     // Reorders this Station's own project list and returns it. A mutation
     // within its family and no more sensitive than the rest of it: it reads
@@ -5590,6 +5591,12 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // naming the working directory `GET /:slug` already returns. A read that
     // never fetches or writes, behind the `stale-project-checkout` preview.
     { method: 'GET', path: '/api/projects/:slug/checkout-freshness' },
+    // #6582: what the Project's factory.yaml declares, read on request from
+    // its verified checkout root through the Flow Agents inspector: names,
+    // references, digests and bounded prompt text, never secret values. A
+    // read that never runs, fetches or writes, behind the
+    // `open-factory-inspection` preview and the current Project operator.
+    { method: 'GET', path: '/api/projects/:slug/open-factory' },
     // archive#1502 — the resolution surface. BOTH of its leaves take
     // the `/api/projects` family tier (read for `resolution`, operate for
     // `bind`) as a RECORDED decision, not by omission.
@@ -5911,6 +5918,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/projects/:slug/trust-bundles/:id' },
     { method: 'GET', path: '/api/projects/:slug/work-items' },
     { method: 'GET', path: '/api/projects/:slug/work-items/claim' },
+    { method: 'GET', path: '/api/projects/:slug/work-items/assignments' },
+    { method: 'POST', path: '/api/projects/:slug/work-items/assignments' },
     { method: 'GET', path: '/api/projects/:slug/workflow/tasks' },
     { method: 'GET', path: '/api/projects/:slug/workflow/tasks/:taskSlug' },
     // Creation receipts and host Git acquisition remain operator-only at their
@@ -6321,6 +6330,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/plugins/:name/settings' },
     { method: 'PUT', path: '/api/plugins/:name/settings' },
     { method: 'POST', path: '/api/plugins/:name/update' },
+    // Same command authority as update, additionally restricted to the local operator.
+    { method: 'POST', path: '/api/plugins/:name/releases' },
     // station#1744 (routes added by station#1377): the retained-recovery
     // leaves of `plugin-install-routes.ts`. `GET /:name/retained-generations`
     // pages `packageMcpJournal.history()` — this Station's own generation

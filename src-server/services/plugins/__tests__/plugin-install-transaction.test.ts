@@ -3621,6 +3621,28 @@ describe('installPluginFromSource', () => {
     expect(existsSync(join(root, 'plugins', 'candidate-plugin'))).toBe(false);
   });
 
+  test('refuses a direct Pane id in the reserved Kit pane namespace before copying the package (#2901)', async () => {
+    const root = trackedTempDir('station-plugin-pane-install-');
+    const candidate = join(root, 'candidate');
+    // The exact id Station mints for Kit `candidate-plugin`'s `run_summary`
+    // view; no such Kit is installed yet, and one installed later must not
+    // share it.
+    const reserved = 'pane:plugin%3Acandidate-plugin:portable:run_summary';
+    writePlugin(candidate, {
+      name: 'candidate-plugin',
+      version: '1.0.0',
+      workspacePanes: [pane('candidate-plugin', reserved)],
+    });
+    await expect(
+      installPluginFromSource(candidate, [], deps(root), {
+        consent: await approvedConsent(candidate, root),
+      }),
+    ).rejects.toThrow(
+      `Workspace Pane '${reserved}' conflicts with existing declaration 'kit'`,
+    );
+    expect(existsSync(join(root, 'plugins', 'candidate-plugin'))).toBe(false);
+  });
+
   describe('layout contract fields are refused at install (#2995)', () => {
     function writeStackSource(
       sourceDir: string,

@@ -1,0 +1,7 @@
+{
+  "revision": "93ddd85d4cc29c9fadd86dbc50cf328c8e5e29df",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the direct-network Keychain requirement against the actual Seatbelt suite, the pinned test profile and scripts/__tests__/check-required-tests-ran.test.ts. The macOS report passed all 67 tests. The same verifier refused copies with the new result missing, skipped or failed, then accepted the original. The registration audit checks identities on Linux without claiming kernel execution there.","inputs":["docs/guides/testing.md"]}
+  ]
+}

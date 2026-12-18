@@ -1,4 +1,5 @@
 import { useFileSystemBrowseQuery } from '@kontourai/station-sdk';
+import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isComposingKeyEvent } from '../lib/isComposingKeyEvent';
 import { DocumentGlyph, FolderGlyph } from './icons/Glyph';
@@ -167,6 +168,7 @@ export function PathAutocomplete({
   suggestionsInitiallyOpen = true,
   browsable = false,
   browseLabel,
+  requestScope,
   gitTags = false,
   includeFiles = false,
   'aria-invalid': ariaInvalid,
@@ -191,6 +193,7 @@ export function PathAutocomplete({
   browsable?: boolean;
   /** Words on the Browse button instead of its folder icon (still opens the browser). */
   browseLabel?: string;
+  requestScope?: ApiRequestScope;
   /**
    * Tag a suggestion "Git" when the server marked it a Git repository, and
    * leave every other suggestion untagged, instead of the generic
@@ -257,6 +260,7 @@ export function PathAutocomplete({
 
   const { data } = useFileSystemBrowseQuery(browsePath, {
     enabled: shouldSuggest,
+    ...(requestScope ? { requestScope } : {}),
   });
 
   const suggestions = useMemo(() => {
@@ -623,6 +627,7 @@ export function PathAutocomplete({
       </div>
       {browsable && showBrowser && (
         <FolderBrowserModal
+          requestScope={requestScope}
           initialPath={resolveBrowsePath(value) ?? ''}
           onSelect={handleBrowserSelect}
           onClose={handleBrowserClose}

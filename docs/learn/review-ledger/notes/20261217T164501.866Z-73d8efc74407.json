@@ -1,0 +1,7 @@
+{
+  "revision": "eb2474cbd23435ffb7f51b636990c4280ab4a7ad",
+
+  "notes": [
+    {"path":"docs/design/README.md","note":"Regenerated the design index with npm run docs:index to add ai-sdk-engine-consolidation.md; navigation and authority-order prose unchanged and still accurate.","inputs":["docs/design/README.md"]}
+  ]
+}

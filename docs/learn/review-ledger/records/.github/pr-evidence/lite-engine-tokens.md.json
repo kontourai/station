@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/lite-engine-tokens.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Initial local evidence for daily engine token throughput in Lite telemetry: the contract field and bucket table, the checks run, a wiring fault injection and a before and after notice render. It marks itself historical and points to the review-fix note. Added on 2026-11-05 by commit 3876f626e5 (PR #4591).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says it does not qualify live providers, installed shells, production receivers, endpoint enablement, billing completeness or a release.",
+
+  "sources": [],
+
+  "checks": []
+}

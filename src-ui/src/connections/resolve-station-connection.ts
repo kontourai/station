@@ -52,14 +52,18 @@ export interface StationConnectionSource {
   remoteIsCurrent?(): boolean;
 }
 
-export interface ResolveStationConnectionOptions {
+export interface StationConnectionRequest {
+  environmentId?: string;
+  binding?: ChatStationBindingV1;
+  /** Handoff and confirmed recovery need the peer principal even with a saved Device. */
+  freshPeer?: boolean;
+}
+
+export interface ResolveStationConnectionOptions
+  extends StationConnectionRequest {
   registry: StationConnectionRegistry;
   source: StationConnectionSource;
   profiles: readonly SavedConnection[];
-  environmentId?: string;
-  binding?: ChatStationBindingV1;
-  /** Confirmed recovery attributes an unknown legacy source to a fresh relay. */
-  legacyPeer?: boolean;
 }
 
 export async function resolveStationConnection(
@@ -74,7 +78,7 @@ export async function resolveStationConnection(
   if (
     (environmentId !== source.observation.environmentId ||
       (binding && binding.affinity.kind !== 'host') ||
-      options.legacyPeer) &&
+      options.freshPeer) &&
     source.remoteIsCurrent?.() === false
   )
     throw new StationConnectionUnavailableError('authority-unavailable');
@@ -83,12 +87,8 @@ export async function resolveStationConnection(
     environmentId !== source.observation.environmentId
   )
     throw new StationConnectionUnavailableError('authority-unavailable');
-  const slot = options.legacyPeer
-    ? JSON.stringify([
-        'legacy-peer-recovery',
-        environmentId,
-        randomCorrelationId(),
-      ])
+  const slot = options.freshPeer
+    ? JSON.stringify(['fresh-peer', environmentId, randomCorrelationId()])
     : binding?.affinity.kind === 'peer'
       ? stationStateKey(binding)
       : environmentId;
@@ -133,7 +133,7 @@ export async function resolveStationConnection(
           (affinity?.kind !== 'device' || profile.id === affinity.connectionId),
       );
       for (const profile of candidates) {
-        if (affinity?.kind === 'peer' || options.legacyPeer) break;
+        if (affinity?.kind === 'peer' || options.freshPeer) break;
         const authority = await captureStationConnectionAuthority(
           profile.id,
           () => source.isCurrent() && registry.isCurrent(),
@@ -325,7 +325,7 @@ export async function resolveStationConnection(
   );
   const selected = lease.connection.binding.affinity;
   if (
-    (options.legacyPeer && selected.kind !== 'peer') ||
+    (options.freshPeer && selected.kind !== 'peer') ||
     (binding &&
       (selected.kind !== binding.affinity.kind ||
         (selected.kind === 'device' &&

@@ -4,7 +4,6 @@ import {
   useCodingFileMentionCandidatesQuery,
 } from '@kontourai/station-sdk/coding-file-mentions-query';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
-import { rankSearchResults } from '../../lib/composerSearch';
 import { scrollOptionIntoView } from '../AutocompleteSelector';
 import { ComposerAnchoredPopup } from '../ComposerAnchoredPopup';
 
@@ -14,6 +13,32 @@ function mentionKey(entry: CodingFileEntry): string {
 
 function flatten(entries: readonly CodingFileEntry[]): CodingFileEntry[] {
   return entries.flatMap((entry) => [entry, ...flatten(entry.children ?? [])]);
+}
+
+/** The host's query normalization: `/` separators, no leading `./`. */
+function normalizeQuery(query: string): string {
+  return query
+    .replaceAll('\\', '/')
+    .replace(/^(?:\.\/)+/, '')
+    .replace(/^\/+/, '')
+    .toLocaleLowerCase();
+}
+
+/**
+ * Every row the host ranks for a query holds the query's characters in
+ * order, so this keeps a fresh answer unchanged and narrows a held answer
+ * (from a shorter query) to rows that can still match while the next lookup
+ * is pending.
+ */
+function holdsInOrder(path: string, needle: string): boolean {
+  const haystack = path.replaceAll('\\', '/').toLocaleLowerCase();
+  let at = 0;
+  for (const char of needle) {
+    at = haystack.indexOf(char, at);
+    if (at === -1) return false;
+    at += 1;
+  }
+  return true;
 }
 
 export function FileMentionAutocomplete({
@@ -57,18 +82,19 @@ export function FileMentionAutocomplete({
     return () => clearTimeout(timer);
   }, [query]);
   const querySettling = debouncedQuery !== query;
-  const { data, isLoading, isError } = useCodingFileMentionCandidatesQuery(
-    location,
-    debouncedQuery,
-    requestScope,
-  );
+  const { data, isLoading, isError, isPlaceholderData } =
+    useCodingFileMentionCandidatesQuery(location, debouncedQuery, requestScope);
+  // While the debounce settles or the next lookup runs, the previous answer
+  // stays on screen, narrowed to the current query and marked as updating.
+  const pending = querySettling || isPlaceholderData === true;
   const suggestions = useMemo(() => {
-    if (querySettling || isError || !data) return [];
-    return rankSearchResults(flatten(data.entries), query, (entry) => [
-      { text: entry.name, kind: 'name' },
-      { text: entry.path, kind: 'alias', fuzzy: false },
-    ]).slice(0, 8);
-  }, [data, isError, query, querySettling]);
+    if (isError || !data) return [];
+    const needle = normalizeQuery(query);
+    // The host ranks best first (#6603); keep its order.
+    return flatten(data.entries)
+      .filter((entry) => !needle || holdsInOrder(entry.path, needle))
+      .slice(0, 8);
+  }, [data, isError, query]);
   useEffect(() => {
     if (suggestions.length === 0 || pendingNavigationRef.current === 0) return;
     const index = Math.max(
@@ -144,7 +170,7 @@ export function FileMentionAutocomplete({
       // must not move focus out of the composer, which closes the list.
       onPointerDown={(event) => event.preventDefault()}
     >
-      {isLoading || querySettling ? (
+      {isLoading || pending ? (
         <div className="file-mention-picker__status">Finding files…</div>
       ) : null}
       {isError ? (
@@ -152,10 +178,10 @@ export function FileMentionAutocomplete({
           Files unavailable
         </div>
       ) : null}
-      {!isLoading && !querySettling && !isError && suggestions.length === 0 ? (
+      {!isLoading && !pending && !isError && suggestions.length === 0 ? (
         <div className="file-mention-picker__status">Nothing found</div>
       ) : null}
-      {!isLoading && !querySettling && !isError && data?.partial ? (
+      {!isLoading && !pending && !isError && data?.partial ? (
         <div className="file-mention-picker__status" role="status">
           Results are incomplete; refine the path
         </div>

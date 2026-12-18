@@ -7,7 +7,6 @@ import {
   useState,
 } from 'react';
 import { useModels } from '../contexts/ModelsContext';
-import { rankSearchResults, type SearchField } from '../lib/composerSearch';
 import {
   type ModelPickerPreferences,
   useModelPickerPreferences,
@@ -21,6 +20,8 @@ import {
   type AutocompleteKey,
   type AutocompleteKeyboardController,
   AutocompleteSelector,
+  rankSearchResults,
+  type SearchField,
 } from './AutocompleteSelector';
 import { ModelIcon } from './icons/ModelIcon';
 

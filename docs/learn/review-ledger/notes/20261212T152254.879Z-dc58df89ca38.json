@@ -1,0 +1,13 @@
+{
+  "revision": "310da981a421fc902e3ebe41cd0a2e1fd4181bd7",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Verified that the composer Autopilot chip still uses ResponsiveDialogSurface with a popover layer, an anchor, focus return and shared menu rows. Updated its inventory path and confirmed the responsive surface check passes.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"The updated inventory points to the same Autopilot chip and menu styles. The trigger still uses Station and Kontour tokens, with no changes to theme selection or overrides.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the composer menu against the shared dialog guidance. Its component now lives under conversation and keeps the existing responsive surface, header and styling. The inventory still references the grant interaction tests.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"The inventory correction only identifies the client component that renders the menu. The grant endpoints, request checks and backend ownership described by these patterns are unchanged.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

@@ -17,7 +17,6 @@ import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { rankSearchResults } from '../../lib/composerSearch';
 import { SkillContentPreview } from './SkillContentPreview';
 
 function title(item: RegistryItem) {
@@ -38,11 +37,11 @@ export function BrowseSkills() {
   const items = (catalogue.data ?? []).filter(
     (item) => source === 'all' || item.catalog?.sourceId === source,
   );
-  // Best match first; a word in the description still finds a skill.
-  const filtered = rankSearchResults(items, search, (item) => [
-    { text: title(item), kind: 'name' },
-    { text: item.description, kind: 'description' },
-  ]);
+  const filtered = items.filter((item) =>
+    [title(item), item.description].some((value) =>
+      value?.toLowerCase().includes(search.trim().toLowerCase()),
+    ),
+  );
   const selected = items.find((item) => item.id === selectedId);
   const preview = useRegistrySkillReviewQuery(selected?.id);
   const refusal =

@@ -2,17 +2,7 @@ import {
   CUSTOMIZE_PINS_MAX,
   type CustomizePinOp,
 } from '@kontourai/station-contracts/account-preferences';
-import { useMemo } from 'react';
-import {
-  APP_DESTINATION_REGISTRY,
-  type CustomizeNavEntry,
-  customizeItemForView,
-} from '../../app-shell/destination-registry';
-import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
-import type { NavigationView } from '../../types';
-
-const NO_PINS: readonly string[] = [];
+import { type SidebarPin, useSidebarPins } from './useSidebarPins';
 
 /** Why pins cannot be changed, for each state that stops it. */
 const REASONS = {
@@ -25,9 +15,11 @@ const REASONS = {
   full: `You can pin up to ${CUSTOMIZE_PINS_MAX} items. Unpin one to pin this.`,
 } as const;
 
+export const orbitPinId = (id: string) => `orbit-${id}`;
+
 export interface CustomizePins {
-  /** The pinned Customize items, in sidebar order, that this Station offers. */
-  pinned: readonly CustomizeNavEntry[];
+  /** The visible sidebar pins, ordered within each group. */
+  pinned: readonly SidebarPin[];
   isPinned: (id: string) => boolean;
   /**
    * Whether pins can be changed at all, and if not why: no signed-in person,
@@ -51,7 +43,7 @@ export interface CustomizePins {
 }
 
 /**
- * The Customize items pinned to the sidebar (`navigation-08` change 5,
+ * The items pinned to the sidebar (`navigation-08` change 5,
  * `navigation-09`). The list is the person's own, saved with their account
  * preferences.
  *
@@ -66,17 +58,7 @@ export interface CustomizePins {
  * and the Station keeps the rest where they are.
  */
 export function useCustomizePins(): CustomizePins {
-  const account = useAccountPreferences();
-  const flags = useSurfaceVisibilityFlags();
-  const list =
-    account.status === 'account'
-      ? account.data?.values.customizePins
-      : undefined;
-  const stored = list ?? NO_PINS;
-  const pinned = useMemo(
-    () => APP_DESTINATION_REGISTRY.resolveCustomizePins(stored, flags),
-    [stored, flags],
-  );
+  const { account, list, stored, pinned } = useSidebarPins();
   // A Station that stores pins always answers with the list; an older one
   // leaves it out, and refuses the write.
   const unavailableReason =
@@ -119,34 +101,26 @@ export function useCustomizePins(): CustomizePins {
     },
     move: (id, direction, onSaved) => {
       if (unavailableReason) return false;
-      const shown = pinned.map((entry) => entry.id);
-      const at = shown.indexOf(id);
+      const at = pinned.findIndex((entry) => entry.id === id);
       // Up means "immediately before the item above", down "immediately after
       // the item below": the order the person meant, so a device that is behind
       // and repeats a move another device made changes nothing.
-      const over =
-        at < 0 ? undefined : shown[at + (direction === 'up' ? -1 : 1)];
-      if (!over) return false;
+      const over = pinned[at + (direction === 'up' ? -1 : 1)];
+      if (
+        at < 0 ||
+        !over ||
+        Boolean(over.orbitId) !== Boolean(pinned[at].orbitId)
+      )
+        return false;
       return send(
         {
           op: 'move',
           id,
           place: direction === 'up' ? 'before' : 'after',
-          over,
+          over: over.id,
         },
         onSaved,
       );
     },
   };
-}
-
-/**
- * Whether the sidebar's Customize button is the current page. It is on the
- * landing and on an item's page, except while that item has a pinned row of
- * its own: that row is then the current one, and exactly one row says so.
- */
-export function useCustomizeButtonCurrent(view: NavigationView): boolean {
-  const { isPinned } = useCustomizePins();
-  const item = customizeItemForView(view);
-  return item !== null && !isPinned(item);
 }

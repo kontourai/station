@@ -1,0 +1,7 @@
+{
+  "revision": "57f1c70bb20165216ae2d22838844ec427ea84af",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Compared the new empty-state labels, Stage instructions disclosure and shared touch sizing with the inspection guide. The section still reads on request, shows declared text and grants no access. Both missing-file and unavailable-checkout cases have focused tests.","inputs":["docs/user/settings.md","src-ui/src/views/project-settings/ProjectOpenFactoryInventory.tsx","src-ui/src/views/project-settings/ProjectOpenFactorySection.css","src-ui/src/views/project-settings/ProjectOpenFactorySection.tsx","src-ui/src/views/project-settings/__tests__/ProjectOpenFactorySection.test.tsx"]}
+  ]
+}

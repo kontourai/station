@@ -1,0 +1,65 @@
+{
+  "path": "docs/design/mcp-subregistry-curation.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Current design note for the first slice of #3483: MCP subregistry sources and their bounds, Station's bundled curated snapshot and derived qualification, address checks for catalog-supplied servers, and the untrusted-content permission with its coverage and gaps. It was checked against the subregistry source and provider, the curated snapshot, the address guard, the untrusted-content ledger, marks, routes, mediated gate, staged pre-tool evaluator and persistence protection. The user-facing owner is docs/guides/connections.md (Integrations from MCP subregistries; Tools after untrusted content).",
+
+  "limits": "Source inspection only; no tests, builds or live provider sign-in were run. The dated 2026-10-28 endpoint and sign-in evidence, signed-in tool calls and external-engine behavior on real engines are not established. The integration storage writer, overlay migration and plugin publication paragraphs were checked only for the named symbols and routes, not line by line.",
+
+  "sources": [
+    "src-server/providers/registries/mcp-subregistry.ts",
+
+    "src-server/providers/registries/mcp-subregistry-provider.ts",
+
+    "src-server/providers/registries/__tests__/mcp-subregistry.test.ts",
+
+    "packages/shared/src/curated/station-mcp-subregistry.json",
+
+    "packages/shared/src/station-curation.ts",
+
+    "packages/shared/src/remote-address-guard.ts",
+
+    "src-server/services/plugins/remote-mcp-address-policy.ts",
+
+    "src-server/services/plugins/integration-origin.ts",
+
+    "src-server/services/plugins/engine-mcp-oauth.ts",
+
+    "src-server/services/plugins/tool-server-oauth-capabilities.ts",
+
+    "src-server/services/plugins/untrusted-content-policy.ts",
+
+    "src-server/services/plugins/untrusted-conversation-marks.ts",
+
+    "src-server/services/plugins/mediated-untrusted-content-gate.ts",
+
+    "src-server/services/plugins/__tests__/mediated-untrusted-content-gate.test.ts",
+
+    "src-server/services/plugins/native-web-read-marks.ts",
+
+    "src-server/services/plugins/untrusted-persistence-protection.ts",
+
+    "src-server/routes/agents/untrusted-content-routes.ts",
+
+    "src-server/runtime/agents/pre-tool-policy.ts",
+
+    "src-server/runtime/agents/agent-hooks.ts",
+
+    "src-server/routes/plugins/registry.ts",
+
+    "src-server/services/feature-previews/feature-preview-registry.ts",
+
+    "src-ui/src/views/integrations/IntegrationEditorPanel.tsx",
+
+    "src-ui/src/views/integrations/IntegrationTrustSection.tsx",
+
+    "src-ui/src/app-shell/routing.ts",
+
+    "docs/guides/connections.md"
+  ],
+
+  "checks": []
+}

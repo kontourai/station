@@ -1,9 +1,10 @@
 import { type MutableRefObject, type RefObject, useMemo } from 'react';
 import type { SlashCommand } from '../../hooks/useSlashCommands';
-import { rankSearchResults, type SearchField } from '../../lib/composerSearch';
 import {
   type AutocompleteKeyboardController,
   AutocompleteSelector,
+  rankSearchResults,
+  type SearchField,
 } from '../AutocompleteSelector';
 
 interface SlashCommandSelectorProps {
@@ -34,7 +35,7 @@ function commandSearchFields(command: SlashCommand): SearchField[] {
 }
 
 /** The commands a query finds, best match first. */
-export function rankSlashCommands<T extends SlashCommand>(
+function rankSlashCommands<T extends SlashCommand>(
   commands: readonly T[],
   query: string,
 ): T[] {

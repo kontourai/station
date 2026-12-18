@@ -2,7 +2,10 @@ import { existsSync } from 'node:fs';
 import { readdir, readFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { publishJsonFileWithOwnedLock } from '@kontourai/station-shared/json-file-storage';
-import type { WorkflowStateEntry, WorkingMemoryScope } from '@voltagent/core';
+import type {
+  WorkflowStateEntry,
+  WorkingMemoryScope,
+} from '../../domain/conversation-memory-storage.js';
 import { createLogger } from '../../utils/logger.js';
 import { withFileMutation } from './memory-adapter-mutation-queue.js';
 import { MemoryAdapterPaths } from './memory-adapter-paths.js';
@@ -16,7 +19,7 @@ const logger = createLogger({ name: 'memory-adapter-state' });
 
 /*
  * Unreachable in Station today (#3564), kept and made safe rather than
- * removed. These are `StorageAdapter` methods that VoltAgent calls, and
+ * removed. These are storage methods that VoltAgent calls, and
  * nothing in Station calls them directly:
  *
  * - Working memory: VoltAgent's `Memory` reads and writes it only when
@@ -26,7 +29,7 @@ const logger = createLogger({ name: 'memory-adapter-state' });
  *   only `new VoltAgent(...)` call (`runtime/bootstrap/runtime-initialize.ts`)
  *   registers agents and no workflows.
  *
- * They cannot be deleted: `FileMemoryAdapter` implements VoltAgent's
+ * They cannot be deleted: VoltAgent receives `FileMemoryAdapter` as its
  * `StorageAdapter`, whose interface requires every one of these methods, and
  * a stub that throws or silently drops would turn enabling either feature
  * into data loss. So each write goes through the same per-path queue as the

@@ -1,0 +1,7 @@
+{
+  "revision": "88397171557901998edbf253a60c482795195b6c",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"@ mentions and slash commands behave as described; only where mentionQueryAt lives changed","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/chat/composer-mentions.ts"]}
+  ]
+}

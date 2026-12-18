@@ -232,8 +232,6 @@
 
     "scripts/lib/server-static-imports.mjs",
 
-    "pnpm-lock.yaml#/packages/koffi@3.3.8",
-
     "src-desktop/src/windows_frame.rs",
 
     "src-desktop/src/desktop_companion.rs",
@@ -296,7 +294,15 @@
 
     "src-ui/src/components/updates/ManagedHostUpdate.tsx",
 
-    "src-ui/src/views/settings/ServerUpdateStageApply.tsx"
+    "src-ui/src/views/settings/ServerUpdateStageApply.tsx",
+
+    "pnpm-lock.yaml#/packages/koffi@3.5.0",
+
+    "src-ui/src/components/updates/UpdateAll.tsx",
+
+    "src-ui/src/components/desktop-update/DesktopUpdateRestartDialog.tsx",
+
+    "src-ui/src/components/desktop-update/__tests__/fakeNativeUpdater.ts"
   ],
 
   "checks": [

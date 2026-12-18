@@ -394,7 +394,12 @@ function createSystemSshHostKeyScanner(
           '--',
           host,
         ],
-        { timeout: timeoutMs, killSignal: 'SIGKILL', maxBuffer: 64 * 1024 },
+        {
+          timeout: timeoutMs,
+          killSignal: 'SIGKILL',
+          maxBuffer: 64 * 1024,
+          windowsHide: true,
+        },
         (error, stdout, stderr) => {
           if (error && !stdout)
             rejectPromise(new Error(redactSshDiagnostic(stderr)));

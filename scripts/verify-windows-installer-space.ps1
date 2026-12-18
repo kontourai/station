@@ -1,10 +1,19 @@
 param(
   [Parameter(Mandatory=$true)][string]$ProofRoot,
-  [string]$MakeNsis = "$env:LOCALAPPDATA\tauri\NSIS\makensis.exe"
+  [string]$MakeNsis
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
-if (!(Test-Path -LiteralPath $MakeNsis -PathType Leaf)) { throw 'The native NSIS compiler is required' }
+if (!$MakeNsis) {
+  # Tauri caches NSIS under a versioned directory (NSIS-3.13 since Tauri 2.13; NSIS before). Use the newest one present.
+  $tauriTools = Join-Path $env:LOCALAPPDATA 'tauri'
+  $compilers = @(Get-ChildItem -LiteralPath $tauriTools -Directory -Filter 'NSIS*' -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -match '^NSIS(-\d+(\.\d+){0,2})?$' -and (Test-Path -LiteralPath (Join-Path $_.FullName 'makensis.exe') -PathType Leaf) } |
+    Sort-Object { if ($_.Name -match '^NSIS-(.+)$') { [version]($Matches[1] + '.0') } else { [version]'0.0' } } -Descending)
+  if ($compilers.Count -gt 0) { $MakeNsis = Join-Path $compilers[0].FullName 'makensis.exe' }
+}
+if (!$MakeNsis -or !(Test-Path -LiteralPath $MakeNsis -PathType Leaf)) { throw "The native NSIS compiler is required (searched $env:LOCALAPPDATA\tauri\NSIS*\makensis.exe)" }
+Write-Host "Using NSIS compiler $MakeNsis"
 $ProofRoot = [IO.Path]::GetFullPath($ProofRoot)
 if ($ProofRoot.Contains('$')) { throw 'ProofRoot must not contain NSIS variable syntax' }
 if (Test-Path -LiteralPath $ProofRoot) { throw 'Use a new proof directory; existing evidence must be preserved' }

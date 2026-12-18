@@ -1,6 +1,8 @@
 import { isInboundWebhookTokenId } from '@kontourai/station-contracts/inbound-webhook';
 import {
+  isOrbitDashboard,
   ORBIT_PATCHES,
+  type OrbitDashboard,
   STANDING_AGENT_PREVIEW,
 } from '@kontourai/station-contracts/standing-agents';
 import { type Context, Hono } from 'hono';
@@ -36,6 +38,7 @@ const create = z.strictObject({
   createRequestId: z.uuid().optional(),
 });
 const update = z.strictObject({
+  dashboard: z.custom<OrbitDashboard>(isOrbitDashboard).optional(),
   name: name.optional(),
   patch: z.enum(ORBIT_PATCHES).optional(),
   instructions: instructions.optional(),
