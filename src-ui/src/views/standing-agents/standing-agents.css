@@ -14,8 +14,8 @@
   overflow-wrap: anywhere;
 }
 
-.standing-agent-panel input:not([type="checkbox"]),
-.standing-agent-panel textarea,
+:is(.standing-agent-panel, .orbit-dashboard) input:not([type="checkbox"]),
+:is(.standing-agent-panel, .orbit-dashboard) textarea,
 .standing-agent-panel select {
   inline-size: 100%;
 }
@@ -29,8 +29,11 @@
 
 .orbit-workspace {
   --orbit-ink: #131e2e;
+  --orbit-inset: var(--k-space-4);
   --orbit-cream: #fff4dc;
   --orbit-gold: #ffc05e;
+  font-size: var(--st-prose);
+  line-height: var(--st-leading);
   max-inline-size: 88rem;
   min-inline-size: 0;
   background: var(--k-panel);
@@ -125,18 +128,84 @@
   outline-offset: 2px;
 }
 
-.standing-agent-list {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(12rem, 1fr);
+.orbit-switcher {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--k-space-2);
-  overflow-x: auto;
-  padding: var(--k-space-3);
+  flex: none;
+  padding: var(--k-space-2) var(--k-space-3);
   background: var(--orbit-ink);
   color: var(--orbit-cream);
   border-block-end: 1px solid var(--k-line);
 }
-
+.orbit-switcher:has(p) {
+  flex-wrap: wrap;
+}
+.orbit-switcher > p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.orbit-switcher .button {
+  color: inherit;
+  background: transparent;
+  min-block-size: 44px;
+}
+.orbit-switcher .button:hover {
+  background: color-mix(in srgb, var(--orbit-cream) 9%, var(--orbit-ink));
+}
+.orbit-switcher .orbit-switch {
+  min-inline-size: 0;
+  block-size: auto;
+  text-align: start;
+  gap: var(--k-space-3);
+  padding: var(--k-space-1);
+}
+.orbit-switcher .orbit-switch span {
+  min-inline-size: 0;
+}
+.orbit-switch strong,
+.orbit-switch small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.orbit-switch strong,
+.orbit-workspace .orbit-receipt h3,
+.orbit-workspace .orbit-dashboard :is(h2, h3, legend),
+.orbit-dashboard > .orbit-panel-item > label {
+  font-size: var(--st-heading);
+  font-weight: var(--st-w-strong);
+  line-height: var(--st-leading-tight);
+}
+.orbit-switch small {
+  font-size: var(--st-body);
+  color: color-mix(in srgb, var(--orbit-cream) 75%, var(--orbit-ink));
+}
+.orbit-switcher .orbit-pin {
+  flex: none;
+  min-inline-size: 44px;
+}
+.orbit-switcher .orbit-pin[aria-pressed="true"] {
+  color: var(--orbit-gold);
+}
+.orbit-pin[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+.orbit-directory input {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  inline-size: 100%;
+  min-block-size: 44px;
+  font-size: max(var(--st-field-floor), var(--st-body));
+}
+.standing-agent-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-1);
+}
 .standing-agent-list .button,
 .orbit-chat-list .button,
 .orbit-log .button,
@@ -151,19 +220,16 @@
   padding: var(--k-space-2);
 }
 
-.standing-agent-list .button {
-  color: var(--orbit-cream);
-}
-.standing-agent-list .button:hover,
 .standing-agent-list .button[aria-current] {
-  background: color-mix(in srgb, var(--orbit-cream) 9%, var(--orbit-ink));
-}
-.standing-agent-list .button[aria-current] {
-  border-block-end: 2px solid var(--orbit-gold);
+  background: var(--k-panel-raised);
+  border-color: var(--k-line-strong);
 }
 .standing-agent-list small {
-  color: color-mix(in srgb, var(--orbit-cream) 75%, var(--orbit-ink));
+  color: var(--k-text-muted);
   font-size: var(--st-meta);
+}
+.standing-agent-list .button > svg:last-child {
+  margin-inline-start: auto;
 }
 .orbit-choices .button[aria-pressed="true"],
 .orbit-log .button[aria-pressed="true"] {
@@ -188,11 +254,13 @@
   font-size: var(--k-text-sm);
 }
 .orbit-tabs {
-  padding-inline: var(--k-space-3);
+  padding-inline: var(--k-space-2);
   border-block-end: 1px solid var(--k-line);
   overflow-x: auto;
 }
 .orbit-tabs .button {
+  border-inline-width: 0;
+  padding-inline: var(--k-space-2);
   min-block-size: 44px;
   border-radius: 0;
   flex: none;
@@ -203,7 +271,7 @@
 }
 .standing-agent-panel {
   min-inline-size: 0;
-  padding: var(--k-space-5);
+  padding: var(--orbit-inset);
 }
 .orbit-workspace:has(.standing-agent-setup):not(:has(.orbit-form)) {
   max-inline-size: 46rem;
@@ -235,8 +303,8 @@
 .standing-agent-layout:not([data-mobile]) .orbit-preview .orbit-patch {
   inline-size: 12rem;
 }
-.standing-agent-panel input:not([type="checkbox"]),
-.standing-agent-panel textarea,
+:is(.standing-agent-panel, .orbit-dashboard) input:not([type="checkbox"]),
+:is(.standing-agent-panel, .orbit-dashboard) textarea,
 .standing-agent-panel select {
   min-inline-size: 0;
   min-block-size: 44px;
@@ -333,7 +401,6 @@
   color: var(--orbit-gold);
 }
 .orbit-receipt h3 {
-  font-size: var(--st-heading);
   color: var(--k-text);
 }
 .orbit-receipt blockquote,
@@ -342,11 +409,11 @@
   max-block-size: 22rem;
   overflow: auto;
   white-space: pre-wrap;
-  line-height: 1.55;
+  line-height: var(--st-leading);
   overflow-wrap: anywhere;
 }
 .orbit-receipt blockquote {
-  font-size: var(--st-heading);
+  font-size: var(--st-prose);
   border-inline-start: 3px solid var(--orbit-gold);
   padding-inline-start: var(--k-space-3);
 }
@@ -404,7 +471,8 @@
 .standing-agent-conversation {
   display: flex;
   flex-direction: column;
-  block-size: max(32rem, 70svh);
+  min-block-size: 0;
+  min-inline-size: 0;
   overflow: hidden;
 }
 .standing-agent-layout[data-mobile] {
@@ -455,34 +523,21 @@
   .orbit-preview .orbit-patch {
     inline-size: 5rem;
   }
-  .standing-agent-list {
-    grid-auto-columns: minmax(6rem, 1fr);
-    gap: var(--k-space-1);
-    padding: var(--k-space-2);
-  }
-  .standing-agent-list .button:not(:only-child) {
-    flex-direction: column;
-    align-items: center;
-    gap: var(--k-space-1);
-    text-align: center;
-  }
-  .standing-agent-list span {
-    max-inline-size: 100%;
+  .orbit-pin span {
+    display: none;
   }
   .orbit-log .button {
     grid-template-columns: 1fr 1fr;
   }
-  .standing-agent-panel {
-    padding: var(--k-space-3);
-  }
   .orbit-tabs {
     gap: 0;
-    padding-inline: 0;
+    justify-content: space-between;
+    padding-inline: var(--k-space-3);
   }
   .orbit-tabs .button {
     padding-inline: var(--k-space-1);
-    flex: 1 0 auto;
-    font-size: var(--k-text-sm);
+    min-inline-size: 44px;
+    font-size: var(--st-body);
   }
   .orbit-choices {
     display: grid;
