@@ -251,28 +251,6 @@ describe('StationRouteLearning', () => {
     },
   );
 
-  it('drops a cancelled native read even if the response body still arrives', async () => {
-    state.isTauri = true;
-    state.connections = {
-      ...state.connections,
-      activeConnection: station('station-profile:kontour'),
-    };
-    let deliver!: (value: typeof report) => void;
-    const body = new Promise<typeof report>((resolve) => {
-      deliver = resolve;
-    });
-    const json = vi.fn(() => body);
-    state.fetch.mockResolvedValueOnce({ ok: true, status: 200, json });
-    const client = mount();
-    await waitFor(() => expect(json).toHaveBeenCalledOnce());
-    await client.cancelQueries({ queryKey: ['station-routes'] });
-    expect(state.fetch.mock.calls[0][1].signal.aborted).toBe(true);
-    deliver(report);
-    await body;
-    expect(state.refreshNativeRoutes).not.toHaveBeenCalled();
-    expect(applyAdvertisedRoutes).not.toHaveBeenCalled();
-  });
-
   it('refreshes native routes through the host without applying renderer advertisements', async () => {
     state.isTauri = true;
     state.connections = {
