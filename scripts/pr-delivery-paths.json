@@ -122,6 +122,8 @@
     "scripts/build-windows-nightly.ps1",
     "scripts/windows-nightly-config.mjs",
     "scripts/verify-windows-updater.mjs",
+    "scripts/verify-windows-updater-install.ps1",
+    "scripts/windows-installed-tree.mjs",
     "scripts/lib/bounded-capture.mjs",
     "scripts/lib/desktop-build-command.mjs",
     "scripts/lib/desktop-server-runtime.mjs",

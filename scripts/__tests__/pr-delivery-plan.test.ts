@@ -123,6 +123,8 @@ describe('delivery planning through the real Git CLI', () => {
     ['scripts/lib/server-bundle-ascii.mjs', ['portable', 'desktop']],
     ['scripts/lib/biome-cli.mjs', ['portable']],
     ['src-desktop/src/lib.rs', ['native', 'desktop']],
+    ['scripts/verify-windows-updater-install.ps1', ['desktop']],
+    ['scripts/windows-installed-tree.mjs', ['desktop']],
     ['pnpm-lock.yaml', ['portable', 'desktop']],
     ['docs/unrelated.md', []],
     [
