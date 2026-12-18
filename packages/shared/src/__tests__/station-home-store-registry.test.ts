@@ -152,6 +152,7 @@ describe('Station home store registry (#2675 D)', () => {
 
   it('keeps the schema marker as state, downloads external and service-owned roots live', () => {
     expect(classifyStationHomeRoot('.station-home-schema.json')).toBe('state');
+    expect(classifyStationHomeRoot('open-factory')).toBe('state');
     expect(classifyStationHomeRoot('work-follow-up.json')).toBe('state');
     expect(classifyStationHomeRoot('media-tools')).toBe('external');
     for (const live of [

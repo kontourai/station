@@ -12,8 +12,6 @@
   "sources": [
     ".github/workflows/daily-driver.yml",
 
-    "package.json",
-
     "scripts/daily-driver-profiles.mjs",
 
     "scripts/lib/daily-driver-qualification.mjs",
@@ -54,7 +52,17 @@
 
     "src-server/services/transcription/__tests__/sherpa-transcriber.real.test.ts",
 
-    "docs/guides/testing.md"
+    "docs/guides/testing.md",
+
+    "package.json#/scripts/test:e2e:first-run",
+
+    "package.json#/scripts/test:e2e:product",
+
+    "package.json#/scripts/dogfood:daily-driver:deterministic",
+
+    "package.json#/scripts/dogfood:daily-driver:ui",
+
+    "package.json#/scripts/dogfood:daily-driver:scenarios"
   ],
 
   "checks": []

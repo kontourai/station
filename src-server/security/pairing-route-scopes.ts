@@ -989,6 +989,17 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     scope: PAIRING_SCOPE_ACCESS_MANAGE,
     origin: 'explicit',
   },
+  // #6584: Open Factory runs read a Project checkout's Git objects, create a
+  // Task and record human gate answers. Access management is necessary,
+  // never sufficient: every leaf also requires the operator in person and
+  // not an agent, and run leaves require current Task authority.
+  {
+    id: '/api/open-factory-runs:operator',
+    method: '*',
+    prefix: '/api/open-factory-runs',
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
   // Epic #3439: Automation reads return bounded projections — hashed
   // transport keys, outcome codes, ids and secret-free sources, never a
   // payload or secret. The shared ledger is operator management.

@@ -1,0 +1,7 @@
+{
+  "revision": "34ba84b5326e23574b5ea041bbe8431394d812f3",
+
+  "notes": [
+    {"path":"docs/user/pull-request-guides.md","note":"Checked the workspace tab claims against PullRequestReviewPanel: Conversation, Files, Checks and Guide are always tabs with the preview on; Head review is a tab only when usePullRequestFeedback reports headReview (agent feedback available and its head review preview on). Verified with the jsdom tab tests and the 390/1440 browser journeys in conversation-pull-request-links.spec.ts, including the legacy whole-pane review with the preview off. Did not run a live instance.","inputs":["docs/user/pull-request-guides.md","src-ui/src/components/coding-layout/PullRequestReviewPanel.tsx","tests/conversation-pull-request-links.spec.ts"]}
+  ]
+}

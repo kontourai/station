@@ -1,0 +1,7 @@
+{
+  "revision": "ac877ac049797f0f6de9046d8a791276de139831",
+
+  "notes": [
+    {"path":"docs/decisions/ended-task-resume.md","note":"Rechecked decision and implementation status after the under-lock preview recheck: behavior stays behind the default-off task-resume preview on personal Stations, and preview off still keeps done and canceled Tasks ended, now also for a write admitted before the switch-off. No prose change needed.","inputs":["docs/decisions/ended-task-resume.md","docs/design/ended-task-resume.md","src-server/routes/orchestration/task-resume.ts","src-server/runtime/routes/__tests__/runtime-routes-task-resume.test.ts","src-server/services/projects/__tests__/task-resume.service.test.ts","src-server/services/projects/task-graph-service.ts"]}
+  ]
+}

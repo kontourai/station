@@ -478,7 +478,11 @@
 
     "packages/contracts/src/task-benchmark-replay.ts",
 
-    "packages/contracts/src/project-open-factory.ts"
+    "packages/contracts/src/project-open-factory.ts",
+
+    "packages/contracts/src/__tests__/open-factory-run.test.ts",
+
+    "packages/contracts/src/open-factory-run.ts"
   ],
 
   "checks": [

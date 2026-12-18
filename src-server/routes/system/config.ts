@@ -1465,10 +1465,20 @@ export function createConfigRoutes(
             throw new Error('STATION_NAME_OPERATOR_REQUIRED');
           if (
             Object.hasOwn(accepted, 'trustedConsentOrigin') &&
+            (accepted.trustedConsentOrigin ?? undefined) !==
+              current.trustedConsentOrigin &&
+            authorizeContributionMutation?.(c.req.raw) !== true
+          )
+            throw new Error('CONSENT_ORIGIN_OPERATOR_REQUIRED');
+          // Clearing a saved origin never needs the preview: it restores the
+          // legacy startup fallback, and a value the operator could not clear
+          // while the preview is off would return when it is turned back on.
+          // Reset Station settings clears it this way.
+          if (
+            Object.hasOwn(accepted, 'trustedConsentOrigin') &&
+            accepted.trustedConsentOrigin !== null &&
             accepted.trustedConsentOrigin !== current.trustedConsentOrigin
           ) {
-            if (authorizeContributionMutation?.(c.req.raw) !== true)
-              throw new Error('CONSENT_ORIGIN_OPERATOR_REQUIRED');
             if (routePublicationsEnabled?.() !== true)
               throw new FeaturePreviewDisabledError(
                 'dynamic-route-publications',
