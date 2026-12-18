@@ -33,7 +33,7 @@ const MASTER_KEY = 'history';
 
 type ConsentState = Record<string, { enabled: boolean }>;
 
-export const EXTERNAL_SESSION_HISTORY_SETTINGS_PATH =
+const EXTERNAL_SESSION_HISTORY_SETTINGS_PATH =
   '/settings?view=host-runtime&highlight=external-session-history';
 
 const PROVIDER_LABELS: Record<ExternalSessionHistoryProvider, string> = {
@@ -48,7 +48,7 @@ export function externalSessionHistorySettingsPath(homeDir: string): string {
   return join(homeDir, 'config', 'external-session-history.json');
 }
 
-export function isExternalSessionHistoryProvider(
+function isExternalSessionHistoryProvider(
   value: string,
 ): value is ExternalSessionHistoryProvider {
   return (EXTERNAL_SESSION_HISTORY_PROVIDERS as readonly string[]).includes(
