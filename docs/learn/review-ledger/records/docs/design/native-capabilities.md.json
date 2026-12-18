@@ -150,7 +150,7 @@
 
     "src-ui/src/platform/native/__tests__/audioActivity.test.ts",
 
-    "src-ui/src/core/desktopPluginActivation.ts"
+    "src-ui/src/platform/native/tauriPluginActivation.ts"
   ],
 
   "checks": [

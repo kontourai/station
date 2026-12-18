@@ -972,7 +972,7 @@
 
     "packages/sdk/src/audioActivity.ts",
 
-    "src-ui/src/core/desktopPluginActivation.ts"
+    "src-ui/src/platform/native/tauriPluginActivation.ts"
   ],
 
   "checks": [
