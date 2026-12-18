@@ -21,6 +21,7 @@ import { PromptLinkHost } from './app-shell/PromptLinkHost';
 import { resolveLayoutChatPlacement } from './app-shell/project-layout-kind';
 import { MainRegionSurface, RegionShells } from './app-shell/RegionShells';
 import { resolveHomeSurface } from './app-shell/resolve-home-surface';
+import { commitRouteChange } from './app-shell/route-view-transition';
 import {
   getLegacyPathRedirect,
   getParentView,
@@ -318,12 +319,16 @@ function App({
   const showSurface = useShowSurface();
   const showHome = useCallback(() => showSurface('home'), [showSurface]);
 
-  // Listen for path changes (back/forward navigation)
+  // Listen for path changes (back/forward navigation). A page transition
+  // that is waiting to capture the outgoing page holds this read until it
+  // has (`commitRouteChange`); otherwise it applies at once, as it always did.
   useEffect(() => {
     const handlePathChange = () => {
       if (navigationStore.traversalAwaitsGuard) return;
-      setCurrentView(
-        resolveCurrentLocation({ lastProject, lastProjectLayout }),
+      commitRouteChange(() =>
+        setCurrentView(
+          resolveCurrentLocation({ lastProject, lastProjectLayout }),
+        ),
       );
     };
 

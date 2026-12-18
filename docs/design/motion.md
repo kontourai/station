@@ -146,6 +146,33 @@ paints, and a row warms its own destination on pointer or focus
 ([route-preload](../../src-ui/src/app-shell/route-preload.ts)), so a warmed
 first visit commits the page without the placeholder.
 
+### Opt-in page transitions
+
+With **Page and component transitions** on (Appearance → Layout and motion,
+`data-motion-transitions="on"`) and motion not reduced, a hop to a different
+page surface — the same `routeSurfaceIdentity` change that replays the
+entrance — runs a view transition instead
+([route-view-transition](../../src-ui/src/app-shell/route-view-transition.ts),
+[view-transitions.css](../../src-ui/src/app-shell/view-transitions.css)). Only
+the route outlet is captured: the departing page leaves on `--motion-fast` and
+the arriving one enters on `--motion-base`, each an 8px opacity-and-slide that
+Back mirrors. The root is not captured, so the sidebar, toolbar and banners stay
+live and still and take presses during the animation; a second hop skips the
+first instead of queueing behind it. The dock regions are captured and shown
+without animation, because a captured outlet otherwise paints above them.
+
+It is a manual `document.startViewTransition`, not React's `<ViewTransition>`:
+React animates only `startTransition` updates, which keep an already-revealed
+Suspense boundary on screen, so a cold chunk would hold the departing page with
+no skeleton and no pending route. Instead the navigation store holds its
+notification and App's location read for the one frame the browser needs to
+capture the outgoing page, then applies them together in one synchronous
+render. A cold page cross-fades to its skeleton; the page that later replaces
+the skeleton enters through the ordinary entrance, and a page that arrives
+inside the transition skips it. A replaced entry (a redirect), a same-surface
+change, an open phone drawer, a hidden document and a browser without the API
+navigate without a transition. With the opt-in off nothing is held.
+
 The screenshot bucket exercises reduced motion on desktop navigation,
 Schedule loading and modal states, a notification, and the mobile chat dock at
 390x844. Those captures also assert the computed motion contract before writing

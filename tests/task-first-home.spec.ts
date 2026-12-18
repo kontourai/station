@@ -3624,7 +3624,31 @@ test('profiles navigation between primary destinations at 1440px', async ({
         })
       : rejectUnexpectedFixtureRequest(route),
   );
+  // `STATION_JOURNEY_MOTION_TRANSITIONS=on` profiles the same journey with
+  // the account's opt-in page transitions on; unset, the journey is the
+  // default one.
+  const motionTransitions =
+    process.env.STATION_JOURNEY_MOTION_TRANSITIONS === 'on';
+  if (motionTransitions) {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.route('**/api/me/preferences', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            json({
+              schemaVersion: 1,
+              values: { motionTransitions: true },
+              revision: 'navigation-motion-fixture',
+            } satisfies AccountPreferencesView),
+          )
+        : rejectUnexpectedFixtureRequest(route),
+    );
+  }
   await page.goto('/');
+  if (motionTransitions)
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-motion-transitions',
+      'on',
+    );
   const rail = page.getByRole('navigation', { name: 'Primary navigation' });
   await expect(
     page.getByRole('heading', { level: 1, name: 'Mission Control' }),
@@ -3652,6 +3676,7 @@ test('profiles navigation between primary destinations at 1440px', async ({
       backHops: 1,
       sessions: 200,
       cpuThrottle: 4,
+      ...(motionTransitions ? { motionTransitions: 1 } : {}),
     },
     async () => {
       for (const pass of [1, 2]) {
