@@ -411,7 +411,8 @@ vi.mock('../components/chat-dock/ChatDock', () => ({
 // The region host itself is not this route's subject, and its dock chrome
 // reads the registry off a real region model (`surfaces`), which this file's
 // stub does not carry. Reduced to its one contract this file relies on:
-// the host renders Chat's pane through the renderer it is handed.
+// the host renders Chat's pane through the renderer it is handed, with the
+// open dock's chrome that renderer reads.
 vi.mock('../workspace-panes/RegionPaneHost', async () => {
   const { useRegionModelOptional } = await import(
     '../contexts/RegionModelContext'
@@ -423,11 +424,18 @@ vi.mock('../workspace-panes/RegionPaneHost', async () => {
       renderChatPane,
     }: {
       regionId: 'left' | 'right' | 'bottom';
-      renderChatPane: (...args: never[]) => ReactNode;
+      renderChatPane: (
+        instance: undefined,
+        onRequestAuth: undefined,
+        shellChrome: { isDockOpen: boolean; isCollapsedDragPreview: boolean },
+      ) => ReactNode;
     }) => {
       const model = useRegionModelOptional();
       return model?.regions[regionId].panes.includes('chat')
-        ? renderChatPane()
+        ? renderChatPane(undefined, undefined, {
+            isDockOpen: true,
+            isCollapsedDragPreview: false,
+          })
         : null;
     },
   };
