@@ -354,7 +354,8 @@ Each slice lands separately, and each can stop the plan.
    registry.
 3. **Hono 5.** See [§8](#8-hono-5).
 4. **AI SDK engine behind a Feature Preview.** Implement `IAgentFramework`
-   on `streamText`/`ToolLoopAgent`, register it with the agent runtime's
+   on `streamText` (the [slice 4 design](ai-sdk-engine.md) explains why not
+   `ToolLoopAgent`), register it with the agent runtime's
    durable journal, add it to the `runtime` setting and the engine registry,
    and run both the seam-level parity suite (`durable-agent-conformance.test.ts`
    and the cases moved into it in slice 2) and the Conduit
@@ -409,8 +410,10 @@ follows slice 1 and is not a reason for the move on its own.
   support is not a goal. Slice 1 repoints `sendMessage` and `streamMessage`
   at Station-owned routes in a breaking SDK release (the SDK is 0.x) and
   removes the three paths with `@voltagent/server-hono`.
-- Where does the AI SDK engine's Conduit host profile live? *Recommended, not
-  yet confirmed:* in `@kontourai/conduit`, as `aiSdkCapabilities` and
+- Where does the AI SDK engine's Conduit host profile live? *Decided and
+  shipped:* Conduit 0.9.0 (2026-12-17) exports it. The
+  [slice 4 design](ai-sdk-engine.md#5-hooks-and-conduit) records how Station
+  uses it. The original recommendation: in `@kontourai/conduit`, as `aiSdkCapabilities` and
   `createAiSdkAdapter` beside `createStrandsAdapter` and
   `createVoltAgentAdapter`, ideally with an optional `@kontourai/conduit/ai-sdk`
   binding (like `/pi`) that maps lifecycle phases onto the AI SDK loop:
