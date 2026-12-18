@@ -157,6 +157,21 @@ unknown Project in both states, before any Git read. The [SDK tests](../../packa
 cover older hosts. Older clients still need an enabled, graduated catalog
 entry if the warning graduates.
 
+## Inline Browser activity stays in preview
+
+The December 17 review found two defects. The card ignored a live change to
+**Browser experience**, and a refused session read left the live page on
+screen. Both are fixed in this change. The review keeps its January 22
+deadline. Once the fix lands, allow 30 days without a further fix, which
+makes about January 17 the earliest qualification date. Before then, record a
+live off, on and off comparison in a real browser, with renders at 390 and
+1440 pixels in both themes.
+
+Folding it into Browser experience, due January 15, means waiting for this
+review or qualifying Browser experience first. Either way it stays off until
+the person turns it on. The [preview tests](../../src-ui/src/components/browser-activity/__tests__/InlineBrowserActivity.previews.test.tsx)
+cover all four switch combinations, including no reads with inline off.
+
 ## Original December 16 assessment
 
 The tables below preserve the original January dates and proposals for

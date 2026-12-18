@@ -1,0 +1,7 @@
+{
+  "revision": "19c0144e31158af42e3e30ec431a0fb240e01e3d",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the Project checkout freshness section against project-checkout-freshness.ts readFacts and lastFetch: upstreamRef is peeled once with ^{commit}; that one commit drives behind/ahead counts, the reported upstreamCommit and the FETCH_HEAD match; reflog times are read by ref and documented as estimates. upstreamCommit is optional in packages/contracts project-checkout-freshness.ts, matching 'older Stations may omit'. The service test 'a fetch during the read keeps each comparison pinned and recovers on retry' fails when lastFetch re-resolves the ref and passes restored.","inputs":["docs/reference/api.md","src-server/services/projects/project-checkout-freshness.ts"]}
+  ]
+}
