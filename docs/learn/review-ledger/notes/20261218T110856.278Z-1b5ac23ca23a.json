@@ -1,0 +1,395 @@
+{
+  "revision": "479fde477244fedf26d9eaa7553f25edee56dd17",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Removed the framework compatibility route paragraph for POST /agents/:slug/chat (route and its 5xx redaction middleware are gone). Rewrote Custom Endpoint Registration: Station builds the app and server (station-http-server.ts, station-http-composition.ts), GET / is Station's static landing page, and the listed framework paths no longer exist. Checked the landing-page/doc/ui protocol-admission exemption still matches client-protocol-admission.ts (/:landing-read).","inputs":["docs/reference/api.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Removed /tools and /observability from the UI proxy's bare backend mounts to match ui-proxy-prefixes.ts. #6654 moved the API listener from frameworks/voltagent-hono-runtime.ts to bootstrap/station-http-server.ts. Listener binding through the supervisor link, the loopback control hop, LAN listeners, terminal gateway mounting, receive/keep-alive configuration and non-awaited close on stop are unchanged; only the app is now Station's own Hono instance instead of VoltAgent's createVoltAgentApp.","inputs":["docs/reference/cli.md","src-server/runtime/frameworks/__tests__/voltagent-hono-runtime.test.ts","src-server/runtime/frameworks/voltagent-hono-runtime.ts","src-server/runtime/bootstrap/station-http-server.ts","src-server/runtime/bootstrap/__tests__/station-http-server.test.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Status now records slice 1 (#6654, #6645) and the slice 2 seam half (#6653) landing in #6668 and states §2 and §6 describe Station before slice 1. Replaced the dead voltagent-hono-runtime.ts links with plain names and a link to station-http-server.ts. The rest is the dated evidence snapshot, unchanged.","inputs":["docs/design/ai-sdk-engine-consolidation.md","package.json","packages/cli/src/commands/ui-proxy-prefixes.ts","packages/sdk/src/api-agent-runtime.ts","pnpm-workspace.yaml","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/bootstrap/voltagent-observability.ts","src-server/runtime/frameworks/voltagent-hono-runtime.ts","src-server/security/pairing-route-scopes.ts","src-server/runtime/frameworks/voltagent-adapter.ts","src-server/runtime/frameworks/strands-adapter.ts","src-server/runtime/types.ts","src-server/runtime/bootstrap/station-http-server.ts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Proposal unchanged. #6654 moved the API listener from frameworks/voltagent-hono-runtime.ts to bootstrap/station-http-server.ts. Listener binding through the supervisor link, the loopback control hop, LAN listeners, terminal gateway mounting, receive/keep-alive configuration and non-awaited close on stop are unchanged; only the app is now Station's own Hono instance instead of VoltAgent's createVoltAgentApp.","inputs":["docs/design/process-supervisor.md","src-server/runtime/frameworks/voltagent-hono-runtime.ts","src-server/runtime/bootstrap/station-http-server.ts"]},
+
+    {"path":"docs/guides/development.md","note":"No prose change needed: the guide's listener and port claims do not name the framework provider. #6654 moved the API listener from frameworks/voltagent-hono-runtime.ts to bootstrap/station-http-server.ts. Listener binding through the supervisor link, the loopback control hop, LAN listeners, terminal gateway mounting, receive/keep-alive configuration and non-awaited close on stop are unchanged; only the app is now Station's own Hono instance instead of VoltAgent's createVoltAgentApp.","inputs":["docs/guides/development.md","src-server/runtime/frameworks/voltagent-hono-runtime.ts","src-server/runtime/bootstrap/station-http-server.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Upload receive-timeout claims still hold: station-http-server.ts applies configureHttpReceive with the walkthrough media policy, and the moved http-receive integration test passes (23 tests). #6654 moved the API listener from frameworks/voltagent-hono-runtime.ts to bootstrap/station-http-server.ts. Listener binding through the supervisor link, the loopback control hop, LAN listeners, terminal gateway mounting, receive/keep-alive configuration and non-awaited close on stop are unchanged; only the app is now Station's own Hono instance instead of VoltAgent's createVoltAgentApp.","inputs":["docs/guides/walkthroughs.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/frameworks/__tests__/http-receive.integration.test.ts","src-server/runtime/frameworks/voltagent-hono-runtime.ts","src-server/runtime/bootstrap/station-http-server.ts","src-server/runtime/bootstrap/__tests__/http-receive.integration.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"sendMessage/streamMessage text (from #6661) names Station routes only; no claim depends on the removed framework provider. #6654 moved the API listener from frameworks/voltagent-hono-runtime.ts to bootstrap/station-http-server.ts. Listener binding through the supervisor link, the loopback control hop, LAN listeners, terminal gateway mounting, receive/keep-alive configuration and non-awaited close on stop are unchanged; only the app is now Station's own Hono instance instead of VoltAgent's createVoltAgentApp.","inputs":["docs/reference/sdk.md","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/frameworks/voltagent-hono-runtime.ts","src-server/security/pairing-route-scopes.ts","src-server/runtime/bootstrap/station-http-server.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Re-pointed the API listener lifecycle link to station-http-server.ts; LAN discovery bound/stop calls are unchanged there.","inputs":["docs/guides/connections.md","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/security/pairing-route-scopes.ts","src-server/services/peers/__tests__/peer-enrollment-routes.test.ts","src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Re-pointed the gateway mount link to Station's API server (station-http-server.ts), which still mounts the terminal gateway on each API and LAN listener.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Renamed 'Station Hono provider' to Station's API server; the terminal gateway mount and ticket redemption claims are unchanged.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Removed the station.framework_routes.hits row: the counter and its recorder (framework-route-hits.ts) are deleted with the framework route groups.","inputs":["docs/guides/monitoring.md","src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/reference/metrics.md","note":"Regenerated with npm run docs:metrics:generate after removing the station.framework_routes.hits declaration.","inputs":["docs/reference/metrics.md","src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp.md","note":"Proposal retained; added a dated note that #6654 removed VoltAgent's routes (including /mcp/servers/*) and the /mcp domain prefix.","inputs":["docs/design/outside-agent-mcp.md"]},
+
+    {"path":"docs/design/outside-agent-mcp-r4a-evidence.md","note":"Evidence record retained; added a 'Since #6654' note: the audience matrix now checks four routes (40 combinations) and asserts /mcp/servers is absent, matching mcp-audience.test.ts.","inputs":["docs/design/outside-agent-mcp-r4a-evidence.md","src-server/routes/outside-agent/__tests__/mcp-audience.test.ts","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Zod override bullets no longer list Server Core 2.1.20 or A2A Server 2.0.3, which left the graph with @voltagent/server-hono; the @hono/node-server remediation row gains a note that the child override is gone. Dated remediation tables are kept as history. lockfile-sync:gate, dependencies:ci and audit:policy pass.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots","pnpm-workspace.yaml","scripts/__tests__/dependency-availability.test.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Dropped 'VoltAgent' from the routes outside artifacts cannot authenticate: those routes no longer exist (mcp-audience.test.ts).","inputs":["docs/reference/outside-agent-oauth.md","packages/cli/src/__tests__/lifecycle.test.ts","packages/cli/src/commands/ui-proxy-prefixes.ts","src-server/routes/outside-agent/__tests__/mcp-audience.test.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"#6654 adds only StationRuntime.httpServer custody: it is stopped before voltAgent.shutdown on a failed boot and passed to shutdownRuntimeServices. Searched every citing page for claims on server start/stop ownership, framework routes or shutdown order naming VoltAgent's server; none.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/architecture.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r4a-evidence.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6654 removed only the /agents/:slug/chat framework 5xx-redaction middleware and its import. The one page describing it (api.md) was updated; other citing pages make no claim about it. Auth boundary, CORS, onError and invalidation are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"#6654 removed the framework domain prefixes (/tools, /workflows, /api/logs, /updates, /api/memory, /observability, /setup-observability, /triggers, /mcp, /a2a); /doc, /ui and the /:landing-read rule stay. Searched citing pages for those prefixes and for landing/doc/ui claims; only design records and api.md named them, now updated. Removed paths are refused as unmapped (station-http-composition.test.ts).","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/architecture.md","note":"#6654: VoltAgent is constructed without a server; Station starts its own API server after voltAgent.ready, through composeStationHttpApp. Route-service publication still precedes route mounting. Citing pages make no claim about VoltAgent starting the server.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6654: VoltAgent is constructed without a server; Station starts its own API server after voltAgent.ready, through composeStationHttpApp. Route-service publication still precedes route mounting. Citing pages make no claim about VoltAgent starting the server.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"#6654: VoltAgent is constructed without a server; Station starts its own API server after voltAgent.ready, through composeStationHttpApp. Route-service publication still precedes route mounting. Citing pages make no claim about VoltAgent starting the server.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"#6654: VoltAgent is constructed without a server; Station starts its own API server after voltAgent.ready, through composeStationHttpApp. Route-service publication still precedes route mounting. Citing pages make no claim about VoltAgent starting the server.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"#6654: VoltAgent is constructed without a server; Station starts its own API server after voltAgent.ready, through composeStationHttpApp. Route-service publication still precedes route mounting. Citing pages make no claim about VoltAgent starting the server.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/strands-migration.md","note":"#6654: VoltAgent is constructed without a server; Station starts its own API server after voltAgent.ready, through composeStationHttpApp. Route-service publication still precedes route mounting. Citing pages make no claim about VoltAgent starting the server.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"#6654: VoltAgent is constructed without a server; Station starts its own API server after voltAgent.ready, through composeStationHttpApp. Route-service publication still precedes route mounting. Citing pages make no claim about VoltAgent starting the server.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6654: VoltAgent is constructed without a server; Station starts its own API server after voltAgent.ready, through composeStationHttpApp. Route-service publication still precedes route mounting. Citing pages make no claim about VoltAgent starting the server.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"#6654: VoltAgent is constructed without a server; Station starts its own API server after voltAgent.ready, through composeStationHttpApp. Route-service publication still precedes route mounting. Citing pages make no claim about VoltAgent starting the server.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"#6654: VoltAgent is constructed without a server; Station starts its own API server after voltAgent.ready, through composeStationHttpApp. Route-service publication still precedes route mounting. Citing pages make no claim about VoltAgent starting the server.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6654: VoltAgent is constructed without a server; Station starts its own API server after voltAgent.ready, through composeStationHttpApp. Route-service publication still precedes route mounting. Citing pages make no claim about VoltAgent starting the server.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"#6654: VoltAgent is constructed without a server; Station starts its own API server after voltAgent.ready, through composeStationHttpApp. Route-service publication still precedes route mounting. Citing pages make no claim about VoltAgent starting the server.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#6654: VoltAgent is constructed without a server; Station starts its own API server after voltAgent.ready, through composeStationHttpApp. Route-service publication still precedes route mounting. Citing pages make no claim about VoltAgent starting the server.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#6654: VoltAgent is constructed without a server; Station starts its own API server after voltAgent.ready, through composeStationHttpApp. Route-service publication still precedes route mounting. Citing pages make no claim about VoltAgent starting the server.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"#6654: VoltAgent is constructed without a server; Station starts its own API server after voltAgent.ready, through composeStationHttpApp. Route-service publication still precedes route mounting. Citing pages make no claim about VoltAgent starting the server.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Adds the onHttpServerCreated pass-through only; no citing page describes the deps shape.","inputs":["src-server/runtime/bootstrap/runtime-initialize-deps.ts"]},
+
+    {"path":"docs/architecture.md","note":"Adds an httpServer.stop step immediately before voltAgent.shutdown; citing pages make no claim that VoltAgent stops the API server.","inputs":["src-server/runtime/bootstrap/runtime-shutdown.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Comment-only: the local trace store is no longer read by any route. The managed no-remote-export behavior is unchanged.","inputs":["src-server/runtime/bootstrap/voltagent-observability.ts"]},
+
+    {"path":"docs/architecture.md","note":"Removed only station.framework_routes.hits. monitoring.md and metrics.md updated; other citing pages do not name it.","inputs":["src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Removed only station.framework_routes.hits. monitoring.md and metrics.md updated; other citing pages do not name it.","inputs":["src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Removed only station.framework_routes.hits. monitoring.md and metrics.md updated; other citing pages do not name it.","inputs":["src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Removed only station.framework_routes.hits. monitoring.md and metrics.md updated; other citing pages do not name it.","inputs":["src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Removed only station.framework_routes.hits. monitoring.md and metrics.md updated; other citing pages do not name it.","inputs":["src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Removed only station.framework_routes.hits. monitoring.md and metrics.md updated; other citing pages do not name it.","inputs":["src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Removed only station.framework_routes.hits. monitoring.md and metrics.md updated; other citing pages do not name it.","inputs":["src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Removed only station.framework_routes.hits. monitoring.md and metrics.md updated; other citing pages do not name it.","inputs":["src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/reference/metrics.md","note":"Removed only station.framework_routes.hits. monitoring.md and metrics.md updated; other citing pages do not name it.","inputs":["src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Removed the @voltagent/server-hono dependency only; no citing page names it outside the updated design and dependency records.","inputs":["package.json"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Removed the @voltagent/server-hono dependency only; no citing page names it outside the updated design and dependency records.","inputs":["package.json"]},
+
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"Removed the @voltagent/server-hono dependency only; no citing page names it outside the updated design and dependency records.","inputs":["package.json"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Removed the @voltagent/server-hono dependency only; no citing page names it outside the updated design and dependency records.","inputs":["package.json"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Removed the @voltagent/server-hono dependency only; no citing page names it outside the updated design and dependency records.","inputs":["package.json"]},
+
+    {"path":"scripts/README.md","note":"Removed the @voltagent/server-hono dependency only; no citing page names it outside the updated design and dependency records.","inputs":["package.json"]},
+
+    {"path":"scripts/evals/README.md","note":"Removed the @voltagent/server-hono dependency only; no citing page names it outside the updated design and dependency records.","inputs":["package.json"]},
+
+    {"path":".changeset/README.md","note":"Removed the server-hono patch, its @hono/node-server child override and the a2a-server/server-core overrides; citing pages do not describe those entries except dependency-security.md, updated.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Removed the server-hono patch, its @hono/node-server child override and the a2a-server/server-core overrides; citing pages do not describe those entries except dependency-security.md, updated.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Removed the server-hono patch, its @hono/node-server child override and the a2a-server/server-core overrides; citing pages do not describe those entries except dependency-security.md, updated.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Removed the server-hono patch, its @hono/node-server child override and the a2a-server/server-core overrides; citing pages do not describe those entries except dependency-security.md, updated.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Removed the server-hono patch, its @hono/node-server child override and the a2a-server/server-core overrides; citing pages do not describe those entries except dependency-security.md, updated.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Removed the server-hono patch, its @hono/node-server child override and the a2a-server/server-core overrides; citing pages do not describe those entries except dependency-security.md, updated.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Removed the server-hono patch, its @hono/node-server child override and the a2a-server/server-core overrides; citing pages do not describe those entries except dependency-security.md, updated.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Removed the server-hono patch, its @hono/node-server child override and the a2a-server/server-core overrides; citing pages do not describe those entries except dependency-security.md, updated.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Removed the server-hono patch, its @hono/node-server child override and the a2a-server/server-core overrides; citing pages do not describe those entries except dependency-security.md, updated.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Removed the server-hono patch, its @hono/node-server child override and the a2a-server/server-core overrides; citing pages do not describe those entries except dependency-security.md, updated.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Removed the server-hono patch, its @hono/node-server child override and the a2a-server/server-core overrides; citing pages do not describe those entries except dependency-security.md, updated.","inputs":["pnpm-workspace.yaml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Lock regenerated with npm run dependencies:lock: server-hono, server-core, a2a-server, mcp-server, resumable-streams and their private trees removed. Citing pages' claims about other packages are unaffected.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/privacy-policy.md","note":"Lock regenerated with npm run dependencies:lock: server-hono, server-core, a2a-server, mcp-server, resumable-streams and their private trees removed. Citing pages' claims about other packages are unaffected.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Lock regenerated with npm run dependencies:lock: server-hono, server-core, a2a-server, mcp-server, resumable-streams and their private trees removed. Citing pages' claims about other packages are unaffected.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Same lock regeneration as #/packages; no snapshot a citing page describes changed.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Same lock regeneration as #/packages; no snapshot a citing page describes changed.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Same lock regeneration as #/packages; no snapshot a citing page describes changed.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/cedar-policy.md","note":"Removed @voltagent/server-core and server-hono from the externals list; the Cedar external claim in cedar-policy.md is unchanged.","inputs":["scripts/lib/server-build-config.mjs"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Dropped /tools and /observability (retired framework mounts). Citing pages do not list them except cli.md, updated; /mcp and OAuth exclusions unchanged.","inputs":["packages/cli/src/commands/ui-proxy-prefixes.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"Dropped /tools and /observability (retired framework mounts). Citing pages do not list them except cli.md, updated; /mcp and OAuth exclusions unchanged.","inputs":["packages/cli/src/commands/ui-proxy-prefixes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Dropped /tools and /observability (retired framework mounts). Citing pages do not list them except cli.md, updated; /mcp and OAuth exclusions unchanged.","inputs":["packages/cli/src/commands/ui-proxy-prefixes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Dropped /tools and /observability (retired framework mounts). Citing pages do not list them except cli.md, updated; /mcp and OAuth exclusions unchanged.","inputs":["packages/cli/src/commands/ui-proxy-prefixes.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"The /observability proxy test now asserts the retired mounts are not forwarded; exclusion tests unchanged.","inputs":["packages/cli/src/__tests__/lifecycle.test.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The /observability proxy test now asserts the retired mounts are not forwarded; exclusion tests unchanged.","inputs":["packages/cli/src/__tests__/lifecycle.test.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"The /observability proxy test now asserts the retired mounts are not forwarded; exclusion tests unchanged.","inputs":["packages/cli/src/__tests__/lifecycle.test.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Comment-only: the production /doc-only default is described without VoltAgent. API_DOCS_PATH is unchanged.","inputs":["src-server/runtime/routes/api-docs-launch.ts"]},
+
+    {"path":"docs/reference/endpoints.md","note":"Comment-only: the production /doc-only default is described without VoltAgent. API_DOCS_PATH is unchanged.","inputs":["src-server/runtime/routes/api-docs-launch.ts"]},
+
+    {"path":"docs/reference/endpoints.md","note":"Harness builds a Station Hono app instead of VoltAgent's; the /doc and /ui assertions are unchanged and pass.","inputs":["src-server/runtime/__tests__/api-docs-launch.test.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r2b-evidence.md","note":"Uses a Station Hono app instead of createVoltAgentApp; assertions unchanged and passing.","inputs":["src-server/routes/outside-agent/__tests__/consent-routes.test.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r4a-evidence.md","note":"VoltAgent MCP routers removed from the matrix: four routes, ten credentials; asserts /mcp/servers is absent. Recorded in the r4a evidence note.","inputs":["src-server/routes/outside-agent/__tests__/mcp-audience.test.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"VoltAgent MCP routers removed from the matrix: four routes, ten credentials; asserts /mcp/servers is absent. Recorded in the r4a evidence note.","inputs":["src-server/routes/outside-agent/__tests__/mcp-audience.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Uses a Station Hono app instead of createVoltAgentApp; assertions unchanged and passing.","inputs":["src-server/services/orchestration/__tests__/conversation-native-fork-effect.test.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Receiver is a Station Hono app instead of createVoltAgentApp; assertions unchanged and passing.","inputs":["src-server/services/peers/__tests__/peer-enrollment-routes.test.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Receiver is a Station Hono app instead of createVoltAgentApp; assertions unchanged and passing.","inputs":["src-server/services/peers/__tests__/peer-enrollment-routes.test.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Framework paths now assert unmapped; GET / keeps orchestration:read.","inputs":["src-server/security/__tests__/pairing-route-scopes.test.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Mocks Station's server instead of VoltAgent's provider and asserts start, failed-boot stop before voltAgent.shutdown, and shutdown stop.","inputs":["src-server/runtime/__tests__/runtime-cold-start-custom-agent.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Narrowed the SDK runtime type import so the server test program no longer compiles SDK JSX sources; assertions unchanged.","inputs":["src-server/routes/agents/__tests__/invoke.routes.test.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Dropped the server-core and A2A resolution checks with the removed packages; core/runtime checks unchanged.","inputs":["scripts/__tests__/dependency-availability.test.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Pages citing api.md: only the framework compatibility paragraph and the custom endpoint note changed; their own claims do not depend on either.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Pages citing api.md: only the framework compatibility paragraph and the custom endpoint note changed; their own claims do not depend on either.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Pages citing api.md: only the framework compatibility paragraph and the custom endpoint note changed; their own claims do not depend on either.","inputs":["docs/reference/api.md"]},
+
+    {"path":"README.md","note":"Pages citing cli.md: only the UI proxy mount list changed (no /tools, /observability).","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Pages citing cli.md: only the UI proxy mount list changed (no /tools, /observability).","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Pages citing cli.md: only the UI proxy mount list changed (no /tools, /observability).","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Pages citing cli.md: only the UI proxy mount list changed (no /tools, /observability).","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Pages citing cli.md: only the UI proxy mount list changed (no /tools, /observability).","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Pages citing connections.md: only a source link moved to station-http-server.ts.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Pages citing connections.md: only a source link moved to station-http-server.ts.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Pages citing monitoring.md: only the framework route-hit counter row was removed.","inputs":["docs/guides/monitoring.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Pages citing metrics.md: only the framework route-hit declaration was removed.","inputs":["docs/reference/metrics.md"]},
+
+    {"path":"docs/decisions/terminal-same-origin-only.md","note":"Pages citing terminal.md: only the API server link changed.","inputs":["docs/design/terminal.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Pages citing it: only the 'Station Hono provider' wording changed.","inputs":["docs/architecture/modules/orchestration.md"]}
+  ]
+}

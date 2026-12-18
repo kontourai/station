@@ -225,7 +225,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Exercises the real provider budget/HTTP relay with synthetic transport and Docker command boundaries.
   'src-server/services/automation/__tests__/repair-worker.test.ts',
   // Exercises the serialized CLI UI listener in an owned Node child.
-  'src-server/runtime/frameworks/__tests__/http-receive.integration.test.ts',
+  'src-server/runtime/bootstrap/__tests__/http-receive.integration.test.ts',
   // Runs the preview-docs CLI against private source/doc fixtures and the real repo.
   'scripts/__tests__/feature-preview-docs-check.test.ts',
   // Drives a fake `security` binary through the macOS keyring store's child processes.

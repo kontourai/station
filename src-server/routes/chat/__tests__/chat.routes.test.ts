@@ -169,7 +169,9 @@ describe('Chat Routes', () => {
         appConfig: { defaultModel: '', invokeModel: '', structureModel: '' },
         activeAgents: new Map([[runtimeKey, registered]]),
         agentSpecs: new Map(),
-        agentTools: new Map([[runtimeKey, registered.raw.getTools()]]),
+        agentTools: new Map([
+          [runtimeKey, registered.raw.getTools() as unknown as ITool[]],
+        ]),
         memoryAdapters: new Map([[runtimeKey, memory]]),
         agentHooksMap: new Map([[runtimeKey, hooks]]),
         storageAdapter: {

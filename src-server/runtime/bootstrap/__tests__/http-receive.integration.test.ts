@@ -14,13 +14,12 @@ import {
   mediaUploadPolicy,
 } from '@kontourai/station-contracts/walkthrough';
 import { configureHttpReceive } from '@kontourai/station-shared/http-upload';
-import type { ServerProviderDeps } from '@voltagent/core';
 import { streamSSE } from 'hono/streaming';
 import { afterEach, expect, it, vi } from 'vitest';
 import { buildUiServerScript } from '../../../../packages/cli/src/commands/lifecycle.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-import { DIRECT_LISTENER_LINK } from '../../bootstrap/supervisor-link.js';
-import { stationHonoServer } from '../voltagent-hono-runtime.js';
+import { stationHttpServer } from '../station-http-server.js';
+import { DIRECT_LISTENER_LINK } from '../supervisor-link.js';
 
 const makeHome = trackTempDirs();
 const cleanups: Array<() => unknown> = [];
@@ -286,11 +285,11 @@ it.each(['api', 'serialized-ui'] as const)(
     let port: number;
     if (listener === 'api') {
       accelerateTotal();
-      const provider = stationHonoServer(
+      const provider = stationHttpServer(
         {
           port: 0,
           hostname: '127.0.0.1',
-          configureFullApp: ({ app }) => {
+          configure: (app) => {
             app.post('/api/unread-stream', (c) =>
               streamSSE(c, async (s) => {
                 await s.writeSSE({ data: 'first' });
@@ -301,7 +300,7 @@ it.each(['api', 'serialized-ui'] as const)(
           },
         },
         () => DIRECT_LISTENER_LINK,
-      )({} as ServerProviderDeps);
+      );
       port = (await provider.start()).port;
       cleanups.push(() => provider.stop());
     } else {
@@ -330,11 +329,11 @@ it.each(['api', 'serialized-ui'] as const)(
     const path = '/api/projects/absent/walkthroughs/import';
     let port: number;
     if (listener === 'api') {
-      const provider = stationHonoServer(
+      const provider = stationHttpServer(
         {
           port: 0,
           hostname: '127.0.0.1',
-          configureFullApp: ({ app }) => {
+          configure: (app) => {
             app.post(path, (c) => {
               c.header('Connection', 'close');
               return c.json({ error: 'Project not found' }, 404);
@@ -342,7 +341,7 @@ it.each(['api', 'serialized-ui'] as const)(
           },
         },
         () => DIRECT_LISTENER_LINK,
-      )({} as ServerProviderDeps);
+      );
       port = (await provider.start()).port;
       cleanups.push(() => provider.stop());
     } else {

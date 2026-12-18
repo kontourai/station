@@ -372,8 +372,6 @@
 
     "src-server/runtime/conversation/native-foreground-invocation.ts",
 
-    "src-server/runtime/frameworks/voltagent-hono-runtime.ts",
-
     "src-server/runtime/mcp/mcp-apps-metadata.ts",
 
     "src-server/runtime/mcp/mcp-ui-frame-server.ts",
@@ -985,6 +983,8 @@
     "packages/sdk/src/query-domains/taskWriteBack.ts",
 
     "packages/sdk/src/__tests__/taskWriteBack.test.ts",
+
+    "src-server/runtime/bootstrap/station-http-server.ts",
 
     "packages/sdk/src/audioActivity.ts",
 

@@ -7721,7 +7721,7 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
     expect(upstreamHits).toEqual(['/api/system/status']);
   });
 
-  it('proxies /observability (code-review M3 — a real bare VoltAgent-framework mount previously missing from the allowlist)', async () => {
+  it('no longer forwards the retired framework /observability and /tools mounts (#6654)', async () => {
     uiDir = mkdtempSync(join(tmpdir(), 'station-ui-'));
     writeFileSync(join(uiDir, 'index.html'), '<head></head><body>app</body>');
     await startUpstream((_req, res) => {
@@ -7730,12 +7730,19 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
     });
     serverModule = await startServer();
 
-    const res = await fetch(
-      `http://127.0.0.1:${serverModule.port}/observability/status`,
-      { headers: { Accept: 'application/json' } },
+    for (const pathname of ['/observability/status', '/tools']) {
+      const res = await fetch(
+        `http://127.0.0.1:${serverModule.port}${pathname}`,
+        { headers: { Accept: 'application/json' } },
+      );
+      await res.body?.cancel();
+    }
+    expect(upstreamHits).toEqual([]);
+    const { UI_PROXY_BACKEND_PREFIXES } = await import(
+      '../commands/ui-proxy-prefixes.js'
     );
-    expect(res.status).toBe(200);
-    expect(upstreamHits).toEqual(['/observability/status']);
+    expect(UI_PROXY_BACKEND_PREFIXES).not.toContain('/observability');
+    expect(UI_PROXY_BACKEND_PREFIXES).not.toContain('/tools');
   });
 
   it('outside OAuth and MCP paths never reach the UI proxy backend, including well-known and mutation fallbacks', async () => {
