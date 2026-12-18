@@ -312,6 +312,9 @@ export async function profileJourney(
         ...state,
         snapshotTimeMs: performance.now(),
         documentId: String(performance.timeOrigin),
+        motionTransitions:
+          document.documentElement.getAttribute('data-motion-transitions') ===
+          'on',
       };
     });
   await client.send('Performance.enable');
@@ -446,6 +449,8 @@ export async function profileJourney(
         ),
         buildMode,
         buildProvenanceSha256,
+        // Whether the transitions opt-in was on while this journey ran.
+        motionTransitions: Boolean(endCounters.motionTransitions),
         storageReadsByKey: Object.fromEntries(
           Object.entries(endCounters.readsByKey ?? {})
             .map(([key, value]) => [

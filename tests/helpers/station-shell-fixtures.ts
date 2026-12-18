@@ -45,7 +45,12 @@ const READS: Readonly<Record<string, unknown>> = {
     success: true,
     data: {
       schemaVersion: 1,
-      values: {},
+      // A journey profile can compare the transitions opt-in with the
+      // default; unset, nobody in these fixtures has it.
+      values:
+        process.env.STATION_JOURNEY_MOTION_TRANSITIONS === 'on'
+          ? { motionTransitions: true }
+          : {},
       revision: 'shell-fixture',
     } satisfies AccountPreferencesView,
   },
