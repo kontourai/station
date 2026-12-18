@@ -47,6 +47,49 @@ pointer. A sheet, toast, dialog, or first-run moment may move. If the only
 reason to animate is that it looks alive, and the person will see it often,
 leave it still.
 
+## Opt-in component transitions
+
+Appearance → Layout and motion → **Page and component transitions** is off by
+default. When a person turns it on, the applier
+([display-preferences.ts](../../src-ui/src/lib/display-preferences.ts)) sets
+`data-motion-transitions="on"` and fetches
+[component-motion.css](../../src-ui/src/styles/component-motion.css) once. No
+one else downloads that sheet, and the entry stylesheet carries none of it.
+Every rule in it requires the attribute, `prefers-reduced-motion:
+no-preference` and no `data-motion="reduce"`, so reduced motion always wins.
+
+With the opt-in on:
+
+- Dialog, sheet and popover backdrops (`ResponsiveDialogSurface`) fade in
+  under the panel's existing entrance. The command palette gets a
+  `--motion-fast` fade with no travel.
+- Menus and popover dialogs opened through `AnchoredMenu` rise in by 4px.
+  Tooltips keep their own entrance. Suggestion lists that follow typing
+  (`listbox`) stay still.
+- A toast slides in from the edge it leaves toward.
+- A closing dialog, sheet, popover, palette or menu fades out. The exit plays
+  on a copy (`playExitGhost` in
+  [component-motion.ts](../../src-ui/src/lib/component-motion.ts)). The real
+  surface still unmounts in the same commit, so focus return, history and
+  focus-trap release happen at the same moment as without the opt-in. The
+  copy is `inert`, `aria-hidden` and takes no pointer input. It drops ids,
+  form names, `aria-modal` and `data-escape-owner`, cancels any entrance
+  inside it, and sits below every surface of its layer. A surface reopened during the exit is interactive on
+  top of it. The copy is removed when its animation ends. If the sheet did
+  not animate it, the copy is removed before paint. Only fixed-position
+  surfaces get a copy, so a copy never shifts layout. Surfaces with frames,
+  media or canvases close without one.
+
+These stay instant even with the opt-in on. The chat dock, Inbox panel, tool
+call groups and list rows already animate by default. Tabs and segmented
+controls still switch in one frame. A sliding indicator needs a measured
+thumb element in every caller, and a crossfade makes two options look
+selected mid-fade. Disclosure content would only fade while its siblings
+still jump. Skeleton swaps have no shared owner to hook.
+[component-motion.browser.test.tsx](../../src-ui/src/__tests__/component-motion.browser.test.tsx)
+covers off, on, device-reduced and Station-Reduced. It checks entrances,
+exits, focus return, hit testing through the copy and a reopen mid-exit.
+
 ## Easing
 
 `--ease-out` is the kit curve `--k-ease`. Enter and exit both use it.

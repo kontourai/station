@@ -23,6 +23,7 @@ import { useFoldSplit } from '../hooks/useFoldSplit';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { dismissOnEscape } from '../hooks/useMenuFocus';
 import { useMobileVisualViewport } from '../hooks/useMobileVisualViewport';
+import { playExitGhost } from '../lib/component-motion';
 import { tabStops, wrapTabFocus } from '../utils/focusable';
 import { ComposerTextarea } from './ComposerChoiceSummary';
 import { useDialogHistoryHost } from './DialogHistoryHost';
@@ -549,6 +550,14 @@ function ResponsiveDialogFrame({
       observer.disconnect();
     };
   }, [open, preservedTextarea]);
+
+  // The opt-in exit plays on a copy (lib/component-motion.ts), taken here,
+  // in a layout cleanup, while the closing overlay is still in the document.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const overlay = overlayRef.current;
+    return () => playExitGhost(overlay, 'surface');
+  }, [open]);
 
   // While open, this surface is a layer: a menu opened inside it is newer, and
   // Escape goes to the newest layer first. A layout effect, so the surface is

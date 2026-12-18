@@ -16,6 +16,7 @@ import type {
   DensityPreference,
   MotionPreference,
 } from '@kontourai/station-contracts/device-settings';
+import { loadComponentMotionStyles } from './component-motion';
 
 export const DENSITY_ATTRIBUTE = 'data-density';
 export const MOTION_ATTRIBUTE = 'data-motion';
@@ -57,6 +58,8 @@ export function applyMotionTransitions(
   value: unknown,
 ): void {
   if (value === true) {
+    // The opt-in's component styles are fetched only for someone who opts in.
+    loadComponentMotionStyles();
     if (root.getAttribute(MOTION_TRANSITIONS_ATTRIBUTE) !== 'on')
       root.setAttribute(MOTION_TRANSITIONS_ATTRIBUTE, 'on');
   } else if (root.hasAttribute(MOTION_TRANSITIONS_ATTRIBUTE)) {
