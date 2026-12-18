@@ -175,7 +175,9 @@ not sent across hostnames and a mismatch fails closed as `unauthenticated`. The 
 HTTPS origin is refused and the origin is not an `ALLOWED_ORIGINS` entry.
 Malformed legacy environment configuration still fails startup; malformed
 persisted-origin changes are rejected by the configuration mutation API rather
-than requiring a restart. With the preview enabled, existing review transactions
+than requiring a restart. The operator can clear a persisted origin with the
+preview off, so a value removed then does not take effect again when the
+preview is re-enabled; clearing restores the legacy fallback. With the preview enabled, existing review transactions
 stay pinned to their selected origin and cannot move to a new publication;
 unavailable or mismatched publication refuses review. Follow-up, out of scope
 here: the consent cookie is not `Secure`;
