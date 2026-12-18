@@ -67,6 +67,7 @@
     "./troubleshoot-playbook": "./src/troubleshoot-playbook.ts",
     "./host-enrollment": "./src/host-enrollment.ts",
     "./owner-only-file": "./src/owner-only-file.ts",
+    "./pinned-host-client": "./src/pinned-host-client.ts",
     "./regular-file": "./src/regular-file.ts",
     "./release-version-order": "./src/release-version-order.ts",
     "./tool-request-preview": "./src/tool-request-preview.ts",

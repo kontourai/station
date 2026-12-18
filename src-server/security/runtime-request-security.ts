@@ -16,6 +16,7 @@ import {
 import type { DeploymentAuthenticationService } from '../services/identity/deployment-authentication-service.js';
 import { isOperatorSessionRead } from '../services/identity/operator-sessions.js';
 import type { ClientProtocolPolicy } from './client-protocol-admission.js';
+import type { HostEnrolledMintKind } from './pinned-host-scope.js';
 import type { StationOriginPolicy } from './station-browser-origins.js';
 
 export type RuntimePeerClass = 'loopback' | 'remote' | 'absent';
@@ -74,7 +75,23 @@ export type CredentialLocality = 'home-possession';
  * native consent broker) must require `local-grant`; read-only local
  * surfaces (log reads) keep keying on locality alone.
  */
-export type CredentialMintKind = 'local-grant' | 'ui-bootstrap';
+export type CredentialMintKind =
+  | 'local-grant'
+  | 'ui-bootstrap'
+  // #6019: issued by host enrollment over the pinned listener. `desktop-host`
+  // is the Station app and may approve; `cli-host` may not.
+  | HostEnrolledMintKind;
+
+/**
+ * The mint kinds of the Station app on this computer: the ones whose proof
+ * no browser or webview context can produce, and so the only ones that may
+ * approve for the person.
+ */
+export function isDesktopOperatorMintKind(
+  kind: CredentialMintKind | undefined,
+): kind is 'local-grant' | 'desktop-host' {
+  return kind === 'local-grant' || kind === 'desktop-host';
+}
 
 export interface RuntimeAuthenticatedRequestPrincipal {
   /** Explicit server-minted principal discriminant; never inferred from credential text. */
@@ -803,7 +820,9 @@ export function bindRuntimeLocalOperator(
   // pre-#3677 record (locality with no recorded kind) all bind false —
   // their credentials exist in, or are reachable from, JS contexts where
   // same-origin plugin code runs, so they must not be able to APPROVE.
-  if (local && principal?.mintKind === 'local-grant') {
+  // #6019: `desktop-host` proves the same thing over the pinned listener, to
+  // a client no browser context can reach. `cli-host` never approves.
+  if (local && principal && isDesktopOperatorMintKind(principal.mintKind)) {
     boundDesktopApprovals.set(request, {
       credential: principal.credential,
       mintKind: principal.mintKind,

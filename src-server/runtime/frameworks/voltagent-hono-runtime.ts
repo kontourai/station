@@ -23,6 +23,7 @@ import {
 } from '@voltagent/server-hono';
 import type { LanDiscovery } from '../../services/connections/lan-discovery.js';
 import type { LanListeners } from '../../services/connections/lan-listener.js';
+import type { PinnedHostListener } from '../../services/connections/pinned-host-listener.js';
 import {
   type TerminalGateway,
   terminalGatewayFor,
@@ -46,12 +47,17 @@ import {
  * API listener (the `lan-listener` Feature Preview): each serves this same
  * app, so the same authorization middleware and terminal capacity, and is
  * tracked for a supervisor drain but not held across generations.
+ *
+ * `pinnedHost`, when given, may add the pinned TLS listener for the Station
+ * app and CLI on this computer (the `pinned-local-host` Feature Preview,
+ * #6019). It serves this same app too and is held the same way.
  */
 export function stationHonoServer(
   config: HonoServerConfig & { port: number },
   link: () => ListenerLink = listenerLink,
   discovery?: LanDiscovery,
   lanListeners?: LanListeners,
+  pinnedHost?: PinnedHostListener,
 ): ServerProviderFactory {
   return (deps): IServerProvider => {
     let servers: HttpServer[] = [];
@@ -63,6 +69,15 @@ export function stationHonoServer(
         if (running) throw new Error('Server is already running');
         const { app } = await createVoltAgentApp(deps, config, config.port);
         const hostname = config.hostname || '0.0.0.0';
+        const configureServer = (server: HttpServer) => {
+          configureHttpReceive(
+            server,
+            (method, path) =>
+              mediaUploadPolicy(method, path, MEDIA_UPLOAD_POLICIES),
+            MEDIA_UPLOAD_POLICIES.walkthrough.totalMs,
+          );
+          configureHttpKeepAlive(server);
+        };
         const createServer = () => {
           const next = createAdaptorServer({
             fetch: app.fetch.bind(app),
@@ -70,13 +85,7 @@ export function stationHonoServer(
             // without Host), as VoltAgent's own provider passes it.
             hostname,
           }) as HttpServer;
-          configureHttpReceive(
-            next,
-            (method, path) =>
-              mediaUploadPolicy(method, path, MEDIA_UPLOAD_POLICIES),
-            MEDIA_UPLOAD_POLICIES.walkthrough.totalMs,
-          );
-          configureHttpKeepAlive(next);
+          configureServer(next);
           return next;
         };
         const next = createServer();
@@ -128,6 +137,19 @@ export function stationHonoServer(
               : undefined,
           });
         }
+        if (pinnedHost) {
+          const gateway = terminalGateway;
+          await pinnedHost.attach({
+            fetch: (request, env) => app.fetch(request, env as never),
+            configure: configureServer,
+            listen: (server, address) =>
+              link().listenUnheld?.(server, address) ??
+              listenDirect(server, address),
+            mount: gateway
+              ? (source) => gateway.mount(source, link())
+              : undefined,
+          });
+        }
         await discovery?.bound(next, lanListeners);
         return { port };
       },
@@ -137,6 +159,7 @@ export function stationHonoServer(
         terminalGateway?.stop();
         terminalGateway = undefined;
         await lanListeners?.detach();
+        await pinnedHost?.detach();
         await discovery?.stop();
         const stopping = servers;
         servers = [];
