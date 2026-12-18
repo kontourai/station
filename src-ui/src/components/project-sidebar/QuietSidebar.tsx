@@ -1,5 +1,6 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { idleAfterHomeStartPaint } from '../../app-shell/after-home-paint';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import {
@@ -10,13 +11,11 @@ import { resolveViewFromPath } from '../../app-shell/routing';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import { FOCUSABLE_SELECTOR } from '../../utils/focusable';
-import { useConnectionSectionSignals } from '../../views/connections-hub/connection-section-signals';
-import { CONNECTION_SECTIONS } from '../../views/connections-hub/connection-sections';
 import { useSidebarPins } from '../../views/customize/useSidebarPins';
 import { NewChatGlyph } from '../icons/Glyph';
+import { LazyBoundary } from '../LazyBoundary';
 import { UpdatesControl } from '../updates/UpdatesControl';
 import { destinationIcon } from './nav-items';
 import { ProjectSidebarApps } from './ProjectSidebarApps';
@@ -53,18 +52,9 @@ interface QuietSidebarPartProps {
   onCloseForChat?: () => void;
 }
 
-// Only connection sections can raise the dot. Use the same visible entries
-// and signals as Customize without loading its glyphs or reading list counts.
-function useCustomizeNeedsAttention(): boolean {
-  const entries = APP_DESTINATION_REGISTRY.getCustomizeNav(
-    useSurfaceVisibilityFlags(),
-  );
-  const signals = useConnectionSectionSignals();
-  return CONNECTION_SECTIONS.some(
-    ({ id }) =>
-      entries.some((entry) => entry.id === id) && signals.needsAttention(id),
-  );
-}
+const loadCustomizeAttention = () => import('./CustomizeAttention');
+/** The dot is decorative: a chunk that cannot load leaves the row without it. */
+const noAttention = () => null;
 
 function QuietFooter({
   shortcutsFolded,
@@ -75,7 +65,7 @@ function QuietFooter({
   onAfterNavigate,
 }: Omit<QuietSidebarPartProps, 'part'>) {
   const view = resolveViewFromPath(activePath);
-  const needsAttention = useCustomizeNeedsAttention();
+  const [needsAttention, setNeedsAttention] = useState(false);
   const { pinned } = useSidebarPins();
   const item = customizeItemForView(view);
   const customizeCurrent =
@@ -89,6 +79,15 @@ function QuietFooter({
   const settings = APP_DESTINATION_REGISTRY.get('settings');
   return (
     <div className="sidebar__footer sidebar__footer--quiet">
+      <AfterFirstView>
+        <LazyBoundary
+          load={loadCustomizeAttention}
+          componentProps={{ onChange: setNeedsAttention }}
+          pending={null}
+          unavailable={noAttention}
+          shareAcrossMounts
+        />
+      </AfterFirstView>
       {customize && (
         <QuietRow
           // The dot's meaning joins the name: a dot alone says nothing to

@@ -1,8 +1,3 @@
-import { flushSync } from 'react-dom';
-import { prefersExpressiveMotion } from '../lib/reduced-motion';
-import { routeSurfaceIdentity } from './route-identity';
-import { resolveViewFromPath } from './routing';
-
 /**
  * Page transitions for Expressive motion in Appearance (`motion`): one
  * seam that every committed route change passes through.
@@ -34,32 +29,35 @@ import { resolveViewFromPath } from './routing';
  * desktop shell) just navigates. A new hop while one animates starts a new
  * transition, which makes the browser skip the old one to its end state, so
  * rapid navigation never queues.
+ *
+ * This file is the seam, on the startup path. The held state and the
+ * transition itself are `route-view-transition-start.ts`, which
+ * `loadComponentMotion` (lib/component-motion.ts) fetches and installs here
+ * once someone chooses Expressive; until then every change applies at once.
  */
 
 export type RouteHopDirection = 'forward' | 'back';
 
+/** A committed hop; the location being entered is the live one. */
 export interface RouteHop {
   /** Path and query of the location being left. */
   from: string;
-  /** Path and query of the location being entered. */
-  to: string;
   direction: RouteHopDirection;
 }
 
-/**
- * Present on the root only while a route transition runs, valued with its
- * direction. `view-transitions.css` names the route outlet and the dock from
- * it, so neither carries a `view-transition-name` (and the stacking context
- * one creates) outside a transition.
- */
-export const ROUTE_TRANSITION_ATTRIBUTE = 'data-route-transition';
+/** What `route-view-transition-start.ts` installs once Expressive loads. */
+export interface RouteTransitions {
+  commit(apply: () => void, hop?: RouteHop): void;
+  /** The departing pathname while a hop is held for capture, else null. */
+  heldPathname(): string | null;
+  applying(): boolean;
+}
 
-/** Held work for a transition whose update callback has not run yet. */
-let held: (() => void)[] | null = null;
-/** The pathname of the page being left while work is held. */
-let heldPathname: string | null = null;
-let applying = 0;
-let latest: ViewTransition | null = null;
+let transitions: RouteTransitions | undefined;
+
+export function setRouteTransitions(next: RouteTransitions): void {
+  transitions = next;
+}
 
 /**
  * True while a route transition's update callback is rendering the arriving
@@ -67,7 +65,7 @@ let latest: ViewTransition | null = null;
  * inside a transition skips the CSS `route-enter` the transition replaces.
  */
 export function isApplyingRouteTransition(): boolean {
-  return applying > 0;
+  return transitions?.applying() ?? false;
 }
 
 /**
@@ -79,50 +77,7 @@ export function isApplyingRouteTransition(): boolean {
  * the departing one. Outside a held hop this is the live pathname.
  */
 export function renderedLocationPathname(): string {
-  return heldPathname ?? window.location.pathname;
-}
-
-function parseHref(href: string): URL | null {
-  try {
-    return new URL(href, 'http://station.invalid');
-  } catch {
-    return null;
-  }
-}
-
-function pathAndQuery(href: string): string {
-  const url = parseHref(href);
-  return url ? `${url.pathname}${url.search}` : href;
-}
-
-function changesPage(hop: RouteHop): boolean {
-  return (
-    routeSurfaceIdentity(resolveViewFromPath(pathAndQuery(hop.from))) !==
-    routeSurfaceIdentity(resolveViewFromPath(pathAndQuery(hop.to)))
-  );
-}
-
-function canAnimate(hop: RouteHop): boolean {
-  if (typeof document === 'undefined') return false;
-  if (typeof document.startViewTransition !== 'function') return false;
-  if (document.visibilityState === 'hidden') return false;
-  if (!prefersExpressiveMotion()) return false;
-  // The open phone drawer is modal and inerts the shell (ProjectSidebar). It
-  // overlays the outlet, and a captured outlet paints above everything that
-  // is not itself captured, so the closing drawer would vanish under it.
-  if (document.querySelector('.app__main[inert]')) return false;
-  return changesPage(hop);
-}
-
-function runHeld(work: (() => void)[]): void {
-  applying += 1;
-  try {
-    flushSync(() => {
-      for (const apply of work) apply();
-    });
-  } finally {
-    applying -= 1;
-  }
+  return transitions?.heldPathname() ?? window.location.pathname;
 }
 
 /**
@@ -134,49 +89,6 @@ function runHeld(work: (() => void)[]): void {
  * transition that brought them there.
  */
 export function commitRouteChange(apply: () => void, hop?: RouteHop): void {
-  if (applying > 0) {
-    apply();
-    return;
-  }
-  if (held) {
-    if (!held.includes(apply)) held.push(apply);
-    return;
-  }
-  if (!hop || !canAnimate(hop)) {
-    apply();
-    return;
-  }
-  const work = [apply];
-  const release = () => {
-    if (held !== work) return;
-    held = null;
-    heldPathname = null;
-  };
-  held = work;
-  heldPathname = parseHref(hop.from)?.pathname ?? null;
-  const root = document.documentElement;
-  root.setAttribute(ROUTE_TRANSITION_ATTRIBUTE, hop.direction);
-  let transition: ViewTransition;
-  try {
-    transition = document.startViewTransition(() => {
-      release();
-      runHeld(work);
-    });
-  } catch {
-    release();
-    root.removeAttribute(ROUTE_TRANSITION_ATTRIBUTE);
-    runHeld(work);
-    return;
-  }
-  latest = transition;
-  // A skipped transition (a newer hop, a hidden document) rejects `ready`;
-  // its update callback still runs, so nothing is lost.
-  transition.ready.catch(() => {});
-  transition.finished
-    .catch(() => {})
-    .finally(() => {
-      if (latest !== transition) return;
-      latest = null;
-      root.removeAttribute(ROUTE_TRANSITION_ATTRIBUTE);
-    });
+  if (transitions) transitions.commit(apply, hop);
+  else apply();
 }

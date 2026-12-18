@@ -152,7 +152,11 @@ function NativeCard({
     >
       <div className="engine-choice__head">
         <span className="engine-choice__icon" aria-hidden="true">
-          <AgentIcon agent={{ name: engine.name, slug: engine.id }} size={24} />
+          <AgentIcon
+            agent={{ name: engine.name, slug: engine.id }}
+            size={24}
+            markAfterHomePaint
+          />
         </span>
         <h2 id={headingId} className="engine-choice__name">
           {engine.name}
@@ -313,6 +317,7 @@ export function EngineChoice({
               <AgentIcon
                 agent={{ name: 'Station', slug: 'station' }}
                 size={24}
+                markAfterHomePaint
               />
             </span>
             <h2 id="engine-choice-station" className="engine-choice__name">

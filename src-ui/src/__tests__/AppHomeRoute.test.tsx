@@ -14,6 +14,7 @@ import {
 import { type ReactNode, Suspense, useEffect } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import App from '../App';
+import { markHomeStartPainted } from '../app-shell/after-home-paint';
 import { ResponsiveDialogSurface } from '../components/ResponsiveDialogSurface';
 import {
   type UpdateNotice,
@@ -740,7 +741,7 @@ describe('App home route resolution', () => {
     }
   });
 
-  test('loads the deferred launch update checker and publishes a server review notice', async () => {
+  test('loads the launch update checker once Home has painted and publishes a server review notice', async () => {
     coreUpdateStatus.data = {
       updateAvailable: true,
       installKind: 'source-checkout',
@@ -761,6 +762,14 @@ describe('App home route resolution', () => {
         <UpdatesObserver />
       </>,
     );
+    // The check is startup work Home's first view does not wait for: nothing
+    // loads or publishes before Home's composer paints.
+    await act(async () => {
+      await vi.dynamicImportSettled();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(notices).toEqual([]);
+    act(() => markHomeStartPainted());
     await waitFor(() =>
       expect(notices).toContainEqual(
         expect.objectContaining({

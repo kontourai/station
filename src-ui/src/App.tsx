@@ -9,6 +9,7 @@ import {
   useQueryClient,
 } from '@kontourai/station-sdk';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AfterFirstView } from './app-shell/AfterFirstView';
 import { AppViewContent } from './app-shell/AppViewContent';
 import { LayoutChatPlacementContext } from './app-shell/chat-placement';
 import {
@@ -134,7 +135,7 @@ const loadServerEventsMount = () =>
 
 import { useActiveStationName } from './hooks/useActiveStationName';
 import { useFeatureSettings } from './hooks/useFeatureSettings';
-import { useFocusReporter } from './hooks/useFocusReporter';
+import { FocusReporter } from './hooks/useFocusReporter';
 import { useFoldSplit } from './hooks/useFoldSplit';
 import { useIsMobile } from './hooks/useIsMobile';
 import { useKeyboardShortcut } from './hooks/useKeyboardShortcut';
@@ -219,9 +220,6 @@ function App({
   useTurnNotificationReads();
   // Register the listener before the lazy transport can start.
   useServerEventsListener();
-  // #2585: tell Station whether this document is being looked at, so
-  // notification delivery can avoid interrupting a surface already in use.
-  useFocusReporter();
   // archive#1223: invalidate the persisted (cache-first) query whitelist the
   // moment the connection is confirmed reachable, so restored/stale data is
   // immediately followed by a fresh refetch.
@@ -783,11 +781,17 @@ function App({
             {/* archive#2773: a rejected chunk is cached by React forever, and these mount
           above the whole shell — an unguarded 404 after a deploy rebuilt
           dist-ui would blank the app rather than lose one piece of chrome. */}
-            <LazyBoundary
-              load={loadStationLaunchChecks}
-              pending={null}
-              componentProps={{ apiBase: API_BASE }}
-            />
+            <AfterFirstView>
+              {/* #2585: tell Station whether this document is being looked
+                at, so notification delivery can avoid interrupting a surface
+                already in use. */}
+              <FocusReporter />
+              <LazyBoundary
+                load={loadStationLaunchChecks}
+                pending={null}
+                componentProps={{ apiBase: API_BASE }}
+              />
+            </AfterFirstView>
             <LazyBoundary
               load={loadOutboundQueueFlushMount}
               pending={null}

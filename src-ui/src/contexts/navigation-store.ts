@@ -3,10 +3,7 @@ import {
   type SurfaceDeepLinkIntent,
 } from '@kontourai/station-contracts/surface-deep-link';
 import { MAX_WORKSPACE_PANE_IDENTITY_SEGMENT_LENGTH } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
-import {
-  commitRouteChange,
-  type RouteHopDirection,
-} from '../app-shell/route-view-transition';
+import { commitRouteChange } from '../app-shell/route-view-transition';
 import {
   getLegacyPathRedirect,
   resolveViewFromPath,
@@ -603,7 +600,7 @@ class NavigationStore {
       const direction = this.traversalDirection(targetIndex);
       if (targetIndex !== undefined) this.historyIndex = targetIndex;
       this.commitPoppedRoute(this.parseUrl());
-      commitRouteChange(this.notifyListeners, this.routeHop(from, direction));
+      commitRouteChange(this.notifyListeners, { from, direction });
       return;
     }
     if (this.restoringPop) {
@@ -719,7 +716,7 @@ class NavigationStore {
       const direction = this.traversalDirection(targetIndex);
       if (targetIndex !== undefined) this.historyIndex = targetIndex;
       this.commitPoppedRoute(newState);
-      commitRouteChange(this.notifyListeners, this.routeHop(from, direction));
+      commitRouteChange(this.notifyListeners, { from, direction });
       return;
     }
 
@@ -991,14 +988,6 @@ class NavigationStore {
     return targetIndex !== undefined && targetIndex < this.historyIndex
       ? ('back' as const)
       : ('forward' as const);
-  }
-
-  private routeHop(from: string, direction: RouteHopDirection) {
-    return {
-      from,
-      to: `${window.location.pathname}${window.location.search}`,
-      direction,
-    };
   }
 
   /**
@@ -1284,7 +1273,7 @@ class NavigationStore {
     }
     commitRouteChange(
       this.announceNavigation,
-      options?.replace ? undefined : this.routeHop(from, 'forward'),
+      options?.replace ? undefined : { from, direction: 'forward' },
     );
     this.isNavigating = false;
   }

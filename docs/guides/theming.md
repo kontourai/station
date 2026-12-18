@@ -217,7 +217,7 @@ preferences, in the same file as the color theme.
   component transitions
   ([motion](../design/motion.md#expressive-component-transitions)):
   [`applyMotion`](../../src-ui/src/lib/display-preferences.ts) fetches their
-  stylesheet the first time Expressive applies, every rule in it and in
+  stylesheet and scripts the first time Expressive applies, every rule in it and in
   `app-shell/view-transitions.css` sits inside
   `prefers-reduced-motion: no-preference`, and
   [`prefersExpressiveMotion()`](../../src-ui/src/lib/reduced-motion.ts)
