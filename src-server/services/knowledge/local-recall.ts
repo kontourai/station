@@ -14,13 +14,12 @@ import {
 
 export function isCurrentKnowledgeRecord(record: KitRecord) {
   if (record.status === 'retired') return false;
-  const expiry =
-    record.expires_at !== undefined
-      ? Date.parse(record.expires_at)
-      : record.ttl_seconds !== undefined
-        ? Date.parse(record.created_at) + record.ttl_seconds * 1000
-        : Infinity;
-  return expiry > Date.now();
+  if (record.expires_at !== undefined)
+    return Date.parse(record.expires_at) > Date.now();
+  return (
+    record.ttl_seconds === undefined ||
+    Date.parse(record.created_at) + record.ttl_seconds * 1000 > Date.now()
+  );
 }
 
 export function canReadDirectly(root: KnowledgeStoreRoot) {
@@ -58,16 +57,39 @@ function localRanking(query: string, singleSource: boolean) {
   }
   function hits(topK: number) {
     const matches = rankMatches(candidates, plan, count, characters);
-    matches.sort(
-      (a, b) =>
-        b.hit.score - a.hit.score ||
-        b.time - a.time ||
-        Number(b.cited) - Number(a.cited) ||
-        a.hit.rootId.localeCompare(b.hit.rootId) ||
-        a.hit.title.localeCompare(b.hit.title) ||
-        a.hit.recordId.localeCompare(b.hit.recordId),
-    );
-    return matches.slice(0, topK).map(({ hit }) => hit);
+    type Match = (typeof matches)[number];
+    const compare = (a: Match, b: Match) =>
+      b.hit.score - a.hit.score ||
+      b.time - a.time ||
+      Number(b.cited) - Number(a.cited) ||
+      a.hit.rootId.localeCompare(b.hit.rootId) ||
+      a.hit.title.localeCompare(b.hit.title) ||
+      a.hit.recordId.localeCompare(b.hit.recordId);
+    if (
+      plan.order ||
+      !Number.isInteger(topK) ||
+      topK <= 0 ||
+      topK > 16 ||
+      matches.length <= topK
+    )
+      return matches
+        .sort(compare)
+        .slice(0, topK)
+        .map(({ hit }) => hit);
+    // Large match sets usually need just a handful of results. Insert after
+    // ties to keep the same stable order as a full sort.
+    const best = matches.slice(0, topK).sort(compare);
+    for (let i = topK; i < matches.length; i++) {
+      const item = matches[i];
+      if (compare(item, best[topK - 1]) >= 0) continue;
+      let j = topK - 1;
+      while (j > 0 && compare(item, best[j - 1]) < 0) {
+        best[j] = best[j - 1];
+        j--;
+      }
+      best[j] = item;
+    }
+    return best.map(({ hit }) => hit);
   }
   return { add, hits };
 }

@@ -366,6 +366,27 @@ describe('client/knowledge', () => {
     );
   });
 
+  it('pins the graph to one registration and rejects legacy or replaced results', async () => {
+    for (const registrationId of [undefined, 'replacement', 'a&b']) {
+      vi.mocked(fetch).mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: { nodes: [], edges: [], registrationId },
+        }),
+      } as Response);
+      const graph = getKnowledgeGraph(BASE, 'root:personal', {
+        expectedRegistrationId: 'a&b',
+      });
+      if (registrationId === 'a&b')
+        await expect(graph).resolves.toMatchObject({ registrationId });
+      else await expect(graph).rejects.toThrow(/verify the source/);
+      expect(vi.mocked(fetch).mock.calls.at(-1)?.[0]).toBe(
+        `${BASE}/api/knowledge/roots/root%3Apersonal/graph?expectedRegistrationId=a%26b`,
+      );
+    }
+  });
+
   it('getKnowledgeGraph gets /api/knowledge/roots/:rootId/graph', async () => {
     vi.mocked(fetch).mockResolvedValue({
       ok: true,

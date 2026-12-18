@@ -524,6 +524,9 @@ export async function linkKnowledgeRecord(
 /** A wikilink-graph node — one per Kit record (module doc: built from
  * `listByType`, not a bare `KnowledgeIndexEntry`). */
 export interface KnowledgeGraphNode {
+  /** Creation agent and last change, available for a pinned graph. */
+  agent?: string;
+  updatedAt?: string;
   id: string;
   type: KitRecordType;
   title: string;
@@ -539,6 +542,10 @@ export interface KnowledgeGraphEdge {
 }
 
 export interface KnowledgeGraph {
+  /** Pinned graphs include only current records and resolved links. */
+  registrationId?: string;
+  partial?: boolean;
+  edgesTruncated?: boolean;
   nodes: KnowledgeGraphNode[];
   edges: KnowledgeGraphEdge[];
 }
@@ -549,13 +556,23 @@ export interface KnowledgeGraph {
 export async function getKnowledgeGraph(
   apiBase: string,
   rootId: string,
-  opts?: ClientRequestOptions,
+  opts?: ClientRequestOptions & { expectedRegistrationId?: string },
 ): Promise<KnowledgeGraph> {
+  const pin = opts?.expectedRegistrationId;
+  const query =
+    pin === undefined
+      ? ''
+      : `?expectedRegistrationId=${encodeURIComponent(pin)}`;
   const response = await getJson(
-    `${apiBase}/api/knowledge/roots/${encodeURIComponent(rootId)}/graph`,
+    `${apiBase}/api/knowledge/roots/${encodeURIComponent(rootId)}/graph${query}`,
     opts,
   );
-  return unwrapKnowledgeResponse<KnowledgeGraph>(response);
+  const graph = await unwrapKnowledgeResponse<KnowledgeGraph>(response);
+  if (pin !== undefined && (!pin || graph.registrationId !== pin))
+    throw new Error(
+      'Unable to verify the source. Refresh sources or update Station.',
+    );
+  return graph;
 }
 
 export interface SearchKnowledgeIndexOptions {
