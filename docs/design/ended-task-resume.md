@@ -489,9 +489,11 @@ dispatch, concurrency, reservation expiry, worktree busy and custody order),
 `task-resume-wakes.test.ts` (queued and new Task-question and tracker wakes
 after resume, with the production placement rule), `task-follow-ups.test.ts`
 (the poller follows by `endedAt`), `runtime-routes-task-resume.test.ts` (the
-mounted route through `configureRuntimeRoutes`: preview off, operator resume,
-dispatch and replay, Station Control and internal-token refusal, read-only and
-revoked devices), `consumed-capability-flags.test.ts`,
+mounted route through `configureRuntimeRoutes`: preview off, off/on/off, and
+turned off after the route admits a write or replay, operator resume, dispatch
+and replay, the 14-day edge on both sides, canceled, in-progress and unknown
+Tasks, Station Control and internal-token refusal, read-only and revoked
+devices), `consumed-capability-flags.test.ts`,
 `runtime-routes-declare-pull-request-engine.test.ts` (close-on-merge writes
 `endedAt`), `task-brief.test.ts`, the SDK and UI tests.
 `runtime-routes-task-room-members.test.ts` verifies that an account contributor
