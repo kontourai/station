@@ -1,0 +1,7 @@
+{
+  "revision": "124acec6dbe76fc4d2f070c91ba5f6deaf4ab057",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"docs/user/settings.md changed only in its Browser & devices section (the chat device access card now reports the agent-device install outcome). This page cites other sections of settings.md (Feature previews or Coordinator in #general), which did not change; its claims remain accurate.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]}
+  ]
+}
