@@ -168,7 +168,7 @@ import {
   acquireStationHomeRuntimeLease,
   type StationHomeRuntimeLease,
 } from '@kontourai/station-shared/station-home-lifecycle';
-import { Agent, AgentRegistry, type Tool, VoltAgent } from '@voltagent/core';
+import { Agent, AgentRegistry, VoltAgent } from '@voltagent/core';
 import type { HonoServerConfig } from '@voltagent/server-hono';
 import packageJson from '../../../package.json' with { type: 'json' };
 import { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
@@ -598,6 +598,7 @@ import { guardRuntimeGenerationTools } from '../tools/runtime-generation-tools.j
 import type {
   DispatchEvidenceSource,
   DispatchFleetRouting,
+  ITool,
   RuntimeContext,
 } from '../types.js';
 import {
@@ -792,8 +793,8 @@ export class StationRuntime {
   private agentMetadataMap: Map<string, any> = new Map();
   private agentSpecs: Map<string, AgentSpec> = new Map(); // Cache agent specs
   private memoryAdapters: Map<string, FileMemoryAdapter> = new Map();
-  private agentTools: Map<string, Tool<any>[]> = new Map(); // Cache loaded tools per agent
-  private globalToolRegistry: Map<string, Tool<any>> = new Map(); // All unique tools by name
+  private agentTools: Map<string, ITool[]> = new Map(); // Cache loaded tools per agent
+  private globalToolRegistry: Map<string, ITool> = new Map(); // All unique tools by name
   private agentFixedTokens: Map<
     string,
     { systemPromptTokens: number; mcpServerTokens: number }
