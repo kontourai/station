@@ -690,6 +690,34 @@ function draftMirror(textarea: HTMLTextAreaElement): DraftMirror | null {
 }
 
 /**
+ * Stops React rewriting the draft's text node on every keystroke.
+ *
+ * For a controlled textarea React also sets `defaultValue` to each new value,
+ * and a textarea's default value is its text content: every key removed the
+ * draft's text node and inserted a new one. In this app any insertion or
+ * removal schedules a `:has()` invalidation on each affected ancestor up to
+ * the root, so each key paid for a document-wide style pass. Nothing reads
+ * the draft's default value (it is in no form to reset), so report the live
+ * value as the default: React then finds them equal and leaves the node be.
+ */
+function keepDraftTextNode(textarea: HTMLTextAreaElement): () => void {
+  const native = Object.getOwnPropertyDescriptor(
+    HTMLTextAreaElement.prototype,
+    'defaultValue',
+  );
+  const setNative = native?.set;
+  if (!setNative) return () => {};
+  Object.defineProperty(textarea, 'defaultValue', {
+    configurable: true,
+    get: () => textarea.value,
+    set: (value: string) => setNative.call(textarea, value),
+  });
+  return () => {
+    Reflect.deleteProperty(textarea, 'defaultValue');
+  };
+}
+
+/**
  * The textarea's auto-height, clamped to the viewport, and the draft's floor:
  * two lines (or its whole content, when shorter). In a short dock the draft
  * may shrink to the floor and scroll, never below it.
@@ -1443,6 +1471,14 @@ export function ChatInputArea({
     textareaRef,
     visualViewport.height,
   ]);
+
+  // React keeps a controlled textarea's default value (its text content) in
+  // step with its value; see keepDraftTextNode.
+  useLayoutEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    return keepDraftTextNode(textarea);
+  }, [textareaRef]);
 
   // Owns the observers and the dock-level reservation. It must not depend on
   // `input`: a keystroke would otherwise rebuild both observers and re-run

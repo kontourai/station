@@ -2715,6 +2715,30 @@ describe('ChatInputArea dock reservation', () => {
     }
   });
 
+  test('a keystroke changes the draft without replacing its text node', () => {
+    // React also writes a controlled textarea's value to its default value,
+    // its text content: a node removal and insertion on every key, each a
+    // `:has()` invalidation up to the root.
+    const props = chatInputAreaProps();
+    const view = render(<ChatInputArea {...props} input="a" />);
+    const field = screen.getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Message',
+    });
+    const observer = new MutationObserver(() => {});
+    observer.observe(field, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    for (const input of ['ab', 'first\nsecond', '', 'c']) {
+      view.rerender(<ChatInputArea {...props} input={input} />);
+      expect(field.value).toBe(input);
+    }
+    const records = observer.takeRecords();
+    observer.disconnect();
+    expect(records).toEqual([]);
+  });
+
   test('measures each edit once after learning the native two-row height', () => {
     const reads: number[] = [];
     const styleReads: Element[] = [];
