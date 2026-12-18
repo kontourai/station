@@ -729,6 +729,7 @@ import { createCodingRoutes } from '../../routes/projects/coding.js';
 import { createFsRoutes } from '../../routes/projects/fs.js';
 import { createWorkflowRoutes } from '../../routes/projects/layouts.js';
 import { createProjectLearningReviewRoutes } from '../../routes/projects/learning-review-routes.js';
+import { createOpenFactoryRunRoutes } from '../../routes/projects/open-factory-run-routes.js';
 import { createPluginPublishRoutes } from '../../routes/projects/plugin-publish-routes.js';
 import { createPluginScaffoldRoutes } from '../../routes/projects/plugin-scaffold-routes.js';
 import {
@@ -1373,6 +1374,7 @@ import {
   scheduledDedicatedStartPort,
 } from './conversation-start-ports.js';
 import { createFullAccessRefusalIdentity } from './full-access-refusal-identity.js';
+import { composeOpenFactoryRunService } from './open-factory-run-composition.js';
 import {
   configurePairingEndpointCheckRoute,
   type PairingEndpointCheckOptions,
@@ -16706,6 +16708,61 @@ export function configureRuntimeRoutes(
         service: setupBundles,
         operator: automationOperator,
         jobOwner: agentSchedule.jobOwner,
+        logger: context.logger,
+      }),
+    );
+  }
+  // #6584: run a supported Open Factory Blueprint from a Project checkout,
+  // behind the off-by-default `open-factory-runs` preview. Personal Stations
+  // only: the run store, Tasks and checkouts are personal-home owners.
+  if (!isHostedTenantExecutionRequired()) {
+    const openFactoryRunsPreview = context.featurePreviews.bind({
+      // A literal, as docs:feature-previews:check reads it.
+      id: 'open-factory-runs',
+      label: 'Open Factory runs',
+      description:
+        "Review and run a supported Open Factory Blueprint from a Project's checkout on Station's read-only review host, with human checkpoints only the operator can answer. No model runs.",
+    });
+    // The run routes read and update Tasks outside /api/tasks/*. Bind the
+    // same request authority used by Task reads before resolving access.
+    context.app.use('/api/open-factory-runs/*', bindConversationReadAuthority);
+    context.app.use('/api/open-factory-runs/*', primeRoomRequestPrincipal);
+    context.app.route(
+      '/api/open-factory-runs',
+      createOpenFactoryRunRoutes({
+        service: composeOpenFactoryRunService({
+          homeDir: context.configLoader.getProjectHomeDir(),
+          projects: context.projectService,
+          taskGraph: context.taskGraphService,
+          logger: context.logger,
+        }),
+        enabled: () =>
+          openFactoryRunsPreview.select({
+            enabled: () => true,
+            disabled: () => false,
+          }),
+        operator: automationOperator,
+        principalCurrent: (request) =>
+          isRuntimeRequestPrincipalCurrent(
+            request,
+            context.environmentSecurityService,
+          ),
+        // The canonical Task owners, read now: Task read access and the
+        // Project execution admission Task wakes use.
+        mayUseTask: (request, _operatorId, task) => {
+          try {
+            const record = context.taskGraphService.readTaskView(task.id);
+            if (!record || record.createdAt !== task.createdAt) return false;
+            const principalId =
+              conversationReadAuthorityForRequest(request).userId;
+            return (
+              canonicalTaskSourceMayRead(request, task.id) &&
+              canUseTaskSource(context, record, principalId, true)
+            );
+          } catch {
+            return false;
+          }
+        },
         logger: context.logger,
       }),
     );

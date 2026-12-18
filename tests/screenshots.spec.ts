@@ -6979,6 +6979,194 @@ function projectFactoryScreens(): Screen[] {
   );
 }
 
+function factoryRehearsalScreens(): Screen[] {
+  return (['off', 'project', 'task'] as const).flatMap((mode) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      [DESKTOP, MOBILE].map((viewport): Screen => {
+        const name = `factory-rehearsal-${mode}-${theme}-${viewport === MOBILE ? 'mobile' : 'desktop'}`;
+        const slug = `gallery-${name}`;
+        const api = resolveE2EApiBase();
+        const setting = `${api}/api/feature-previews/open-factory-runs`;
+        let request: ReturnType<typeof createAuthenticatedE2ERequest>;
+        let previous: boolean | undefined;
+        let created = false;
+        let answers = 0;
+        let trackedPage: Page | undefined;
+        const countAnswer = (req: { url(): string }) => {
+          if (
+            /\/open-factory-runs\/runs\/[^/]+\/responses$/.test(
+              new URL(req.url()).pathname,
+            )
+          )
+            answers++;
+        };
+        return {
+          name,
+          title: `Factory rehearsal — ${mode}, ${theme}, ${viewport.width}px`,
+          path: `/projects/${slug}/edit?section=open-factory-runs`,
+          viewport,
+          captureTheme: theme,
+          async beforeGoto(page) {
+            answers = 0;
+            trackedPage = page;
+            page.on('request', countAnswer);
+            request = createAuthenticatedE2ERequest(page.request);
+            const previews = await request.get(`${api}/api/feature-previews`);
+            expect(previews.ok()).toBe(true);
+            const entry = (await previews.json()).data.find(
+              (item: { id: string }) => item.id === 'open-factory-runs',
+            );
+            expect(entry).toBeDefined();
+            previous = entry.enabled;
+            expect(
+              (
+                await request.put(setting, {
+                  data: { enabled: mode !== 'off' },
+                })
+              ).ok(),
+            ).toBe(true);
+            const workingDirectory = test.info().outputPath(slug);
+            mkdirSync(join(workingDirectory, 'workers/foreman'), {
+              recursive: true,
+            });
+            copyFileSync(
+              new URL('../factory.yaml', import.meta.url),
+              join(workingDirectory, 'factory.yaml'),
+            );
+            copyFileSync(
+              new URL('../workers/foreman/worker.md', import.meta.url),
+              join(workingDirectory, 'workers/foreman/worker.md'),
+            );
+            const options = {
+              cwd: workingDirectory,
+              windowsHide: true,
+              timeout: 10_000,
+            };
+            execFileSyncBounded('git', ['init', '-q', '-b', 'main'], options);
+            execFileSyncBounded(
+              'git',
+              [
+                'config',
+                '--local',
+                'remote.origin.url',
+                'https://github.com/kontourai/station.git',
+              ],
+              options,
+            );
+            execFileSyncBounded(
+              'git',
+              ['add', 'factory.yaml', 'workers/foreman/worker.md'],
+              options,
+            );
+            execFileSyncBounded(
+              'git',
+              [
+                '-c',
+                'user.name=Station fixture',
+                '-c',
+                'user.email=fixture@example.invalid',
+                '-c',
+                'commit.gpgsign=false',
+                'commit',
+                '-q',
+                '-m',
+                'Review fixture',
+              ],
+              options,
+            );
+            const project = await request.post(`${api}/api/projects`, {
+              data: { name: 'Station review', slug, workingDirectory },
+            });
+            expect(project.ok()).toBe(true);
+            created = true;
+          },
+          async afterGoto(page) {
+            const section = page.locator('#section-open-factory-runs');
+            if (mode === 'off') {
+              await expect(page.locator('#section-workspace')).toBeVisible();
+              await expect(section).toHaveCount(0);
+              await expect(
+                page.getByRole('link', { name: 'Factory runs', exact: true }),
+              ).toHaveCount(0);
+              return;
+            }
+            await expect(
+              section.getByText('Rehearsal only. No model runs.'),
+            ).toBeVisible();
+            await section
+              .getByRole('button', { name: 'New rehearsal' })
+              .click();
+            await section
+              .getByRole('button', { name: 'Check blueprint' })
+              .click();
+            await expect(
+              section.getByText('Can rehearse', { exact: true }),
+            ).toBeVisible();
+            await section
+              .getByLabel('Run foreman on')
+              .selectOption('station.read-only-review');
+            await section
+              .getByRole('button', { name: 'Use approve, revise, cancel' })
+              .click();
+            await section.getByRole('button', { name: /^Review/ }).click();
+            await expect(
+              section.getByText('Ready to grant', { exact: true }),
+            ).toBeVisible();
+            await section.getByRole('button', { name: 'Grant access' }).click();
+            await section
+              .getByRole('button', { name: 'Launch rehearsal' })
+              .click();
+            await expect(
+              section.getByText('Needs your answer', { exact: true }),
+            ).toBeVisible();
+            await expect(
+              section.getByText('Model execution disabled', { exact: true }),
+            ).toHaveCount(2);
+            if (mode === 'task')
+              await section.getByRole('button', { name: 'Open Task' }).click();
+            const panel =
+              mode === 'project'
+                ? section
+                : page.getByRole('region', {
+                    name: 'Factory run',
+                    exact: true,
+                  });
+            const gate = panel.getByRole('heading', {
+              name: /^Answer maintainer_decision.*inspect · attempt 1$/,
+            });
+            await expect(gate).toBeVisible();
+            await panel.getByRole('radio', { name: /revise/ }).check();
+            await expect(
+              panel.getByRole('button', { name: 'Record answer' }),
+            ).toBeDisabled();
+            await expect(panel.getByLabel('Note (required)')).toBeEmpty();
+            await gate.evaluate((element) =>
+              element.scrollIntoView({ block: 'center' }),
+            );
+            expect(answers).toBe(0);
+          },
+          async cleanup() {
+            trackedPage?.off('request', countAnswer);
+            try {
+              if (created)
+                expect(
+                  (await request.delete(`${api}/api/projects/${slug}`)).ok(),
+                ).toBe(true);
+            } finally {
+              if (previous !== undefined)
+                expect(
+                  (
+                    await request.put(setting, { data: { enabled: previous } })
+                  ).ok(),
+                ).toBe(true);
+            }
+          },
+        };
+      }),
+    ),
+  );
+}
+
 function projectCoordinationScreens(): Screen[] {
   const sections = ['brief', 'memory', 'models', 'usage'] as const;
   return sections.flatMap((section) =>
@@ -8466,6 +8654,7 @@ const SCREENS: Screen[] = [
   ...shareAnswerPairingScreens(),
   ...externalHistoryScreens(),
   ...projectFactoryScreens(),
+  ...factoryRehearsalScreens(),
   ...projectCoordinationScreens(),
   ...roomConversationScreens(),
   ...roomCoordinatorScreens(),

@@ -782,7 +782,27 @@
 
     "src-server/services/projects/__tests__/project-open-factory.test.ts",
 
-    "src-server/services/projects/project-open-factory.ts"
+    "src-server/services/projects/project-open-factory.ts",
+
+    "src-server/routes/projects/__tests__/open-factory-run-routes.test.ts",
+
+    "src-server/routes/projects/open-factory-run-routes.ts",
+
+    "src-server/runtime/routes/open-factory-run-composition.ts",
+
+    "src-server/services/open-factory/open-factory-gate-policy.ts",
+
+    "src-server/services/open-factory/open-factory-git-snapshot.ts",
+
+    "src-server/services/open-factory/open-factory-review-host.ts",
+
+    "src-server/services/open-factory/open-factory-run-refusal.ts",
+
+    "src-server/services/open-factory/open-factory-run-service.ts",
+
+    "src-server/services/open-factory/open-factory-run-preview.ts",
+
+    "src-server/services/open-factory/open-factory-run-view.ts"
   ],
 
   "checks": [

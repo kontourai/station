@@ -1118,6 +1118,44 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     }
   });
 
+  test('the Factory runs item shows only while its preview is on, and reads nothing while off', async () => {
+    const fetch = vi.fn(
+      async (_url: RequestInfo | URL) =>
+        new Response('Not Found', { status: 404 }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const runReads = () =>
+      fetch.mock.calls.filter(([url]) =>
+        String(url).includes('/api/open-factory-runs'),
+      ).length;
+    try {
+      const off = renderProjectSettings('open-factory-runs');
+      expect(screen.getByRole('heading', { name: 'Workspace' })).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'Factory runs' })).toBeNull();
+      expect(
+        Array.from(
+          screen
+            .getByLabelText('Project settings section')
+            .querySelectorAll('option'),
+        ).map((option) => option.textContent),
+      ).not.toContain('Factory runs');
+      expect(screen.queryByText('Rehearsal only. No model runs.')).toBeNull();
+      expect(runReads()).toBe(0);
+      off.unmount();
+      sdkMocks.previews = [{ id: 'open-factory-runs', enabled: true }];
+      renderProjectSettings('open-factory-runs');
+      expect(screen.getByRole('link', { name: 'Factory runs' })).toBeTruthy();
+      expect(
+        await screen.findByText('Rehearsal only. No model runs.'),
+      ).toBeTruthy();
+      // On, opening the section asks for this Project's runs (this harness
+      // has no Station credential, so the read fails and offers a retry).
+      await screen.findByText('Couldn’t read factory runs');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   test('section picker shows one topic and keeps hidden project drafts mounted', () => {
     renderProjectSettings('basic-info');
     fireEvent.change(screen.getByRole('textbox', { name: 'Name *' }), {
