@@ -227,6 +227,29 @@ in for Walkthroughs, and neither grants download consent. Decide at the review
 whether the switch becomes an explicit Station setting, since it keeps
 recordings away from agents for the whole Station.
 
+## Pull request workspace stays in preview
+
+The preview switches the Pull requests pane to its new design rather than
+hiding it. Turned off, the original panel and review keep reading pull
+requests, job logs are refused and job IDs are removed from checks. Saved chat
+links and linked pull request tabs are not gated.
+
+The December 17 review found that with agent feedback off the new design
+still offered a **Head review** tab that could only say it was unavailable.
+The tab now appears only when agent feedback and its head review are on. The
+[next review](../../config/feature-previews/pull-request-workspace.json)
+moves from January 10 to January 22. #6422 reworked check navigation on
+December 14, and this fix restarts the window, so January 16 is the earliest
+qualification date.
+
+The [panel tests](../../src-ui/src/components/coding-layout/__tests__/PullRequestsPanel.test.tsx)
+cover switching while a review is open and reopening an earlier linked pull
+request in both states. The [review tests](../../src-ui/src/components/coding-layout/__tests__/PullRequestReviewPanel.status.test.tsx)
+cover the three feedback combinations and no job log read once turned off. The
+[browser journey](../../tests/conversation-pull-request-links.spec.ts) checks
+the original design at 390 and 1440 pixels in both themes. A live on and off
+comparison is still owed. Older clients fall back to the original design.
+
 ## Original December 16 assessment
 
 The tables below preserve the original January dates and proposals for
