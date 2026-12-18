@@ -1747,6 +1747,107 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     expect(approvals()).toHaveLength(5);
   });
 
+  test('chatServerLogApproval turned off outside Station: an answer given afterwards admits nothing, and the session asks again', async () => {
+    const { base, store, home } = await setup(
+      false,
+      undefined,
+      undefined,
+      false,
+      true,
+    );
+    const threadId = 'a-agent';
+    store.upsertSession({
+      threadId,
+      provider: 'claude',
+      status: 'running',
+      createdAt: NOW,
+      updatedAt: NOW,
+    });
+    store.appendEvent({
+      eventId: `${threadId}:log-turn`,
+      threadId,
+      turnId: `${threadId}-log-turn`,
+      provider: 'claude',
+      method: 'turn.started',
+      createdAt: NOW,
+      prompt: 'check the server logs',
+    });
+    const approvals = () =>
+      store
+        .listEvents(threadId)
+        .map(({ payload }) => payload)
+        .filter((event) => event.method === 'request.opened');
+    const card = async (index: number) => {
+      await expect.poll(() => approvals().length).toBeGreaterThan(index);
+      const opened = approvals()[index];
+      if (opened?.method !== 'request.opened')
+        throw new Error('Expected a log approval card');
+      return opened;
+    };
+    const { token } = mintStationControlMcpToken(threadId, 'sdk-in-process');
+    const read = () =>
+      withStationControlCallerContext({ token, resolve: () => null }, () =>
+        api('/api/diagnostics/logs'),
+      );
+    const saved = await fetch(`${base}/config/app`, {
+      method: 'PUT',
+      headers: {
+        authorization: `Bearer ${OPERATOR_CREDENTIAL}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ chatServerLogApproval: true }),
+    });
+    expect(saved.status, await saved.text()).toBe(200);
+    // A hand edit of app.json, which no Settings write reports.
+    const editOutsideStation = (enabled: boolean) => {
+      const path = join(home, 'config', 'app.json');
+      writeFileSync(
+        path,
+        JSON.stringify({
+          ...JSON.parse(readFileSync(path, 'utf-8')),
+          chatServerLogApproval: enabled,
+        }),
+      );
+    };
+
+    const pending = read();
+    const open = await card(0);
+    editOutsideStation(false);
+    const answer = (
+      opened: { requestId: string; eventId: string },
+      decision: 'acceptForSession' | 'decline',
+    ) =>
+      fetch(`${base}/api/orchestration/commands`, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${ACCESS_MANAGER_CREDENTIAL}`,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({
+          type: 'respondToRequest',
+          threadId,
+          requestId: opened.requestId,
+          expectedRequestEventId: opened.eventId,
+          decision,
+        }),
+      });
+    const answered = await answer(open, 'acceptForSession');
+    expect(answered.status).toBe(200);
+    expect(await pending).toEqual({
+      error: 'Diagnostics log access is not granted',
+    });
+
+    // The session answer did not survive: back on, the next read asks.
+    editOutsideStation(true);
+    const asked = read();
+    const again = await card(1);
+    expect(again.requestId).not.toBe(open.requestId);
+    expect((await answer(again, 'decline')).status).toBe(200);
+    expect(await asked).toEqual({
+      error: 'Diagnostics log access is not granted',
+    });
+  });
+
   test('chatServerLogApproval off leaves a standing diagnostics grant in force and refuses only the chat card', async () => {
     const { base, store } = await setup(
       false,
