@@ -238,6 +238,10 @@
 
     "packages/sdk/src/query-domains/taskGraph.ts",
 
+    "packages/sdk/src/query-domains/taskList.ts",
+
+    "packages/sdk/src/query-domains/taskResponse.ts",
+
     "packages/sdk/src/query-domains/taskRoomWork.ts",
 
     "packages/sdk/src/query-domains/workItems.ts",
