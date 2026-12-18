@@ -1,0 +1,7 @@
+{
+  "revision": "5b169b79100184912db43dc2e7247f95244fdc4f",
+
+  "notes": [
+    {"path":"docs/design/harness-conduit-alignment.md","note":"The only change to its package.json input is removing @voltagent/server-hono. The record cites package.json for the @kontourai/conduit pin, which is still 0.8.0 (line 15-16: 'Station still pins 0.8.0'), and makes no claim about server-hono.","inputs":["docs/design/harness-conduit-alignment.md","package.json"]}
+  ]
+}

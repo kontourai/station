@@ -958,6 +958,7 @@ export {
   fetchTaskReviewItem,
   fetchTaskReviewThread,
   fetchTaskWalkthroughPage,
+  sharedAnswerReviewQueryKey,
   TASK_REVIEW_OPENING_PREVIEW_CHARS,
   type TaskCapture,
   type TaskCaptureBrowserSession,

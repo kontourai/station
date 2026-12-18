@@ -1,7 +1,7 @@
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import type { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
-import { Agent, type Tool } from '@voltagent/core';
+import { Agent } from '@voltagent/core';
 import { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
 import type { ConfigLoader } from '../../domain/config-loader.js';
 import type { BedrockModelCatalog } from '../../providers/llm/bedrock-models.js';
@@ -18,6 +18,7 @@ import type {
   DispatchEvidenceSource,
   IAgentFramework,
   InvocationContext,
+  ITool,
 } from '../types.js';
 import type { WorkItemCapture } from '../work-item-capture.js';
 import { type AgentHooksDeps, createAgentHooks } from './agent-hooks.js';
@@ -70,15 +71,15 @@ interface RuntimeAgentBuilderContext {
     string,
     { systemPromptTokens: number; mcpServerTokens: number }
   >;
-  agentTools: Map<string, Tool<any>[]>;
-  globalToolRegistry: Map<string, Tool<any>>;
+  agentTools: Map<string, ITool[]>;
+  globalToolRegistry: Map<string, ITool>;
   agentHooksMap: Map<string, ReturnType<typeof createAgentHooks>>;
   agentSpecs: Map<string, AgentSpec>;
   isAgentHooksCurrent?: (
     agentSlug: string,
     hooks: ReturnType<typeof createAgentHooks>,
   ) => boolean;
-  guardTools?: (tools: Tool<any>[]) => Tool<any>[];
+  guardTools?: (tools: ITool[]) => ITool[];
   replaceTemplateVariables: (text: string, agentName?: string) => string;
   /** Optional for hook-only/test callers; production bootstrap supplies it. */
   resolveUnattendedGrant?: AgentHooksDeps['resolveUnattendedGrant'];
@@ -234,7 +235,7 @@ export async function prepareRuntimeAgentInstance(
 
   const skillTool = context.skillService.getSkillTool(spec.skills);
   if (skillTool) {
-    (bundle.tools as Tool<any>[]).push(skillTool as Tool<any>);
+    bundle.tools.push(skillTool as ITool);
   }
 
   context.logger.info('[Agent Initialized]', {
@@ -276,7 +277,7 @@ function applyRuntimeAgentBundle(
   context: RuntimeAgentBuilderContext,
 ): void {
   context.memoryAdapters.set(agentSlug, bundle.memoryAdapter);
-  const agentTools = bundle.tools as Tool<any>[];
+  const agentTools = bundle.tools;
 
   context.agentTools.set(agentSlug, agentTools);
   context.agentFixedTokens.set(agentSlug, bundle.fixedTokens);
@@ -284,7 +285,7 @@ function applyRuntimeAgentBundle(
 
   for (const tool of agentTools) {
     if (!context.globalToolRegistry.has(tool.name)) {
-      context.globalToolRegistry.set(tool.name, tool as Tool<any>);
+      context.globalToolRegistry.set(tool.name, tool);
     }
   }
 }

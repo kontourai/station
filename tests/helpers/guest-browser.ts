@@ -38,6 +38,7 @@ export async function openGuestPages(local: Browser, uiPort: number) {
     });
     pages.push(guest);
     const reader = await viewerBrowser.newPage({
+      hasTouch: true,
       storageState: { cookies: [], origins: [] },
       viewport: { width: 390, height: 844 },
     });

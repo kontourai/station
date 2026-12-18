@@ -1,0 +1,7 @@
+{
+  "revision": "88d7bff47b30b581bc1f64cb55a2d43409bceb61",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Checked after index.ts and queries.ts exported sharedAnswerReviewQueryKey. Query key and hook placement guidance still matches: the new key lives in its domain module and is re-exported from both barrels.","inputs":["docs/patterns/frontend.md","packages/sdk/src/index.ts","packages/sdk/src/queries.ts"]}
+  ]
+}

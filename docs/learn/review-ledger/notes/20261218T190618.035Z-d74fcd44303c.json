@@ -1,0 +1,19 @@
+{
+  "revision": "ac36d16e4547edf0a676cb3300f257781e6fdc74",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"streamMessage's refusal parser now compares against a literal typed as the contract's FOREGROUND_MESSAGE_INDETERMINATE_CODE instead of importing the value (Cold Home entry-chunk export order). Behavior unchanged; no page states how the code is imported, and every refusal, error-type and streamMessage claim reviewed for the previous head still holds.","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"streamMessage's refusal parser now compares against a literal typed as the contract's FOREGROUND_MESSAGE_INDETERMINATE_CODE instead of importing the value (Cold Home entry-chunk export order). Behavior unchanged; no page states how the code is imported, and every refusal, error-type and streamMessage claim reviewed for the previous head still holds.","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"streamMessage's refusal parser now compares against a literal typed as the contract's FOREGROUND_MESSAGE_INDETERMINATE_CODE instead of importing the value (Cold Home entry-chunk export order). Behavior unchanged; no page states how the code is imported, and every refusal, error-type and streamMessage claim reviewed for the previous head still holds.","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"streamMessage's refusal parser now compares against a literal typed as the contract's FOREGROUND_MESSAGE_INDETERMINATE_CODE instead of importing the value (Cold Home entry-chunk export order). Behavior unchanged; no page states how the code is imported, and every refusal, error-type and streamMessage claim reviewed for the previous head still holds.","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"examples/knowledge-docs-starter/README.md","note":"streamMessage's refusal parser now compares against a literal typed as the contract's FOREGROUND_MESSAGE_INDETERMINATE_CODE instead of importing the value (Cold Home entry-chunk export order). Behavior unchanged; no page states how the code is imported, and every refusal, error-type and streamMessage claim reviewed for the previous head still holds.","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"streamMessage's refusal parser now compares against a literal typed as the contract's FOREGROUND_MESSAGE_INDETERMINATE_CODE instead of importing the value (Cold Home entry-chunk export order). Behavior unchanged; no page states how the code is imported, and every refusal, error-type and streamMessage claim reviewed for the previous head still holds.","inputs":["packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"streamMessage's refusal parser now compares against a literal typed as the contract's FOREGROUND_MESSAGE_INDETERMINATE_CODE instead of importing the value (Cold Home entry-chunk export order). Behavior unchanged; no page states how the code is imported, and every refusal, error-type and streamMessage claim reviewed for the previous head still holds.","inputs":["packages/sdk/src/api-agent-runtime.ts"]}
+  ]
+}
