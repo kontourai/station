@@ -858,6 +858,8 @@ interface OrchestrationDispatchInternalOptions {
    * `startSessionInternal` can forward it structurally.
    */
   ephemeralSessionVisibility?: boolean;
+  /** #6583: see `SessionCommandInternalOptions.omitProjectSessionContext`. */
+  omitProjectSessionContext?: true;
   conversationIdentity?: {
     conversationId: string;
     environmentId: string;
@@ -10429,10 +10431,13 @@ export class OrchestrationService {
           // reaches new Sessions, never a running one. A successor in the
           // same conversation carries its predecessor's record instead, so
           // a running conversation keeps what it started with.
-          const projectContext = await this.projectSessionContextForStart(
-            startInput,
-            lineage?.predecessorSessionId,
-          );
+          // #6583: a benchmark arm's chat starts from its prompt alone.
+          const projectContext = internal?.omitProjectSessionContext
+            ? undefined
+            : await this.projectSessionContextForStart(
+                startInput,
+                lineage?.predecessorSessionId,
+              );
           if (projectContext) {
             startInput = {
               ...startInput,

@@ -4509,6 +4509,37 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
       method: 'POST',
       path: '/api/tasks/:taskId/benchmark/open-factory/inspect',
     },
+    // #6583 replaying that case on local models, behind its own preview.
+    // The engine list and the run list use the family read tier; planning,
+    // starting, stopping and judging are POSTs and take operate. Starting
+    // runs engines in new worktrees, so the handlers also require the
+    // operator in person and not an agent, current access that may dispatch
+    // this Task and both benchmark Feature Previews; no station-control tool
+    // names them.
+    {
+      method: 'GET',
+      path: '/api/tasks/:taskId/benchmark/open-factory/replay/engines',
+    },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/benchmark/open-factory/replay/plan',
+    },
+    {
+      method: 'GET',
+      path: '/api/tasks/:taskId/benchmark/open-factory/replay/runs',
+    },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/benchmark/open-factory/replay/runs',
+    },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/benchmark/open-factory/replay/runs/:runId/cancel',
+    },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/benchmark/open-factory/replay/runs/:runId/arms/:index/verdict',
+    },
     // Task review exposes Task content and personal comments: sensitive to the
     // exact room/Project authority. Reads use read standing; append-only person
     // comments and transitions use operate standing. Send starts an agent turn
