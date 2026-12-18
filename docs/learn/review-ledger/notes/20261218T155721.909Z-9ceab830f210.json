@@ -1,0 +1,17 @@
+{
+  "revision": "ff59a5419ff7a97d3fd9e9070596534ee8f3482a",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the status and presence controls from TaskRoomPage to ProjectTaskRoomPresence. The avatar strip reserves one slot while the participant list loads. Task room membership, storage and service ownership remain unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the Task header against the connection and presence boundaries. The width reservation draws no participant and makes no request. Visible people still come from the current room's published participants.","inputs":["docs/design/station-connection.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Compared the documented Overview and Plan steps with the Task header. Reserving space beside the status menu leaves the status choices, default tab, brief and linked chats unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the saved Brief walkthrough and its historical Plan image. The header now leaves a space beside status pending the first avatar. The goal, checklist, decisions, blockers and autosave explanation still apply.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the browser fixture's live participant list and actor selectors against the compact header. Empty space adds no list item. The member names, avatar stack and publication checks still require actual participants.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Viewed the dated image with To do, Share and the saved Plan. Today the status control reserves the adjacent avatar width before presence arrives. The image illustrates the saved Brief and remains a historical capture.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.css"]}
+  ]
+}

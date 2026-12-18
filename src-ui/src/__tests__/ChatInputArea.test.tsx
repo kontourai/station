@@ -13,7 +13,7 @@ import {
   within,
 } from '@testing-library/react';
 import type React from 'react';
-import { createRef, useRef, useState } from 'react';
+import { createRef, useCallback, useRef, useState } from 'react';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import {
   ChatWorkspacePreviewContext,
@@ -30,6 +30,10 @@ import {
   startConversationReferenceDrag,
 } from '../components/chat/conversationReferenceDrag';
 import { ScrollToBottomButton } from '../components/chat/ScrollToBottomButton';
+import {
+  openChatPermissionCommand,
+  useChatPermissionCommand,
+} from '../components/command-palette-chat';
 import { ChatStatusPill } from '../components/status/ChatStatusPill';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 import {
@@ -43,14 +47,16 @@ import { useComposerAttachments } from '../hooks/useComposerAttachments';
 import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 import { useStreamingContent } from '../hooks/useStreamingContent';
 import { deviceSettingsStore } from '../lib/device-settings-store';
-import {
-  modelPreferenceKey,
-  updateModelPickerPreferences,
-} from '../settings/modelPickerPreferences';
 
 /** A custom-appearance hook selector, from the contract (APPEARANCE_HOOKS). */
 const appearanceHook = (id: string) =>
   APPEARANCE_HOOKS.find((hook) => hook.id === id)!.selector;
+
+vi.mock('../hooks/orchestration/chatForeground', async (original) => ({
+  ...(await original<typeof import('../hooks/orchestration/chatForeground')>()),
+  isChatInForeground: ({ chatKey }: { chatKey?: string }) =>
+    chatKey === 'permission-picker-chat',
+}));
 
 const fetchConversationInventory = vi.hoisted(() => vi.fn());
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
@@ -87,6 +93,14 @@ vi.mock('@kontourai/station-sdk/coding-file-mentions-query', () => ({
 vi.mock('../components/voice/VoiceOrb', () => ({
   VoiceOrb: () => null,
 }));
+
+/** The loaded Agent & model dialog, past the first-open loading surface. */
+async function loadedPicker() {
+  const search = await screen.findByRole('searchbox', {
+    name: 'Search models',
+  });
+  return search.closest<HTMLElement>('[role="dialog"]')!;
+}
 
 beforeAll(() => {
   Object.defineProperty(window, 'matchMedia', {
@@ -151,6 +165,36 @@ function chatInputAreaProps(overrides: Record<string, unknown> = {}) {
   } as React.ComponentProps<typeof ChatInputArea>;
 }
 
+function ComposerWithCommands({
+  onCommandSelect,
+}: {
+  onCommandSelect: (command: { cmd: string }) => Promise<void>;
+}) {
+  const [input, setInput] = useState('');
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const { commandQuery, modelQuery, updateFromInput, closeCommand, closeAll } =
+    useAutocompleteState();
+  return (
+    <ChatInputArea
+      {...chatInputAreaProps()}
+      input={input}
+      textareaRef={textareaRef}
+      onInputChange={setInput}
+      commandQuery={commandQuery}
+      modelQuery={modelQuery}
+      updateFromInput={updateFromInput}
+      onCommandClose={closeCommand}
+      onCommandSelect={onCommandSelect}
+      closeAll={closeAll}
+      slashCommands={[
+        { cmd: '/help', description: 'List available commands' },
+        { cmd: '/commands', description: 'List the commands in this chat' },
+        { cmd: '/compact', description: 'Compact this conversation' },
+      ]}
+    />
+  );
+}
+
 function ComposerWithSuggestions({ onKeyDown }: { onKeyDown: () => void }) {
   const [input, setInput] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -183,8 +227,6 @@ function renderChatInputArea(overrides: Record<string, unknown> = {}) {
   const props = chatInputAreaProps(overrides);
 
   render(<ChatInputArea {...props} />);
-  if (props.modelQuery === null)
-    fireEvent.click(screen.getByTestId('run-setup-trigger'));
   return props;
 }
 
@@ -310,30 +352,18 @@ describe('ChatInputArea', () => {
     render(
       <PreviewComposer agentLabel={agentLabel} onModelSelect={onModelSelect} />,
     );
-    fireEvent.click(screen.getByTestId('run-setup-trigger'));
     fireEvent.click(
       screen.getByRole('button', { name: /^Agent & model:.*Fast/ }),
     );
-    const dialog = within(
-      await screen.findByRole('dialog', { name: 'Agent & model' }),
-    );
-    await dialog.findByRole('searchbox');
-    return dialog;
+    // A first open shows a loading surface, then the picker's own dialog.
+    return within(await loadedPicker());
   }
 
-  test('agent-bound models, collections and search stay on the agent’s engine', async () => {
+  test('the agent rail scopes model search and direct picks keep their route', async () => {
     const onModelSelect = vi.fn();
     const picker = await openPreviewPicker('Coder', onModelSelect);
-    const collections = within(
-      picker.getByRole('navigation', { name: 'Model collections' }),
-    );
-    expect(
-      collections.getAllByRole('button').map((item) => item.textContent),
-    ).toEqual(['Favorites', 'Recent', 'All 2']);
-    expect(picker.queryByRole('button', { name: /^External/ })).toBeNull();
+    expect(picker.getByRole('navigation', { name: 'Agents' })).toBeTruthy();
     const search = picker.getByRole('searchbox');
-    fireEvent.change(search, { target: { value: 'External' } });
-    expect(picker.getByText('Nothing matches your search.')).toBeTruthy();
     fireEvent.change(search, { target: { value: 'Large' } });
     fireEvent.keyDown(search, { key: 'ArrowDown' });
     const choice = picker.getByRole('button', { name: /^Large/ });
@@ -342,7 +372,7 @@ describe('ChatInputArea', () => {
     expect(onModelSelect).toHaveBeenCalledWith('large');
   });
 
-  test('with Chat workspace off, the composer can pick a model on another engine', async () => {
+  test('another engine requires confirmation even with Chat workspace off', async () => {
     const onModelSelect = vi.fn();
     render(
       <PreviewComposer
@@ -351,47 +381,11 @@ describe('ChatInputArea', () => {
         preview={false}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Coder · Fast' }));
     fireEvent.click(screen.getByRole('button', { name: /^Agent & model:/ }));
-    const picker = within(
-      await screen.findByRole('dialog', { name: 'Agent & model' }),
-    );
-    await picker.findByRole('searchbox');
-    expect(picker.getByRole('button', { name: 'All models' })).toBeTruthy();
+    const picker = within(await loadedPicker());
     fireEvent.click(picker.getByRole('button', { name: /^External/ }));
-    expect(onModelSelect).toHaveBeenCalledExactlyOnceWith('external');
-  });
-
-  test('favorites on other engines are kept and counted without appearing in the list', async () => {
-    const favorite = modelPreferenceKey('current', 'fast');
-    const otherFavorite = modelPreferenceKey('current', 'external');
-    updateModelPickerPreferences((current) => ({
-      ...current,
-      favorites: [favorite, otherFavorite],
-      recents: [otherFavorite, favorite],
-    }));
-    try {
-      const picker = await openPreviewPicker('Coder');
-      fireEvent.click(picker.getByRole('button', { name: 'Favorites' }));
-      const models = within(picker.getByRole('group', { name: 'Models' }));
-      expect(models.getByRole('button', { name: /^Fast/ })).toBeTruthy();
-      expect(models.queryByRole('button', { name: /^External/ })).toBeNull();
-      expect(
-        picker.getByText('1 favorite runs on another engine'),
-      ).toBeTruthy();
-      fireEvent.click(picker.getByRole('button', { name: 'Recent' }));
-      expect(models.getByRole('button', { name: /^Fast/ })).toBeTruthy();
-      expect(models.queryByRole('button', { name: /^External/ })).toBeNull();
-      expect(
-        deviceSettingsStore.get('modelPickerPreferences').favorites,
-      ).toEqual([favorite, otherFavorite]);
-    } finally {
-      updateModelPickerPreferences((current) => ({
-        ...current,
-        favorites: [],
-        recents: [],
-      }));
-    }
+    expect(onModelSelect).not.toHaveBeenCalled();
+    expect(picker.getByRole('status').textContent).toContain('switch agents');
   });
 
   test('agent-bound effort offers all five reported levels', async () => {
@@ -412,11 +406,11 @@ describe('ChatInputArea', () => {
     ).toEqual(['standard', 'fast']);
   });
 
-  test('a picker with no agent context still allows selecting other engines', async () => {
+  test('a picker without a display label still offers model choices', async () => {
     const onModelSelect = vi.fn();
     const picker = await openPreviewPicker(undefined, onModelSelect);
-    fireEvent.click(picker.getByRole('button', { name: /^External/ }));
-    expect(onModelSelect).toHaveBeenCalledWith('external');
+    fireEvent.click(picker.getByRole('button', { name: /^Large/ }));
+    expect(onModelSelect).toHaveBeenCalledWith('large');
   });
 
   test('follows the account default until choosing a mode for this Session', async () => {
@@ -725,6 +719,96 @@ describe('ChatInputArea', () => {
     fireEvent.click(outside);
     expect(suggestions()).toBeNull();
     expect(document.activeElement).toBe(outside);
+  });
+
+  test('the command list takes its keys from the composer and names the highlighted row', async () => {
+    const onCommandSelect = vi.fn(async () => {});
+    render(<ComposerWithCommands onCommandSelect={onCommandSelect} />);
+    const input = screen.getByRole('textbox', {
+      name: 'Message',
+    }) as HTMLTextAreaElement;
+    input.focus();
+    fireEvent.change(input, { target: { value: '/co', selectionStart: 3 } });
+    const listbox = await screen.findByRole('listbox', { name: 'Suggestions' });
+    // Ranked: name prefixes (shorter first), then a description word.
+    expect(
+      screen
+        .getAllByRole('option')
+        .map((option) => option.textContent?.match(/^\/[a-z]+/)?.[0]),
+    ).toEqual(['/compact', '/commands', '/help']);
+    expect(input.getAttribute('aria-controls')).toBe(listbox.id);
+    expect(input.getAttribute('aria-autocomplete')).toBe('list');
+    await waitFor(() =>
+      expect(input.getAttribute('aria-activedescendant')).toBe(
+        screen.getAllByRole('option')[0].id,
+      ),
+    );
+
+    // The list no longer listens on the window.
+    fireEvent.keyDown(window, { key: 'ArrowDown' });
+    expect(input.getAttribute('aria-activedescendant')).toBe(
+      screen.getAllByRole('option')[0].id,
+    );
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    await waitFor(() =>
+      expect(input.getAttribute('aria-activedescendant')).toBe(
+        screen.getAllByRole('option')[1].id,
+      ),
+    );
+
+    // Enter that confirms an IME composition is the IME's.
+    fireEvent.compositionStart(input);
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
+    fireEvent.compositionEnd(input);
+    expect(onCommandSelect).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onCommandSelect).toHaveBeenCalledWith(
+      expect.objectContaining({ cmd: '/commands' }),
+    );
+  });
+
+  test('commands open only for the first word, follow the caret and keep text after it', async () => {
+    const onCommandSelect = vi.fn(async () => {});
+    render(<ComposerWithCommands onCommandSelect={onCommandSelect} />);
+    const input = screen.getByRole('textbox', {
+      name: 'Message',
+    }) as HTMLTextAreaElement;
+    const suggestions = () =>
+      screen.queryByRole('listbox', { name: 'Suggestions' });
+    input.focus();
+
+    // Load the lazy list first so its later absence is not a pending chunk.
+    fireEvent.change(input, { target: { value: '/', selectionStart: 1 } });
+    expect(
+      await screen.findByRole('listbox', { name: 'Suggestions' }),
+    ).toBeTruthy();
+
+    fireEvent.change(input, {
+      target: { value: 'please /comp', selectionStart: 12 },
+    });
+    await act(async () => {});
+    expect(suggestions()).toBeNull();
+    expect(input.getAttribute('aria-controls')).toBeNull();
+
+    fireEvent.change(input, {
+      target: { value: '/comp please', selectionStart: 12 },
+    });
+    await act(async () => {});
+    expect(suggestions()).toBeNull();
+
+    // Moving the caret back into the command word reopens the list for it.
+    act(() => input.setSelectionRange(5, 5));
+    fireEvent.select(input);
+    expect(
+      await screen.findByRole('option', { name: /compact/i }),
+    ).toBeTruthy();
+
+    // Choosing edits the word; running it would drop "please".
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onCommandSelect).not.toHaveBeenCalled();
+    await waitFor(() => expect(input.value).toBe('/compact please'));
+    expect(suggestions()).toBeNull();
   });
 
   test('chat status details close on Escape and outside press', () => {
@@ -1399,11 +1483,11 @@ describe('ChatInputArea', () => {
     expect(model.getAttribute('aria-description')).toContain(
       'This Agent reports no selectable models.',
     );
-    expect(model.getAttribute('aria-disabled')).toBe('true');
+    expect((model as HTMLButtonElement).disabled).toBe(false);
     model.focus();
     fireEvent.click(model);
     expect(document.activeElement).toBe(model);
-    expect(props.onModelOpen).not.toHaveBeenCalled();
+    expect(props.onModelOpen).toHaveBeenCalled();
   });
 
   // Stop could be pressed again while the first request was
@@ -1545,6 +1629,94 @@ describe('ChatInputArea', () => {
     },
   );
 
+  test('the phone bar keeps one + for message actions while the conversation withholds its own', async () => {
+    vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+      media: query,
+      onchange: null,
+    }));
+    try {
+      // A chat that is opening or resolving passes no `secondaryActions`.
+      renderChatInputArea({ input: 'draft', secondaryActions: undefined });
+      expect(
+        (
+          screen.getByRole('textbox', {
+            name: 'Message',
+          }) as HTMLTextAreaElement
+        ).placeholder,
+      ).toBe('Type a message…');
+      expect(
+        screen.queryByRole('button', { name: 'More draft options' }),
+      ).toBeNull();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Composer actions' }),
+      );
+      const menu = await screen.findByRole('menu', {
+        name: 'Composer actions',
+      });
+      expect(
+        within(menu).getByRole('menuitem', { name: /^Attach files/ }),
+      ).toBeTruthy();
+      expect(
+        within(menu).getByRole('menuitem', { name: 'Saved drafts' }),
+      ).toBeTruthy();
+      expect(
+        within(menu).getByRole('menuitem', { name: 'Clear message' }),
+      ).toBeTruthy();
+      // Conversation actions stay out until the conversation offers them.
+      expect(
+        within(menu).queryByRole('menuitem', { name: 'Delegate' }),
+      ).toBeNull();
+      // The bar's own Attach button is folded into `+`, not shown beside it.
+      expect(screen.queryByRole('button', { name: 'Attach files' })).toBeNull();
+
+      // The bar's transient hints stay to one line too, so opening a chat
+      // does not grow and shrink the empty bar as its hint changes.
+      cleanup();
+      renderChatInputArea({
+        disabled: true,
+        loadingConversation: true,
+        allowDraftWhileDisabled: true,
+      });
+      expect(
+        (
+          screen.getByRole('textbox', {
+            name: 'Message',
+          }) as HTMLTextAreaElement
+        ).placeholder,
+      ).toBe('Start typing…');
+      cleanup();
+      renderChatInputArea({
+        disabled: true,
+        allowDraftWhileDisabled: true,
+        turnInFlight: true,
+      });
+      expect(
+        (
+          screen.getByRole('textbox', {
+            name: 'Message',
+          }) as HTMLTextAreaElement
+        ).placeholder,
+      ).toBe('Draft a follow-up…');
+    } finally {
+      vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+        media: query,
+        onchange: null,
+      }));
+    }
+  });
+
   test('vertical arrows retain multiline draft editing instead of recalling message history', () => {
     const props = renderChatInputArea({ input: 'first line\nsecond line' });
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'ArrowUp' });
@@ -1599,65 +1771,21 @@ describe('ChatInputArea', () => {
     expect(props.onInputChange).not.toHaveBeenCalled();
   });
 
-  test('shows selector values while retaining named controls and keyboard activation', () => {
-    const onOpenAgentHandoff = vi.fn();
-    const agentHandoffTriggerRef = createRef<HTMLButtonElement>();
-    renderChatInputArea({
+  test('one model trigger carries the agent and model and opens by keyboard activation', () => {
+    const props = renderChatInputArea({
       agentLabel: 'Codex reviewer',
-      onOpenAgentHandoff,
-      agentHandoffTriggerRef,
       currentModel: 'claude-sonnet',
     });
-
-    const agent = screen.getByRole('button', {
-      name: 'Agent: Codex reviewer. Change Agent',
+    const chip = screen.getByRole('button', {
+      name: 'Agent & model: Codex reviewer, Claude Sonnet',
     });
-    expect(agent.querySelector('.chat-input__agent-name')?.textContent).toBe(
-      'Codex reviewer',
+    expect(chip.querySelector('.agent-model-trigger__model')?.textContent).toBe(
+      'Claude Sonnet',
     );
-    expect(agent.querySelector('.chat-input__chip-caption')?.textContent).toBe(
-      'Agent',
-    );
-    expect(agent.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    expect(agent.title).toBe('Agent: Codex reviewer. Change Agent');
-    expect(agentHandoffTriggerRef.current).toBe(agent);
-    expect(agent.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(
-      screen
-        .getByRole('button', { name: /^Agent & model:/ })
-        .querySelector('.chat-input__model-name')?.textContent,
-    ).not.toBe('Model');
-    expect(
-      screen
-        .getByRole('button', { name: /^Agent & model:/ })
-        .getAttribute('title'),
-    ).toMatch(/^Agent & model:/);
-    agent.focus();
-    // Browsers synthesize an untrusted click for keyboard activation of a
-    // native button; detail=0 distinguishes that path from pointer input.
-    fireEvent.click(agent, { detail: 0 });
-    expect(onOpenAgentHandoff).toHaveBeenCalledOnce();
-  });
-
-  test('names an unavailable Agent change with its existing handoff reason', () => {
-    renderChatInputArea({
-      agentLabel: 'Codex reviewer',
-      onOpenAgentHandoff: vi.fn(),
-      agentHandoffDisabled: true,
-      agentHandoffDisabledReason: 'Wait for the current turn to finish.',
-    });
-
-    const agent = screen.getByRole('button', {
-      name: 'Agent: Codex reviewer. Can’t change Agent yet. Wait for the current turn to finish.',
-    }) as HTMLButtonElement;
-    expect(agent.getAttribute('aria-disabled')).toBe('true');
-    agent.focus();
-    expect(document.activeElement).toBe(agent);
-    expect(agent.title).toBe(
-      'Agent: Codex reviewer. Can’t change Agent yet. Wait for the current turn to finish.',
-    );
-    fireEvent.click(agent);
-    expect(document.activeElement).toBe(agent);
+    expect(chip.getAttribute('aria-haspopup')).toBe('dialog');
+    chip.focus();
+    fireEvent.click(chip, { detail: 0 });
+    expect(props.onModelOpen).toHaveBeenCalledOnce();
   });
 
   test('opens offline with no cached catalog and explains that models are unavailable', async () => {
@@ -1681,7 +1809,6 @@ describe('ChatInputArea', () => {
     }
 
     render(<OfflineComposer />);
-    fireEvent.click(screen.getByTestId('run-setup-trigger'));
     fireEvent.click(screen.getByRole('button', { name: /^Agent & model:/ }));
 
     const picker = within(
@@ -1714,13 +1841,14 @@ describe('ChatInputArea', () => {
       screen.getByText('Existing models, if shown, may be out of date.'),
     ).toBeTruthy();
     fireEvent.click(
-      within(screen.getByRole('group', { name: 'Models' })).getByRole(
+      within(screen.getByRole('region', { name: 'Models' })).getByRole(
         'button',
         { name: /^Claude Sonnet/ },
       ),
     );
     expect(onModelSelect).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'claude-sonnet' }),
+      true,
     );
   }, 7_500);
 
@@ -1742,28 +1870,26 @@ describe('ChatInputArea', () => {
       ],
     });
 
-    expect(
-      await screen.findByRole('dialog', { name: 'Agent & model' }),
-    ).toBeTruthy();
+    expect(await loadedPicker()).toBeTruthy();
     // #4403: the popover is the one dialog; the picker inside is not another.
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(
       (screen.getByPlaceholderText(/Type a message/) as HTMLTextAreaElement)
         .value,
     ).toBe('keep this draft');
-    expect(screen.getByRole('group', { name: 'Thinking effort' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Effort' })).toBeTruthy();
   });
 
-  test('#1291 anchors the model popover from the start (left) edge, matching its left-edge trigger', () => {
+  test('#1291 anchors the model popover from the start (left) edge, matching its left-edge trigger', async () => {
     renderChatInputArea({ modelQuery: '' });
 
     // The model chip sits at the left edge of the composer meta rail, like
     // ComposerActionsMenu and ComposerModeSheet — it must anchor with
     // `--start`, not `--end`, or the clamp saturates and pins the panel to
     // the far left of the viewport (archive#1291).
-    const overlay = screen
-      .getByRole('dialog', { name: 'Agent & model' })
-      .closest('.responsive-surface-overlay');
+    const overlay = (await loadedPicker()).closest(
+      '.responsive-surface-overlay',
+    );
     expect(overlay?.className).toContain('composer-popover-overlay--start');
     expect(overlay?.className).not.toContain('composer-popover-overlay--end');
   });
@@ -1784,13 +1910,10 @@ describe('ChatInputArea', () => {
     });
     expect(modelButton.getAttribute('aria-label')).toContain('OpenCode');
     expect(modelButton.getAttribute('aria-label')).toContain('Big Pickle');
-    expect(modelButton.title).toContain('OpenCode');
     expect(
-      modelButton.querySelector('.chat-input__model-name')?.textContent,
+      modelButton.querySelector('.agent-model-trigger__model')?.textContent,
     ).toBe('Big Pickle');
-    expect(
-      modelButton.querySelector('.chat-input__chip-caption')?.textContent,
-    ).toBe('Model');
+    expect(modelButton.querySelector('.chat-input__chip-caption')).toBeNull();
     // The source moved from a second visible line into the accessible description:
     // that subline is what made this pill two rows tall on a phone, and the
     // override state stays visible via the pill's own variant class.
@@ -1841,14 +1964,10 @@ describe('ChatInputArea', () => {
       ],
       modelRuntimeOptions: { effort: 'high' },
     });
-    fireEvent.click(screen.getByTestId('run-setup-trigger'));
     expect(
-      within(screen.getByRole('dialog', { name: 'Run settings' })).getByRole(
-        'button',
-        {
-          name: 'Agent & model: Claude Code, Opus 5.5, high effort',
-        },
-      ),
+      screen.getByRole('button', {
+        name: 'Agent & model: Claude Code, Opus 5.5, high effort',
+      }),
     ).toBeTruthy();
   });
 
@@ -1879,16 +1998,12 @@ describe('ChatInputArea', () => {
       currentModel: undefined,
     });
 
-    const setup = within(screen.getByRole('dialog', { name: 'Run settings' }));
-    const modelButton = setup.getByRole('button', {
-      name: 'Agent & model',
-    });
+    const modelButton = screen.getByRole('button', { name: 'Agent & model' });
     // The phone-width pill keeps a short word; the name keeps the full one.
     expect(
-      modelButton.querySelector('.chat-input__model-name')?.textContent,
-    ).toBe('Model');
+      modelButton.querySelector('.agent-model-trigger__model')?.textContent,
+    ).toBe('Model not reported');
     expect(modelButton.getAttribute('aria-label')).toBe('Agent & model');
-    expect(screen.queryByText('Model not reported')).toBeNull();
     expect(screen.queryByText('unknown')).toBeNull();
     expect(screen.queryByText('Default Model')).toBeNull();
   });
@@ -1915,39 +2030,61 @@ describe('ChatInputArea', () => {
     );
   });
 
-  test('offers a session-only reset when an override is active', () => {
+  test('offers a session-only reset when an override is active', async () => {
     const onModelReset = vi.fn();
     renderChatInputArea({
+      modelQuery: '',
       currentModel: 'override-model',
       currentModelSource: 'session override',
       onModelReset,
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Use default model' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Use default model' }),
+    );
     expect(onModelReset).toHaveBeenCalledOnce();
   });
 
-  test('a reset waiting on the turn stays in place, unavailable, with its reason', () => {
+  test('offers the reset for an override its source does not flag, such as the same model on another provider', async () => {
     const onModelReset = vi.fn();
     renderChatInputArea({
+      modelQuery: '',
+      currentModel: 'shared-model',
+      currentModelSource: 'agent default',
+      currentProviderId: 'bedrock-prod',
+      onModelReset,
+    });
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Use default model' }),
+    );
+    expect(onModelReset).toHaveBeenCalledOnce();
+  });
+
+  test('a reset waiting on the turn stays in place, unavailable, with its reason', async () => {
+    const onModelReset = vi.fn();
+    renderChatInputArea({
+      modelQuery: '',
       currentModel: 'override-model',
       currentModelSource: 'session override',
       onModelReset,
       modelResetDisabledReason: 'Wait for the current turn to finish.',
     });
 
-    const reset = screen.getByRole('button', { name: 'Use default model' });
-    expect(reset.getAttribute('aria-disabled')).toBe('true');
-    const describedBy = reset.getAttribute('aria-describedby');
+    const reset = await screen.findByRole('button', {
+      name: 'Use default model',
+    });
+    expect((reset as HTMLButtonElement).disabled).toBe(true);
     expect(
-      describedBy && document.getElementById(describedBy)?.textContent,
-    ).toBe('Wait for the current turn to finish.');
+      screen.getByText('Wait for the current turn to finish.'),
+    ).toBeTruthy();
     fireEvent.click(reset);
     expect(onModelReset).not.toHaveBeenCalled();
   });
 
   test('a reset the conversation cannot take is not offered as a chip', () => {
     renderChatInputArea({
+      modelQuery: '',
       currentModel: 'override-model',
       currentModelSource: 'session override',
       onModelReset: vi.fn(),
@@ -1969,14 +2106,15 @@ describe('ChatInputArea', () => {
     ['unknown', 'Use default model'],
   ] as const)(
     'names a %s reset after the default it restores',
-    (source, name) => {
+    async (source, name) => {
       renderChatInputArea({
+        modelQuery: '',
         currentModel: 'override-model',
         currentModelSource: 'session override',
         defaultModelSource: source,
         onModelReset: vi.fn(),
       });
-      expect(screen.getByRole('button', { name })).toBeTruthy();
+      expect(await screen.findByRole('button', { name })).toBeTruthy();
     },
   );
 
@@ -2216,6 +2354,7 @@ describe('ChatInputArea', () => {
     const { rerender } = render(
       <ChatInputArea
         {...renderProps({
+          modelQuery: '',
           sessionId: 'session-a',
           executionMode: 'external',
           agentConnectionId: 'codex',
@@ -2227,9 +2366,9 @@ describe('ChatInputArea', () => {
 
     // Start an escalation on session A — opens the mode sheet and picks full
     // access, which must land on the confirm step rather than applying.
-    if (!screen.queryByRole('dialog', { name: 'Run settings' }))
-      fireEvent.click(screen.getByTestId('run-setup-trigger'));
-    fireEvent.click(screen.getByRole('button', { name: /^Approval mode:/ }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Approval mode:/ }),
+    );
     // The mode sheet is lazy-loaded; wait for it rather than the Suspense null.
     await screen.findByRole('radiogroup', { name: 'Approval mode' });
     fireEvent.click(screen.getByRole('radio', { name: /^Full access/ }));
@@ -2242,6 +2381,7 @@ describe('ChatInputArea', () => {
     rerender(
       <ChatInputArea
         {...renderProps({
+          modelQuery: '',
           sessionId: 'session-b',
           executionMode: 'external',
           agentConnectionId: 'codex',
@@ -2258,7 +2398,9 @@ describe('ChatInputArea', () => {
       screen.queryByRole('button', { name: 'Enable full access' }),
     ).toBeNull();
     expect(
-      screen.getByRole('button', { name: /^Approval mode: Ask first\./ }),
+      await screen.findByRole('button', {
+        name: /^Approval mode: Ask first\./,
+      }),
     ).toBeTruthy();
     expect(onApprovalModeChange).not.toHaveBeenCalled();
   });
@@ -2267,6 +2409,7 @@ describe('ChatInputArea', () => {
     const onAcpSessionModeChange = vi.fn();
     const onApprovalModeChange = vi.fn();
     renderChatInputArea({
+      modelQuery: '',
       executionMode: 'external',
       agentConnectionId: 'kiro',
       acpApproval: { control: 'engine', engineId: null, engineName: 'Kiro' },
@@ -2279,24 +2422,20 @@ describe('ChatInputArea', () => {
       onApprovalModeChange,
     });
 
-    expect(
-      await screen.findByRole('button', { name: /^Session mode: Build\./ }),
-    ).toBeTruthy();
+    await screen.findByRole('radiogroup', { name: 'Session mode' });
     expect(
       screen.queryByRole('button', { name: /^Approval mode:/ }),
     ).toBeNull();
 
-    fireEvent.click(
-      screen.getByRole('button', { name: /^Session mode: Build\./ }),
-    );
     await screen.findByRole('radiogroup', { name: 'Session mode' });
     fireEvent.click(screen.getByRole('radio', { name: /Plan/ }));
     expect(onAcpSessionModeChange).toHaveBeenCalledWith('plan');
     expect(onApprovalModeChange).not.toHaveBeenCalled();
   });
 
-  test('station#1945: an ACP chat with no advertised modes does not invent a session-mode picker', () => {
+  test('station#1945: an ACP chat with no advertised modes does not invent a session-mode picker', async () => {
     renderChatInputArea({
+      modelQuery: '',
       executionMode: 'external',
       agentConnectionId: 'kiro',
       acpApproval: { control: 'engine', engineId: null, engineName: 'Kiro' },
@@ -2310,7 +2449,7 @@ describe('ChatInputArea', () => {
       screen.queryByRole('button', { name: /^Approval mode:/ }),
     ).toBeNull();
     expect(
-      screen.getByRole('button', { name: /^Approval: Set by engine\./ }),
+      await screen.findByText(/decides which of its actions ask/),
     ).toBeTruthy();
   });
 
@@ -2318,6 +2457,7 @@ describe('ChatInputArea', () => {
     test('OpenCode, governed by Station, offers the approval modes beside its build/plan Mode', async () => {
       const onApprovalModeChange = vi.fn();
       renderChatInputArea({
+        modelQuery: '',
         executionMode: 'external',
         agentConnectionId: 'my-opencode',
         acpApproval: {
@@ -2335,7 +2475,7 @@ describe('ChatInputArea', () => {
         onApprovalModeChange,
       });
       expect(
-        await screen.findByRole('button', { name: /^Session mode: build\./ }),
+        await screen.findByRole('radiogroup', { name: 'Session mode' }),
       ).toBeTruthy();
       expect(
         screen.queryByRole('button', { name: /^Approval: Set by engine/ }),
@@ -2363,8 +2503,10 @@ describe('ChatInputArea', () => {
         acpSessionModes: [],
         onApprovalModeChange: vi.fn(),
       };
-      renderChatInputArea(props);
-      const chip = screen.getByRole('button', { name: /^Approval mode:/ });
+      renderChatInputArea({ ...props, modelQuery: '' });
+      const chip = await screen.findByRole('button', {
+        name: /^Approval mode:/,
+      });
       expect(chip.getAttribute('aria-label')).toMatch(
         /Default — OpenCode's own settings/,
       );
@@ -2377,7 +2519,11 @@ describe('ChatInputArea', () => {
       ).toBeTruthy();
       cleanup();
 
-      renderChatInputArea({ ...props, lastAppliedApprovalMode: 'ask' });
+      renderChatInputArea({
+        ...props,
+        modelQuery: '',
+        lastAppliedApprovalMode: 'ask',
+      });
       expect(
         screen
           .getByRole('button', { name: /^Approval mode:/ })
@@ -2385,8 +2531,9 @@ describe('ChatInputArea', () => {
       ).toMatch(/^Approval mode: Ask — Ask first/);
     });
 
-    test('a pick OpenCode could not be switched to is shown as not applied, never as the pick', () => {
+    test('a pick OpenCode could not be switched to is shown as not applied, never as the pick', async () => {
       renderChatInputArea({
+        modelQuery: '',
         executionMode: 'external',
         agentConnectionId: 'my-opencode',
         acpApproval: {
@@ -2398,7 +2545,9 @@ describe('ChatInputArea', () => {
         approvalModeOverride: { mode: 'ask', state: 'not-applied' },
         onApprovalModeChange: vi.fn(),
       });
-      const chip = screen.getByRole('button', { name: /^Approval mode:/ });
+      const chip = await screen.findByRole('button', {
+        name: /^Approval mode:/,
+      });
       // Visibly not the "Default" a takeover shows (finding 7).
       expect(chip.textContent).toContain('Own settings');
       expect(chip.textContent).not.toContain('Default');
@@ -2428,46 +2577,44 @@ describe('ChatInputArea', () => {
         onApprovalModeChange: vi.fn(),
       };
       const optionsFor = async () => {
-        fireEvent.click(
-          await screen.findByRole('button', { name: /^Session mode:/ }),
-        );
         await screen.findByRole('radiogroup', { name: 'Session mode' });
         return screen
           .getAllByRole('radio')
           .map((radio) => radio.getAttribute('value'));
       };
       // On OpenCode's own settings: the user's agents are offered.
-      renderChatInputArea(props);
+      renderChatInputArea({ ...props, modelQuery: '' });
       expect(await optionsFor()).toEqual(['build', 'plan', 'helper']);
       cleanup();
       // Station runs a mode on it: only what it governs.
-      renderChatInputArea({ ...props, lastAppliedApprovalMode: 'ask' });
+      renderChatInputArea({
+        ...props,
+        modelQuery: '',
+        lastAppliedApprovalMode: 'ask',
+      });
       expect(await optionsFor()).toEqual(['build', 'plan']);
     });
 
-    test('an engine that decides for itself says so, and its explanation opens', async () => {
+    test('an engine-owned approval mode is explained in the footer', async () => {
       renderChatInputArea({
+        modelQuery: '',
         executionMode: 'external',
         agentConnectionId: 'kiro',
         acpApproval: { control: 'engine', engineId: null, engineName: 'Kiro' },
-        acpSessionModes: [],
       });
-      const chip = screen.getByRole('button', {
-        name: /^Approval: Set by engine\. Kiro decides which of its actions ask/,
-      });
+      expect(
+        await screen.findByText(
+          'Kiro decides which of its actions ask before they run.',
+        ),
+      ).toBeTruthy();
       expect(
         screen.queryByRole('button', { name: /^Approval mode:/ }),
       ).toBeNull();
-      fireEvent.click(chip);
-      const sheet = await screen.findByRole('dialog', { name: 'Approval' });
-      expect(sheet.textContent).toMatch(
-        /Station's approval modes do not apply here/,
-      );
-      expect(screen.queryByRole('radiogroup')).toBeNull();
     });
 
-    test('a connection merely named opencode that decides for itself gets the disclosure, not the modes', () => {
+    test('a connection merely named opencode that decides for itself gets the disclosure, not the modes', async () => {
       renderChatInputArea({
+        modelQuery: '',
         executionMode: 'external',
         agentConnectionId: 'opencode',
         acpApproval: { control: 'engine', engineId: null },
@@ -2477,7 +2624,7 @@ describe('ChatInputArea', () => {
         screen.queryByRole('button', { name: /^Approval mode:/ }),
       ).toBeNull();
       expect(
-        screen.getByRole('button', { name: /^Approval: Set by engine\./ }),
+        await screen.findByText(/decides which of its actions ask/),
       ).toBeTruthy();
     });
   });
@@ -3134,22 +3281,15 @@ describe('ChatInputArea queued-retry Discard', () => {
   );
 });
 
-test('an unnamed selection uses the Run settings label and identifies the missing Agent', () => {
+test('an unnamed selection uses the Agent and model label', () => {
   renderChatInputArea({
     agentSlug: '',
     agentLabel: undefined,
-    executionEngineLabel: 'Claude Code',
     currentModel: undefined,
     agentDefaultModel: undefined,
     availableModels: [],
   });
-  expect(
-    screen.getByTestId('run-setup-trigger').getAttribute('aria-label'),
-  ).toBe('Run settings');
-  const setup = within(screen.getByRole('dialog', { name: 'Run settings' }));
-  expect(
-    setup.getByRole('button', { name: 'Agent: Not reported' }),
-  ).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Agent & model' })).toBeTruthy();
 });
 
 test.each([undefined, 'claude'])(
@@ -3162,7 +3302,7 @@ test.each([undefined, 'claude'])(
       agentLabel: 'Writer',
       agentIcon: <span>Agent mark</span>,
     });
-    const trigger = screen.getByTestId('run-setup-trigger');
+    const trigger = screen.getByRole('button', { name: /^Agent & model/ });
     await waitFor(() =>
       expect(trigger.querySelector('[data-brand-key="claude"]') !== null).toBe(
         executionEngineId === 'claude',
@@ -3171,7 +3311,9 @@ test.each([undefined, 'claude'])(
     expect(trigger.textContent).not.toContain('EN');
     // The Agent mark names the Agent; the visible text is the Model's.
     expect(trigger.textContent).not.toContain('Writer');
-    expect(trigger.getAttribute('aria-label')).toMatch(/^Writer ·/);
+    expect(trigger.getAttribute('aria-label')).toMatch(
+      /^Agent & model: Writer/,
+    );
   },
 );
 
@@ -3182,13 +3324,10 @@ test.each([
   'reply setup exposes a conversation override independently of approval state: %j',
   (override) => {
     renderChatInputArea(override);
-    const trigger = screen.getByTestId('run-setup-trigger');
-    expect(trigger.querySelector('.composer-run-control__safety')).toBeNull();
-    expect(
-      trigger.querySelector('.composer-run-control__changed'),
-    ).toBeTruthy();
-    expect(trigger.getAttribute('aria-label')).toContain(
-      'changed for this conversation',
+    const trigger = screen.getByRole('button', { name: /^Agent & model/ });
+    expect(trigger.textContent).not.toContain('⚠');
+    expect(trigger.getAttribute('aria-description')).toMatch(
+      /changed for this conversation/i,
     );
   },
 );
@@ -3202,8 +3341,8 @@ test('reply setup omits an unresolved model instead of naming Model', () => {
   });
   expect(
     screen
-      .getByTestId('run-setup-trigger')
-      .querySelector('.composer-choice__value')?.textContent,
+      .getByRole('button', { name: /^Agent & model/ })
+      .querySelector('.agent-model-trigger__model')?.textContent,
   ).toBe('Writer');
 });
 
@@ -3219,13 +3358,13 @@ test('ACP reply setup uses the connection engine mark', async () => {
   await waitFor(() =>
     expect(
       screen
-        .getByTestId('run-setup-trigger')
+        .getByRole('button', { name: /^Agent & model/ })
         .querySelector('[data-brand-key="opencode"]'),
     ).not.toBeNull(),
   );
 });
 
-test('on a phone, choosing another engine closes Chat settings; another model of the same engine does not', async () => {
+test('on a phone, another engine requires confirmation while a same-engine pick keeps the picker open', async () => {
   const mobile = (query: string) => ({
     matches: true,
     addEventListener: vi.fn(),
@@ -3250,8 +3389,7 @@ test('on a phone, choosing another engine closes Chat settings; another model of
       pickerModels: models,
       onModelSelect,
     });
-    fireEvent.click(screen.getByTestId('run-setup-trigger'));
-    expect(screen.getByRole('dialog', { name: 'Run settings' })).toBeTruthy();
+    expect(await loadedPicker()).toBeTruthy();
     fireEvent.click(
       await screen.findByRole(
         'button',
@@ -3259,12 +3397,13 @@ test('on a phone, choosing another engine closes Chat settings; another model of
         { timeout: 5_000 },
       ),
     );
-    expect(screen.getByRole('dialog', { name: 'Run settings' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Agent & model' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^GPT Six/ }));
-    expect(onModelSelect).toHaveBeenLastCalledWith(
-      expect.objectContaining({ id: 'gpt-6' }),
+    expect(onModelSelect).toHaveBeenCalledTimes(1);
+    const picker = screen.getByRole('dialog', { name: 'Agent & model' });
+    expect(within(picker).getByRole('status').textContent).toContain(
+      'switch agents',
     );
-    expect(screen.queryByRole('dialog', { name: 'Run settings' })).toBeNull();
   } finally {
     vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
       ...mobile(query),
@@ -3340,12 +3479,12 @@ test('reply setup names a requested effort after the model, never a guessed one'
     availableModels: models,
     modelRuntimeOptions: { effort: 'high' },
   });
-  const trigger = screen.getByTestId('run-setup-trigger');
+  const trigger = screen.getByRole('button', { name: /^Agent & model/ });
   expect(
-    trigger.querySelector('.composer-run-control__label')?.textContent,
-  ).toBe('Opus · High');
+    trigger.querySelector('.agent-model-trigger__model')?.textContent,
+  ).toBe('Opus');
   expect(trigger.getAttribute('aria-label')).toMatch(
-    /^Claude Code · Opus · High/,
+    /^Agent & model: Claude Code, Opus, high effort/,
   );
   cleanup();
 
@@ -3359,8 +3498,8 @@ test('reply setup names a requested effort after the model, never a guessed one'
   });
   expect(
     screen
-      .getByTestId('run-setup-trigger')
-      .querySelector('.composer-run-control__label')?.textContent,
+      .getByRole('button', { name: /^Agent & model/ })
+      .querySelector('.agent-model-trigger__model')?.textContent,
   ).toBe('Opus');
 });
 
@@ -3508,6 +3647,47 @@ describe('ChatInputArea: Send while a file is uploading', () => {
     expect(onSend).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: "Don't send" })).toBeNull();
   });
+});
+
+function PermissionPickerHarness() {
+  const [query, setQuery] = useState<string | null>(null);
+  const command = useChatPermissionCommand(true);
+  const open = useCallback(() => setQuery(''), []);
+  return (
+    <>
+      {command && (
+        <button
+          type="button"
+          onClick={() => openChatPermissionCommand(command)}
+        >
+          Open permissions command
+        </button>
+      )}
+      <ChatInputArea
+        {...chatInputAreaProps({
+          sessionId: 'permission-picker-chat',
+          executionEngineId: 'claude',
+          executionMode: 'external',
+          agentConnectionId: 'claude',
+          modelQuery: query,
+          onModelOpen: open,
+          onModelClose: () => setQuery(null),
+        })}
+      />
+    </>
+  );
+}
+
+test('the closed picker registers the palette permission command and opens focused on approvals', async () => {
+  render(<PermissionPickerHarness />);
+  expect(screen.queryByRole('dialog', { name: 'Agent & model' })).toBeNull();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Open permissions command' }),
+  );
+  const picker = await loadedPicker();
+  expect(document.activeElement).toBe(
+    within(picker).getByRole('button', { name: /^Approval mode:/ }),
+  );
 });
 
 function StreamedReply({ id }: { id: string }) {

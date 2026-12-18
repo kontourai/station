@@ -1,0 +1,7 @@
+{
+  "revision": "26827c036e02352a8324dbcba46d3996be6e4785",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Cold chat hydration test only awaits the lazy header; plugin guide unaffected","inputs":["docs/guides/plugins.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]}
+  ]
+}

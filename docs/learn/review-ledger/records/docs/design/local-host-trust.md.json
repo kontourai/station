@@ -50,7 +50,17 @@
 
     "scripts/local-grant-inventory.mjs",
 
-    "docs/decisions/desktop-host-lifecycle.md"
+    "docs/decisions/desktop-host-lifecycle.md",
+
+    "packages/shared/src/child-workload.ts",
+
+    "packages/shared/src/mcp-connection.ts",
+
+    "src-server/security/confinement/__tests__/seatbelt.process.test.ts",
+
+    "src-server/providers/__tests__/codex-project-config.process.test.ts",
+
+    "src-server/providers/adapters/codex-confinement.ts"
   ],
 
   "checks": []

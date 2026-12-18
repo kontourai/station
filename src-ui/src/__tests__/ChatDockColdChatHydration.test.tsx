@@ -868,7 +868,8 @@ test.each([10080, 300])(
     };
     mountExistingRouteChat({ provider: 'openai' });
     await screen.findByTestId('reader');
-    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    // The chat header loads lazily.
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
     const usage = within(await screen.findByRole('region', { name: 'Usage' }));
     await waitFor(() =>

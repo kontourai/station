@@ -1057,6 +1057,108 @@ describe('coordinator working picture', () => {
     });
     expect(second.coordinatorStore().pictureItems(OWNER)).toHaveLength(1);
   });
+
+  test('deleting a conversation removes every person’s note about it, also after a restart', () => {
+    const path = join(makeTempDir('picture-deleted-'), 'store.sqlite');
+    const first = openStore(path);
+    for (const userId of [OWNER, OTHER])
+      for (const conversationId of ['work-gone', 'work-kept'])
+        expect(
+          first.coordinatorStore().setPictureItem({
+            userId,
+            conversationId,
+            status: 'in-flight',
+            summary: `Summary of ${conversationId}`,
+            now: 10,
+          }).outcome,
+        ).toBe('saved');
+    // Not anyone's coordinator: the notes about it still go with it.
+    first.deleteThread('work-gone');
+    const ids = (store: EventStore, userId: string) =>
+      store
+        .coordinatorStore()
+        .pictureItems(userId)
+        .map((entry) => entry.conversationId);
+    expect(ids(first, OWNER)).toEqual(['work-kept']);
+    expect(ids(first, OTHER)).toEqual(['work-kept']);
+    closeStore(first);
+    const second = openStore(path);
+    expect(ids(second, OWNER)).toEqual(['work-kept']);
+    expect(ids(second, OTHER)).toEqual(['work-kept']);
+  });
+
+  test('a full picture makes room by dropping the oldest note its writer can no longer read, and only then', () => {
+    const store = openStore(
+      join(makeTempDir('picture-unreadable-'), 'store.sqlite'),
+    ).coordinatorStore();
+    for (let i = 0; i < COORDINATOR_PICTURE_MAX_ITEMS; i++)
+      store.setPictureItem({
+        userId: OWNER,
+        conversationId: `work-${i}`,
+        status: 'in-flight',
+        summary: 'In progress',
+        now: 100 + i,
+      });
+    const unreadable = new Set(['work-3', 'work-7']);
+    const mayKeep = (id: string) => !unreadable.has(id);
+    // Room left: a hidden note is kept, so restored access shows it again.
+    expect(
+      store.setPictureItem({
+        userId: OWNER,
+        conversationId: 'work-0',
+        status: 'waiting',
+        summary: 'Needs review',
+        now: 200,
+        mayKeep,
+      }),
+    ).toEqual({ outcome: 'saved' });
+    expect(store.pictureItems(OWNER)).toHaveLength(
+      COORDINATOR_PICTURE_MAX_ITEMS,
+    );
+    // Full: the oldest unreadable note gives up its place.
+    expect(
+      store.setPictureItem({
+        userId: OWNER,
+        conversationId: 'new-a',
+        status: 'in-flight',
+        summary: 'Started',
+        now: 201,
+        mayKeep,
+      }),
+    ).toEqual({ outcome: 'saved' });
+    const ids = () =>
+      new Set(store.pictureItems(OWNER).map((entry) => entry.conversationId));
+    expect(ids().has('work-3')).toBe(false);
+    expect(ids().has('work-7')).toBe(true);
+    expect(ids().has('new-a')).toBe(true);
+    expect(store.pictureItems(OWNER)).toHaveLength(
+      COORDINATOR_PICTURE_MAX_ITEMS,
+    );
+    expect(
+      store.setPictureItem({
+        userId: OWNER,
+        conversationId: 'new-b',
+        status: 'in-flight',
+        summary: 'Started',
+        now: 202,
+        mayKeep,
+      }),
+    ).toEqual({ outcome: 'saved' });
+    expect(ids().has('work-7')).toBe(false);
+    // Every remaining note is readable: still full, nothing readable dropped.
+    const before = ids();
+    expect(
+      store.setPictureItem({
+        userId: OWNER,
+        conversationId: 'new-c',
+        status: 'in-flight',
+        summary: 'Started',
+        now: 203,
+        mayKeep,
+      }),
+    ).toEqual({ outcome: 'capacity' });
+    expect(ids()).toEqual(before);
+  });
 });
 
 describe('the coordinator-session preview', () => {

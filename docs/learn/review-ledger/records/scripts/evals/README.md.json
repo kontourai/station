@@ -22,7 +22,7 @@
 
     "scripts/__tests__/station-control-tool-use-eval.test.ts",
 
-    "package.json"
+    "package.json#/scripts"
   ],
 
   "checks": []

@@ -1,0 +1,7 @@
+{
+  "revision": "b7fb26d70ef9d601bde4ef6d453d0fa97d6d9d06",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"ConversationBody still owns the dock conversation; this branch only changes the props it passes to the reply composer (shared picker, reset rule). No module ownership changes.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

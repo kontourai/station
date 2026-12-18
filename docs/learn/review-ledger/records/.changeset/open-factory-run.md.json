@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/open-factory-run.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for the `@kontourai/station-contracts/open-factory-run` export used by the Open Factory rehearsal preview: review grants, Task runs and human gate responses.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. The rehearsal routes and gate behavior were not exercised.",
+
+  "sources": [],
+
+  "checks": []
+}

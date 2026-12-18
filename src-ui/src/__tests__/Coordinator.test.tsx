@@ -59,6 +59,7 @@ let designation: CoordinatorDesignation | null;
 let delivery: CoordinatorDelivery | undefined;
 let status: number;
 let calls: Array<{ method: string; body?: unknown }>;
+let pictureReads: number;
 let pictureItems: Array<{
   conversationId: string;
   status: 'waiting';
@@ -74,6 +75,7 @@ beforeEach(() => {
   status = 200;
   showToast.mockReset();
   calls = [];
+  pictureReads = 0;
   pictureItems = [
     {
       conversationId: 'work-a',
@@ -95,13 +97,15 @@ beforeEach(() => {
       const body =
         typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
       calls.push({ method, ...(body ? { body } : {}) });
-      if (url === `${API}/api/orchestration/coordinator/picture`)
+      if (url === `${API}/api/orchestration/coordinator/picture`) {
+        pictureReads += 1;
         return Response.json({
           success: true,
           data: {
             items: pictureItems,
           },
         });
+      }
       if (url !== `${API}/api/orchestration/coordinator`)
         return Response.json({ success: false }, { status: 404 });
       if (status !== 200)
@@ -221,6 +225,34 @@ describe('Home coordinator card', () => {
     render(<HomeCoordinatorCard />, { wrapper: wrapper() });
     expect(await screen.findByText('Nothing here yet')).toBeTruthy();
     expect(screen.queryByText('Loading working picture')).toBeNull();
+  });
+
+  test('turning the picture off mid-session hides its notes and keeps the coordinator', async () => {
+    picturePreview.enabled = true;
+    designation = {
+      conversationId: 'chat-houston',
+      designatedAt: '2026-10-28T09:00:00.000Z',
+    };
+    const { rerender } = render(<HomeCoordinatorCard />, {
+      wrapper: wrapper(),
+    });
+    expect(await screen.findByText('Needs review')).toBeTruthy();
+    const readsBefore = pictureReads;
+    expect(readsBefore).toBeGreaterThan(0);
+    picturePreview.enabled = false;
+    rerender(<HomeCoordinatorCard />);
+    expect(screen.queryByText('Needs review')).toBeNull();
+    expect(
+      screen.queryByRole('heading', { name: 'Working picture' }),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', {
+        name: `Talk to ${COORDINATOR_PRODUCT_NAME}`,
+      }),
+    ).toBeTruthy();
+    // Let any query that would start settle: no picture is read while off.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(pictureReads).toBe(readsBefore);
   });
 
   test('pins the coordinator with one action that opens its chat', async () => {

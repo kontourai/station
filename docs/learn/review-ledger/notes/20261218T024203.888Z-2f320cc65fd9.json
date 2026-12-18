@@ -1,0 +1,7 @@
+{
+  "revision": "d0d8b7b266d2d254a42dac516f8bf238906c33fe",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Getting started does not describe engine details; ChatInputArea change leaves its composer text accurate","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

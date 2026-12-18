@@ -2351,8 +2351,8 @@ The catalog and transcript load on demand.
 
 `useImportExternalSessionHistory(scope)` accepts a catalog ID and an
 `AbortSignal` and a client operation ID. It saves bounded batches and returns the saved thread ID.
-Canceling leaves any committed messages available and a later request can
-resume from the saved cursor. Use the Station's **Third-party history** preview
+Canceling keeps the batches an earlier request committed, and a later request
+can resume from the saved cursor. A canceled or failed first batch saves nothing. Use the Station's **Third-party history** preview
 availability before mounting these queries.
 
 ### Unified search (backend and SDK slice)
@@ -8551,3 +8551,15 @@ state on eligible account rows. `useProviderAllowanceMutation(scope)` submits a
 single account's accepted notice revision or withdraws it with `null`. It uses
 the captured host authority and the server requires the operator to make this
 choice. See [Engine accounts and usage](api.md#engine-accounts-and-usage).
+
+
+## Live engine mode
+
+`setSessionEngineMode` from `@kontourai/station-sdk/client` (or its own
+`@kontourai/station-sdk/client/session-engine-mode` subpath, to load it on use)
+applies an advertised
+mode to an idle session. Pass the exact session ID and capture the owning
+Station’s request scope. The result distinguishes an applied mode, a refusal,
+an indeterminate response, and an unavailable route on an older Station.
+When Station recognizes the route but the session is unavailable, the SDK
+returns a refusal with reason `session-unavailable`.

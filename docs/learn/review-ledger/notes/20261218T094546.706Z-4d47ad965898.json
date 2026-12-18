@@ -1,0 +1,21 @@
+{
+  "revision": "a3b0b8c0a023c7ed4b92244da3a422adf4606d18",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"a3b0b8c0a0 only moved the Task resume preview check (input.available, refusing on anything but true or a thrown read) from the resumeTask store mutation into taskResumeStillAvailable; behavior is unchanged and task-resume.service.test.ts plus runtime-routes-task-resume.test.ts pass 29/29. The Task resume claims these pages cite were reviewed at 3a9bf29389 and remain accurate.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/decisions/ended-task-resume.md","note":"a3b0b8c0a0 only moved the Task resume preview check (input.available, refusing on anything but true or a thrown read) from the resumeTask store mutation into taskResumeStillAvailable; behavior is unchanged and task-resume.service.test.ts plus runtime-routes-task-resume.test.ts pass 29/29. The Task resume claims these pages cite were reviewed at 3a9bf29389 and remain accurate.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"a3b0b8c0a0 only moved the Task resume preview check (input.available, refusing on anything but true or a thrown read) from the resumeTask store mutation into taskResumeStillAvailable; behavior is unchanged and task-resume.service.test.ts plus runtime-routes-task-resume.test.ts pass 29/29. The Task resume claims these pages cite were reviewed at 3a9bf29389 and remain accurate.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"a3b0b8c0a0 only moved the Task resume preview check (input.available, refusing on anything but true or a thrown read) from the resumeTask store mutation into taskResumeStillAvailable; behavior is unchanged and task-resume.service.test.ts plus runtime-routes-task-resume.test.ts pass 29/29. The Task resume claims these pages cite were reviewed at 3a9bf29389 and remain accurate.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"a3b0b8c0a0 only moved the Task resume preview check (input.available, refusing on anything but true or a thrown read) from the resumeTask store mutation into taskResumeStillAvailable; behavior is unchanged and task-resume.service.test.ts plus runtime-routes-task-resume.test.ts pass 29/29. The Task resume claims these pages cite were reviewed at 3a9bf29389 and remain accurate.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"a3b0b8c0a0 only moved the Task resume preview check (input.available, refusing on anything but true or a thrown read) from the resumeTask store mutation into taskResumeStillAvailable; behavior is unchanged and task-resume.service.test.ts plus runtime-routes-task-resume.test.ts pass 29/29. The Task resume claims these pages cite were reviewed at 3a9bf29389 and remain accurate.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"a3b0b8c0a0 only moved the Task resume preview check (input.available, refusing on anything but true or a thrown read) from the resumeTask store mutation into taskResumeStillAvailable; behavior is unchanged and task-resume.service.test.ts plus runtime-routes-task-resume.test.ts pass 29/29. The Task resume claims these pages cite were reviewed at 3a9bf29389 and remain accurate.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"a3b0b8c0a0 only moved the Task resume preview check (input.available, refusing on anything but true or a thrown read) from the resumeTask store mutation into taskResumeStillAvailable; behavior is unchanged and task-resume.service.test.ts plus runtime-routes-task-resume.test.ts pass 29/29. The Task resume claims these pages cite were reviewed at 3a9bf29389 and remain accurate.","inputs":["src-server/services/projects/task-graph-service.ts"]}
+  ]
+}

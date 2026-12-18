@@ -9,7 +9,6 @@ import {
   stationJson,
   test,
 } from './helpers/peer-chat-stations';
-import { runSetupControl } from './helpers/run-setup';
 
 // The source Station needs its own model to hold the conversation first.
 test.use({ hostModel: true, hostCheckpoints: true });
@@ -126,10 +125,14 @@ test('a handoff keeps its peer identity alongside a direct pairing and reuses th
   await expect(transcript).toContainText('Step two: switch traffic.');
   await expect(page.getByPlaceholder(/^Type a message/)).toBeEditable();
 
-  const agentTrigger = await runSetupControl(page, (panel) =>
-    panel.getByRole('button', { name: /^Agent: .*\. Change Agent$/ }),
-  );
-  await agentTrigger.click();
+  // Continuing with another Agent opens from the composer's `+` (#6559).
+  await page
+    .getByRole('button', { name: 'Composer actions', exact: true })
+    .click();
+  await page
+    .getByRole('menu', { name: 'Composer actions' })
+    .getByRole('menuitem', { name: /^Continue with another agent/ })
+    .click();
   const picker = page.getByRole('dialog', { name: 'Switch agent' });
   await expect(picker).toBeVisible();
   const peerProjects = `/api/environments/peers/${receiverId}/chat-api/api/projects`;
