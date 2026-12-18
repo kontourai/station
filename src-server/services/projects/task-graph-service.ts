@@ -1147,6 +1147,16 @@ export interface TaskResumeInput {
   now?: () => number;
 }
 
+/** The live preview choice; anything but `true`, or a failed read, refuses. */
+function taskResumeStillAvailable(input: TaskResumeInput): boolean {
+  if (!input.available) return true;
+  try {
+    return input.available() === true;
+  } catch {
+    return false;
+  }
+}
+
 function validateTaskGraphStoreData(
   value: unknown,
   filePath: string,
@@ -3552,13 +3562,7 @@ export class TaskGraphService {
       this.mutateStore<TaskResumeResult>((data) => {
         // The route admitted the request before waiting for custody and the
         // lock; a preview turned off meanwhile must still refuse.
-        let available = true;
-        try {
-          available = input.available ? input.available() === true : true;
-        } catch {
-          available = false;
-        }
-        if (!available)
+        if (!taskResumeStillAvailable(input))
           throw new TaskResumeRefusedError('task_resume_unavailable');
         const task = data.tasks.find((item) => item.id === taskId);
         // Unknown Task and refused authority answer alike.
