@@ -190,6 +190,24 @@ covers saved Agent tabs kept while hidden. Keep the switch separate in the
 API and combined with Usage views in the interface. Promote both once Usage
 views qualifies, after a live off, on and off check on an isolated Station.
 
+## Storage report stays in preview
+
+The December 17 review found that the Station Control `storage_report` tool
+had never answered an agent. The authority guard refused every current
+operator caller with 403 in both states. A scan already running when the
+preview was turned off also still saved its sample. Both are fixed in this
+change. The [next review](../../config/feature-previews/storage-report.json)
+moves from January 13 to January 29 so the 30-day window can pass first.
+
+On an isolated Station the preview saved nothing while off, including after a
+restart. Once on, it saved one 214-byte sample. Reading the report saved
+nothing. A month of daily samples for 12 stores stays in one file under
+8 KiB. The [runtime test](../../src-server/runtime/routes/__tests__/runtime-routes-storage-report-preview.test.ts)
+covers off, on and off again across a restart, a scan cut off by turning the
+preview off, and the tool refusing members in every state. Before retiring
+it, confirm that a real engine can call `storage_report`. Older Settings pages
+need an enabled, graduated catalog entry to keep showing the report.
+
 ## Original December 16 assessment
 
 The tables below preserve the original January dates and proposals for
