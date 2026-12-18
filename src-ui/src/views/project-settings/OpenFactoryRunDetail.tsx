@@ -10,9 +10,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import { DecisionChoices } from '../../components/DecisionChoices';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageCallout } from '../../components/PageCallout';
-import { SegmentedChoice } from '../../components/SegmentedChoice';
 import { StatusChip } from '../../components/StatusChip';
 import { StatusSummary } from '../../components/StatusSummary';
 import { ErrorState, SkeletonBlock } from '../../components/state';
@@ -236,16 +236,16 @@ function GateAnswer({
         disabled={disabledReason !== null || respond.isPending}
       >
         <legend className="open-factory-run__muted">Your answer</legend>
-        <SegmentedChoice
+        <DecisionChoices
           name={`${id}-answer`}
-          label="Your answer"
-          value={answer}
-          onChange={setAnswer}
+          selected={(choice) => choice === answer}
+          onChoose={setAnswer}
           options={pending.answers.map((choice) => ({
             value: choice,
-            label: pending.notesRequired.includes(choice)
-              ? `${choice} (needs a note)`
-              : choice,
+            label: choice,
+            description: pending.notesRequired.includes(choice)
+              ? 'Needs a note'
+              : undefined,
           }))}
         />
       </fieldset>

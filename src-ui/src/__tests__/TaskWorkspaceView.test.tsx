@@ -714,6 +714,19 @@ describe('TaskWorkspaceView', () => {
     };
   });
 
+  test('a renamed Factory Task still offers run maintenance on Overview with the preview off', async () => {
+    queryResult.data = graph({
+      createdBy: 'open-factory',
+      title: 'Renamed review',
+    });
+    render(<TaskWorkspaceView taskId="task-alpha" />, { openDetails: false });
+    expect(
+      await screen.findByRole('button', { name: 'Show run' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
+    expect(screen.queryByRole('button', { name: 'Show run' })).toBeNull();
+  });
+
   test('a Task thread opens at its own history address and reloads there', async () => {
     roomDiscoveryResult = {
       data: {

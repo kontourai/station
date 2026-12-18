@@ -25,6 +25,7 @@ import {
   displayableProjectIcon,
   ProjectIcon,
 } from '../components/icons/ProjectIcon';
+import { LazyBoundary } from '../components/LazyBoundary';
 import { ModelSelector } from '../components/ModelSelector';
 import { normalizeWorkingDirectory } from '../components/modals/project-form-utils';
 import { PageRow } from '../components/PageRow';
@@ -65,7 +66,6 @@ import { ProjectCheckoutFreshnessNotice } from './project-settings/ProjectChecko
 import { ProjectKeptWorktrees } from './project-settings/ProjectKeptWorktrees';
 import { ProjectLifecycleSection } from './project-settings/ProjectLifecycleSection';
 import { ProjectModelsSection } from './project-settings/ProjectModelsSection';
-import { ProjectOpenFactoryRunsSection } from './project-settings/ProjectOpenFactoryRunsSection';
 import { ProjectOpenFactorySection } from './project-settings/ProjectOpenFactorySection';
 import { ProjectPullRequestSettings } from './project-settings/ProjectPullRequestSettings';
 import { ProjectSchedulesSection } from './project-settings/ProjectSchedulesSection';
@@ -82,6 +82,11 @@ import {
 import './page-layout.css';
 import './editor-layout.css';
 import './ProjectSettingsView.css';
+
+const loadFactoryRuns = () =>
+  import('./project-settings/ProjectOpenFactoryRunsSection').then((module) => ({
+    default: module.ProjectOpenFactoryRunsSection,
+  }));
 
 const PROJECT_SETTINGS_SECTIONS = [
   ['workspace', 'Workspace'],
@@ -1036,10 +1041,12 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
               activeSection === 'open-factory-runs' &&
               project &&
               authority && (
-                <ProjectOpenFactoryRunsSection
+                <LazyBoundary
                   key={`${project.id}:${authority.apiBase}:${authority.authorityKey}`}
-                  projectId={project.id}
-                  authority={authority}
+                  load={loadFactoryRuns}
+                  surface={{ id: 'open-factory-runs', label: 'factory runs' }}
+                  pending={<SkeletonBlock label="Loading factory runs" />}
+                  componentProps={{ projectId: project.id, authority }}
                 />
               )}
           </div>
