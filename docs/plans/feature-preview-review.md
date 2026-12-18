@@ -1,17 +1,41 @@
 # Feature Preview review for January 2027
 
-This is the December 16, 2026 assessment of the 123 Station-wide previews at
-[`f62fef8f4e`](https://github.com/kontourai/station/tree/f62fef8f4e3742b2ad135b0965c161d5a5ed6413/config/feature-previews).
 [Issue #6294](https://github.com/kontourai/station/issues/6294) tracks decisions.
 Use the [current records](../../config/feature-previews/) for deadlines and
 promotion criteria. A build can offer fewer previews. Device experiments and
 the desktop installer have separate controls.
 
+## January 8 decisions after #6601
+
+Five of the original 14 reviews remain due **January 8, 2027**.
+
+| Preview | Evidence through [#6601](https://github.com/kontourai/station/pull/6601) | Remaining decision |
+| --- | --- | --- |
+| `chat-host-images` | The [host image tests](../../src-server/services/orchestration/__tests__/orchestration-host-images.test.ts) cover switching off during capture, shared storage, access loss and deletion. | Check for new fixes since the November 18 temporary folder repairs. The 30-day window ends December 18. Preserve the operator’s opt-out and verify older clients can still display admitted images. |
+| `chat-workspace` | Handoffs, partial history and review are still under development. | Keep the switch independent. Compare first unread, handoffs and patch review on desktop and phone. |
+| `coordinator-picture` | The [mounted routes](../../src-server/runtime/routes/__tests__/runtime-routes-coordinator-preview.test.ts) cover all four combinations with Coordinator chat, loss of source access and saved choices after restart. | Check note expiry and recovery before combining the switches. Preserve the choice to run Coordinator chat without notes. |
+| `fleet-consumer-probes` | A [loopback peer](../../src-server/runtime/bootstrap/__tests__/station-runtime-fleet-consumer-probes.test.ts) saw no completion while off, one while on and no more after switching off. | Verify with a contributing Station and keep separate consent for spending a completion. |
+| `walkthroughs` | The [route tests](../../src-server/routes/__tests__/walkthroughs.test.ts) cover import with dictation off and dictation with import off. Neither switch grants download consent. | Check Task recording, cancellation and file cleanup with dictation off. |
+
+Workload budget settings graduated in #6579. Eight other reviews moved to
+**January 22**. Content trust and plugin recovery moved in #6579. Attention
+snoozes, GitHub automation observations, local speech, CLI Session reads,
+Session goals and Task review moved in #6601. Each record gives its own reason.
+
+The [December 16 inventory](https://github.com/kontourai/station/tree/f62fef8f4e3742b2ad135b0965c161d5a5ed6413/config/feature-previews)
+had 123 records. [The inventory after #6601](https://github.com/kontourai/station/tree/04d552f5b4d235028342475a19a27f72161acb5e/config/feature-previews)
+had 125. Station retired two switches and added four (`connected-app-data`,
+`github-task-updates`, `plugin-updates` and `tracker-issues`).
+
+Retiring **Chat apps** in #6601 preserved Task history and its
+[read API](../reference/api.md#integration-capability-status-and-task-write-back).
+The **GitHub Task updates** and **Jira and Linear** previews control which
+linked Tasks show history. A saved Chat apps choice alone cannot show it.
+
 ## How to work through the list
 
-1. Start with the 14 reviews due January 8. Work by product area and check
-   the next two weeks of deadlines at each weekly review. Keep **Chat workspace**
-   independently switchable.
+1. Start with the five January 8 reviews above. Work by product area and
+   check the next two weeks of deadlines at each weekly review.
 2. Follow the [preview lifecycle](../guides/feature-previews.md#lifecycle-review-by-and-outcomes).
    For each candidate, record the disabled test by name, compare the actual
    operation off, on and off again on an isolated Station, and inspect fixes
@@ -102,20 +126,26 @@ after the CLI change lands. The disabled route test is “recovery inventory
 is available to the operator and refuses other callers” in
 [plugin-person-approval.routes.test.ts](../../src-server/routes/plugins/__tests__/plugin-person-approval.routes.test.ts).
 
-## Next stability checks
+## Stability checks after the follow-up
 
-These disabled cases passed in the December 16 focused run. Before retiring
-either preview, check for newer fixes and finish the checks in its row.
+For host images, #5327 and #6387 shortened the instructions sent to agents.
+They left file eligibility unchanged. The December 16 focused run passed both disabled cases,
+“preview off: nothing is read or stored, and the agent is not told” and
+“turning the preview off between settle and publish publishes nothing”.
 
-- **December 18, images from the host.** “preview off: nothing is read or
-  stored, and the agent is not told” and “turning the preview off between
-  settle and publish publishes nothing” in
-  [orchestration-host-images.test.ts](../../src-server/services/orchestration/__tests__/orchestration-host-images.test.ts).
-- **December 19, CLI Session reads.** “off, the preview refuses both leaves
-  with its typed answer” in
-  [project activity](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts)
-  and “off, the preview refuses with its typed answer and waits for nothing”
-  in [Session control](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts).
+For CLI Session reads, #6601 fixed missing `waitingOnPerson` details and
+interrupted replies reported as complete. The 30-day window runs through January 17,
+2027 (UTC), if no further fix lands. Repeat the pending approval and mid-turn
+restart checks, then verify access loss and Project visibility across people.
+The disabled cases are “off, the preview refuses both leaves with its typed
+answer” in [project activity](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts)
+and “off, the preview refuses with its typed answer and waits for nothing” in
+[Session control](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts).
+
+## Original December 16 assessment
+
+The tables below preserve the original January dates and proposals for
+comparison. Use the current records linked above when scheduling reviews.
 
 ## Chat, interface and devices
 
