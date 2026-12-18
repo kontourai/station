@@ -109,6 +109,7 @@ function buildSourceHome() {
   // Code that runs, and telemetry that reports as the developer.
   write(home, 'plugins/p/index.js', 'run()');
   write(home, 'plugin-grants.json', '{}');
+  write(home, 'open-factory/runs.json', '{"version":1,"grants":[],"runs":[]}');
   // A pinned engine install (engines/<installId>/<version>/), re-acquirable.
   write(home, 'engines/pinned-fixture/1.0.0/engine/bin/engine', 'binary');
   write(home, 'config/telemetry-outbox.json', '[{"event":"x"}]');
@@ -208,6 +209,7 @@ describe('seedDevHome', () => {
       'integrations',
       'plugins',
       'plugin-grants.json',
+      'open-factory',
       'engines',
       'config/telemetry-outbox.json',
       'brand-new-store.json',
@@ -237,6 +239,7 @@ describe('seedDevHome', () => {
     expect(marker.dropped['other-machines']).toEqual(
       expect.arrayContaining(['devices', 'environments', 'integrations']),
     );
+    expect(marker.dropped.execution).toContain('open-factory');
     expect(marker.dropped['bulk-or-derived']).toEqual(['engines']);
     expect(marker.dropped.telemetry).toEqual(['config/telemetry-outbox.json']);
     expect(marker.dropped.unknown).toEqual(['brand-new-store.json']);
