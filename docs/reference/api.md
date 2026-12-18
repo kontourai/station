@@ -7170,7 +7170,29 @@ refuses is not checked (its git origin is not fetched); it is listed in
 `managedByPolicy` as `{name, message}` with the policy sentence, not as an
 error. Older servers omit the field.
 
+For comparable semantic versions the catalog scan reports only newer
+versions. While the Plugin updates preview is active, enrolled installations
+use their own checks and are omitted from ordinary update results.
+
+### Publisher updates
+
+`POST /api/plugins/:name/releases` requires a personal Station, the local
+operator, person approval and authority to choose commands. A disabled
+preview returns 404 with `feature_preview_disabled`. Send `action: "read"`
+for the current version, default, policy and review revision. Include that
+revision on every mutation. `save` accepts `defaultMode` and `policy`.
+`check` discovers the candidate. `apply` requires its exact `digest`.
+`rollback` restores retained code and pins it. `forget` returns the app to
+ordinary updates. A 200 returns `{success: true, data: PluginUpdateView}`.
+Inspect `message` and `version` for a deferred installation or verified
+recovery. An invalid request returns 400. A conflict or failed verification
+can return 409. Refresh before deciding again. See
+[publisher updates](../guides/plugins.md#follow-publisher-releases).
+
 ### Update Plugin
+
+While the preview is active, an enrolled app rejects ordinary updates with
+409. Use its publisher controls or remove the policy first.
 
 `POST /api/plugins/:name/update` uses the person-approval predicate and resolves
 the installed identity/current generation. A managed installation selects new

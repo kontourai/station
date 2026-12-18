@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createRef } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import { FileMentionAutocomplete } from '../FileMentionAutocomplete';
@@ -8,25 +8,21 @@ import { FileMentionAutocomplete } from '../FileMentionAutocomplete';
 const mentionQuery = vi.hoisted(() => ({
   result: {
     data: {
+      // Host-ranked and flat, as `/files/search` answers (#6603).
       entries: [
+        { name: 'src', path: 'src', type: 'directory' as const },
+        { name: 'other.ts', path: 'src/other.ts', type: 'file' as const },
         {
-          name: 'src',
-          path: 'src',
-          type: 'directory' as const,
-          children: [
-            {
-              name: 'ChatInputArea.tsx',
-              path: 'src/ChatInputArea.tsx',
-              type: 'file' as const,
-            },
-            { name: 'other.ts', path: 'src/other.ts', type: 'file' as const },
-          ],
+          name: 'ChatInputArea.tsx',
+          path: 'src/ChatInputArea.tsx',
+          type: 'file' as const,
         },
       ],
       partial: false,
     },
     isLoading: false,
     isError: false,
+    isPlaceholderData: false,
   },
 }));
 
@@ -179,4 +175,70 @@ describe('FileMentionAutocomplete', () => {
       expect.objectContaining({ path: 'src/other.ts' }),
     );
   });
+  test('keeps the host order and shows its subsequence matches', () => {
+    renderPicker('cia');
+    // `cia` is no substring of the path; the host still ranks it.
+    expect(
+      screen.getAllByRole('option').map((option) => option.textContent),
+    ).toEqual(['·src/ChatInputArea.tsx']);
+  });
+
+  test('keeps the previous results visible while the next query settles', () => {
+    vi.useFakeTimers();
+    try {
+      const view = renderPicker('src');
+      expect(screen.getAllByRole('option')).toHaveLength(3);
+      view.rerender(pickerElement('src/o'));
+      // Debounce pending: the held answer narrows instead of emptying.
+      expect(
+        screen.getAllByRole('option').map((option) => option.textContent),
+      ).toEqual(['·src/other.ts']);
+      expect(screen.getByText('Finding files…')).toBeTruthy();
+      expect(screen.queryByText('Nothing found')).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(150);
+      });
+      expect(screen.queryByText('Finding files…')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('marks a held answer as updating while the lookup runs', () => {
+    const ready = mentionQuery.result;
+    mentionQuery.result = { ...ready, isPlaceholderData: true };
+    try {
+      renderPicker('src');
+      expect(screen.getAllByRole('option')).toHaveLength(3);
+      expect(screen.getByText('Finding files…')).toBeTruthy();
+      expect(screen.queryByText('Nothing found')).toBeNull();
+      expect(
+        screen.queryByText('Results are incomplete; refine the path'),
+      ).toBeNull();
+    } finally {
+      mentionQuery.result = ready;
+    }
+  });
 });
+
+function pickerElement(query: string) {
+  return (
+    <FileMentionAutocomplete
+      location={{ projectSlug: 'station', workingDir: '/repo/station' }}
+      requestScope={{
+        apiBase: 'http://station.test',
+        authorityKey: 'owner',
+        isCurrent: () => true,
+      }}
+      query={query}
+      listboxId="mention-files"
+      keyboardController={createRef()}
+      onActiveDescendantChange={vi.fn()}
+      onSelect={vi.fn()}
+    />
+  );
+}
+
+function renderPicker(query: string) {
+  return render(pickerElement(query));
+}
