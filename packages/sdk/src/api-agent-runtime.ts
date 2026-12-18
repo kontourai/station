@@ -406,10 +406,7 @@ async function streamMessageRefusal(
       code,
       details: body?.details ?? undefined,
     });
-    if (
-      code === INDETERMINATE_CODE &&
-      body?.outcome === 'indeterminate'
-    )
+    if (code === INDETERMINATE_CODE && body?.outcome === 'indeterminate')
       return Object.assign(error, { outcome: 'indeterminate' as const });
     return error;
   } catch (error) {
