@@ -10,8 +10,6 @@
   "limits": "This review confirms that the named files and patterns exist and that the stated wiring is present; it does not review what each script family does. No script was run.",
 
   "sources": [
-    "package.json",
-
     "scripts/AGENTS.md",
 
     "scripts/verification-lanes.mjs",
@@ -48,7 +46,15 @@
 
     "docs/guides/code-hygiene.md",
 
-    "scripts/evals/README.md"
+    "scripts/evals/README.md",
+
+    "package.json#/scripts/gate:for",
+
+    "package.json#/scripts/hygiene:report",
+
+    "package.json#/scripts/fallow",
+
+    "package.json#/scripts/audit:code-health"
   ],
 
   "checks": []

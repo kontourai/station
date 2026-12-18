@@ -10,8 +10,6 @@
   "limits": "Source inspection only; no command in 'Run the local checks' was executed and no dated observation, timing, revision or model run was reproduced. The record does not establish any journey on a candidate build, a physical phone, a second runner or independent human use. Third-party links were not opened.",
 
   "sources": [
-    "package.json",
-
     "scripts/local-collaboration-lab.ts",
 
     "scripts/lib/e2e-runner-options.mjs",
@@ -34,7 +32,25 @@
 
     "src-server/services/projects/project-memory-store.ts",
 
-    "src-server/services/projects/project-principal-permission.ts"
+    "src-server/services/projects/project-principal-permission.ts",
+
+    "package.json#/scripts/dependencies:ci",
+
+    "package.json#/scripts/build:connect",
+
+    "package.json#/scripts/install:playwright",
+
+    "package.json#/scripts/typecheck:e2e",
+
+    "package.json#/scripts/test:fixtures:check",
+
+    "package.json#/scripts/lab:collaboration",
+
+    "package.json#/scripts/test:e2e:first-run",
+
+    "package.json#/scripts/test:e2e:extended",
+
+    "package.json#/scripts/test:e2e:smoke-live"
   ],
 
   "checks": []
