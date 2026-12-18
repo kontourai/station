@@ -1,0 +1,7 @@
+{
+  "revision": "ff19d57d6ab73050b5d43eb99cae93ae960812ff",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Live engine mode names the new @kontourai/station-sdk/client/session-engine-mode subpath beside the client entry; behaviour unchanged","inputs":["docs/reference/sdk.md","packages/sdk/package.json","packages/sdk/package.json#/exports","src-ui/src/hooks/useChatInput.ts"]}
+  ]
+}

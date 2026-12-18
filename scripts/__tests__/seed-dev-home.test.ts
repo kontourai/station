@@ -97,6 +97,7 @@ function buildSourceHome() {
     join(home, 'automation/automation.sqlite'),
     "CREATE TABLE rules(id TEXT); INSERT INTO rules VALUES ('r');",
   ).close();
+  write(home, 'task-benchmark-runs.json', '{"runs":[]}');
   write(home, 'task-room-work.json', '{"pending":true}');
   write(home, 'work-follow-up.json', '{"settings":{"alerts":true}}');
   write(home, 'work-follow-up.json.previous', '{"settings":{"digestHour":8}}');
@@ -109,6 +110,7 @@ function buildSourceHome() {
   // Code that runs, and telemetry that reports as the developer.
   write(home, 'plugins/p/index.js', 'run()');
   write(home, 'plugin-grants.json', '{}');
+  write(home, 'open-factory/runs.json', '{"version":1,"grants":[],"runs":[]}');
   // A pinned engine install (engines/<installId>/<version>/), re-acquirable.
   write(home, 'engines/pinned-fixture/1.0.0/engine/bin/engine', 'binary');
   write(home, 'config/telemetry-outbox.json', '[{"event":"x"}]');
@@ -198,6 +200,7 @@ describe('seedDevHome', () => {
       'runtime',
       'scheduler',
       'automation',
+      'task-benchmark-runs.json',
       'task-room-work.json',
       'work-follow-up.json',
       'work-follow-up.json.previous',
@@ -208,6 +211,7 @@ describe('seedDevHome', () => {
       'integrations',
       'plugins',
       'plugin-grants.json',
+      'open-factory',
       'engines',
       'config/telemetry-outbox.json',
       'brand-new-store.json',
@@ -228,6 +232,7 @@ describe('seedDevHome', () => {
       expect.arrayContaining([
         'scheduler',
         'automation',
+        'task-benchmark-runs.json',
         'task-room-work.json',
         'work-follow-up.json',
         'work-follow-up.json.previous',
@@ -237,6 +242,7 @@ describe('seedDevHome', () => {
     expect(marker.dropped['other-machines']).toEqual(
       expect.arrayContaining(['devices', 'environments', 'integrations']),
     );
+    expect(marker.dropped.execution).toContain('open-factory');
     expect(marker.dropped['bulk-or-derived']).toEqual(['engines']);
     expect(marker.dropped.telemetry).toEqual(['config/telemetry-outbox.json']);
     expect(marker.dropped.unknown).toEqual(['brand-new-store.json']);

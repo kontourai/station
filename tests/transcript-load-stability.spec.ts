@@ -41,8 +41,11 @@ test.use({
 });
 
 const THREAD_ID = 'thread-load-stability';
-// The composer's placeholder while the conversation-open read is in flight.
-const OPENING_PLACEHOLDER = 'Start typing. You can send once this chat opens…';
+// The composer's placeholder while the conversation-open read is in flight:
+// "Start typing. You can send once this chat opens…", shortened to
+// "Start typing…" in the one-row phone bar.
+const OPENING_PLACEHOLDER =
+  /^Start typing(?:…|\. You can send once this chat opens…)$/;
 const CPU_THROTTLE_RATE = 4;
 // Code-split chunks a transcript row needs after its first paint: the Markdown
 // renderer, the worker-backed highlighter and the completed-turn footers.
@@ -484,7 +487,9 @@ test('the composer measuring itself never opens a gap under the newest message',
 });
 
 for (const { device, width, narrowWidth, repeats, scrolls } of [
-  { device: 'phone', width: 390, narrowWidth: 320, repeats: 3, scrolls: false },
+  // The one-row phone bar's draft sits between `+` and the trailing
+  // controls, so the phone text is the length that still fits it at 320px.
+  { device: 'phone', width: 390, narrowWidth: 320, repeats: 2, scrolls: false },
   {
     device: 'desktop',
     width: 1440,

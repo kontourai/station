@@ -1,0 +1,7 @@
+{
+  "revision": "b3c8b59eb0afef10174a2cf3026be8f8b505ef43",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reconciled shared AgentModelPicker docs onto main with updated reply composer picker behavior.","inputs":["docs/design/chat-composer.md","src-ui/src/components/icons/ModelIcon.tsx"]}
+  ]
+}

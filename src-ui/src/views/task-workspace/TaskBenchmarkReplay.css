@@ -1,0 +1,62 @@
+.task-benchmark__replay,
+.task-benchmark__plan,
+.task-benchmark__run {
+  min-width: 0;
+}
+
+.task-benchmark__subtitle {
+  margin: 0;
+  font-size: var(--k-text-md);
+}
+
+.task-benchmark__plan {
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-sm);
+  padding: var(--k-space-3);
+}
+
+.task-benchmark__run {
+  display: grid;
+  gap: var(--k-space-2);
+  margin: 0;
+}
+
+.task-benchmark__run-head,
+.task-benchmark__verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+
+.task-benchmark__table-scroll {
+  overflow-x: auto;
+  min-width: 0;
+}
+
+.task-benchmark__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--k-text-sm);
+}
+
+.task-benchmark__table th,
+.task-benchmark__table td {
+  border-block-end: var(--k-border-thin) solid var(--k-line);
+  padding: var(--k-space-2);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.task-benchmark__table tbody th {
+  color: var(--k-text-muted);
+  font-weight: inherit;
+  white-space: nowrap;
+}
+
+.task-benchmark__prompt {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}

@@ -100,7 +100,11 @@
 
     "src-ui/src/components/chat/ChatInteractionContexts.ts",
 
-    "src-ui/src/components/skill-experiences/useGuidedQuestion.ts"
+    "src-ui/src/components/skill-experiences/useGuidedQuestion.ts",
+
+    "src-ui/src/components/DecisionChoices.tsx",
+
+    "src-ui/src/components/DecisionChoices.css"
   ],
 
   "checks": [

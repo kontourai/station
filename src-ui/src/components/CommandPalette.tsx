@@ -457,7 +457,7 @@ export function CommandPalette() {
     data: InstalledPluginCommandSource[];
   };
   const { apiBase } = useApiBase();
-  const permissionCommand = useChatPermissionCommand(open && chatWorkspace);
+  const permissionCommand = useChatPermissionCommand(open);
   const { data: attention } = useAttentionQuery(apiBase, {
     enabled: open && chatWorkspace,
   });
@@ -797,6 +797,17 @@ export function CommandPalette() {
     }
 
     // Actions
+    if (permissionCommand) {
+      list.push({
+        id: 'action:chat-permission-mode',
+        label: 'Change this chat’s permission mode',
+        group: ACTIONS_GROUP,
+        icon: <ShieldGlyph />,
+        detail: `Currently ${permissionCommand.modeLabel}`,
+        keywords: ['permissions', 'approval mode', 'sandbox'],
+        run: () => openChatPermissionCommand(permissionCommand),
+      });
+    }
     if (chatWorkspace) {
       list.push({
         id: COPY_LINK_COMMAND_ID,
@@ -808,17 +819,6 @@ export function CommandPalette() {
         closeOnRun: false,
         run: () => void copyLink(),
       });
-      if (permissionCommand) {
-        list.push({
-          id: 'action:chat-permission-mode',
-          label: 'Change this chat’s permission mode',
-          group: ACTIONS_GROUP,
-          icon: <ShieldGlyph />,
-          detail: `Currently ${permissionCommand.modeLabel}`,
-          keywords: ['permissions', 'approval mode', 'sandbox'],
-          run: () => openChatPermissionCommand(permissionCommand),
-        });
-      }
       if (approvalCount > 0) {
         const count = waitingChatCount || approvalCount;
         const label = waitingChatCount ? 'chat' : 'approval';

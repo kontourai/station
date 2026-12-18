@@ -746,7 +746,7 @@ describe('ConversationHandoffDialog', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /^Model / }));
     const models = within(
-      await screen.findByRole('group', { name: /^Models$/ }),
+      await screen.findByRole('region', { name: /^Models$/ }),
     );
     expect(models.getByRole('button', { name: /^GPT-5/ })).toBeTruthy();
     expect(models.queryByRole('button', { name: /^GPT locked/ })).toBeNull();
@@ -773,7 +773,9 @@ describe('ConversationHandoffDialog', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Codex reviewer/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Model / }));
     fireEvent.click(await screen.findByRole('radio', { name: 'High' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Close model picker' }));
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Agent & model' }), {
+      key: 'Escape',
+    });
     fireEvent.click(
       screen.getByRole('button', { name: /Continue with Codex reviewer/ }),
     );
