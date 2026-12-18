@@ -1170,7 +1170,7 @@ test.skipIf(process.platform === 'win32')(
     const encodes = () =>
       existsSync(marker) ? readFileSync(marker, 'utf8').length : 0;
     let turnOffDuringCapture = false;
-    let turnedOff: Promise<void> | undefined;
+    let turnedOff: Promise<unknown> | undefined;
     const h = await harness({
       recording: true,
       encoderPath: encoder,

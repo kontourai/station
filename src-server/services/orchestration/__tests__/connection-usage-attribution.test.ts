@@ -390,7 +390,8 @@ describe('usage attribution to connections', () => {
     completeTurn(store, 'combination-session', 'combination-turn', 10);
     const read = async (groupBy: string) => {
       const response = await app.request(rollupPath({ groupBy }));
-      return { status: response.status, body: await response.json() };
+      const body = (await response.json()) as { data: { rows: unknown[] } };
+      return { status: response.status, body };
     };
     for (const [views, agent] of [
       [false, false],
