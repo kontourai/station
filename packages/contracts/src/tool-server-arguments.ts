@@ -85,7 +85,10 @@ export function expandSecureArgumentReferences(
 ): string[] | undefined {
   return args?.map((arg) =>
     arg.replace(REFERENCE, (reference, name: string) =>
-      names?.includes(name) && values && Object.hasOwn(values, name)
+      names?.includes(name) &&
+      values &&
+      // biome-ignore lint/suspicious/noPrototypeBuiltins: SDK and example consumers compile contracts for ES2020, which lacks Object.hasOwn.
+      Object.prototype.hasOwnProperty.call(values, name)
         ? values[name]
         : reference,
     ),
