@@ -250,9 +250,7 @@ export function readRegistryInstances(
     lookupBirth?: (pid: number) => string | null;
   } = {},
 ) {
-  const lookupBirth =
-    options.lookupBirth ??
-    ((pid: number) => lookupProcessBirthFingerprint(pid));
+  const lookupBirth = options.lookupBirth ?? lookupProcessBirthFingerprint;
   // Desktop startup is the reconciliation boundary for a sidecar left by a
   // force-killed parent. This mutates only records whose pid/birth identity
   // proves they are stale; a live sibling remains a live owner.
