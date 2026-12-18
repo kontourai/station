@@ -1,0 +1,7 @@
+{
+  "revision": "a10e733bc3dd297345c9807e26ed1a7f0bca0627",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"#5900: readConversation section re-read; the changed production-composition test now sends the current /?surface=chat&session= link (one legacy-form reference kept). SDK client shape, query, page contract and authorization claims are unchanged.","inputs":["docs/reference/sdk.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-conversation-read.test.ts"]}
+  ]
+}

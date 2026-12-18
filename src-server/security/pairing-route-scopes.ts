@@ -5592,6 +5592,12 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // naming the working directory `GET /:slug` already returns. A read that
     // never fetches or writes, behind the `stale-project-checkout` preview.
     { method: 'GET', path: '/api/projects/:slug/checkout-freshness' },
+    // #6582: what the Project's factory.yaml declares, read on request from
+    // its verified checkout root through the Flow Agents inspector: names,
+    // references, digests and bounded prompt text, never secret values. A
+    // read that never runs, fetches or writes, behind the
+    // `open-factory-inspection` preview and the current Project operator.
+    { method: 'GET', path: '/api/projects/:slug/open-factory' },
     // archive#1502 — the resolution surface. BOTH of its leaves take
     // the `/api/projects` family tier (read for `resolution`, operate for
     // `bind`) as a RECORDED decision, not by omission.

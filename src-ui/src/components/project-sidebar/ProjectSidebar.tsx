@@ -27,6 +27,7 @@ import { buildInfo } from '../../build-info';
 import { useAgents } from '../../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
+import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import {
   useNavigation,
   useNavigationActions,
@@ -44,7 +45,7 @@ import { usePanelWidthSetting } from '../../hooks/usePanelWidthSetting';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { FOCUSABLE_SELECTOR, wrapTabFocus } from '../../utils/focusable';
-import { useCustomizePins } from '../../views/customize/useCustomizePins';
+import { useSidebarPins } from '../../views/customize/useSidebarPins';
 import {
   projectLiveCount,
   projectLiveLabel,
@@ -54,8 +55,13 @@ import { useProjectOverviewPreview } from '../../views/project-page/projectOverv
 import { useWaitingOnYouCounts } from '../../views/project-page/waitingOnYouStore';
 import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
-import { HomeGlyph, WarningGlyph } from '../icons/Glyph';
-import { LazyBoundary, LazyBoundaryPlacementProvider } from '../LazyBoundary';
+import { HomeGlyph, PlusGlyph, WarningGlyph } from '../icons/Glyph';
+import {
+  LazyBoundary,
+  LazyBoundaryError,
+  LazyBoundaryPlacementProvider,
+} from '../LazyBoundary';
+import { NavRow } from '../NavRow';
 import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import { ResizeEdge } from '../ResizeEdge';
 import {
@@ -97,6 +103,7 @@ const loadQuietSidebar = () => import('./QuietSidebar');
 
 // The Customize items a person pinned load only once they have one.
 const loadPinnedRows = () => import('./PinnedRows');
+const loadSections = () => import('./SidebarSections');
 
 // Capture before React removes breakpoint-keyed rows during the commit.
 class NavigationFocusSnapshot extends Component<{
@@ -253,7 +260,13 @@ function ProjectSidebarImpl() {
   // the conversation inventory here inline; see that module for what changed
   // and why.
   const projectOverviewOn = useProjectOverviewPreview();
-  const hasPins = useCustomizePins().pinned.length > 0;
+  const { pinned, orbitEnabled: arrangeSections } = useSidebarPins();
+  const hasPins = pinned.length > 0;
+  const { sidebarSections } = useDeviceSettings();
+  const emptyOrbitProjects =
+    projectsConfirmedEmpty &&
+    (pathname === '/standing-agents' ||
+      pathname?.startsWith('/standing-agents/'));
   // Once a person has had pins the announcer stays, so the words for removing
   // the last one are said. A sidebar that never had pins draws nothing extra.
   const hadPins = useRef(false);
@@ -283,6 +296,12 @@ function ProjectSidebarImpl() {
   // The resize edge belongs to the expanded desktop sidebar: the collapsed
   // rail has a fixed width and the phone drawer is not a column.
   const showProjectChats = chatWorkspace && !isMobile && !effectiveCollapsed;
+  const newProject = () => {
+    // The phone drawer leaves before the form returns focus.
+    if (isMobile) rememberOpener(MOBILE_NAVIGATION_RETURN_KEY);
+    navigate('/projects/new');
+    if (isMobile) setMobileOpen(false);
+  };
   // One set of props for every part the quiet chunk draws.
   const quietProps = {
     collapsed: effectiveCollapsed,
@@ -407,6 +426,191 @@ function ProjectSidebarImpl() {
     );
   };
 
+  const pins = (orbitOnly: boolean) =>
+    pinned.some((pin) => Boolean(pin.orbitId) === orbitOnly) ? (
+      <LazyBoundary
+        key={`pinned:${durableAuthorityNamespace ?? ''}:${orbitOnly}`}
+        load={loadPinnedRows}
+        pending={null}
+        surface={{ id: 'sidebar-pinned', label: 'pinned items' }}
+        componentProps={{
+          ...quietProps,
+          orbitOnly,
+          orbitScope: orbitOnly ? hostRequestAuthority : undefined,
+        }}
+      />
+    ) : null;
+  const addProject = (
+    <button
+      type="button"
+      className="sidebar__section-add"
+      data-new-project-trigger
+      aria-label="New Project"
+      title="New Project"
+      onClick={newProject}
+    >
+      <PlusGlyph />
+    </button>
+  );
+  const emptyProjectAction = emptyOrbitProjects ? (
+    <NavRow
+      className="sidebar__nav-btn"
+      label="New Project"
+      aria-label="New Project"
+      title="New Project"
+      data-new-project-trigger
+      icon={<PlusGlyph />}
+      onClick={newProject}
+    />
+  ) : null;
+  const projectRows = (
+    <>
+      {showProjectChats && <ChatSidebarSlot name="tools" />}
+      {offlineNothingHeld &&
+      projectsRead.data === undefined &&
+      !effectiveCollapsed ? (
+        <HeldReadNote since={0} />
+      ) : null}
+      {online && isLoading && projects.length === 0 && !projectsFailure ? (
+        // Cold start: hold the list shape with pulsing rows instead of a
+        // blank gap until projects resolve.
+        <SkeletonList
+          count={3}
+          iconOnly={effectiveCollapsed}
+          label="Loading projects"
+        />
+      ) : null}
+      {projectsConfirmedEmpty && !effectiveCollapsed && !emptyOrbitProjects ? (
+        <Empty variant="compact" mark="glyph" label="No projects yet" />
+      ) : null}
+      {online && projectsFailure && projects.length === 0 ? (
+        // One compact row, never a card: a 216px sidebar has no room
+        // for one, and an empty-looking list would say there are none.
+        effectiveCollapsed ? (
+          // The rail takes its Retry from the same decision as the row:
+          // a refusal Retry cannot fix shows the mark and no button.
+          projectsFailure.retryable ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="sidebar__projects-failed-rail"
+              aria-label="Couldn't load projects. Retry"
+              title="Couldn't load projects · Retry"
+              pending={projectsFailure.retrying}
+              onClick={() => void projectsRead.refetch()}
+            >
+              <WarningGlyph />
+            </Button>
+          ) : (
+            <span
+              role="img"
+              className="sidebar__projects-failed-rail"
+              aria-label="Couldn't load projects"
+              title="Couldn't load projects"
+            >
+              <WarningGlyph />
+            </span>
+          )
+        ) : (
+          <ReadFailure
+            thing="projects"
+            mark="glyph"
+            failure={projectsFailure}
+            onRetry={() => void projectsRead.refetch()}
+          />
+        )
+      ) : null}
+      {projects.map((project, index) => {
+        const isActive = selectedProject === project.slug;
+        // #5069: an archived Project leaves the list unless it is open
+        // or the person shows archived ones. The row keeps its index,
+        // so a reorder still sends the whole order.
+        if (
+          project.lifecycle?.state === 'archived' &&
+          !isActive &&
+          !showArchived
+        )
+          return null;
+        const liveLanes = liveLanesByProject.get(project.slug) ?? [];
+        return (
+          <ProjectSidebarRow
+            key={`${durableAuthorityNamespace ?? ''}:${isMobile}:${project.slug}`}
+            reorder={rowReorderProps(index)}
+            project={project}
+            isActive={isActive}
+            activeLayout={
+              isActive
+                ? ((selectedProjectLayout as string | null) ?? null)
+                : null
+            }
+            collapsed={effectiveCollapsed}
+            showProjectChats={showProjectChats}
+            onNavigate={isMobile ? () => setMobileOpen(false) : undefined}
+            accent={accentBySlug.get(project.slug)}
+            liveCount={projectLiveCount(liveLanes)}
+            liveLabel={projectLiveLabel(liveLanes)}
+            attentionCount={attentionByProject.get(project.slug) ?? 0}
+            waitingOnYou={waitingOnYouBySlug.get(project.slug) ?? 0}
+          />
+        );
+      })}
+      {projectsRead.data !== undefined && !effectiveCollapsed && (
+        <HideableHeldReadNote
+          since={projectsRead.dataUpdatedAt}
+          failed={Boolean(projectsFailure?.held && projects.length)}
+          warning={{
+            id: 'sidebar-projects',
+            label: 'Projects could not be refreshed',
+            facts: [projectsFailure?.detail],
+          }}
+          retrying={projectsFailure?.retrying}
+          onRefresh={
+            projectsFailure?.retryable
+              ? () => void projectsRead.refetch()
+              : undefined
+          }
+        />
+      )}
+      {showProjectChats && <ChatSidebarSlot name="ungrouped" />}
+      {archivedCount > 0 && !effectiveCollapsed && (
+        <DisclosureToggle
+          className="sidebar__archived-toggle"
+          expanded={showArchived}
+          onToggle={() => setShowArchived((shown) => !shown)}
+        >
+          Archived ({archivedCount})
+        </DisclosureToggle>
+      )}
+    </>
+  );
+  const apps = (hideHeading: boolean) => (
+    <LazyBoundary
+      key={durableAuthorityNamespace ?? ''}
+      load={loadQuietSidebar}
+      pending={null}
+      surface={{ id: 'sidebar-apps', label: 'apps' }}
+      componentProps={{
+        part: 'apps' as const,
+        hideHeading,
+        ...quietProps,
+      }}
+    />
+  );
+  const shortcuts = pins(false);
+  const standardSections = (
+    <>
+      {shortcuts}
+      {emptyProjectAction ?? (
+        <div className="sidebar__section-label sidebar__section-label--projects">
+          <span className="sidebar__section-label-text">Projects</span>
+          {addProject}
+        </div>
+      )}
+      {projectRows}
+      {apps(false)}
+    </>
+  );
+
   return (
     <>
       {isMobile && mobileOpen && (
@@ -496,179 +700,47 @@ function ProjectSidebarImpl() {
               mostly configuration; with the configuration gone the one row
               left belongs beside the place it is a peer of. */}
               <ProjectSidebarNav
+                currentPin={
+                  (effectiveCollapsed || !sidebarSections?.orbit) &&
+                  pinned.some((pin) => pin.orbitId && pin.route === pathname)
+                }
                 collapsed={effectiveCollapsed}
                 isMobile={isMobile}
                 navigate={navigate}
                 activePath={pathname}
                 onAfterNavigate={() => setMobileOpen(false)}
               />
-              {hasPins && (
+              {arrangeSections ? (
                 <LazyBoundary
-                  key={`pinned:${durableAuthorityNamespace ?? ''}`}
-                  load={loadPinnedRows}
-                  pending={null}
-                  surface={{ id: 'sidebar-pinned', label: 'pinned items' }}
+                  load={loadSections}
+                  pending={standardSections}
+                  unavailable={(onRetry) => (
+                    <>
+                      <LazyBoundaryError
+                        onRetry={onRetry}
+                        surface={{
+                          id: 'sidebar-sections',
+                          label: 'sidebar sections',
+                        }}
+                      />
+                      {standardSections}
+                    </>
+                  )}
                   componentProps={{
                     collapsed: effectiveCollapsed,
                     isMobile,
-                    navigate,
-                    activePath: pathname,
-                    onAfterNavigate: () => setMobileOpen(false),
+                    sections: {
+                      shortcuts,
+                      orbit: pins(true),
+                      projects: projectRows,
+                      apps: apps(true),
+                    },
+                    addProject,
+                    emptyProjectAction,
                   }}
                 />
-              )}
-              <div className="sidebar__section-label sidebar__section-label--projects">
-                <span className="sidebar__section-label-text">Projects</span>
-                <button
-                  type="button"
-                  className="sidebar__section-add"
-                  data-new-project-trigger
-                  aria-label="New Project"
-                  title="New Project"
-                  onClick={() => {
-                    // On a phone this row leaves with the drawer, so the form
-                    // returns focus to the control that opened the drawer.
-                    if (isMobile) rememberOpener(MOBILE_NAVIGATION_RETURN_KEY);
-                    navigate('/projects/new');
-                    if (isMobile) setMobileOpen(false);
-                  }}
-                >
-                  <svg
-                    width="13"
-                    height="13"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <line x1="12" y1="5" x2="12" y2="19" />
-                    <line x1="5" y1="12" x2="19" y2="12" />
-                  </svg>
-                </button>
-              </div>
-              {showProjectChats && <ChatSidebarSlot name="tools" />}
-              {offlineNothingHeld &&
-              projectsRead.data === undefined &&
-              !effectiveCollapsed ? (
-                <HeldReadNote since={0} />
-              ) : null}
-              {online &&
-              isLoading &&
-              projects.length === 0 &&
-              !projectsFailure ? (
-                // Cold start: hold the list shape with pulsing rows instead of a
-                // blank gap until projects resolve.
-                <SkeletonList
-                  count={3}
-                  iconOnly={effectiveCollapsed}
-                  label="Loading projects"
-                />
-              ) : null}
-              {projectsConfirmedEmpty && !effectiveCollapsed ? (
-                <Empty variant="compact" mark="glyph" label="No projects yet" />
-              ) : null}
-              {online && projectsFailure && projects.length === 0 ? (
-                // One compact row, never a card: a 216px sidebar has no room
-                // for one, and an empty-looking list would say there are none.
-                effectiveCollapsed ? (
-                  // The rail takes its Retry from the same decision as the row:
-                  // a refusal Retry cannot fix shows the mark and no button.
-                  projectsFailure.retryable ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="sidebar__projects-failed-rail"
-                      aria-label="Couldn't load projects. Retry"
-                      title="Couldn't load projects · Retry"
-                      pending={projectsFailure.retrying}
-                      onClick={() => void projectsRead.refetch()}
-                    >
-                      <WarningGlyph />
-                    </Button>
-                  ) : (
-                    <span
-                      role="img"
-                      className="sidebar__projects-failed-rail"
-                      aria-label="Couldn't load projects"
-                      title="Couldn't load projects"
-                    >
-                      <WarningGlyph />
-                    </span>
-                  )
-                ) : (
-                  <ReadFailure
-                    thing="projects"
-                    mark="glyph"
-                    failure={projectsFailure}
-                    onRetry={() => void projectsRead.refetch()}
-                  />
-                )
-              ) : null}
-              {projects.map((project, index) => {
-                const isActive = selectedProject === project.slug;
-                // #5069: an archived Project leaves the list unless it is open
-                // or the person shows archived ones. The row keeps its index,
-                // so a reorder still sends the whole order.
-                if (
-                  project.lifecycle?.state === 'archived' &&
-                  !isActive &&
-                  !showArchived
-                )
-                  return null;
-                const liveLanes = liveLanesByProject.get(project.slug) ?? [];
-                return (
-                  <ProjectSidebarRow
-                    key={`${durableAuthorityNamespace ?? ''}:${isMobile}:${project.slug}`}
-                    reorder={rowReorderProps(index)}
-                    project={project}
-                    isActive={isActive}
-                    activeLayout={
-                      isActive
-                        ? ((selectedProjectLayout as string | null) ?? null)
-                        : null
-                    }
-                    collapsed={effectiveCollapsed}
-                    showProjectChats={showProjectChats}
-                    onNavigate={
-                      isMobile ? () => setMobileOpen(false) : undefined
-                    }
-                    accent={accentBySlug.get(project.slug)}
-                    liveCount={projectLiveCount(liveLanes)}
-                    liveLabel={projectLiveLabel(liveLanes)}
-                    attentionCount={attentionByProject.get(project.slug) ?? 0}
-                    waitingOnYou={waitingOnYouBySlug.get(project.slug) ?? 0}
-                  />
-                );
-              })}
-              {projectsRead.data !== undefined && !effectiveCollapsed && (
-                <HideableHeldReadNote
-                  since={projectsRead.dataUpdatedAt}
-                  failed={Boolean(projectsFailure?.held && projects.length)}
-                  warning={{
-                    id: 'sidebar-projects',
-                    label: 'Projects could not be refreshed',
-                    facts: [projectsFailure?.detail],
-                  }}
-                  retrying={projectsFailure?.retrying}
-                  onRefresh={
-                    projectsFailure?.retryable
-                      ? () => void projectsRead.refetch()
-                      : undefined
-                  }
-                />
-              )}
-              {showProjectChats && <ChatSidebarSlot name="ungrouped" />}
-              {archivedCount > 0 && !effectiveCollapsed && (
-                <DisclosureToggle
-                  className="sidebar__archived-toggle"
-                  expanded={showArchived}
-                  onToggle={() => setShowArchived((shown) => !shown)}
-                >
-                  Archived ({archivedCount})
-                </DisclosureToggle>
+              ) : (
+                standardSections
               )}
               {/* A keyboard reorder is otherwise silent: the rows swap with no
               announcement and no visible change a screen reader can report.
@@ -682,13 +754,6 @@ function ProjectSidebarImpl() {
                   componentProps={{}}
                 />
               )}
-              <LazyBoundary
-                key={durableAuthorityNamespace ?? ''}
-                load={loadQuietSidebar}
-                pending={null}
-                surface={{ id: 'sidebar-apps', label: 'apps' }}
-                componentProps={{ part: 'apps' as const, ...quietProps }}
-              />
               <span
                 role="status"
                 aria-live="polite"
@@ -704,7 +769,14 @@ function ProjectSidebarImpl() {
             <LazyBoundary
               key={`${durableAuthorityNamespace ?? ''}:${isMobile}`}
               load={loadQuietSidebar}
-              componentProps={{ part: 'footer', ...quietProps }}
+              componentProps={{
+                part: 'footer',
+                ...quietProps,
+                shortcutsFolded:
+                  arrangeSections &&
+                  !effectiveCollapsed &&
+                  sidebarSections?.shortcuts,
+              }}
               pending={null}
               surface={{ id: 'sidebar-account', label: 'account' }}
             />

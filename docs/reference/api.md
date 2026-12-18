@@ -745,6 +745,49 @@ station-control `get_project` tool adds this answer as `checkoutFreshness`
 when the route returns one; it leaves the field out otherwise and never fails
 the Project read for it.
 
+## Project Open Factory
+
+`GET /api/projects/:slug/open-factory` reports what the Project's Open Factory
+Spec 0.2.0 declaration asks for, behind the `open-factory-inspection` Feature
+Preview, on personal Stations only. The preview is selected first: while it is
+off the route answers 404 with `code: 'feature_preview_disabled'`,
+`previewId` and `settingsPath`, and looks up no Project. The caller must be
+the current Project operator; anyone else, like an unknown Project, gets 404
+`Project not found`, and losing that standing before the answer is delivered
+withholds it. Responses are `Cache-Control: no-store`.
+
+The [route](../../src-server/routes/projects/project-open-factory-routes.ts)
+resolves the Project's verified execution root (`resolveProjectExecutionRoot`,
+the root a start would use) and the
+[reader](../../src-server/services/projects/project-open-factory.ts) passes
+its real path to `inspectOpenFactoryProject` from the published
+`@kontourai/flow-agents/open-factory-inspection` package, with at most 200
+stages and 200 kept diagnostics. The inspector reads only the spec's layout
+and referenced prompt files, refuses links, special files and paths outside
+the root, and runs, fetches and writes nothing. The commit is read through
+`readProjectRepository`: HEAD, and `git status` limited to the layout paths and
+referenced prompt files. Nothing is cached; concurrent requests for one root
+share a read, and a read is bounded at 20 seconds (503 past that, or when the
+inspector itself fails).
+
+The answer (`ProjectOpenFactoryView`,
+`@kontourai/station-contracts/project-open-factory`) is `state: 'absent'` with
+`reason` `no-checkout` (no verified checkout on this Station) or `no-factory`
+(no `factory.yaml` at its root), or `state: 'inspected'` with `status`
+(`complete`, `incomplete`, `invalid` or `unsupported`),
+`executionApproval: 'not-granted'`, the declared and supported spec versions
+and pinned revision, `source` (`git` with `commit` and `changed`,
+`not-a-repository` or `unknown`), a sha256 `digest` of the inspector's result,
+the diagnostic summary, `diagnostics` (severity, category, code, message,
+hint, file, pointer, line, column, rule) and an `inventory` that is `null`
+for an unsupported version or a refused `factory.yaml`. The inventory carries
+names, references, digests and text cut at 2,000 characters. Secret names
+are never resolved. It lists workers with effective settings, skills, the blueprint with
+handoffs and gates, automations and triggers, runners, webhooks, scorers,
+benchmark suites (names and counts), requested capabilities and rejected
+files. An invalid or unsupported declaration is a 200 answer carrying its
+diagnostics.
+
 ## Durable Project creation
 
 `POST /api/projects` optionally accepts a UUID `creationRequestId` alongside an
@@ -7708,6 +7751,15 @@ returns `supportsPatches: true`, creation and update accept an optional
 `patch` of `orbit`, `signal`, `sunrise` or `stripes`. Records created before
 patch support can omit the field. Clients should omit it when the host
 does not advertise support.
+
+With `supportsDashboard: true`, a person can save an Orbit dashboard on their
+own agent using `PATCH /api/orchestration/standing-agents/:id`. The optional
+`dashboard` contains ordered `sections` (each of `reply`, `pullRequests`,
+`schedule` and `runs` at most once) and up to six `shortcuts`. Each shortcut
+has a unique `label` (48 characters) and a plain text `prompt` (800 characters).
+Both lists are required and at least one must have an entry. A missing or
+unrecognized stored layout falls back to the default cards. Saving a layout
+does not send a message, grant access to a chat or change a routine.
 
 When the inventory returns `supportsCreateRequestId: true`, a client creating
 a local agent with a new chat can send a UUID in `createRequestId`. Reuse the
