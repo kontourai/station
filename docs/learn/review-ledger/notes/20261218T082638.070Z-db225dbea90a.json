@@ -1,0 +1,11 @@
+{
+  "revision": "9f7762d7bd04442aba5591ae6fc7749d5a723147",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The only manifest change since the last review rewords the tests/route-view-transitions.spec.ts rationale from 'opt-in page transitions' to Expressive motion; bucket (extended), surface, tier and exceptions are unchanged. The e2e coverage matrix row already describes the spec as Expressive motion with the same cases; the campaign plan and browser-smoke guide make no claim about this spec or its rationale.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The only manifest change since the last review rewords the tests/route-view-transitions.spec.ts rationale from 'opt-in page transitions' to Expressive motion; bucket (extended), surface, tier and exceptions are unchanged. The e2e coverage matrix row already describes the spec as Expressive motion with the same cases; the campaign plan and browser-smoke guide make no claim about this spec or its rationale.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"The only manifest change since the last review rewords the tests/route-view-transitions.spec.ts rationale from 'opt-in page transitions' to Expressive motion; bucket (extended), surface, tier and exceptions are unchanged. The e2e coverage matrix row already describes the spec as Expressive motion with the same cases; the campaign plan and browser-smoke guide make no claim about this spec or its rationale.","inputs":["tests/e2e-manifest.mjs"]}
+  ]
+}
