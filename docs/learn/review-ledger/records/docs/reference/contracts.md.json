@@ -470,6 +470,10 @@
 
     "packages/contracts/src/installation-analytics.ts",
 
+    "packages/contracts/src/__tests__/task-benchmark.test.ts",
+
+    "packages/contracts/src/task-benchmark.ts",
+
     "packages/contracts/src/project-open-factory.ts"
   ],
 
