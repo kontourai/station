@@ -577,7 +577,13 @@ describe('promotion full-regression workflow', () => {
       'container',
     ]) {
       const producer = release.jobs?.[id] ?? {};
-      expect(producer.needs, id).toEqual(['preflight', 'full-regression']);
+      expect(producer.needs, id).toEqual([
+        'preflight',
+        'full-regression',
+        ...(id.startsWith('desktop-') || ['android', 'container'].includes(id)
+          ? ['advisory']
+          : []),
+      ]);
       expect(producer.if, id).toContain(
         "needs['full-regression'].result == 'success'",
       );

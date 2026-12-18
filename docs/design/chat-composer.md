@@ -151,10 +151,11 @@ after that word, choosing a command replaces the word and keeps the text.
 `#` is detected for pull request references but opens no menu yet. Moving the
 caret out of the word closes its list, and a word longer than 256 characters
 is treated as pasted text. One
-[ranking rule](../../src-ui/src/utils/composerSearch.ts) orders commands, `@`
-files and the `/model` list: whole name, name prefix, a word
+[ranking rule](../../src-ui/src/utils/composerSearch.ts) orders commands and
+the `/model` list: whole name, name prefix, a word
 in the name, anywhere in the name, letters in order from a word start, then
-description words. Aliases count as names; ties keep a fixed order. The lists
+description words. Aliases count as names; ties keep a fixed order. `@` files
+keep the order the Station's workspace index ranks them in. The lists
 take Arrow keys, Enter and Tab from the textarea (Enter that ends an IME
 composition stays with the IME), name the highlighted row through
 `aria-activedescendant`, keep it on the same item while results refresh and

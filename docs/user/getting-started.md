@@ -1680,8 +1680,9 @@ Return sends. Shift+Return adds a line and Ctrl/Cmd+Return sends.
 
 In a project chat, type `@` followed by part of a file or folder path, then
 choose a result. You can type it anywhere in the message, including after an
-opening bracket or quote. Names that start with what you typed come first. A
-message can contain up to 64 file or folder mentions.
+opening bracket or quote. The closest matches come first, and files your
+`.gitignore` excludes, such as dependencies and build output, are not offered.
+A message can contain up to 64 file or folder mentions.
 Station keeps a compact chip in the draft. When you send the message, it
 expands the selection to a quoted full path within the selected workspace. Saved drafts retain the chip. If the
 workspace changes, or you reconnect or re-pair with different access, Station
