@@ -7,11 +7,10 @@ the desktop installer have separate controls.
 
 ## January 8 decisions after #6601
 
-Three of the original 14 reviews remain due **January 8, 2027**.
+Two of the original 14 reviews remain due **January 8, 2027**.
 
 | Preview | Evidence through [#6601](https://github.com/kontourai/station/pull/6601) | Remaining decision |
 | --- | --- | --- |
-| `chat-host-images` | The [host image tests](../../src-server/services/orchestration/__tests__/orchestration-host-images.test.ts) cover switching off during capture, shared storage, access loss and deletion. | Check for new fixes since the November 18 temporary folder repairs. The 30-day window ends December 18. Preserve the operator’s opt-out and verify older clients can still display admitted images. |
 | `chat-workspace` | Handoffs, partial history and review are still under development. | Keep the switch independent. Compare first unread, handoffs and patch review on desktop and phone. |
 | `fleet-consumer-probes` | A [loopback peer](../../src-server/runtime/bootstrap/__tests__/station-runtime-fleet-consumer-probes.test.ts) saw no completion while off, one while on and no more after switching off. | Verify with a contributing Station and keep separate consent for spending a completion. |
 
@@ -19,7 +18,7 @@ Workload budget settings graduated in #6579. Ten other reviews moved to
 **January 22**. Content trust and plugin recovery moved in #6579. Attention
 snoozes, GitHub automation observations, local speech, CLI Session reads,
 Session goals and Task review moved in #6601. Walkthroughs and Coordinator
-notes moved with their fixes below. Each record gives its own reason.
+notes moved with their fixes below, and host images moved to **February 5**. Each record gives its own reason.
 
 The [December 16 inventory](https://github.com/kontourai/station/tree/f62fef8f4e3742b2ad135b0965c161d5a5ed6413/config/feature-previews)
 had 123 records. [The inventory after #6601](https://github.com/kontourai/station/tree/04d552f5b4d235028342475a19a27f72161acb5e/config/feature-previews)
@@ -270,6 +269,42 @@ keep notes while either switch is off and keep `DELETE /coordinator`
 available. First decide whether removing the coordinator should keep its
 notes, which come back on the next designation, and record a live on and off
 comparison.
+
+## Host images wait for a setting
+
+No host image fix landed after #4755 on November 18, so the original window
+closed December 18. The December 17 review then found that a chat on another
+Station showed or hid its stored images by this client's own choice, though
+the copies come from that Station. It now reads that Station's catalog. The
+[next review](../../config/feature-previews/chat-host-images.json) moves from
+January 8 to February 5. The earliest graduation date is January 17.
+
+This is the only preview on by default, and operators who turned it off have
+that choice saved. Removing the switch would turn copying back on for them, so
+graduation needs an ordinary setting that inherits the saved choice. Older
+clients show stored images only while the catalog lists this preview as
+enabled, so the host must keep serving an enabled entry marked graduated. A
+transitional entry is dropped by the SDK, as the
+[catalog tests](../../src-ui/src/components/chat/__tests__/host-images-catalog.test.tsx)
+show. Which files are admitted stays unchanged.
+
+## Dynamic route publications stays in preview
+
+The December 17 review found that the operator could not clear a saved
+approval origin while the preview was off, and that Reset Station settings
+failed whenever one was saved. The origin then took effect again when the
+preview was turned back on. Clearing now needs only the operator, in either
+state, and restores the legacy startup origin. Saving a new origin still needs
+the preview. The [next review](../../config/feature-previews/dynamic-route-publications.json)
+moves from January 10 to January 22.
+
+The [config route tests](../../src-server/routes/system/__tests__/config.routes.test.ts)
+and [consent listener tests](../../src-server/runtime/consent/__tests__/consent-listener.test.ts)
+cover clearing in both states, turning the preview off with a review open,
+and removed origins across a restart. Physical-device pairing and a live on
+and off comparison are still owed. Combining it with other network previews
+must keep discovery, the saved origin and listener publication separate, and
+keep the per-request origin check.
 
 ## Original December 16 assessment
 
