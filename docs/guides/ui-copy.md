@@ -38,6 +38,10 @@ of telling the user what happened.
    that name in `title`.
    - Bad: `<button title="Save">Save</button>`
    - Good: `<button>Save</button>`
+   - Use a short verb when the surrounding UI names the object. Keep scope
+     and consequences visible near the action. In a dialog or editor, group
+     actions at the trailing edge with Cancel first and the primary action
+     last. Check wrapping and tap targets on a phone in both themes.
 5. **Sentence case** throughout Station, including buttons, headings, toast
    eyebrows and labels. Write "Chat settings" and preserve the spelling of
    proper names such as GitHub and Claude Code. Keep the capitalization of

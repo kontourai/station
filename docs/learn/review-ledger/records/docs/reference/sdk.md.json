@@ -956,6 +956,24 @@
 
     "packages/sdk/src/__tests__/resourcePosture.test.ts",
 
+    "packages/sdk/src/__tests__/task-room-work-recovery.test.ts",
+
+    "packages/sdk/src/client/shared-task-presence.ts",
+
+    "packages/sdk/src/__tests__/shared-task-presence.test.ts",
+
+    "packages/contracts/src/project-shared-task.ts",
+
+    "src-ui/src/views/account/guest-task-presence.ts",
+
+    "packages/sdk/src/client/shared-answer-review.ts",
+
+    "packages/sdk/src/__tests__/shared-answer-review.test.ts",
+
+    "packages/contracts/src/task-review.ts",
+
+    "src-ui/src/views/account/GuestAnswerReview.tsx",
+
     "packages/sdk/src/query-domains/fleetPlacement.ts",
 
     "packages/sdk/src/query-domains/projectTaskConnections.ts",
@@ -967,8 +985,6 @@
     "packages/sdk/src/query-domains/taskWriteBack.ts",
 
     "packages/sdk/src/__tests__/taskWriteBack.test.ts",
-
-    "packages/sdk/src/__tests__/task-room-work-recovery.test.ts",
 
     "packages/sdk/src/audioActivity.ts",
 

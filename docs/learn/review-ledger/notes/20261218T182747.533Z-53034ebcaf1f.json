@@ -1,0 +1,7 @@
+{
+  "revision": "0d29c54ba44e1c170be39fdd8ec41b8681fde946",
+
+  "notes": [
+    {"path":"docs/design/pane-host-contract.md","note":"Checked after the SDK root added sharedAnswerReviewQueryKey. The pane host surface, ErrorState publication plan and related-panes contract do not depend on Task review query exports.","inputs":["docs/design/pane-host-contract.md","packages/sdk/src/index.ts"]}
+  ]
+}

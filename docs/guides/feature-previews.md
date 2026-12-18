@@ -125,10 +125,14 @@ its choice from the catalog at each entry point; any server operation it uses
 keeps its ordinary access checks and is not gated by the preview.
 
 Task review keeps its constructor-owned catalog definition and its existing
-anchored-feedback access checks. The independent code-review leaves additionally
-bind that same definition in runtime composition and select the current choice
-before requests, reviewer effects and result delivery. When off, these new leaves
-return the typed 404 below. The switch grants no execution authority.
+anchored-feedback access checks. Code review binds that definition in runtime
+composition and checks the current choice before requests, reviewer effects
+and result delivery. [Shared answer comments](../reference/api.md#shared-answer-comments)
+and answer decisions require both **Task review** and **Shared Task agents**.
+Turning Task review off and back on invalidates pending comment and decision
+responses. While it is off, code review and shared answer comments return
+the typed 404 below. Decision reads and writes return 404 without disclosing
+the answer. The switch grants no execution or approval authority.
 
 ## Gate every entry point
 
@@ -178,6 +182,13 @@ For optional augmentation of an existing operation (such as fleet probing),
 the disabled branch may continue the existing core behavior with the preview
 work omitted. Document and test that fallback explicitly. A direct request
 for the preview-only capability receives a refusal rather than empty success.
+
+For example, [Shared Task presence](../reference/api.md#shared-task-presence)
+adds optional hints to an existing history stream. With the preview off,
+ordinary Brief and Chat updates continue without a roster or renewal timer.
+A direct GET or POST to the presence route returns the disabled response.
+The [route tests](../../src-server/routes/projects/__tests__/shared-task-presence.test.ts)
+check both paths and the removal of a queued hint after access changes.
 
 ### Disabled HTTP refusal
 

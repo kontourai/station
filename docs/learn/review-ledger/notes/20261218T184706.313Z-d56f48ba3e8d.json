@@ -1,0 +1,7 @@
+{
+  "revision": "49a31e77cbbc3788eecd2f3bc6da2eb25adaf5da",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked after task-review-comments.ts and task-review-limits.ts folded back into task-review.ts. TASK_REVIEW_LIMITS (including captureDimension 32768) and parseSharedAnswerReviewCreate and parseSharedAnswerReviewAppend still come from the task-review subpath with the same values. task-room-work.ts now keeps its own selection limits of 200 events and 4000 characters, and task-room-shared-work.test.ts asserts they equal the review limits.","inputs":["docs/reference/contracts.md","packages/contracts/src/task-review.ts","packages/contracts/src/task-room-work.ts"]}
+  ]
+}
