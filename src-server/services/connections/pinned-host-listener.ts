@@ -39,7 +39,11 @@ import {
   type HostIdentity,
   loadOrCreateHostIdentity,
 } from '../../security/host-identity.js';
-import { runInPinnedHostScope } from '../../security/pinned-host-scope.js';
+import {
+  markPinnedHostRequest,
+  openPinnedHostScope,
+  runInPinnedHostScope,
+} from '../../security/pinned-host-scope.js';
 import {
   INTERNAL_API_TOKEN_HEADER,
   INTERNAL_PROXY_CALLER_HEADER,
@@ -325,7 +329,19 @@ export class PinnedHostListener {
         if (carriesRefusedHeader((name) => request.headers.has(name))) {
           return refusal(400, 'direct_connection_required');
         }
-        return runInPinnedHostScope(pin, () => app.fetch(request, env));
+        // The scope ends with the connection that carried the request, so
+        // nothing created while handling it stays pinned afterwards.
+        const pinned = openPinnedHostScope(pin);
+        markPinnedHostRequest(request, pin);
+        const outgoing = (
+          env as { outgoing?: { once(event: 'close', end: () => void): void } }
+        ).outgoing;
+        if (!outgoing) {
+          // No response object to follow: pinned for the handler alone.
+          return runInPinnedHostScope(pin, () => app.fetch(request, env));
+        }
+        outgoing.once('close', pinned.end);
+        return pinned.run(() => app.fetch(request, env));
       },
       hostname: LISTEN_ADDRESS,
       createServer: createHttpsServer,
@@ -365,7 +381,9 @@ export class PinnedHostListener {
           socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
           return;
         }
-        runInPinnedHostScope(pin, () => {
+        const pinned = openPinnedHostScope(pin);
+        socket.once('close', pinned.end);
+        pinned.run(() => {
           for (const listener of gateway) listener(request, socket, head);
         });
       };

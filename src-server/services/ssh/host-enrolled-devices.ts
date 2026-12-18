@@ -8,14 +8,14 @@
  * this file holds the rest. Two properties make that safe in both
  * directions:
  *
- * - The registry stores the hash of the credential under a separate domain
+ * - The registry stores a keyed hash of the credential
  *   ({@link hostEnrolledCredentialDigest}). An earlier Station hashes a
  *   presented credential the ordinary way, never matches, and so never
  *   accepts a host-enrolled credential on its plain listener.
  * - A record whose entry here is missing or unreadable has no identity pin
  *   to check, so this Station never matches it either.
  */
-import { createHash } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import {
   type HostEnrolledMintKind,
   isHostEnrolledMintKind,
@@ -30,7 +30,7 @@ export const HOST_ENROLLED_DEVICES_FILE = 'host-enrolled-devices.json';
 const MAX_FILE_BYTES = 256 * 1024;
 const PIN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 const DEVICE_KEY_PATTERN = /^[A-Za-z0-9_-]{87}$/;
-const CREDENTIAL_DOMAIN = 'station-host-enrolled-credential/v1\n';
+const CREDENTIAL_DOMAIN = 'station-host-enrolled-credential/v1';
 
 /** A `desktop-host` record unused for this long no longer authenticates. */
 export const HOST_ENROLLED_IDLE_EXPIRY_MS = 90 * 24 * 60 * 60 * 1000;
@@ -43,12 +43,15 @@ export interface HostEnrollmentBinding {
   readonly deviceKey: string;
 }
 
-/** The registry's `credentialHash` for a host-enrolled credential. */
+/**
+ * The registry's `credentialHash` for a host-enrolled credential: an HMAC
+ * keyed by a fixed domain, not a hash of the credential with a prefix. A
+ * prefixed hash would equal the ordinary hash of `prefix + credential`, a
+ * string a caller could present wherever a record is read as ordinary. No
+ * string hashes to this value.
+ */
 export function hostEnrolledCredentialDigest(credential: string): Buffer {
-  return createHash('sha256')
-    .update(CREDENTIAL_DOMAIN)
-    .update(credential)
-    .digest();
+  return createHmac('sha256', CREDENTIAL_DOMAIN).update(credential).digest();
 }
 
 function parseBinding(value: unknown): HostEnrollmentBinding | undefined {

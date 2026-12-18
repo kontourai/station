@@ -20,6 +20,7 @@ import {
   getRuntimeAuthenticatedRequestPrincipal,
   isBoundLocalGrantMintedOperator,
   isBoundRuntimeLocalOperator,
+  isRuntimeRequestPrincipalCurrent,
 } from '../security/runtime-request-security.js';
 import { PinnedHostListener } from '../services/connections/pinned-host-listener.js';
 import type { EventBus } from '../services/orchestration/event-bus.js';
@@ -48,13 +49,15 @@ interface ProbeApp {
     handler: (c: {
       req: { raw: Request };
       json: (body: unknown) => Response;
-    }) => Response,
+    }) => Response | Promise<Response>,
   ): void;
 }
 
 export async function startPinnedHostStation(options: {
   homeDir: string;
   preview?: boolean;
+  /** Called by the probe route, inside the request that reached it. */
+  onProbe?: (request: Request) => void | Promise<void>;
 }) {
   const { homeDir } = options;
   const security = new EnvironmentSecurityService({ homeDir });
@@ -106,7 +109,8 @@ export async function startPinnedHostStation(options: {
           allowedOrigins: [],
         },
       });
-      (app as unknown as ProbeApp).get(PINNED_HOST_PROBE_PATH, (c) => {
+      (app as unknown as ProbeApp).get(PINNED_HOST_PROBE_PATH, async (c) => {
+        await options.onProbe?.(c.req.raw);
         const principal = getRuntimeAuthenticatedRequestPrincipal(c.req.raw);
         return c.json({
           mintKind: principal?.mintKind ?? null,
@@ -132,6 +136,9 @@ export async function startPinnedHostStation(options: {
     audit,
     issued,
     plain: `http://127.0.0.1:${port}`,
+    /** Whether a request's principal would still be admitted, checked now. */
+    isCurrent: (request: Request) =>
+      isRuntimeRequestPrincipalCurrent(request, security),
     setPreview: async (enabled: boolean) => {
       state.preview = enabled;
       await pinned.reconcile();

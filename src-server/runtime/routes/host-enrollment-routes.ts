@@ -8,11 +8,16 @@
  * {@link HostEnrollmentRequests}: the request arrived on the pinned
  * listener, straight from this computer, carrying no credential of any
  * kind, and proves a nonce only the owner of the Station home could write.
+ *
+ * Nothing is counted before a proof holds. A request that names no request
+ * file costs one file lookup and a request for no pending challenge one map
+ * lookup, so a caller that cannot write to the home can neither be issued a
+ * credential nor use up the limits and lock the owner out. The limits (five
+ * reservations a minute, three pending) apply to proven requests.
  */
 
 import { PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH } from '@kontourai/station-contracts/environment-security';
 import type { Context } from 'hono';
-import { BoundedAttemptBudget } from '../../security/bounded-attempt-budget.js';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import type {
   HostEnrollmentRefusal,
@@ -33,8 +38,6 @@ import {
 import type { StationHttpApp } from '../bootstrap/station-http-app.js';
 
 const MAX_BODY_BYTES = 2_048;
-/** Bounds the work an unauthenticated local caller can ask for. */
-const TRANSPORT_ATTEMPTS_PER_MINUTE = 60;
 
 const REFUSAL_STATUS: Record<
   HostEnrollmentRefusal,
@@ -77,13 +80,9 @@ export function configureHostEnrollmentRoutes(
 ): void {
   const now = options.now ?? Date.now;
   options.listener()?.bindEnvironment(() => options.pairing.environmentId());
-  const transport = new BoundedAttemptBudget({ maxTrackedEntries: 2 });
 
   /** The request state, or the response that refuses this caller. */
-  const admit = (
-    c: Context,
-    step: 'reserve' | 'complete',
-  ): HostEnrollmentRequests | Response => {
+  const admit = (c: Context): HostEnrollmentRequests | Response => {
     const listener = options.listener();
     const enrollment = listener?.enrollment();
     if (!listener || !enrollment) {
@@ -118,22 +117,6 @@ export function configureHostEnrollmentRoutes(
     }
     if (new URL(c.req.url).search) {
       return c.json({ error: 'invalid_request' }, 400);
-    }
-    const attempt = transport.reserve(
-      'host-enrollment-transport',
-      step,
-      TRANSPORT_ATTEMPTS_PER_MINUTE,
-      60_000,
-      now(),
-    );
-    if (attempt.kind === 'rate-limited') {
-      return c.json(
-        { error: 'enrollment_limited' },
-        429,
-        attempt.retryAfterSeconds === undefined
-          ? undefined
-          : { 'Retry-After': String(attempt.retryAfterSeconds) },
-      );
     }
     return enrollment;
   };
@@ -175,7 +158,7 @@ export function configureHostEnrollmentRoutes(
 
   app.post(PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH, async (c) => {
     c.header('Cache-Control', 'no-store');
-    const enrollment = admit(c, 'reserve');
+    const enrollment = admit(c);
     if (enrollment instanceof Response) return enrollment;
     const body = await readBody(c.req.raw);
     if (!body) return refuse(c, 'invalid_request');
@@ -203,7 +186,7 @@ export function configureHostEnrollmentRoutes(
     `${PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH}/:id/complete`,
     async (c) => {
       c.header('Cache-Control', 'no-store');
-      const enrollment = admit(c, 'complete');
+      const enrollment = admit(c);
       if (enrollment instanceof Response) return enrollment;
       // The body is read first; from here to the decision nothing awaits.
       const body = await readBody(c.req.raw);

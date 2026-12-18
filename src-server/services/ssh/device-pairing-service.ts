@@ -2913,7 +2913,10 @@ export class DevicePairingService {
       parent.alias ||
       parent.device.id !== expectedDeviceId ||
       parent.device.revokedAt !== null ||
-      this.#isPendingRelayDevice(parent.device)
+      this.#isPendingRelayDevice(parent.device) ||
+      // #6019: a host-enrolled device has no second credential. An alias is
+      // an ordinary bearer, which the plain listener would accept.
+      parent.device.hostEnrollment !== undefined
     )
       throw new DevicePairingError('invalid_request');
     if (
@@ -4564,7 +4567,11 @@ export class DevicePairingService {
       ...registry,
       devices: registry.devices.map((device) => {
         if (!device.hostEnrollment) return device;
-        bindings.set(device.id, device.hostEnrollment);
+        // A revoked device never authenticates again, so its binding is
+        // dropped rather than kept for as long as the record is listed.
+        if (device.revokedAt === null) {
+          bindings.set(device.id, device.hostEnrollment);
+        }
         const {
           hostEnrollment: _hostEnrollment,
           locality: _locality,

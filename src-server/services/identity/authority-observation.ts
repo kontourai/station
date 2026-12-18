@@ -264,6 +264,17 @@ function readFreshCredentialFacts(
   captured: CapturedAuthorityObservation,
   security: AuthorityObservationSecurity,
 ): FreshCredentialFacts {
+  // #6019: every lookup below is for this request's own credential.
+  return runAsRequest(request, () =>
+    freshCredentialFacts(request, captured, security),
+  );
+}
+
+function freshCredentialFacts(
+  request: Request,
+  captured: CapturedAuthorityObservation,
+  security: AuthorityObservationSecurity,
+): FreshCredentialFacts {
   const current = isRuntimeRequestPrincipalCurrent(request, security);
   const device =
     captured.capturedDevice === undefined

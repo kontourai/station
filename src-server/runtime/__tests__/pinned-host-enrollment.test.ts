@@ -54,11 +54,16 @@ afterEach(async () => {
 });
 
 async function startStation(
-  options: { homeDir?: string; preview?: boolean } = {},
+  options: {
+    homeDir?: string;
+    preview?: boolean;
+    onProbe?: (request: Request) => void | Promise<void>;
+  } = {},
 ) {
   const station = await startPinnedHostStation({
     homeDir: options.homeDir ?? makeTempDir('station-pinned-host-'),
     ...(options.preview === undefined ? {} : { preview: options.preview }),
+    ...(options.onProbe ? { onProbe: options.onProbe } : {}),
   });
   cleanups.push(() => station.stop());
   return station;
@@ -408,6 +413,66 @@ describe('#6019 pinned local listener', () => {
     expect((await probe(underNewIdentity, enrolled.credential)).status).toBe(
       401,
     );
+  });
+});
+
+describe('#6019 what a pinned request leaves behind', () => {
+  test('a listener opened while a pinned request is handled does not accept the credential', async () => {
+    // What turning on the Wi-Fi listener from the Station app does: a plain
+    // server is created and bound inside the request that asked for it.
+    let credential = '';
+    let side: { origin: string; server: Server } | undefined;
+    let station: Station | undefined;
+    const openSideListener = async () => {
+      if (side || !station) return;
+      const pairing = station.security.devicePairing;
+      const server = createHttpServer((_incoming, response) =>
+        response.end(String(pairing.verifyCredential(credential))),
+      );
+      await listen(server, 0);
+      const address = server.address();
+      const port = typeof address === 'object' && address ? address.port : 0;
+      side = { origin: `http://127.0.0.1:${port}`, server };
+    };
+    station = await startStation({ onProbe: openSideListener });
+    const host = resolvePinnedHost(station.homeDir);
+    credential = (await enroll(station)).credential;
+
+    expect((await probe(host, credential)).status).toBe(200);
+
+    expect(side).toBeDefined();
+    // The pinned request is over. Its listener is an ordinary one.
+    const origin = side?.origin ?? '';
+    await expect
+      .poll(async () => (await fetch(origin)).text(), { timeout: 2000 })
+      .toBe('false');
+    expect(await (await fetch(origin)).text()).toBe('false');
+    // The pinned listener itself still accepts it.
+    expect((await probe(host, credential)).status).toBe(200);
+  });
+
+  test('a pinned request’s principal can be checked again from elsewhere, until it is revoked', async () => {
+    let captured: Request | undefined;
+    const station = await startStation({
+      onProbe: (request) => {
+        captured = request;
+      },
+    });
+    const host = resolvePinnedHost(station.homeDir);
+    const enrolled = await enroll(station);
+    expect((await probe(host, enrolled.credential)).status).toBe(200);
+    const pinnedRequest = captured as Request;
+
+    // From the test's own context, after the response was sent: what a
+    // stream does when another request causes an event for it.
+    expect(station.isCurrent(pinnedRequest)).toBe(true);
+
+    station.security.devicePairing.revokeDevice(
+      enrolled.device.id,
+      'operator-credential',
+    );
+    expect(station.isCurrent(pinnedRequest)).toBe(false);
+    expect((await probe(host, enrolled.credential)).status).toBe(401);
   });
 });
 

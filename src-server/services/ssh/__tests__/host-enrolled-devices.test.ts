@@ -4,7 +4,7 @@
  * enrollment, below every route and listener.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -234,6 +234,85 @@ describe('host-enrolled devices in the pairing store', () => {
       expect(pairing.verifyCredential(first.credential)).toBe(false);
       expect(pairing.verifyCredential(second.credential)).toBe(true);
     });
+  });
+
+  test('no string hashes to the stored value, so a record read as ordinary matches nothing', () => {
+    const clock = { now: Date.parse('2026-12-18T12:00:00Z') };
+    const homeDir = makeTempDir('station-host-enrolled-');
+    const { credential, device } = mint(start(homeDir, clock));
+    const stored = (
+      JSON.parse(
+        readFileSync(join(homeDir, 'security', 'paired-devices.json'), 'utf8'),
+      ) as { devices: Array<Record<string, unknown>> }
+    ).devices.find((record) => record.id === device.id);
+    // What a prefixed hash would have allowed: presenting the prefix and
+    // the credential as one string to a reader that hashes it plainly.
+    const prefixed = [
+      `station-host-enrolled-credential/v1\n${credential}`,
+      `station-host-enrolled-credential/v1${credential}`,
+    ];
+    for (const candidate of prefixed) {
+      expect(stored?.credentialHash).not.toBe(
+        createHash('sha256').update(candidate).digest('base64url'),
+      );
+    }
+
+    // This Station, with the binding lost, reads the record as ordinary.
+    rmSync(join(homeDir, 'security', HOST_ENROLLED_DEVICES_FILE));
+    const restarted = start(homeDir, clock);
+    for (const candidate of [credential, ...prefixed]) {
+      expect(restarted.verifyCredential(candidate)).toBe(false);
+      expect(
+        runInPinnedHostScope(PIN, () => restarted.verifyCredential(candidate)),
+      ).toBe(false);
+    }
+  });
+
+  test('a host-enrolled device is never given a second, ordinary credential', () => {
+    const clock = { now: Date.parse('2026-12-18T12:00:00Z') };
+    const pairing = start(makeTempDir('station-host-enrolled-'), clock);
+    const { credential, device } = mint(pairing);
+
+    expect(() =>
+      runInPinnedHostScope(PIN, () =>
+        pairing.issueRelayCredentialAlias(credential, device.id),
+      ),
+    ).toThrowError(DevicePairingError);
+    expect(() =>
+      pairing.issueRelayCredentialAlias(credential, device.id),
+    ).toThrowError(DevicePairingError);
+  });
+
+  test('a revoked device keeps its registry record and loses its binding', () => {
+    const clock = { now: Date.parse('2026-12-18T12:00:00Z') };
+    const homeDir = makeTempDir('station-host-enrolled-');
+    const pairing = start(homeDir, clock);
+    const kept = mint(pairing);
+    const revoked = mint(pairing);
+
+    pairing.revokeDevice(revoked.device.id, 'operator-credential');
+
+    const bindings = JSON.parse(
+      readFileSync(
+        join(homeDir, 'security', HOST_ENROLLED_DEVICES_FILE),
+        'utf8',
+      ),
+    ) as { devices: Record<string, unknown> };
+    expect(Object.keys(bindings.devices)).toEqual([kept.device.id]);
+    const registry = JSON.parse(
+      readFileSync(join(homeDir, 'security', 'paired-devices.json'), 'utf8'),
+    ) as { devices: Array<Record<string, unknown>> };
+    const record = registry.devices.find(
+      (item) => item.id === revoked.device.id,
+    );
+    // Still an ordinary record an earlier Station can read.
+    expect(record).not.toHaveProperty('mintKind');
+    expect(record?.revokedAt).toEqual(expect.any(Number));
+    expect(
+      runInPinnedHostScope(PIN, () =>
+        start(homeDir, clock).verifyCredential(revoked.credential),
+      ),
+    ).toBe(false);
   });
 
   test('refuses a host-enrolled kind without its binding, and a binding without the kind', () => {

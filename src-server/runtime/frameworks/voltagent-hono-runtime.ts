@@ -21,6 +21,7 @@ import {
   createVoltAgentApp,
   type HonoServerConfig,
 } from '@voltagent/server-hono';
+import { runOutsidePinnedHostScope } from '../../security/pinned-host-scope.js';
 import type { LanDiscovery } from '../../services/connections/lan-discovery.js';
 import type { LanListeners } from '../../services/connections/lan-listener.js';
 import type { PinnedHostListener } from '../../services/connections/pinned-host-listener.js';
@@ -80,7 +81,10 @@ export function stationHonoServer(
         };
         const createServer = () => {
           const next = createAdaptorServer({
-            fetch: app.fetch.bind(app),
+            // #6019: a plain listener is never the pinned one, even when it
+            // was opened while a pinned request was being handled.
+            fetch: (request, env) =>
+              runOutsidePinnedHostScope(() => app.fetch(request, env)),
             // The request URL's host when a request names none (HTTP/1.0
             // without Host), as VoltAgent's own provider passes it.
             hostname,

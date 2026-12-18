@@ -16,7 +16,10 @@ import {
 import type { DeploymentAuthenticationService } from '../services/identity/deployment-authentication-service.js';
 import { isOperatorSessionRead } from '../services/identity/operator-sessions.js';
 import type { ClientProtocolPolicy } from './client-protocol-admission.js';
-import type { HostEnrolledMintKind } from './pinned-host-scope.js';
+import {
+  type HostEnrolledMintKind,
+  runAsRequest,
+} from './pinned-host-scope.js';
 import type { StationOriginPolicy } from './station-browser-origins.js';
 
 export type RuntimePeerClass = 'loopback' | 'remote' | 'absent';
@@ -1503,6 +1506,19 @@ export function isRuntimeRequestPrincipalCurrent(
  * that posts to `route`. `route.path` must be a concrete path.
  */
 export function runtimeRequestPrincipalMayAccessHttpRoute(
+  request: Request,
+  security: CurrentRuntimeRequestPrincipalSecurity,
+  route: { method: string; path: string },
+): boolean {
+  // #6019: decided as the request arrived, not as the caller happens to be
+  // running. A stream re-checking its principal for an event another request
+  // caused must neither lose a pinned credential nor borrow one.
+  return runAsRequest(request, () =>
+    principalMayAccessHttpRoute(request, security, route),
+  );
+}
+
+function principalMayAccessHttpRoute(
   request: Request,
   security: CurrentRuntimeRequestPrincipalSecurity,
   route: { method: string; path: string },
