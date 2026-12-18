@@ -36,7 +36,6 @@ import {
   sanitizeError,
   sanitizeFreeText,
 } from '@kontourai/station-shared/redaction';
-import { type HonoServerConfig } from '@voltagent/server-hono';
 import type { Context } from 'hono';
 import { cors } from 'hono/cors';
 import {
@@ -134,8 +133,9 @@ import {
   labelRuntimeRoutePath,
 } from './runtime-route-label.js';
 import { getTenantRequestContext } from './runtime-tenant-context.js';
+import type { StationHttpApp } from './station-http-app.js';
 
-type RuntimeApp = Parameters<NonNullable<HonoServerConfig['configureApp']>>[0];
+type RuntimeApp = StationHttpApp;
 
 const SECURE_DEVICE_SESSION_COOKIE = '__Host-station-device';
 export const LOOPBACK_DEVICE_SESSION_COOKIE = 'station-device';
