@@ -243,6 +243,15 @@ values can legitimately use `style`; `ResponsiveDialogSurface` is an existing
 example. Do not ban its measured viewport/anchor values or replace them with
 hardcoded offsets to satisfy a blanket “no inline styles” slogan.
 
+Chrome shares one invalidation set across every `:has()` that sits outside its
+selector's subject (`.a:has(.b) .c`). Because `:has()` arguments here include
+attribute selectors, any element insertion or removal, or a textarea's text
+rewrite, can restyle every element in the document that matches one of those
+subjects. Give such a subject a class, id or attribute, never only a tag or a
+`:not()`; [has-invalidation-scope.test.ts](../../src-ui/src/__tests__/has-invalidation-scope.test.ts)
+enforces this. For the same reason, work that runs on every keystroke or frame
+should avoid inserting and removing elements.
+
 Map a status value to a tone with the helpers in
 [station-tones.ts](../../src-ui/src/components/kontour/station-tones.ts) and
 render it with `StatusChip` (`components/StatusChip`): a dot, a soft fill and the
