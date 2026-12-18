@@ -258,9 +258,12 @@ and says why beside itself ("Choose an engine above to start", tied to Start by
 `aria-describedby`); the text field stays editable and keeps what is typed.
 Other drafts put the selected Project in **What would you like to do?**
 and keep **No project** available. The message box starts compact while recent
-work loads, then stays that size on established Home. If someone starts using
-the composer before Home confirms there is no prior work, Home keeps the
-composer in place when an engine is already ready. Without a runnable Agent,
+work loads, then stays that size on established Home. While Home cannot yet
+tell whether this is a first run (no Project or work is known), it shows one
+placeholder for up to three seconds rather than a composer it may replace. If
+the answer takes longer, the compact composer appears, and if someone starts
+using it before Home confirms there is no prior work, Home keeps the composer
+in place when an engine is already ready. Without a runnable Agent,
 the draft stays editable while Home checks whether first-run setup is needed.
 The first-run welcome still appears when needed and stays in place through
 sign-in. An Agent explicitly chosen before the compact composer settles can
