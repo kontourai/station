@@ -329,6 +329,85 @@ test('turning off the server preview hides the Agent preset and grouping', () =>
   ).toBe(true);
 });
 
+const savedViewsKey =
+  'station-usage-views:v1|env=anderson|principal=human:human%3Aaccount%3Aalice';
+const savedAgentView = {
+  id: 'saved-agents',
+  name: 'Agent spend',
+  days: 7,
+  groupBy: 'agent',
+  measure: 'reportedCost',
+  splitBy: '',
+  projectSlug: '',
+  chart: 'table',
+};
+
+test('an edited Agent tab falls back to By day when its preview turns off while open', () => {
+  const view = renderViews();
+  fireEvent.click(screen.getByRole('tab', { name: 'By agent' }));
+  change('Over', 'model');
+  fixture.agentEnabled = false;
+  view.rerender(<UsageViews />);
+  expect(screen.queryByRole('tab', { name: 'By agent' })).toBeNull();
+  const selected = screen.getByRole('tab', { selected: true });
+  expect(selected.textContent).toBe('By day');
+  expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(
+    selected.id,
+  );
+  fixture.agentEnabled = true;
+  view.rerender(<UsageViews />);
+  expect(
+    screen.getByRole('tab', { name: 'By agent', selected: true }),
+  ).toBeTruthy();
+  expect(
+    (screen.getByRole('combobox', { name: 'Over' }) as HTMLSelectElement).value,
+  ).toBe('model');
+});
+
+test('a saved Agent tab stays stored while its preview is off and returns when it is on', () => {
+  defaultStorage.set(savedViewsKey, JSON.stringify([savedAgentView]));
+  fixture.agentEnabled = false;
+  const view = renderViews();
+  expect(screen.queryByRole('tab', { name: 'Agent spend' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'New view' }));
+  change('Over', 'model');
+  fireEvent.change(screen.getByRole('textbox', { name: 'View name' }), {
+    target: { value: 'Models' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save view' }));
+  expect(
+    screen.getByRole('tab', { name: 'Models', selected: true }),
+  ).toBeTruthy();
+  expect(JSON.parse(defaultStorage.get(savedViewsKey) ?? '[]')).toEqual([
+    savedAgentView,
+    expect.objectContaining({ name: 'Models', groupBy: 'model' }),
+  ]);
+  expect(fixture.queries.some((query) => query.groupBy === 'agent')).toBe(
+    false,
+  );
+  fixture.agentEnabled = true;
+  view.rerender(<UsageViews />);
+  fireEvent.click(screen.getByRole('tab', { name: 'Agent spend' }));
+  expect(fixture.queries).toContainEqual(
+    expect.objectContaining({ days: 7, groupBy: 'agent', localOnly: true }),
+  );
+});
+
+test('an edited saved Agent tab falls back to By day when its preview turns off while open', () => {
+  defaultStorage.set(savedViewsKey, JSON.stringify([savedAgentView]));
+  const view = renderViews();
+  fireEvent.click(screen.getByRole('tab', { name: 'Agent spend' }));
+  change('Over', 'model');
+  fixture.agentEnabled = false;
+  view.rerender(<UsageViews />);
+  expect(screen.getByRole('tab', { selected: true }).textContent).toBe(
+    'By day',
+  );
+  expect(
+    screen.queryByRole('button', { name: 'Save changes to view' }),
+  ).toBeNull();
+});
+
 test('saves a configured view and reopens it as a tab after remount', async () => {
   const first = renderViews();
   fireEvent.click(screen.getByRole('button', { name: 'New view' }));

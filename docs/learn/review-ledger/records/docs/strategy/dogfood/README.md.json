@@ -1,0 +1,27 @@
+{
+  "path": "docs/strategy/dogfood/README.md",
+
+  "kind": "historical",
+
+  "state": "source-reviewed",
+
+  "summary": "Index for the closed set of twenty Flow reports from the retired station-delivery definition, with the retention rule for their evidence digests. Checked the report directories, the two JSON ledgers, the retention test, the archive verify command and the retirement record.",
+
+  "limits": "The retention test and the archive verify command were not run, and no archive was downloaded. The existence of the release on the archive repository was not checked. The reports themselves were not re-read for accuracy.",
+
+  "sources": [
+    "scripts/__tests__/dogfood-evidence-retention.test.ts",
+
+    "scripts/build-evidence-archive.mjs",
+
+    "docs/strategy/dogfood/evidence-archive.json",
+
+    "docs/strategy/dogfood/evidence-retention.json",
+
+    "docs/strategy/station-delivery-retirement.md",
+
+    "src-server/routes/evidence/flow-runs.ts"
+  ],
+
+  "checks": []
+}

@@ -341,6 +341,7 @@ import { RouteError } from '../../utils/route-error.js';
 import { bindLocalMediaPreviews } from '../bootstrap/local-media-runtime.js';
 import { admitBackgroundACPConnections } from '../bootstrap/runtime-background-tasks.js';
 import { registerConversationDeliveryShutdown } from '../bootstrap/runtime-shutdown.js';
+import type { StationHttpApp } from '../bootstrap/station-http-app.js';
 import {
   isSupervisedEnvironment,
   requestSupervisorHandoff,
@@ -480,7 +481,6 @@ import type { LoadedManagedPolicy } from '@kontourai/station-shared/managed-poli
 import { isStationNativeShellOrigin } from '@kontourai/station-shared/native-shell-origin';
 import { operatorCliCommand } from '@kontourai/station-shared/ports';
 import type { Agent } from '@voltagent/core';
-import type { HonoServerConfig } from '@voltagent/server-hono';
 import type { Context } from 'hono';
 import { setCookie } from 'hono/cookie';
 import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
@@ -961,7 +961,10 @@ import { DiagnosticsService } from '../../services/infra/diagnostics-service.js'
 import { OperatingStateService } from '../../services/infra/operating-state-service.js';
 import { createServerLogReader } from '../../services/infra/server-log-reader.js';
 import { createStationStorageProbe } from '../../services/infra/station-storage.js';
-import { createStorageReport } from '../../services/infra/storage-report.js';
+import {
+  createStorageReport,
+  scheduleStorageSamples,
+} from '../../services/infra/storage-report.js';
 import { TroubleshootService } from '../../services/infra/troubleshoot-service.js';
 import {
   createIntegrationStatusProbes,
@@ -1420,7 +1423,7 @@ import {
   createWorkspacePaneHostActorFor,
 } from './workspace-pane-host-actions.js';
 
-type HonoApp = Parameters<NonNullable<HonoServerConfig['configureApp']>>[0];
+type HonoApp = StationHttpApp;
 
 /**
  * #6048: what the reachability routes read about this Station. The routes
@@ -4895,17 +4898,8 @@ export function configureRuntimeRoutes(
   const storageReport = storagePreview
     ? createStorageReport(context.configLoader.getProjectHomeDir())
     : undefined;
-  if (storagePreview && storageReport && context.timers) {
-    const sample = () =>
-      storagePreview.select({
-        enabled: () => void storageReport.sample().catch(() => undefined),
-        disabled: () => {},
-      });
-    context.timers.push(
-      setTimeout(sample, 60_000).unref(),
-      setInterval(sample, 60 * 60_000).unref(),
-    );
-  }
+  if (storagePreview && storageReport && context.timers)
+    scheduleStorageSamples(storagePreview, storageReport, context.timers);
   context.app.route(
     '/api/diagnostics',
     createDiagnosticsRoutes(

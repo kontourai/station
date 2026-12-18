@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/project-settings-audit/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "An audit of the Project settings page for PR #4278: a control inventory of twelve sections, the repairs made, evidence and limits, a final validation dated 2026-10-28 and a follow-up on captures and hosted checks. Added on 2026-10-28 by commit d7a7e7f4d9 (PR #4278, fix(settings): preserve project drafts and clarify settings actions).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says readiness was not fully green and lists what still needed live qualification.",
+
+  "sources": [],
+
+  "checks": []
+}

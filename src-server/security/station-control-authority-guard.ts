@@ -544,6 +544,8 @@ export function createStationControlAuthorityGuard(
     if (!refusal) {
       if (
         (method === 'GET' && path === '/api/diagnostics/logs') ||
+        // #6294: the storage route requires a current bound operator too.
+        (method === 'GET' && path === '/api/diagnostics/storage') ||
         (method === 'POST' && path === '/api/orchestration/delegations') ||
         (method === 'POST' &&
           path === '/api/orchestration/commands' &&

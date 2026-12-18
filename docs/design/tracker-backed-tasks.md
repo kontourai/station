@@ -1,10 +1,11 @@
 # Tracker-backed Tasks
 
-Status: proposal in delivery on the `task/issue-tasks` branch. The epic is
-[#4003](https://github.com/kontourai/station/issues/4003), and this document
-is the specification its implementation lanes build against. It records no
-behavior that has landed; once the work lands, the owning guides and the
-glossary take over.
+Status: implemented. The epic
+[#4003](https://github.com/kontourai/station/issues/4003) closed on 2026-10-23
+when the `task/issue-tasks` branch merged (#4018). This document is the
+specification that work was built against, and later sections describe
+additions behind the Feature Previews they name. The [glossary](../glossary.md)
+owns current vocabulary; source and tests own shipped behavior.
 
 ## Thesis
 

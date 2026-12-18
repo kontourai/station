@@ -44,7 +44,6 @@ and nested byte budgets are bounded, including sparse arrays and surrogate
 escaping; element and member counts are bounded by the byte budget itself, not
 a fixed count (a 4,096-element cap refused Task documents of more than 4,096
 atoms, [#4007](https://github.com/kontourai/station/issues/4007)). The room
-
 working-state worker applies the same per-document bounds before it commits a
 write (`revisionEvidenceAdmission`). A Task document uses run snapshots, admits
 a 12,000-character proposal brief, and compacts deleted ranges while retaining
@@ -59,7 +58,6 @@ the shared 256-receipt / 4 MiB ledger. A full ledger refuses new references; a
 deterministic freeze refusal releases the unmarked claim so later saves can
 replace the candidate. See the [freeze policy](../../decisions/revision-evidence-freeze-policy.md).
 Missing compatible attribution is `attribution_unverified`; a portable
-
 file alone grants no trust. Returned records, exports and projections are cloned.
 
 [EventStore](../../../src-server/services/orchestration/event-store.ts) composes the
@@ -123,7 +121,7 @@ The current [StationRuntime composition](../../../src-server/runtime/bootstrap/s
 supplies no cancellation adapters, so its tracked operations declare cancellation
 unsupported; the generic interface is not a working universal stop button.
 Runtime passes one service to authenticated routes, conversation fork, attached
-Session handoff and fleet observation. [Request authority](../../../src-server/services/operations/action-operation-authority.ts)
+Session handoff, personal-host Walkthrough import and fleet observation. [Request authority](../../../src-server/services/operations/action-operation-authority.ts)
 derives the account/machine scope and current Session-read check.
 
 [FleetDispatchActionOperationObserver](../../../src-server/services/operations/fleet-dispatch-action-operation-observer.ts)
@@ -305,8 +303,11 @@ sent through `rejectUnexpectedFixtureRequest` when a spec uses its extended
 `test` fixture. It is not a global interceptor for every Playwright spec. Its
 explicit exceptions return the real routes' answers for requests every mounted
 App makes: the focus-presence POST's empty 204, and the managed-policy status GET's
-no-policy body (`{ state: 'none' }`, #4518). Journeys about focus or a managed
-policy must model those routes themselves.
+no-policy body (`{ state: 'none' }`, #4518). Two more cover requests every open
+conversation makes: the Session continuity GET's no-live-engine body
+(`{ live: false, rewind: 'none', fork: 'none' }`) and the automation-hold GET's
+not-held body (`{ held: false }`, #5869). Journeys about focus, a managed
+policy, an engine rewind or a held chat must model those routes themselves.
 
 **Profiling.** [Journey instrumentation](../../../tests/helpers/journey-profile.ts)
 uses Chromium CDP, React commit observation, storage and DOM counters without a
@@ -321,8 +322,10 @@ requires a clean committed baseline, owns child processes through the shared
 process helper, records exact replacement bytes, and verifies baseline,
 intended caught failure and restored pass. Restoration refuses to overwrite
 intervening edits. A nonzero exit from missing prerequisites or empty selection
-is not a caught behavioral defect. The mutation runner retains the canonical
-E2E runner's ownership of the Station app, home and ports. The opt-in UI-only
+is not a caught behavioral defect. The mutation runner starts only the case's
+focused test run, not a Station app. The default profiling lane runs each journey
+through the canonical E2E runner (`scripts/run-e2e-suite.mjs`), which keeps
+ownership of the Station app, home and ports. The opt-in UI-only
 profiling lane separately owns a production UI preview and browser process
 trees; it does not start a Station server or use a Station home.
 

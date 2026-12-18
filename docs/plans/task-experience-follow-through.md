@@ -1,6 +1,12 @@
 # Task experience follow-through
 
-Status: local cache and reload-recovery implementation is complete on one continuing branch,
+Status: historical. The branch below merged as
+[#4014](https://github.com/kontourai/station/pull/4014) on 2026-10-21, which
+closed #3707. #3703 is still open; the
+[tracker sync record](task-tracker-sync-upstream-gaps.md) covers its later
+work. The rest of this plan is the lane's record from before that merge.
+
+Status before the merge: local cache and reload-recovery implementation is complete on one continuing branch,
 `feat/task-epic-follow-through`. Open one pull request after the owned work is
 complete. The branch starts from published consolidation revision
 `d96f54887837be058c5e5119b8028daab0befea1`; it does not reopen the frozen
