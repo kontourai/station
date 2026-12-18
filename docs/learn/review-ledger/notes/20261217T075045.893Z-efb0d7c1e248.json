@@ -1,0 +1,7 @@
+{
+  "revision": "a10e733bc3dd297345c9807e26ed1a7f0bca0627",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"#5900: Added the surface-deep-link row: surfaceDeepLink/activityDeepLink/SessionMessageAnchor plus conversationReferenceUrl, conversationReferenceLinkTargets and parseConversationReferenceIds (pure, environment-free) and their only consumers (src-ui composer, src-server conversation-reference-read.ts). conversation-reference-read.ts change is the rule importing these helpers; no other claim in this reference cites the reference-link spelling.","inputs":["docs/reference/contracts.md","src-server/routes/chat/conversation-reference-read.ts"]}
+  ]
+}

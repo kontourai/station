@@ -1,0 +1,9 @@
+{
+  "revision": "d7dd6db4e92e9763aae618666aca44f7659a7313",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Card now requires both the live Browser experience switch and the host access answer for agent actions, re-reads access on disagreement, and removes the page on a refused list read. Ownership and placement claims unchanged; guide updated.","inputs":["src-ui/src/components/browser-activity/InlineBrowserActivity.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Card now requires both the live Browser experience switch and the host access answer for agent actions, re-reads access on disagreement, and removes the page on a refused list read. Ownership and placement claims unchanged; guide updated.","inputs":["src-ui/src/components/browser-activity/InlineBrowserActivity.tsx"]}
+  ]
+}

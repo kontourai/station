@@ -1,0 +1,11 @@
+{
+  "revision": "fe7a8a852494c63a5bff1cd6f41c386fb1661776",
+
+  "notes": [
+    {"path":"docs/decisions/browser-agent-actions-and-bound-channel.md","note":"Guide edit adds inline access loss and Browser experience interaction only; the decision record, capability design and replay design claims citing it are unchanged.","inputs":["docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"Guide edit adds inline access loss and Browser experience interaction only; the decision record, capability design and replay design claims citing it are unchanged.","inputs":["docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"Guide edit adds inline access loss and Browser experience interaction only; the decision record, capability design and replay design claims citing it are unchanged.","inputs":["docs/guides/browser-workspace.md"]}
+  ]
+}

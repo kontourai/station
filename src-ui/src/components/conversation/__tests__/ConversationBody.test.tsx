@@ -112,6 +112,25 @@ vi.mock('../../../contexts/VoiceProviderContext', () => ({
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => flags,
 }));
+// What the body hands the browser activity owner, recorded per render; the
+// owner itself is covered by its mounted-caller tests.
+const browserActivity = vi.hoisted(() => ({
+  props: [] as { enabled: boolean; experienceEnabled?: boolean }[],
+}));
+vi.mock('../../../float-over-chat/BoundBrowserActivityProvider', () => ({
+  BoundBrowserActivityProvider: ({
+    children,
+    enabled,
+    experienceEnabled,
+  }: {
+    children: React.ReactNode;
+    enabled: boolean;
+    experienceEnabled?: boolean;
+  }) => {
+    browserActivity.props.push({ enabled, experienceEnabled });
+    return children;
+  },
+}));
 vi.mock('../../../hooks/useActiveChatSessions', () => ({
   useSendMessage: () => vi.fn(),
   useCancelMessage: () => vi.fn(),
@@ -150,6 +169,7 @@ afterEach(() => {
   cleanup();
   unavailableAgent = undefined;
   flags.clear();
+  browserActivity.props = [];
   workState.current = {
     supported: false,
     settled: {},
@@ -1202,5 +1222,60 @@ test.each(['operator', 'read-only', 'unknown', 'other-station'] as const)(
       ).toBeTruthy();
       expect(screen.queryByRole('link', { name: 'Open providers' })).toBeNull();
     }
+  },
+);
+
+test.each([
+  { inline: false, experience: false },
+  { inline: false, experience: true },
+  { inline: true, experience: false },
+  { inline: true, experience: true },
+])(
+  'the transcript passes the live inline ($inline) and Browser experience ($experience) switches to its browser activity',
+  async ({ inline, experience }) => {
+    if (inline) flags.add('inline-browser-activity');
+    if (experience) flags.add('browser-experience');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (input) =>
+        Response.json({
+          success: true,
+          data: String(input).endsWith('/api/agents') ? [agent] : [],
+        }),
+      ),
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    clients.push(client);
+    const tree = () => (
+      <QueryClientProvider client={client}>
+        <PreviewProvider>
+          <Harness
+            route="host"
+            sessionFacts={{
+              messages: [
+                { id: 'ask', role: 'user', content: 'Look', timestamp: 0 },
+              ],
+            }}
+          />
+        </PreviewProvider>
+      </QueryClientProvider>
+    );
+    const view = render(tree());
+    await waitFor(() =>
+      expect(browserActivity.props.at(-1)).toEqual({
+        enabled: inline,
+        experienceEnabled: experience,
+      }),
+    );
+    // Switching Browser experience while the chat is open reaches the owner.
+    if (experience) flags.delete('browser-experience');
+    else flags.add('browser-experience');
+    view.rerender(tree());
+    expect(browserActivity.props.at(-1)).toEqual({
+      enabled: inline,
+      experienceEnabled: !experience,
+    });
   },
 );

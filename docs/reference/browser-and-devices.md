@@ -1242,6 +1242,14 @@ viewer, stops and waits for FFmpeg, and removes staging before cancellation
 finishes. A cancelled recording is not published. Station bounds its cleanup
 waits and reports a shutdown failure if cleanup cannot finish.
 
+Turning Walkthroughs off stops a Browser or Device Task recording at its next
+frame, or when a still surface's capture ends, before FFmpeg encodes anything.
+Staging is removed and the recording is refused with `feature_preview_disabled`.
+Turning it off during publication refuses the clip and removes its staging. A
+person's **Add to Task clips** is refused while off, and the same recording can
+be added after Walkthroughs is turned back on. Local speech does not substitute
+for Walkthroughs on any Task clip path.
+
 Task clips live under the Project's private `walkthroughs/.task-clips/` tree,
 scoped to Project, Task and Task creation time. They do not appear in the
 Project import list. Task Review authorization and the live Walkthroughs preview
