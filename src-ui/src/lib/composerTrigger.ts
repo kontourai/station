@@ -102,3 +102,17 @@ export function mentionQueryAt(
     ? { start: trigger.range.start, query: trigger.query }
     : null;
 }
+
+/**
+ * The command query the caret is in, or null. A command runs as the whole
+ * message, so only a `/` that begins the message opens the command menu; a
+ * `/` later in the draft is text. `cursor` is the caret in the displayed
+ * draft; omitted, the draft's end.
+ */
+export function commandQueryAt(value: string, cursor?: number): string | null {
+  const display = composerDisplayValue(value);
+  const trigger = detectComposerTrigger(display, cursor ?? display.length);
+  return trigger?.kind === 'slash' && trigger.atMessageStart
+    ? trigger.query
+    : null;
+}
