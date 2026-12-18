@@ -7,7 +7,7 @@ the desktop installer have separate controls.
 
 ## January 8 decisions after #6601
 
-Five of the original 14 reviews remain due **January 8, 2027**.
+Four of the original 14 reviews remain due **January 8, 2027**.
 
 | Preview | Evidence through [#6601](https://github.com/kontourai/station/pull/6601) | Remaining decision |
 | --- | --- | --- |
@@ -15,12 +15,12 @@ Five of the original 14 reviews remain due **January 8, 2027**.
 | `chat-workspace` | Handoffs, partial history and review are still under development. | Keep the switch independent. Compare first unread, handoffs and patch review on desktop and phone. |
 | `coordinator-picture` | The [mounted routes](../../src-server/runtime/routes/__tests__/runtime-routes-coordinator-preview.test.ts) cover all four combinations with Coordinator chat, loss of source access and saved choices after restart. | Check note expiry and recovery before combining the switches. Preserve the choice to run Coordinator chat without notes. |
 | `fleet-consumer-probes` | A [loopback peer](../../src-server/runtime/bootstrap/__tests__/station-runtime-fleet-consumer-probes.test.ts) saw no completion while off, one while on and no more after switching off. | Verify with a contributing Station and keep separate consent for spending a completion. |
-| `walkthroughs` | The [route tests](../../src-server/routes/__tests__/walkthroughs.test.ts) cover import with dictation off and dictation with import off. Neither switch grants download consent. | Check Task recording, cancellation and file cleanup with dictation off. |
 
-Workload budget settings graduated in #6579. Eight other reviews moved to
+Workload budget settings graduated in #6579. Nine other reviews moved to
 **January 22**. Content trust and plugin recovery moved in #6579. Attention
 snoozes, GitHub automation observations, local speech, CLI Session reads,
-Session goals and Task review moved in #6601. Each record gives its own reason.
+Session goals and Task review moved in #6601. Walkthroughs moved with its
+Task recording fix below. Each record gives its own reason.
 
 The [December 16 inventory](https://github.com/kontourai/station/tree/f62fef8f4e3742b2ad135b0965c161d5a5ed6413/config/feature-previews)
 had 123 records. [The inventory after #6601](https://github.com/kontourai/station/tree/04d552f5b4d235028342475a19a27f72161acb5e/config/feature-previews)
@@ -207,6 +207,25 @@ covers off, on and off again across a restart, a scan cut off by turning the
 preview off, and the tool refusing members in every state. Before retiring
 it, confirm that a real engine can call `storage_report`. Older Settings pages
 need an enabled, graduated catalog entry to keep showing the report.
+
+## Walkthroughs stays in preview
+
+The December 17 review found that turning Walkthroughs off during an agent's
+Browser Task recording still let capture run and FFmpeg encode the clip.
+Only publication then refused it, with a generic `recording-unavailable`.
+Every Browser and Device source now stops at its next frame, before encoding,
+removes its staging and refuses with `feature_preview_disabled`. The
+[next review](../../config/feature-previews/walkthroughs.json) moves from
+January 8 to January 22 so the 30-day window can pass first.
+
+The [capture tests](../../src-server/routes/__tests__/browser-agent-capture.test.ts)
+use the real Walkthroughs and Local speech switches. They cover an agent clip
+recorded with dictation off and cut off mid-capture, a person's
+**Add to Task clips** refused while off and accepted after it is turned back
+on, and a Device source stopping at its next frame. Local speech never stands
+in for Walkthroughs, and neither grants download consent. Decide at the review
+whether the switch becomes an explicit Station setting, since it keeps
+recordings away from agents for the whole Station.
 
 ## Original December 16 assessment
 
