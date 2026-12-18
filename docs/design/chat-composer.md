@@ -849,7 +849,7 @@ Returning to the latest message clears the remembered position so the next
 visit follows new replies.
 Moving between Inbox and its reader, or following a link between chats on a
 phone, uses a short transition in the direction of navigation. Input and
-navigation stay available during the transition. The existing **Appearance → Motion →
+navigation stay available during the transition. The existing **Appearance → Layout and motion → Motion →
 Reduced** preference and the device's reduced-motion preference skip this motion.
 Completed answers expose an
 icon-only Branch action beside Copy, using the recorded turn's existing fork
