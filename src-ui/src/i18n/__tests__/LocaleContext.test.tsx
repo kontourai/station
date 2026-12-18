@@ -212,7 +212,13 @@ describe('i18n foundation', () => {
           '--outDir',
           outputDir,
         ],
-        { cwd: resolve('.'), env: { ...process.env, NODE_ENV: 'production' } },
+        {
+          cwd: resolve('.'),
+          env: { ...process.env, NODE_ENV: 'production' },
+          // Vite lists every emitted chunk, about 0.85 MiB here; the 1 MiB
+          // default buffer failed the build in CI on a longer output path.
+          maxBuffer: 32 * 1024 * 1024,
+        },
       );
       const javascript = await builtJavaScript(outputDir);
       expect(javascript).not.toBe('');
