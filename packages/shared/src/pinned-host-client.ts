@@ -305,12 +305,15 @@ function parseJson(body: Buffer): Record<string, unknown> | undefined {
 
 function refusal(response: PinnedHostResponse): PinnedHostError {
   const body = parseJson(response.body);
+  const nested = body?.error as { code?: unknown } | undefined;
   const code =
-    typeof body?.error === 'string'
-      ? body.error
-      : typeof body?.code === 'string'
-        ? body.code
-        : '';
+    typeof body?.code === 'string'
+      ? body.code
+      : typeof body?.error === 'string'
+        ? body.error
+        : typeof nested?.code === 'string'
+          ? nested.code
+          : '';
   return new PinnedHostError(
     REFUSAL_STATES[code] ?? 'enrollment-refused',
     `Station refused the connection request (${code || response.status}).`,

@@ -28,146 +28,38 @@ import {
   pinnedHostRequest,
   resolvePinnedHost,
 } from '@kontourai/station-shared/pinned-host-client';
-import type { ServerProviderDeps } from '@voltagent/core';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import {
   hostIdentityPaths,
   loadOrCreateHostIdentity,
 } from '../../security/host-identity.js';
-import {
-  getRuntimeAuthenticatedRequestPrincipal,
-  isBoundLocalGrantMintedOperator,
-  isBoundRuntimeLocalOperator,
-} from '../../security/runtime-request-security.js';
 import { privateLanInterfaces } from '../../services/connections/lan-listener.js';
-import { PinnedHostListener } from '../../services/connections/pinned-host-listener.js';
-import type { EventBus } from '../../services/orchestration/event-bus.js';
-import { EnvironmentSecurityService } from '../../services/ssh/environment-security-service.js';
 import {
   getInternalApiToken,
   INTERNAL_API_TOKEN_HEADER,
   INTERNAL_PROXY_CALLER_HEADER,
 } from '../../utils/internal-api-token.js';
-import type { Logger } from '../../utils/logger.js';
-import { configureRuntimeHttp } from '../bootstrap/runtime-http.js';
-import { DIRECT_LISTENER_LINK } from '../bootstrap/supervisor-link.js';
-import { stationHonoServer } from '../frameworks/voltagent-hono-runtime.js';
-import {
-  configureHostEnrollmentRoutes,
-  type HostEnrollmentAuditRecord,
-} from '../routes/host-enrollment-routes.js';
-import { configureRuntimePublicRoutes } from '../routes/runtime-routes.js';
 
-const PROBE_PATH = '/api/auth/status';
+const PROBE_PATH = PINNED_HOST_PROBE_PATH;
 const makeTempDir = trackTempDirs();
 const cleanups: Array<() => unknown> = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
-const logger: Logger = {
-  info: vi.fn(),
-  warn: vi.fn(),
-  error: vi.fn(),
-  debug: vi.fn(),
-  trace: vi.fn(),
-  fatal: vi.fn(),
-  child: vi.fn().mockReturnThis(),
-  setLevel: vi.fn(),
-  getLevel: vi.fn(() => 'info' as const),
-};
-
 async function startStation(
   options: { homeDir?: string; preview?: boolean } = {},
 ) {
-  const homeDir = options.homeDir ?? makeTempDir('station-pinned-host-');
-  const security = new EnvironmentSecurityService({ homeDir });
-  await security.initialize();
-  const state = { preview: options.preview ?? true };
-  const audit: HostEnrollmentAuditRecord[] = [];
-  const issued: Array<{ purpose: string; deviceName: string }> = [];
-  const pinned = new PinnedHostListener({ homeDir, intervalMs: 20 });
-  pinned.setPreview(() => state.preview);
-  const provider = stationHonoServer(
-    {
-      port: 0,
-      hostname: '127.0.0.1',
-      enableWebSocket: false,
-      configureFullApp: ({ app }) => {
-        configureRuntimePublicRoutes(app as never, security);
-        configureHostEnrollmentRoutes(app as never, {
-          pairing: security.devicePairing,
-          listener: () => pinned,
-          audit: (record) => audit.push(record),
-          issued: (event) => issued.push(event),
-        });
-        configureRuntimeHttp({
-          app: app as never,
-          logger,
-          eventBus: { emit: vi.fn() } as unknown as EventBus,
-          security: {
-            verifyCredential: (credential, request) =>
-              request
-                ? security.authorizeCredential(credential, request)
-                : security.verifyCredential(credential),
-            recognizeCredential: (credential) =>
-              security.verifyCredential(credential),
-            resolveGrantedScope: (credential) =>
-              security.resolveGrantedScope(credential),
-            resolveCredentialAuthority: (credential) =>
-              security.devicePairing.identifyDevice(credential)
-                ? 'device-credential'
-                : undefined,
-            resolveCredentialDeviceId: (credential) =>
-              security.identifyDevice(credential)?.id,
-            resolveCredentialLocality: (credential) =>
-              security.credentialLocality(credential),
-            resolveCredentialMintKind: (credential) =>
-              security.credentialMintKind(credential),
-            allowedOrigins: [],
-          },
-        });
-        // What the middleware decided about the caller.
-        (app as unknown as { get: (...args: unknown[]) => void }).get(
-          PROBE_PATH,
-          (c: { req: { raw: Request }; json: (body: unknown) => Response }) => {
-            const principal = getRuntimeAuthenticatedRequestPrincipal(
-              c.req.raw,
-            );
-            return c.json({
-              mintKind: principal?.mintKind ?? null,
-              locality: principal?.locality ?? null,
-              localOperator: isBoundRuntimeLocalOperator(c.req.raw),
-              mayApprove: isBoundLocalGrantMintedOperator(c.req.raw),
-            });
-          },
-        );
-      },
-    } as Parameters<typeof stationHonoServer>[0],
-    () => DIRECT_LISTENER_LINK,
-    undefined,
-    undefined,
-    pinned,
-  )({} as ServerProviderDeps);
-  cleanups.push(() => provider.stop());
-  const { port } = await provider.start();
-  return {
-    homeDir,
-    security,
-    pinned,
-    audit,
-    issued,
-    plain: `http://127.0.0.1:${port}`,
-    setPreview: async (enabled: boolean) => {
-      state.preview = enabled;
-      await pinned.reconcile();
-    },
-    stop: () => provider.stop(),
-  };
+  const station = await startPinnedHostStation({
+    homeDir: options.homeDir ?? makeTempDir('station-pinned-host-'),
+    ...(options.preview === undefined ? {} : { preview: options.preview }),
+  });
+  cleanups.push(() => station.stop());
+  return station;
 }
 
-type Station = Awaited<ReturnType<typeof startStation>>;
+type Station = PinnedHostStation;
 
 function enroll(
   station: Station,
