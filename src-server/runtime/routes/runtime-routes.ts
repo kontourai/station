@@ -688,6 +688,7 @@ import {
   createSessionPersonWaitRoutes,
   createSessionTurnWaiter,
 } from '../../routes/orchestration/session-agent-control.js';
+import { createSessionEngineModeRoutes } from '../../routes/orchestration/session-engine-mode.js';
 import { createSessionGoalRoutes } from '../../routes/orchestration/session-goals.js';
 import {
   createSessionPersonActivityRoutes,
@@ -9459,6 +9460,14 @@ export function configureRuntimeRoutes(
     createWorktreeOutputSettlementRoutes({
       orchestration: context.orchestrationService,
       settlements: () => context.worktreeOutputSettlements?.(),
+      authority: conversationReadAuthorityForRequest,
+      current: isRequestPrincipalCurrent,
+    }),
+  );
+  context.app.route(
+    '/api/orchestration',
+    createSessionEngineModeRoutes({
+      orchestration: context.orchestrationService,
       authority: conversationReadAuthorityForRequest,
       current: isRequestPrincipalCurrent,
     }),

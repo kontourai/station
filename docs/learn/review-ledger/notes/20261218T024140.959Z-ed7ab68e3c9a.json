@@ -1,0 +1,7 @@
+{
+  "revision": "d0d8b7b266d2d254a42dac516f8bf238906c33fe",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Engine details paragraph matches AgentModelPicker engine note: current or previous engine, connection, Agent default or next-turn move on its own line","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

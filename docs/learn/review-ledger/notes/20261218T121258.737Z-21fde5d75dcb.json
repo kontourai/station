@@ -1,0 +1,55 @@
+{
+  "revision": "ffb1401cb8dc64d2247f18fae3cbeb9452a3a604",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Scopes the new engine-mode route like other session writes; no claim on these pages changes","inputs":["src-server/security/pairing-route-scopes.ts"]}
+  ]
+}

@@ -8527,3 +8527,15 @@ state on eligible account rows. `useProviderAllowanceMutation(scope)` submits a
 single account's accepted notice revision or withdraws it with `null`. It uses
 the captured host authority and the server requires the operator to make this
 choice. See [Engine accounts and usage](api.md#engine-accounts-and-usage).
+
+
+## Live engine mode
+
+`setSessionEngineMode` from `@kontourai/station-sdk/client` (or its own
+`@kontourai/station-sdk/client/session-engine-mode` subpath, to load it on use)
+applies an advertised
+mode to an idle session. Pass the exact session ID and capture the owning
+Station’s request scope. The result distinguishes an applied mode, a refusal,
+an indeterminate response, and an unavailable route on an older Station.
+When Station recognizes the route but the session is unavailable, the SDK
+returns a refusal with reason `session-unavailable`.
