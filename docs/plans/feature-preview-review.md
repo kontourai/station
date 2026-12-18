@@ -363,6 +363,27 @@ preview as enabled, so graduation needs an enabled, graduated entry for
 personal Stations. A live comparison with an eligible Task on a Project board
 item is still owed.
 
+## Server log approval becomes a setting
+
+The December 17 review found that turning the preview off refused the next
+log read but kept each session's grant in memory, so turning it back on let
+that agent read logs again without a new approval. A card already open could
+also still be approved. Turning the preview off now ends every grant and
+cancels open cards, and an approval admits a read only while the preview is
+still on and unchanged since the card opened. The
+[next review](../../config/feature-previews/chat-server-log-approval.json)
+moves from January 11 to January 22.
+
+The [read scope test](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts)
+covers the off path, owner-only answers, single-query and session grants,
+revocation and asking again after re-enabling. The
+[approval integration tests](../../src-server/services/orchestration/__tests__/claude-inline-approval.integration.test.ts)
+cover card expiry after 60 seconds and a restart asking again. Keep it as an
+ordinary setting, off by default, with those rules. The owner can also give a
+session a standing `diagnostics-session` grant through unattended grants,
+which ignores this preview and survives restarts; decide whether the setting
+should say so.
+
 ## Original December 16 assessment
 
 The tables below preserve the original January dates and proposals for
