@@ -1,0 +1,7 @@
+{
+  "revision": "20dbbaed36e5fd21b8723cf2898c8e053e52179b",
+
+  "notes": [
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Checked the approval posture and automations designs against both Seatbelt network modes. The real launch probe uses a writable marker, confirms the executable is readable inside the profile and launches it outside before and after the refusal. The same denial can surface as either LaunchServices status. No change to start policy or automation permissions.","inputs":["src-server/security/confinement/__tests__/seatbelt.process.test.ts"]}
+  ]
+}

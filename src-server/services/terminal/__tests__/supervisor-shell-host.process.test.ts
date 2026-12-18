@@ -23,6 +23,7 @@ import { createACPBridgeClient } from '../../acp/acp-bridge-client.js';
 import { AcpSessionTerminals } from '../../acp/acp-session-terminals.js';
 import { ApprovalRegistry } from '../../approvals/approval-registry.js';
 import { PtyWorkloadHost, WorkloadFailure } from '../pty-workload-host.js';
+import { InProcessShellHost } from '../shell-host.js';
 import {
   SupervisorShellHost,
   type WorkloadChannel,
@@ -135,6 +136,68 @@ function pidAlive(pid: number): boolean {
 function count(haystack: string, needle: string): number {
   return haystack.split(needle).length - 1;
 }
+
+describe.each(['in-process', 'supervisor'])(
+  '%s terminal credentials',
+  (owner) => {
+    it.each(['overlay', 'replace'] as const)(
+      'removes Station credentials from %s commands and PTYs',
+      async (environment) => {
+        const home = makeTempDir('workload-env-');
+        const root = await realpath(makeTempDir('workload-env-root-'));
+        const { host, routes } = startHost();
+        const channel = connect(host, routes);
+        const sessions =
+          owner === 'supervisor'
+            ? core(home, root, channel)
+            : new TerminalSessions<string>(
+                home,
+                new InProcessShellHost(new NodePtyAdapter()),
+                {
+                  authorize: () => true,
+                  resolveRoot: async () => root,
+                },
+              );
+        vi.stubEnv('STATION_PRODUCT_TELEMETRY_KEY', 'private-pty-canary-a');
+        try {
+          for (const command of [false, true]) {
+            const { terminalId, exited } = await sessions.openInternal(scope, {
+              cwd: root,
+              cols: 100,
+              rows: 24,
+              ...(command ? { kind: 'command' as const } : {}),
+              launch: {
+                file: process.execPath,
+                environment,
+                args: [
+                  '-e',
+                  `
+                const clean = ![...Object.values(process.env), ...process.argv].some(v => v?.includes('private-pty-canary'));
+                console.log(clean && process.env.TEST_ENGINE_KEY === 'engine-only' ? 'clean-child' : 'bad-child');
+              `,
+                ],
+                env: {
+                  ...(windows ? { SystemRoot: process.env.SystemRoot! } : {}),
+                  TEST_ENGINE_KEY: 'engine-only',
+                  STATION_UI_BOOTSTRAP_TOKEN: 'private-pty-canary-b',
+                  STATION_INTERNAL_API_TOKEN: 'private-pty-canary-c',
+                  Station_Internal_Tenant: 'private-pty-canary-d',
+                },
+              },
+            });
+            expect((await exited).exitCode).toBe(0);
+            expect(await text(sessions, terminalId)).toContain('clean-child');
+          }
+        } finally {
+          vi.unstubAllEnvs();
+          await sessions.dispose();
+          channel.close();
+        }
+      },
+      30_000,
+    );
+  },
+);
 
 describe('terminals as supervisor workloads (real PTYs)', () => {
   it('ends a bounded setup command while no core is attached and keeps that outcome after restart', async () => {

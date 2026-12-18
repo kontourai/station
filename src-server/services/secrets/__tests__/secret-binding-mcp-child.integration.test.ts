@@ -35,6 +35,7 @@ const fixture = fileURLToPath(
 );
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await Promise.all(
     homes.splice(0).map((home) => rm(home, { recursive: true, force: true })),
   );
@@ -63,7 +64,13 @@ describe('Datum secret binding stdio establishment', () => {
         envName: 'BINDING_FIXTURE_TOKEN',
       },
     });
+    vi.stubEnv('STATION_INTERNAL_API_TOKEN', 'private-station-canary-a');
+    vi.stubEnv('STATION_OTEL_API_KEY', 'private-station-canary-b');
     const def: any = {
+      env: {
+        STATION_UI_BOOTSTRAP_TOKEN: 'private-station-canary-c',
+        Station_Control_Caller_Token: 'private-station-canary-d',
+      },
       id: 'fixture',
       kind: 'mcp',
       transport: 'stdio',
@@ -109,7 +116,9 @@ describe('Datum secret binding stdio establishment', () => {
     });
     await expect(
       service.callMCPUITool('fixture', 'binding_ready'),
-    ).resolves.toMatchObject({ structuredContent: { configured: true } });
+    ).resolves.toMatchObject({
+      structuredContent: { configured: true, stationCredentialsAbsent: true },
+    });
     const observed = JSON.stringify({
       saved,
       logs: [
