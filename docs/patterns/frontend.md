@@ -123,6 +123,15 @@ rows in place. `ListRefreshPull` wraps the reading surface.
 Repeated manual requests join the one in progress. Connection recovery and
 provider mutations keep their existing action owners.
 
+A list that is re-read often passes its background activity as an
+[`UpdatingSource`](../../src-ui/src/components/refresh/updatingSource.ts)
+rather than a flag: reading `isFetching` in the list's owner re-renders every
+row each time a background read starts and ends. Home and the chat Inbox feed
+theirs from `WorkListsUpdatingProbe`, a leaf whose disabled observers share the
+lists' cache entries without starting a read. For the same reason, a reader
+that needs only a count or a lookup from the session list selects it with
+`select` ([SDK reference](../reference/sdk.md)).
+
 Engine availability events refresh active reads of the Agents catalog and cached
 connection lists, details and ACP discovery through
 [useServerEvents](../../src-ui/src/hooks/useServerEvents.ts). Connection caches

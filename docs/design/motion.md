@@ -41,9 +41,11 @@ and Workflow plan. Rows and chips draw its resting frame.
 ## When motion stays off
 
 Something a person triggers constantly does not animate. The command palette,
-a keyboard shortcut, and moving through a list stay instant. A sheet, toast,
-dialog, or first-run moment may move. If the only reason to animate is that
-it looks alive, and the person will see it often, leave it still.
+a keyboard shortcut, and moving through a list stay instant. Collapsing or
+expanding the sidebar snaps between its two widths; a dragged edge follows the
+pointer. A sheet, toast, dialog, or first-run moment may move. If the only
+reason to animate is that it looks alive, and the person will see it often,
+leave it still.
 
 ## Easing
 
@@ -138,7 +140,11 @@ A route's pending state is the suspended route outlet itself
 (`RouteViewBoundary`'s Suspense fallback publishes it, and only while it is
 mounted), which the sidebar renders on the row the user clicked. Measured on
 the audited build: a cold route chunk takes ~1.4 s to arrive, during which the
-outlet already shows a skeleton but the nav said nothing.
+outlet already shows a skeleton but the nav said nothing. The sidebar warms
+the Automations, Customize and Settings code in idle time after the first view
+paints, and a row warms its own destination on pointer or focus
+([route-preload](../../src-ui/src/app-shell/route-preload.ts)), so a warmed
+first visit commits the page without the placeholder.
 
 The screenshot bucket exercises reduced motion on desktop navigation,
 Schedule loading and modal states, a notification, and the mobile chat dock at

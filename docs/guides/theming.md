@@ -269,12 +269,12 @@ account file and no server state, so an older server is unaffected.
   JetBrains Mono, while kit components still read the kit's Hanken Grotesk and
   IBM Plex Mono, an existing difference this setting does not remove. Each of
   those four faces has a metric-matched local fallback second in its stack
-  ([fonts.css](../../src-ui/src/fonts.css)), so its swap does not reflow the
-  controls that use it; tokens.css restates the kit stacks to add them. A custom
-  name is validated, never escaped: letters, digits, spaces and `. _ + -`, up
-  to 64 characters, and it is applied inside quotes with a generic fallback.
-  Anything else is the default. The terminal view draws on a canvas with its own
-  font and is not affected.
+  ([fonts.css](../../src-ui/src/fonts.css)), so its swap keeps line heights
+  and moves text width only slightly; tokens.css restates the kit stacks to
+  add them. A custom name is validated, never escaped: letters, digits, spaces
+  and `. _ + -`, up to 64 characters, and it is applied inside quotes with a
+  generic fallback. Anything else is the default. The terminal view draws on a
+  canvas with its own font and is not affected.
 
 [startup-theme.js](../../src-ui/public/startup-theme.js) applies all three before
 first paint from the device envelope (the account appearance cache holds

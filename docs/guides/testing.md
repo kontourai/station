@@ -3688,9 +3688,12 @@ Sessions.
 
 `tests/home-font-swap.spec.ts` owns delayed-font Home geometry and draft focus
 at 360, 390 and 1440 pixels in both themes, using the same canonical fixture in
-`tests/helpers/task-first-home.ts`. It is extended coverage because the six
+`tests/helpers/task-first-home.ts`. A seventh case holds the kit's Hanken
+Grotesk and IBM Plex Mono on the Project page at 1440 pixels and checks that
+text drawn in them keeps its height and its summed width (within 2.5%) when the
+faces replace their fallbacks. It is extended coverage because the seven
 cases require actual local Arial. A host without that font skips them; those
-skips establish no font qualification. Windows qualification requires all six
+skips establish no font qualification. Windows qualification requires all seven
 cases to execute without skips. Closed-sheet Home geometry, draft/focus,
 mobile touch targets and model-picker opening/closing are checked before and
 after the real DM Sans font loads; this does not establish model persistence,

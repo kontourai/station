@@ -113,6 +113,20 @@ arrays, route-to-sidebar switch statements, hard-coded badge copy outside the re
 mutable post-construction registration, or treating a contributed renderer declaration
 as navigation authority.
 
+**Route warming.** [`route-preload.ts`](../../../src-ui/src/app-shell/route-preload.ts)
+starts the Automations, Customize and Settings code before the press that opens
+them: once per page in idle time after the first view paints (on Home, after the
+composer), and for one row when a pointer or focus reaches it. Only the sidebar
+imports it, and only at those moments, so it adds nothing before Home's first
+paint. `ROUTE_PRELOADS` in `AppViewContent.tsx` lists the loaders the route
+outlet itself renders, made with
+[`preloadableLazy`](../../../src-ui/src/app-shell/preloadable-lazy.ts), so a
+resolved warm lets the first render commit the page instead of the route
+placeholder. Idle warming is skipped offline and under Save-Data. A failed warm
+is dropped; the route's own boundary owns a failure when the person navigates.
+`route-preload.test.tsx`, `preloadable-lazy.test.tsx` and
+`QuietSidebar.routeWarming.test.tsx` cover the first commit and warm timing.
+
 ## Keyboard shortcuts
 
 **Interface and owner.** [KeyboardShortcutsContext](../../../src-ui/src/contexts/KeyboardShortcutsContext.tsx)
