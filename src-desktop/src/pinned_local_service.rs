@@ -710,7 +710,7 @@ mod tests {
         };
         let paired = NativeCredentialReference {
             kind: "station-bearer".into(),
-            id: format!("local-grant:{}", uuid::Uuid::new_v4()),
+            id: format!("paired:{}", uuid::Uuid::new_v4()),
         };
         assert!(refuse_unpinned(&host).is_err());
         let variant = NativeCredentialReference {
@@ -898,7 +898,7 @@ mod tests {
         // An ordinary credential is never pinned and never reads a record.
         let ordinary = NativeCredentialReference {
             kind: "station-bearer".into(),
-            id: "local-grant:ordinary".into(),
+            id: "paired:ordinary".into(),
         };
         assert!(crate::native_http_pinned_target_with(
             &enrolled.owner,
