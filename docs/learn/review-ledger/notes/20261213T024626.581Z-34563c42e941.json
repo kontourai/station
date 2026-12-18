@@ -1,0 +1,69 @@
+{
+  "revision": "1b024a92605c8b3814fe47ea446e3713aea1c752",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked the SDK live mode reference against the structured session refusal and the older-Station route fallback. Existing SDK client setup and exports continue to apply.","inputs":["docs/reference/sdk.md","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the mounted session route, its generic structured 404, indeterminate acknowledgement after authority changes, and retention of the confirmed mode on credential recovery.","inputs":["docs/reference/session-api.md","src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/adr/0013-bind-agent-extensions-to-the-declared-mechanism-not-method-names.md","note":"Checked the adapter’s live mode path against the linked ACP lifecycle, policy and continuation sections. It refuses during process replacement, retains the confirmed mode for credential recovery, and keeps the existing advertised-mode and confinement rules.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the adapter’s live mode path against the linked ACP lifecycle, policy and continuation sections. It refuses during process replacement, retains the confirmed mode for credential recovery, and keeps the existing advertised-mode and confinement rules.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/design/acp-chat-architecture.md","note":"Checked the adapter’s live mode path against the linked ACP lifecycle, policy and continuation sections. It refuses during process replacement, retains the confirmed mode for credential recovery, and keeps the existing advertised-mode and confinement rules.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Checked the adapter’s live mode path against the linked ACP lifecycle, policy and continuation sections. It refuses during process replacement, retains the confirmed mode for credential recovery, and keeps the existing advertised-mode and confinement rules.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the adapter’s live mode path against the linked ACP lifecycle, policy and continuation sections. It refuses during process replacement, retains the confirmed mode for credential recovery, and keeps the existing advertised-mode and confinement rules.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the adapter’s live mode path against the linked ACP lifecycle, policy and continuation sections. It refuses during process replacement, retains the confirmed mode for credential recovery, and keeps the existing advertised-mode and confinement rules.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the adapter’s live mode path against the linked ACP lifecycle, policy and continuation sections. It refuses during process replacement, retains the confirmed mode for credential recovery, and keeps the existing advertised-mode and confinement rules.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the adapter’s live mode path against the linked ACP lifecycle, policy and continuation sections. It refuses during process replacement, retains the confirmed mode for credential recovery, and keeps the existing advertised-mode and confinement rules.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked the adapter’s live mode path against the linked ACP lifecycle, policy and continuation sections. It refuses during process replacement, retains the confirmed mode for credential recovery, and keeps the existing advertised-mode and confinement rules.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the adapter’s live mode path against the linked ACP lifecycle, policy and continuation sections. It refuses during process replacement, retains the confirmed mode for credential recovery, and keeps the existing advertised-mode and confinement rules.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the adapter’s live mode path against the linked ACP lifecycle, policy and continuation sections. It refuses during process replacement, retains the confirmed mode for credential recovery, and keeps the existing advertised-mode and confinement rules.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the adapter’s live mode path against the linked ACP lifecycle, policy and continuation sections. It refuses during process replacement, retains the confirmed mode for credential recovery, and keeps the existing advertised-mode and confinement rules.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the adapter’s live mode path against the linked ACP lifecycle, policy and continuation sections. It refuses during process replacement, retains the confirmed mode for credential recovery, and keeps the existing advertised-mode and confinement rules.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the adapter integration evidence for unknown modes, active turns and concurrent live requests. The fixture exercises both directions of send and mode-change exclusion.","inputs":["src-server/providers/__tests__/acp-adapter.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the exact reply-session mutation and the return of user-visible failure text to the picker. A replaced session ignores the old acknowledgement and successful changes preserve other runtime options.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the exact reply-session mutation and the return of user-visible failure text to the picker. A replaced session ignores the old acknowledgement and successful changes preserve other runtime options.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the exact reply-session mutation and the return of user-visible failure text to the picker. A replaced session ignores the old acknowledgement and successful changes preserve other runtime options.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the exact reply-session mutation and the return of user-visible failure text to the picker. A replaced session ignores the old acknowledgement and successful changes preserve other runtime options.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the exact reply-session mutation and the return of user-visible failure text to the picker. A replaced session ignores the old acknowledgement and successful changes preserve other runtime options.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the reply picker’s inline Engine Mode status and disabled reasons. The controller still owns mutation authority, and the picker keeps the confirmed radio selected during a request.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the reply picker’s inline Engine Mode status and disabled reasons. The controller still owns mutation authority, and the picker keeps the confirmed radio selected during a request.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the established conversation owner, read-only mode affordance and stable catalog order. The current Agent replaces its entry in place, and the existing controller still owns the session and transport.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the established conversation owner, read-only mode affordance and stable catalog order. The current Agent replaces its entry in place, and the existing controller still owns the session and transport.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the established conversation owner, read-only mode affordance and stable catalog order. The current Agent replaces its entry in place, and the existing controller still owns the session and transport.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the established conversation owner, read-only mode affordance and stable catalog order. The current Agent replaces its entry in place, and the existing controller still owns the session and transport.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the established conversation owner, read-only mode affordance and stable catalog order. The current Agent replaces its entry in place, and the existing controller still owns the session and transport.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked applied, refused, unavailable route, indeterminate, unopened and replaced-session fixtures at the reply hook entry point.","inputs":["src-ui/src/__tests__/useChatInput.engineModelGate.test.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the SDK live mode reference against the structured session refusal and the older-Station route fallback. Existing SDK client setup and exports continue to apply.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the SDK live mode reference against the structured session refusal and the older-Station route fallback. Existing SDK client setup and exports continue to apply.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked the mounted session route, its generic structured 404, indeterminate acknowledgement after authority changes, and retention of the confirmed mode on credential recovery.","inputs":["docs/reference/session-api.md"]}
+  ]
+}

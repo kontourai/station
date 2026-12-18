@@ -53,6 +53,7 @@ export interface ChatInspectorData {
   toolServers?: ChatSession['engineMcpServers'];
   lineage?: Parameters<typeof InspectorLineage>[0]['lineage'];
   onOpenModel?: () => void;
+  modelBlockedReason?: string;
   onOpenTools?: () => void;
 }
 

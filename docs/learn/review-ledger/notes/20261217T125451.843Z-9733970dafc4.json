@@ -1,0 +1,7 @@
+{
+  "revision": "6e416f5c5b1beb71d317e1cbad1cf71e99beb42e",
+
+  "notes": [
+    {"path":"docs/guides/theming.md","note":"responsive-surfaces.json only loses the EngineApprovalDisclosureSheet entry (the sheet was removed with its unused chip; the picker footer states engine-decided approvals as text). No surface contract, theming or pattern claim on this page changes.","inputs":["docs/guides/theming.md","docs/ui/responsive-surfaces.json"]}
+  ]
+}

@@ -66,7 +66,7 @@ function declaredFullAccessIds(raw: unknown): string[] {
 }
 
 /** Whether selecting `modeId` in this catalog skips the agent's prompts. */
-function isFullAccessAcpMode(
+export function isFullAccessAcpMode(
   catalog: AdvertisedAcpModeCatalog,
   modeId: string,
 ): boolean {

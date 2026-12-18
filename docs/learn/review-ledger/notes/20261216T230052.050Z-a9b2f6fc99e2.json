@@ -1,0 +1,9 @@
+{
+  "revision": "e045bf4d6b0932920c86d3f623aed912d35d3ed4",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked handoff recovery in the composer and session API guides. The dialog imports the same pending switch parser from a standalone module. Idempotency, draft comparison and server receipt handling are unchanged.","inputs":["src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked handoff recovery in the composer and session API guides. The dialog imports the same pending switch parser from a standalone module. Idempotency, draft comparison and server receipt handling are unchanged.","inputs":["src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx"]}
+  ]
+}

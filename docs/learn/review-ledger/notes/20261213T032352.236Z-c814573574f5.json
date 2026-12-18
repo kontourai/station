@@ -1,0 +1,7 @@
+{
+  "revision": "bafa5b43b3052a83e733c62cead9a6dc844247a5",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Verified the shared picker’s fallback Agent label. Selection, Station scope and footer behavior are unchanged by the copy adjustment.","inputs":["src-ui/src/components/chat-start/StartMenus.tsx"]}
+  ]
+}
