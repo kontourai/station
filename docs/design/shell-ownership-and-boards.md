@@ -12,8 +12,9 @@
 > authenticated [layout route](../../src-server/routes/me/personal-layouts.ts),
 > [service](../../src-server/services/layouts/personal-layout-service.ts), and
 > [view](../../src-ui/src/views/PersonalBoardView.tsx); the
-> [sidebar](../../src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx)
-> consumes that surface. [Personal Board authoring](../user/personal-boards.md)
+> [Apps section](../../src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx)
+> reads the list and loads [row controls](../../src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx)
+> when it has apps to show. [Personal Board authoring](../user/personal-boards.md)
 > adds templates, a visual section editor, live projections and chat proposals
 > with explicit preview and Apply. Existing Layout tabs remain supported.
 > Still unbuilt: instance-shared Boards (storage only, no route or UI), placing

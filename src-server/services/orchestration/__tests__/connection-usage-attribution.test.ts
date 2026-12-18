@@ -373,6 +373,62 @@ describe('usage attribution to connections', () => {
     expect((await readRollup()).get('agent:"reviewer"')).toEqual(renamed);
   });
 
+  test('only Usage by agent gates direct agent rollups; Usage views and daily rollups stay independent', async () => {
+    const registry = new FeaturePreviewRegistry(
+      home,
+      createLogger({ name: 'usage-agent-combinations' }),
+    );
+    const app = usageRoute(store, home, {
+      preview: registry.bind({
+        id: 'usage-by-agent',
+        label: 'Usage by agent',
+        description: 'Group usage by Agent.',
+      }),
+      listAgents: async () => [{ slug: 'reviewer', name: 'Code Reviewer' }],
+    });
+    startAgentSession(store, 'combination-session', 'reviewer');
+    completeTurn(store, 'combination-session', 'combination-turn', 10);
+    const read = async (groupBy: string) => {
+      const response = await app.request(rollupPath({ groupBy }));
+      const body = (await response.json()) as { data: { rows: unknown[] } };
+      return { status: response.status, body };
+    };
+    for (const [views, agent] of [
+      [false, false],
+      [true, false],
+      [false, true],
+      [true, true],
+      [false, false],
+    ] as const) {
+      await registry.setEnabled('usage-views', views);
+      await registry.setEnabled('usage-by-agent', agent);
+      const daily = await read('day');
+      expect(daily.status).toBe(200);
+      expect(daily.body.data.rows).toEqual([
+        expect.objectContaining({ inputTokens: 10 }),
+      ]);
+      const byAgent = await read('agent');
+      if (agent) {
+        expect(byAgent.status).toBe(200);
+        expect(byAgent.body.data.rows).toEqual([
+          expect.objectContaining({
+            agentId: 'reviewer',
+            agentName: 'Code Reviewer',
+            inputTokens: 10,
+          }),
+        ]);
+      } else {
+        expect(byAgent).toEqual({
+          status: 404,
+          body: expect.objectContaining({
+            code: 'feature_preview_disabled',
+            previewId: 'usage-by-agent',
+          }),
+        });
+      }
+    }
+  });
+
   test('legacy default and public Station agent usage share one named row', async () => {
     const app = usageRoute(store, home, {
       preview: { select: (branches) => branches.enabled() },

@@ -1,0 +1,23 @@
+{
+  "path": "scripts/__tests__/fixtures/memory-task-eval/agents-notes.md",
+
+  "kind": "fixture",
+
+  "state": "source-reviewed",
+
+  "summary": "A one-line test input ('Use port 4181 for the listen port.') that the memory task-eval test copies into a trial workspace as AGENTS.md for the repo-note condition. Its use was traced through the test and the evaluation driver.",
+
+  "limits": "The test was not executed. The file makes no claim about Station; it only has to contain the port value the test's fake model turn looks for.",
+
+  "sources": [
+    "scripts/__tests__/memory-task-eval.test.ts",
+
+    "scripts/memory-task-eval.ts",
+
+    "scripts/__tests__/fixtures/memory-task-eval/repo/port.txt",
+
+    "scripts/__tests__/fixtures/memory-task-eval/repo/target.txt"
+  ],
+
+  "checks": []
+}

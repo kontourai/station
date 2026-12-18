@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/connection-usability.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for the connection-usability contract subpath with isConnectionUsable, connectionUnusableReason and CONNECTION_NO_ADDRESS_MESSAGE.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. That every picker and lookup named in the note asks this one module was not checked caller by caller.",
+
+  "sources": [],
+
+  "checks": []
+}

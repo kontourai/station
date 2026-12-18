@@ -41,6 +41,13 @@ function cancelled(): TaskBrowserRecordingError {
   return new TaskBrowserRecordingError('cancelled', 'Recording was cancelled.');
 }
 
+function previewDisabled(): TaskBrowserRecordingError {
+  return new TaskBrowserRecordingError(
+    'feature_preview_disabled',
+    'Enable Walkthroughs in feature previews.',
+  );
+}
+
 function throwIfCancelled(signal: AbortSignal): void {
   if (signal.aborted) throw cancelled();
 }
@@ -414,11 +421,7 @@ export class TaskBrowserRecording {
     let release = input.releaseAdmission;
     try {
       if (input.signal?.aborted || input.stopSignal?.aborted) throw cancelled();
-      if (!this.enabled())
-        throw new TaskBrowserRecordingError(
-          'feature_preview_disabled',
-          'Enable Walkthroughs in feature previews.',
-        );
+      if (!this.enabled()) throw previewDisabled();
       assertRecordingBounds(input);
       release ??= this.admit(access, input.admissionKey);
       return await this.recordAdmitted(access, input, resolveSource);
@@ -434,11 +437,7 @@ export class TaskBrowserRecording {
   ) {
     if (input.signal?.aborted) throw cancelled();
     if (input.stopSignal?.aborted) throw cancelled();
-    if (!this.enabled())
-      throw new TaskBrowserRecordingError(
-        'feature_preview_disabled',
-        'Enable Walkthroughs in feature previews.',
-      );
+    if (!this.enabled()) throw previewDisabled();
     const controller = new AbortController();
     const signal = controller.signal;
     const onCancel = () => controller.abort();
@@ -482,16 +481,13 @@ export class TaskBrowserRecording {
       let publicationStarted = false;
       try {
         throwIfCancelled(signal);
-        if (
-          !this.enabled() ||
-          !source.current() ||
-          !(await source.authorize()) ||
-          !this.enabled()
-        )
+        if (!this.enabled()) throw previewDisabled();
+        if (!source.current() || !(await source.authorize()))
           throw new TaskBrowserRecordingError(
             'recording-unavailable',
             'Recording authority changed.',
           );
+        if (!this.enabled()) throw previewDisabled();
         const fallback = entry.hub.snapshotImage();
         const viewer = entry.hub.attach(
           {
@@ -527,17 +523,17 @@ export class TaskBrowserRecording {
           record: Extract<LiveSurfaceRecord, { kind: 'frame' }>,
         ) => {
           this.deps.captures.current(access);
+          // Turning Walkthroughs off stops every source at its next frame.
+          if (!this.enabled()) throw previewDisabled();
           if (
             source.checkEachFrame &&
-            (!this.enabled() ||
-              !source.current() ||
-              !(await source.authorize()) ||
-              !this.enabled())
+            (!source.current() || !(await source.authorize()))
           )
             throw new TaskBrowserRecordingError(
               'recording-unavailable',
               'Recording authority changed during capture.',
             );
+          if (!this.enabled()) throw previewDisabled();
           if (source.device && record.header.rotation)
             throw new TaskBrowserRecordingError(
               'recording-unavailable',
@@ -602,6 +598,9 @@ export class TaskBrowserRecording {
           viewer.close();
         }
         throwIfCancelled(signal);
+        // A still surface delivers no frame to check; nothing is encoded
+        // or published once Walkthroughs is off.
+        if (!this.enabled()) throw previewDisabled();
         if (!frames.length && fallback) await appendFrame(fallback);
         if (!frames.length)
           throw new TaskBrowserRecordingError(
@@ -730,12 +729,9 @@ export class TaskBrowserRecording {
                 'workspace-changed',
                 'The workspace or recording source changed during recording.',
               );
-            if (
-              !this.enabled() ||
-              !(await source.authorize()) ||
-              !this.enabled()
-            )
-              return false;
+            if (!this.enabled()) throw previewDisabled();
+            if (!(await source.authorize())) return false;
+            if (!this.enabled()) throw previewDisabled();
             if (!source.current())
               throw new TaskBrowserCaptureError(
                 'workspace-changed',

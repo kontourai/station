@@ -1,0 +1,9 @@
+{
+  "revision": "af8b376c4528c99b7fee9556b365da4eb586da72",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"#6294: api.md changed only in the Database storage report section (one sentence on in-flight samples). Neither citing page describes the storage report or its samples.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"#6294: api.md changed only in the Database storage report section (one sentence on in-flight samples). Neither citing page describes the storage report or its samples.","inputs":["docs/reference/api.md"]}
+  ]
+}

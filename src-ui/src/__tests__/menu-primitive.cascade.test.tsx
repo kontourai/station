@@ -264,7 +264,7 @@ import { LayoutSwitcher } from '../components/header/LayoutSwitcher';
 import { OverflowMenu } from '../components/header/OverflowMenu';
 import { ProfileMenu } from '../components/header/ProfileMenu';
 import { RegionToolbarControls } from '../components/header/RegionToolbarControls';
-import { ProjectSidebarBoards } from '../components/project-sidebar/ProjectSidebarBoards';
+import { ProjectSidebarApps } from '../components/project-sidebar/ProjectSidebarApps';
 import type { DockShellChrome } from '../hooks/useDockShellChrome';
 import { RegionChromeBar } from '../workspace-panes/RegionChromeBar';
 
@@ -333,7 +333,7 @@ const MENUS: readonly {
    * adding one here reds just as loudly as losing one elsewhere.
    */
   rowsReserveGlyphSlot?: boolean;
-  open: () => void;
+  open: () => void | Promise<void>;
 }[] = [
   {
     // #2143's empty-region OFFER menu, retired by #2155 — the toolbar's
@@ -596,18 +596,18 @@ function boardMenuEntries(): {
   selector: string;
   rowCount: number;
   rowsReserveGlyphSlot?: boolean;
-  open: () => void;
+  open: () => void | Promise<void>;
 }[] {
   const board = harness.board.name;
   // Each surface renders its own copy of the section, because reaching the
   // picker means leaving the actions menu. The combined page therefore holds
   // three Boards fragments, told apart by the `aria-label` each menu already
   // announces to a screen reader.
-  const openBoardMenu = (...commands: string[]) => {
+  const openBoardMenu = async (...commands: string[]) => {
     harness.bottomOnly = false;
     harness.isMobile = false;
     render(
-      <ProjectSidebarBoards
+      <ProjectSidebarApps
         collapsed={false}
         isMobile={false}
         navigate={() => {}}
@@ -616,7 +616,7 @@ function boardMenuEntries(): {
     );
     // The row's `⋯`. Its accessible name is the same string the actions menu
     // wears, which is why the selectors below are class-scoped.
-    fireEvent.click(screen.getByLabelText(`${board} actions`));
+    fireEvent.click(await screen.findByLabelText(`${board} actions`));
     for (const command of commands) {
       fireEvent.click(screen.getByRole('menuitem', { name: command }));
     }
@@ -650,11 +650,11 @@ function boardMenuEntries(): {
 }
 
 /** One combined page carrying every menu, so one cascade resolves them all. */
-function fixtureHtml(): string {
+async function fixtureHtml(): Promise<string> {
   const fragments: string[] = [];
   for (const menu of MENUS) {
     document.body.innerHTML = '';
-    menu.open();
+    await menu.open();
     fragments.push(document.body.innerHTML);
     cleanup();
   }
@@ -812,7 +812,7 @@ describe.skipIf(!chromiumAvailable)(
       browser = await chromium.launch();
       // Built ONCE and handed to both contexts: the markup is the control, the
       // pointer is the variable.
-      const html = fixtureHtml();
+      const html = await fixtureHtml();
       fine = await measure(browser, html, false);
       coarse = await measure(browser, html, true);
     });
