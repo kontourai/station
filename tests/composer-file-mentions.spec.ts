@@ -70,24 +70,27 @@ async function mount(page: Page) {
     'http://station.test/api/**',
     rejectUnexpectedFixtureRequest,
   );
-  await page.route('http://station.test/api/coding/files/search**', (route) =>
-    route.fulfill({
+  const alpha = { name: 'alpha.ts', path: 'src/alpha.ts', type: 'file' };
+  const folder = {
+    name: 'folder (odd)',
+    path: 'src/folder (odd)',
+    type: 'directory',
+  };
+  const zeta = { name: 'zeta.ts', path: 'src/zeta.ts', type: 'file' };
+  await page.route('http://station.test/api/coding/files/search**', (route) => {
+    // The host answers best match first (#6603) and the picker keeps that
+    // order: an empty query lists folders first, a path prefix such as
+    // `src` ranks the shorter path higher.
+    const query = new URL(route.request().url()).searchParams.get('query');
+    return route.fulfill({
       contentType: 'application/json',
       body: JSON.stringify({
         success: true,
-        data: [
-          { name: 'alpha.ts', path: 'src/alpha.ts', type: 'file' },
-          {
-            name: 'folder (odd)',
-            path: 'src/folder (odd)',
-            type: 'directory',
-          },
-          { name: 'zeta.ts', path: 'src/zeta.ts', type: 'file' },
-        ],
+        data: query ? [zeta, alpha, folder] : [folder, alpha, zeta],
         scanTruncated: false,
       }),
-    }),
-  );
+    });
+  });
   await page.route('http://station.test/', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<div id="root"></div>' }),
   );

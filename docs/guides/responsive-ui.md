@@ -371,7 +371,8 @@ terminal/editor caller instead of assuming a CSS declaration proves this.
 A browser tab keeps pinch zoom. The installed app (the native iOS or Android
 shell, or a home-screen web app) locks page zoom through
 `platform/installedAppZoom.ts`. Transient toasts dismiss with a sideways touch
-swipe; approval and pairing cards keep their explicit dismiss.
+swipe. With the Notification inbox preview, swiping an Undo notice minimizes
+it for the rest of the Undo window. Approvals keep their explicit dismiss.
 
 With **Chat workspace** on, editable chats on this Station in Chats offer **More →
 Work** and **Jump to a turn…**. Work uses the inline inspector on wide screens

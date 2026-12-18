@@ -50,6 +50,12 @@ export function useSwipeToDismiss(enabled: boolean, onDismiss: () => void) {
     onPointerDown: (event: PointerEvent<HTMLElement>) => {
       if (
         !enabled ||
+        (event.target instanceof Element &&
+          Boolean(
+            event.target.closest(
+              'button:not(.toast-card__body),details,a,input',
+            ),
+          )) ||
         leaving ||
         !event.isPrimary ||
         event.button !== 0 ||

@@ -350,7 +350,10 @@ function validLiteralHeaders(value: unknown): value is Record<string, string> {
   return true;
 }
 
-function toolId(pluginName: string, serverName: string): string {
+export function agentPluginServerId(
+  pluginName: string,
+  serverName: string,
+): string {
   const digest = createHash('sha256')
     .update(`${pluginName}\0${serverName}`)
     .digest('hex')
@@ -1379,7 +1382,7 @@ export class AgentPluginLoader {
         continue;
       }
       try {
-        const id = toolId(manifest.name, serverName);
+        const id = agentPluginServerId(manifest.name, serverName);
         if (server.type === 'streamable-http') {
           if (typeof server.url !== 'string' || !safeRemoteUrl(server.url)) {
             throw new Error('remote URL must satisfy Agent Plugins URL rules');

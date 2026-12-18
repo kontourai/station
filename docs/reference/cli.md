@@ -1564,6 +1564,9 @@ with its `interruptedTurn`. It is never reported as settled, and never as a
 silent idle, because nothing proves its work completed. With no cursor, it is
 reported only while it is still the Session's newest turn end and nothing is
 running.
+A Station-engine turn that a drain or restart cuts off mid-stream is recorded
+as aborted, so the wait reports it as `failed` (exit 3), never as completed
+(#6294).
 
 Some conditions make the wait keep going rather than end:
 
@@ -1576,12 +1579,20 @@ Some conditions make the wait keep going rather than end:
   to avoid this.
 - **Every wait slot is taken** (4 per person, 256 per Station). The wait waits
   for a free slot within its budget.
+- **The Session is blocked on a person**: its turn is running but waiting on
+  an unanswered approval or question (#6292). The Session is still running,
+  so the outcome and exit code stay the same and answering in Station lets
+  the turn finish. Each new set of requests is named on stderr (not under
+  `--json`). The result carries the route's `waitingOnPerson` (`count`, and
+  the newest three requests' `requestId`, `type` and `title`), and a
+  `wait-timeout` line says how many requests are unanswered.
 
 A superseded Session is reported as `superseded`, even when it is idle,
 because its being idle says nothing about the conversation's work. A wait that ends with
 `wait-timeout` prints the `eventCursor` to pass back as `--after-cursor`.
 `--json` prints one `{ ok, kind: "sessions.wait", data }` line, where `data`
-has the outcome, exit code, last state and turn fields, and a safe
+has the outcome, exit code, last state and turn fields, `waitingOnPerson`
+while the last answer was blocked on a person, and a safe
 `lastError` category for `observation-lost`.
 
 **`digest`** is the Session's recorded summary, newest turn first, with no
@@ -4448,8 +4459,8 @@ be remote. Per engine:
 - `Confined credential (<engine>)`: `pass` when a credential a confined
   start can use is in its environment or enrolled in Station's confined
   configuration; `warn` naming `confined-credential-unavailable` and the
-  setup step when none is, because such a start runs at Auto with nothing
-  engaged; `warn` "Not verified" when the server could not resolve the
+  setup step when none is. A confined Claude start needs a credential of
+  its own. The row shows `warn` "Not verified" when the server could not resolve the
   connection or credential profile the check needs, including a credential
   profile whose home a start could not create (its path or an ancestor is
   not a directory, or the directory it would go in is not writable), where

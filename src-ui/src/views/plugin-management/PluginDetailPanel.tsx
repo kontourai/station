@@ -6,6 +6,8 @@ import type {
   PluginProviderDetail,
   PluginSettingField,
 } from '@kontourai/station-sdk';
+import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
+import { lazy, Suspense, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DetailHeader } from '../../components/DetailHeader';
@@ -49,6 +51,23 @@ function grantedPermissionEntries(selected: {
   }));
 }
 
+const PluginUpdates = lazy(() => import('./PluginUpdates'));
+function UpdatePreview({
+  name,
+  onManaged,
+}: {
+  name: string;
+  onManaged: (name: string | null) => void;
+}) {
+  const enabled = useFeaturePreviewsQuery().data?.some(
+    (p) => p.id === 'plugin-updates' && p.enabled,
+  );
+  return enabled ? (
+    <Suspense fallback={<Skeleton variant="line" />}>
+      <PluginUpdates name={name} onManaged={onManaged} />
+    </Suspense>
+  ) : null;
+}
 export function PluginDetailPanel({
   selected,
   updates,
@@ -143,6 +162,7 @@ export function PluginDetailPanel({
   onAddLayout: () => void;
   addLayoutPending: boolean;
 }) {
+  const [managed, setManaged] = useState<string | null>(null);
   if (isRejectedPlugin(selected)) {
     return (
       <div className="detail-panel">
@@ -222,7 +242,8 @@ export function PluginDetailPanel({
         <ActionRow
           overflowLabel="More plugin actions"
           primary={
-            update || (selected.retainedOnRemoval && selected.git?.remote) ? (
+            managed === selected.name ? undefined : update ||
+              (selected.retainedOnRemoval && selected.git?.remote) ? (
               <Button
                 variant="primary"
                 onClick={() => onUpdate(selected.name)}
@@ -289,6 +310,9 @@ export function PluginDetailPanel({
           )}
         </div>
 
+        {selected.retainedOnRemoval && (
+          <UpdatePreview name={selected.name} onManaged={setManaged} />
+        )}
         {appFacts && (
           <AppDetailFacts
             facts={appFacts}

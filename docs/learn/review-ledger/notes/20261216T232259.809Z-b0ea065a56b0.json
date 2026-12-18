@@ -1,0 +1,7 @@
+{
+  "revision": "c5d2b0804824139b94f40bbb9c6f3f0c7737cbb1",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Source and Station access: the metadata probe keeps --no-refresh and retries once without it only when a gh older than 2.103.0 rejects the flag by name. Verified against integration-status-service.ts, route tests, the runtime-mount test and a live isolated Station off/on/off (404/200/404, real signed-in account, no token fields); older-gh behavior is fixture-tested only.","inputs":["docs/guides/connections.md","src-server/routes/integrations/__tests__/integration-status-routes.test.ts","src-server/services/integrations/integration-status-service.ts"]}
+  ]
+}

@@ -386,7 +386,7 @@ test('authorizing a full native history grows linearly with its Session count', 
         updatedAt: '',
       }),
       getMessages: async (_user: string, id: string) => [text(id, 'user', id)],
-    } as unknown as import('@voltagent/core').StorageAdapter;
+    } as unknown as import('../../../domain/conversation-memory-storage.js').ConversationMemoryStorage;
     reads = 0;
     const messages = await history.read(adapter, 'owner', currentSessionId);
     expect(messages.map((message) => message.id)).toEqual(ids);
