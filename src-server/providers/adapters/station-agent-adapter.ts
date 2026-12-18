@@ -1869,6 +1869,13 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     let durableMarker: DurableFrameMarker | undefined;
     let outputText = '';
     let resolvedFinishReason: ReturnType<typeof finishReason> = 'stop';
+    // #6294: how the stream ended. The route marks a stream it aborted
+    // itself (a Station drain or restart cut the model off) with an
+    // `aborted` finish before `[DONE]`; a stream that stops with neither a
+    // finish nor `[DONE]` was cut off in transit. Neither turn completed,
+    // whatever text it had streamed.
+    let sawFinish = false;
+    let sawDone = false;
     let failed = false;
     // archive#2649: /chat emits at most one context-injection frame per
     // turn; a later frame (should the route ever re-emit) supersedes.
@@ -1901,7 +1908,10 @@ export class StationAgentAdapter implements ProviderAdapterShape {
           }
           if (!line.startsWith('data: ')) continue;
           const encoded = line.slice(6);
-          if (encoded === '[DONE]') continue;
+          if (encoded === '[DONE]') {
+            sawDone = true;
+            continue;
+          }
           let event: Record<string, unknown>;
           try {
             event = JSON.parse(encoded) as Record<string, unknown>;
@@ -1958,6 +1968,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
           // so the shape stays distinguishable to its callers and tests.
           outputText += mapped.outputDelta ?? '';
           resolvedFinishReason = mapped.finishReason ?? resolvedFinishReason;
+          sawFinish ||= mapped.finishReason !== undefined;
           failed ||= mapped.failed === true;
           contextInjection = mapped.contextInjection ?? contextInjection;
         }
@@ -2004,7 +2015,25 @@ export class StationAgentAdapter implements ProviderAdapterShape {
       );
       return;
     }
-    if (!failed) {
+    if (
+      !failed &&
+      (resolvedFinishReason === 'cancelled' || (!sawFinish && !sawDone))
+    ) {
+      // #6294: cut off, or ended as cancelled, by the route itself: never a
+      // completion, so a waiter or digest cannot read partial work as done.
+      this.publish({
+        eventId: crypto.randomUUID(),
+        provider: this.provider,
+        threadId: record.session.threadId,
+        turnId,
+        ...origin,
+        createdAt: this.now().toISOString(),
+        method: 'turn.aborted',
+        reason: sawFinish ? 'cancelled' : 'stream_ended_without_finish',
+      });
+      this.updateSession(record, 'ready');
+      this.publishState(record, 'running', 'idle');
+    } else if (!failed) {
       this.publish({
         eventId: crypto.randomUUID(),
         provider: this.provider,

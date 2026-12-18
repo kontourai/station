@@ -851,6 +851,15 @@ sidebar; see [Let a pane be an app of its own](#let-a-pane-be-an-app-of-its-own)
 A pane that accepts a project is added to that project: open the project,
 expand **Open workspace** and choose **Add pane**.
 
+If a listing shares a name with an app installed separately, Discover shows
+**In library** and the local name and version when available. **Manage** opens
+that copy. Choose **Review** to check the package’s actual name before switching
+sources. If the installed copy blocks installation, choose **Open in library**
+to keep or recover it, or **Review removal** to see what removal affects.
+Removal asks for confirmation. A fresh installation may use separate data,
+even when Station retains the previous data. After removal, choose **Review**
+again to check the new source and permissions before installing.
+
 Removing a plugin from Discover or Library asks first, with the same question
 in both places; once confirmed it removes the installed contribution and
 returns the registry item to Available. Existing project layout records are

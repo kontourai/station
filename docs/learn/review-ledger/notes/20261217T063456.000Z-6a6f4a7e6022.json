@@ -1,0 +1,29 @@
+{
+  "revision": "00026ae2a9cdb5866d88296e17e66e898afac7b4",
+
+  "notes": [
+    {"path":"docs/decisions/browser-agent-actions-and-bound-channel.md","note":"Checked the registry test for disabled zoom, appearance and recovery. It exercises human controls and leaves Agent binding, the takeover fence and color reset on human claim unchanged.","inputs":["docs/decisions/browser-agent-actions-and-bound-channel.md","src-server/services/browser/__tests__/browser-session-registry.test.ts"]},
+
+    {"path":"docs/decisions/browser-viewport-is-shared-fit-is-per-viewer.md","note":"The new Browser pane and registry tests suppress shared page zoom and appearance when the preview is off. Reset on viewport change and reopen leaves the documented local viewer fit and pinch behavior intact.","inputs":["docs/decisions/browser-viewport-is-shared-fit-is-per-viewer.md","src-server/services/browser/__tests__/browser-session-registry.test.ts","src-ui/src/workspace-panes/browser-pane/__tests__/BrowserPane.test.tsx"]},
+
+    {"path":"docs/decisions/ended-task-resume.md","note":"Compared the new mounted resume tests with the decision. An ended Task stays unchanged when the preview is disabled, canceled Tasks stay ended, and a done Task remains eligible through the 14-day boundary measured from endedAt.","inputs":["docs/decisions/ended-task-resume.md","src-server/runtime/routes/__tests__/runtime-routes-task-resume.test.ts"]},
+
+    {"path":"docs/design/first-release-settings.md","note":"After #6524, Task history remains available for configured trackers. Only the Chat apps entry has retired. The design table now distinguishes those choices.","inputs":["docs/design/first-release-settings.md"]},
+
+    {"path":"docs/reference/api.md","note":"Rechecked the merged status probe and tracker routes. The older gh fallback preserves the GitHub Task updates status check. Reading history retains Task authorization independently of the two tracker previews. The Chat apps retirement leaves data and saved choices intact.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Rechecked Details after #6524. GitHub Task updates and Jira and Linear still surface history for their respective Tasks. Removed the Chat apps prerequisite and regenerated the shipped topics.","inputs":["docs/reference/station-docs.md"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Verified the tracker-specific Details branches and linked retry UI added on main. Replaced the previous Chat apps instructions with GitHub Task updates and Jira and Linear prerequisites and retained the limits on recording external commands.","inputs":["docs/guides/starter-work.md"]},
+
+    {"path":"docs/user/concepts.md","note":"Kept the write-back history error and Retry guidance. The tracker panel from #6524 still calls refetch, and the Chat apps choice alone no longer mounts it.","inputs":["docs/user/concepts.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Rechecked the merged TaskWorkspaceView. Task Details still owns the tracker disclosure for linked issues and the original Basis host. Retiring the chat-apps selector does not affect the Discord adapter or Task authority.","inputs":["docs/architecture/module-map.md"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The merged TaskWorkspaceView test keeps the tracker panel mock and checks both the retired choice and the live GitHub choice. The Task Room request and answer flow is unchanged.","inputs":["docs/design/task-room-agent-requests.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"After #6524, the registry and lifecycle record for chat-apps can go while the two independent tracker gates and their history reader remain. Saved choices are ignored and the retired id is unavailable.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/user/settings.md","note":"Confirmed the retired Chat apps row is absent while GitHub Task updates, Jira and Linear and Chat workspace retain their own rows and controls. The staged-agent-changes label is unchanged.","inputs":["docs/user/settings.md"]}
+  ]
+}

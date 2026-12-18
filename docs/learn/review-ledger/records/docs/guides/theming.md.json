@@ -126,7 +126,11 @@
 
     "package.json#/dependencies/shiki",
 
-    "package.json#/dependencies/@pierre~1diffs"
+    "package.json#/dependencies/@pierre~1diffs",
+
+    "src-ui/src/lib/display-preferences.ts",
+
+    "src-ui/public/startup-theme.js"
   ],
 
   "checks": [

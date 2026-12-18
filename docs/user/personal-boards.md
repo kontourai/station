@@ -10,7 +10,9 @@ Tasks, approvals or conversations into it.
 Enable **Apps library** in **Settings → Advanced → Feature previews**, then
 choose **Your apps** in the **Apps** section. On a phone, open the
 navigation drawer first. Expand the rail to see **Your apps**. Use
-**Discover** to add apps.
+**Discover** to add apps. Turning the preview off closes Apps and removes
+**Your apps**. Your Boards and their details stay under **Apps**, and Apps
+stays closed when you turn the preview on again.
 
 The Apps launcher searches your personal layouts by name, description, address
 and plugin. **Your Boards** lists records without a plugin source; **Plugin

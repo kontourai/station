@@ -73,17 +73,17 @@ export function useInboxSnooze() {
             onError: failed,
             onSettled: () => settled(),
             onSuccess: (result) =>
-              toastStore.show(
-                `Snoozed until ${formatSnoozeUntil(result?.snoozedUntil ?? until.toISOString())}`,
-                undefined,
-                6000,
-                [
+              toastStore.upsert({
+                message: `Snoozed until ${formatSnoozeUntil(result?.snoozedUntil ?? until.toISOString())}`,
+                duration: 6000,
+                undo: true,
+                actions: [
                   {
                     label: 'Undo',
                     onClick: () => unsnoozeAttention.mutateAsync(item.id),
                   },
                 ],
-              ),
+              }),
           },
         ),
       ),

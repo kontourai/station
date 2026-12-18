@@ -1,6 +1,10 @@
-import type { GetMessagesOptions, StorageAdapter } from '@voltagent/core';
 import type { UIMessage } from 'ai';
 import { excludeChatErrorMarkers } from '../../adapters/file/memory-adapter-prompt-view.js';
+import type {
+  ConversationMemoryStorage,
+  GetMessagesOptions,
+  MemoryOperationContext,
+} from '../../domain/conversation-memory-storage.js';
 import { publicAgentIdFromRuntimeKey } from '../../services/agents/runtime-agent-identity.js';
 import {
   isNativeMemoryContinuityBinding,
@@ -20,11 +24,11 @@ export interface NativeMemoryHistoryCompanion {
   ownsRuntimeAgentKey(key: string): boolean;
   isCurrent(): Promise<boolean>;
   read(
-    adapter: StorageAdapter,
+    adapter: ConversationMemoryStorage,
     userId: string,
     conversationId: string,
     options?: GetMessagesOptions,
-    context?: Parameters<StorageAdapter['getMessages']>[3],
+    context?: MemoryOperationContext,
   ): Promise<UIMessage[]>;
 }
 
@@ -73,11 +77,11 @@ export function createNativeMemoryHistoryCompanion(input: {
     ownsRuntimeAgentKey,
     isCurrent: () => binding.isCurrent(),
     async read(
-      adapter: StorageAdapter,
+      adapter: ConversationMemoryStorage,
       userId: string,
       conversationId: string,
       options?: GetMessagesOptions,
-      context?: Parameters<StorageAdapter['getMessages']>[3],
+      context?: MemoryOperationContext,
     ) {
       if (
         conversationId !== binding.currentSessionId ||

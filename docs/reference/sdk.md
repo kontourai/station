@@ -2818,7 +2818,9 @@ CLI digest Feature Preview.
 
 - `waitForSession(apiBase, sessionId, { until, timeoutMs?, afterEventCursor? }, options?)`
   makes one bounded wait of at most 50 seconds. Give the request a deadline
-  longer than `timeoutMs` (`options.timeoutMs`).
+  longer than `timeoutMs` (`options.timeoutMs`). Its `SessionWaitAnswer` carries
+  `waitingOnPerson` (`SessionWaitingOnPerson`) while a running Session is
+  blocked on unanswered approval or input requests (#6292).
 - `getSessionDigest(apiBase, sessionId, { turnLimit?, cursor? }, options?)`
 - `listSessionActivity(apiBase, { projectSlug?, limit?, cursor?, activeWithinMinutes? }, options?)`
 
