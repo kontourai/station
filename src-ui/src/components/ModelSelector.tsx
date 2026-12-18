@@ -15,12 +15,13 @@ import {
   chooseModelRoute,
   visibleModelChoices,
 } from '../settings/modelPickerSelection';
-import { rankSearchResults, type SearchField } from '../utils/composerSearch';
 import type { SelectableModel } from '../utils/modelCapabilities';
 import {
   type AutocompleteKey,
   type AutocompleteKeyboardController,
   AutocompleteSelector,
+  rankSearchResults,
+  type SearchField,
 } from './AutocompleteSelector';
 import { ModelIcon } from './icons/ModelIcon';
 

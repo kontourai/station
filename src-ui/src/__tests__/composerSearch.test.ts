@@ -4,7 +4,7 @@ import {
   rankSearchResults,
   SEARCH_TIER,
   type SearchField,
-} from '../composerSearch';
+} from '../components/AutocompleteSelector';
 
 interface Row {
   name: string;
