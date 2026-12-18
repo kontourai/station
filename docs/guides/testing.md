@@ -3922,13 +3922,16 @@ describe('useMyHook', () => {
 });
 ```
 
-jsdom suites run without `window.matchMedia`. jsdom 31.1 added one that
-answers every query for a fixed device (light colour scheme, no
-reduced-motion preference). `vitest.setup.ts` removes it, so the UI sees the
-"no device preference" baseline it handles explicitly, such as dark previews
-and the instant scroll jump. A test that depends on a device preference
-installs its own `matchMedia` stub and restores it afterwards. Browser suites
-keep the real one.
+jsdom suites run without `window.matchMedia` or element pointer capture
+(`setPointerCapture`, `hasPointerCapture`, `releasePointerCapture`). jsdom
+31.1 added both. Its `matchMedia` answers every query for a fixed device
+(light colour scheme, no reduced-motion preference). Its pointer capture
+throws `NotFoundError` for synthetic presses other than its own primary
+pointer, such as a second touch. `vitest.setup.ts` removes them, so the UI
+sees the baseline it handles explicitly: no device preference (dark previews,
+the instant scroll jump) and optional capture. A test that depends on a
+device preference or on capture installs its own stub and restores it
+afterwards. Browser suites keep the real APIs.
 
 ## New Feature Checklist
 
