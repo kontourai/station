@@ -4,13 +4,14 @@ import { authenticatedFetch, getJson } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { AutopilotGrantSettings } from '../AutopilotGrantSettings';
 import {
   AutopilotPostureControl,
   DraftAutopilotSection,
-} from '../AutopilotPostureControl';
+} from '../../../components/conversation/AutopilotPostureControl';
+import { AutopilotGrantSettings } from '../AutopilotGrantSettings';
 
 let previewEnabled = true;
+let apiBase = 'http://station.test';
 
 vi.mock('@kontourai/station-sdk', () => ({
   useFeaturePreviewsQuery: () => ({
@@ -25,37 +26,41 @@ vi.mock('@kontourai/station-sdk/client', () => ({
 
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
-    apiBase: 'http://station.test',
+    apiBase,
     authorityKey: 'operator',
   }),
 }));
 
 beforeEach(() => {
   previewEnabled = true;
+  apiBase = 'http://station.test';
   vi.clearAllMocks();
 });
 
-test('the draft shows Autopilot as off only when available with no duration selected', () => {
-  const onPick = vi.fn();
+test('draft Autopilot shows Off only when available and no duration is selected', () => {
+  const selection = { onPick: vi.fn() };
   const { rerender } = render(
-    <DraftAutopilotSection blocked={false} selection={{ onPick }} />,
+    <DraftAutopilotSection selection={selection} blocked={false} />,
   );
   expect(screen.getByText('Autopilot · Off')).toBeTruthy();
 
   rerender(
     <DraftAutopilotSection
+      selection={{ ...selection, seconds: 3600 }}
       blocked={false}
-      selection={{ seconds: 3600, onPick }}
     />,
   );
-  expect(screen.queryByText('Autopilot · Off')).toBeNull();
+  expect(screen.getByText('Autopilot')).toBeTruthy();
   expect(
     screen.getByRole('button', { name: '1 hour', pressed: true }),
   ).toBeTruthy();
 
-  rerender(<DraftAutopilotSection blocked selection={{ onPick }} />);
-  expect(screen.queryByText('Autopilot · Off')).toBeNull();
+  rerender(<DraftAutopilotSection selection={selection} blocked />);
+  expect(screen.getByText('Autopilot')).toBeTruthy();
   expect(screen.getByText('Managed by your organization.')).toBeTruthy();
+  expect(
+    screen.queryByRole('group', { name: 'Autopilot duration' }),
+  ).toBeNull();
 });
 
 test('renders active autopilot grants in Settings and chat posture control with stop action', async () => {
@@ -204,4 +209,91 @@ test('the reply Autopilot menu offers bounded chat-tree grants and respects a ma
     expect(getJson).toHaveBeenCalledTimes(1);
   });
   expect(screen.queryByRole('button', { name: /^Autopilot/ })).toBeNull();
+});
+
+test('switching Stations closes a grant menu even when the session ID matches', async () => {
+  const read = vi.mocked(getJson).mockReset();
+  read
+    .mockResolvedValueOnce(
+      Response.json({
+        success: true,
+        data: {
+          active: true,
+          grantId: 'only-here',
+          scope: { kind: 'user' },
+          expiresAt: null,
+        },
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ success: true, data: { active: false } }),
+    );
+  const client = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity } },
+  });
+  const chat = () => (
+    <QueryClientProvider client={client}>
+      <AutopilotPostureControl apiBase={apiBase} sessionId="same" />
+    </QueryClientProvider>
+  );
+  const view = render(chat());
+  fireEvent.click(
+    await screen.findByRole('button', { name: /Autopilot on, until restart/ }),
+  );
+  expect(screen.getByRole('menuitem', { name: 'Stop autopilot' })).toBeTruthy();
+  apiBase = 'http://other.test';
+  view.rerender(chat());
+  expect(screen.queryByRole('menuitem', { name: 'Stop autopilot' })).toBeNull();
+  const chip = await screen.findByRole('button', { name: 'Autopilot off' });
+  expect(chip.getAttribute('aria-expanded')).toBe('false');
+  expect(read).toHaveBeenLastCalledWith(
+    'http://other.test/config/autopilot-grants/sessions/same',
+    expect.objectContaining({
+      requestScope: expect.objectContaining({ apiBase }),
+    }),
+  );
+  expect(authenticatedFetch).not.toHaveBeenCalled();
+  view.unmount();
+  client.clear();
+});
+
+test('Settings still offers revocation after the Autopilot preview is turned off', async () => {
+  previewEnabled = false;
+  const read = vi.mocked(getJson).mockReset();
+  read
+    .mockResolvedValueOnce(
+      Response.json({
+        success: true,
+        data: [{ id: 'existing', scope: { kind: 'user' }, expiresAt: null }],
+      }),
+    )
+    .mockResolvedValueOnce(Response.json({ success: true, data: [] }));
+  vi.mocked(authenticatedFetch).mockResolvedValueOnce(
+    Response.json({ success: true }),
+  );
+  const client = new QueryClient();
+  const view = render(
+    <QueryClientProvider client={client}>
+      <AutopilotGrantSettings />
+      <AutopilotPostureControl apiBase={apiBase} sessionId="same" />
+    </QueryClientProvider>,
+  );
+  const stop = await screen.findByRole('button', { name: 'Stop' });
+  expect(
+    screen.queryByRole('button', { name: /Autopilot on|Autopilot off/ }),
+  ).toBeNull();
+  expect(screen.queryByRole('combobox')).toBeNull();
+  expect(read).toHaveBeenCalledTimes(1);
+  fireEvent.click(stop);
+  await waitFor(() =>
+    expect(authenticatedFetch).toHaveBeenCalledWith(
+      'http://station.test/config/autopilot-grants/existing',
+      expect.objectContaining({ method: 'DELETE' }),
+    ),
+  );
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull(),
+  );
+  view.unmount();
+  client.clear();
 });

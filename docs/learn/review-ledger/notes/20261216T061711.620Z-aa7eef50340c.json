@@ -1,0 +1,17 @@
+{
+  "revision": "a2f4cd47d9d2946237e33d8a3679b41a12503b83",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the additional readback guard for unanswered requests. Reviewed the shared conversation controller and voice provider. The connection determines which answers can be read aloud. Dock rendering and the speech service still use their existing owners.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the additional readback guard for unanswered requests. Traced the active Station check through the shared answer menu and the end of a turn. Only an eligible host chat can request playback. Switching chats or routes cannot complete the prior chat’s readback. Dictation and draft routing are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the additional readback guard for unanswered requests. The conversation body still owns dock reply effects. The playback guard changes no Board ownership, navigation or shell layout.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the additional readback guard for unanswered requests. Reviewed direct and relay answers with matching host IDs. The menu and automatic readback both exclude paired chats and record adapters from host answer actions. This changes no transport or relay permissions.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Checked the additional readback guard for unanswered requests. Checked the conversation body’s reply effect. The speech change does not affect visual reply rendering, interaction routing or the published page reference.","inputs":["docs/user/html-replies.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the additional readback guard for unanswered requests. Reviewed conversation boundaries. The connection owns the host eligibility check. Both the shared conversation body and answer menu consume it without deriving authority from message IDs.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

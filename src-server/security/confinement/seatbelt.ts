@@ -9,13 +9,10 @@
  * data, and every write is denied except the workspace, the git subset a
  * worktree needs, and Station-owned temp and configuration directories.
  *
- * What it does not do: it does not hide arbitrary operator files (reads are
- * broad; `container` is the level that does), and it does not stop Apple
- * Events to unconfined applications or attacks on the operator's other
- * processes through broadly allowed Mach services. Its network is open,
- * unless the start's policy restricts it (#4769): then the only outbound
- * connection allowed is IPv4 TCP to this host's own addresses at the egress
- * broker's port, and Mach lookups are an allow-list (`seatbeltNetworkRules`).
+ * Arbitrary operator files remain readable. Both network policies limit
+ * Mach service lookup, including credential services. The full policy
+ * allows DNS and direct networking. A broker policy permits only outbound
+ * IPv4 TCP to this host at the broker port.
  */
 import { spawnSync } from 'node:child_process';
 import {
@@ -378,11 +375,20 @@ const SEATBELT_RESTRICTED_MACH_SERVICES: readonly string[] = [
   'com.apple.system.opendirectoryd.membership',
 ];
 
-/** The Mach rules a restricted profile adds after `(allow mach*)`. */
-const SEATBELT_RESTRICTED_MACH_RULES: readonly string[] = [
-  '(deny mach-lookup)',
-  `(allow mach-lookup ${SEATBELT_RESTRICTED_MACH_SERVICES.map((name) => `(global-name "${name}")`).join(' ')})`,
-];
+// Both policies limit Mach lookups independently of socket access. Direct
+// clients need the DNS service. A broker resolves names on the host.
+function machRules(services: readonly string[]) {
+  return [
+    '(deny mach-lookup)',
+    `(allow mach-lookup ${services.map((name) => `(global-name "${name}")`).join(' ')})`,
+  ];
+}
+
+const BROKER_MACH_RULES = machRules(SEATBELT_RESTRICTED_MACH_SERVICES);
+const DIRECT_MACH_RULES = machRules([
+  ...SEATBELT_RESTRICTED_MACH_SERVICES,
+  'com.apple.dnssd.service',
+]);
 
 /**
  * #4769: the network rules of a profile. Without a broker port, the network
@@ -402,21 +408,19 @@ const SEATBELT_RESTRICTED_MACH_RULES: readonly string[] = [
  *   in `nsurlsessiond`) would otherwise carry them outside the sandbox.
  */
 export function seatbeltNetworkRules(brokerPort?: number): string[] {
-  if (brokerPort === undefined) return [SEATBELT_OPEN_NETWORK];
+  if (brokerPort === undefined)
+    return [SEATBELT_OPEN_NETWORK, ...DIRECT_MACH_RULES];
   if (!Number.isInteger(brokerPort) || brokerPort < 1 || brokerPort > 65_535)
     throw new Error('The egress broker port is not a TCP port.');
   return [
     `(allow network-outbound (remote tcp4 "localhost:${brokerPort}"))`,
-    ...SEATBELT_RESTRICTED_MACH_RULES,
+    ...BROKER_MACH_RULES,
   ];
 }
 
 /**
- * #4769: what a built profile lets the process reach: `full` when it holds
- * the open-network rule, no other network rule and no Mach restriction;
- * `restricted` when its only network rule is one broker rule and it carries
- * exactly the restricted Mach rules; `undefined` for anything else (a
- * profile Station did not build).
+ * Only recognize a network mode with its exact Mach lookup restrictions.
+ * An open socket policy alone does not prove the credential boundary.
  */
 export function seatbeltProfileNetwork(
   profile: string | undefined,
@@ -425,20 +429,17 @@ export function seatbeltProfileNetwork(
   const rules = lines.filter((line) => /^\((allow|deny) network/.test(line));
   const mach = lines.filter((line) => /^\((allow|deny) mach/.test(line));
   if (rules.length !== 1) return undefined;
-  if (rules[0] === SEATBELT_OPEN_NETWORK)
-    return mach.length === 1 && mach[0] === '(allow mach*)'
-      ? 'full'
-      : undefined;
-  return /^\(allow network-outbound \(remote tcp4 "localhost:[1-9][0-9]{0,4}"\)\)$/.test(
-    rules[0]!,
-  ) &&
-    mach.length === 1 + SEATBELT_RESTRICTED_MACH_RULES.length &&
-    mach[0] === '(allow mach*)' &&
-    SEATBELT_RESTRICTED_MACH_RULES.every(
-      (rule, index) => mach[index + 1] === rule,
+  const direct = rules[0] === SEATBELT_OPEN_NETWORK;
+  if (
+    !direct &&
+    !/^\(allow network-outbound \(remote tcp4 "localhost:[1-9][0-9]{0,4}"\)\)$/.test(
+      rules[0]!,
     )
-    ? 'restricted'
-    : undefined;
+  )
+    return undefined;
+  const expected = direct ? DIRECT_MACH_RULES : BROKER_MACH_RULES;
+  if (!sameArgs(mach, ['(allow mach*)', ...expected])) return undefined;
+  return direct ? 'full' : 'restricted';
 }
 
 /**
@@ -446,7 +447,7 @@ export function seatbeltProfileNetwork(
  * is load-bearing: deny everything, allow the broad base, hide the secret
  * stores, re-open the readable and writable grants, and finally deny the
  * writes no grant may cover. `brokerPort` (#4769) replaces the open network
- * with the egress broker alone; without it the profile is unchanged.
+ * with the egress broker alone. Both modes restrict Mach lookups.
  */
 export function seatbeltProfile(
   grants: ConfinementSpawnSpec['grants'],
@@ -784,12 +785,8 @@ export function observeSeatbeltPosture(
     !sameArgs(evidence.spawned.args, confined.args)
   )
     return 'configured-but-failed';
-  // #4769: a restricted start is confined only if the profile it was
-  // spawned with restricts the network.
-  if (
-    confined.network === 'broker' &&
-    seatbeltProfileNetwork(evidence.spawned.args[1]) !== 'restricted'
-  )
+  const expectedNetwork = confined.network === 'broker' ? 'restricted' : 'full';
+  if (seatbeltProfileNetwork(evidence.spawned.args[1]) !== expectedNetwork)
     return 'configured-but-failed';
   return seatbeltWriteGrantKinds(confined.grants, evidence.bounds)
     ? 'confined'

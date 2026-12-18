@@ -572,6 +572,60 @@ describe('owner transitions — the persisted verifier checks every token', () =
     expect(record?.taskId).toBe('task:reserved-1');
   });
 
+  test('a proven capacity refusal keeps the idle Session but drops the matched version receipt', async () => {
+    const { OrchestrationCommandDispatchError } = await import(
+      '../orchestration-service.js'
+    );
+    const created = await store.reserve(reserveInput());
+    if (created.kind !== 'created') throw new Error('expected a created claim');
+    const version = { scheme: 'git-commit', value: 'a'.repeat(40) };
+    const now = new Date().toISOString();
+    await store.bindAdmitted(claimKey(), created.ownerToken, {
+      ...ADMITTED_FACTS,
+      preparation: {
+        protocol: 'station.execution-preparation/v1',
+        mode: 'existing-realization',
+        resourceId: ADMITTED_FACTS.resourceId,
+        requested: version,
+        observed: version,
+        guarantee: 'version-matched-when-checked',
+        checkedAt: now,
+        trackedChanges: 'none',
+        untrackedFiles: 0,
+        setup: 'not-performed',
+      },
+    });
+    await store.markSessionStarted(claimKey(), created.ownerToken);
+    expect(
+      (await store.read(claimKey()))?.admitted?.preparation?.observed,
+    ).toEqual(version);
+    await store.settleTurnFailure(
+      claimKey(),
+      created.ownerToken,
+      new OrchestrationCommandDispatchError(
+        'Paused.',
+        {
+          commandId: 'turn-command',
+          threadId: reserveInput().taskId,
+          commandType: 'sendTurn',
+          status: 'rejected',
+          createdAt: now,
+        },
+        undefined,
+        'persisted',
+        false,
+        'receiver_draining',
+      ),
+    );
+    const record = await store.read(claimKey());
+    expect(record).toMatchObject({
+      state: 'refused',
+      taskId: reserveInput().taskId,
+      refusalCode: 'receiver_draining',
+    });
+    expect(record?.admitted).toEqual(ADMITTED_FACTS);
+  });
+
   test('post-start refusal is stale: a started session cannot be refused away', async () => {
     const created = await store.reserve(reserveInput());
     if (created.kind !== 'created') throw new Error('expected a created claim');

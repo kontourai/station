@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { STEERING_ENGINE_DURABILITY } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { ProviderDurabilityProfile } from '@kontourai/station-contracts/provider';
 import { expect, type Page, type TestInfo } from '@playwright/test';
+import { createAuthenticatedE2ERequest } from './helpers/authenticated-request';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import { test } from './helpers/fixture-audit';
@@ -687,6 +688,94 @@ for (const [state, recovery] of [
   });
 }
 
+test('saving a Codex default persists into a fresh Start composer', async ({
+  page,
+  request,
+}, testInfo) => {
+  const api = createAuthenticatedE2ERequest(request);
+  const path = '/api/me/preferences';
+  const readDefault = async () => {
+    const response = await api.get(path);
+    expect(response.ok()).toBe(true);
+    return (
+      (await response.json()).data.values.interactiveApprovalModes?.codex ??
+      null
+    );
+  };
+  const setDefault = async (codex: string | null) => {
+    const response = await api.patch(path, {
+      data: { interactiveApprovalModes: { codex } },
+    });
+    expect(response.ok()).toBe(true);
+  };
+  const original = await readDefault();
+  try {
+    await setDefault('auto');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await installMockOrchestrationSse(page);
+    await seedRoutes(page, []);
+    const openPicker = async () => {
+      const { composer } = await openStartComposer(page, 'desktop');
+      return runSetupControl(composer, (panel) =>
+        panel.getByRole('button', { name: /^Permissions: / }),
+      );
+    };
+    const permissions = await openPicker();
+    const sheet = page.getByRole('dialog', { name: 'Approval mode' });
+    await permissions.click();
+    await expect(
+      sheet.getByRole('radio', { name: /^Auto My default/ }),
+    ).toBeChecked();
+    await sheet.getByText('Ask first', { exact: true }).click();
+    await expect(sheet).toBeHidden();
+    await permissions.click();
+    await sheet
+      .getByRole('checkbox', { name: 'Save as my Codex default' })
+      .check();
+    expect(await readDefault()).toBe('auto');
+    const saved = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === path &&
+        response.request().method() === 'PATCH' &&
+        response.request().postDataJSON().interactiveApprovalModes?.codex ===
+          'ask',
+    );
+    await sheet
+      .getByRole('button', { name: 'Save Ask first as my default' })
+      .click();
+    const response = await saved;
+    expect(response.ok()).toBe(true);
+    expect(
+      (await response.json()).data.values.interactiveApprovalModes.codex,
+    ).toBe('ask');
+    await expect(
+      page.getByText('Ask first saved as your Codex default.', { exact: true }),
+    ).toBeVisible();
+    expect(await readDefault()).toBe('ask');
+    const fresh = await openPicker();
+    await fresh.click();
+    await expect(sheet.getByText('From your saved default')).toBeVisible();
+    await expect(
+      sheet.getByRole('radio', { name: /^Ask first My default/ }),
+    ).toBeChecked();
+    await evidence(page, testInfo, 'saved-codex-default.png');
+    await sheet
+      .getByRole('checkbox', { name: 'Save next choice as my Codex default' })
+      .check();
+    await sheet
+      .locator('label')
+      .filter({ has: page.getByRole('radio', { name: /^Default / }) })
+      .click();
+    await expect(
+      page.getByText('Cleared your Codex default.', { exact: true }),
+    ).toBeVisible();
+    expect(await readDefault()).toBeNull();
+  } finally {
+    await setDefault(original);
+    expect(await readDefault()).toBe(original);
+  }
+});
+
 for (const [label, viewport] of [
   ['desktop', { width: 1280, height: 860 }],
   ['phone', { width: 390, height: 844 }],
@@ -755,10 +844,18 @@ for (const [label, viewport] of [
     // A person taps the option's row (its label); choosing full access
     // swaps the list for its confirmation.
     await sheet
-      .getByRole('radiogroup')
-      .getByText('Full access', { exact: true })
+      .locator('label')
+      .filter({
+        has: page.getByRole('radio', { name: /^Full access Caution/ }),
+      })
       .click();
-    await sheet.getByRole('button', { name: 'Enable full access' }).click();
+    const confirm = page.getByRole('alertdialog', {
+      name: 'Turn on full access?',
+    });
+    await expect(confirm).toBeVisible();
+    expect(executionRequests).toHaveLength(0);
+    await confirm.getByRole('button', { name: 'Enable full access' }).click();
+    await expect(confirm).toBeHidden();
     await expect(sheet).toBeHidden();
     await expect(
       await runSetupControl(composer, (panel) =>

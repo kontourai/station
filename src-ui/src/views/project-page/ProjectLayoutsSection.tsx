@@ -1,5 +1,6 @@
 import type { LayoutMetadata } from '@kontourai/station-contracts/layout';
 import { Dialog } from '../../components/Dialog';
+import { LayoutIcon } from '../../components/icons/LayoutIcon';
 import { ProjectLayoutCatalog } from '../../components/registry/ProjectLayoutCatalog';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import type { AvailableLayout } from './types';
@@ -58,7 +59,9 @@ export function ProjectLayoutsSection({
             onClick={() => setLayout(slug, layout.slug)}
           >
             {layout.icon && (
-              <span className="project-page__card-icon">{layout.icon}</span>
+              <span className="project-page__card-icon">
+                <LayoutIcon layout={layout} />
+              </span>
             )}
             <span className="project-page__card-name">{layout.name}</span>
             {layout.description && (

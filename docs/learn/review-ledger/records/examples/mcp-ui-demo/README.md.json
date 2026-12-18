@@ -32,7 +32,7 @@
 
     "package.json#/dependencies/@modelcontextprotocol~1server",
 
-    "pnpm-lock.yaml#/packages/@modelcontextprotocol~1ext-apps@2.0.4"
+    "pnpm-lock.yaml#/packages/@modelcontextprotocol~1ext-apps@2.1.0"
   ],
 
   "checks": [

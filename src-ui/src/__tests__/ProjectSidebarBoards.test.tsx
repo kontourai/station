@@ -1704,10 +1704,9 @@ describe('an app row menu, with Plugin apps on (#5463)', () => {
     expect(appMenu.reorders).toEqual([['enterprise', 'daily', 'notes']]);
     expect(listedApps()).toEqual(['Enterprise', 'Daily brief', 'Notes']);
     const pills = screen
-      .getAllByRole('button')
-      .map((button) => button.textContent ?? '')
-      .filter((label) =>
-        ['Daily brief', 'Enterprise', 'Notes'].includes(label),
+      .getAllByRole('button', { name: /^(Daily brief|Enterprise|Notes)$/ })
+      .map(
+        (button) => button.querySelector('.sidebar__project-name')?.textContent,
       );
     expect(pills).toEqual(['Enterprise', 'Daily brief', 'Notes']);
   });

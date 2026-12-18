@@ -1,0 +1,7 @@
+{
+  "revision": "e95b0311f766b9fc571650a107d226393cb8124d",
+
+  "notes": [
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Compared the Codex process test and its sandbox evidence with the documented approval boundary. Only the test title changed. The process assertions and the documented Linux limits are unchanged.","inputs":["docs/design/approval-posture-server-ordered.md","src-server/providers/__tests__/codex-project-config.process.test.ts"]}
+  ]
+}

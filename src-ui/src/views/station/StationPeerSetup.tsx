@@ -49,8 +49,14 @@ export function StationHostIcon({ local = false }: { local?: boolean }) {
 }
 
 /** A saved permission says nothing about reachability or a particular Project. */
-export function peerTaskAccess(peer: PeerCredentialSummary) {
-  if (!peerPlacementRefusals(peer).length) return 'Task access granted';
+export function peerTaskAccess(
+  peer: Pick<PeerCredentialSummary, 'scope'>,
+  direction: 'incoming' | 'outgoing' = 'outgoing',
+) {
+  if (!peerPlacementRefusals(peer).length)
+    return direction === 'incoming'
+      ? 'Task access granted'
+      : 'Task access saved';
   return peer.scope.trim() === PAIRING_SCOPE_ORCHESTRATION_READ
     ? 'Read-only'
     : 'No task access';

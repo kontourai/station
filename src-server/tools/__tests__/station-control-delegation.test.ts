@@ -1907,7 +1907,10 @@ describe('Station Control canonical Environment + Agent execution', () => {
       },
       target: { kind: 'agent', id: 'codex' },
     });
-    installRemoteStationFetch('/api/orchestration/delegations', handle);
+    installRemoteStationFetch('/api/orchestration/delegations', {
+      ...handle,
+      activityThreadId: 'receiver-supplied',
+    });
     const { delegateTask } = await import('../station-control-delegation.js');
 
     await expect(
@@ -1987,8 +1990,7 @@ describe('Station Control canonical Environment + Agent execution', () => {
     );
   });
 
-  test('records a peer dispatch on the delegating Station only after the peer accepts it (#847)', async () => {
-    const recordPeerDelegationActivityDispatch = vi.fn();
+  function installAcceptedPeerDispatch() {
     fetchMock.mockImplementation(async (input) => {
       const url = String(input);
       if (url === `${CURRENT_API}/.well-known/station/v1`) {
@@ -1999,7 +2001,8 @@ describe('Station Control canonical Environment + Agent execution', () => {
           success: true,
           data: delegationHandle({
             taskId: 'task-peer-847',
-            sessionId: 'task-peer-847',
+            sessionId: 'peer-child-session',
+            activityThreadId: 'receiver-supplied',
             provider: 'codex',
             environment: {
               id: 'environment-remote',
@@ -2012,13 +2015,36 @@ describe('Station Control canonical Environment + Agent execution', () => {
       }
       throw new Error(`Unexpected request: ${url}`);
     });
+  }
+
+  test('omits a peer-supplied Activity link without a local Activity record', async () => {
+    installAcceptedPeerDispatch();
+    const { delegateTask } = await import('../station-control-delegation.js');
+    const receipt = await delegateTask({
+      prompt: 'Run the peer checks',
+      target: savedTarget(),
+    });
+    expect(receipt).not.toHaveProperty('activityThreadId');
+  });
+
+  test('links an accepted peer dispatch to the sending Station’s Activity record (#847)', async () => {
+    installAcceptedPeerDispatch();
+    const activityThreadId = 'peer-delegation:0123456789abcdef0123456789abcdef';
+    const recordPeerDelegationActivityDispatch = vi.fn(() => activityThreadId);
     const { delegateTask } = await import('../station-control-delegation.js');
 
-    await delegateTask(
+    const receipt = await delegateTask(
       { prompt: 'Run the peer checks', target: savedTarget() },
       { recordPeerDelegationActivityDispatch } as never,
     );
 
+    expect(receipt).toMatchObject({
+      activityThreadId,
+      taskId: 'task-peer-847',
+      conversationId: 'task-peer-847',
+      sessionId: 'peer-child-session',
+      currentSessionId: 'peer-child-session',
+    });
     expect(recordPeerDelegationActivityDispatch).toHaveBeenCalledWith({
       taskId: 'task-peer-847',
       conversationId: 'task-peer-847',

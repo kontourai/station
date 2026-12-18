@@ -145,7 +145,7 @@ beforeEach(() => {
   window.history.replaceState({}, '', '/');
 });
 
-test('the composer and Permissions page show the same four mode descriptions', async () => {
+test('the composer shares the four Settings modes and explains the selected mode for Codex', async () => {
   await setup({ withComposer: true });
   const chip = screen.getByRole('button', {
     name: /^Approval mode:.*Ask first/,
@@ -174,7 +174,9 @@ test('the composer and Permissions page show the same four mode descriptions', a
         name:
           label === 'Full access'
             ? `${label} Caution ${description} Stays until you change it.`
-            : `${label} ${description}`,
+            : label === 'Ask first'
+              ? 'Ask first Codex asks about untrusted commands; its configured reviewer may approve sandbox escalations automatically.'
+              : `${label} ${description}`,
       }),
     ).toBeTruthy();
     expect(within(page).getByText(description)).toBeTruthy();

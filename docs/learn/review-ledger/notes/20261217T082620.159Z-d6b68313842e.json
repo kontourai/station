@@ -1,0 +1,7 @@
+{
+  "revision": "25fa52208f7f523c7ad8d3392a6f9aa4505f80c9",
+
+  "notes": [
+    {"path":"docs/guides/commands.md","note":"Typing / now opens the menu only for the message's first word (useAutocompleteState.commandQueryAt); ranking by name/alias then description words (SlashCommandSelector rankSlashCommands over composerSearch); Enter/Tab choose; choosing with trailing text replaces the word (ChatInputArea selectCommand). Added implementation and evidence links; capability-gated note unchanged and still true.","inputs":["docs/guides/commands.md"]}
+  ]
+}

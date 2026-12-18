@@ -18,6 +18,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -184,7 +185,12 @@ describe.skipIf(!codexBinary || process.platform !== 'linux')(
       vi.stubEnv('STATION_HOME', stationHome);
       let profile: string[];
       try {
-        profile = codexConfinementConfigArgs('workspace', plan);
+        profile = codexConfinementConfigArgs(
+          'workspace',
+          plan,
+          codexHome,
+          worktree,
+        );
       } finally {
         vi.unstubAllEnvs();
       }
@@ -460,6 +466,93 @@ if (codexBinary && !darwin)
   console.warn(
     `ENFORCEMENT UNVERIFIED (#3800): Codex expands deny globs from a snapshot before the sandbox starts on ${process.platform}, so a .codex created later is not denied there; the permission profile probe runs only on macOS.`,
   );
+
+describe.skipIf(
+  !codexBinary || !['darwin', 'linux'].includes(process.platform),
+)('credential files under the real Codex sandbox', () => {
+  const makeTempDir = trackTempDirs();
+  test('the active Codex sandbox hides the root, runtime, aliases and engine credential while project and scratch writes work', () => {
+    const root = realpathSync(makeTempDir('codex-secrets-'));
+    const workspace = join(root, 'workspace');
+    const station = join(root, 'station');
+    const runtime = join(station, 'instances', 'stable');
+    const scratch = join(runtime, 'tmp', 'session');
+    const codexHome = join(root, 'engine');
+    const login = join(root, 'operator');
+    const actual = join(root, 'private-store');
+    for (const dir of [workspace, scratch, codexHome, login, actual])
+      mkdirSync(dir, { recursive: true });
+    mkdirSync(join(login, '.config', 'gh'), { recursive: true });
+    symlinkSync(actual, join(login, '.ssh'));
+    const files = [
+      join(station, 'fixture'),
+      join(runtime, 'credential'),
+      join(actual, 'fixture'),
+      join(login, '.config', 'gh', 'hosts.yml'),
+      join(codexHome, 'auth.json'),
+    ];
+    vi.stubEnv('HOME', login);
+    vi.stubEnv('STATION_ROOT', station);
+    vi.stubEnv('STATION_HOME', runtime);
+    let profile: string[];
+    try {
+      profile = codexConfinementConfigArgs(
+        'workspace',
+        undefined,
+        codexHome,
+        workspace,
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+    // The secrets did not have to exist when the profile was built.
+    for (const file of files) writeFileSync(file, '{}');
+    symlinkSync(files[1], join(workspace, 'alias'));
+    const probes = [
+      ...files,
+      join(login, '.ssh', 'fixture'),
+      join(workspace, 'alias'),
+    ];
+    const probe = (args: string[]) => {
+      const result = spawnSync(
+        codexBinary!,
+        [
+          'sandbox',
+          ...args,
+          '-C',
+          workspace,
+          '--',
+          'sh',
+          '-ec',
+          'echo ok > output; echo ok > "$TMPDIR/probe"; for file do if cat "$file" >/dev/null 2>&1; then echo readable; else echo hidden; fi; done',
+          'probe',
+          ...probes,
+        ],
+        {
+          cwd: workspace,
+          env: {
+            PATH: process.env.PATH,
+            HOME: login,
+            CODEX_HOME: codexHome,
+            TMPDIR: scratch,
+          },
+          encoding: 'utf8',
+          windowsHide: true,
+          timeout: 30_000,
+        },
+      );
+      if (result.error) throw result.error;
+      expect(result.status, result.stderr).toBe(0);
+      return result.stdout.trim().split('\n');
+    };
+    expect(probe(['-P', ':workspace'])).toEqual(
+      Array(probes.length).fill('readable'),
+    );
+    expect(probe(['-P', STATION_CODEX_PERMISSION_PROFILE, ...profile])).toEqual(
+      Array(probes.length).fill('hidden'),
+    );
+  }, 65_000);
+});
 
 /**
  * The profile Station spawns a non-host session with, applied by the real

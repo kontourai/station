@@ -1,0 +1,7 @@
+{
+  "revision": "4d017984ec9ebd41e959d3d3cadb91592234d356",
+
+  "notes": [
+    {"path":"docs/reference/metrics.md","note":"#6642: regenerated with npm run docs:metrics:generate; the only change is the new station.framework_routes.hits declaration row, matching src-server/telemetry/metrics.ts.","inputs":["docs/reference/metrics.md"]}
+  ]
+}
