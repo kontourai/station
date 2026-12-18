@@ -1,4 +1,4 @@
-import { FOREGROUND_MESSAGE_INDETERMINATE_CODE } from '@kontourai/station-contracts/orchestration';
+import type { FOREGROUND_MESSAGE_INDETERMINATE_CODE } from '@kontourai/station-contracts/orchestration';
 import { _getApiBase, _resolveAgent, getPluginHeaders } from './api-core';
 import { StationHttpError } from './client/api-error-message';
 import { rethrowDeadline } from './client/request-deadline';
@@ -368,6 +368,16 @@ function streamMessageBody(
 }
 
 /**
+ * The contract's indeterminate refusal code, spelled out but typed against
+ * the contract constant so a change there fails typecheck. A value import
+ * would make this lazy chunk request the constant from the entry chunk ahead
+ * of the shell, renaming the entry chunk's exports, which the Cold Home
+ * first-paint check refuses.
+ */
+const INDETERMINATE_CODE: typeof FOREGROUND_MESSAGE_INDETERMINATE_CODE =
+  'foreground_message_indeterminate';
+
+/**
  * The error for a refused chat request: a `StationHttpError` carrying the
  * route's message, `code`, `details` and, for a keyed turn the agent may
  * already have run (#3581), `outcome: 'indeterminate'`. Not `ChatHttpError`,
@@ -397,7 +407,7 @@ async function streamMessageRefusal(
       details: body?.details ?? undefined,
     });
     if (
-      code === FOREGROUND_MESSAGE_INDETERMINATE_CODE &&
+      code === INDETERMINATE_CODE &&
       body?.outcome === 'indeterminate'
     )
       return Object.assign(error, { outcome: 'indeterminate' as const });
