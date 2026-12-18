@@ -6990,6 +6990,7 @@ function factoryRehearsalScreens(): Screen[] {
         let request: ReturnType<typeof createAuthenticatedE2ERequest>;
         let previous: boolean | undefined;
         let created = false;
+        let run: { id: string; revision: number; grantId: string } | undefined;
         let answers = 0;
         let trackedPage: Page | undefined;
         const countAnswer = (req: { url(): string }) => {
@@ -7007,6 +7008,8 @@ function factoryRehearsalScreens(): Screen[] {
           viewport,
           captureTheme: theme,
           async beforeGoto(page) {
+            created = false;
+            run = undefined;
             answers = 0;
             trackedPage = page;
             page.on('request', countAnswer);
@@ -7113,9 +7116,18 @@ function factoryRehearsalScreens(): Screen[] {
               section.getByText('Ready to grant', { exact: true }),
             ).toBeVisible();
             await section.getByRole('button', { name: 'Grant access' }).click();
-            await section
-              .getByRole('button', { name: 'Launch rehearsal' })
-              .click();
+            const [launch] = await Promise.all([
+              page.waitForResponse(
+                (response) =>
+                  response.request().method() === 'POST' &&
+                  new URL(response.url()).pathname ===
+                    '/api/open-factory-runs/runs',
+              ),
+              section.getByRole('button', { name: 'Launch rehearsal' }).click(),
+            ]);
+            expect(launch.ok()).toBe(true);
+            run = (await launch.json()).data.run;
+            expect(run).toBeDefined();
             await expect(
               section.getByText('Needs your answer', { exact: true }),
             ).toBeVisible();
@@ -7140,14 +7152,52 @@ function factoryRehearsalScreens(): Screen[] {
               panel.getByRole('button', { name: 'Record answer' }),
             ).toBeDisabled();
             await expect(panel.getByLabel('Note (required)')).toBeEmpty();
-            await gate.evaluate((element) =>
-              element.scrollIntoView({ block: 'center' }),
-            );
+            if (mode === 'project' && viewport === DESKTOP) {
+              // Centering the gate alone can tuck the first tabs and All runs
+              // under the sticky header. The choices fit at the top on desktop.
+              const back = section.getByRole('button', { name: 'All runs' });
+              await back.evaluate((element) => {
+                for (
+                  let node: Element | null = element;
+                  node;
+                  node = node.parentElement
+                )
+                  node.scrollTop = 0;
+              });
+              await back.click({ trial: true });
+              await expect(
+                panel.getByRole('radio', { name: /revise/ }),
+              ).toBeInViewport();
+            } else {
+              await gate.evaluate((element) =>
+                element.scrollIntoView({ block: 'center' }),
+              );
+            }
             expect(answers).toBe(0);
           },
           async cleanup() {
             trackedPage?.off('request', countAnswer);
             try {
+              if (run) {
+                const base = `${api}/api/open-factory-runs`;
+                const canceled = await request.post(
+                  `${base}/runs/${run.id}/cancel`,
+                  {
+                    data: {
+                      expectedRevision: run.revision,
+                      reason: 'Gallery capture finished',
+                    },
+                  },
+                );
+                expect(canceled.ok()).toBe(true);
+                expect((await canceled.json()).data.run.status).toBe(
+                  'canceled',
+                );
+                const revoked = await request.post(
+                  `${base}/grants/${run.grantId}/revoke`,
+                );
+                expect(revoked.ok()).toBe(true);
+              }
               if (created)
                 expect(
                   (await request.delete(`${api}/api/projects/${slug}`)).ok(),
@@ -8654,7 +8704,6 @@ const SCREENS: Screen[] = [
   ...shareAnswerPairingScreens(),
   ...externalHistoryScreens(),
   ...projectFactoryScreens(),
-  ...factoryRehearsalScreens(),
   ...projectCoordinationScreens(),
   ...roomConversationScreens(),
   ...roomCoordinatorScreens(),
@@ -10005,7 +10054,7 @@ const SCREENS: Screen[] = [
             expect(
               await composer.evaluate((el) => el.scrollWidth <= el.clientWidth),
             ).toBe(true);
-            if (width === 412 && names === 'long') {
+            if (width === 1440 && names === 'long') {
               // Read glyph geometry through every clipping ancestor. textContent
               // alone includes the Agent and separator even when neither paints.
               const firstVisibleGlyph = await trigger
@@ -10049,17 +10098,20 @@ const SCREENS: Screen[] = [
               expect(firstVisibleGlyph).not.toBeNull();
               expect(firstVisibleGlyph).not.toBe('·');
             }
-            if (width === 320)
+            if (width <= 412) {
               await expect(
-                trigger.locator('.chat-input__chip-stack'),
+                trigger.locator('.composer-run-control__agent-mark'),
+              ).toBeVisible();
+              await expect(
+                trigger.locator('.composer-choice__value'),
               ).toBeHidden();
+            }
             if (width === 320 && names === 'short') {
-              await composer
-                .getByRole('button', {
-                  name: 'More draft options',
-                  exact: true,
-                })
-                .click();
+              const actions = composer.getByRole('button', {
+                name: 'Composer actions',
+                exact: true,
+              });
+              await actions.click();
               await page
                 .getByRole('menuitem', { name: 'Saved drafts', exact: true })
                 .click();
@@ -10074,12 +10126,8 @@ const SCREENS: Screen[] = [
                   exact: true,
                 })
                 .click();
-              await composer
-                .getByRole('button', {
-                  name: 'More draft options',
-                  exact: true,
-                })
-                .click();
+              await expect(drafts).toBeHidden();
+              await actions.click();
               await page
                 .getByRole('menuitem', { name: 'Clear message', exact: true })
                 .click();
@@ -10200,7 +10248,9 @@ const SCREENS: Screen[] = [
         async (page) => {
           const draft = await openGalleryNewChatDraft(page);
           const trigger = draft.getByTestId('run-setup-trigger');
-          await expect(trigger).toContainText('⚠');
+          const warning = trigger.locator('.composer-run-control__safety svg');
+          await expect(warning).toBeVisible();
+          await expect(warning).toBeInViewport();
           await expect(trigger).toHaveAccessibleName(/Full access/);
           await expect(trigger).toBeInViewport();
           const model = trigger.locator('.composer-run-control__model');
@@ -10697,6 +10747,9 @@ const SCREENS: Screen[] = [
   ...stationSwitcherScreens(),
   ...taskCapabilityScreens(),
   ...pullRequestWatchScreens(),
+  // Canceling a rehearsal retains Task history even after Project deletion.
+  // Run these after the fresh Home and single-chat captures on this Station.
+  ...factoryRehearsalScreens(),
 ];
 
 async function statusRasterState(page: Page) {
