@@ -1,0 +1,7 @@
+{
+  "revision": "e51822b66fd3ed321e81de50e9343d3f21903bc1",
+
+  "notes": [
+    {"path":"packages/monument/README.md","note":"Checked after merging main's review sweep. The Monument README's runtime claims rely on Station Control session control wiring in runtime-routes.ts, which this PR does not change; the additions are shared Task presence and shared review module wiring.","inputs":["packages/monument/README.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}
