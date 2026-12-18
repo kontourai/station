@@ -1,5 +1,5 @@
 import type { NotificationEnvelopeV1 } from '@kontourai/station-contracts/notification';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AttentionInboxController } from '../../hooks/useAttentionInbox';
 import {
   createNotificationPreferencesClient,
@@ -14,6 +14,7 @@ export function useNotificationMuteActions(
   const source =
     envelope?.source.kind === 'agent' ? envelope.source : undefined;
   const { apiBase, authorityKey } = authority;
+  const queryClient = useQueryClient();
   const client = createNotificationPreferencesClient({
     apiBase,
     requestScope: authority,
@@ -34,6 +35,9 @@ export function useNotificationMuteActions(
       authority.isCurrent()
         ? client.mute(target)
         : Promise.resolve('unavailable' as const),
+    // Refresh both the availability probe and the SDK preferences used by alerts.
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: ['notification-preferences'] }),
   });
   if (
     !source ||

@@ -22,6 +22,8 @@ mod desktop_update;
 mod html_reply_protocol;
 mod ios_background_task;
 mod ios_network_path;
+#[cfg(test)]
+mod ipc_contract;
 #[cfg(target_os = "linux")]
 mod linux_webkit;
 #[cfg(not(mobile))]
@@ -44,17 +46,15 @@ mod native_enrollment_peer;
 #[cfg(test)]
 mod native_http_performance_tests;
 mod native_http_transport;
-mod native_relay_ice;
-mod native_requester_consent;
 #[cfg(any(target_os = "ios", test))]
 mod native_previews;
-#[cfg(not(target_os = "android"))]
-mod project_browser;
-#[cfg(test)]
-mod ipc_contract;
+mod native_relay_ice;
+mod native_requester_consent;
 mod native_route_authorization;
 #[cfg(not(mobile))]
 mod notification_feed;
+#[cfg(not(target_os = "android"))]
+mod project_browser;
 // Proof keys remain host-only; bounded account and Device operations are IPC.
 mod native_account_operations;
 pub(crate) mod native_account_proof_key;
@@ -15715,7 +15715,8 @@ If a stable instance is running, this launch will focus its window and exit.",
     // iOS-only, with its own capability file (ios-fold.json) for the same
     // ACL reason as the plugins above.
     #[cfg(target_os = "ios")]
-    let builder = builder.plugin(tauri_plugin_station_fold::init())
+    let builder = builder
+        .plugin(tauri_plugin_station_fold::init())
         .plugin(tauri_plugin_station_project_browser::init());
     let builder = builder
         .manage(NativeProfileAuthority::default())

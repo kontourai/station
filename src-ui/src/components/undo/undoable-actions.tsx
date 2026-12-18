@@ -169,6 +169,7 @@ export function offerUndoableAction(action: UndoableAction): void {
     message: action.message,
     tone: 'info',
     duration: UNDO_WINDOW_MS,
+    undo: true,
     actions: [{ label: 'Undo', onClick: () => undo(entry) }],
     onDismiss: (reason) => settle(entry, reason),
   });

@@ -330,6 +330,13 @@ function validateFeatureSettings(
       ))
   )
     return { valid: false };
+  if (
+    candidate.toastMode !== undefined &&
+    candidate.toastMode !== 'all' &&
+    candidate.toastMode !== 'important' &&
+    candidate.toastMode !== 'quiet'
+  )
+    return { valid: false };
   const sounds = candidate.notificationSounds;
   if (sounds !== undefined) {
     if (!isRecord(sounds)) return { valid: false };

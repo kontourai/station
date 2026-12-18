@@ -2487,6 +2487,29 @@ describe('Notification inbox preview', () => {
     previews = [];
   });
 
+  test('keeps quiet app updates reviewable in the Inbox preview', () => {
+    const id = toastStore.showToolActivity({
+      sessionId: 'session-1',
+      toolName: 'Build',
+      agentName: 'Builder',
+      conversationTitle: 'Release chat',
+      status: 'completed',
+    });
+    toastStore.present([id], 'quiet');
+    const view = mount();
+    const messages = within(
+      screen.getByRole('region', { name: 'Recent app messages' }),
+    );
+    expect(messages.getByText('Builder finished Build')).toBeTruthy();
+    expect(messages.getByText('Release chat')).toBeTruthy();
+    expect(messages.getByRole('button', { name: 'Review' })).toBeTruthy();
+    previews = [];
+    view.refresh();
+    expect(
+      screen.queryByRole('region', { name: 'Recent app messages' }),
+    ).toBeNull();
+  });
+
   test('keeps the selected request on refresh, groups both feeds and restores the original page when disabled', () => {
     const view = mount();
     expect(

@@ -2479,6 +2479,19 @@ the list. On a phone, use **Back to list** to return. **All** includes your
 mentions and activity. Choose **Group by Project** to keep related rows
 together. Opening a mention in its room marks it read.
 
+With this preview, choose **Settings → Notifications → Show alerts** on each
+device. **Important only** keeps requests and failures. **Quiet** keeps
+approvals and Undo. Sound settings are separate. Choose **Try an alert** to
+see the default animation. Use **Change motion settings** to reduce motion
+throughout Station or choose **Expressive** for a more playful success
+checkmark. Your device’s reduced-motion setting always takes priority.
+
+Select an alert to open its destination or details. Use its button for actions
+such as **Retry**. Choose **Review** to see a burst of updates together. Swipe
+sideways or choose **×** to hide an alert. This minimizes Undo for the time
+left. Find quiet and grouped updates under **Recent app messages** in the
+Inbox while the Station is open.
+
 If a chat fails again in a new Session, its row shows the latest cause and
 how many times the chat failed. For a usage or rate limit, it shows the reset
 time when the provider reports one. **Mark done** clears the related failure
@@ -2487,9 +2500,9 @@ notifications together.
 Use **Mark all done** on the Inbox’s Updates group or **Mark updates done** on
 the bell’s visible updates. You can also mark a single update done from its
 row menu. **Undo** or **⌘Z** cancels a completion while its notice is open.
-Changing Stations or account during the hold cancels the write. A failed chat
-and its matching failed turn share a row, while a general automation notice
-keeps its own **Open Automations** action.
+Reloading, closing the tab, or changing Stations or accounts during the hold
+cancels the write. A failed chat and its matching failed turn share a row,
+while a general automation notice keeps its own **Open Automations** action.
 
 On a phone, the bell opens a sheet. Use the × to close it. With the Swipe
 actions preview, swipe an update row to reveal its available actions. Use

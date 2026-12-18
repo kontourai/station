@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   useNotificationPreferencesQuery: () => state.preferences,
   usePairedDevicesQuery: () => ({
     data: state.deviceError ? undefined : state.devices,

@@ -33,6 +33,7 @@ import {
   isDeferredNotification,
   useInboxSnooze,
 } from '../components/notifications/snooze';
+import { reviewAppMessage } from '../components/notifications/ToastActivity';
 import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
 import {
@@ -287,7 +288,7 @@ export function NotificationsPage() {
             unsnoozingInstanceKey={snooze.unsnoozingInstanceKey}
           />
         )}
-        <RecentAppMessages />
+        <RecentAppMessages includeActivity />
       </>
     );
   }
@@ -603,10 +604,20 @@ function SnoozedSection({
   );
 }
 
-function RecentAppMessages() {
+function RecentAppMessages({
+  includeActivity = false,
+}: {
+  includeActivity?: boolean;
+}) {
   const history = useNotificationHistory();
-  const messages = history.filter((item) =>
-    ['info', 'success', 'warning', 'error'].includes(item.type ?? 'info'),
+  const messages = history.filter(
+    (item) =>
+      (item.dismissed || !item.undo) &&
+      (includeActivity
+        ? item.type !== 'tool-approval'
+        : ['info', 'success', 'warning', 'error'].includes(
+            item.type ?? 'info',
+          )),
   );
   if (!messages.length) return null;
   return (
@@ -621,7 +632,7 @@ function RecentAppMessages() {
         <Button
           variant="secondary"
           size="sm"
-          onClick={() => toastStore.clearRecentMessages()}
+          onClick={() => toastStore.clearRecentMessages(includeActivity)}
         >
           Clear recent messages
         </Button>
@@ -652,7 +663,26 @@ function RecentAppMessages() {
                 })}
               </time>
             </div>
-            <p>{item.message}</p>
+            <p>
+              {item.message}
+              {includeActivity &&
+                (item.occurrences ?? 1) > 1 &&
+                ` ×${item.occurrences}`}
+            </p>
+            {includeActivity && item.conversationTitle && (
+              <span>{item.conversationTitle}</span>
+            )}
+            {includeActivity &&
+              !item.dismissed &&
+              item.presentation === 'quiet' && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => reviewAppMessage(item.id)}
+                >
+                  Review
+                </Button>
+              )}
           </li>
         ))}
       </ol>
