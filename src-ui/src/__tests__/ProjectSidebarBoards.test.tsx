@@ -530,7 +530,9 @@ describe('Apps stay discoverable after Projects', () => {
     expect(screen.getByRole('button', { name: 'Discover' })).toBeTruthy();
     boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
     act(() => sdk.notify());
-    expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Daily brief' }),
+    ).toBeTruthy();
     expect(
       screen.queryByText('Apps you add get their own screen here.'),
     ).toBeNull();

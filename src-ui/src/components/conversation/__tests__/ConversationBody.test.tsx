@@ -19,6 +19,10 @@ import { useChatInput } from '../../../hooks/useChatInput';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import type { ChatSession } from '../../../types';
 import type { SelectableModel } from '../../../utils/modelCapabilities';
+import {
+  type CompanionChat,
+  ConversationCompanionContext,
+} from '../../chat/ChatInteractionContexts';
 import { useLiveChat } from '../../visual-assistance/LiveChatPort';
 import { ConversationBody } from '../ConversationBody';
 import { ConversationConnectionProvider } from '../ConversationConnectionContext';
@@ -54,6 +58,7 @@ vi.mock('../../../contexts/NavigationContext', () => ({
     subscribe: () => () => {},
   },
   useNavigationActions: () => ({ navigate: vi.fn() }),
+  useNavigationOptional: () => null,
   useNavigation: () => ({ navigate: vi.fn() }),
 }));
 vi.mock('../../../contexts/AuthContext', () => ({
@@ -452,12 +457,20 @@ test('a writable host composer withdraws live pictures on access loss', async ()
   }));
   vi.stubGlobal(
     'fetch',
-    vi.fn<typeof fetch>(async (input) =>
-      Response.json({
+    vi.fn<typeof fetch>(async (input) => {
+      const path = new URL(String(input), scope.apiBase).pathname;
+      if (path === '/api/terminal/runs')
+        return Response.json({ success: true, data: { runs: [] } });
+      if (path === '/api/orchestration/agent-schedule/thread')
+        return Response.json({
+          success: true,
+          data: { wakeUps: [], jobProposals: [], jobs: [] },
+        });
+      return Response.json({
         success: true,
-        data: String(input).endsWith('/api/agents') ? [agent] : [],
-      }),
-    ),
+        data: path === '/api/agents' ? [agent] : [],
+      });
+    }),
   );
   activeChatsStore.initChat('tab-host', {
     agentSlug: agent.slug,
@@ -1038,10 +1051,11 @@ describe('the composer of a chat with a worktree record', () => {
 describe('a conversation this person settled', () => {
   const settledAt = new Date(Date.now() - 2 * 60 * 60_000).toISOString();
   function renderSettled(
-    route: 'host' | 'relay',
+    route: 'host' | 'relay' | 'direct',
     supported = true,
     /** When the Station settled each chat because its pull requests merged. */
     autoSettled: Record<string, string> = {},
+    companion: React.ContextType<typeof ConversationCompanionContext> = null,
   ) {
     const connection = conversationConnection(route);
     workState.current = {
@@ -1082,25 +1096,64 @@ describe('a conversation this person settled', () => {
     return render(
       <QueryClientProvider client={client}>
         <PreviewProvider>
-          <Harness
-            route={route}
-            sessionFacts={{
-              conversationId: 'conversation-1',
-              messages: [
-                { id: 'ask', role: 'user', content: 'Ship it', timestamp: 0 },
-                {
-                  id: 'reply',
-                  role: 'assistant',
-                  content: 'Shipped',
-                  timestamp: 1,
-                },
-              ],
-            }}
-          />
+          <ConversationCompanionContext.Provider value={companion}>
+            <Harness
+              route={route}
+              sessionFacts={{
+                conversationId: 'conversation-1',
+                messages: [
+                  { id: 'ask', role: 'user', content: 'Ship it', timestamp: 0 },
+                  {
+                    id: 'reply',
+                    role: 'assistant',
+                    content: 'Shipped',
+                    timestamp: 1,
+                  },
+                ],
+              }}
+            />
+          </ConversationCompanionContext.Provider>
         </PreviewProvider>
       </QueryClientProvider>,
     );
   }
+
+  test('the dock shares only the host transcript and draft with its dashboard, even for matching conversation IDs', async () => {
+    const companion = vi.fn((chat: CompanionChat) => (
+      <button
+        type="button"
+        onClick={() => chat.appendDraft?.('Check progress')}
+      >
+        Draft follow-up
+      </button>
+    ));
+    const local = renderSettled('host', false, {}, companion);
+    const user = userEvent.setup();
+    const input = await screen.findByRole<HTMLTextAreaElement>('textbox');
+    await user.type(input, 'Keep this');
+    await user.click(screen.getByRole('button', { name: 'Draft follow-up' }));
+    expect(input.value).toBe('Keep this\n\nCheck progress');
+    expect(companion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        conversationId: 'conversation-1',
+        authorityKey: conversationConnection('host').requestScope.authorityKey,
+        messages: expect.arrayContaining([
+          expect.objectContaining({ content: 'Shipped' }),
+        ]),
+      }),
+    );
+    local.unmount();
+    companion.mockClear();
+    for (const route of ['direct', 'relay'] as const) {
+      const remote = renderSettled(route, false, {}, companion);
+      await screen.findByText('Shipped');
+      const draft = await screen.findByRole<HTMLTextAreaElement>('textbox');
+      await user.type(draft, 'Private');
+      expect(draft.value).toBe('Private');
+      expect(companion).not.toHaveBeenCalled();
+      remote.unmount();
+    }
+  });
 
   test('the host composer offers a call only with consent and available providers', async () => {
     const first = renderSettled('host', false);

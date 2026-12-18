@@ -145,7 +145,7 @@ const PINS_ACCOUNT: ContextType<typeof AccountPreferencesContext> = {
 };
 
 /** The drawer's body and footer as the quiet sidebar renders them. */
-function drawerMarkup(): string {
+async function drawerMarkup(): Promise<string> {
   const props = {
     collapsed: false,
     isMobile: true,
@@ -167,6 +167,8 @@ function drawerMarkup(): string {
       <QuietSidebarPart part="footer" {...props} />
     </QueryClientProvider>,
   );
+  // Installed app rows load separately from Discover. Capture the complete drawer.
+  await screen.findByRole('button', { name: 'Daily brief actions' });
   expect(screen.getByRole('button', { name: 'Discover' })).toBeTruthy();
   expect(
     screen.getByRole('button', { name: 'Customize, needs attention' }),
@@ -225,7 +227,7 @@ describe.skipIf(!chromiumAvailable)(
         try {
           const page = await context.newPage();
           await page.setContent(
-            `<style>${css}</style><nav class="sidebar sidebar--expanded">${drawerMarkup()}</nav>`,
+            `<style>${css}</style><nav class="sidebar sidebar--expanded">${await drawerMarkup()}</nav>`,
           );
           const boxes = await page.evaluate(
             (targets) =>

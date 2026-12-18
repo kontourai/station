@@ -120,7 +120,11 @@ import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
-import { HtmlReplyChoiceDraftContext } from '../chat/ChatInteractionContexts';
+import {
+  ConversationCompanionContext,
+  HtmlReplyChoiceDraftContext,
+  useReplyDraftTarget,
+} from '../chat/ChatInteractionContexts';
 import { durableMentionAuthority } from '../chat/composer-mentions';
 import { EphemeralMessage } from '../chat/EphemeralMessage';
 import type {
@@ -1741,63 +1745,27 @@ function LiveConversationBody({
     : (activeSession.currentSessionId ?? activeSession.id);
   // Relay chats support drafts, but neither rewind nor live MCP controls.
   const liveControlThreadId = relay ? undefined : executionThreadId;
-  const replyDraftTarget = useMemo(() => {
-    if (
-      !agent ||
-      sendQueuedForUploads === 'start' ||
-      !callerMayContinue ||
-      recoveryOpen ||
-      resolvingOpen ||
-      queueEditing ||
-      busyWaitBlocksSend ||
-      executionThreadId === undefined
-    )
-      return null;
-    return {
-      conversationId: conversationKey,
-      sessionId: executionThreadId,
-      draftReferences:
-        visibilityFlags.has('draft-references') &&
-        (!station || station.routeKind === 'host'),
-      prefill(choice, page) {
-        if (
-          station?.isCurrent() === false ||
-          mentionRequestScope?.isCurrent() === false ||
-          (page.conversationId !== conversationKey &&
-            page.reference.sessionId !== executionThreadId) ||
-          !chatInput.textareaRef.current
-        )
-          return false;
-        const selection =
-          typeof choice === 'string'
-            ? choice
-            : `I choose ${choice.label} (${choice.id}).`;
-        const draft = inputRef.current;
-        chatInput.handleInputChange(
-          draft ? `${draft}\n\n${selection}` : selection,
-        );
-        chatInput.textareaRef.current.focus();
-        return true;
-      },
-    } satisfies NonNullable<
-      React.ContextType<typeof HtmlReplyChoiceDraftContext>
-    >;
-  }, [
-    agent,
-    visibilityFlags,
-    sendQueuedForUploads,
-    callerMayContinue,
-    recoveryOpen,
-    resolvingOpen,
-    queueEditing,
-    busyWaitBlocksSend,
-    conversationKey,
-    executionThreadId,
+  const companion = React.useContext(ConversationCompanionContext);
+  const replyDraftTarget = useReplyDraftTarget({
+    enabled:
+      !!agent &&
+      sendQueuedForUploads !== 'start' &&
+      callerMayContinue &&
+      !recoveryOpen &&
+      !resolvingOpen &&
+      !queueEditing &&
+      !busyWaitBlocksSend,
+    conversationId: conversationKey,
+    sessionId: executionThreadId,
+    draftReferences:
+      visibilityFlags.has('draft-references') &&
+      (!station || station.routeKind === 'host'),
     station,
-    mentionRequestScope,
-    chatInput.handleInputChange,
-    chatInput.textareaRef,
-  ]);
+    scope: mentionRequestScope,
+    inputRef,
+    textareaRef: chatInput.textareaRef,
+    change: chatInput.handleInputChange,
+  });
   const hasExecutionAlternatives = Boolean(
     onExecutionModelSelect &&
       activeSession.conversationId &&
@@ -3911,6 +3879,19 @@ function LiveConversationBody({
   return (
     <HtmlReplyChoiceDraftContext.Provider value={replyDraftTarget}>
       {content}
+      {companion &&
+        settledConversationId &&
+        mentionRequestScope &&
+        companion({
+          conversationId: settledConversationId,
+          apiBase: mentionRequestScope.apiBase,
+          authorityKey: mentionRequestScope.authorityKey,
+          messages: currentTranscriptMessages,
+          appendDraft:
+            !workspaceRefused && !observationUnavailable
+              ? replyDraftTarget?.appendDraft
+              : undefined,
+        })}
     </HtmlReplyChoiceDraftContext.Provider>
   );
 }
