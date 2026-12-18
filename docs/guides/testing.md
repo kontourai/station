@@ -2053,6 +2053,11 @@ repository opens a font — only that the dependency is written down. Note that
 DM Sans is published in latin and latin-ext only, so this cannot be closed by
 re-subsetting; #1704 shrinks it by replacing the icon-shaped glyphs.
 
+Both Gallery workflows and the weekly UI journeys install `build-essential`
+and `python3` before `npm run dependencies:ci`. The Linux build of `node-pty`
+uses `node-gyp`, which needs Python, make and a C++ compiler. When updating
+Playwright, check that Gallery can load `node-pty` before reviewing pixels.
+
 Gallery and Ubuntu zsh preflight callers use
 [`install-ci-ubuntu-packages.sh`](../../scripts/install-ci-ubuntu-packages.sh).
 It replaces the known Azure Ubuntu archive URI with the canonical HTTPS
