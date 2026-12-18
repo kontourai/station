@@ -7,6 +7,11 @@ import {
 import { Agent } from '@voltagent/core';
 import { MockLanguageModelV3 } from 'ai/test';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import type {
+  NativeInvocationIndeterminateError as NativeInvocationIndeterminateErrorClass,
+  sendMessage as SendMessage,
+} from '../../../../packages/sdk/src/api-agent-runtime.js';
+import type { _setApiBase as SetApiBase } from '../../../../packages/sdk/src/api-core.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { createAgentHooks } from '../../../runtime/agents/agent-hooks.js';
 import { VoltAgentFramework } from '../../../runtime/frameworks/voltagent-adapter.js';
@@ -1753,9 +1758,13 @@ describe('the public SDK sendMessage through the production invoke route', () =>
 
   async function sdkAgainst(app: ReturnType<typeof createInvokeRoutes>) {
     // The public root at runtime, so the request is the one plugins send.
-    const sdk = await vi.importActual<typeof import('@kontourai/station-sdk')>(
-      '@kontourai/station-sdk',
-    );
+    // Typed from the SDK modules: the root's React types need the SDK's JSX
+    // typecheck, not this server program's.
+    const sdk = await vi.importActual<{
+      _setApiBase: typeof SetApiBase;
+      sendMessage: typeof SendMessage;
+      NativeInvocationIndeterminateError: typeof NativeInvocationIndeterminateErrorClass;
+    }>('@kontourai/station-sdk');
     const routed = vi.fn<typeof fetch>((input, init) =>
       Promise.resolve(app.fetch(new Request(input, init))),
     );

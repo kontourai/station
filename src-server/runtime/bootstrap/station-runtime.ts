@@ -372,6 +372,7 @@ import { externalMcpWildcardRequiresConsent } from '../tools/tool-approval.js';
 import { isAutoApprovedExternalTool } from '../tools/tool-executor.js';
 import { composeLocalMedia } from './local-media-runtime.js';
 import type { StationHttpApp } from './station-http-app.js';
+import type { StationHttpServer } from './station-http-server.js';
 
 /**
  * The recovery Adapter accepts only Station runtime connection identities.
@@ -778,6 +779,8 @@ export class StationRuntime {
     AgentHooksDeps['resolveUnattendedGrant']
   >;
   private voltAgent?: VoltAgent;
+  /** #6654: Station's API server; Station, not VoltAgent, stops it. */
+  private httpServer?: StationHttpServer;
   private mcpConfigs: Map<string, MCPConnection> = new Map();
   private readonly mcpCustody = new MCPLocalConnectionCustody();
   private mcpConnectionStatus: Map<
@@ -5677,6 +5680,9 @@ export class StationRuntime {
           onVoltAgentCreated: (voltAgent) => {
             this.voltAgent = voltAgent;
           },
+          onHttpServerCreated: (server) => {
+            this.httpServer = server;
+          },
         }),
       );
       await this.kitLifecycleReady;
@@ -5870,6 +5876,10 @@ export class StationRuntime {
     ) {
       if (this.notificationService === notifications)
         this.notificationService = undefined;
+    }
+    const httpServer = this.httpServer;
+    if (await attempt(httpServer ? () => httpServer.stop() : undefined)) {
+      if (this.httpServer === httpServer) this.httpServer = undefined;
     }
     const voltAgent = this.voltAgent;
     await attempt(voltAgent ? () => voltAgent.shutdown() : undefined);
@@ -7414,6 +7424,7 @@ export class StationRuntime {
         },
         attachedSessionFollowService: this.attachedSessionFollowService,
         consoleBridgeService: this.consoleBridgeService,
+        httpServer: this.httpServer,
         voltAgent: this.voltAgent,
         mcpConfigs: this.mcpConfigs,
         retiredMcpConfigs: this.retiredMcpConfigs,
