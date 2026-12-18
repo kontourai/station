@@ -140,8 +140,10 @@ against the two `schemas/daily-driver-*-observation.schema.json` files.
 - The deterministic harness proves the exact-confirmation classifier: trimmed
   output is accepted, while malformed, empty, Markdown-wrapped, prefixed,
   suffixed and timed-out replies are rejected. On a deterministic run, every
-  other row is `NOT_VERIFIED` with `SCENARIO_NOT_IMPLEMENTED_IN_HARNESS` or
-  `PRODUCT_SURFACE_NOT_EXERCISED`.
+  other row is `NOT_VERIFIED` with `REAL_LIFECYCLE_ROUTE_QUALIFICATION_REQUIRED`
+  (conversation agreement), `SCENARIO_REQUIRES_BROWSER_SURFACE` (liveness and
+  settlement, transcript stability, performance under stress),
+  `SCENARIO_NOT_IMPLEMENTED_IN_HARNESS` or `PRODUCT_SURFACE_NOT_EXERCISED`.
 - The browser rows prove the UI path (composer, orchestration dispatch, event
   stream, transcript) against a deterministic, engine-shaped backend. That
   backend follows the **two-layer rule**: its reply derives only from the

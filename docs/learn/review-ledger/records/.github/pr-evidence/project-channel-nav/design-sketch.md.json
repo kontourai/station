@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/project-channel-nav/design-sketch.md",
+
+  "kind": "design",
+
+  "state": "classified",
+
+  "summary": "A design sketch written before PR #4855 was implemented: the data hook, the desktop sidebar and phone layouts for channels and Task rooms, the inbox selection key for #4814, and a closing section on what changed during implementation. Classed as design because it is a drawn target, not captured evidence; its pull request has since merged. Added on 2026-11-13 by commit 8302b74c46.",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The sketch is a record of intent. Its layout drawings and interaction rules were not compared with the running app.",
+
+  "sources": [],
+
+  "checks": []
+}

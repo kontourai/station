@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/chat-workspace-20261207/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Before and after screenshots of the Chat workspace preview off and on, at 1024 by 768 desktop and 390 by 844 phone, each with its source revision and PNG SHA-256. Retention is stated as until 2027-04-30. Added on 2026-12-08 by commit 1f95395c82 (PR #5954, feat(chat): preview a chat workspace header, menu and dock layout).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says native shells, physical phones and live providers need separate verification.",
+
+  "sources": [],
+
+  "checks": []
+}

@@ -1,0 +1,55 @@
+{
+  "path": "docs/plans/multiplayer-access-control.md",
+
+  "kind": "design",
+
+  "state": "source-reviewed",
+
+  "summary": "Access-control review that accompanies the multiplayer pilot plan: how host, sharing, invitation, browser, publication, reply, agent and role decisions are assigned and enforced, followed by dated December 11, 2026 test counts, onboarding proposals and release conditions. The enforcement tables were checked against the role contract, the membership store, the shared Task publication and admission code, the shared agent admission and local adapter, and the invitation and reply UI.",
+
+  "limits": "Source inspection only; none of the focused suites or browser checks were run, and the dated test counts and revisions were not reproduced. The onboarding improvements, losing-access evidence column and release conditions are proposals or open observations, not shipped behavior. Deployment isolation, physical devices and human approval flows are not established.",
+
+  "sources": [
+    "packages/contracts/src/project-membership.ts",
+
+    "src-server/services/projects/project-membership-store.ts",
+
+    "src-server/services/projects/project-shared-task-service.ts",
+
+    "src-server/routes/projects/shared-task-change-stream.ts",
+
+    "src-server/runtime/routes/task-member-admission.ts",
+
+    "src-server/runtime/routes/project-room-access.ts",
+
+    "src-server/runtime/bootstrap/account-bound-device-gate.ts",
+
+    "src-server/services/projects/task-room-shared-admission.ts",
+
+    "src-server/services/projects/task-room-shared-inbox.ts",
+
+    "src-server/services/projects/task-room-shared-service.ts",
+
+    "src-server/runtime/frameworks/shared-ollama.ts",
+
+    "src-server/services/projects/project-principal-permission.ts",
+
+    "src-server/services/projects/project-memory-store.ts",
+
+    "packages/sdk/src/client/project-access.ts",
+
+    "src-ui/src/components/people/projectRoles.ts",
+
+    "src-ui/src/components/people/InviteFlow.tsx",
+
+    "src-ui/src/components/people/InvitationScope.tsx",
+
+    "src-ui/src/views/account/GuestTaskReply.tsx",
+
+    "src-ui/src/views/station/StationDevices.tsx",
+
+    "src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"
+  ],
+
+  "checks": []
+}
