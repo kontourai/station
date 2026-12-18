@@ -196,6 +196,7 @@ describe('buildStationResetPlan', () => {
       // #3188: resume a usage-limit stop at the provider's reset.
       'usageLimitAutoResume',
       'claudeArtifactsEnabled',
+      'chatHostImages',
       'reviewGuidesEnabled',
       'reviewGuideModel',
       'reviewGuideInstructions',

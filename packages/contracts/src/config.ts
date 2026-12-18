@@ -291,6 +291,17 @@ export interface AppConfig {
    * engine offers the tool only to a claude.ai subscription login.
    */
   claudeArtifactsEnabled?: boolean;
+  /**
+   * Show images an agent saves on this Station and names in its reply: when
+   * a reply finishes, Station copies each admitted image into the chat's
+   * attachment storage, and engines started while it is on get a
+   * per-session temporary folder. **Default on.** Graduated from the
+   * `chat-host-images` Feature Preview: while this key is absent, a home's
+   * saved preview choice still decides (saved off stays off), and Station
+   * writes that choice here once at startup. Read at each engine start and
+   * each settled turn. Only the Station operator can change it.
+   */
+  chatHostImages?: boolean;
   /** Distribution defaults for starter layouts and registry sources. */
   distributionProfile?: DistributionProfileSelection;
   /**

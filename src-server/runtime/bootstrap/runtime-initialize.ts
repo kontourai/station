@@ -292,8 +292,8 @@ export interface InitializeRuntimeDeps {
   /** Reconcile the built-in role after background ACP readiness settles. */
   onACPConnectionsReady?: () => void | Promise<void>;
   orchestrationEventStore: EventStore;
-  /** The `chat-host-images` Feature Preview selector, passed to orchestration. */
-  hostImagesPreview?: FeaturePreviewSelector;
+  /** Chat images from the host, read at each consuming branch by orchestration. */
+  hostImagesEnabled?: () => boolean;
   /** #3628: absent on a hosted Station, where no chat is a coordinator. */
   coordinatorSessionPreview?: FeaturePreviewSelector;
   /** Station tools from chat: a running Session gains its Agent's Station Control. */
@@ -790,8 +790,8 @@ export async function initializeRuntime(
       ? { preToolPolicyReplaced: deps.preToolPolicyReplaced }
       : {}),
     nativeForkStoredReadVerifier: nativeForkStoredReadDomain.verifyForService,
-    ...(deps.hostImagesPreview
-      ? { hostImagesPreview: deps.hostImagesPreview }
+    ...(deps.hostImagesEnabled
+      ? { hostImagesEnabled: deps.hostImagesEnabled }
       : {}),
     ...(deps.projectSessionContext
       ? { projectSessionContext: deps.projectSessionContext }

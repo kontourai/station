@@ -900,6 +900,13 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['claude', 'artifact', 'publish', 'claude.ai', 'page'],
   },
   {
+    id: 'chat-host-images',
+    title: 'Chat images from the host',
+    section: 'agent-runs',
+    configKeys: ['chatHostImages'],
+    keywords: ['image', 'screenshot', 'picture', 'reply', 'temporary folder'],
+  },
+  {
     id: 'review-guides',
     title: 'Review guides',
     section: 'agent-runs',

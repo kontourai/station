@@ -100,6 +100,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'checkoutStaleAfterDays',
     'usageLimitAutoResume',
     'claudeArtifactsEnabled',
+    'chatHostImages',
     'reviewGuidesEnabled',
     'reviewGuideModel',
     'reviewGuideInstructions',

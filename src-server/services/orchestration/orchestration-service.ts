@@ -388,7 +388,6 @@ import {
   ContinuationWorkspaceError,
   legacyWorktreeContinuationRefusal,
 } from '../execution-target/continuation-workspace-error.js';
-import type { FeaturePreviewSelector } from '../feature-previews/feature-preview-registry.js';
 import type {
   AttachFlowEvidenceOptions,
   FlowRunService,
@@ -1328,11 +1327,12 @@ interface OrchestrationServiceOptions {
    */
   finishedSessionParkAfterMs?: number;
   /**
-   * The `chat-host-images` Feature Preview: host images a settled reply
+   * Chat images from the host (`AppConfig.chatHostImages`, read through
+   * `ChatHostImagesSetting`): while it reads on, host images a settled reply
    * names are copied into the attachment store, and agents are told how to
    * name them. Absent means off.
    */
-  hostImagesPreview?: FeaturePreviewSelector;
+  hostImagesEnabled?: () => boolean;
   /** How often idle sessions are checked. Default {@link IDLE_SESSION_SWEEP_MS}. */
   idleSessionSweepMs?: number;
   /**
@@ -3893,7 +3893,7 @@ export class OrchestrationService {
       },
     );
     this.hostImages = new HostImageTurnCapture({
-      preview: options.hostImagesPreview,
+      enabled: options.hostImagesEnabled,
       eventStore: options.eventStore,
       sessionCwd: (threadId) =>
         this.sessionReadModel.get(threadId)?.cwd ??
@@ -11725,7 +11725,7 @@ export class OrchestrationService {
               : undefined,
             recoveryNote,
           ].filter((part): part is string => part !== undefined);
-          // The chat-host-images preview's one line, on the same first turn.
+          // The Chat images from the host line, on the same first turn.
           const pendingHostImageGuide =
             current && engineContextFirstTurn && !resumedNativeConversation
               ? await this.hostImages.instructionFor(submittedInput.threadId)

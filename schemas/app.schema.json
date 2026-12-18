@@ -440,6 +440,11 @@
       "default": false,
       "description": "Turn on Claude Code's Artifact tool (publishes pages to claude.ai; needs a claude.ai subscription login) for Claude sessions started afterwards. Default off."
     },
+    "chatHostImages": {
+      "type": "boolean",
+      "default": true,
+      "description": "Copy images an agent saves on this Station and names in a finished reply into the chat's attachment storage, and give engines started while it is on a per-session temporary folder. Default on; while absent, a saved choice for the retired chat-host-images Feature Preview decides."
+    },
     "agentConnections": {
       "type": "object",
       "description": "Per-agent connection overrides keyed by agent slug.",
