@@ -11,6 +11,7 @@ import {
   useState,
 } from 'react';
 import { useMenuFocusHandlers } from '../hooks/useMenuFocus';
+import { playExitGhost } from '../lib/component-motion';
 import { hostLayerOf, layerToken, OverlayLayerContext } from './overlay-layer';
 import { ResponsiveDialogSurface } from './ResponsiveDialogSurface';
 import './AnchoredMenu.css';
@@ -203,6 +204,16 @@ export function AnchoredMenu({
       window.removeEventListener('scroll', onScroll, true);
     };
   }, [open, menuRef, opener, anchor, placement, x, y, gap, onClose]);
+
+  // The opt-in exit plays on a copy (lib/component-motion.ts), taken while
+  // the closing panel is still in the document. An inline panel is in flow
+  // (a copy would shift layout) and a tooltip is not a menu.
+  const exitGhost = open && !inline && role !== 'tooltip';
+  useLayoutEffect(() => {
+    if (!exitGhost) return;
+    const panel = menuRef.current;
+    return () => playExitGhost(panel, 'menu');
+  }, [exitGhost, menuRef]);
 
   if (!open && !keepMounted) return null;
   const dismissBackdrop = (event: { stopPropagation(): void }) => {

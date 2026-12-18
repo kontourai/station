@@ -1186,7 +1186,9 @@ button:hover:where(:not(:disabled)) {
    that is already gone. Adding an unmount-delay just to play a fast
    opacity-out would be exactly the "state machinery" the design pass chose
    to avoid — see docs/design/motion.md and the design decision recorded in
-   station#753's report. */
+   station#753's report. With the opt-in transitions on, the close plays on
+   an inert copy instead (lib/component-motion.ts); the surface itself still
+   unmounts at once. */
 .responsive-surface-panel {
   animation: responsive-surface-panel-enter var(--motion-base)
     var(--ease-emphasized);

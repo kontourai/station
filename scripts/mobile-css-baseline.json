@@ -1,5 +1,5 @@
 {
-  "pageLocalMediaQueryCeiling": 96,
+  "pageLocalMediaQueryCeiling": 97,
   "pageLocal": {
     "src-ui/src/components/Checkbox.css": {
       "count": 1,
@@ -160,6 +160,10 @@
     "src-ui/src/pages/ProfilePage.css": {
       "count": 1,
       "reason": "The profile hero and stats grid stack and centre at 700px."
+    },
+    "src-ui/src/styles/component-motion.css": {
+      "count": 1,
+      "reason": "prefers-reduced-motion: no-preference. The opt-in component transitions sheet (fetched only after someone turns transitions on) gates every rule on the device allowing motion, so the device's Reduced setting always wins over the opt-in. A motion capability query, not responsive layout."
     },
     "src-ui/src/views/HomeView.css": {
       "count": 1,
