@@ -840,7 +840,10 @@ and Project supervision.
 The default-off coordinator-picture preview, which also needs
 `coordinator-session`, adds bounded, person-scoped conversation notes. The bound designated caller writes through Station Control;
 the person and coordinator reads recheck each conversation's access. Finished
-notes expire after seven days. The preview and normal caller scope both gate the
+notes expire after seven days. Deleting a conversation removes every person's
+note about it (`forgetConversation`). An unreadable note is hidden and kept,
+but a full picture drops the writer's oldest unreadable note to admit a new one.
+The preview and normal caller scope both gate the
 operation; the picture is authored context, not an authoritative live status.
 
 For an already-running coordinator, the Claude adapter refreshes its own MCP

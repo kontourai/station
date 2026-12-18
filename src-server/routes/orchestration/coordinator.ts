@@ -251,6 +251,7 @@ export function createCoordinatorRoutes(deps: CoordinatorRoutesDeps): Hono {
       status: value.status as 'in-flight' | 'waiting' | 'finished',
       summary: value.summary as string,
       now: deps.now?.() ?? Date.now(),
+      mayKeep: current.mayRead,
     });
     if (result.outcome !== 'saved')
       return c.json({ success: false, code: result.outcome }, 400, NO_STORE);
