@@ -7,7 +7,6 @@ import {
   useState,
 } from 'react';
 import { useModels } from '../contexts/ModelsContext';
-import { rankSearchResults, type SearchField } from '../lib/composerSearch';
 import {
   type ModelPickerPreferences,
   useModelPickerPreferences,
@@ -16,6 +15,7 @@ import {
   chooseModelRoute,
   visibleModelChoices,
 } from '../settings/modelPickerSelection';
+import { rankSearchResults, type SearchField } from '../utils/composerSearch';
 import type { SelectableModel } from '../utils/modelCapabilities';
 import {
   type AutocompleteKey,

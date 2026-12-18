@@ -4,7 +4,7 @@ import {
   useCodingFileMentionCandidatesQuery,
 } from '@kontourai/station-sdk/coding-file-mentions-query';
 import { type RefObject, useEffect, useMemo, useRef, useState } from 'react';
-import { rankSearchResults } from '../../lib/composerSearch';
+import { rankSearchResults } from '../../utils/composerSearch';
 import { scrollOptionIntoView } from '../AutocompleteSelector';
 import { ComposerAnchoredPopup } from '../ComposerAnchoredPopup';
 

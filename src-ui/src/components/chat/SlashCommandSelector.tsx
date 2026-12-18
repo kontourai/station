@@ -1,6 +1,9 @@
 import { type MutableRefObject, type RefObject, useMemo } from 'react';
 import type { SlashCommand } from '../../hooks/useSlashCommands';
-import { rankSearchResults, type SearchField } from '../../lib/composerSearch';
+import {
+  rankSearchResults,
+  type SearchField,
+} from '../../utils/composerSearch';
 import {
   type AutocompleteKeyboardController,
   AutocompleteSelector,
