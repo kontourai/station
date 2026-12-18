@@ -719,10 +719,37 @@ type ComposerProps =
 export function ChatInputArea(props: ChildReplyProps): React.ReactElement;
 export function ChatInputArea(props: ChatInputAreaProps): React.ReactElement;
 export function ChatInputArea(props: ComposerProps): React.ReactElement {
-  return (
+  // The managed approval ceiling matters only where approvals are shown; a
+  // composer without them reads no policy (from a peer, say).
+  return approvalModeShown(props as ApprovalModeInputs) ? (
     <ConversationManagedPolicyProvider>
       <ChatInputAreaContent {...props} />
     </ConversationManagedPolicyProvider>
+  ) : (
+    <ChatInputAreaContent {...props} />
+  );
+}
+
+type ApprovalModeInputs = Pick<
+  ChatInputAreaProps,
+  'executionMode' | 'acpApproval' | 'agentConnectionId'
+> & { childReply?: unknown };
+
+/** Whether this composer offers an approval mode at all. */
+function approvalModeShown({
+  childReply,
+  executionMode,
+  acpApproval,
+  agentConnectionId,
+}: ApprovalModeInputs): boolean {
+  const engineId = acpApproval
+    ? acpApproval.engineId
+    : nonAcpApprovalEngine(agentConnectionId);
+  return (
+    !childReply &&
+    executionMode === EXECUTION_MODE.EXTERNAL &&
+    acpApproval?.control !== 'engine' &&
+    approvalModeKnobSupported(engineId, acpApproval?.control)
   );
 }
 
@@ -971,11 +998,12 @@ function ChatInputAreaContent({
   const approvalEngineId = acpApproval
     ? acpApproval.engineId
     : nonAcpApprovalEngine(agentConnectionId);
-  const showApprovalMode =
-    !childReply &&
-    executionMode === EXECUTION_MODE.EXTERNAL &&
-    acpApproval?.control !== 'engine' &&
-    approvalModeKnobSupported(approvalEngineId, acpApproval?.control);
+  const showApprovalMode = approvalModeShown({
+    childReply,
+    executionMode,
+    acpApproval,
+    agentConnectionId,
+  });
   // Steering takes text only (`steerTurn` carries an input string). A host
   // with `followUpAttachments` queues a draft's files with it; on any other
   // the mid-turn queue holds text only, so a draft with files cannot join a
@@ -1186,6 +1214,8 @@ function ChatInputAreaContent({
     : undefined;
   const modelDescription = [
     executionEngineLabel !== setupAgentLabel && executionEngineLabel,
+    // The label drops the route; the description keeps it.
+    agentRoute && `Connection: ${agentRoute}.`,
     agentEngineMoveSentence,
     currentExecutionAgentId || isOverride
       ? 'Changed for this conversation.'
