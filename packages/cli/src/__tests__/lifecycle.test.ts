@@ -595,6 +595,14 @@ function ensureTrustedInstallDirectory(path: string): void {
   ]);
 }
 
+// Give the replacement valid permissions so publication and removal must
+// detect the changed identity even under an elevated Windows account.
+function replacePrivateState(path: string, contents: string): void {
+  rmSync(path);
+  writeFileSync(path, contents, { mode: 0o600, flag: 'wx' });
+  hardenWindowsPathsTrusted(runFixtureWindowsTrust, [{ kind: 'file', path }]);
+}
+
 function expectPrivateDirectoryAndFile(directory: string, file: string): void {
   if (process.platform === 'win32') {
     assertWindowsPathsTrusted(runFixtureWindowsTrust, [
@@ -2118,7 +2126,7 @@ describe('lifecycle instance state', () => {
     expect(readFileSync(target, 'utf8')).toBe('{}');
   });
 
-  it('honors platform directory-fsync behavior when publishing instance state', async () => {
+  it('publishes instance state with private Windows permissions from creation and directory fsync on POSIX', async () => {
     ensureDir(TEST_CWD);
     ensureBuildOutputs('dir-sync');
     ensureDir(TEST_ALT_HOME);
@@ -2131,11 +2139,37 @@ describe('lifecycle instance state', () => {
       .spyOn(process, 'kill')
       .mockImplementation((() => true) as typeof process.kill);
     let directorySyncAttempts = 0;
+    // A service readiness probe can inspect the directory as soon as mkdir
+    // returns, before a subsequent PowerShell process could harden it.
+    let checkedDirectory = false;
+    const observeDirectory = <
+      T extends typeof mkdirSync | typeof actualFs.lstatSync,
+    >(
+      operation: T,
+    ) =>
+      new Proxy(operation, {
+        apply(target, receiver, args) {
+          const result = Reflect.apply(target, receiver, args);
+          if (
+            process.platform === 'win32' &&
+            !checkedDirectory &&
+            args[0] === TEST_INSTANCE_STATE_DIR
+          ) {
+            checkedDirectory = true;
+            // Read through the same instance listing as service readiness.
+            // An empty private directory has no running instance yet.
+            expect(lifecycle.isRunning()).toBe(false);
+          }
+          return result;
+        },
+      });
     const instanceDirectoryDescriptors = new Set<number>();
     vi.stubGlobal('fetch', vi.fn(readyLifecycleFetch));
     const { lifecycle } = await loadLifecycleModule({
       childProcessMock: { execSync: vi.fn(), spawn },
       fsOverrides: {
+        mkdirSync: observeDirectory(actualFs.mkdirSync),
+        lstatSync: observeDirectory(actualFs.lstatSync),
         openSync: (path, flags, mode) => {
           const descriptor = actualFs.openSync(path, flags, mode);
           if (path === TEST_INSTANCE_STATE_DIR) {
@@ -2167,6 +2201,7 @@ describe('lifecycle instance state', () => {
       const statePath = getInstanceStatePath('dir-sync');
       if (process.platform === 'win32') {
         await expect(started).resolves.toBeUndefined();
+        expect(checkedDirectory).toBe(true);
         expect(directorySyncAttempts).toBe(0);
         expect(JSON.parse(readFileSync(statePath, 'utf8'))).toMatchObject({
           instanceId: 'dir-sync',
@@ -2209,10 +2244,7 @@ describe('lifecycle instance state', () => {
             String(source).includes('.instance-') &&
             destination === statePath
           ) {
-            actualFs.rmSync(destination);
-            actualFs.writeFileSync(destination, '{"replacement":true}', {
-              mode: 0o600,
-            });
+            replacePrivateState(statePath, '{"replacement":true}');
           }
         },
       },
@@ -2252,8 +2284,7 @@ describe('lifecycle instance state', () => {
             source === statePath &&
             String(destination).includes('.quarantine-')
           ) {
-            actualFs.rmSync(source);
-            actualFs.writeFileSync(source, replacement, { mode: 0o600 });
+            replacePrivateState(statePath, replacement);
           }
           actualFs.renameSync(source, destination);
         },

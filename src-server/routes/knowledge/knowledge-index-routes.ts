@@ -42,7 +42,7 @@ import {
 } from '../../services/knowledge/local-recall.js';
 import {
   fuseRecallHits,
-  matchesRecallTickets,
+  matchesRecallEvidence,
   recallQuery,
 } from '../../services/knowledge/recall-ranking.js';
 import { errorMessage } from '../schemas/schemas.js';
@@ -792,7 +792,7 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
           if (scopedQuery) {
             if (
               foundRecords.has(recordKey) ||
-              !matchesRecallTickets(scopedQuery, record, hit.text)
+              !matchesRecallEvidence(scopedQuery, record, hit.text)
             )
               continue;
             foundRecords.add(recordKey);

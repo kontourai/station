@@ -187,6 +187,7 @@
     "./project-settings-overrides": "./src/project-settings-overrides.ts",
     "./project-chat-defaults": "./src/project-chat-defaults.ts",
     "./project-checkout-freshness": "./src/project-checkout-freshness.ts",
+    "./project-open-factory": "./src/project-open-factory.ts",
     "./project-lifecycle": "./src/project-lifecycle.ts",
     "./registry-lifecycle": "./src/registry-lifecycle.ts",
     "./runtime": "./src/runtime.ts",
@@ -301,7 +302,7 @@
   "dependencies": {
     "@kontourai/datum": "0.8.1",
     "@kontourai/flow": "6.0.0",
-    "@kontourai/flow-agents": "11.4.0",
+    "@kontourai/flow-agents": "11.5.0",
     "@kontourai/surface": "^6.3.0",
     "@kontourai/thread": "0.7.0"
   },

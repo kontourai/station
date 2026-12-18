@@ -81,7 +81,9 @@ function MuteActions({
   });
   const mute = useMutation({
     mutationFn: (target: NotificationMuteTarget) => client.mute(target),
-    onSettled: () => queryClient.invalidateQueries({ queryKey }),
+    // Refresh both the availability probe and the SDK preferences used by alerts.
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: ['notification-preferences'] }),
   });
   if (preferences.data !== 'ok') return null;
   const targets: Array<{ label: string; target: NotificationMuteTarget }> = [];

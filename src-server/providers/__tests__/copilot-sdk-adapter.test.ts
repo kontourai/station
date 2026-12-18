@@ -29,6 +29,7 @@ import { foldUsageEvents } from '@kontourai/station-shared/usage-fold';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { startRecoveredOrchestrationSession } from '../../services/orchestration/orchestration-session-state.js';
+import { composeAmbientTurnText } from '../../utils/ambient-context.js';
 import { SessionStartRefusedError } from '../adapter-shape.js';
 import {
   CopilotSdkAdapter,
@@ -568,6 +569,22 @@ describe('Copilot SDK adapter: session create and resume', () => {
 });
 
 describe('Copilot SDK adapter: turns', () => {
+  test('sends composed ambient context once, exactly as the orchestration composed it', async () => {
+    const h = harness();
+    const session = await start(h);
+    const ambientContext = 'Project: Station. Be terse.';
+    const displayInput = 'list the files';
+    const input = composeAmbientTurnText(ambientContext, displayInput);
+    const turnId = await sendAndEcho(h, session, input, {
+      ambientContext,
+      displayInput,
+    });
+    expect(session.sends).toEqual([
+      { prompt: input, mode: 'enqueue', clientTurnId: turnId },
+    ]);
+    expect(session.sends[0]?.prompt.split(ambientContext)).toHaveLength(2);
+  });
+
   const toolCases: Array<
     Omit<
       Extract<SessionEvent, { type: 'tool.execution_start' }>['data'],

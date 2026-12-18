@@ -190,6 +190,14 @@ test('#4692: Comfortable is the 13px default; Compact is 12.5px body and keeps t
       density: 'comfortable',
       motion: null,
     });
+    expect(await stamped({ motion: 'expressive' })).toEqual({
+      density: 'comfortable',
+      motion: 'expressive',
+    });
+    expect(await stamped({ motion: 'surprise' })).toEqual({
+      density: 'comfortable',
+      motion: null,
+    });
     expect(await stamped({ density: 'compact', motion: 'reduce' })).toEqual({
       density: 'compact',
       motion: 'reduce',

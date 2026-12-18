@@ -275,6 +275,7 @@ import type {
   ProjectMembershipService,
 } from '../../services/projects/project-membership-service.js';
 import { ProjectMembershipRefusal } from '../../services/projects/project-membership-store.js';
+import { createProjectOpenFactoryReader } from '../../services/projects/project-open-factory.js';
 import {
   createProjectPrincipalPermission,
   projectJobCreatorMayRun,
@@ -739,6 +740,7 @@ import {
   createSessionProjectLibraryRoutes,
 } from '../../routes/projects/project-library-routes.js';
 import { createProjectMemoryRoutes } from '../../routes/projects/project-memory-routes.js';
+import { createProjectOpenFactoryRoutes } from '../../routes/projects/project-open-factory-routes.js';
 import { createProjectS3SourceRoutes } from '../../routes/projects/project-s3-source-routes.js';
 import { createProjectWorkingConfigurationRoutes } from '../../routes/projects/project-working-configuration-routes.js';
 import { createProjectWorktreeRoutes } from '../../routes/projects/project-worktree-routes.js';
@@ -1069,6 +1071,7 @@ import { pairedStationImportCaller } from '../../services/peers/peer-conversatio
 import { PeerCredentialStore } from '../../services/peers/peer-credential-store.js';
 import { PeerEnrollmentService } from '../../services/peers/peer-enrollment-service.js';
 import { PeerReadinessService } from '../../services/peers/peer-readiness-service.js';
+import { agentPluginServerId } from '../../services/plugins/agent-plugin-loader.js';
 import { DistributionProfileService } from '../../services/plugins/distribution-profile-service.js';
 import { IntegrationIconAssets } from '../../services/plugins/integration-icon-assets.js';
 import type { MCPService } from '../../services/plugins/mcp-service.js';
@@ -5030,6 +5033,30 @@ export function configureRuntimeRoutes(
       context.logger,
       context.eventBus,
       {
+        rollouts:
+          !hostedTenantRegistry &&
+          !isHostedTenantExecutionRequired() &&
+          context.timers
+            ? {
+                preview: context.featurePreviews.bind({
+                  id: 'plugin-updates',
+                  label: 'Plugin updates',
+                  description:
+                    'Choose signed publisher updates, pin versions and check automations before replacing an app.',
+                }),
+                timers: context.timers,
+                busy: () =>
+                  context.orchestrationService.listActiveTurnThreadIds()
+                    .length > 0,
+                jobs: () => schedulerService.listJobs(),
+                probe: (name) =>
+                  context.mcpService.callMCPUITool(
+                    agentPluginServerId(name, name),
+                    'station_update_check',
+                    {},
+                  ),
+              }
+            : undefined,
         browserRecovery: context.pluginBrowserRecovery,
         operationalContributions: context.pluginOperationalContributions,
         recoveryInventoryPreview: context.featurePreviews.bind({
@@ -11705,6 +11732,71 @@ export function configureRuntimeRoutes(
             throw error;
           }
         },
+      }),
+    );
+  }
+
+  // #6582: what a Project's factory.yaml declares, read only on request.
+  // Personal Stations only: it reads the host checkout. Bound at composition
+  // so the preview is offered before it is enabled; the route selects first.
+  if (!isHostedTenantExecutionRequired()) {
+    const openFactoryReader = createProjectOpenFactoryReader();
+    const openFactoryResolver =
+      contributionResolution.resolver as ProjectResourceResolver;
+    const projectIdFor = (slug: string) =>
+      context.projectService.listProjects().find((entry) => entry.slug === slug)
+        ?.id;
+    context.app.use(
+      '/api/projects/:slug/open-factory',
+      primeRoomRequestPrincipal,
+    );
+    context.app.route(
+      '/api/projects',
+      createProjectOpenFactoryRoutes({
+        preview: context.featurePreviews.bind({
+          id: 'open-factory-inspection',
+          label: 'Open Factory inspection',
+          description:
+            "Show what a Project's factory.yaml declares in its settings: workers, workflow, triggers and requested access. Station reads it only when asked and never runs it.",
+        }),
+        authorize: async (request, slug) => {
+          if (isStationInternalRequest(request)) return undefined;
+          const projectId = projectIdFor(slug);
+          if (!projectId) return undefined;
+          const authority = projectMembershipAuthority(request);
+          try {
+            await authority.operator();
+            const actor = await authority.current();
+            return {
+              projectId,
+              isCurrent: async () => {
+                if (projectIdFor(slug) !== projectId) return false;
+                try {
+                  await authority.operator();
+                  return (
+                    (await authority.current()).principal.id ===
+                    actor.principal.id
+                  );
+                } catch {
+                  return false;
+                }
+              },
+            };
+          } catch (error) {
+            if (error instanceof ProjectMembershipRefusal) return undefined;
+            throw error;
+          }
+        },
+        // The verified execution root, as a start would resolve it. A
+        // Project that could not start here has no checkout to inspect.
+        resolveCheckoutRoot: async (slug) => {
+          try {
+            return await openFactoryResolver.resolveProjectExecutionRoot(slug);
+          } catch {
+            return undefined;
+          }
+        },
+        read: (projectId, root) => openFactoryReader.read(projectId, root),
       }),
     );
   }

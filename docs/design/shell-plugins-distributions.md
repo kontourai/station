@@ -631,8 +631,10 @@ behavior.
   `layoutOwner()` ([layout.ts](../../packages/contracts/src/layout.ts)). A
   Layout has no subject field.
 - Boards exist:
-  - The section stays visible when no Board exists, with its hint and Discover
-    ([ProjectSidebarBoards.tsx](../../src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx)).
+  - The [Apps section](../../src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx)
+    shows a hint and Discover when expanded with no Boards. It loads
+    [row menus](../../src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx)
+    when there are apps to show.
     (When this was verified it carried a `+` that created an "Untitled Board"
     and entered rename; the quiet sidebar removed it.)
   - The palette has no "New Board" entry; the Apps library's New Board button

@@ -1,0 +1,9 @@
+{
+  "revision": "1ce01385d047c275301d3c43777c7d70acb6eb52",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked module-map and station-connection after adding real-dock tests that Chat settings with Chat workspace off reads this Station's exact Session goal and never a peer chat's. Both pages make no contrary claim; prose remains accurate.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked module-map and station-connection after adding real-dock tests that Chat settings with Chat workspace off reads this Station's exact Session goal and never a peer chat's. Both pages make no contrary claim; prose remains accurate.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}

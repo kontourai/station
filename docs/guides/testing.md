@@ -652,8 +652,10 @@ this repository's schedules late and sparsely (largest gaps measured
 daily, 170 h for weekly), so the tolerance is 20 h, 20 h, 48 h and 14 days.
 Only a successful scheduled run can close a tracker opened for a missed
 schedule. For the [dependency audit](dependency-security.md), the overdue
-notice preserves the last failure. The recovery check verifies that the audit
-step itself succeeded and applies the usual one-day hold after a failure.
+notice preserves the last failure. Recovery requires the npm scan, Cargo scan
+and native decision upload to succeed in the same `audit` job and run attempt.
+Main: Health checks the scheduled run's creation time against the cron tolerance
+and applies the usual one-day hold after a failure.
 
 The check runs only when Main: Health runs, that is when some watched workflow
 completes on `main`. Hourly `Nightly` and `Repo: Starved PR report` and every

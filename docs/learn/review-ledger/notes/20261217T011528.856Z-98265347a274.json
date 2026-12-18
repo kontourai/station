@@ -1,0 +1,7 @@
+{
+  "revision": "502ba9fa07e26df8c06e5bef30934b5f60e3410a",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Replaced the preview-gate sentence: Station's UI no longer shows Task write-back history, and the retired preview never gated the reads. Added that no data is deleted. Traced runtime-routes.ts: GET /api/tasks/:taskId/write-back is still mounted and performTaskWriteBack has no production caller. Route, store and SDK tests pass.","inputs":["docs/reference/api.md"]}
+  ]
+}

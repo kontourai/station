@@ -1,0 +1,9 @@
+{
+  "revision": "af2f2a31b8923d8caea9d0d69c8f9e047b6b524f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the phone Inbox tests against the independently loaded header. Waiting for the switcher preserves the draft, foreground, selection and navigation assertions. The shared dock and Inbox controller still own delivery and activation.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the phone Inbox tests against the independently loaded header. Waiting for the switcher preserves the draft, foreground, selection and navigation assertions. The shared dock and Inbox controller still own delivery and activation.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}

@@ -277,6 +277,11 @@ describe('knowledge-index routes', () => {
     );
     await add('stock', 'Telescope 40 CAD.');
     await add('catalog', 'Telescope and tripod sizes.');
+    await add('tram', 'The hill tram leaves by the lake. It has 14 seats.');
+    await add('ferry', 'The river ferry leaves from the pier at 9:30 am.');
+    await add('workshop', 'The kiln workshop has room for twelve guests.');
+    await add('rental', 'The kayak rental price will be confirmed by email.');
+    await add('launch', 'Launch window for ZZ-221 is awaiting approval.');
     await add('meeting', 'Attend the meeting on day 16.');
     await add('billing', 'billing.started deliveries use the first gateway.');
     await add(
@@ -359,6 +364,16 @@ describe('knowledge-index routes', () => {
     expect(await search('How much does the telescope cost?')).toMatchObject([
       { recordId: 'stock', excerpt: expect.stringContaining('40 CAD') },
     ]);
+    expect(await search('How much does kayak rental cost?')).toEqual([]);
+    expect(await search('What date was ZZ-221 approved?')).toEqual([]);
+    expect(await search('What time does the hill tram leave?')).toEqual([]);
+    expect(
+      (await search('What time does the river ferry leave?'))[0],
+    ).toMatchObject({ recordId: 'ferry' });
+    expect(
+      (await search('How many guests fit in the kiln workshop?'))[0],
+    ).toMatchObject({ recordId: 'workshop' });
+    expect((await search('hill tram'))[0]).toMatchObject({ recordId: 'tram' });
     for (const query of ['#321', 'PR#321', 'reçu_03.txt', 'v1.7.2']) {
       expect(await search(query)).toMatchObject([{ recordId: 'hotfix' }]);
     }
@@ -529,6 +544,9 @@ describe('knowledge-index routes', () => {
       'INC-874',
       'release #235',
       'release v3.10.1',
+      'What time is the Mac release?',
+      'What is the Solaris release schedule?',
+      'How much does the Mac release cost?',
       'billing.cancelled',
     ]) {
       embed.mockResolvedValueOnce([

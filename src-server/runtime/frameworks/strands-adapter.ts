@@ -30,8 +30,8 @@ import {
   Message,
   Agent as StrandsAgent,
 } from '@strands-agents/sdk';
-import type { StorageAdapter } from '@voltagent/core';
 import { excludeChatErrorMarkers } from '../../adapters/file/memory-adapter-prompt-view.js';
+import type { ConversationMemoryStorage } from '../../domain/conversation-memory-storage.js';
 import { gateStationAgentRuns } from '../../security/managed-engine-limits.js';
 import { createLogger } from '../../utils/logger.js';
 import {
@@ -134,7 +134,7 @@ class StrandsAgentWrapper implements IAgent {
     tools: ITool[] = [],
     private readonly native?: {
       agentKey?: string;
-      adapter?: StorageAdapter;
+      adapter?: ConversationMemoryStorage;
       fork?: (
         history: Message[],
         companion: NativeMemoryHistoryCompanion | undefined,
@@ -790,7 +790,7 @@ export class StrandsFramework {
     model: any;
     tools?: ITool[];
     maxSteps?: number;
-    memoryAdapter?: StorageAdapter;
+    memoryAdapter?: ConversationMemoryStorage;
     hooks?: IAgentHooks;
     durable?: { home: string; slug: string; definition: string };
   }): Promise<IAgent> {

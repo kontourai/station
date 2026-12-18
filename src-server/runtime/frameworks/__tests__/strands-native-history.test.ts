@@ -11,10 +11,10 @@ import {
   type ModelStreamEvent,
   type StreamOptions,
 } from '@strands-agents/sdk';
-import type { StorageAdapter } from '@voltagent/core';
 import type { UIMessage } from 'ai';
 import { expect, test, vi } from 'vitest';
 import { z } from 'zod';
+import type { ConversationMemoryStorage } from '../../../domain/conversation-memory-storage.js';
 import { captureNativeMemoryContinuity } from '../../../services/orchestration/native-memory-continuity.js';
 import { runWithAuthorizedTurnCorrelation } from '../../conversation/authorized-turn-correlation.js';
 import { createNativeMemoryHistoryCompanion } from '../../conversation/native-memory-history.js';
@@ -134,7 +134,7 @@ async function fixture() {
       writes.push({ id, user, message });
       messages.set(id, [...(messages.get(id) ?? []), message]);
     },
-  } as unknown as StorageAdapter;
+  } as unknown as ConversationMemoryStorage;
   const companion = async (id: string, user: string, token: string) => {
     const prior = `prior-${id}`;
     users.set(prior, user);
