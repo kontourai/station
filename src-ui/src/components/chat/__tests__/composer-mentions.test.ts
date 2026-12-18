@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { mentionQueryAt } from '../../../lib/composerTrigger';
 import { expandComposerMentions } from '../composer-mention-wire';
 import {
   appendComposerSessionReference,
@@ -6,7 +7,6 @@ import {
   composerMentionWireLength,
   durableMentionAuthority,
   insertComposerMention,
-  mentionQueryAt,
   mentionToken,
   parseComposerMentions,
   parseComposerSessionReferences,

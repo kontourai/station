@@ -1,3 +1,8 @@
+import {
+  composerDisplayValue,
+  parseComposerTokens,
+} from '../components/chat/composer-mentions';
+
 /**
  * Finds the composer trigger the caret is in: `/` for commands, `@` for
  * mentions and `#` for pull request references. The trigger is the word that
@@ -77,4 +82,23 @@ export function detectComposerTrigger(
     range: { start: triggerIndex, end: cursor },
     atMessageStart: triggerIndex === 0,
   };
+}
+
+/**
+ * The `@` mention being typed at `cursor` in a composer value, read on its
+ * display text (chips count as one character). Kept here rather than in
+ * `composer-mentions`, which Home loads at first paint, so the detector loads
+ * only with the composer that uses it.
+ */
+export function mentionQueryAt(
+  value: string,
+  cursor: number,
+): { start: number; query: string } | null {
+  const trigger = detectComposerTrigger(
+    composerDisplayValue(value, parseComposerTokens(value)),
+    cursor,
+  );
+  return trigger?.kind === 'mention'
+    ? { start: trigger.range.start, query: trigger.query }
+    : null;
 }

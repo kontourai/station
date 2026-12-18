@@ -26,6 +26,7 @@ import { useDockSlotDevice, useIsMobile } from '../../hooks/useIsMobile';
 import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import type { SlashCommand } from '../../hooks/useSlashCommands';
 import { DEFAULT_CHAT_SEND_MODE } from '../../lib/account-preference-values';
+import { mentionQueryAt } from '../../lib/composerTrigger';
 import { scaledPx } from '../../lib/font-preferences';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import type {
@@ -92,7 +93,6 @@ import {
   composerDisplayValue,
   composerMentionWireLength,
   insertComposerMention,
-  mentionQueryAt,
   parseComposerTokens,
   reconcileComposerDisplay,
   sessionReferenceBlockReason,
