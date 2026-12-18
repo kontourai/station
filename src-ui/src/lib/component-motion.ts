@@ -46,6 +46,10 @@ const LIVE_IDENTITY = [
   'data-preserved-draft-focus',
   'data-testid',
 ];
+const LIVE_IDENTITY_SELECTOR = LIVE_IDENTITY.map((name) => `[${name}]`).join();
+
+/** The one animation inside a copy that plays: a dialog panel sinking back. */
+const PANEL_EXIT = 'component-motion-panel-out';
 
 export type ExitGhostKind = 'surface' | 'menu';
 
@@ -84,13 +88,18 @@ export function playExitGhost(
   }
   queueMicrotask(() => {
     if (source.isConnected && source.getClientRects().length > 0) return;
-    for (const node of [ghost, ...ghost.querySelectorAll('*')]) {
+    for (const node of [
+      ghost,
+      ...ghost.querySelectorAll(LIVE_IDENTITY_SELECTOR),
+    ]) {
       for (const attribute of LIVE_IDENTITY) node.removeAttribute(attribute);
     }
     // A surface kept mounted while closed is already hidden by now.
     ghost.style.removeProperty('display');
     ghost.removeAttribute('hidden');
     ghost.setAttribute('aria-hidden', 'true');
+    // Inert content is skipped by hit testing, whatever its own
+    // `pointer-events` says.
     ghost.inert = true;
     ghost.style.pointerEvents = 'none';
     ghost.dataset.exitGhost = kind;
@@ -105,7 +114,18 @@ export function playExitGhost(
         }
       }
     }
-    const [exit] = ghost.getAnimations();
+    // Only the copy's own exit plays. Anything inside that has an entrance
+    // would replay it on insertion; a newly inserted element starts no
+    // transition, so animations are all there is to stop. Done here rather
+    // than with a `[data-exit-ghost] *` rule, which every element in the
+    // document would be matched against on every style recalculation.
+    let exit: Animation | undefined;
+    for (const animation of ghost.getAnimations({ subtree: true })) {
+      if ((animation.effect as KeyframeEffect | null)?.target === ghost)
+        exit ??= animation;
+      else if ((animation as CSSAnimation).animationName !== PANEL_EXIT)
+        animation.cancel();
+    }
     if (!exit) {
       ghost.remove();
       return;

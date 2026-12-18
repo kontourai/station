@@ -29,11 +29,12 @@
     animation-duration: var(--motion-fast);
   }
 
-  /* Menus opened from a trigger. A tooltip keeps its own entrance
-     (InfoTip.css) and is not a menu. */
+  /* Menus and popover dialogs opened from a trigger. A tooltip keeps its own
+     entrance (InfoTip.css), and a suggestion list that follows typing
+     (`role="listbox"`) stays still. */
   :root[data-motion-transitions="on"]:not([data-motion="reduce"])
     .anchored-menu__overlay
-    > .anchored-menu__panel:not([role="tooltip"]) {
+    > .anchored-menu__panel:is([role="menu"], [role="dialog"]) {
     animation: component-motion-rise var(--motion-fast) var(--ease-out);
   }
 
@@ -43,24 +44,9 @@
     animation: component-motion-toast-in var(--motion-base) var(--ease-out);
   }
 
-  /* Exit copies. Nothing inside a copy replays its own entrance or takes
-     input; the copy itself fades, and a dialog's panel sinks back the way
-     it rose. */
-  :root[data-motion-transitions="on"]:not([data-motion="reduce"])
-    [data-exit-ghost],
-  :root[data-motion-transitions="on"]:not([data-motion="reduce"])
-    [data-exit-ghost]
-    * {
-    pointer-events: none !important;
-  }
-
-  :root[data-motion-transitions="on"]:not([data-motion="reduce"])
-    [data-exit-ghost]
-    * {
-    animation: none !important;
-    transition: none !important;
-  }
-
+  /* Exit copies (`playExitGhost`, which also stops any entrance inside a
+     copy and makes it inert): the copy fades, and a dialog's panel sinks
+     back the way it rose. */
   :root[data-motion-transitions="on"]:not([data-motion="reduce"])
     [data-exit-ghost] {
     animation: component-motion-fade-out var(--motion-fast) var(--ease-out)

@@ -42,23 +42,32 @@ const fixture = `
   function App() {
     const [dialog, setDialog] = React.useState(false);
     const [menu, setMenu] = React.useState(false);
+    const [suggestions, setSuggestions] = React.useState(false);
     const menuTrigger = React.useRef(null);
     return (
       <ToastProvider stationScope="motion-fixture">
         <main>
           <button id="open-dialog" type="button" onClick={() => { window.state.dialogs += 1; setDialog(true); }}>Open dialog</button>
           <button id="open-menu" ref={menuTrigger} type="button" onClick={() => setMenu(true)}>Open menu</button>
+          <button id="open-suggestions" type="button" onClick={() => setSuggestions(true)}>Suggest</button>
           {/* Where the menu opens: a press here during the menu's exit must land. */}
           <button id="under" type="button" style={{position: 'fixed', left: 200, top: 200, width: 160, height: 60}} onClick={() => { window.state.under += 1; }}>Under</button>
         </main>
         {dialog && (
           <Dialog title="Motion check" closeLabel="Close motion check" onClose={() => setDialog(false)}>
             <input aria-label="Dialog field" id="dialog-field" />
+            {/* Has its own entrance (index.css); a closing copy must not replay it. */}
+            <p className="reveal-once">Arrived content</p>
           </Dialog>
         )}
         {menu && (
           <AnchoredMenu anchorRef={menuTrigger} at={{x: 200, y: 200}} label="Motion menu" onClose={() => setMenu(false)}>
             <button type="button" role="menuitem" style={{display: 'block', width: 160, height: 60}}>Item one</button>
+          </AnchoredMenu>
+        )}
+        {suggestions && (
+          <AnchoredMenu anchorRef={menuTrigger} at={{x: 600, y: 200}} role="listbox" label="Suggestions" onClose={() => setSuggestions(false)}>
+            <div role="option" aria-selected="false">First suggestion</div>
           </AnchoredMenu>
         )}
         <NotificationContainer />
@@ -346,6 +355,26 @@ test('a closing menu returns focus to its trigger at once, and a press where it 
     ).toBe(1);
     expect(await ghostCount(page)).toBe(1);
     await expect.poll(() => ghostCount(page), { timeout: 5_000 }).toBe(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);
+
+test('a suggestion list that follows typing stays still with the opt-in on', async () => {
+  const { page, browser, errors } = await start(OPTED_IN);
+  try {
+    await page.getByRole('button', { name: 'Suggest' }).click();
+    await page.getByRole('listbox', { name: 'Suggestions' }).waitFor();
+    expect(
+      await animationNames(page, '.anchored-menu__panel[role="listbox"]'),
+    ).toEqual([]);
+    await page.keyboard.press('Escape');
+    await page
+      .getByRole('listbox', { name: 'Suggestions' })
+      .waitFor({ state: 'detached' });
+    await settleFrames(page);
+    expect(await ghostsEverMade(page)).toEqual([]);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

@@ -206,9 +206,10 @@ export function AnchoredMenu({
   }, [open, menuRef, opener, anchor, placement, x, y, gap, onClose]);
 
   // The opt-in exit plays on a copy (lib/component-motion.ts), taken while
-  // the closing panel is still in the document. An inline panel is in flow
-  // (a copy would shift layout) and a tooltip is not a menu.
-  const exitGhost = open && !inline && role !== 'tooltip';
+  // the closing panel is still in the document. Only a menu or dialog someone
+  // opened: an inline panel is in flow (a copy would shift layout), and a
+  // tooltip or a typing suggestion list comes and goes too often to move.
+  const exitGhost = open && !inline && (role === 'menu' || role === 'dialog');
   useLayoutEffect(() => {
     if (!exitGhost) return;
     const panel = menuRef.current;
