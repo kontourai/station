@@ -132,7 +132,9 @@
 
     "pnpm-lock.yaml#/packages/@kontourai~1ui@1.21.0",
 
-    "src-ui/src/lib/reduced-motion.ts"
+    "src-ui/src/lib/reduced-motion.ts",
+
+    "src-ui/src/lib/expressive-motion.ts"
   ],
 
   "checks": [

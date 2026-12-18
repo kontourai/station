@@ -48,7 +48,13 @@
 
     "src-ui/src/lib/display-preferences.ts",
 
-    "src-ui/src/lib/reduced-motion.ts"
+    "src-ui/src/lib/reduced-motion.ts",
+
+    "src-ui/src/lib/expressive-motion.ts",
+
+    "src-ui/src/lib/component-motion-exit.ts",
+
+    "src-ui/src/app-shell/route-view-transition-start.ts"
   ],
 
   "checks": [

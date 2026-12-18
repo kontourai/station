@@ -84,7 +84,11 @@
 
     "src-ui/src/views/account/guest-task-presence.ts",
 
-    "src-ui/src/app-shell/route-view-transition.ts"
+    "src-ui/src/app-shell/route-view-transition.ts",
+
+    "src-ui/src/app-shell/route-view-transition-start.ts",
+
+    "src-ui/src/lib/component-motion.ts"
   ],
 
   "checks": []
