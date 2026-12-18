@@ -4141,6 +4141,10 @@ export function configureRuntimeRoutes(
     '/api/feature-previews',
     createFeaturePreviewRoutes(context.featurePreviews, context.logger, {
       hostSettings,
+      coordinatorNotes:
+        servesCoordinatorSession({
+          hosted: hostedTenantRegistry !== undefined,
+        }) && context.orchestrationEventStore !== undefined,
     }),
   );
   // #2144 slice 5: the agent-facing settings deep-link registry. Its own
@@ -9432,14 +9436,6 @@ export function configureRuntimeRoutes(
   })
     ? context.orchestrationEventStore?.coordinatorStore()
     : undefined;
-  const picturePreview = coordinatorStore
-    ? context.featurePreviews.bind({
-        id: 'coordinator-picture',
-        label: 'Coordinator working picture',
-        description:
-          'Keep a bounded coordinator-maintained picture of readable work across sessions. Needs Coordinator chat.',
-      })
-    : undefined;
   const coordinatorWakes =
     coordinatorStore && threadInbox && context.orchestrationEventStore
       ? wireCoordinatorWakes({
@@ -9450,11 +9446,6 @@ export function configureRuntimeRoutes(
           handlesApprovalWake: (parent, session, itemKey) =>
             delegationResults?.handlesApprovalWake(parent, session, itemKey) ===
             true,
-          pictureEnabled: () =>
-            picturePreview?.select({
-              enabled: () => true,
-              disabled: () => false,
-            }) === true,
           threadInbox,
           mayRead: (userId, sessionId) =>
             context.orchestrationService.canUserReadSession(
@@ -9504,7 +9495,6 @@ export function configureRuntimeRoutes(
           sessions.map((entry) => entry.sessionId),
         );
       },
-      picturePreview,
       isInternalRequest: isStationInternalRequest,
       resolvePictureCaller: (request) =>
         resolveStationControlCallerForRequest(

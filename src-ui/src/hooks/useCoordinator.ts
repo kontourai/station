@@ -135,7 +135,11 @@ export function useCoordinator() {
   return { state, retry: () => void query.refetch(), designate, undesignate };
 }
 
-/** Read only the current person's admitted picture; an old host refuses the leaf. */
+/**
+ * Read only the current person's admitted picture. `null` when the host
+ * answers 404: one from before the notes, or an older host whose separate
+ * notes switch is off. The notes are part of Coordinator chat on current hosts.
+ */
 export function useCoordinatorPicture(enabled: boolean) {
   const scope = useHostRequestAuthorityScope();
   return useQuery({
@@ -155,6 +159,7 @@ export function useCoordinatorPicture(enabled: boolean) {
           maxResponseBytes: 128 * 1024,
         },
       );
+      if (response.status === 404) return null;
       const body = await readBody<{ items: CoordinatorPictureItem[] }>(
         response,
       );

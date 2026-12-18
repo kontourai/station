@@ -1,10 +1,10 @@
+import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { useNavigation } from '../../contexts/NavigationContext';
 import {
   coordinatorStatusLine,
   useCoordinator,
   useCoordinatorPicture,
 } from '../../hooks/useCoordinator';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { COORDINATOR_PRODUCT_NAME } from '../../lib/productNames';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { Button } from '../Button';
@@ -21,10 +21,16 @@ const LABEL_ID = 'home-coordinator-label';
 export function HomeCoordinatorCard() {
   const { state, retry } = useCoordinator();
   const { navigate } = useNavigation();
-  const pictureEnabled = useSurfaceVisibilityFlags().has('coordinator-picture');
-  const picture = useCoordinatorPicture(
-    pictureEnabled && state.kind === 'ready' && Boolean(state.designation),
-  );
+  // The notes come with Coordinator chat. An older host still has their own
+  // switch: skip the read while its catalog says that switch is off.
+  const previews = useFeaturePreviewsQuery();
+  const notesOffered =
+    previews.data?.every(
+      ({ id, enabled }) => id !== 'coordinator-picture' || enabled,
+    ) === true;
+  const showNotes =
+    notesOffered && state.kind === 'ready' && Boolean(state.designation);
+  const picture = useCoordinatorPicture(showNotes);
   if (state.kind === 'unavailable') return null;
   return (
     <section
@@ -79,7 +85,7 @@ export function HomeCoordinatorCard() {
           </p>
         </div>
       )}
-      {pictureEnabled && state.kind === 'ready' && state.designation && (
+      {showNotes && picture.data !== null && (
         <div className="home-view__coordinator-picture">
           <h3>Working picture</h3>
           <p>
