@@ -2335,8 +2335,8 @@ The catalog and transcript load on demand.
 
 `useImportExternalSessionHistory(scope)` accepts a catalog ID and an
 `AbortSignal` and a client operation ID. It saves bounded batches and returns the saved thread ID.
-Canceling leaves any committed messages available and a later request can
-resume from the saved cursor. Use the Station's **Third-party history** preview
+Canceling keeps the batches an earlier request committed, and a later request
+can resume from the saved cursor. A canceled or failed first batch saves nothing. Use the Station's **Third-party history** preview
 availability before mounting these queries.
 
 ### Unified search (backend and SDK slice)
