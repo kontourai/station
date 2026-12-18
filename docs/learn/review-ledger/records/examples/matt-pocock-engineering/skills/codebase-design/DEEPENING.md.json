@@ -1,0 +1,29 @@
+{
+  "path": "examples/matt-pocock-engineering/skills/codebase-design/DEEPENING.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "A supporting file of the codebase-design skill in the Station-curated engineering example: a reference on dependency categories and seam discipline for deepening modules. Checked that the skill links to it, that every path it names resolves, and how the package pins and delivers it.",
+
+  "limits": "This review does not establish how a model behaves when it follows the text, how any provider treats implicit invocation, or any installed, browser, native or released-package journey. No test, build or author validation was executed.",
+
+  "sources": [
+    "examples/matt-pocock-engineering/skills/codebase-design/SKILL.md",
+
+    "examples/matt-pocock-engineering/plugin.json",
+
+    "examples/matt-pocock-engineering/io.kontourai.station/experiences/grill-me.json",
+
+    "examples/matt-pocock-engineering/ADAPTATIONS.json",
+
+    "examples/matt-pocock-engineering/SOURCE-REVIEW.json",
+
+    "packages/shared/src/skill-experience-author.ts",
+
+    "src-server/services/plugins/agent-plugin-loader.ts"
+  ],
+
+  "checks": []
+}

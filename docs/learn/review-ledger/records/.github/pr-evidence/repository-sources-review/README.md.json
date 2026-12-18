@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/repository-sources-review/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Review evidence for PR #4619 of Project Sources and access: a contact sheet of eight scenes at 390 and 1440 pixels in both themes after layout repairs, and a second sheet showing older-host sign-in staying Not confirmed. Retention is stated as until 2027-02-03. Added on 2026-11-06 by commit 0b06c7283b (PR #4619, feat(projects): link repositories and show owning-Station access).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says it is a partial gallery capture, that the account and scopes shown are fixtures, and that installed shells and physical-device input are unverified. One of the two images was opened.",
+
+  "sources": [],
+
+  "checks": []
+}

@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/room-live-mentions-agents/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Review evidence for #4798, #4799 and #4800: a table mapping each live room stream, mention and Agent working behavior to the test that fails when it is reverted, the real-Station journey and the gallery scene, plus a fault injection summary and a list of what was not shipped. Added on 2026-11-16 by commit 9d128c7324 (PR #4985, feat(rooms): add project streams, mentions and agent working state).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The table marks several behaviors as not verified on a real Station, and the gallery scenes it names are not stored in this directory.",
+
+  "sources": [],
+
+  "checks": []
+}

@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/4241/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Headless Chromium captures for PR #4241: the Settings About page with its license list collapsed and open, and Settings cards after the spacing change, at 390 and 1440 pixels. Added on 2026-10-27 by commit d986299ecb (PR #4241, feat(settings): About page with licenses and legal; one spacing rhythm for settings cards).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says the captures show UI state only, not native shell rendering.",
+
+  "sources": [],
+
+  "checks": []
+}
