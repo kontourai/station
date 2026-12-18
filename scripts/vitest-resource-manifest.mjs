@@ -564,6 +564,10 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/services/projects/__tests__/plugin-publish-service.test.ts',
   // Creates and observes real Git checkouts through the portable identity owner.
   'src-server/services/projects/__tests__/project-identity-service.test.ts',
+  // #6582 exercises real Git checkouts and hardened status reads during inspection.
+  'src-server/services/projects/__tests__/project-open-factory.test.ts',
+  'src-server/routes/projects/__tests__/project-open-factory.routes.test.ts',
+  'src-ui/src/views/project-settings/__tests__/ProjectOpenFactorySection.test.tsx',
   // Owns real CPU-blocking worker_threads and canonical TaskGraph file fixtures.
   'src-server/services/search/__tests__/isolated-task-search.test.ts',
   // Type-only child_process import; the macro's spawn boundary is simulated

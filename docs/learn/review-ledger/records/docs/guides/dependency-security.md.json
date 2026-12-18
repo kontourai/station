@@ -148,7 +148,11 @@
 
     "scripts/release-advisory-window.mjs",
 
-    "scripts/__tests__/release-advisory-window.test.ts"
+    "scripts/__tests__/release-advisory-window.test.ts",
+
+    "scripts/__tests__/scheduled-failure-reporting.test.ts",
+
+    "scripts/main-health-schedules.mjs"
   ],
 
   "checks": [
