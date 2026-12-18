@@ -356,7 +356,11 @@
 
     ".github/workflows/dependency-advisory.yml",
 
-    "scripts/__tests__/scheduled-failure-reporting.test.ts"
+    "scripts/__tests__/scheduled-failure-reporting.test.ts",
+
+    "tests/helpers/journey-profile.ts",
+
+    "tests/helpers/station-shell-fixtures.ts"
   ],
 
   "checks": [
