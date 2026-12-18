@@ -320,6 +320,36 @@
 
     "src-ui/src/views/standing-agents/__tests__/orbitChatDraft.test.ts",
 
+    "src-ui/src/views/standing-agents/OrbitDashboard.tsx",
+
+    "src-ui/src/views/standing-agents/OrbitDashboardEditor.tsx",
+
+    "src-ui/src/views/standing-agents/OrbitPullRequests.tsx",
+
+    "src-ui/src/views/standing-agents/StandingAgentHomeChat.tsx",
+
+    "src-ui/src/views/standing-agents/orbitDashboardLayout.ts",
+
+    "src-ui/src/views/standing-agents/__tests__/OrbitDashboard.test.tsx",
+
+    "src-ui/src/views/standing-agents/__tests__/OrbitPullRequests.test.tsx",
+
+    "src-ui/src/contexts/useContextualChat.ts",
+
+    "src-ui/src/views/standing-agents/OrbitSwitcher.tsx",
+
+    "src-ui/src/views/customize/useCustomizePins.ts",
+
+    "src-ui/src/components/project-sidebar/PinnedRows.tsx",
+
+    "src-ui/src/components/project-sidebar/SidebarSections.tsx",
+
+    "src-ui/src/components/project-sidebar/SidebarSections.css",
+
+    "src-ui/src/views/customize/useSidebarPins.ts",
+
+    "src-ui/src/components/project-sidebar/QuietSidebar.tsx",
+
     "src-ui/src/views/settings/ConnectedServerUpdates.tsx",
 
     "src-ui/src/components/updates/ManagedHostUpdate.tsx",
