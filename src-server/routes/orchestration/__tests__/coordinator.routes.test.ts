@@ -423,6 +423,8 @@ describe('coordinator working picture', () => {
       });
     designate('coordinator');
     const denied = new Set<string>();
+    // Sources only the coordinator's narrower scope cannot read.
+    const agentDenied = new Set<string>();
     let callerConversation = 'coordinator';
     const routes = createCoordinatorRoutes({
       store: coordinator,
@@ -439,7 +441,7 @@ describe('coordinator working picture', () => {
         const authority = stationControlRequestAuthority(request);
         return authority?.kind === 'caller' ? authority.caller : null;
       },
-      agentMayRead: (_caller, id) => !denied.has(id),
+      agentMayRead: (_caller, id) => !denied.has(id) && !agentDenied.has(id),
       now: () => 1_000,
     });
     const hono = new Hono();
@@ -539,6 +541,23 @@ describe('coordinator working picture', () => {
     expect(stored.has('work-a')).toBe(true);
     expect(stored.has('work-new')).toBe(true);
     expect(stored.size).toBe(COORDINATOR_PICTURE_MAX_ITEMS);
+
+    // A note the person still sees on Home is never dropped, even when the
+    // coordinator's scope cannot read it: the full picture refuses instead.
+    denied.delete('work-a');
+    agentDenied.add('work-a');
+    expect((await write('work-newer')).status).toBe(400);
+    const kept = new Set(
+      coordinator.pictureItems('owner').map((item) => item.conversationId),
+    );
+    expect(kept.has('work-a')).toBe(true);
+    expect(kept.has('work-newer')).toBe(false);
+    const home = (await (await send('coordinator/picture')).json()) as {
+      data: { items: Array<{ conversationId: string }> };
+    };
+    expect(home.data.items.map((item) => item.conversationId)).toContain(
+      'work-a',
+    );
   });
 });
 

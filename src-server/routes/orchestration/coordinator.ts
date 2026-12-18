@@ -168,6 +168,9 @@ export function createCoordinatorRoutes(deps: CoordinatorRoutesDeps): Hono {
       userId,
       mayRead: (id: string) =>
         person.mayRead(id) && deps.agentMayRead?.(caller, id) === true,
+      // Home shows what the person may read, even where the coordinator's
+      // scope is narrower, so only a note the person cannot read is unseen.
+      personMayRead: person.mayRead,
     };
   };
   app.get('/coordinator/picture', (c) => {
@@ -251,7 +254,7 @@ export function createCoordinatorRoutes(deps: CoordinatorRoutesDeps): Hono {
       status: value.status as 'in-flight' | 'waiting' | 'finished',
       summary: value.summary as string,
       now: deps.now?.() ?? Date.now(),
-      mayKeep: current.mayRead,
+      mayKeep: current.personMayRead,
     });
     if (result.outcome !== 'saved')
       return c.json({ success: false, code: result.outcome }, 400, NO_STORE);
