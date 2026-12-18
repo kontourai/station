@@ -2205,7 +2205,9 @@ ones inside a Project, but no account can open them there.
 
 ### Browse older third-party conversations
 
-Enable **Third-party history** in **Settings → Advanced → Feature previews**.
+Turn on **Browse other tools’ history** in **Settings → Advanced → Host
+options → Third-party history**, then turn on each engine Station may read
+([details](settings.md#third-party-history)).
 Open global **History** and choose **Third-party history**. Choose an engine to
 browse older pages, or search the recent results by engine or folder. Open a conversation to read its text from the provider's local
 store. Browsing leaves its transcript with the provider. ACP entries from the

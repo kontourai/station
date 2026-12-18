@@ -67,7 +67,7 @@ interface RuntimeInitializationContext {
   codexToolFamiliesAdmitted?: InitializeRuntimeDeps['codexToolFamiliesAdmitted'];
   stationControlCallerRecords?: InitializeRuntimeDeps['stationControlCallerRecords'];
   attachedSessionSources?: AttachedSessionSource[];
-  externalSessionHistoryPreview?: FeaturePreviewSelector;
+  externalSessionHistorySettings?: InitializeRuntimeDeps['externalSessionHistorySettings'];
   port: number;
   host?: string;
   logger: Logger;
@@ -211,7 +211,7 @@ export function createRuntimeInitializationDeps(
 ): InitializeRuntimeDeps {
   return {
     attachedSessionSources: context.attachedSessionSources ?? [],
-    externalSessionHistoryPreview: context.externalSessionHistoryPreview,
+    externalSessionHistorySettings: context.externalSessionHistorySettings,
     port: context.port,
     host: context.host,
     logger: context.logger,

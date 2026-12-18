@@ -265,6 +265,7 @@ import type { AttachedSessionFollowService } from '../../services/orchestration/
 import { ChatHostImagesSetting } from '../../services/orchestration/chat-host-images-setting.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
+import { ExternalSessionHistorySettingsStore } from '../../services/orchestration/external-session-history-settings.js';
 import { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import { OrchestrationStreamPresence } from '../../services/orchestration/orchestration-stream-presence.js';
 import type { ProjectTaskRoomRuntime } from '../../services/orchestration/project-task-room-runtime.js';
@@ -5183,17 +5184,29 @@ export class StationRuntime {
       await this.connectionService.migrateLegacyCredentialApplicationsAtStartup();
       // Compatibility writes are a configuration phase, not part of the
       // revision-fenced agent-construction phase inside initializeRuntime.
+      // Third-party history is an ordinary setting (graduated 2026-12-18);
+      // hosted Stations serve none of it. The retired preview's saved choice
+      // is carried over once, before any route can read the setting.
+      const externalSessionHistorySettings = isHostedTenantExecutionRequired()
+        ? undefined
+        : new ExternalSessionHistorySettingsStore({
+            homeDir: this.configLoader.getProjectHomeDir(),
+            logger: this.logger,
+          });
+      try {
+        await externalSessionHistorySettings?.migrateFromPreview();
+      } catch (error) {
+        // The setting stays unwritten, so it reads as off; the next start
+        // tries again.
+        this.logger.warn(
+          'Third-party history settings could not be carried over',
+          { error: error instanceof Error ? error.message : String(error) },
+        );
+      }
       initialized = await initializeRuntime(
         createRuntimeInitializationDeps({
           stationAgentPromptPolicy: this.stationAgentPromptPolicy,
-          externalSessionHistoryPreview: isHostedTenantExecutionRequired()
-            ? undefined
-            : this.featurePreviews.bind({
-                id: 'external-session-history',
-                label: 'Third-party history',
-                description:
-                  'Browse older conversations in History and import them individually.',
-              }),
+          externalSessionHistorySettings,
           attachedSessionSources: [
             this.claudeTranscriptSource,
             this.codexRolloutSource,

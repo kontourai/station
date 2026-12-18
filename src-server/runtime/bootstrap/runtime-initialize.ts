@@ -107,6 +107,7 @@ import {
 import type { CredentialProfileRecoveryAdapter } from '../../services/orchestration/credential-recovery-module.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
+import type { ExternalSessionHistorySettingsStore } from '../../services/orchestration/external-session-history-settings.js';
 import type { MCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
 import {
   type InterruptedTurnMemoryAdapter,
@@ -228,7 +229,8 @@ export interface InitializeRuntimeDeps {
     | import('../mcp/station-control-caller.js').StationControlCallerRecordResolver
     | undefined;
   attachedSessionSources?: AttachedSessionSource[];
-  externalSessionHistoryPreview?: FeaturePreviewSelector;
+  /** Absent on hosted Stations, which serve no third-party history. */
+  externalSessionHistorySettings?: ExternalSessionHistorySettingsStore;
   port: number;
   host?: string;
   logger: Logger;
@@ -1034,7 +1036,7 @@ export async function initializeRuntime(
   const attachedProjectResourceResolver = new ProjectResourceResolver({
     homeDir: configLoader.getProjectHomeDir(),
   });
-  const archivePreview = deps.externalSessionHistoryPreview;
+  const archiveSettings = deps.externalSessionHistorySettings;
   const attachedSessionFollowService = new AttachedSessionFollowService({
     sources: deps.attachedSessionSources ?? [],
     adapterRegistry: publicAdapterRegistry,
@@ -1344,8 +1346,8 @@ export async function initializeRuntime(
       const { app } = composition;
       configureRoutes(
         app,
-        archivePreview
-          ? { follow: attachedSessionFollowService, preview: archivePreview }
+        archiveSettings
+          ? { follow: attachedSessionFollowService, settings: archiveSettings }
           : undefined,
       );
       // #6642: VoltAgent's landing page and route groups, in their existing

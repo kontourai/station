@@ -4148,6 +4148,7 @@ export function configureRuntimeRoutes(
         servesCoordinatorSession({
           hosted: hostedTenantRegistry !== undefined,
         }) && context.orchestrationEventStore !== undefined,
+      externalSessionHistory: context.externalSessionHistory?.settings,
     }),
   );
   // #2144 slice 5: the agent-facing settings deep-link registry. Its own
