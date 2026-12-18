@@ -2472,6 +2472,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/route-view-transitions.spec.ts',
+    bucket: 'extended',
+    surface: 'Shell',
+    tierTarget: 'partial',
+    primary: false,
+    rationale:
+      'Opt-in page transitions in Chromium: none by default or under device or in-app reduced motion; when opted in only the route outlet animates while the sidebar and dock hold still, the captured frame is the departing page (including a hop to Home), Back is mirrored, a press mid-transition starts the next hop, a cold chunk cross-fades to its skeleton, and the 390px drawer swaps directly. WebKit and the native shells are not covered.',
+    exceptions: [],
+  },
+  {
     path: 'tests/home-font-swap.spec.ts',
     bucket: 'extended',
     surface: 'Shell',

@@ -1,6 +1,10 @@
 {
   "pageLocalMediaQueryCeiling": 97,
   "pageLocal": {
+    "src-ui/src/app-shell/view-transitions.css": {
+      "count": 1,
+      "reason": "prefers-reduced-motion: no-preference. The opt-in page transitions name the route outlet only while the device allows motion, so the device's Reduced setting always wins over the opt-in. A motion capability query, not responsive layout."
+    },
     "src-ui/src/components/Checkbox.css": {
       "count": 1,
       "reason": "The shared checkbox control's own 44px touch floor. Nothing above it owns this control's box."
