@@ -1284,7 +1284,10 @@ can call `request_device_agent_access` to ask for access. In chat, the Station
 operator can choose **Allow and install** to turn on agent device access and
 install the displayed version of `agent-device` from npm. The operator can
 also choose **Decline** or leave the request to expire after ten minutes.
-The agent can check the outcome using the proposal ID.
+The agent can check the outcome using the proposal ID. After approval, the
+card shows the install in progress and then the installed version. If the
+install fails, the card says why and offers **Retry**. Agent access stays on,
+because agents control devices through the device helper.
 
 ## Device hosts
 

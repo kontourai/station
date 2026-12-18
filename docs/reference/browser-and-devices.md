@@ -902,7 +902,18 @@ personal hosts with the **Device access requests in chat** preview enabled,
 a bound Session can use that tool to create an operator decision in its
 chat. Approval enables access and starts installing the displayed
 `agent-device` version from npm. Use the proposal ID to check for
-`approved`, `declined`, or `expired`. Requests expire after ten minutes
+`approved`, `declined`, or `expired`. An approved proposal can also carry
+`install`, read from the toolchain on each read: `installing`, `installed`
+with its `version`, or `failed` with the toolchain `reason` and whether a
+retry can succeed (`retryable`). It never carries the failure detail; Device
+setup shows that. A failed install leaves the approval and Agent access in
+place, because device control runs through the device hub. The chat card
+says the install failed and offers **Retry**, which uses Device setup's
+update path (`POST /api/mobile-devices/toolchain/update`): it reinstalls
+only while Agent access is still on and never turns access on. A later
+install, from the card or from Device setup, shows on the card. Clients that
+predate `install`, or meet a value they do not know, show a plain approval.
+Requests expire after ten minutes
 and are cleared on Station restart. An already-enabled Station returns
 `already-enabled` without creating a request. A Session with a restricted
 network can submit or check the proposal. Device control still requires an
