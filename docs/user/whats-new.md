@@ -4,6 +4,32 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-18
 
+Nightly npm package `0.13.0-nightly.20261218.50369460729`
+
+[`bc29961`](https://github.com/kontourai/station/commit/bc299611b562db0044070b9e56faa37365bcee66)
+
+### Features
+
+- [#6575](https://github.com/kontourai/station/pull/6575) feat(chat): bring the shared Agent & model picker to compact replies
+- [#6593](https://github.com/kontourai/station/pull/6593) feat: replay reviewed Open Factory benchmark cases and compare model runs
+- [#6669](https://github.com/kontourai/station/pull/6669) feat(tasks): rehearse Open Factory Blueprints with operator-only human gates
+- [#6592](https://github.com/kontourai/station/pull/6592) feat: review and exchange Open Factory benchmark cases from done Tasks
+- [#6616](https://github.com/kontourai/station/pull/6616) feat(chat): rank composer menu results and detect /, @, # at the caret
+- [#6324](https://github.com/kontourai/station/pull/6324) feat(fleet): review connections, place Project work and resume chats on their Station
+- [#6649](https://github.com/kontourai/station/pull/6649) feat(runtime): record VoltAgent framework route hits and own the Hono app type
+
+### Fixes
+
+- [#6670](https://github.com/kontourai/station/pull/6670) fix(previews): correct eight preview reviews' defects and record their decisions
+- [#6673](https://github.com/kontourai/station/pull/6673) fix(ci): install Python for node-pty builds in Playwright jobs
+- [#6652](https://github.com/kontourai/station/pull/6652) fix(server): isolate Station credentials from child workloads and sandboxed commands
+- [#6570](https://github.com/kontourai/station/pull/6570) fix(apps): show installed app icons and setup actions
+- [#6664](https://github.com/kontourai/station/pull/6664) fix(previews): correct five preview defects and record their reviews
+- [#6611](https://github.com/kontourai/station/pull/6611) fix(chat): admit read_conversation for the reference link the composer sends
+- [#6663](https://github.com/kontourai/station/pull/6663) fix: fully close six validated backlog issues (round 2)
+
+## 2026-12-18
+
 Nightly desktop `0.2.0-nightly.20261218.1` · Nightly for Android `0.2.0-nightly.20261218.1`
 
 [`595ecb4`](https://github.com/kontourai/station/commit/595ecb4cb12922b010a1c7277c62126d3f50693d)
@@ -201,49 +227,3 @@ Nightly npm package `0.13.0-nightly.20261216.49914741743`
 - [#6525](https://github.com/kontourai/station/pull/6525) fix(ui): simplify Appearance and account settings and automate preview and native checks
 - [#6533](https://github.com/kontourai/station/pull/6533) fix(apps): align Discover sources and show mobile filter results
 - [#6532](https://github.com/kontourai/station/pull/6532) fix(deps): resolve Babel’s semver 6 to 6.3.2
-
-## 2026-12-16
-
-Nightly desktop `0.2.0-nightly.20261216.1` · Nightly for Android `0.2.0-nightly.20261216.1`
-
-[`5fc2f15`](https://github.com/kontourai/station/commit/5fc2f15765eddd30ae19b2617d78db5247024152)
-
-### Features
-
-- [#6349](https://github.com/kontourai/station/pull/6349) feat(sharing): let contributors ask and refine an approved local agent on a shared Task
-- [#6519](https://github.com/kontourai/station/pull/6519) feat(apps): showcase five external workflows and make examples opt-in
-- [#6443](https://github.com/kontourai/station/pull/6443) feat(ui): add opt-in Station Voice calls and speech services
-- [#6341](https://github.com/kontourai/station/pull/6341) feat(mcp): connect clients to conversations across paired Stations
-- [#6068](https://github.com/kontourai/station/pull/6068) feat(desktop): load a pinned custom frontend build per device (#6060)
-- [#6470](https://github.com/kontourai/station/pull/6470) feat(telemetry): compare usage periods and preview opt-in installation outcomes
-- [#6377](https://github.com/kontourai/station/pull/6377) feat(search): find older chats by linked pull request
-- [#6476](https://github.com/kontourai/station/pull/6476) feat(desktop): verify and install a local host outside the app bundle
-- [#6465](https://github.com/kontourai/station/pull/6465) feat(ui): adapt chat and coding layouts to foldable touch screens
-- [#6423](https://github.com/kontourai/station/pull/6423) feat(work): trace Tasks, PRs and chats through work and fleet graphs
-- [#6477](https://github.com/kontourai/station/pull/6477) feat(release): ship Linux desktop packages and reuse verified Windows dependencies
-- [#6449](https://github.com/kontourai/station/pull/6449) feat(automations): require the assigned human reviewer for team triage runs
-- [#6456](https://github.com/kontourai/station/pull/6456) feat(ui): open pending Task requests and review failed checks in Chats
-- [#6460](https://github.com/kontourai/station/pull/6460) feat(apps): show plugin walkthroughs and ship the Kontour AI catalog
-- [#6404](https://github.com/kontourai/station/pull/6404) feat(tasks): import Project issues directly or refine them in chat
-- [#6452](https://github.com/kontourai/station/pull/6452) feat(learning): publish reviewed Task lessons to Project members with source access
-- [#6373](https://github.com/kontourai/station/pull/6373) feat(ui): preview separate account, usage and access pages
-- [#6439](https://github.com/kontourai/station/pull/6439) feat(devices): add cloud viewing, USB phone reservations and OS keychain storage
-- [#6445](https://github.com/kontourai/station/pull/6445) feat(sharing): show who can see a Task before publishing it
-
-### Fixes
-
-- [#6518](https://github.com/kontourai/station/pull/6518) fix(native): update JSON, URL, TLS roots and async dependencies
-- [#6522](https://github.com/kontourai/station/pull/6522) fix(release): verify Linux packages without rpm2cpio failures
-- [#6514](https://github.com/kontourai/station/pull/6514) fix(ci): retain dependency audit failures when scheduled scans are late
-- [#6515](https://github.com/kontourai/station/pull/6515) fix(devices): align setup, sharing and Device lab on phones and desktop
-- [#6507](https://github.com/kontourai/station/pull/6507) fix(deps): remove legacy tar and got from build tooling
-- [#6503](https://github.com/kontourai/station/pull/6503) fix(release): restore Changesets versioning with pnpm and Biome
-- [#6437](https://github.com/kontourai/station/pull/6437) fix(ui): keep Open chat selection stable and retry failed reads
-- [#6471](https://github.com/kontourai/station/pull/6471) fix(chat): keep replies in their worktree and recover stalled connections and shell navigation
-- [#6495](https://github.com/kontourai/station/pull/6495) fix(deps): resolve patched ws through the GitLab provider transport
-- [#6472](https://github.com/kontourai/station/pull/6472) fix(ci): select inline browser fixtures and normalize UI importer paths
-- [#6473](https://github.com/kontourai/station/pull/6473) fix(providers): protect saved check results, receipts and diagnostic logs
-- [#6466](https://github.com/kontourai/station/pull/6466) fix(devices): keep Station Overview tappable and addresses readable on first open
-- [#6496](https://github.com/kontourai/station/pull/6496) fix(desktop): update the Windows archive reader and native TLS and cookie dependencies
-- [#6464](https://github.com/kontourai/station/pull/6464) fix(plugins): serve desktop bundles with correct media types and show pane recovery actions
-- [#6457](https://github.com/kontourai/station/pull/6457) fix(devices): keep guest access and editing controls together across layouts
