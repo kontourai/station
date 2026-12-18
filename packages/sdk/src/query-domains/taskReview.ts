@@ -22,6 +22,7 @@ import {
   parseTaskDeviceRecordingJob,
   type TaskDeviceRecordingJob,
 } from '@kontourai/station-contracts/task-review';
+import type { SharedResultRef } from '@kontourai/station-contracts/task-room-work';
 import {
   isWalkthroughId,
   parseWalkthrough,
@@ -131,6 +132,15 @@ export const taskReviewThreadQueryKey = (
   eventCount?: number,
   revision?: TaskReviewRevision,
 ) => ['task-review-thread', taskId, threadId, eventCount, revision] as const;
+/**
+ * One account's comments on one exact published shared answer. It lives with
+ * the other Task review keys so guest review shares the existing Task review
+ * code chunk instead of adding one before Home paints.
+ */
+export const sharedAnswerReviewQueryKey = (
+  principalId: string,
+  reference: SharedResultRef,
+) => ['shared-answer-review', principalId, reference] as const;
 export async function fetchTaskReviewThread(
   taskId: string,
   threadId: string,

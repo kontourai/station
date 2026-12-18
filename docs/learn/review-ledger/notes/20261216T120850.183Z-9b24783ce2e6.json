@@ -1,0 +1,11 @@
+{
+  "revision": "a7d82dd4853314ef50ec94ea893a1538ea85dfb7",
+
+  "notes": [
+    {"path":"docs/design/extensibility-audit.md","note":"Matched the 93 entries in the SDK export map against the inventory. The shared-answer-review client reads, creates and appends threads for the signed-in guest. GuestAnswerReview consumes it directly. The bundle allowlist remains unchanged. The inventory test reproduced the omitted entry before the fix, then passed with SDK import, review and guest tests.","inputs":["docs/design/extensibility-audit.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the links to the SDK manifest, export audit and existing reference. Ran the focused inventory test from the repository root and confirmed that it checks both the exact exported paths and the entry count.","inputs":["packages/sdk/AGENTS.md"]},
+
+    {"path":"packages/sdk/CLAUDE.md","note":"Verified that the SDK instructions still import the paired AGENTS.md, including the export inventory check. No separate instructions need synchronization.","inputs":["packages/sdk/CLAUDE.md","packages/sdk/AGENTS.md"]}
+  ]
+}

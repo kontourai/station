@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import type { SharedAnswerReviewThread } from '@kontourai/station-contracts/task-review';
 import {
   isSharedAgentRequest,
   isSharedWithdrawalCommand,
@@ -17,6 +18,8 @@ import {
 import type { AgentService } from '../agents/agent-service.js';
 import { captureSharedTaskStanding } from '../identity/shared-task-standing.js';
 import type { TaskReviewStore } from '../orchestration/task-review-store.js';
+import { inspectSharedAnswerReviewSelection } from './shared-answer-review-selection.js';
+import type { TaskReviewModule } from './task-review-module.js';
 import {
   reserveSharedTaskAgent,
   type SharedAgentBinding,
@@ -42,6 +45,13 @@ type Owners = Pick<
   | 'currentThread'
 > & {
   enabled(): boolean;
+  review?: {
+    module: Pick<
+      TaskReviewModule,
+      'readSharedAnswer' | 'sharedCommentsStillOpen'
+    >;
+    current(): boolean;
+  };
   decisions?: {
     store: Pick<TaskReviewStore, 'acceptSharedAnswer' | 'listAcceptedAnswers'>;
     current(): boolean;
@@ -157,6 +167,8 @@ export function sharedTaskRequester(
   };
   return {
     current,
+    actorId,
+    shareId,
     async capabilities(): Promise<SharedWorkCapability | undefined> {
       if (!current() || !rows()) return;
       const candidates = await sources.catalog.listAgents();
@@ -216,6 +228,7 @@ export function sharedTaskRequester(
         resultVersion: TASK_ROOM_SHARED_RESULT_VERSION,
         mode: 'model-only',
         nextTurn: 'durable',
+        definitionBinding: 'required',
         agents,
         context,
       };
@@ -236,6 +249,40 @@ export function sharedTaskRequester(
             ]
           : [],
       );
+    },
+    reviewedThreads(
+      reference: SharedResultRef,
+      threads: readonly SharedAnswerReviewThread[],
+    ) {
+      const turns = rows();
+      if (!turns || !current() || !sources.review?.current()) return;
+      return threads.map((thread) => {
+        const agentReplies = turns.flatMap(
+          ({ original: { binding, intent }, disposition }) => {
+            if (
+              disposition?.kind !== 'published' ||
+              !intent.review ||
+              !belongs(binding) ||
+              !isDeepStrictEqual(intent.context.results[0], reference)
+            )
+              return [];
+            const ordinals = intent.review
+              .filter((item) => item.threadId === thread.threadId)
+              .map((item) => item.ordinal);
+            return ordinals.length
+              ? [
+                  {
+                    agentId: intent.agentId,
+                    requesterId: binding.actorId,
+                    reference: disposition.reference,
+                    ordinals,
+                  },
+                ]
+              : [];
+          },
+        );
+        return agentReplies.length ? { ...thread, agentReplies } : thread;
+      });
     },
     list() {
       if (!current()) return;
@@ -278,6 +325,35 @@ export function sharedTaskRequester(
         )
       )
         return;
+      const reviewCurrent = () =>
+        !intent.review || sources.review?.current() === true;
+      if (!reviewCurrent()) return;
+      // The journal reads fresh context only after ruling out an accepted
+      // operation. A later resolution cannot invalidate an exact replay.
+      let invalidSelection = false;
+      const readBrief = async () => {
+        if (!intent.review) return sources.readBrief(request, taskId);
+        const reference = intent.context.results[0];
+        const authority = reference && resultAuthority(reference);
+        if (!sources.review || !reference || !authority) {
+          invalidSelection = true;
+          return;
+        }
+        const selected = await inspectSharedAnswerReviewSelection(
+          sources.review.module,
+          {
+            reference,
+            shareId,
+            actorId,
+            current: () => current() && reviewCurrent(),
+            read: () => resolveSharedTaskRoomResult(reference, authority),
+          },
+          intent.review,
+        );
+        invalidSelection = !selected;
+        if (selected?.kind !== 'open' || !reviewCurrent()) return;
+        return sources.readBrief(request, taskId);
+      };
       const accepted = await reserveSharedTaskAgent({
         access: sources.access,
         owners: sources.owners,
@@ -285,7 +361,8 @@ export function sharedTaskRequester(
         agents: sources.agents,
         providers: sources.providers,
         generations: sources.generations,
-        currentThread: sources.currentThread,
+        currentThread: (target) =>
+          reviewCurrent() && sources.currentThread(target),
         request,
         intent,
         thread,
@@ -298,14 +375,18 @@ export function sharedTaskRequester(
           modelId,
           expectedActorId: actorId,
         },
-        readBrief: () => sources.readBrief(request, taskId),
+        readBrief,
         resultAuthority,
       });
+      if (invalidSelection || !reviewCurrent()) return;
       // Only the journal can distinguish a fresh refusal from a lost
       // acknowledgement. It checks for earlier acceptance under the same lock.
       if (
         accepted.kind === 'refused' &&
-        (accepted.reason === 'context' || accepted.reason === 'capacity') &&
+        (accepted.reason === 'context' ||
+          accepted.reason === 'capacity' ||
+          accepted.reason === 'thread' ||
+          accepted.reason === 'definition') &&
         current()
       )
         return {
