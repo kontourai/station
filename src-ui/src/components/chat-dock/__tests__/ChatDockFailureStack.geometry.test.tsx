@@ -58,6 +58,7 @@ const SHEETS = {
   failure: resolve(HERE, '../../session-failure/SessionFailureAlert.css'),
   pending: resolve(HERE, '../../chat/QueuedMessages.css'),
   error: resolve(REPO_ROOT, 'packages/sdk/src/components/ErrorState.css'),
+  state: resolve(HERE, '../../state/state-family.css'),
 } as const;
 
 /** The two orders a bundler may inject the dock chunk's sheets in. */
@@ -69,11 +70,13 @@ const ORDERS = {
     'failure',
     'pending',
     'error',
+    'state',
   ],
   'chunk sheets before the entry sheet': [
     'failure',
     'pending',
     'error',
+    'state',
     'chat',
     'controls',
     'index',
@@ -102,11 +105,12 @@ function fixtureMarkup(): string {
 function fixtureHtml(
   order: ReadonlyArray<keyof typeof SHEETS>,
   markup = fixtureMarkup(),
+  theme: 'dark' | 'light' = 'dark',
 ): string {
   const css = order.map((sheet) => resolveCssImports(SHEETS[sheet])).join('\n');
   assertNoImportsSurvive(css);
   return `<!doctype html>
-<html data-theme="dark">
+<html data-theme="${theme}">
   <head>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <style>${css}</style>
@@ -141,6 +145,26 @@ function pendingFailureMarkup(): string {
         <div className="chat-controls-row">
           <button type="button">Send</button>
         </div>
+      </div>
+    </div>,
+  );
+  const markup = container.innerHTML;
+  unmount();
+  return markup;
+}
+
+/** A failed history refresh over the rows the dock still holds. */
+function failedRefreshMarkup(): string {
+  const { container, unmount } = render(
+    <div className="chat-dock__body" style={{ height: 480 }}>
+      <ErrorState
+        variant="compact"
+        title="Couldn't refresh messages"
+        description="Could not reach Station. Check the connection, then try again."
+        onRetry={() => {}}
+      />
+      <div className="chat-messages">
+        <div data-testid="held-row">Held message</div>
       </div>
     </div>,
   );
@@ -247,6 +271,42 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
           }
         });
       }
+      for (const width of [390, 1440])
+        for (const theme of ['dark', 'light'] as const)
+          test(`a failed refresh starts and ends where the messages under it do at ${width}px ${theme}, ${name}`, async () => {
+            const page = await browser.newPage({
+              viewport: { width, height: 844 },
+              hasTouch: width === 390,
+              isMobile: width === 390,
+            });
+            try {
+              await page.setContent(
+                fixtureHtml(order, failedRefreshMarkup(), theme),
+              );
+              const box = async (selector: string) => {
+                const measured = await page.locator(selector).boundingBox();
+                if (!measured) throw new Error(`${selector} has no box`);
+                return measured;
+              };
+              const row = await box('[data-testid="held-row"]');
+              const mark = await box('.error-state .empty__icon');
+              const action = await box('.error-state .empty__action');
+              const retry = await box('.error-state .empty__action .button');
+              // The old banner's text began 25px in, over rows that begin
+              // at the transcript's gutter (15.6px here on a phone).
+              expect(mark.x).toBeCloseTo(row.x, 1);
+              expect(action.x + action.width).toBeCloseTo(row.x + row.width, 1);
+              expect(
+                await page.evaluate(() => document.documentElement.scrollWidth),
+              ).toBe(width);
+              if (width === 390)
+                expect(retry.height).toBeGreaterThanOrEqual(
+                  minimumMeasuredSize(44),
+                );
+            } finally {
+              await page.close();
+            }
+          });
       test(`keeps the dock gutter on both sides, ${name}`, async () => {
         const page = await browser.newPage({
           viewport: { width: 390, height: 844 },

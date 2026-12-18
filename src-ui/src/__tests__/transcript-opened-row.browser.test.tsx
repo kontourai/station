@@ -18,6 +18,7 @@ import {
   setNotice,
   settledAtTail,
   tailFixture,
+  transcript,
 } from './transcript-tail-fixture';
 
 // How far the row a reader is looking at may shift when the transcript's
@@ -43,31 +44,24 @@ const isPhone = (viewport: { width: number }) => viewport.width === PHONE.width;
 
 /**
  * 1 while the reader is away from the end (held on a row or scrolled up), 0
- * once they are back. On a pointer device that is the Scroll to bottom button.
- * On touch the button waits until the latest user message is below the visible
- * transcript (docs/design/chat-composer.md, "Chat controls and attention"), and
- * a row held at the end leaves that message in view, so the count of buttons
- * cannot say it: the list's own report of where the reader is does.
+ * once they are back: the list's own report of where the reader is. Scroll to
+ * bottom cannot say it, since it waits until the end is far below the view
+ * (docs/design/chat-composer.md, "Chat controls and attention").
  */
-const awayFromEnd = (page: Page, viewport: { width: number }) =>
-  isPhone(viewport)
-    ? page.evaluate(() =>
-        (window as unknown as { __readerPlace?: { away: boolean } })
-          .__readerPlace?.away
-          ? 1
-          : 0,
-      )
-    : scrollToBottom(page).count();
+const awayFromEnd = (page: Page, _viewport: { width: number }) =>
+  page.evaluate(() =>
+    (window as unknown as { __readerPlace?: { away: boolean } }).__readerPlace
+      ?.away
+      ? 1
+      : 0,
+  );
 
 /**
- * The reader back at the end by their own input: the button where there is
- * one, a wheel on the transcript where touch holds it back.
+ * The reader back at the end by their own wheel. (Scroll to bottom is not
+ * there for a row held at the end: what the reader opened is not a place to
+ * come back from.)
  */
-async function backToEnd(page: Page, viewport: { width: number }) {
-  if (!isPhone(viewport)) {
-    await scrollToBottom(page).click();
-    return;
-  }
+async function backToEnd(page: Page, _viewport: { width: number }) {
   // A transcript still growing under the wheel needs the reader's next wheel.
   for (let attempt = 0; attempt < 10; attempt += 1) {
     await wheelOver(page, 100_000);
@@ -842,7 +836,7 @@ for (const [name, viewport] of [
       await frames(page);
       await page.waitForTimeout(300);
       expect(await distanceFromEnd(page), 'still held').toBeGreaterThan(100);
-      expect(await scrollToBottom(page).count()).toBe(1);
+      expect(await awayFromEnd(page, viewport)).toBe(1);
       // A message of theirs that is new ends the hold.
       await call(page, '__sendUser', 'My own new question');
       await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
@@ -986,19 +980,25 @@ test('(phone) scrolling nested output does not turn a later transcript drag into
   }
 });
 
-test('(desktop) holding a row shows Scroll to bottom without moving the row', async () => {
+test('(desktop) holding a row at the end moves nothing and raises no Scroll to bottom', async () => {
   const { browser, page, errors } = await tailFixture(DESKTOP, SMOOTH);
   try {
     await settledAtTail(page);
     const before = await rowTop(page);
-    const row = lastToolRow(page);
-    await row.click();
-    await expect.poll(() => row.getAttribute('aria-expanded')).toBe('true');
-    await scrollToBottom(page).waitFor();
-    await page.waitForTimeout(1_500);
+    const view = await transcript(page).evaluate((log) => log.clientHeight);
+    const row = await openAndGrow(page);
+    await page.waitForTimeout(300);
     await frames(page);
     expect(await rowTop(page), 'the held row').toBeCloseTo(before, 0);
-    expect(await scrollToBottom(page).isVisible()).toBe(true);
+    expect(await awayFromEnd(page, DESKTOP), 'held').toBe(1);
+    // Screens of what the reader opened lie below, and nothing else: that is
+    // the end with a row open, so there is no control, and no line taken.
+    expect(await distanceFromEnd(page)).toBeGreaterThan(view / 3);
+    expect(await scrollToBottom(page).count()).toBe(0);
+    expect(await transcript(page).evaluate((log) => log.clientHeight)).toBe(
+      view,
+    );
+    expect(await row.getAttribute('aria-expanded')).toBe('true');
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
@@ -1024,11 +1024,14 @@ test('(desktop) with a row held, one End reaches the end', async () => {
   }
 });
 
-test('(desktop) with a row held, Scroll to bottom reaches the end', async () => {
+test('(desktop) scrolled away from a held row, Scroll to bottom reaches the end', async () => {
   const { browser, page, errors } = await tailFixture(DESKTOP, SMOOTH);
   try {
     await settledAtTail(page);
     await openAndGrow(page);
+    // The reader's own scroll away from the row: a reader scrolled up, with
+    // everything below them counted.
+    await wheelOver(page, -120);
     await scrollToBottom(page).click();
     await page.waitForTimeout(1_500);
     await frames(page);
@@ -1096,24 +1099,29 @@ test('(desktop) a row opened in a transcript that still fits shows no Scroll to 
   }
 });
 
-test('(phone) a held row shows Scroll to bottom only once the latest message is below the transcript', async () => {
+test('(phone) a held row shows Scroll to bottom once the end is far below, whichever turn the reader is in', async () => {
   const { browser, page, errors } = await tailFixture(PHONE, 30);
   try {
     await settledAtTail(page);
-    await openAndGrow(page);
-    // Held, away from the end, and the reader's latest message is in view or
-    // above it: touch leaves the button out.
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () =>
-            (window as unknown as { __readerPlace?: { away: boolean } })
-              .__readerPlace?.away,
-        ),
-      )
-      .toBe(true);
+    const view = await transcript(page).evaluate((log) => log.clientHeight);
+    const row = lastToolRow(page);
+    await row.click();
+    await expect.poll(() => row.getAttribute('aria-expanded')).toBe('true');
+    await page.waitForTimeout(1_500);
+    // Held on a row whose output put the end more than a third of the view
+    // below: what the reader opened is the end with a row open, so nothing
+    // shows, and the transcript keeps its height.
+    await expect.poll(() => awayFromEnd(page, PHONE)).toBe(1);
+    expect(await distanceFromEnd(page)).toBeGreaterThan(view / 3);
     expect(await scrollToBottom(page).count()).toBe(0);
-    // Wheeled far up, that message is below the transcript: now it shows.
+    expect(await transcript(page).evaluate((log) => log.clientHeight)).toBe(
+      view,
+    );
+    // Wheeled a little way up inside the latest turn, their latest message
+    // still in view: a reader scrolled up with the end far below. It shows.
+    await wheelOver(page, -60);
+    await expect.poll(() => scrollToBottom(page).count()).toBe(1);
+    // Wheeled far up, it stays.
     await wheelOver(page, -3000);
     await expect.poll(() => distanceFromEnd(page)).toBeGreaterThan(2_000);
     await expect.poll(() => scrollToBottom(page).count()).toBe(1);

@@ -186,27 +186,6 @@
   background: var(--k-line);
   border-color: var(--k-line-strong);
 }
-/* A multi-line text argument (a file body) reads like a command block. */
-.tool-call__code--text {
-  font-family: var(--k-font-mono);
-  font-size: 0.85em;
-}
-/* A check-back Station sent: sent as the person, written by nobody. A
-   quiet panel with Station's label instead of the person's filled bubble. */
-.message.user.message--station-check-back {
-  background: var(--k-panel);
-  color: var(--k-text);
-  outline: 1px solid var(--k-line);
-  outline-offset: -1px;
-}
-.message__station-label {
-  display: flex;
-  align-items: center;
-  gap: var(--k-space-1);
-  margin-bottom: var(--k-space-1);
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-}
 /* A turn an in-place engine rewind hid from the engine: kept, dimmed. */
 .message.message--rewound {
   opacity: 0.55;
@@ -214,11 +193,6 @@
 .message__rewound-badge {
   display: flex;
   margin-bottom: var(--k-space-1);
-}
-.message__station-glyph {
-  width: 14px;
-  height: 14px;
-  color: var(--k-text-muted);
 }
 .message.user.message--undelivered {
   background: transparent;
@@ -324,10 +298,12 @@
 }
 
 /* The dock's own wait rows (the long-load sentence with Start new chat, the
-   stale-busy check) sit beside the transcript, not in it, so they do not get
-   its gutter: on a phone the sentence ran into the screen edge. Same inset as
-   `.chat-messages`' `--chat-message-gutter`. */
-.chat-dock__body > .session-history-controls {
+   stale-busy check) and its failed-read rows sit beside the transcript, not
+   in it, so they do not get its gutter: on a phone the sentence ran into the
+   screen edge, and a failed read started left of the messages under it. Same
+   inset as `.chat-messages`' `--chat-message-gutter`. */
+.chat-dock__body > .session-history-controls,
+.chat-dock__body > .error-state > .empty.empty--compact {
   padding-inline: clamp(12px, 4vw, 20px);
 }
 
@@ -1083,21 +1059,28 @@
    composer, with room to spare; with a notice card, a banner or the pending
    list in between, or in a short dock, the row stays in the composer and
    covers nothing. Text with no surface of its own (a next-turn or composer
-   notice, scheduled notes, check-backs) and Scroll to bottom, which shows
-   while the reader is scrolled up, also keep it there. The row takes no
-   pointer input except on the pill's own controls. */
-.chat-dock__body[data-status-room] {
+   notice, scheduled notes, check-backs) also keeps it there. The row takes
+   no pointer input except on the pill's own controls. */
+.chat-dock__body {
   /* The end of the transcript left clear for the pill at its tallest: a 44px
      touch control in its island (4px padding and a 1px border each side),
-     and an 8px gap above it. */
+     and an 8px gap above it. Scroll to bottom floats in the same band. */
   --chat-status-float-room: 62px;
+  /* The floating row's own height, its tallest island's (the same padding
+     and border around a touch control, or around a pointer's 24px pill):
+     every status centres in it, and so does Scroll to bottom, on one line. */
+  --chat-status-float-row: calc(
+    var(--touch-target-min, 24px) +
+    2 *
+    (var(--k-space-1) + var(--k-border-thin))
+  );
 }
 
 /* The transcript keeps that room at its end, so pinned to the end the pill
    sits over empty space and covers no message. It is there whether or not a
    status shows, so a status coming or going changes nothing, and it stays
-   (`data-status-room`) while Scroll to bottom keeps the row in the composer,
-   so the reader leaving the end moves no row. The column's 16px gap and the
+   (`data-status-room`) while a notice keeps the row in the composer, so a
+   reader away from the end keeps their rows. The column's 16px gap and the
    scroller's bottom padding count toward it. */
 .chat-messages__status-room {
   display: none;
@@ -1114,10 +1097,47 @@
   );
 }
 
-/* The turn rail's bottom step leaves the floating pill its corner; with the
-   row back in the composer the step comes down. */
-.chat-dock__body[data-status-floats] > .transcript-turn-rail-host {
+/* The turn rail and its bottom step end above that band in every state: the
+   floating pill and Scroll to bottom have its corner, and neither showing
+   moves the rail. */
+.chat-dock__body > .transcript-turn-rail-host {
   --transcript-turn-rail-inset-bottom: var(--chat-status-float-room);
+}
+
+/* Scroll to bottom's host is a zero-height sibling placed after the
+   transcript scroller, as the turn rail's is: the control hangs up from the
+   transcript's bottom edge over its trailing corner and takes no room, so
+   showing or hiding it changes no other box and no scroll position. It is
+   in one place in every state: the transcript column's gutter from the
+   trailing edge (wider than the transcript's scrollbar), and centred on the
+   floating status row's line, which sits one composer gap above the
+   transcript's bottom edge. It may cover the transcript's last lines at
+   that corner, only while the reader is away from them. Above the composer
+   in paint order, whose frame reaches up over this band on a phone while a
+   status shows. */
+.chat-scroll-to-bottom-host {
+  --chat-scroll-to-bottom-size: max(
+    var(--k-space-6),
+    var(--touch-target-min, 0px)
+  );
+  position: relative;
+  z-index: 1;
+  flex: none;
+  height: 0;
+}
+
+.chat-scroll-to-bottom-host > .chat-scroll-to-bottom {
+  right: auto;
+  bottom: calc(
+    var(--k-space-1) +
+    (
+      var(--chat-status-float-row, var(--chat-scroll-to-bottom-size)) -
+      var(--chat-scroll-to-bottom-size)
+    ) /
+    2
+  );
+  inset-inline-end: clamp(12px, 4vw, 20px);
+  z-index: auto;
 }
 
 /* A record's own note inside a turn: muted, never read as the agent's words. */
@@ -1163,4 +1183,16 @@
 .chat-dock__body > .chat-input[data-touch="wide"] {
   padding-inline: var(--k-space-3);
   padding-bottom: max(var(--k-space-3), var(--safe-bottom));
+}
+
+/* A placeholder is a hint, not a draft: it keeps to one line and gives way
+   with an ellipsis, so it never sets the field's height or is cut through.
+   Chromium takes the ellipsis from the field, not from the pseudo-element. */
+.chat-input textarea::placeholder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-input textarea:placeholder-shown {
+  text-overflow: ellipsis;
 }

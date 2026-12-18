@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { STATION_DEFAULT_ORCHESTRATION_TOOLS } from '@kontourai/station-contracts/agent';
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { expect, test } from 'vitest';
@@ -105,6 +106,32 @@ function claudeStationInstructions(): string {
   return composed.text;
 }
 
+/**
+ * #6067: Station's instructions as a person's own Claude chat receives them
+ * with only the default orchestration set (the largest composition for that
+ * set: Claude also has the browser section and the ToolSearch loading line).
+ */
+function claudeDefaultSetInstructions(): string {
+  const catalog = stationControlToolCatalog().map((tool) => tool.name);
+  const composed = composeStationInstructions({
+    controlTools: effectiveStationControlTools(
+      { allowedTools: [...STATION_DEFAULT_ORCHESTRATION_TOOLS] },
+      catalog,
+      'bound',
+    ),
+    browser: true,
+    devices: false,
+    delegated: false,
+    harness: 'claude',
+    toolSearch: true,
+    progressiveFamilies: false,
+    // As the resolver composes it for a session that holds the default set.
+    defaultSet: true,
+  });
+  if (!composed) throw new Error('Station instructions composed to nothing');
+  return composed.text;
+}
+
 test('Station-injected agent context matches the committed budget', async () => {
   const measured = {
     // Claude's in-process delivery: the session credential is `bound`, the
@@ -115,6 +142,16 @@ test('Station-injected agent context matches the committed budget', async () => 
         undefined,
         'station-control',
         'bound',
+      ),
+    ),
+    // #6067: what a person's own chat lists by default on every engine: the
+    // default orchestration set, the same listing at either assurance.
+    stationControlDefaultToolListJsonBytes: await toolListJsonBytes(
+      createSelectedStationControlMcpServer(
+        [...STATION_DEFAULT_ORCHESTRATION_TOOLS],
+        undefined,
+        'station-control',
+        'delegated-custody',
       ),
     ),
     // What ACP engines, and Codex without the bound channel, list: their
@@ -156,6 +193,9 @@ test('Station-injected agent context matches the committed budget', async () => 
       createStationDocsMcpServer(),
     ),
     stationInstructionsClaudeBytes: utf8Bytes(claudeStationInstructions()),
+    stationInstructionsDefaultSetClaudeBytes: utf8Bytes(
+      claudeDefaultSetInstructions(),
+    ),
     workloadBudgetContextBytes: utf8Bytes(
       workloadBudgetEngineContext({
         memoryMaxBytes: 4096 * 1024 * 1024,

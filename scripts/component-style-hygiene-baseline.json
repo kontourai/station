@@ -1040,10 +1040,8 @@
       "legacy-token:--radius-md": 2
     },
     "src-ui/src/components/conversation/ConversationBody.tsx": {
-      "bespoke-action:\"button button--secondary session-history-error__retry\"": 1,
-      "alert-with-action:div": 1,
       "bespoke-action:\"button button--secondary\"": 3,
-      "literal-alert:div": 2
+      "literal-alert:div": 1
     },
     "src-ui/src/components/conversation/ConversationStopControl.tsx": {
       "literal-alert:span": 1

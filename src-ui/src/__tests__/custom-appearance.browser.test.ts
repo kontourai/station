@@ -544,7 +544,7 @@ describe('custom appearance in Chromium', () => {
     await harness('preview', '* { display: none !important; }');
     const snapshot = await harness<{ previewing: unknown }>('snapshot');
     expect(snapshot.previewing).not.toBeNull();
-    expect((await bar())?.reason).toContain('Keep is off');
+    expect((await bar())?.reason).toBe('This preview hides the page.');
     await page.keyboard.press('Escape');
     expect(await lastEvent()).toBe('revert');
     expect(
@@ -562,7 +562,7 @@ describe('custom appearance in Chromium', () => {
     expect(box!.y).toBeGreaterThan(600);
     await expect
       .poll(async () => (await bar())?.reason)
-      .toContain('Keep is off');
+      .toBe('This preview hides the page.');
     // A click on disabled Keep keeps nothing.
     const keep = (await bar())!;
     await page.mouse.click(keep.x, keep.y);
@@ -638,7 +638,7 @@ describe('custom appearance in Chromium', () => {
     expect(await probe('color')).not.toBe('rgb(5, 5, 5)');
     await expect
       .poll(async () => (await bar())?.reason)
-      .toContain('approval is open');
+      .toBe('Answer the approval first.');
     await page.keyboard.press('Escape');
     await harness('showApproval', false);
   });
@@ -652,7 +652,7 @@ describe('custom appearance in Chromium', () => {
     });
     await expect
       .poll(async () => (await bar())?.reason)
-      .toContain('hard to read');
+      .toBe('Hard to read in dark mode.');
     await page.keyboard.press('Escape');
   });
 
@@ -663,9 +663,10 @@ describe('custom appearance in Chromium', () => {
     await harness('previewPalette', {
       light: { roles: { '--k-bg': '#000000' } },
     });
+    // Dark is on screen and reads fine, so the bar names the mode that fails.
     await expect
       .poll(async () => (await bar())?.reason)
-      .toContain('hard to read');
+      .toBe('Hard to read in light mode.');
     // Rating the other mode leaves the mode on screen as it was.
     expect(
       await page.evaluate(() =>
@@ -713,7 +714,7 @@ describe('custom appearance in Chromium', () => {
       await harness('preview', css);
       await expect
         .poll(async () => (await bar())?.reason, { timeout: 3000 })
-        .toMatch(/covers the page|changes the whole page/);
+        .toMatch(/covers the page|hides the page/);
       await page.keyboard.press('Escape');
     }
   });

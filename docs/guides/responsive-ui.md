@@ -358,7 +358,12 @@ its explicit minimum sizes keep phone flex layouts shrinkable. Nested
 keep `overflow: hidden`; preventing their programmatic frame scroll is not
 established by the Chromium checks. Apply safe-area values at the owning
 boundary, accounting for nested surfaces rather than adding the same inset to
-every child. Terminal/editor phone controls should stay in one horizontally
+every child. A bar fixed to the bottom edge of the screen pads its content by
+its own padding plus `--safe-bottom`, and on a touch screen by no less than
+`--edge-bar-min-bottom` (24px) under it and `--edge-bar-min-side` (16px) beside
+it ([tokens](../../src-ui/src/tokens.css)): Android can report no inset while
+rounded corners and the gesture bar still cover the edge. The review selection
+bar does; the appearance preview bar keeps the same numbers in script. Terminal/editor phone controls should stay in one horizontally
 scrollable row; their input font must avoid mobile browser zoom. Test the real
 terminal/editor caller instead of assuming a CSS declaration proves this.
 
@@ -428,8 +433,11 @@ not a universal accessibility, keyboard or device certificate.
 At the shared mobile breakpoint, `responsive-surface-panel` raises the small
 Station type roles to the published Kontour UI tokens: inside the sheet
 `--st-label` reads `--k-text-sm`, `--st-meta` and `--st-body` read `--k-text-md`
-(14px), and shared sheet headings and action-menu labels use `--k-text-lg`
-(18px). Those kit tokens follow the person's Text size like the roles do. Desktop density remains owned by each surface; the
+(14px), action-menu labels use `--k-text-lg` (18px), and shared sheet headings,
+the shared `Dialog`'s title included, use `--k-text-xl` (22px). A sheet's menu
+rows are at least 44px tall and their labels start on the heading's left edge,
+in the composer's menus as in the chat menu. Those kit tokens follow the
+person's Text size like the roles do. Desktop density remains owned by each surface; the
 person's Comfortable or Compact choice sets only the base text tokens and
 never shrinks a touch target ([density and motion](theming.md#density-and-motion)).
 With the Chat workspace preview off, Chats list cards allow two lines for the title. The
@@ -763,16 +771,26 @@ checks remain necessary.
 A chat on a phone is full screen, as in a messaging app: opening one from
 Home, the chat list, the drawer or a started draft maximizes the dock. The half
 height is a deliberate peek. The app toolbar keeps the drawer and Station switcher
-above the dock at every height. The trailing extent button switches between
-full and half height. Collapsing a chat keeps its title and actions in the bar.
-Tap the title to resume or open Chat actions to reveal the dock and its menu.
+above the dock at every height. The bar's controls run toward the trailing
+corner by how often they are used, where a thumb rests. The size control keeps
+that corner in every state: it opens a collapsed dock full screen and switches
+an open one between full and half height. **New chat** stands beside it on a
+collapsed bar and on an open chat; the Chats list and an open draft do not
+repeat it. **Chat actions** (⋯) comes before those two on an open bar wherever
+it has a row to list, a draft included, and never as a button that opens
+nothing. A collapsed bar has no Chat actions.
+[`dockChromeActions`](../../src-ui/src/components/chat-dock/dockChromeActions.ts)
+owns that rule for both phone bars and for the desktop bars, which keep New
+chat, the size control and the menu in reading order. Collapsing a chat keeps
+its title in the bar; tap the title to resume it.
 A collapsed Chats list still offers Chats and New chat.
 In Chats, the down arrow collapses the dock. In chat, Back returns to Chats
-or, when reading a subagent, to its parent.
+or, when reading a subagent, to its parent. Back wears one mark about the chats
+behind the one on screen: a green dot while any of them is working, and the
+number with unread replies. The same facts are its description.
 
-Chats floats **New chat** above the list. In an open chat it lives in the
-chat actions menu. At narrow widths the Chats menu also holds Search and
-Filter. Filters combine Station, Project and status. Hold a conversation or
+Chats floats **New chat** above the list. At narrow widths the Chats menu also
+holds Search and Filter. Filters combine Station, Project and status. Hold a conversation or
 choose **Select conversations** to select rows. The tray offers Snooze and
 Mark done; Mark done settles or dismisses each row as a single row would, and
 its notice offers one Undo (and ⌘Z) for them all.

@@ -1007,3 +1007,80 @@ describe('HomeSurface card slot', () => {
     );
   });
 });
+
+describe('HomeSurface Tasks that read the same', () => {
+  beforeEach(() => localStorage.clear());
+
+  const review = (id: string, minutesAgo: number) =>
+    item(
+      id,
+      'Automation: Main qualification red',
+      'station',
+      minutesAgo,
+      'Needs attention',
+      {
+        kind: 'task',
+        kindLabel: 'Task · In review',
+        agentLabel: 'main-repair',
+        projectSlug: 'station',
+      },
+    );
+
+  test('fold to one line with their count, and open to rows told apart by creation time', () => {
+    const tasks = [review('t1', 5), review('t2', 6), review('t3', 7)];
+    const asking = item(
+      'chat',
+      'Repair main',
+      'station',
+      8,
+      'Needs attention',
+      {
+        kind: 'chat',
+        kindLabel: 'Direct chat',
+        chatSessionId: 'chat',
+      },
+    );
+    renderHome({
+      workItems: [...tasks, asking],
+      workFacts: new Map<string, object>([
+        ['t1', { taskCreatedAt: '2026-11-27T09:14:00.000Z' }],
+        ['t2', { taskCreatedAt: '2026-11-27T11:02:00.000Z' }],
+        ['t3', { taskCreatedAt: '2026-11-27T13:47:00.000Z' }],
+        // t3's work chat has an open request.
+        ['chat', { runRootId: 't3' }],
+      ]),
+    });
+    const lane = screen.getByRole('region', { name: 'Needs you · 4' });
+    // The Task whose work chat needs the person is never behind the fold.
+    const own = within(lane).getAllByTestId('inbox-row');
+    expect(own.map((row) => row.dataset.rowKey)).toEqual(['t3', 'chat']);
+    const fold = within(lane).getByRole('button', {
+      name: 'Automation: Main qualification red 2 Tasks',
+    });
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(fold);
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    const listed = within(
+      within(lane).getByRole('list', {
+        name: '2 Tasks named Automation: Main qualification red',
+      }),
+    ).getAllByTestId('inbox-row');
+    // Each leads with when it was created, newest first, and keeps the
+    // title it shares in its name.
+    expect(listed.map((row) => row.dataset.rowKey)).toEqual(['t2', 't1']);
+    const headlines = listed.map(
+      (row) => row.querySelector('.inbox-row__title-text')?.textContent,
+    );
+    expect(headlines[0]).toMatch(/^Created \S/);
+    expect(headlines[1]).toMatch(/^Created \S/);
+    expect(headlines[0]).not.toBe(headlines[1]);
+    for (const row of listed)
+      expect(within(row).getAllByRole('button')[0].textContent).toMatch(
+        /^Automation: Main qualification red, Created /,
+      );
+
+    fireEvent.click(fold);
+    expect(within(lane).getAllByTestId('inbox-row')).toHaveLength(2);
+  });
+});

@@ -1521,11 +1521,11 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
       await expect(recovery).toBeHidden();
       await expect(pending).toBeHidden();
       expect(openReads).toBe(1);
+      // "load" with nothing held, "refresh" over rows already on screen.
       const historyNotice = page.getByRole('alert').filter({
-        hasText: 'Session history is unavailable.',
+        hasText: /Couldn't (load|refresh) messages/,
       });
       await expect(historyNotice).toBeVisible({ timeout: 15_000 });
-      await expect(historyNotice).toContainText('Try again in a moment.');
       await expect(
         historyNotice.getByRole('button', { name: 'Retry', exact: true }),
       ).toBeVisible();
@@ -10434,7 +10434,7 @@ const SCREENS: Screen[] = [
           ).toBeInViewport();
           await expect(
             draft.getByRole('button', {
-              name: /^(Speak message|Microphone unavailable)$/,
+              name: /^(Dictate message|Microphone unavailable)$/,
             }),
           ).toBeInViewport();
         },

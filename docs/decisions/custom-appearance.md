@@ -45,7 +45,7 @@ preferences. The document holds:
 
 An appearance is `{ version: 1, name, palette, css, visual? }`. The name refuses
 control and bidirectional formatting characters, which could reorder the
-preview bar's "proposed by an agent" line. The palette has an
+preview bar's "Agent proposal" title. The palette has an
 optional entry per mode (`dark`, `light`) with `roles`, a map over
 `APPEARANCE_ROLE_PROPERTIES` (the same list the color-theme catalog reads),
 and `accent`, one hex that supplies brand, action and focus with a derived
@@ -155,8 +155,12 @@ standing grants a person sets: the approval mode sheet with its full-access
 confirm, allowing agents to control devices, people's roles, and the
 integration trust and editor panels, the ACP session mode sheet (it applies
 a mode at once), default approval modes for the account and for an Agent,
-memory review, device sharing and personal access tokens. Any notification
-that carries actions registers, not only tool-approval and pairing toasts.
+memory review, device sharing and personal access tokens. A notification
+registers when it is an approval, a pairing request, or carries a command
+(Allow, Undo). One whose only action opens a destination (Open on a finished
+turn) does not: it grants nothing, and the destination registers its own
+decision. Registering every notification with an action turned a person's
+background off, and Keep off, for as long as a finished-turn notice showed.
 Each owner
 calls `useDecisionSurface(id)` (a layout effect, so the sheet is off before
 the browser paints the decision), and ids come from one typed list.
@@ -207,7 +211,22 @@ The bar must not be hideable or spoofable by the CSS it previews:
   screen is read by switching `data-theme` and back in one synchronous task;
   a root-theme observer sees two attribute records). The bar's direction is
   pinned left to right, which `all: initial` does not reset.
-- Escape reverts. Whatever else fails, the countdown reverts.
+- Escape reverts. Whatever else fails, the countdown reverts. The bar offers
+  Escape only where a keyboard is likely (a fine pointer that hovers).
+- The bar is fixed to the bottom edge, so its content stands clear of it: the
+  safe-area inset (from `env()` and from the Android app's inset bridge, read
+  directly, because the previewed CSS could set the `--safe-*` properties)
+  under 12px of its own padding, at least 16px from each side, and on a touch
+  screen at least 24px from the bottom. Android can report no bottom inset
+  while the display's rounded corners and gesture bar cover that strip.
+- It is one row at every width: two lines of text and the two buttons beside
+  them, in a neutral light or dark palette chosen from `data-theme` (an
+  attribute the previewed CSS cannot write; its colours stay literal). The
+  title names what the person picked, a background's own name when they
+  changed only the background, and leads with "Agent proposal" for a
+  proposal. The line under it counts down; while Keep is off it says why or
+  what to do instead, and a line across the bar's top edge drains with the
+  time left.
 
 `* { display: none !important }` includes `<html>`, which removes every box
 on the page including the bar; that preview cannot be kept and reverts on

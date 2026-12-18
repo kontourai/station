@@ -24,7 +24,6 @@ function Controls() {
   return <main style={{padding:'24px',background:'var(--k-panel)',color:'var(--k-text)'}}>
     <p role="status">Invocations: {count}</p>
     <div className="chat-dock__header" aria-label="Collapsed dock geometry"><button className="chat-dock__maximize-btn">Open dock</button></div>
-    <div className="session-history-error"><button className="button button--secondary session-history-error__retry">Retry history</button></div>
     <ActionRow overflowLabel="More actions" primary={<Button pending={pending} pendingLabel="Saving" onClick={() => {setCount(count+1);setPending(true);}}>Save</Button>} secondary={<Button onClick={() => setConfirming(true)}>Remove server</Button>} />
     <SdkButton loading={pending} onClick={() => setCount(count+1)}>SDK save</SdkButton>
     {['primary', 'secondary', 'danger', 'link', 'ghost'].map(variant => <Button key={variant} variant={variant === 'link' ? 'ghost' : variant} tone={variant === 'link' ? 'link' : undefined} aria-label={'Shared '+variant}>{variant}</Button>)}
@@ -197,28 +196,6 @@ for (const theme of ['light', 'dark']) {
           variant + ' hover contrast',
         ).toBeGreaterThanOrEqual(4.5);
       }
-      const retryStyle = await page
-        .getByRole('button', { name: 'Retry history' })
-        .evaluate((node) => {
-          const reference = document.createElement('span');
-          reference.style.fontSize = 'var(--k-text-sm)';
-          node.after(reference);
-          const style = getComputedStyle(node);
-          const result = {
-            top: style.paddingTop,
-            right: style.paddingRight,
-            fontSize: style.fontSize,
-            textSm: getComputedStyle(reference).fontSize,
-          };
-          reference.remove();
-          return result;
-        });
-      expect(retryStyle.top).toBe('6px');
-      expect(retryStyle.right).toBe('12px');
-      // #4403: a control is at least 12px. It reads the shared small text
-      // size, which the person's density sets (tokens.css).
-      expect(Number.parseFloat(retryStyle.fontSize)).toBeGreaterThanOrEqual(12);
-      if (width === 1280) expect(retryStyle.fontSize).toBe(retryStyle.textSm);
       if (width === 390) {
         const header = page.getByLabel('Collapsed dock geometry');
         const control = page.getByRole('button', { name: 'Open dock' });

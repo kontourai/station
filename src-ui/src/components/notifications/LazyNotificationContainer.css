@@ -5,7 +5,12 @@
 .notification-container-unavailable {
   position: fixed;
   z-index: var(--layer-notification);
-  top: calc(var(--app-toolbar-height, 46px) + var(--safe-top, 0px) + 8px);
+  top: calc(
+    var(--app-toolbar-height, 46px) +
+    var(--safe-top, 0px) +
+    var(--notice-chat-bar-clearance, 0px) +
+    8px
+  );
   right: var(--toast-right-offset, 20px);
   width: min(400px, calc(100vw - 40px));
 }

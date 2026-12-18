@@ -24,10 +24,13 @@
   align-items: center;
   justify-content: center;
   flex: 0 0 auto !important;
-  font-size: var(--st-heading);
+  /* The glyph is 1em: the size the composer's other tools draw theirs. */
+  font-size: var(--k-text-lg);
   user-select: none;
   background: var(--vo-idle-bg);
-  color: var(--text-muted);
+  /* The composer tools' resting ink, so the microphone, Talk and the
+     paperclip read as one set. */
+  color: var(--k-text-muted);
   transition:
     background var(--motion-fast),
     outline var(--motion-fast),
@@ -43,8 +46,13 @@
 }
 
 /* States */
-.voice-orb--listening {
-  --vo-size: 48px;
+/* Doubled class: the composer's button reset (`.chat-input button`) clears
+   every background, which left a white mark on a clear disc while recording
+   and no visible microphone at all in the light theme. */
+.voice-orb.voice-orb--listening {
+  /* The row's own 44px, not more: a 48px disc made the composer 4px taller
+     the moment recording began and moved the draft under the thumb. */
+  --vo-size: 44px;
   background: var(--vo-active-bg);
   color: var(--vo-active-color);
   outline-color: var(--vo-active-outline);
@@ -88,4 +96,31 @@
     min-width: 44px !important;
     min-height: 44px !important;
   }
+}
+
+/* The phone composer's controls sit edge to edge at 44px; the orb keeps the
+   same rhythm instead of its wider desktop margin. */
+.chat-input[data-phone-compact] .chat-controls-row > .voice-orb {
+  margin: 0;
+}
+
+/* Voice menu rows: the control's own glyph, then the label over what it
+   does. A phone has no tooltip to tell dictation from a call. */
+.composer-actions-menu__item.voice-orb-menu__item {
+  justify-content: flex-start;
+  gap: var(--k-space-3);
+}
+.voice-orb-menu__glyph {
+  flex: none;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-xl);
+}
+.voice-orb-menu__words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.voice-orb-menu__item[aria-disabled="true"] {
+  color: var(--k-text-muted);
+  cursor: not-allowed;
 }

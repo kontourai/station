@@ -23,7 +23,10 @@ import {
   agentMessageInput,
   stationTurnOrigin,
 } from '@kontourai/station-shared/agent-message-frame';
-import { isStationRestartContinuationTurn } from '@kontourai/station-shared/conversation-message';
+import {
+  isStationRestartContinuationTurn,
+  isTurnInterruptedContinuationTurn,
+} from '@kontourai/station-shared/conversation-message';
 import {
   outboundStationIdentity,
   type StationStateScope,
@@ -256,6 +259,9 @@ export function handleTurnStartedEvent(
           : {}),
         ...(isStationRestartContinuationTurn(event)
           ? { stationRestartContinuation: true }
+          : {}),
+        ...(isTurnInterruptedContinuationTurn(event)
+          ? { turnInterruptedContinuation: true }
           : {}),
         ...(stationTurnOrigin(event)
           ? { stationOrigin: stationTurnOrigin(event) }

@@ -1,5 +1,5 @@
 import { EXTENSION_TRANSCRIPT_MARKER_PART_TYPE } from '@kontourai/station-shared/extension-transcript-markers';
-import './TranscriptMarker.css';
+import { StationPill, TranscriptChangeMarker } from './TranscriptChangeMarker';
 
 /**
  * The label of a projected marker row, or undefined for any other row. Every
@@ -15,9 +15,9 @@ export function transcriptMarkerLabel(
 }
 
 /**
- * station#3415: a quiet line in the transcript for an engine fact that is not
- * a message — a context compaction, a rewind to an earlier prompt. The label
- * comes from the projection's fixed table (`extension-transcript-markers.ts`),
+ * station#3415: an engine fact that is not a message (a context compaction,
+ * a rewind to an earlier prompt), as Station's marker row. The label comes
+ * from the projection's fixed table (`extension-transcript-markers.ts`),
  * never from engine payload text.
  */
 export function TranscriptMarker({
@@ -27,13 +27,13 @@ export function TranscriptMarker({
   label: string;
   anchorKey?: string;
 }) {
-  // Plain text between two drawn rules: a screen reader reads the label in
-  // its place in the transcript, and the rules are decoration only.
   return (
-    <p className="transcript-marker" data-chat-message-key={anchorKey}>
-      <span className="transcript-marker__rule" aria-hidden="true" />
-      <span className="transcript-marker__label">{label}</span>
-      <span className="transcript-marker__rule" aria-hidden="true" />
-    </p>
+    <TranscriptChangeMarker
+      kind="event"
+      // The name surfaces that list these rows already select by.
+      className="transcript-marker"
+      anchorKey={anchorKey}
+      pill={<StationPill>{label}</StationPill>}
+    />
   );
 }

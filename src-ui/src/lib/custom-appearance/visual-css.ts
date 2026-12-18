@@ -3,6 +3,14 @@ import {
   parseCustomAppearance,
 } from '@kontourai/station-contracts/custom-appearance';
 
+/**
+ * How much of the panel stays in the chrome a scene shows through. At this
+ * share a bar's title, subtitle and icons keep their contrast over the
+ * brightest and darkest parts of every scene at full strength, in both
+ * themes (`dock-chrome-landscape.browser.test.tsx` measures it).
+ */
+const SCENE_CHROME_PANEL = 72;
+
 /** Validate before interpolating any values into the typed appearance sheet. */
 export function customAppearanceVisualCss(
   appearance: CustomAppearance,
@@ -39,7 +47,12 @@ export function customAppearanceVisualCss(
     // Keep an opaque base under the dock even with reduced panel opacity.
     const tint = landscape ? 30 : 65;
     rules.push(
-      '.chat-dock__workspace { background-color: var(--k-bg) !important; }',
+      // A scene is drawn once behind the whole dock, bar and composer
+      // included (StationLandscape.css), so there the base is the dock's.
+      '.chat-dock__workspace, .chat-dock:has(.chat-dock__workspace > .workspace-landscape) {',
+      'background-color: var(--k-bg) !important; }',
+      '.chat-dock__workspace:has(> .workspace-landscape) {',
+      'background-color: var(--st-decoration-surface, transparent) !important; }',
       '.chat-dock__workspace > :is(.chat-dock-inbox, .mobile-inbox,',
       '.session-context-card, .chat-inspector:not(.chat-inspector--overlay)) {',
       'background-color: var(--st-decoration-surface,',
@@ -58,9 +71,23 @@ export function customAppearanceVisualCss(
       `.workspace-landscape { display: var(--st-decoration-display, block); opacity: ${landscape}; }`,
       '.main-content, .app-toolbar {',
       'background-color: var(--st-decoration-surface, transparent) !important; }',
-      ':where(.app) > [data-surface="sidebar"]:not(.sidebar--expanded) {',
+      // The chrome a scene shows through, at one strength: the folded
+      // sidebar, a dock's bar and the composer's frame. Under a photo they
+      // stay opaque, and a theme's own panel opacity (below) wins.
+      ':where(.app) > [data-surface="sidebar"]:not(.sidebar--expanded),',
+      ':where(.chat-dock) :is(.chat-dock__header, [data-surface="chat-header"], [data-surface="composer"]) {',
       'background-color: var(--st-decoration-surface,',
-      'color-mix(in srgb, var(--k-panel) 55%, transparent)) !important; }',
+      `color-mix(in srgb, var(--k-panel) ${SCENE_CHROME_PANEL}%, transparent)) !important; }`,
+      // Replies are read bare over a scene, so the transcript's own strip of
+      // it is dimmed (StationLandscape.css holds the share per theme). The
+      // bar and the composer's frame keep the page's strength.
+      '.chat-dock__workspace:has(> .workspace-landscape) [data-surface="transcript"] {',
+      'background-color: var(--st-decoration-surface, color-mix(in srgb,',
+      'var(--k-bg) var(--station-transcript-dim, 0%), transparent)) !important; }',
+      // A collapsed bar has only the page behind it, which already shows
+      // the scene.
+      '.app__main > .chat-dock.is-collapsed {',
+      'background-color: var(--st-decoration-surface, transparent) !important; }',
     );
   }
   if (background) {
@@ -94,7 +121,7 @@ export function customAppearanceVisualCss(
   }
   if (panelOpacity !== undefined) {
     rules.push(
-      `[data-surface="sidebar"], [data-surface="composer"], [data-surface="chat-header"], [data-region] {`,
+      `[data-surface="sidebar"], [data-surface="composer"], [data-surface="chat-header"], .chat-dock__header, [data-region] {`,
       `background-color: color-mix(in srgb, var(--k-panel) ${panelOpacity * 100}%, transparent) !important;}`,
     );
   }

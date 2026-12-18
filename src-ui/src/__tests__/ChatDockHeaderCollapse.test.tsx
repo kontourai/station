@@ -106,6 +106,16 @@ describe('collapsed dock New chat action (#800)', () => {
     expect(setDockState).not.toHaveBeenCalled();
   });
 
+  // The dock rule (`dockChromeActions`): a collapsed bar offers New chat
+  // whatever it holds. It used to offer it only with no chat at all.
+  test('a collapsed bar on a chat offers New chat too', () => {
+    isDockOpen = false;
+    renderHeader({ chatIdentity: <span>Release notes</span> });
+
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
+    expect(onNewChat).toHaveBeenCalledTimes(1);
+  });
+
   // archive#800: the header renders unconditionally; without an open-state
   // guard an open, empty dock showed the bar's action beside the pane's own.
   test('yields to the open pane: the collapsed action is gone once the dock is open', () => {
@@ -196,9 +206,9 @@ describe('the Chat pane toolbar control set (#928 C2b, #2046 2b)', () => {
       );
       expect(container.querySelector('.chat-dock__header')).toBeNull();
       expect(leading.textContent).toContain('Active conversation');
-      // With an identity on screen the collapsed CTA yields to it (#800's
-      // guard), so the trailing slot holds the one folded command.
-      expect(controlNames(trailing)).toEqual(['Chat settings']);
+      // A collapsed bar offers New chat beside the chat it names (the dock
+      // rule, `dockChromeActions`), then the one folded command.
+      expect(controlNames(trailing)).toEqual(['New chat', 'Chat settings']);
       // The full-screen placement has no region bar and keeps its own.
       render(
         <RegionChromeSlotsContext.Provider value={{ leading, trailing }}>

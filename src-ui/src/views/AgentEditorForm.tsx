@@ -2,7 +2,10 @@ import {
   type AuthoredCapabilityFlags,
   agentEngineValidationFindings,
 } from '@kontourai/station-contracts/agent-validation';
-import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
+import {
+  deliversAuthoredToolServers,
+  resolveEngineCapabilityMatrix,
+} from '@kontourai/station-contracts/engine-capability-matrix';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { useEngineConnectionsQuery } from '@kontourai/station-sdk';
@@ -78,7 +81,7 @@ export function AgentEditorForm(
   const findingFor = (capability: 'prompt' | 'skills' | 'tools' | 'commands') =>
     findings.find((finding) => finding.capability === capability);
 
-  const toolsSupported = matrix.toolServers.state !== 'unsupported';
+  const toolsSupported = deliversAuthoredToolServers(matrix);
   const engineDefaultToolsHint = toolsSupported
     ? ((
         boundConnection?.config as { provideToolServers?: string[] } | undefined

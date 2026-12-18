@@ -1,5 +1,6 @@
 import { compactTurnText } from '../../hooks/orchestration/replay/timeline';
 import type { ChatMessage } from '../../types';
+import { stationSentNote } from './message-bubble/visibleContent';
 import type { ChildTranscriptRow } from './transcript-child-work';
 
 /**
@@ -98,12 +99,19 @@ export function transcriptTurnLandmarks(
   for (let index = start; index < rows.length; index++) {
     const row = rows[index]!;
     if (row.kind === 'message:user') {
+      // A `[SYSTEM_EVENT]` row is Station's notice about the turn before it
+      // (an interruption, a failed turn), stored with a user role. It is not
+      // a turn, so it opens none and stays with the turn it reports on.
+      if (row.message.content.startsWith('[SYSTEM_EVENT]')) continue;
       close(index);
       open = {
         rowId: row.id,
         turnId: row.message.turnId,
         rowIndex: index,
+        // A turn Station started itself (a check-back, a continuation) is
+        // named as its marker names it, not by the prompt Station sent.
         prompt:
+          stationSentNote(row.message)?.label ??
           compactTurnText(textOf(row.message), PROMPT_EXCERPT) ??
           (row.message.attachments?.length ? 'Attachment' : 'Empty message'),
         failed: false,

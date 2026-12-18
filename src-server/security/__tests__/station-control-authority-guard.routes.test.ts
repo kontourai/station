@@ -1894,6 +1894,66 @@ describe('after untrusted content, station-control applies the permission (#3483
     });
   });
 
+  // #6067 (review missing test 16): the default orchestration set has three
+  // tools that change things. In a conversation marked as having read
+  // content written by others each is refused at this seam, on the
+  // in-process and the header credential alike, whatever the chat's approval
+  // mode; the set's conversation reads still pass.
+  test.each(['bound', 'delegated-custody'] as const)(
+    'the default set after untrusted content (%s): delegate_task, fork_conversation and settle_conversation are refused, conversation reads pass, and a person admits one call',
+    async (channel) => {
+      const { sessionId, headers } = await marked(channel);
+      const writes = [
+        [
+          'delegate_task',
+          'POST',
+          '/api/orchestration/delegations',
+          { prompt: 'go', target: { agent: 'writer' } },
+        ],
+        [
+          'fork_conversation',
+          'POST',
+          '/agents/writer/conversations/c1/fork',
+          { targetAgent: 'writer' },
+        ],
+        [
+          'settle_conversation',
+          'PUT',
+          '/api/conversations/c1/work-state',
+          { state: 'settled' },
+        ],
+      ] as const;
+      for (const [tool, method, path, body] of writes)
+        expect([tool, await rest(method, path, headers, body)]).toEqual([
+          tool,
+          { status: 403, code: 'station_control_untrusted_content' },
+        ]);
+      for (const [tool, path] of [
+        ['read_conversation', '/agents/writer/conversations/c1/messages'],
+        ['search_conversations', '/api/conversations/work/search'],
+      ] as const) {
+        // The guard forwards a read to its leaf: this fixture mounts no
+        // handler there, so the answer is the leaf's own, never the guard's
+        // 403.
+        const read = await rest('GET', path, headers);
+        expect([tool, read.status === 403, read.code]).toEqual([
+          tool,
+          false,
+          undefined,
+        ]);
+      }
+      // Only a person's approval of that tool, in that conversation, admits
+      // it, and only once.
+      recordPersonApprovedCall(sessionId, 'station-control', 'delegate_task');
+      const [, method, path, body] = writes[0];
+      expect(await rest(method, path, headers, body)).toEqual({ status: 200 });
+      expect(await rest(method, path, headers, body)).toEqual({
+        status: 403,
+        code: 'station_control_untrusted_content',
+      });
+    },
+  );
+
   test('a conversation with no untrusted content is unaffected', async () => {
     const sessionId = nextSession('op-');
     const headers = internalHeaders({

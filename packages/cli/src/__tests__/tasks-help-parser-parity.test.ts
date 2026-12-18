@@ -59,6 +59,7 @@ const SAMPLE_VALUES: Record<string, string> = {
   title: 'Report',
   operationId: 'operation-1',
   mediaType: 'application/json',
+  status: 'done',
 };
 
 const ISO = '2026-01-01T00:00:00.000Z';
@@ -182,6 +183,11 @@ function answerFor(method: string, path: string, body: unknown): Response {
         updatedAt: ISO,
       });
   }
+  if (method === 'PATCH' && route === '/status')
+    return envelope({
+      id: 'task-1',
+      status: (body as { status?: string } | undefined)?.status,
+    });
   if (method === 'POST' && route === '/references') {
     const kind = (body as { kind?: string } | undefined)?.kind;
     return envelope(referenceLink(kind));

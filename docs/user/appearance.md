@@ -24,8 +24,9 @@ Upgrading keeps your existing choice.
   and dimming.
 - Select **Plain** to remove the image while keeping your other changes.
 
-Choosing a background starts a preview. Select **Keep** within 20 seconds,
-or use **Discard** or Escape to restore the previous look. This changes your
+Choosing a different background starts a preview, and a bar at the bottom of
+the screen names it. Select **Keep** within 20 seconds, or use **Discard** (or
+Escape on a keyboard) to restore the previous look. This changes your
 appearance on this Station without editing a saved library copy. You can
 also choose a background while editing a custom theme.
 
@@ -95,7 +96,8 @@ On either surface:
    proposal for later.
 
 If a preview hides or covers part of the page, **Keep** is turned off and the
-bar says why. Discard it or let it revert.
+bar says why. Discard it or let it revert. **Keep** is also off while an
+approval is open; answer or close the approval to turn it back on.
 
 When you preview a proposal, Station tells the agent what it saw: which parts
 of the page its CSS matched, any colors that became hard to read, and any CSS
@@ -121,6 +123,8 @@ other class names change without notice. When your CSS sets a background, set it
 While an approval or consent prompt is on screen (a tool or permission
 approval, a plugin install, a device pairing, a sharing change), your custom
 CSS is switched off so nothing can disguise the buttons. Your palette stays.
+A notice that only offers **Open**, such as one for a finished reply, leaves
+your appearance on.
 
 ## Turn it off
 

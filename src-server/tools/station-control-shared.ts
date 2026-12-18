@@ -123,6 +123,19 @@ export interface StationControlCaller {
   /** Display only. Slugs are local and renameable; never key authority on one. */
   readonly projectSlug?: string;
   readonly conversationId?: string;
+  /**
+   * #6067: this credential carries Station's bounded default tools
+   * (`STATION_DEFAULT_ORCHESTRATION_TOOLS`), not the Station Control server.
+   * Derived from the session's own start record, never from the call. What
+   * such a caller may read and where it may act is its owner's access, as
+   * for any caller (`stationControlScopeRefusal`). What it may not do
+   * silently is narrower: its children never act for the person
+   * (`createAgentDispatchActorResolver`), it cannot hand work to an Agent
+   * that holds Station Control, new work outside its own Project or folder
+   * is not started without the person (`decideDefaultSetStart`),
+   * and it settles only its own chat and the tasks it delegated.
+   */
+  readonly defaultSet?: true;
 }
 
 /**

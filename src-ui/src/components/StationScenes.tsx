@@ -1,5 +1,20 @@
 import { useId } from 'react';
 
+/**
+ * Each scene's subject: the span of its 1440-wide drawing a narrow window
+ * keeps in view. On a tall, narrow window the scene is drawn larger and
+ * cropped at the sides, never stretched, and it stops growing where this
+ * span would no longer fit (StationLandscape.css).
+ */
+export const SCENE_SUBJECT = {
+  // The river's bend to the sun.
+  valley: [554, 1284],
+  // The sun to the lighthouse.
+  coast: [279, 1234],
+  // The tall cactus to the moon.
+  dunes: [218, 1148],
+} as const;
+
 /** Original foregrounds for StationLandscape's shared sky and theme palette. */
 export function BeaconCoast() {
   const beam = useId();
@@ -8,7 +23,7 @@ export function BeaconCoast() {
       <g fill="var(--sun)">
         <circle cx="365" cy="174" r="124" opacity=".07" />
         <circle cx="365" cy="174" r="99" opacity=".13" />
-        <circle cx="365" cy="174" r="78" />
+        <circle cx="365" cy="174" r="78" data-subject="sun" />
       </g>
       <path
         fill="var(--mist)"
@@ -48,7 +63,10 @@ export function BeaconCoast() {
       </defs>
       <path fill={`url(#${beam})`} d="M1184 83 585 2v156l599-66z" />
       <g fill="var(--forest)">
-        <path d="M1181 98h33l12 114h-58zm-10-1h53v8h-53zm5-21h43v20h-43zm-7-1 28-18 29 18zm27-19V36h3v20zm-78 156v-39h40v39zm-8-39 27-20 29 20z" />
+        <path
+          data-subject="lighthouse"
+          d="M1181 98h33l12 114h-58zm-10-1h53v8h-53zm5-21h43v20h-43zm-7-1 28-18 29 18zm27-19V36h3v20zm-78 156v-39h40v39zm-8-39 27-20 29 20z"
+        />
         <path
           fill="var(--sun)"
           d="M1180 79h10v14h-10zm14 0h9v14h-9zm13 0h8v14h-8zm-83 101h9v10h-9zm15 0h10v10h-10z"
@@ -67,7 +85,14 @@ export function BeaconCoast() {
 export function MoonlitDunes() {
   return (
     <>
-      <circle cx="1046" cy="102" r="94" fill="var(--sun)" opacity=".08" />
+      <circle
+        cx="1046"
+        cy="102"
+        r="94"
+        fill="var(--sun)"
+        opacity=".08"
+        data-subject="moon"
+      />
       <path
         fill="var(--sun)"
         d="M1067 39a67 67 0 1 0 45 76 59 59 0 0 1-45-76Z"
@@ -107,7 +132,10 @@ export function MoonlitDunes() {
       />
       <g fill="var(--near)">
         <path d="M0 215Q186 256 334 327T693 400H0ZM566 400Q884 363 1150 268T1440 231V400Z" />
-        <path d="M272 330V150a12 12 0 0 1 24 0v67h9q10 0 10-12v-26a8 8 0 0 1 16 0v30q0 24-24 24h-11v98ZM274 242h-10q-20 0-20-18v-33a9 9 0 0 0-18 0v33q0 36 37 36h11z" />
+        <path
+          data-subject="cactus"
+          d="M272 330V150a12 12 0 0 1 24 0v67h9q10 0 10-12v-26a8 8 0 0 1 16 0v30q0 24-24 24h-11v98ZM274 242h-10q-20 0-20-18v-33a9 9 0 0 0-18 0v33q0 36 37 36h11z"
+        />
         <path d="M169 286v-82a6 6 0 0 1 12 0v45h8q5 0 5-6v-17a4 4 0 0 1 8 0v17q0 15-14 15h-7v32zm1037-29 4-63q8-12 14 0l-1 62zm15-32q21-15 30-10-1 20-30 17zm-12-10q-23 5-26-19 17 0 26 19Z" />
       </g>
       <path

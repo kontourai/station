@@ -18,7 +18,10 @@ import {
 import { TASK_SHAPING_INSTRUCTION } from '../../lib/task-shaping';
 import { resolveAgentExecution } from '../../utils/execution';
 import { StationUiError } from '../../utils/StationUiError';
-import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  describeFailedAction,
+  describeStationFailure,
+} from '../../utils/stationFailure';
 import type { TaskShapingOperation } from './DeferredTaskShapingHost';
 
 export function TaskShapingController({
@@ -176,7 +179,13 @@ export function TaskShapingController({
           );
       }
     } catch (error) {
-      if (isCurrent()) toastStore.show(describeStationFailure(error).body);
+      if (isCurrent())
+        toastStore.show(
+          describeFailedAction(
+            "Couldn't start shaping this Task.",
+            describeStationFailure(error),
+          ),
+        );
     } finally {
       unsubscribeAdoption?.();
       current.finish();

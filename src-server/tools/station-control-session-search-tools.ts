@@ -221,6 +221,7 @@ export function registerSessionSearchTools(server: StationControlToolRegistry) {
       "`settled: true` moves it to Settled, `false` reopens it. It is the person's own record " +
       "(their inbox, not anyone else's) and changes nothing in the conversation. The person's next message, " +
       'a question, a failure or a stop reopens it on its own. ' +
+      'Refused with `conversation_needs_you` while it waits on the person (an open approval or question): tell them, do not answer it for them. ' +
       'Refused with `feature_preview_disabled` while the Open and Settled inbox preview is off.',
     {
       conversationId: z.string().min(1).max(512),

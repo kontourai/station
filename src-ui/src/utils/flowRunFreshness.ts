@@ -41,8 +41,8 @@ export function describeFlowRunFreshness(
   // No backticks: this renders as browser text, where a literal backtick reads
   // as a stray character rather than as code (the CLI pane keeps them).
   return binding.currentStep
-    ? `${state} — no gate on step ${binding.currentStep}`
-    : `${state} — no gate on the current step`;
+    ? `${state}, no gate on step ${binding.currentStep}`
+    : `${state}, no gate on the current step`;
 }
 
 function formatEvaluatedAt(iso: string): string {

@@ -945,6 +945,21 @@ button:hover:where(:not(:disabled)) {
   font-size: var(--k-text-sm);
 }
 
+/* A sheet's or a panel's title carries the dialog title's weight. Without one
+   it took the browser's own for `strong`, a step heavier than `Dialog`'s. */
+.responsive-dialog-header strong {
+  font-weight: var(--st-w-strong);
+}
+
+/* A panel of menu rows (`composer-actions-menu__list`: the composer's "+",
+   Voice, Autopilot, the approval picker): its title starts on the rows' label
+   column and its close button ends on their hint column, which is the list's
+   padding plus a row's own. The title sat 4px left of the rows. */
+.composer-popover-panel:has(> .composer-actions-menu__list)
+  > .responsive-dialog-header {
+  padding-inline: calc(var(--k-space-1) + var(--k-space-3) / 2);
+}
+
 /* ═══ station-dialog — the one Station dialog chrome (SHELL-02) ═══════════
    The audit opened four dialogs in one session and found four systems: New
    Project (eyebrow, sentence-case labels, dark-outlined Create), New Chat (no
@@ -1024,13 +1039,38 @@ button:hover:where(:not(:disabled)) {
   width: min(720px, 100%);
 }
 
+/* A title on its own shares one centre line with the close button, whether it
+   runs to one line or three: the close button is 44px on a touch screen and
+   the title's line is 20px, so top-aligned the title sat 12px above it. */
 .station-dialog__header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
   padding: 20px 24px;
   border-bottom: 1px solid var(--border-primary);
+}
+
+/* Under an eyebrow or over a subtitle the heading is a stack, which may run to
+   several lines, so the close button stays at its top. The stack's first line
+   moves down onto the button's centre line instead. */
+.station-dialog__header:has(
+  .station-dialog__eyebrow,
+  .station-dialog__subtitle
+) {
+  align-items: flex-start;
+}
+
+.station-dialog__header:has(> .responsive-dialog-close):has(
+    .station-dialog__eyebrow,
+    .station-dialog__subtitle
+  )
+  .station-dialog__heading
+  > :first-child {
+  margin-block-start: max(
+    0px,
+    calc((max(var(--st-control-h), var(--touch-target-min, 0px)) - 1lh) / 2)
+  );
 }
 
 .station-dialog__heading {
@@ -3019,11 +3059,11 @@ button:hover:where(:not(:disabled)) {
   margin: 0 12px 8px;
 }
 
-/* archive#3427: a genuine failure (session history could not load), not a
-   quiet disclosure — same alert weight as `.session-failure`
-   (SessionFailureAlert.css), but this notice has exactly one owner (the chat
-   dock, both as a top-of-thread banner and as the message list's emptyState)
-   so there is no shared base/inset class split to make.
+/* archive#3427: the chat dock's boxed notice, at the alert weight of
+   `.session-failure` (SessionFailureAlert.css). It began as the failed
+   history read's banner; that read now reports through `ErrorState`
+   (ConversationBody's `historyFailureNotice`), as does the missing session
+   record, and this box remains for the dock's recovery status rows.
    `min-width: 0` matches `.session-failure`'s own rule. Measured with `min-width: auto` forced, every metric here (detail
    width, notice width, no doc overflow) was identical — `.chat-dock__body`
    is `flex-direction: column`, so the default min-size auto-floor this
@@ -3047,13 +3087,16 @@ button:hover:where(:not(:disabled)) {
 
 /* Wrap/clamp policy, archive#3427 — adopted from
    `.session-failure__cause` (SessionFailureAlert.css), which records the
-   #3203 case this notice shares: `transcript.error?.message` is an arbitrary
-   error string (an `ECONNREFUSED host:8443`, a long path) that can carry an
+   #3203 case this notice shares: its detail is arbitrary recorded text (the
+   missing record's last known turn, a long path) that can carry an
    unbreakable token, and this dock pane sits directly above the composer, so
    an unbounded reason must not push the composer off a 390x844 screen. Wraps
    inside the notice instead of widening its flex column, then scrolls rather
-   than clamping — the whole recorded reason stays readable here. */
+   than clamping — the whole recorded reason stays readable here. A block,
+   so the bound also holds inside `ErrorState`'s description (the missing
+   session record), where the span is not a flex item. */
 .session-history-error__detail {
+  display: block;
   line-height: 1.4;
   max-height: 5.6em;
   overflow-y: auto;
@@ -3394,41 +3437,59 @@ button:hover:where(:not(:disabled)) {
   min-width: 0;
 }
 
-/* Floating "scroll to bottom" affordance inside the message list. Hover
-   animates transform/box-shadow only (compositor-friendly) — no JS style
-   mutation, no `transition: all`. */
+/* Scroll to bottom floats over the transcript, so it carries its own raised
+   surface and elevation: readable over messages in both themes and over an
+   appearance's scene. It takes no room anywhere. Beside a transcript that
+   scrolls in its own box it hangs in that box's bottom trailing corner
+   (chat.css, `.chat-scroll-to-bottom-host`); a record the page scrolls keeps
+   it in this corner of the reader. It fades in, and out on `data-leaving`
+   (ScrollToBottomButton unmounts it once that exit is over); reduced motion
+   shortens both to nothing through the duration token. */
 .chat-scroll-to-bottom {
   position: absolute;
   bottom: calc(var(--dock-slot-size, 49px) + var(--safe-bottom, 0px) + 24px);
   right: 20px;
-  width: 40px;
-  height: 40px;
+  z-index: 10;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: none;
-  border-radius: 50%;
-  background: var(--color-primary, var(--accent-primary));
-  /* The accent's own contrast partner: literal white failed on a light
-     accent (dark brand-contrast channels, custom accent presets). */
-  color: var(--text-on-accent);
-  font-size: var(--st-title);
-  font-weight: bold;
+  width: max(var(--k-space-6), var(--touch-target-min, 0px));
+  height: max(var(--k-space-6), var(--touch-target-min, 0px));
+  padding: 0;
+  border: var(--k-border-thin) solid var(--k-line-strong);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel-raised);
+  color: var(--k-text);
+  box-shadow: var(--st-elev-2);
   cursor: pointer;
-  z-index: 10;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  animation: chat-scroll-to-bottom-in var(--motion-fast) var(--ease-out)
+    backwards;
   transition:
-    transform var(--motion-base) var(--ease-standard),
-    box-shadow var(--motion-base) var(--ease-standard);
-  will-change: transform;
+    opacity var(--motion-fast) var(--ease-standard),
+    transform var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
 }
 
-/* A tap must not leave the button scaled. Color hovers are not movement
-   and stay outside this query. */
-@media (hover: hover) and (pointer: fine) {
-  .chat-scroll-to-bottom:hover {
-    transform: scale(1.1);
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+.chat-scroll-to-bottom[data-leaving] {
+  opacity: 0;
+  transform: scale(0.9);
+  pointer-events: none;
+}
+
+.chat-scroll-to-bottom:hover {
+  background: color-mix(in srgb, var(--k-text) 8%, var(--k-panel-raised));
+}
+
+.chat-scroll-to-bottom:focus-visible {
+  outline: var(--k-focus-ring-width) solid var(--k-focus);
+  outline-offset: var(--k-focus-ring-offset);
+}
+
+@keyframes chat-scroll-to-bottom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
   }
 }
 
@@ -3458,11 +3519,12 @@ button:hover:where(:not(:disabled)) {
   border: 1px solid var(--border-primary);
 }
 
+/* A system message's words are prose, in the interface face: the code face
+   is for code, paths, ids and shell text. */
 .message.system {
   align-self: center;
   background: var(--bg-secondary);
   border: 1px solid var(--border-secondary);
-  font-family: var(--font-mono);
   font-size: 0.9em;
   font-style: italic;
   max-width: 90%;
@@ -3823,11 +3885,6 @@ button:hover:where(:not(:disabled)) {
    left is END STATE — a decorative pseudo-element that should not exist at
    all, and a sweep parked where its keyframes would have carried it. */
 @media (prefers-reduced-motion: reduce) {
-  /* The shared duration reset cannot prevent a hover end-state movement. */
-  .chat-scroll-to-bottom:hover {
-    transform: none;
-  }
-
   .streaming-tip::after {
     content: none;
   }
@@ -3959,9 +4016,78 @@ button.background-tasks-banner:focus-visible {
  * annotation: `.message.system`'s italic monospace made multi-sentence
  * error prose hard to read. */
 .message.system.ephemeral-message {
-  color: var(--text-primary);
+  /* ×: the control height, 44px on a touch screen. */
+  --ephemeral-dismiss-size: max(
+    var(--st-control-h),
+    var(--touch-target-min, 0px)
+  );
+  --ephemeral-pad-block: var(--k-space-3);
+  position: relative;
+  align-self: flex-start;
+  width: 100%;
+  margin: var(--k-space-2) 0 0;
+  /* The end padding is ×'s column, so no line runs under it. */
+  padding: var(--ephemeral-pad-block)
+    calc(var(--ephemeral-dismiss-size) + var(--k-space-2))
+    var(--ephemeral-pad-block) var(--k-space-3);
+  border: 1px solid var(--k-line);
+  border-radius: var(--st-radius-control);
+  background: var(--k-panel);
+  color: var(--k-text);
   font-family: inherit;
   font-style: normal;
+  text-align: left;
+}
+
+/* A task settle is one status line. Its card is that line and no shorter
+   than ×, which would otherwise hang out of it on a touch screen. */
+.message.system.ephemeral-message--compact {
+  --ephemeral-pad-block: max(
+    calc(var(--k-space-3) / 2),
+    calc((var(--ephemeral-dismiss-size) - 1lh) / 2 - 1px)
+  );
+}
+
+/* The words end the card or stand one gap above its action: the paragraph
+   margin under them was a second gap. */
+.message.ephemeral-message p:last-of-type {
+  margin-bottom: 0;
+}
+
+/* × is the shared ghost button, centred on the notice's first line and as far
+   from the card's end as from its top. It takes the notice's own type so
+   `1lh` here is that line. */
+.ephemeral-message .ephemeral-message__dismiss {
+  position: absolute;
+  inset-block-start: calc(
+    var(--ephemeral-pad-block) +
+    (1lh - var(--ephemeral-dismiss-size)) /
+    2
+  );
+  inset-inline-end: calc(
+    var(--k-space-3) +
+    (1lh - var(--ephemeral-dismiss-size)) /
+    2
+  );
+  width: var(--ephemeral-dismiss-size);
+  min-width: 0;
+  height: var(--ephemeral-dismiss-size);
+  min-height: 0;
+  padding: 0;
+  font: inherit;
+}
+
+.ephemeral-message__dismiss > svg {
+  width: var(--st-icon);
+  height: var(--st-icon);
+}
+
+/* The notice's one action: the shared small button, under the words, at a
+   finger's height where the pointer is one. Two classes, so the shared
+   button's own height cannot undo the floor in either stylesheet order. */
+.ephemeral-message .ephemeral-message__action {
+  min-height: max(var(--st-control-h-sm), var(--touch-target-min, 0px));
+  margin-top: var(--k-space-3);
 }
 
 .ephemeral-message.removing {
@@ -4197,7 +4323,7 @@ button.tool-call__line:hover {
 .tool-call__status-footer {
   margin-top: 0.5rem;
   color: var(--k-text);
-  font-size: 0.9em;
+  font-size: max(0.9em, var(--st-label));
 }
 
 .tool-call__status-footer--error {
@@ -4228,7 +4354,11 @@ button.tool-call__line:hover {
   border-radius: 4px;
   background: var(--overlay-bg-dark);
   overflow-x: auto;
-  font-size: 0.79em;
+  /* A command, its output and a text argument are one code face at one size:
+     the code role, or the chat's own size where that is larger. An em of an
+     em put the output at 9px, in the browser's own monospace. */
+  font-family: var(--font-mono);
+  font-size: max(0.79em, var(--st-mono));
   line-height: 1.4;
 }
 
@@ -4290,7 +4420,7 @@ button.tool-call__line:hover {
 }
 
 .tool-call__meta {
-  font-size: 0.85em;
+  font-size: max(0.85em, var(--st-label));
   opacity: 0.7;
   margin-top: 0.5rem;
   display: flex;
@@ -4301,7 +4431,7 @@ button.tool-call__line:hover {
 
 .tool-call__meta code {
   font-family: var(--font-mono);
-  font-size: 0.9em;
+  font-size: max(0.9em, var(--st-label));
 }
 
 .tool-call__code {
@@ -4321,11 +4451,6 @@ button.tool-call__line:hover {
 
 .tool-call__code--error {
   color: var(--error-text);
-}
-
-.tool-call__code--command {
-  font-family: var(--font-mono);
-  font-size: 0.85em;
 }
 
 .tool-call__approve-btn {
@@ -4605,22 +4730,62 @@ button.tool-call__line:hover {
   display: none;
 }
 
+/* The composer frame: the one rounded, bordered box that is the field. The
+   reply capsule, the start composer's box and the room composer's frame are
+   the same frame. Each keeps its own fill and padding: the capsule is a well
+   in the dock's panel around one tight row, the start box a card on the page
+   around a three-line prompt, the room's a card around a field that grows.
+   The frame draws the field's focus ring, in the global rule's colours, so
+   no second ring is drawn inside it. The start composer's workspace picker
+   draws one the same way, for the see-through select inside it. */
+.chat-input__capsule,
+.start-composer__box,
+.room-composer__frame {
+  /* The frame's corner, which a custom appearance's corner size also sets;
+     a control inside the frame takes it less the frame's 4px step. */
+  --composer-frame-radius: var(--radius-xl);
+  --composer-control-radius: calc(
+    var(--composer-frame-radius) -
+    var(--k-space-1)
+  );
+  border: 1px solid var(--k-line);
+  border-radius: var(--composer-frame-radius);
+}
+:is(.chat-input__capsule, .start-composer__box, .room-composer__frame):has(
+  textarea:focus
+),
+.start-composer__workspace:has(select:focus-visible) {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -2px;
+}
+:is(
+    :root[data-brand-focus],
+    :root.is-dev-build,
+    :root[data-app-channel="nightly"]
+  )
+  :is(
+    :is(.chat-input__capsule, .start-composer__box, .room-composer__frame):has(
+      textarea:focus
+    ),
+    .start-composer__workspace:has(select:focus-visible)
+  ) {
+  outline-color: var(--k-focus);
+}
+/* The primary action in the frame (Start; Send and Stop take it where they
+   are defined, in control-surfaces.css) has that same control corner. The
+   room's Send is its one round control. */
+.start-composer__box .start-composer__start {
+  border-radius: var(--composer-control-radius);
+}
+
 .chat-input__capsule {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
   padding: var(--space-2);
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-xl, 20px);
   background: var(--bg-primary);
   transition: border-color var(--motion-base) var(--ease-standard);
-}
-
-/* The capsule owns the textarea focus indicator, avoiding nested rings. */
-.chat-input__capsule:has(textarea:focus) {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: -2px;
 }
 
 .chat-input__textarea-wrapper {
@@ -4643,12 +4808,13 @@ button.tool-call__line:hover {
   min-width: 0;
 }
 
-/* archive#729: the mic sits inside the controls row, grouped with Send at the
-   composer's right edge (previously a standalone leftmost child of
-   .chat-input via order: -1) — see ChatInputArea.tsx's chat-controls-row. */
-.chat-controls-row > .voice-orb {
-  align-self: center;
-  margin: 0 2px;
+/* Voice is a composer tool: the tools' 44px target and, at rest, their bare
+   ground, in the reply bar and the start composer. Its disc fills while it
+   records. */
+.chat-controls-row > .voice-orb,
+.start-composer__tools .voice-orb {
+  --vo-size: 44px;
+  --vo-idle-bg: transparent;
 }
 
 /* The capsule's single action row. Never wraps: secondary actions sit left, a
@@ -4668,11 +4834,9 @@ button.tool-call__line:hover {
   min-width: 0;
 }
 
-/* Secondary actions read as quiet, borderless glyph buttons — the capsule
-   itself is the frame now, so per-button boxes were redundant chrome. The old
-   rule here gave every child a border AND `border-radius: 0 !important`, which
-   is what made the composer look like a row of hard rectangles and made the
-   rounding impossible to override per button. */
+/* The row's children are laid out here: each keeps its place and a 44px
+   slot. What a tool looks like (its ink, its corner, its hover) is the
+   composer tool rule's, below. */
 /* `:not(.responsive-surface-overlay)`: the "+" actions menu renders its
    dialog overlay as a sibling of its trigger inside this row, and without the
    exclusion this (0,4,0) selector silently overrode the overlay's own
@@ -4695,20 +4859,6 @@ button.tool-call__line:hover {
   min-width: 44px;
   min-height: 44px;
   border: none;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--text-secondary);
-  transition:
-    background-color var(--motion-base) var(--ease-standard),
-    color var(--motion-base) var(--ease-standard);
-}
-
-.chat-controls-row
-  > *:not(.voice-orb):not(.chat-controls-row__spacer):not(.send-button):not(
-    .responsive-surface-overlay
-  ):not(.chat-input__queued-retry-actions):hover:not(:disabled) {
-  background: var(--bg-hover);
-  color: var(--text-primary);
 }
 
 .chat-controls-row button:focus-visible {
@@ -4752,10 +4902,19 @@ button.tool-call__line:hover {
   background: transparent;
   color: var(--text-primary);
   font-family: inherit;
-  font-size: var(--composer-font-size, var(--st-prose));
   resize: none;
   min-height: 48px;
   max-height: 160px;
+}
+
+/* A composer's field reads at the prose size, a step above the body; a reply
+   follows the person's chat text size. The start field's selector outranks
+   the form field recipe it also wears, and still gives way to a phone's field
+   floor (control-surfaces.css). The room's field takes the same size through
+   `--room-font-size`, which also sets its line. */
+.chat-input textarea,
+textarea.start-composer__input {
+  font-size: var(--composer-font-size, var(--st-prose));
 }
 
 .chat-input textarea:focus {
@@ -4786,6 +4945,80 @@ button.tool-call__line:hover {
   font-weight: 500;
   cursor: pointer;
   transition: opacity var(--motion-base) var(--ease-standard);
+}
+
+/* A composer tool (attach, Talk, the +, More, Drafts, Clear, a room's
+   mention): a bare 44px square in the muted ink, with the corner a control
+   takes inside the composer frame and a glyph of one size. One rule for the
+   reply bar at every width, the start composer and the room composer, after
+   the reset above so its corner holds. Voice is the same tool with a round
+   ground of its own (components/voice/VoiceOrb.css). */
+.chat-input .attachment-btn,
+.chat-controls-row .composer-icon-action > .button,
+.chat-controls-row > .composer-actions-menu__trigger,
+.chat-controls-row > .action-overflow__trigger,
+.chat-controls-row > .chat-voice-call-open,
+.chat-input__phone-leading > button,
+.start-composer__tool,
+.start-composer__tools > .start-composer__more,
+.room-composer__bar .button.room-composer__tool {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--composer-control-radius);
+  background: transparent;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-lg);
+  cursor: pointer;
+}
+:is(
+  .chat-input .attachment-btn,
+  .chat-controls-row .composer-icon-action > .button,
+  .chat-controls-row > .composer-actions-menu__trigger,
+  .chat-controls-row > .action-overflow__trigger,
+  .chat-controls-row > .chat-voice-call-open,
+  .chat-controls-row > .voice-orb:not(.voice-orb--listening, .voice-orb--error),
+  .chat-input__phone-leading > button,
+  .start-composer__tool,
+  .start-composer__tools > .start-composer__more,
+  .start-composer__tools
+    .voice-orb:not(.voice-orb--listening, .voice-orb--error),
+  .room-composer__bar .button.room-composer__tool
+):hover:not(:disabled, [aria-disabled="true"]) {
+  background: color-mix(in srgb, var(--k-text) 7%, transparent);
+  color: var(--k-text);
+  /* The reply bar's button reset fades a hovered button; a tool brightens. */
+  opacity: 1;
+}
+/* A composer notice: one line about the draft, in the frame or beside it (a
+   refused file, where the next turn runs, why Start waits). One type size
+   and line in the muted ink, and the error tone for an error, in every
+   composer. Each composer places its own and gives it the inset of its
+   field's text. */
+.chat-input__attachment-error,
+.chat-input__attachment-notice,
+.chat-input__next-turn-notice,
+.chat-input__composer-notice,
+.start-composer__alert,
+.start-composer__note,
+.start-composer__start-reason,
+.room-composer__status {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  line-height: var(--st-leading-tight);
+  overflow-wrap: anywhere;
+}
+/* The attributes outrank a host's muted paragraph (`.chat-start__body p`). */
+.chat-input__attachment-error,
+.start-composer__alert[role="alert"],
+.room-composer__status[role="alert"] {
+  color: var(--st-danger-ink);
 }
 
 .chat-input
@@ -5623,11 +5856,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   border: none !important;
 }
 
-.chat-controls-row .attachment-wrapper:hover {
-  background: none !important;
-  border: none !important;
-}
-
 .attachment-input {
   position: absolute;
   width: 1px;
@@ -5637,35 +5865,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   white-space: nowrap;
 }
 
-.chat-controls-row .attachment-btn,
-.chat-controls .attachment-btn {
-  background: none !important;
-  border: none !important;
-  cursor: pointer;
-  color: var(--text-muted);
-  padding: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0.7;
-  transition:
-    opacity var(--motion-base) var(--ease-standard),
-    color var(--motion-base) var(--ease-standard);
-  position: relative;
-  height: 100%;
-  flex: 0 0 auto !important;
-  transform: none !important;
-  box-shadow: none !important;
-}
-
-.chat-controls-row .attachment-btn:hover:not(:disabled),
-.chat-controls .attachment-btn:hover:not(:disabled) {
-  opacity: 1;
-  background: none !important;
-  transform: none !important;
-  box-shadow: none !important;
-}
-
+/* The paperclip's look is the composer tool's (above). */
 .attachment-btn:disabled {
   cursor: not-allowed;
   opacity: 0.5;
@@ -5694,6 +5894,11 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  /* A phone transcript's rows carry no bottom margin; a Station marker keeps
+     the same space above and below (TranscriptChangeMarker.css). */
+  .chat-messages {
+    --transcript-marker-margin: var(--k-space-2) 0;
+  }
   /* Where a header stacks, an action's outcome chip takes its own line under
      the buttons, start-aligned with the title. */
   .action-row:has(> .action-row__status) {
@@ -5756,9 +5961,14 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      property's computed value is the unparsed token text — `calc()`/`var()`
      inside it parse to `NaN` there and silently fall back to the desktop
      default (`toolbarGeometry.ts` documents this exact trap for
-     `--app-toolbar-total-height` next door). 44 + 4 + 4 + 1 = 53. */
+     `--app-toolbar-total-height` next door). 44 + 4 + 4 + 1 = 53.
+
+     The same 53px is now spent as: the grab band at the dock's top edge
+     (`--dock-grip-band`), the 44px row under it, and the row's hairline.
+     8 + 44 + 1 = 53, for Chat's bar and a region bar alike. */
   :root {
     --chat-dock-header-height: 53px;
+    --dock-grip-band: var(--k-space-2);
   }
 
   .app--with-sidebar {
@@ -5810,9 +6020,13 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     background: var(--k-bg);
   }
 
+  /* One heading size for every sheet, the shared `Dialog`'s included (it is a
+     bottom sheet here): one step above the sheet's 18px menu rows, so the
+     title is the one largest line. */
   .responsive-dialog-header strong,
-  .background-tasks-sheet__header h2 {
-    font-size: var(--k-text-lg);
+  .background-tasks-sheet__header h2,
+  .station-dialog__title {
+    font-size: var(--k-text-xl);
     line-height: var(--k-leading-normal);
   }
 
@@ -5821,16 +6035,40 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     line-height: var(--k-leading-normal);
   }
 
-  .composer-popover-panel .composer-actions-menu__item {
-    min-height: 52px;
-    padding: var(--k-space-3) var(--k-space-4);
+  /* One row size for every sheet's menu rows, the chat menu's included
+     (`ActionOverflowMenu`): the kit's large text, for a finger and a glance.
+     Hints, reasons and group names keep their own smaller roles. */
+  .composer-popover-panel .composer-actions-menu__item,
+  .composer-popover-panel .action-overflow__sheet-rows .menu-row {
     font-size: var(--k-text-lg);
+  }
+
+  /* A refused row's reason stays under its label inside the one row height:
+     at this size the pair's own block padding made that row alone taller. */
+  .composer-popover-panel
+    .action-overflow__sheet-rows
+    .action-overflow__row-text {
+    padding-block: 0;
+  }
+
+  /* A row's label starts under the title: the list's `--k-space-1` plus this
+     inset is the header's `--k-space-4`. */
+  .composer-popover-panel .composer-actions-menu__item {
+    min-height: 44px;
+    padding: var(--k-space-3);
     line-height: var(--k-leading-normal);
     overflow-wrap: anywhere;
   }
 
+  /* The sheet's inset on every side, the approval picker's included: its
+     tighter desktop header put the title against the drag handle. */
+  .composer-popover-panel:has(> .composer-actions-menu__list)
+    > .responsive-dialog-header {
+    padding: var(--k-space-4);
+  }
+
   .composer-popover-panel .composer-mode-sheet__notes {
-    padding-inline: calc(var(--k-space-1) + var(--k-space-4));
+    padding-inline: calc(var(--k-space-1) + var(--k-space-3));
   }
 
   .responsive-surface-actions {
@@ -6104,7 +6342,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      padding keeps the bar's controls above the inset while the bar background
      still fills the pill zone. env()-backed --safe-bottom is 0px on desktop. */
   .chat-dock.is-collapsed .chat-dock__header {
-    padding-bottom: calc(var(--space-2) + var(--safe-bottom));
+    padding-bottom: var(--safe-bottom);
   }
 
   .active-work-frame__file {
@@ -8264,10 +8502,11 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 .chat-dock__mobile-eyebrow {
   max-width: 100%;
   overflow: hidden;
-  color: var(--accent-primary);
+  /* Muted, as the open chat's bar draws the same line: the accent is for
+     actions and selection, and this line is neither. */
+  color: var(--k-text-muted);
   font-size: var(--k-text-sm);
   font-weight: 600;
-  letter-spacing: 0.02em;
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -8294,16 +8533,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 
 .chat-dock__mobile-activity.is-active {
   color: var(--accent-primary);
-}
-
-.chat-dock__mobile-activity-dot {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--warning-primary);
 }
 
 /* Assistant answer widths are independent of the user's bubble width. */
@@ -8371,10 +8600,13 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
        double rule, and with the toolbar hidden it drew a bright line along
        the status bar. */
     border-top: 0;
-    /* The 44px mobile dock controls overhang the nominal header line box by a
-       few pixels. Keep that hit target below the toolbar while preserving the
-       visual-viewport bottom exactly. */
-    --chat-dock-toolbar-clearance: 4px;
+    /* The sheet stands flush under the toolbar's hairline. Its 44px controls
+       sit inside the bar, under the grab band, so they no longer overhang
+       the bar's top by the 4px this used to hold off; a gap there showed
+       the page as a sliver between the toolbar and the band. The variable
+       stays for a notice that reserves room above the sheet
+       (OfflineReadingBoundary.css). */
+    --chat-dock-toolbar-clearance: 0px;
     top: calc(
       var(--chat-visual-viewport-top) +
       var(--app-toolbar-total-height) +
@@ -8552,32 +8784,76 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   /* Full-screen geometry follows viewport resizes immediately. An explicit
      snap animates its translation in useMobileDockHeaderMotion. */
 
-  /* Now that the bar is the primary way to resize the dock, the grip has to
-     read as a handle rather than decoration. */
-  .chat-dock__resize-grip {
-    width: 56px;
-    height: 5px;
-    border-radius: var(--radius-pill);
-    background: var(--text-muted);
-    opacity: 0.5;
+  /* Where a phone dock starts. Its top edge is a grab band: a full-width
+     strip a step off the panel with the grip centred in it, and the
+     sheet's upward shadow over the page. The band is there at every size,
+     at rest and mid-drag, so nothing moves when a drag begins; a drag or
+     keyboard focus tints it with the brand, as the desktop handle is. These
+     selectors outrank the shared hover tint, which a finger would leave on.
+
+     The row below starts under the band rather than behind it, so the grip
+     never sits on the title, a two-line title is centred in the 44px row,
+     and the row's controls keep their whole 44px (the old 14px strip lay
+     over their top edge). The edge is drawn without a border: a border's
+     width differed by state (2px open, 1px collapsed, none full screen)
+     and moved the row. */
+  .app__main > .chat-dock--bottom {
+    border-top: 0;
+    box-shadow: var(--st-elev-sheet);
   }
 
-  .chat-dock__resize-handle::after {
-    width: 56px;
-    height: 5px;
-    border-radius: var(--radius-pill);
-    background: var(--text-muted);
-    opacity: 0.5;
+  /* Full screen has no page above it to stand over. */
+  .app__main > .chat-dock--bottom.is-maximized:not(.is-dragging) {
+    box-shadow: none;
   }
 
-  .chat-dock.is-dragging .chat-dock__resize-grip {
-    opacity: 1;
-    background: var(--accent-primary);
+  .chat-dock--bottom .chat-dock__header {
+    padding-block: var(--dock-grip-band) 0;
   }
 
-  .chat-dock.is-dragging .chat-dock__resize-handle::after {
-    opacity: 1;
-    background: var(--accent-primary);
+  .app__main > .chat-dock--bottom > .chat-dock__resize-handle {
+    height: var(--dock-grip-band);
+    /* A rule clips by default, which would cut its grab area off. */
+    overflow: visible;
+    /* Solid, so the edge reads whatever shows through the row under it. */
+    background: color-mix(in srgb, var(--k-text-muted) 22%, var(--k-panel));
+  }
+
+  .app__main > .chat-dock--bottom > .chat-dock__resize-handle:focus-visible,
+  .app__main > .chat-dock--bottom.is-dragging > .chat-dock__resize-handle {
+    background: color-mix(in srgb, var(--k-brand) 30%, var(--k-panel));
+  }
+
+  /* The strip's own grab area reaches a band above the dock, as a sheet's
+     handle does, instead of down over the row's controls. The row is a drag
+     surface too. */
+  .app__main > .chat-dock--bottom > .chat-dock__resize-handle::before {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--k-space-2)) 0 0;
+  }
+
+  /* Flush under the toolbar there is no page above to reach into. */
+  .app__main
+    > .chat-dock--bottom.is-maximized:not(.is-dragging)
+    > .chat-dock__resize-handle::before {
+    inset: 0;
+  }
+
+  .app__main > .chat-dock--bottom > .chat-dock__resize-handle::after {
+    width: calc(var(--touch-target-min) + var(--k-space-3));
+    height: calc(var(--dock-grip-band) / 2);
+    border-radius: var(--st-radius-pill);
+    background: var(--k-text-muted);
+  }
+
+  .app__main
+    > .chat-dock--bottom
+    > .chat-dock__resize-handle:focus-visible::after,
+  .app__main
+    > .chat-dock--bottom.is-dragging
+    > .chat-dock__resize-handle::after {
+    background: var(--k-text);
   }
 }
 
@@ -8594,6 +8870,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   :root {
     --app-toolbar-height: 44px;
     --chat-dock-header-height: 45px;
+    /* The 45px bar has no row to give the band, so the band lies over the
+       row's top edge at half its height, clear of the centred title. */
+    --dock-grip-band: var(--k-space-1);
   }
 
   .app__main .app-toolbar {
@@ -8671,7 +8950,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   }
 
   /* Empty metadata yields the limited height to editing. Keep connection
-     status, next-turn destinations and transcript navigation visible. */
+     status and next-turn destinations visible. */
   .app__main
     .chat-dock--bottom
     .chat-input:has(textarea:focus)
@@ -8679,8 +8958,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
       :has(
         .chat-input__next-turn-notice,
         .chat-input__composer-notice,
-        .chat-status-pill,
-        .chat-scroll-to-bottom
+        .chat-status-pill
       )
     ) {
     display: none;
@@ -9007,24 +9285,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      floor via .button. */
   font-size: var(--k-text-sm);
   padding: 0 var(--space-4);
-}
-
-/* Positioning only — color, border, background, hover, and focus-visible all
-   come from the shared `.button.button--secondary` treatment this element
-   also carries (station#3150's own fix for the same "unowned button" shape,
-   already proven immediately above at `.session-history-controls__more`). A
-   bespoke rule here previously duplicated that styling AND lost to
-   `button:hover` on specificity, so hover never took effect.
-   Pair the shared button class so compact sizing survives SDK stylesheet
-   injection after the shell entry stylesheet. */
-.button.session-history-error__retry {
-  align-self: flex-start;
-  margin-top: 2px;
-  /* `.button` alone is a primary-sized 10px/16px control at --text-lg — too
-     large for a secondary affordance inside a compact alert. Matches
-     `.session-history-controls__more`'s own override of the same base. */
-  padding: 6px 12px;
-  font-size: var(--k-text-sm);
 }
 
 .elapsed-wait {

@@ -30,8 +30,13 @@ import {
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
+import { STATION_DEFAULT_ORCHESTRATION_TOOLS } from '@kontourai/station-contracts/agent';
 import { CLIENT_ORIGIN_HEADER } from '@kontourai/station-contracts/client-origin';
-import { DELEGATION_PROVENANCE_METADATA_KEY } from '@kontourai/station-contracts/provider';
+import {
+  DELEGATION_PROVENANCE_METADATA_KEY,
+  STATION_SESSION_TOOLS_METADATA_KEY,
+  STATION_TOOLS_START_PARAMETER_METADATA_KEY,
+} from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -89,6 +94,7 @@ import {
   INTERNAL_PROXY_CALLER_HEADER,
   INTERNAL_TENANT_HEADER,
 } from '../../../utils/internal-api-token.js';
+import { builtinStationControlServerPath } from '../../bootstrap/station-control-runtime-env.js';
 import {
   INTERNAL_TURN_CORRELATION_HEADER,
   issueAuthorizedTurnCorrelationHandoff,
@@ -132,6 +138,23 @@ const support = vi.hoisted(() => ({
    * conversation's recorded owner) lags the start call as it can under load.
    */
   startEventDelayMs: 0,
+  /**
+   * #6067: the Station-wide switch for the default orchestration tools, as
+   * the runtime gives it to the service and the Agent resolver. `undefined`
+   * wires neither, which is every other test in this file.
+   */
+  defaultTools: undefined as boolean | undefined,
+  /** #6067: caller sessions whose start recorded Station's default tools. */
+  defaultSetCallers: new Set<string>(),
+  /** Agents the config loader knows: name, owning Project, own tool rules. */
+  agents: new Map<
+    string,
+    { name: string; project?: string; tools?: Record<string, unknown> }
+  >(),
+  /** A Project's `agents` list (absent: every global Agent). */
+  projectAgents: new Map<string, string[]>(),
+  /** The Agent each caller session runs. */
+  callerAgents: new Map<string, string>(),
 }));
 
 vi.mock('../runtime-route-support.js', () => {
@@ -368,6 +391,11 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     support.routeBase = undefined;
     support.conversationRuns = undefined;
     support.startEventDelayMs = 0;
+    support.defaultTools = undefined;
+    support.defaultSetCallers.clear();
+    support.agents.clear();
+    support.projectAgents.clear();
+    support.callerAgents.clear();
     for (const close of closers.splice(0)) await close();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
@@ -390,13 +418,32 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     const adapter = new RecordingAcpAdapter(recordedOwner);
     const logger = { debug: vi.fn(), warn: vi.fn() };
     const adapters: ProviderAdapterShape[] = [adapter];
+    const defaultToolsEnabled =
+      support.defaultTools === undefined
+        ? undefined
+        : () => support.defaultTools === true;
     const resolveAgent = createSessionAgentResolver({
+      ...(defaultToolsEnabled
+        ? { stationDefaultToolsEnabled: defaultToolsEnabled }
+        : {}),
       loadAgentSpec: async (slug) =>
         slug === 'writer' ? { name: 'Writer', prompt: '' } : null,
-      resolveToolServer: async () => null,
+      resolveToolServer: async (id) =>
+        defaultToolsEnabled && id === 'station-control'
+          ? ({
+              id,
+              kind: 'mcp',
+              transport: 'stdio',
+              command: 'node',
+              args: [builtinStationControlServerPath()],
+            } as never)
+          : null,
       resolveSkillDir: async () => null,
     });
     const service = new OrchestrationService({
+      ...(defaultToolsEnabled
+        ? { stationDefaultToolsEnabled: defaultToolsEnabled }
+        : {}),
       adapterRegistry: {
         register() {},
         get: (provider: string) =>
@@ -569,6 +616,12 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
         getProjectHomeDir: () => homeDir,
         loadAppConfig: () => ({}),
         getLaunchabilityRevision: () => 0,
+        // As `ConfigLoader.loadAgent` does: an unknown Agent throws.
+        loadAgent: async (slug: string) => {
+          const agent = support.agents.get(slug);
+          if (!agent) throw new Error(`Agent '${slug}' not found`);
+          return agent;
+        },
       },
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       ...(options.privateMemories
@@ -599,7 +652,15 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
             ) => run(),
           }
         : {}),
-      agentService: { listAgents: () => [] },
+      agentService: {
+        listAgents: () => [],
+        // The calling session's own Agent, as the delegation lineage reads it.
+        getAgent: async (slug: string) => {
+          const agent = support.agents.get(slug);
+          if (!agent) throw new Error(`Agent '${slug}' not found`);
+          return agent;
+        },
+      },
       agentMetadataMap: new Map(),
       agentFixedTokens: new Map(),
       agentTools: new Map(),
@@ -638,7 +699,21 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
             ).firstStartedMetadataOfThread(threadId);
           // An adopted session: its delegation lineage is named by its
           // engine, with no Agent spec to read.
-          const identity = { adoptedFromThreadId: 'attached' };
+          const identity = {
+            adoptedFromThreadId: 'attached',
+            // #6067: the reserved record a person's own chat start wrote.
+            ...(support.defaultSetCallers.has(threadId)
+              ? {
+                  [STATION_SESSION_TOOLS_METADATA_KEY]: {
+                    version: 1,
+                    tools: 'orchestration',
+                  },
+                }
+              : {}),
+            ...(support.callerAgents.has(threadId)
+              ? { agentSlug: support.callerAgents.get(threadId) }
+              : {}),
+          };
           const project = callerProject(threadId);
           return project
             ? { ...identity, [SESSION_LOCAL_PROJECT_ID_METADATA_KEY]: project }
@@ -652,7 +727,12 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
             (entry) => entry.slug === slug,
           );
           if (!project) throw new Error('no project');
-          return { id: project.id };
+          const agents = support.projectAgents.get(slug);
+          return {
+            id: project.id,
+            name: project.slug,
+            ...(agents ? { agents } : {}),
+          };
         },
       }),
       taskGraphService: { listTasks: () => [] },
@@ -1638,6 +1718,266 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     ]);
     expect(adapter.starts.map((start) => start.cwd)).toEqual([folder]);
     expect(realpathSync(folder)).toBe(join(root, 'proj', 'sub'));
+  });
+
+  // #6067 second review, findings 4 and 5: what a chat's default tools were
+  // admitted to start is decided again where the engine is spawned, on
+  // either credential: the folder (as for any constrained caller), the start
+  // decision and the target Agent's availability. Any change refuses the
+  // start. The same caller without the record is not decided, as before.
+  describe("a chat's default tools are decided again where the engine is spawned", () => {
+    const inOwnProject = () =>
+      DISPATCH['POST /delegations']({
+        kind: 'project',
+        projectSlug: 'project-a-slug',
+      });
+    const arrange = () => {
+      const paths = layout();
+      support.agents.set('writer', { name: 'Writer' });
+      support.agents.set('claude-code', { name: 'Claude Code' });
+      support.callerAgents.set('op-caller-a', 'claude-code');
+      return paths;
+    };
+    const CHANNELS = ['bound', 'delegated-custody'] as const;
+    // Each change, made at the two seams the dispatch crosses after the
+    // route admitted it.
+    const CHANGES: Array<[string, () => void]> = [
+      [
+        'the Project’s Agent list now leaves the Agent out',
+        () => support.projectAgents.set('project-a-slug', ['someone-else']),
+      ],
+      [
+        'another Project now owns the Agent',
+        () =>
+          support.agents.set('writer', {
+            name: 'Writer',
+            project: 'project-b-slug',
+          }),
+      ],
+      [
+        'Station can no longer read the Agent',
+        () => {
+          support.agents.delete('writer');
+        },
+      ],
+      [
+        'the chat’s own Agent now asks first',
+        () =>
+          support.agents.set('claude-code', {
+            name: 'Claude Code',
+            tools: {
+              askBeforeUse: ['mcp/station-orchestration/delegate_task'],
+            },
+          }),
+      ],
+    ];
+
+    test.each(CHANNELS)(
+      '%s: with nothing changed the task starts in its own Project',
+      async (channel) => {
+        const { base, adapter } = await setup();
+        const { root } = arrange();
+        support.defaultSetCallers.add('op-caller-a');
+        const request = inOwnProject();
+        const response = await post(
+          base,
+          request.path,
+          as(channel, 'op-caller-a'),
+          request.body,
+        );
+        expect([response.status, response.code], response.detail).toEqual([
+          200,
+          undefined,
+        ]);
+        expect(adapter.starts.map((start) => start.cwd)).toEqual([
+          join(root, 'proj'),
+        ]);
+      },
+    );
+
+    describe.each(CHANNELS)('%s', (channel) => {
+      test.each(CHANGES)(
+        'after the route admitted it, %s: refused at the spawn, nothing starts',
+        async (_label, change) => {
+          for (const seam of ['afterAdmission', 'beforeSpawn'] as const) {
+            const { base, adapter } = await setup();
+            arrange();
+            support.defaultSetCallers.add('op-caller-a');
+            support[seam] = change;
+            const request = inOwnProject();
+            const response = await post(
+              base,
+              request.path,
+              as(channel, 'op-caller-a'),
+              request.body,
+            );
+            expect(
+              [seam, response.status, response.code],
+              response.detail,
+            ).toEqual([seam, 403, OUT_OF_SCOPE]);
+            expect(adapter.starts).toEqual([]);
+            // Each seam runs against its own Station.
+            for (const close of closers.splice(0)) await close();
+            support.projectAgents.clear();
+            support.agents.clear();
+          }
+        },
+      );
+    });
+
+    test('bound: the folder is held at the spawn too. A folder swapped after admission is refused', async () => {
+      const { base, adapter } = await setup();
+      const { root } = arrange();
+      support.defaultSetCallers.add('op-caller-a');
+      support.beforeSpawn = () => {
+        renameSync(join(root, 'proj', 'sub'), join(root, 'proj', 'sub-was'));
+        symlinkSync(
+          join(root, 'ws', 'other', 'sub'),
+          join(root, 'proj', 'sub'),
+        );
+      };
+      const request = DISPATCH['POST /delegations']({
+        kind: 'project',
+        projectSlug: 'project-a-slug',
+        cwd: join(root, 'proj', 'sub'),
+      });
+      const response = await post(
+        base,
+        request.path,
+        as('bound', 'op-caller-a'),
+        request.body,
+      );
+      expect([response.status, response.code], response.detail).toEqual([
+        403,
+        OUT_OF_SCOPE,
+      ]);
+      expect(adapter.starts).toEqual([]);
+    });
+
+    test.each(CHANGES)(
+      'the same caller without the record is not decided: %s, and the task still starts',
+      async (_label, change) => {
+        const { base, adapter } = await setup();
+        arrange();
+        support.beforeSpawn = change;
+        const request = inOwnProject();
+        const response = await post(
+          base,
+          request.path,
+          as('bound', 'op-caller-a'),
+          request.body,
+        );
+        expect([response.status, response.code], response.detail).toEqual([
+          200,
+          undefined,
+        ]);
+        expect(adapter.starts).toHaveLength(1);
+      },
+    );
+  });
+
+  // #6067 (review missing test 7): from the HTTP `/chat` route to what the
+  // engine adapter is handed. The route's own derivation of "a person's own
+  // chat" and its `stationTools` body field are what is under test, so the
+  // service and the Agent resolver are the real ones.
+  describe('the /chat route decides who starts with the default Station tools', () => {
+    const CORE = [...STATION_DEFAULT_ORCHESTRATION_TOOLS];
+    const chat = (extra: Record<string, unknown> = {}) => {
+      const request = DISPATCH['POST /chat']();
+      return { path: request.path, body: { ...request.body, ...extra } };
+    };
+    const handed = (adapter: {
+      starts: { input: ProviderSessionStartInput }[];
+    }) => {
+      expect(adapter.starts).toHaveLength(1);
+      const input = adapter.starts[0]!.input;
+      return {
+        record: input.metadata?.[STATION_SESSION_TOOLS_METADATA_KEY],
+        parameter:
+          input.metadata &&
+          STATION_TOOLS_START_PARAMETER_METADATA_KEY in input.metadata,
+        tools: input.agent?.toolServers?.find(
+          (server) => server.id === 'station-control',
+        )?.allowedTools,
+      };
+    };
+
+    test("a person's own chat (an operator credential) hands the engine the record and the eleven tools", async () => {
+      support.defaultTools = true;
+      const { base, adapter } = await setup();
+      const request = chat();
+      const response = await post(base, request.path, composer, request.body);
+      expect(response.status, response.detail).toBe(200);
+      expect(handed(adapter)).toEqual({
+        record: { version: 1, tools: 'orchestration' },
+        parameter: false,
+        tools: CORE,
+      });
+    });
+
+    test('the stationTools body field starts it with none, recorded as none', async () => {
+      support.defaultTools = true;
+      const { base, adapter } = await setup();
+      const request = chat({ stationTools: 'none' });
+      const response = await post(base, request.path, composer, request.body);
+      expect(response.status, response.detail).toBe(200);
+      expect(handed(adapter)).toEqual({
+        record: { version: 1, tools: 'none' },
+        parameter: false,
+        tools: undefined,
+      });
+    });
+
+    test('a start an agent caused through the same route (a Station Control caller) gets none', async () => {
+      support.defaultTools = true;
+      const { base, adapter } = await setup();
+      const request = chat();
+      const response = await post(
+        base,
+        request.path,
+        as('bound', 'op-caller-a'),
+        request.body,
+      );
+      expect(response.status, response.detail).toBe(200);
+      expect(handed(adapter)).toEqual({
+        record: undefined,
+        parameter: false,
+        tools: undefined,
+      });
+    });
+
+    test('a delegation is not a chat: the task it starts gets none', async () => {
+      support.defaultTools = true;
+      const { base, adapter } = await setup();
+      const request = DISPATCH['POST /delegations']();
+      const response = await post(base, request.path, composer, request.body);
+      expect(response.status, response.detail).toBe(200);
+      expect(handed(adapter)).toEqual({
+        record: undefined,
+        parameter: false,
+        tools: undefined,
+      });
+    });
+
+    // Review finding 6: with the switch off the same requests store what
+    // they stored before the record and the body field existed. The base
+    // commit's `/chat` schema had no `stationTools` field and stripped it, so
+    // its start metadata carried neither key, whatever the body said.
+    test.each([undefined, 'none'] as const)(
+      'with the switch off (stationTools: %s) the start carries neither the record nor the parameter, and no Station tools',
+      async (stationTools) => {
+        support.defaultTools = false;
+        const { base, adapter } = await setup();
+        const request = chat(stationTools ? { stationTools } : {});
+        const response = await post(base, request.path, composer, request.body);
+        expect(response.status, response.detail).toBe(200);
+        expect(handed(adapter)).toEqual({
+          record: undefined,
+          parameter: false,
+          tools: undefined,
+        });
+      },
+    );
   });
 
   test('a record supplied on a public start command is removed: only an admitted dispatch writes one', async () => {

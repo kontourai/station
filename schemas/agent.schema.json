@@ -194,6 +194,10 @@
           "type": "boolean",
           "description": "Include Station tool guidance when available. Defaults to true."
         },
+        "stationDefaults": {
+          "type": "boolean",
+          "description": "Whether this agent has the Station tools server (station-orchestration). Absent means Station's default, which is attached; false removes it; true adds it back. Its tools are chosen with station-orchestration_<tool> entries in available."
+        },
         "mcpMode": { "type": "string", "enum": ["add", "replace"] },
         "mcpLoading": {
           "type": "string",

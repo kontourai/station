@@ -64,8 +64,9 @@ the recorded text and delivery status.
 `controlTools` set the caller passes, which `effectiveStationControlTools`
 derives from the Agent's selection and `stationControlToolListable` at the
 engine's assurance (`stationControlAssuranceFor`: Claude `bound`; Codex `bound`
-when its bound channel carries the catalog, otherwise `delegated-custody`; ACP
-`delegated-custody`; other engines none). A section with no offered tool is
+when its bound channel carries the catalog, otherwise `delegated-custody`; ACP,
+OpenCode, Muse and the Copilot SDK `delegated-custody`; other engines none). A
+section with no offered tool is
 omitted. A delegated session gets child instructions and can start another
 tracked child when its recorded depth and inherited tool policy allow it.
 That request stays on the current Station in the caller's Project or global

@@ -94,9 +94,9 @@ export async function checkDictationRetry(
   ).toBeVisible();
   await expect(draft).toHaveValue('Review');
   await microphone.click();
-  await expect(microphone).toHaveAttribute('title', 'Click to stop');
+  await expect(microphone).toHaveAttribute('title', 'Stop dictating');
   await microphone.click();
-  await expect(microphone).toHaveAttribute('title', 'Click to speak');
+  await expect(microphone).toHaveAttribute('title', 'Dictate into the message');
   await expect(draft).toHaveValue('Review the release notes');
   expect(sends).toEqual([]);
 }

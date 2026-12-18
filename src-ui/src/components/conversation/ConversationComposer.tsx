@@ -15,9 +15,7 @@ export function ConversationComposer(
 ) {
   const pendingControls = (
     <div className="chat-controls-row">
-      <div className="chat-input__activity" ref={props.activityRef}>
-        {props.activity}
-      </div>
+      <div className="chat-input__activity">{props.activity}</div>
       <span className="chat-controls-row__spacer" />
       {props.turnInFlight && !props.stopInActivity && (
         <ConversationStopControl

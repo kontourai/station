@@ -37,6 +37,16 @@ export function computeAllowedApprovalDecisions(
       sessionGrantLabel: 'Allow server log queries for this session',
     }).map((choice) => ({ ...choice, requiresOwnerChat: true }));
   }
+  // #6067: one Agent and one target, answered by a person. No session,
+  // server or "allow everything" grant is offered: none could cover it.
+  if (event.approvalOrigin === 'default-tools-target') {
+    return approvalDecisions({
+      onceLabel: 'Approve',
+      singleCallApproval: true,
+    }).map((choice) =>
+      choice.decision === 'decline' ? { ...choice, label: 'Decline' } : choice,
+    );
+  }
   const { payload, provider } = event;
   const grant = toolRequestSessionGrantFromPayload(payload, provider);
   return approvalDecisions({

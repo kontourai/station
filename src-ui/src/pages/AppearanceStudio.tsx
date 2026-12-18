@@ -156,7 +156,10 @@ function BackgroundChoices({
                   key={key}
                   className="appearance-studio__choice"
                   aria-pressed={selected === key}
-                  onClick={() =>
+                  onClick={() => {
+                    // The background in use is not a change: a tap on it,
+                    // as when a finger lands there to scroll, previews nothing.
+                    if (selected === key) return;
                     onChange({
                       ...visual,
                       scene,
@@ -165,8 +168,8 @@ function BackgroundChoices({
                           ? undefined
                           : (visual?.landscape ?? 0.65),
                       background: undefined,
-                    })
-                  }
+                    });
+                  }}
                 >
                   <span className="appearance-studio__sample">
                     {key !== 'plain' && <StationLandscape scene={scene} />}

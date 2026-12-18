@@ -36,6 +36,20 @@ describe('station-control agent tools', () => {
     });
   });
 
+  // #6067: the Station tools server is the Agent's own setting, so the tool
+  // names it explicitly; a list that omits it says nothing about it.
+  test('an Agent can add or remove Station tools without supplying a server list', () => {
+    expect(buildAgentPayload({ stationTools: false })).toEqual({
+      tools: { stationDefaults: false },
+    });
+    expect(
+      buildAgentPayload({ mcpServers: ['reports'], stationTools: true }),
+    ).toEqual({ tools: { mcpServers: ['reports'], stationDefaults: true } });
+    expect(buildAgentPayload({ mcpServers: ['reports'] })).toEqual({
+      tools: { mcpServers: ['reports'] },
+    });
+  });
+
   test('create and update tool schemas declare the system-prompt budget themselves', async () => {
     const { registerAgentTools } = await import(
       '../station-control-agent-tools.js'
@@ -86,7 +100,18 @@ describe('station-control agent tools', () => {
       requested.push(new URL(c.req.url).pathname);
       return c.json({
         success: true,
-        data: [{ slug: 'reviewer' }, { slug: 'writer', name: 'Writer' }],
+        data: [
+          { slug: 'reviewer', toolsConfig: { stationDefaults: false } },
+          { slug: 'writer', name: 'Writer' },
+          {
+            slug: 'picky',
+            toolsConfig: {
+              mcpServers: [],
+              available: ['station-orchestration_get_task'],
+            },
+          },
+          { slug: 'station' },
+        ],
       });
     });
     app.all('*', (c) => {
@@ -127,16 +152,35 @@ describe('station-control agent tools', () => {
         slug: 'writer',
       })) as ToolResult;
       expect(found.isError).toBeUndefined();
-      expect(JSON.parse(found.content[0]!.text)).toEqual({
-        success: true,
-        data: { slug: 'writer', name: 'Writer' },
+      // The effective Station tools are shown, Station's default included:
+      // this Agent stores nothing about them.
+      const read = async (slug: string) =>
+        JSON.parse(
+          ((await handlers.get('get_agent')!({ slug })) as ToolResult)
+            .content[0]!.text,
+        ).data;
+      const writer = JSON.parse(found.content[0]!.text);
+      expect(writer.success).toBe(true);
+      expect(writer.data).toMatchObject({ slug: 'writer', name: 'Writer' });
+      expect(writer.data.stationTools).toMatchObject({
+        serverId: 'station-orchestration',
+        attachment: 'default',
       });
+      expect(writer.data.stationTools.tools).toHaveLength(11);
+      expect((await read('reviewer')).stationTools).toEqual({
+        serverId: 'station-orchestration',
+        attachment: 'removed',
+        tools: [],
+      });
+      expect((await read('picky')).stationTools.tools).toEqual(['get_task']);
+      // The Station Agent has all of Station Control instead.
+      expect(await read('station')).toEqual({ slug: 'station' });
 
       const missing = (await handlers.get('get_agent')!({
         slug: 'nobody',
       })) as ToolResult;
       expect(missing.isError).toBe(true);
-      expect(requested).toEqual(['/agents', '/agents']);
+      expect(requested).toEqual(new Array(5).fill('/agents'));
     } finally {
       if (previousBase === undefined) delete process.env.STATION_API_BASE;
       else process.env.STATION_API_BASE = previousBase;

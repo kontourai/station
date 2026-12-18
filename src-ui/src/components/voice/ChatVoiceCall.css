@@ -99,6 +99,26 @@
   align-items: center;
   justify-content: center;
 }
+/* Talk in the composer row. The row gives every tool its 44px square and
+   ink; this sets the glyph to the size its neighbours draw theirs. */
+.chat-voice-call-open {
+  font-size: var(--k-text-lg);
+}
+/* The ink the microphone and the paperclip rest in, set on the glyph: the
+   row's own rule owns the button's colour. Hover takes the row's. */
+.chat-voice-call-open:not(:hover) > svg {
+  color: var(--k-text-muted);
+}
+/* The consent line and the settings link start where the sentences above
+   them do; only buttons centre their words. */
+.chat-voice-call :is(label, a) {
+  justify-content: flex-start;
+}
+/* The failure row keeps the state family's own padding; pulling it out by
+   that much lines its mark up with the agent above and its link with Cancel. */
+.chat-voice-call__needs {
+  margin-inline: calc(-1 * var(--st-row-x));
+}
 .chat-voice-call--compact {
   z-index: var(--layer-floating-action);
   border-radius: var(--k-radius-md);

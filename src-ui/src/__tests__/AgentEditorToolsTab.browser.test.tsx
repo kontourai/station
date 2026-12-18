@@ -14,6 +14,14 @@ vi.mock('@kontourai/station-sdk', () => ({
 }));
 vi.mock('@kontourai/station-sdk/tool-library', () => ({
   useToolLibrary: () => ({}),
+  // A Station that cannot answer the Station tools read shows no such row;
+  // `agent-station-tools.browser.test.ts` (with the server's read) covers the row itself.
+  useAgentStationTools: () => ({
+    data: null,
+    isPending: false,
+    isError: false,
+    isFetching: false,
+  }),
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),

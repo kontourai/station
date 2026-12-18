@@ -114,7 +114,10 @@ import {
   transcriptCarriesFailureText,
   transcriptShowsFailureSurface,
 } from '../../utils/sessionFailure';
-import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  describeReadFailureDetail,
+  describeStationFailure,
+} from '../../utils/stationFailure';
 import { steerRefusalMessage } from '../../utils/steerTurn';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
@@ -673,8 +676,6 @@ function LiveConversationBody({
   onResendFromMessage,
   setShowStatsPanel,
 }: ConversationBodyProps) {
-  const [scrollControlsTarget, setScrollControlsTarget] =
-    useState<HTMLDivElement | null>(null);
   const composerLayoutReservationRef = useRef<(() => void) | null>(null);
   const hostAgents = useAgents();
   const connection = useConversationConnection();
@@ -927,11 +928,15 @@ function LiveConversationBody({
       workObservation?.failed(conversationKey);
     }
   }, [workObservation, unverifiedOpen, conversationKey, activeSession.replay]);
-  const observationUnavailable =
-    unverifiedOpen ||
-    Boolean(
-      transcript.enabled && (transcript.error || transcript.upgradeRequired),
-    );
+  // A failed history read is reported once Station has stopped re-reading it.
+  // Until then the stream's own status (Reconnecting, Catching up) is the one
+  // signal, here and in the status pill.
+  const historyFailed = Boolean(
+    transcript.enabled &&
+      (transcript.error || transcript.upgradeRequired) &&
+      !transcript.recovering,
+  );
+  const observationUnavailable = unverifiedOpen || historyFailed;
   const transcriptReadFailed = Boolean(transcript.enabled && transcript.error);
   const reloadTranscript = transcript.reload;
   const pendingResyncs = useRef(new Set<string>());
@@ -1018,7 +1023,8 @@ function LiveConversationBody({
    * the composer — three contradictory claims about a healthy conversation.
    */
   const transcriptPending =
-    transcript.catchingUp || (transcript.enabled && !transcript.settled);
+    transcript.catchingUp ||
+    (transcript.enabled && (!transcript.settled || transcript.recovering));
   /*
    * station#2530 review 2: `transcript.catchingUp` legitimately blanks
    * `transcript.messages` for BACKGROUND refetches too — a revision bump
@@ -1265,8 +1271,6 @@ function LiveConversationBody({
         transcriptShowsFailureSurface(renderedSession.messages)))
       ? null
       : failureText;
-  const historyFailure =
-    transcript.enabled && (transcript.upgradeRequired || transcript.error);
   /**
    * station#3386. The bounded window read has two per-event budgets, and both
    * used to be silent: a payload over the serialized ceiling comes back as
@@ -1305,22 +1309,24 @@ function LiveConversationBody({
       {elidedHistoryText}
     </details>
   ) : undefined;
-  const historyFailureNotice = historyFailure ? (
-    <div className="session-history-error" role="alert">
-      <strong>Session history is unavailable.</strong>
-      <span className="session-history-error__detail">
-        {transcript.upgradeRequired
-          ? ' Update Station to use bounded managed-session history.'
-          : ` ${describeStationFailure(transcript.error, station).body}`}
-      </span>
-      <button
-        type="button"
-        className="button button--secondary session-history-error__retry"
-        onClick={() => void transcript.reload()}
-      >
-        Retry
-      </button>
-    </div>
+  // One notice for a failed history read: a row over the rows still held, or
+  // the empty transcript's own state when there are none.
+  const historyFailureNotice = historyFailed ? (
+    <ErrorState
+      variant={transcriptDisplayed ? 'compact' : 'prominent'}
+      title={
+        transcriptDisplayed
+          ? "Couldn't refresh messages"
+          : "Couldn't load messages"
+      }
+      description={
+        transcript.upgradeRequired
+          ? 'Update Station to read this chat.'
+          : describeReadFailureDetail(transcript.error, station)
+      }
+      onRetry={() => void transcript.reload()}
+      retrying={transcript.loading}
+    />
   ) : undefined;
   // The empty filler's loading wait (the filler names the wait itself).
   const showLoadingSkeleton = conversationLoading && !historyFailureNotice;
@@ -1571,10 +1577,12 @@ function LiveConversationBody({
       // session-status error has no renderer here and a global alert would
       // double-render failures that already have their own surfaces
       // (station#2600 review).
+      // The words alone: a notice is drawn as written, so a `[SYSTEM_EVENT]`
+      // tag in front of them was shown to the reader.
       addEphemeralMessage(activeSession.id, {
         role: 'system',
         endsWhen: 'dismissed',
-        content: `[SYSTEM_EVENT] ${describeStationFailure(error).body}`,
+        content: describeStationFailure(error).body,
       });
     },
     [activeSession.id, addEphemeralMessage],
@@ -2047,6 +2055,15 @@ function LiveConversationBody({
           <SystemEventMessage
             key={`${activeSession.id}-msg-${idx}`}
             messageKey={`${activeSession.id}-msg-${idx}`}
+            // Only a failed turn needs the person; an interruption and a
+            // plain system note state a fact, as transcript markers.
+            event={
+              turnInterruptedMatch
+                ? 'interrupted'
+                : chatErrorMatch
+                  ? 'error'
+                  : 'note'
+            }
             content={displayContent}
             details={translation?.disclosureRaw ? chatErrorText : undefined}
             troubleshoot={
@@ -2284,10 +2301,10 @@ function LiveConversationBody({
           }}
         />
       )}
-      {historyFailure &&
-        displayedTranscriptMessages.length > 0 &&
-        historyFailureNotice}
-      {sessionRecordPending && (
+      {transcriptDisplayed && historyFailureNotice}
+      {/* Only where nothing else speaks for the transcript: rows on screen
+          are the record, and a first load has its own stage. */}
+      {sessionRecordPending && !transcriptDisplayed && !showLoadingSkeleton && (
         <SkeletonList count={1} label="Reading this chat's record" />
       )}
       {sessionRecordUnreadable && (
@@ -2309,20 +2326,22 @@ function LiveConversationBody({
         />
       )}
       {sessionRecordMissing && (
-        <div
-          className="session-history-error"
-          role="alert"
-          data-testid="chat-dock-session-record-missing"
-        >
-          <strong>Session record missing.</strong>
-          <span className="session-history-error__detail">
-            {lastKnownTurn
-              ? ` Last known turn: ${lastKnownTurn.content}`
-              : lastSentInput
-                ? ` Last message you sent: ${lastSentInput}`
-                : ' Station recorded that this session started, but no turn record is available.'}
-          </span>
-        </div>
+        <ErrorState
+          variant="compact"
+          className="chat-dock__session-record-missing"
+          title="Session record missing."
+          description={
+            // Recorded text of any length: it wraps and scrolls in the
+            // notice rather than pushing the composer off a short dock.
+            <span className="session-history-error__detail">
+              {lastKnownTurn
+                ? `Last known turn: ${lastKnownTurn.content}`
+                : lastSentInput
+                  ? `Last message you sent: ${lastSentInput}`
+                  : 'Station recorded that this session started, but no turn record is available.'}
+            </span>
+          }
+        />
       )}
       {displayedTranscriptMessages.length === 0 && (
         /*
@@ -2390,14 +2409,15 @@ function LiveConversationBody({
               suppressStreamingRow: transcript.openTurnProjected,
               fontSize: chatFontSize,
               layoutHeight: dockHeight,
-              scrollControlsTarget,
               composerLayoutReservationRef,
               pendingSteerRef: setPendingSteerTarget,
               showReasoning,
               showToolDetails,
               renderOverride,
               renderAfterMessage,
-              emptyState: historyFailureNotice,
+              // The notice already sits over this list; an empty list under
+              // it claims nothing of its own.
+              emptyState: historyFailureNotice ? null : undefined,
               historyNotice: historyElisionNotice,
               transcriptFooter: settled ? (
                 <SettledConversationFooter
@@ -3429,7 +3449,6 @@ function LiveConversationBody({
                 conversationId={activeSession.conversationId}
               />
             }
-            activityRef={setScrollControlsTarget}
             layoutReservationRef={composerLayoutReservationRef}
             hasQuotedContext={chatInput.quotes.length > 0}
             queueEditTargetRef={setQueueEditTarget}
@@ -3810,12 +3829,10 @@ function LiveConversationBody({
                   componentProps={{
                     agent,
                     busy: isExecutionActive || turnInFlight,
+                    // A draft is not here: spoken words go out beside it
+                    // (`sendSpokenMessage`) and leave it as it is.
                     blocked: Boolean(
-                      chatInput.input ||
-                        chatInput.quotes.length ||
-                        chatInput.attachments.length ||
-                        chatInput.attachmentStages.length ||
-                        queueEditing ||
+                      queueEditing ||
                         stagedAgentChange ||
                         workspaceRefused ||
                         unavailableWorktreeNotice ||
@@ -3836,7 +3853,9 @@ function LiveConversationBody({
                       let accepted:
                         | { sessionId: string; turnId: string }
                         | undefined;
-                      await chatInput.handleSend(words, [], {
+                      const spoken: Parameters<
+                        typeof chatInput.sendSpokenMessage
+                      >[1] = {
                         startSignal: signal,
                         ambientContext: ambientContextForSend(
                           getComposedContext(),
@@ -3854,7 +3873,18 @@ function LiveConversationBody({
                               turnId: receipt.providerTurnId,
                             };
                         },
-                      });
+                      };
+                      // An empty composer keeps the ordinary send, which
+                      // returns refused words to it. One that holds a draft,
+                      // a quote or a file is left out of the send entirely.
+                      if (
+                        chatInput.input ||
+                        chatInput.quotes.length ||
+                        chatInput.attachments.length ||
+                        chatInput.attachmentStages.length
+                      )
+                        await chatInput.sendSpokenMessage(words, spoken);
+                      else await chatInput.handleSend(words, [], spoken);
                       return accepted;
                     },
                   }}
