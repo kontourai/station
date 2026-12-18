@@ -204,7 +204,29 @@
 
     "scripts/fixtures/knowledge-retrieval-final.json",
 
-    "scripts/fixtures/knowledge-retrieval-confirmation.json"
+    "scripts/fixtures/knowledge-retrieval-confirmation.json",
+
+    "scripts/fixtures/knowledge-retrieval-challenge.json",
+
+    "scripts/fixtures/knowledge-retrieval-replication.json",
+
+    "src-server/knowledge-store/adapters/__tests__/markdown-folder.test.ts",
+
+    "src-server/knowledge-store/adapters/markdown-folder.ts",
+
+    "src-server/services/knowledge/__tests__/knowledge-scan-utils.test.ts",
+
+    "src-server/services/knowledge/__tests__/local-recall.test.ts",
+
+    "src-server/services/knowledge/__tests__/recall-ranking.test.ts",
+
+    "src-server/services/knowledge/knowledge-scan-reader.ts",
+
+    "src-server/services/knowledge/knowledge-scan-utils.ts",
+
+    "src-server/services/knowledge/recall-postings.ts",
+
+    "src-server/services/knowledge/recall-precision.ts"
   ],
 
   "checks": [

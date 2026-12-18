@@ -68,6 +68,7 @@ export function reportDraftStart({
   const ownsDraft = () => Boolean(another?.isCurrent() && draftOpen());
   const openChatAction = (sessionId: string) => ({
     label: 'Open chat',
+    opensDestination: true,
     onClick: () => {
       if (isCurrent() && activeChatsStore.getSnapshot()[sessionId])
         focusChat(sessionId);

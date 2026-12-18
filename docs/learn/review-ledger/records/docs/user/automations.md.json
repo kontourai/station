@@ -10,6 +10,10 @@
   "limits": "Fixtures do not establish live GitHub delivery, paid model behavior or the timing of a deployed scheduler.",
 
   "sources": [
+    "src-server/tools/station-control-automation-proposal-tools.ts",
+
+    "src-server/tools/__tests__/station-control-policy-routes.test.ts",
+
     "src-ui/src/views/schedule/nextSevenDays.ts",
 
     "src-server/routes/operations/automations.ts",

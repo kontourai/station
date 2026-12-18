@@ -1234,8 +1234,11 @@ Agents or members. It requires `orchestration:read` for paired Devices and
 rechecks the current principal after probing. A refusal is 403; responses use
 `Cache-Control: no-store`. Success is `{success: true, data: {connections}}`.
 Each connection has `connectionId`, `provider`, and action records with
-`action`, `computedBy`, `state`, and `reason`. GitHub observes `gh auth status`
-on the host. Its success does not establish repository permissions. GitHub
+`action`, `computedBy`, `state`, and `reason`. GitHub observes `gh auth status
+--hostname github.com --no-refresh` on the host, so a status read never
+refreshes a credential. A GitHub CLI older than 2.103.0, which has no token
+refresh, rejects that flag by name and is asked once more without it within the
+same deadline. Success does not establish repository permissions. GitHub
 reports `update-status` as `unverified` with **GitHub Task updates** on
 and `unsupported` otherwise. Automatic issue closure is unsupported. Discord
 reports gateway state, and webhooks report configuration and active start
@@ -1255,7 +1258,7 @@ An older host may ignore the opt-in and omit metadata; omission is not a healthy
 account or a repository permission result.
 
 The metadata read runs the Station’s `gh auth status --hostname github.com --json
-hosts --no-refresh`, never `--show-token`. It selects one active account, refuses
+hosts --no-refresh`, with the same older-CLI retry, never `--show-token`. It selects one active account, refuses
 malformed/beyond-bound metadata, and projects only health, account and scopes.
 Process/output bounds are five seconds/8 KiB and results cache for ten seconds.
 JSON-mode exit zero alone is not sign-in proof. No credential refresh, login,
@@ -1291,10 +1294,13 @@ See the
 [contracts](contracts.md#integration-status-and-task-write-back) and
 [SDK](sdk.md#integration-capability-status-and-task-write-back).
 
-**Chat apps** exposes the history in Task Details. **GitHub Task updates**
-also exposes it for Tasks created from verified GitHub issues and adds the
-review and send controls. The read route checks Task authority independently
-of these previews. **Jira and Linear** also shows history on Tasks imported through that preview.
+**GitHub Task updates** lets you inspect history, review and send updates in Task
+Details for Tasks created from verified GitHub issues. **Jira and Linear**
+shows history on Tasks imported through that preview. The read route checks
+Task authority independently of those previews. Retiring **Chat apps** (#6294)
+leaves recorded attempts in the orchestration database, accessible through
+this route and the SDK. Station ignores any saved `chat-apps` choice in
+`<home>/config/feature-previews.json`.
 
 ## Create a Task from a chat proposal
 
@@ -2717,6 +2723,12 @@ through the selected provider/catalog; absent or unknown selector evidence does
 not create an arbitrary model binding. The response is SSE; failures before
 stream creation use HTTP errors, while failures during a stream must be handled
 as stream outcomes.
+A stream Station aborted itself (its caller went away, or a drain or restart
+cut the model off) sends a `finish` frame whose `finishReason` is `aborted`
+before `[DONE]` ([#6294](https://github.com/kontourai/station/issues/6294)).
+The Station engine records that turn as aborted, not completed, and does the
+same for a relayed stream that stops with neither a `finish` frame nor
+`[DONE]`.
 
 `options.clientTurnId` is a retry key. When omitted, Station generates one
 and returns it in the `X-Station-Client-Turn-Id` response header; cross-origin
@@ -7170,7 +7182,29 @@ refuses is not checked (its git origin is not fetched); it is listed in
 `managedByPolicy` as `{name, message}` with the policy sentence, not as an
 error. Older servers omit the field.
 
+For comparable semantic versions the catalog scan reports only newer
+versions. While the Plugin updates preview is active, enrolled installations
+use their own checks and are omitted from ordinary update results.
+
+### Publisher updates
+
+`POST /api/plugins/:name/releases` requires a personal Station, the local
+operator, person approval and authority to choose commands. A disabled
+preview returns 404 with `feature_preview_disabled`. Send `action: "read"`
+for the current version, default, policy and review revision. Include that
+revision on every mutation. `save` accepts `defaultMode` and `policy`.
+`check` discovers the candidate. `apply` requires its exact `digest`.
+`rollback` restores retained code and pins it. `forget` returns the app to
+ordinary updates. A 200 returns `{success: true, data: PluginUpdateView}`.
+Inspect `message` and `version` for a deferred installation or verified
+recovery. An invalid request returns 400. A conflict or failed verification
+can return 409. Refresh before deciding again. See
+[publisher updates](../guides/plugins.md#follow-publisher-releases).
+
 ### Update Plugin
+
+While the preview is active, an enrolled app rejects ordinary updates with
+409. Use its publisher controls or remove the policy first.
 
 `POST /api/plugins/:name/update` uses the person-approval predicate and resolves
 the installed identity/current generation. A managed installation selects new

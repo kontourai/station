@@ -878,6 +878,14 @@ export function streamPrimaryAgentChat({
       }
 
       const results = await pipeline.finalize();
+      // #6294: a stream this route aborted (its caller went away, or a
+      // Station drain or restart cut the model off) still ends with [DONE],
+      // so say how it ended first. A relaying engine otherwise reads the
+      // partial reply as a completed turn.
+      if (abortController.signal.aborted)
+        await streamWriter.write(
+          `data: ${JSON.stringify({ type: 'finish', finishReason: 'aborted' })}\n\n`,
+        );
       await requireStableRuntimeConfigurationAcross(
         ctx,
         configurationLease,

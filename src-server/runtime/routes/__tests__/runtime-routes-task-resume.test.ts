@@ -14,6 +14,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
+import { TASK_RESUME_WINDOW_MS } from '@kontourai/station-contracts/task-resume';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -82,6 +83,7 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
   const closers: Array<() => Promise<void> | void> = [];
 
   afterEach(async () => {
+    vi.useRealTimers();
     __resetStationControlMcpTokensForTests();
     for (const close of closers.splice(0)) await close();
     vi.unstubAllEnvs();
@@ -305,7 +307,7 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
       call(bearer(OPERATOR_CREDENTIAL), method, path, body);
 
     /** A done GitHub Task an earlier dispatch led, through the real routes. */
-    const doneTask = async () => {
+    const doneTask = async (status: 'done' | 'canceled' = 'done') => {
       const { task } = await taskGraph.createTaskForWorkItem(
         { projectId: PROJECT, title: 'Fix it', workItemRef: REF },
         AT,
@@ -326,7 +328,7 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
       );
       expect(optIn.status).toBe(200);
       const ended = await asOperator('PATCH', `/api/tasks/${task.id}/status`, {
-        status: 'done',
+        status,
       });
       expect(ended.status).toBe(200);
       return taskGraph.readTask(task.id)!;
@@ -612,5 +614,97 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
     expect(replay.status).toBeGreaterThanOrEqual(401);
     expect(replay.status).toBeLessThan(404);
     expect(JSON.stringify(replay.json)).not.toContain('resumedBy');
+  });
+
+  // #6294 qualification: the live switch is read per request, so turning the
+  // preview off again withdraws both the confirmation and the write, and
+  // turning it back on finds the same eligible Task unchanged.
+  test('off, on and off again: only the on state answers, and the off states write nothing', async () => {
+    const e = await setup();
+    const done = await e.doneTask();
+    const bytes = e.graphBytes();
+    const path = `/api/tasks/${done.id}/resume`;
+    expect(await e.asOperator('GET', path)).toMatchObject({
+      status: 404,
+      json: { code: 'task_resume_unavailable' },
+    });
+
+    await e.featurePreviews.setEnabled('task-resume', true);
+    const on = await e.asOperator('GET', path);
+    expect(on.status, JSON.stringify(on.json)).toBe(200);
+    expect(on.json.data).toMatchObject({ status: 'done', supported: true });
+    expect(on.json.data.refusal).toBeUndefined();
+
+    await e.featurePreviews.setEnabled('task-resume', false);
+    expect(await e.asOperator('GET', path)).toMatchObject({
+      status: 404,
+      json: { code: 'task_resume_unavailable' },
+    });
+    expect(await e.asOperator('POST', path, e.body(done))).toMatchObject({
+      status: 404,
+      json: { code: 'task_resume_unavailable' },
+    });
+    expect(e.graphBytes()).toBe(bytes);
+
+    await e.featurePreviews.setEnabled('task-resume', true);
+    const resumed = await e.asOperator('POST', path, e.body(done));
+    expect(resumed.status, JSON.stringify(resumed.json)).toBe(200);
+    expect(e.taskGraph.readTask(done.id)).toMatchObject({ status: 'ready' });
+  });
+
+  // #6294 qualification: the 14-day window measured from `endedAt` at the
+  // mounted route, with the server clock on each side of the edge.
+  test('the confirmation and the write agree on the 14-day edge: inside at the edge, expired one millisecond later', async () => {
+    const e = await setup();
+    await e.featurePreviews.setEnabled('task-resume', true);
+    const done = await e.doneTask();
+    const path = `/api/tasks/${done.id}/resume`;
+    const ended = Date.parse(done.endedAt!);
+    const deadline = new Date(ended + TASK_RESUME_WINDOW_MS).toISOString();
+    vi.useFakeTimers({ toFake: ['Date'] });
+
+    vi.setSystemTime(ended + TASK_RESUME_WINDOW_MS + 1);
+    const late = await e.asOperator('GET', path);
+    expect(late.status, JSON.stringify(late.json)).toBe(200);
+    expect(late.json.data).toMatchObject({
+      deadline,
+      refusal: 'task_resume_expired',
+    });
+    const bytes = e.graphBytes();
+    expect(await e.asOperator('POST', path, e.body(done))).toMatchObject({
+      status: 409,
+      json: { code: 'task_resume_expired' },
+    });
+    expect(e.graphBytes()).toBe(bytes);
+
+    vi.setSystemTime(ended + TASK_RESUME_WINDOW_MS);
+    const edge = await e.asOperator('GET', path);
+    expect(edge.json.data).toMatchObject({ deadline });
+    expect(edge.json.data.refusal).toBeUndefined();
+    const resumed = await e.asOperator('POST', path, e.body(done));
+    expect(resumed.status, JSON.stringify(resumed.json)).toBe(200);
+    expect(resumed.json.data.task).toMatchObject({ status: 'ready' });
+  });
+
+  test('a canceled Task stays ended: the confirmation says why and the write is refused without change', async () => {
+    const e = await setup();
+    await e.featurePreviews.setEnabled('task-resume', true);
+    const canceled = await e.doneTask('canceled');
+    expect(canceled).toMatchObject({ status: 'canceled' });
+    expect(canceled.endedAt).toBeDefined();
+    const path = `/api/tasks/${canceled.id}/resume`;
+    const bytes = e.graphBytes();
+    const view = await e.asOperator('GET', path);
+    expect(view.status, JSON.stringify(view.json)).toBe(200);
+    expect(view.json.data).toMatchObject({
+      status: 'canceled',
+      supported: true,
+      refusal: 'task_resume_canceled',
+    });
+    expect(await e.asOperator('POST', path, e.body(canceled))).toMatchObject({
+      status: 409,
+      json: { code: 'task_resume_canceled' },
+    });
+    expect(e.graphBytes()).toBe(bytes);
   });
 });

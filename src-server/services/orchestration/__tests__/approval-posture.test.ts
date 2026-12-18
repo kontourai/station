@@ -969,12 +969,26 @@ describe('server-ordered approval posture (#2436)', () => {
       });
     });
 
-    test('full access on a confined Station-governed engine applies Auto', async () => {
-      await startOn('t-opencode-confined', 'opencode', {
-        approvalMode: 'never',
-      });
-      expect(acp.starts.at(-1)?.modelOptions?.approvalMode).toBe('auto');
-    });
+    test.each(['station', 'requests'] as const)(
+      'refuses workspace full access before starting an ACP engine with %s control',
+      async (control) => {
+        acpControls = { opencode: control };
+        await expect(
+          startOn('t-opencode-confined', 'opencode', {
+            approvalMode: 'never',
+          }),
+        ).rejects.toMatchObject({
+          code: 'confinement_mechanism_unavailable',
+          receipt: { status: 'rejected' },
+        });
+        expect(acp.starts).toHaveLength(0);
+        expect(
+          store
+            .listEvents('t-opencode-confined')
+            .some((e) => e.payload.method === 'session.started'),
+        ).toBe(false);
+      },
+    );
 
     test('an engine that decides for itself takes no posture, and a carried one is refused', async () => {
       stationDefault = 'auto';
@@ -1132,7 +1146,7 @@ describe('server-ordered approval posture (#2436)', () => {
         modelOptions: { approvalMode: 'never' },
       });
       await start('c-claude-station', 'claude');
-      // #2494: the adapter applies it as Auto unless it observes the profile.
+      // The Claude adapter must observe its profile before granting full access.
       expect(claude.starts.at(-1)).toMatchObject({
         confinement: 'workspace',
         modelOptions: { approvalMode: 'never' },
@@ -1393,7 +1407,7 @@ describe('server-ordered approval posture (#2436)', () => {
      * route derived from the calling Session, its provenance, and no grant
      * (an agent never holds one).
      */
-    async function delegate(
+    async function delegateOutcome(
       threadId: string,
       parentSessionId: string,
       options: {
@@ -1408,7 +1422,7 @@ describe('server-ordered approval posture (#2436)', () => {
         conversationId: parentSessionId,
         sessionId: parentSessionId,
       });
-      const outcome = await service.startSessionInternal(
+      return service.startSessionInternal(
         {
           type: 'start-session',
           input: {
@@ -1433,6 +1447,11 @@ describe('server-ordered approval posture (#2436)', () => {
           },
         },
       );
+    }
+
+    async function delegate(...args: Parameters<typeof delegateOutcome>) {
+      const [threadId, , options = {}] = args;
+      const outcome = await delegateOutcome(...args);
       expect(outcome.status, JSON.stringify(outcome)).toBe('accepted');
       await awaitStarted(threadId);
       const adapter = options.provider === 'codex' ? codex : claude;
@@ -1499,7 +1518,7 @@ describe('server-ordered approval posture (#2436)', () => {
       });
     });
 
-    test('where no sandbox can run the engine, an inherited full access starts at Auto instead of refusing', async () => {
+    test('refuses delegated full access when the target engine has no sandbox', async () => {
       // Only Codex's own sandbox: Claude has no OS sandbox on this host.
       await service.shutdown();
       service = new OrchestrationService({
@@ -1525,16 +1544,15 @@ describe('server-ordered approval posture (#2436)', () => {
       });
       await decide('d-parent-nosandbox', 'never');
 
-      const started = await delegate('d-child-nosandbox', 'd-parent-nosandbox');
-      expect(started).toMatchObject({
-        confinement: 'workspace',
-        modelOptions: { approvalMode: 'auto' },
+      await expect(
+        delegateOutcome('d-child-nosandbox', 'd-parent-nosandbox'),
+      ).resolves.toMatchObject({
+        status: 'rejected',
+        code: 'confinement_mechanism_unavailable',
+        receipt: { status: 'rejected' },
       });
-      expect(started).not.toHaveProperty('confinementPlan');
-      // The lowered level is what a respawn starts from.
-      expect(startedMetadata('d-child-nosandbox')).toMatchObject({
-        stationDelegationApprovalDefault: 'auto',
-      });
+      expect(claude.starts).toHaveLength(0);
+      expect(startedMetadata('d-child-nosandbox')).toEqual({});
       expect(recordsNoDecision('d-child-nosandbox')).toBe(true);
       // Codex keeps full access in its own sandbox on the same host.
       expect(
