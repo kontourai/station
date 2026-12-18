@@ -312,6 +312,7 @@ test('the narrow Chat workspace composer keeps Agent & model and Send in separat
       name: 'Agent & model',
       exact: true,
     });
+    await dialog.getByRole('searchbox', { name: 'Search models' }).waitFor();
     expect(
       await dialog.locator('.agent-model-picker__engine-move').innerText(),
     ).toBe('Agent default: OpenCode Zen gateway (work)');
@@ -397,8 +398,10 @@ test('a phone composer\'s Agent & model trigger keeps "Default differs" whole wh
     // Opened, Agent & model names where the Default differs, on its own line
     // and unclipped at phone widths.
     await trigger.click();
+    // The first open waits on a loading surface until the picker loads.
     await page
       .getByRole('dialog', { name: 'Agent & model', exact: true })
+      .getByRole('searchbox', { name: 'Search models' })
       .waitFor();
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 });
@@ -436,7 +439,7 @@ test('the Agent & model sheet puts even a short move on its own line', async () 
       name: 'Agent & model',
       exact: true,
     });
-    await picker.waitFor();
+    await picker.getByRole('searchbox', { name: 'Search models' }).waitFor();
     const engine = picker.locator('.agent-model-picker__engine');
     const move = picker.locator('.agent-model-picker__engine-move');
     expect(await engine.innerText()).toBe('Current engine: Claude Code (work)');

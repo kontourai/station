@@ -94,6 +94,14 @@ vi.mock('../components/voice/VoiceOrb', () => ({
   VoiceOrb: () => null,
 }));
 
+/** The loaded Agent & model dialog, past the first-open loading surface. */
+async function loadedPicker() {
+  const search = await screen.findByRole('searchbox', {
+    name: 'Search models',
+  });
+  return search.closest<HTMLElement>('[role="dialog"]')!;
+}
+
 beforeAll(() => {
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
@@ -317,11 +325,8 @@ describe('ChatInputArea', () => {
     fireEvent.click(
       screen.getByRole('button', { name: /^Agent & model:.*Fast/ }),
     );
-    const dialog = within(
-      await screen.findByRole('dialog', { name: 'Agent & model' }),
-    );
-    await dialog.findByRole('searchbox');
-    return dialog;
+    // A first open shows a loading surface, then the picker's own dialog.
+    return within(await loadedPicker());
   }
 
   test('the agent rail scopes model search and direct picks keep their route', async () => {
@@ -347,9 +352,7 @@ describe('ChatInputArea', () => {
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: /^Agent & model:/ }));
-    const picker = within(
-      await screen.findByRole('dialog', { name: 'Agent & model' }),
-    );
+    const picker = within(await loadedPicker());
     fireEvent.click(picker.getByRole('button', { name: /^External/ }));
     expect(onModelSelect).not.toHaveBeenCalled();
     expect(picker.getByRole('status').textContent).toContain('switch agents');
@@ -1747,9 +1750,7 @@ describe('ChatInputArea', () => {
       ],
     });
 
-    expect(
-      await screen.findByRole('dialog', { name: 'Agent & model' }),
-    ).toBeTruthy();
+    expect(await loadedPicker()).toBeTruthy();
     // #4403: the popover is the one dialog; the picker inside is not another.
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(
@@ -1766,9 +1767,9 @@ describe('ChatInputArea', () => {
     // ComposerActionsMenu and ComposerModeSheet — it must anchor with
     // `--start`, not `--end`, or the clamp saturates and pins the panel to
     // the far left of the viewport (archive#1291).
-    const overlay = (
-      await screen.findByRole('dialog', { name: 'Agent & model' })
-    ).closest('.responsive-surface-overlay');
+    const overlay = (await loadedPicker()).closest(
+      '.responsive-surface-overlay',
+    );
     expect(overlay?.className).toContain('composer-popover-overlay--start');
     expect(overlay?.className).not.toContain('composer-popover-overlay--end');
   });
@@ -3268,9 +3269,7 @@ test('on a phone, another engine requires confirmation while a same-engine pick 
       pickerModels: models,
       onModelSelect,
     });
-    expect(
-      await screen.findByRole('dialog', { name: 'Agent & model' }),
-    ).toBeTruthy();
+    expect(await loadedPicker()).toBeTruthy();
     fireEvent.click(
       await screen.findByRole(
         'button',
@@ -3565,7 +3564,7 @@ test('the closed picker registers the palette permission command and opens focus
   fireEvent.click(
     await screen.findByRole('button', { name: 'Open permissions command' }),
   );
-  const picker = await screen.findByRole('dialog', { name: 'Agent & model' });
+  const picker = await loadedPicker();
   expect(document.activeElement).toBe(
     within(picker).getByRole('button', { name: /^Approval mode:/ }),
   );

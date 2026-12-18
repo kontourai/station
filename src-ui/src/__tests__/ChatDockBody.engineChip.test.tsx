@@ -275,7 +275,11 @@ async function engineChip() {
   const shortHint = shortNotice?.textContent ?? null;
   if (trigger.getAttribute('aria-expanded') !== 'true')
     fireEvent.click(trigger);
-  const picker = await screen.findByRole('dialog', { name: 'Agent & model' });
+  // A first open shows a loading surface, then the picker's own dialog.
+  const picker = (
+    await screen.findByRole('searchbox', { name: 'Search models' })
+  ).closest('[role="dialog"]')!;
+  expect(picker.getAttribute('aria-label')).toBe('Agent & model');
   const note = picker.querySelector('.agent-model-picker__engine-note');
   const description = trigger.getAttribute('aria-description') ?? '';
   return {

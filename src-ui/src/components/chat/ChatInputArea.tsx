@@ -18,7 +18,10 @@ import { useAccountPreferences } from '../../contexts/AccountPreferencesContext'
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { setShortcutContext } from '../../contexts/KeyboardShortcutsContext';
 import type { AgentModelEntry } from '../../hooks/useAgentModelCatalog';
-import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
+import {
+  AGENT_MODEL_LABEL,
+  useAgentModelLabel,
+} from '../../hooks/useAgentModelLabel';
 import { useApprovalModeControl } from '../../hooks/useApprovalModeControl';
 import { hasUploadsInFlight } from '../../hooks/useComposerAttachments';
 import { useDockSlotDevice, useIsMobile } from '../../hooks/useIsMobile';
@@ -96,7 +99,7 @@ import {
 } from './UnconfirmedDiscardConfirm';
 import './chat.css';
 import '../control-surfaces.css';
-import { SkeletonBlock } from '../state';
+import { SkeletonBlock, SkeletonList } from '../state';
 
 const AgentModelPicker = React.lazy(() =>
   import('../agent-model/AgentModelPicker').then((module) => ({
@@ -1763,7 +1766,30 @@ function ChatInputAreaContent({
   const modelPicker = !childReply &&
     modelPickerOpen &&
     onModelRuntimeOptionChange && (
-      <React.Suspense fallback={null}>
+      <React.Suspense
+        fallback={
+          // Only the first open of a page load waits for the picker's code;
+          // it waits on a surface of its own, never bare over the page.
+          <ResponsiveDialogSurface
+            layer="popover"
+            ariaLabel={AGENT_MODEL_LABEL}
+            onClose={closeModel}
+            anchorRef={modelButtonRef}
+            // As the picker it stands in for: a phone keeps the draft focused.
+            composerTextareaRef={phoneCompact ? textareaRef : undefined}
+            preserveComposerFocus={
+              phoneCompact && initialModelFocus !== 'approvals'
+            }
+            initialFocusPolicy="desktop"
+            overlayClassName="composer-popover-overlay composer-popover-overlay--start"
+            panelClassName="composer-popover-panel chat-input__model-popover-panel"
+          >
+            <div className="session-model-picker__loading">
+              <SkeletonList count={3} withIcon={false} label="Loading models" />
+            </div>
+          </ResponsiveDialogSurface>
+        }
+      >
         <AgentModelPicker
           key={sessionId}
           entries={entries}
