@@ -1,15 +1,16 @@
 import type { ToolDef } from '@kontourai/station-contracts/tool';
+import { ownWorkloadTransport } from '@kontourai/station-shared/child-workload';
 import {
-  ownWorkloadTransport,
-  prepareChildWorkload,
-} from '@kontourai/station-shared/child-workload';
-import {
+  createWorkloadOwnedStdioTransport,
   type MCPLocalClaim,
   MCPLocalCustodyError,
   type MCPPreparedConnection,
 } from '@kontourai/station-shared/mcp';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { McpClient } from '@strands-agents/sdk';
+
+type StrandsStdioTransport = ReturnType<
+  typeof createWorkloadOwnedStdioTransport
+>['transport'];
 
 const localCurrentness = Symbol(
   'Station first-party Strands local currentness',
@@ -24,10 +25,16 @@ export function isStrandsClientCurrent(client: McpClient): boolean {
 /** Fixed first-party adapter. SDK settlement is not descendant/remote drain proof. */
 export function createCustodiedStrandsClient(
   claim: MCPLocalClaim,
-  parameters: ConstructorParameters<typeof StdioClientTransport>[0],
+  parameters: Parameters<typeof createWorkloadOwnedStdioTransport>[0],
   definition?: ToolDef,
+  /**
+   * #6081: the definition's secure field names and the child's own values for
+   * them, so a `${NAME}` argument resolves exactly as the managed launcher
+   * resolves it (see `createWorkloadOwnedStdioTransport`).
+   */
+  secureArguments?: Parameters<typeof createWorkloadOwnedStdioTransport>[1],
 ): McpClient {
-  let transport: StdioClientTransport | undefined;
+  let transport: StrandsStdioTransport | undefined;
   let client: McpClient | undefined;
   let phase: ReturnType<MCPPreparedConnection['inspect']>['phase'] = 'prepared';
   let retired = false;
@@ -125,24 +132,13 @@ export function createCustodiedStrandsClient(
   claim.attach(resource, definition); // Before either constructor, including partial failure.
   try {
     assertCurrent();
-    const launch = prepareChildWorkload(
-      parameters.command,
-      parameters.args ?? [],
-      parameters.env,
+    // Refuses an unverifiable argument list or a missing secure value before
+    // a workload is prepared; this custody owns the workload it prepares.
+    const owned = createWorkloadOwnedStdioTransport(
+      parameters,
+      secureArguments,
     );
-    transport = ownWorkloadTransport(
-      new StdioClientTransport({
-        ...parameters,
-        ...(launch
-          ? {
-              command: launch.command,
-              args: launch.args,
-              env: launch.env as Record<string, string>,
-            }
-          : {}),
-      }),
-      launch,
-    );
+    transport = ownWorkloadTransport(owned.transport, owned.launch);
     physicalClose = transport.close.bind(transport);
     transport.close = closeTransport;
     client = new McpClient({ transport });

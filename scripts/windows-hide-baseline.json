@@ -107,7 +107,6 @@
     "src-server/services/projects/__tests__/task-graph-service.dispatch-claim.test.ts": 3,
     "src-server/services/ssh/__tests__/openssh-launch-bootstrap.test.ts": 3,
     "src-server/services/ssh/__tests__/openssh-reachability.process.test.ts": 4,
-    "src-server/services/ssh/openssh-reachability.ts": 1,
     "src-server/tools/__tests__/self-update-watchdog-entrypoint.process.test.ts": 1,
     "src-server/utils/__tests__/git-exec.hardening.test.ts": 1,
     "src-server/utils/__tests__/sqlite-wal.process.test.ts": 3,

@@ -1,4 +1,5 @@
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
+import { toolServerSecureEnvironmentNames } from '@kontourai/station-contracts/tool-server-arguments';
 import {
   type MCPLocalClaim,
   MCPLocalCustodyError,
@@ -394,6 +395,17 @@ export async function loadStrandsTools(options: {
                 }) as Record<string, string>,
               },
               toolDef,
+              // #6081: the managed launcher's secure-argument handling. A
+              // `${NAME}` argument resolves from the child's own fields, never
+              // the inherited process environment, exactly as it does there.
+              {
+                names: toolServerSecureEnvironmentNames(toolDef),
+                values:
+                  withStationControlRuntimeEnv(toolId, toolDef, {
+                    ...toolDef.env,
+                    ...resolvedSecrets,
+                  }) ?? {},
+              },
             );
             return { client: fresh, tools: await fresh.listTools() };
           },

@@ -352,7 +352,32 @@ export function readCurrentWorkspacePaneCatalog(
    * So the projection is consulted only for ids this catalogue built from an
    * INSTALLED PLUGIN. Kit visibility is a real question and a separate one;
    * it belongs to the Kit lifecycle record, not to the plugin grant record.
+   *
+   * #2901: the name alone cannot tell the two apart. A Kit and an installed
+   * plugin may share a name, and then the Kit pane would take the plugin's
+   * verdict (hidden for a viewer who cannot see the plugin, `visible` for one
+   * who can, neither of which anything about the Kit produced). So a Kit pane
+   * is recognised by the identity this catalogue minted for it: its portable
+   * instance, or its portable descriptor when no instance is being resolved.
+   * Instance ids are unique in the catalogue (`createWorkspacePaneCatalog`
+   * refuses a duplicate), and a plugin descriptor that reuses a portable
+   * descriptor id is refused as a duplicate unless it is byte-for-byte the
+   * Kit's own descriptor, so a plugin pane cannot borrow the exemption.
    */
+  const portableDescriptorIds = new Set(
+    portablePanes.map((pane) => pane.descriptor.id),
+  );
+  const portableInstanceIds = new Set(
+    portablePanes.map((pane) => pane.instance.instanceId),
+  );
+  const isPortableKitCandidate = (
+    candidate: WorkspacePaneCatalogAvailabilityCandidate | undefined,
+  ): boolean => {
+    if (!candidate) return false;
+    return candidate.instance
+      ? portableInstanceIds.has(candidate.instance.instanceId)
+      : portableDescriptorIds.has(candidate.descriptor.id);
+  };
   const installedPluginIds = new Set<string>([
     ...allDirectPluginPanes.flatMap((entry) =>
       entry.descriptor.provenance.origin === 'plugin' &&
@@ -371,9 +396,10 @@ export function readCurrentWorkspacePaneCatalog(
     availabilityOptions?.canSeePlugin
       ? {
           ...availabilityOptions,
-          canSeePlugin: (pluginId) =>
-            installedPluginIds.has(pluginId)
-              ? availabilityOptions.canSeePlugin!(pluginId)
+          canSeePlugin: (pluginId, candidate) =>
+            installedPluginIds.has(pluginId) &&
+            !isPortableKitCandidate(candidate)
+              ? availabilityOptions.canSeePlugin!(pluginId, candidate)
               : undefined,
         }
       : (availabilityOptions ?? {});
