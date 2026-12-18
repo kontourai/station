@@ -140,7 +140,7 @@
     "@kontourai/station-shared": "^0.15.0",
     "@kontourai/surface": "^6.3.0",
     "@kontourai/thread": "0.7.0",
-    "@kontourai/ui": "^1.19.0",
+    "@kontourai/ui": "^1.21.0",
     "zod": "^4.6.6"
   },
   "peerDependencies": {

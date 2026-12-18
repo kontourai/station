@@ -231,8 +231,8 @@ importers:
         specifier: 0.7.0
         version: 0.7.0
       '@kontourai/ui':
-        specifier: ^1.19.0
-        version: 1.20.1(react@19.3.1)
+        specifier: ^1.21.0
+        version: 1.21.0(react@19.3.1)
       '@kontourai/veritas':
         specifier: 1.12.4
         version: 1.12.4(@kontourai/survey@9.0.0(supports-color@7.2.0)(typescript@7.0.2))(supports-color@7.2.0)(zod@4.6.7)
@@ -720,8 +720,8 @@ importers:
         specifier: ^6.3.0
         version: 6.3.0(supports-color@7.2.0)
       '@kontourai/ui':
-        specifier: ^1.19.0
-        version: 1.20.1(react@19.3.1)
+        specifier: ^1.21.0
+        version: 1.21.0(react@19.3.1)
       '@modelcontextprotocol/ext-apps':
         specifier: ^2.0.4
         version: 2.0.4(@modelcontextprotocol/client@2.4.0(patch_hash=2501897259233d420cf716d5490c38a87df5ff9f02de1d06587e74fc08bb0835))(@modelcontextprotocol/core@2.4.0)(@modelcontextprotocol/server@2.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
@@ -763,8 +763,8 @@ importers:
         specifier: ^0.15.0
         version: link:../sdk
       '@kontourai/ui':
-        specifier: ^1.19.0
-        version: 1.20.1(react@19.3.1)
+        specifier: ^1.21.0
+        version: 1.21.0(react@19.3.1)
       react:
         specifier: ^18.0.0 || ^19.0.0
         version: 19.3.1
@@ -906,8 +906,8 @@ importers:
         specifier: 0.7.0
         version: 0.7.0
       '@kontourai/ui':
-        specifier: ^1.19.0
-        version: 1.20.1(react@19.3.1)
+        specifier: ^1.21.0
+        version: 1.21.0(react@19.3.1)
       react:
         specifier: ^18.0.0 || ^19.0.0
         version: 19.3.1
@@ -2636,8 +2636,8 @@ packages:
       typescript:
         optional: true
 
-  '@kontourai/ui@1.20.1':
-    resolution: {integrity: sha512-V3GHhEKMclbZ7dnw3kFgatCbuQIK1q3wjTLObfVxQB8pb3yOmdTtkZof0RZ3Qi6IVHQZ37EOIg6Lj65cgWFEJQ==}
+  '@kontourai/ui@1.21.0':
+    resolution: {integrity: sha512-EKUibOhUbwtXz8qXss2Sxhsd5Y88PFj8AAYV55WFltJpND5PSUO6bu3lzqWh6VbSd2pmUO18PTa9vcQkt66lAw==}
     engines: {node: '>=22'}
     peerDependencies:
       react: ^19.0.0
@@ -10216,7 +10216,7 @@ snapshots:
   '@kontourai/console-ui@0.3.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@kontourai/console-core': 0.4.0
-      '@kontourai/ui': 1.20.1(react@19.3.1)
+      '@kontourai/ui': 1.21.0(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
@@ -10502,7 +10502,7 @@ snapshots:
       - canvas
       - playwright
 
-  '@kontourai/ui@1.20.1(react@19.3.1)':
+  '@kontourai/ui@1.21.0(react@19.3.1)':
     dependencies:
       react: 19.3.1
 
