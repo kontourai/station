@@ -1,7 +1,10 @@
-import { sendNotification } from '@tauri-apps/plugin-notification';
+import {
+  isPermissionGranted,
+  requestPermission,
+  sendNotification,
+} from '@tauri-apps/plugin-notification';
 import { afterEach, expect, test, vi } from 'vitest';
 import { createActivityPorts } from '../audioActivity';
-import { primeNativeNotifications } from '../notify';
 import { TauriNativePlatformAdapter } from '../tauri';
 import { invokeTauri } from '../tauriInvoke';
 import { completeNativeCapabilityReport } from './completeNativeCapabilityReportFixture';
@@ -10,10 +13,9 @@ vi.mock('../tauriInvoke', () => ({
   invokeTauri: vi.fn(async () => null),
   listenTauriPlugin: vi.fn(),
 }));
-vi.mock('../notify', () => ({
-  primeNativeNotifications: vi.fn(),
-}));
 vi.mock('@tauri-apps/plugin-notification', () => ({
+  isPermissionGranted: vi.fn(),
+  requestPermission: vi.fn(),
   sendNotification: vi.fn(),
 }));
 const invoke = vi.mocked(invokeTauri);
@@ -41,6 +43,37 @@ test('only an explicit capability report offers the preview, including after a h
   );
   expect((await adapter.getCapabilityReport()).status).toBe('ok');
   expect(adapter.capability('audio-input-activity').state).toBe('disabled');
+});
+test('desktop activation adds device ports only after the host reports them', async () => {
+  const payload = completeNativeCapabilityReport('macos', {
+    'audio-input-activity': { state: 'permission-required' },
+  });
+  const adapter = new TauriNativePlatformAdapter({
+    invoke: async () => payload as never,
+    listen: async () => () => {},
+  });
+  const activate = vi.fn();
+  const { signal } = new AbortController();
+  adapter.activatePlugin({ activate }, 'http://127.0.0.1:1', signal);
+  expect(activate).toHaveBeenLastCalledWith({ apiBase: 'http://127.0.0.1:1' });
+  await adapter.getCapabilityReport();
+  const dispose = vi.fn();
+  activate.mockReturnValueOnce(dispose);
+  const release = adapter.activatePlugin(
+    { activate },
+    'http://127.0.0.1:1',
+    signal,
+  );
+  const context = activate.mock.lastCall?.[0];
+  expect(Object.keys(context).sort()).toEqual([
+    'apiBase',
+    'audioActivity',
+    'deviceNotifications',
+  ]);
+  release?.();
+  expect(dispose).toHaveBeenCalledTimes(1);
+  expect(await context.audioActivity.watch(signal, vi.fn())).toBe('stopped');
+  expect(invoke).not.toHaveBeenCalled();
 });
 test('consent precedes polling, only two booleans cross the SDK, cancellation releases the grant', async () => {
   vi.useFakeTimers();
@@ -103,8 +136,12 @@ test('device banners need their own approval and expire with the installation', 
   const { deviceNotifications } = createActivityPorts(owner.signal);
   const message = { title: 'Example', body: 'Open app' };
   expect(await deviceNotifications.send(message)).toBe(false);
-  expect(primeNativeNotifications).not.toHaveBeenCalled();
-  vi.mocked(primeNativeNotifications).mockResolvedValue(true);
+  expect(requestPermission).not.toHaveBeenCalled();
+  vi.mocked(isPermissionGranted).mockResolvedValue(false);
+  vi.mocked(requestPermission).mockResolvedValue('denied');
+  expect(await deviceNotifications.requestPermission()).toBe(false);
+  expect(await deviceNotifications.send(message)).toBe(false);
+  vi.mocked(requestPermission).mockResolvedValue('granted');
   expect(await deviceNotifications.requestPermission()).toBe(true);
   expect(await deviceNotifications.send(message)).toBe(true);
   expect(sendNotification).toHaveBeenCalledWith(message);
@@ -117,7 +154,7 @@ test('a refused OS post reports false, and the next post can succeed', async () 
     new AbortController().signal,
   );
   const message = { title: 'Example', body: 'Open app' };
-  vi.mocked(primeNativeNotifications).mockResolvedValue(true);
+  vi.mocked(isPermissionGranted).mockResolvedValue(true);
   expect(await deviceNotifications.requestPermission()).toBe(true);
   vi.mocked(sendNotification).mockImplementationOnce(() => {
     throw new Error('OS refused');

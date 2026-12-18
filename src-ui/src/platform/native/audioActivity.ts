@@ -4,7 +4,6 @@ import type {
   DeviceNotifications,
 } from '@kontourai/station-sdk';
 import commands from './nativeCommandContract.json';
-import { primeNativeNotifications } from './notify';
 import { invokeTauri } from './tauriInvoke';
 
 function readActivity(value: unknown): AudioInputActivity | undefined {
@@ -68,7 +67,19 @@ export function createActivityPorts(lifetime: AbortSignal): {
     deviceNotifications: {
       async requestPermission() {
         if (lifetime.aborted) return false;
-        permitted = await primeNativeNotifications();
+        // Import the notification API here rather than the shared notify
+        // module: a startup-chunk import from this lazy chunk reorders the
+        // startup chunk's exports and grows Cold Home.
+        try {
+          const { isPermissionGranted, requestPermission } = await import(
+            '@tauri-apps/plugin-notification'
+          );
+          permitted =
+            (await isPermissionGranted()) ||
+            (await requestPermission()) === 'granted';
+        } catch {
+          permitted = false;
+        }
         return permitted && !lifetime.aborted;
       },
       async send({ title, body }) {

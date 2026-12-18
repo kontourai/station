@@ -13,6 +13,7 @@
 import { setClientCredentialResolver } from '@kontourai/station-sdk';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { PluginRegistry } from '../core/PluginRegistry';
+import { activateDesktopPlugin } from '../platform/native/tauriPluginActivation';
 
 const SAME_ORIGIN = 'http://localhost:3000';
 const CROSS_ORIGIN = 'http://127.0.0.1:3141';
@@ -172,13 +173,12 @@ describe('Desktop installed plugin delivery', () => {
       const registry = new PluginRegistry(
         Promise.resolve({
           platform: 'tauri',
-          capability: () => ({
-            id: 'audio-input-activity' as const,
-            reason: 'test',
-            state: supported
-              ? ('permission-required' as const)
-              : ('unsupported' as const),
-          }),
+          activatePlugin: (plugin, apiBase, signal) =>
+            activateDesktopPlugin(plugin, apiBase, signal, {
+              id: 'audio-input-activity',
+              reason: 'test',
+              state: supported ? 'permission-required' : 'unsupported',
+            }),
         }),
       );
       registry.setApiBase('http://127.0.0.1:43123');

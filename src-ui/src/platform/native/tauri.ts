@@ -3,7 +3,9 @@ import { readNativeCommandError } from './nativeCommandError';
 import { validateNativeShareText } from './share';
 import { parseNativeImageList } from './share-image';
 import { invokeTauri, listenTauriPlugin } from './tauriInvoke';
+import { activateDesktopPlugin } from './tauriPluginActivation';
 import type {
+  ActivatablePlugin,
   BundledServerOwnership,
   BundledServerPhase,
   BundledServerStatus,
@@ -758,6 +760,19 @@ export class TauriNativePlatformAdapter implements NativePlatformAdapter {
       ...this.capabilities[id],
       ...(this.capabilityReportReadFailed ? { reportVerified: false } : {}),
     };
+  }
+
+  activatePlugin(
+    plugin: ActivatablePlugin,
+    apiBase: string,
+    signal: AbortSignal,
+  ) {
+    return activateDesktopPlugin(
+      plugin,
+      apiBase,
+      signal,
+      this.capability('audio-input-activity'),
+    );
   }
 
   private invalidateCapabilityReport(): void {

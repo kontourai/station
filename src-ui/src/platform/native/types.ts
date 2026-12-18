@@ -428,9 +428,25 @@ export interface NativeEventSubscription {
   dispose(): void;
 }
 
+/** The part of an installed plugin bundle that desktop activation calls. */
+export interface ActivatablePlugin {
+  activate?: (
+    context: import('@kontourai/station-sdk').PluginActivationContext,
+  ) => void | (() => void);
+}
+
 export interface NativePlatformAdapter {
   readonly platform: NativePlatform;
   capability(id: NativeCapabilityId): NativeCapabilityStatus;
+  /**
+   * Desktop only: activate a locally installed bundle with the device ports
+   * this host reports. Absent on web, where activation receives only apiBase.
+   */
+  activatePlugin?(
+    plugin: ActivatablePlugin,
+    apiBase: string,
+    signal: AbortSignal,
+  ): (() => void) | undefined;
   getCapabilityReport(): Promise<NativeCommandResult<NativeCapabilityReport>>;
   subscribeToShare(
     listener: (event: NativeShareEvent) => void,

@@ -331,7 +331,7 @@ mobile storage behavior or a completed collaborator journey.
 
 The optional `audio-input-activity` report entry advertises `permission-required`
 when the host can query local metadata. Missing entries disable the SDK feature.
-The [desktop activation adapter](../../src-ui/src/core/desktopPluginActivation.ts)
+The [desktop activation adapter](../../src-ui/src/platform/native/tauriPluginActivation.ts)
 supplies the ports only to locally installed in-process bundles. Web, mobile,
 remote profiles, frames and drafts receive no activity port. In-process code
 shares the main window's trust domain. The native dialog therefore names Station
