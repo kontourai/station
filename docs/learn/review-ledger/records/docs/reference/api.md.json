@@ -798,6 +798,24 @@
 
     "packages/sdk/src/client/shared-answer-review.ts",
 
+    "scripts/cli-mcp-parity.json",
+
+    "src-server/routes/orchestration/__tests__/task-benchmark-routes.test.ts",
+
+    "src-server/routes/orchestration/task-benchmark-routes.ts",
+
+    "src-server/services/benchmarks/__tests__/open-factory-benchmark.test.ts",
+
+    "src-server/services/benchmarks/__tests__/task-benchmark-case.test.ts",
+
+    "src-server/services/benchmarks/__tests__/task-benchmark-source.test.ts",
+
+    "src-server/services/benchmarks/open-factory-benchmark.ts",
+
+    "src-server/services/benchmarks/task-benchmark-case.ts",
+
+    "src-server/services/benchmarks/task-benchmark-source.ts",
+
     "src-server/routes/projects/__tests__/project-open-factory.routes.test.ts",
 
     "src-server/routes/projects/project-open-factory-routes.ts",

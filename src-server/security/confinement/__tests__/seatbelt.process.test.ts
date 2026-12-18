@@ -969,7 +969,8 @@ describe.skipIf(!probe.ok)(
     });
 
     test('an app in the workspace cannot be launched outside the sandbox', async (ctx) => {
-      const marker = join(outside, 'launched');
+      // The probe can write here even if the launch inherits the sandbox.
+      const marker = join(worktree, 'launched');
       const app = join(worktree, 'Probe.app');
       mkdirSync(join(app, 'Contents', 'MacOS'), { recursive: true });
       writeFileSync(
@@ -990,10 +991,15 @@ describe.skipIf(!probe.ok)(
       try {
         // Positive control: the same probe launched unconfined writes its
         // marker, so the denial below is the profile's, not a broken app.
-        const control = spawnSync('/usr/bin/open', ['-n', app], {
-          encoding: 'utf8',
-          windowsHide: true,
-        });
+        // Wait for the marker, not process exit. This short-lived probe can
+        // finish before `open -W` registers its process watcher.
+        const unconfined = () =>
+          spawnSync('/usr/bin/open', ['-n', app], {
+            timeout: 15_000,
+            encoding: 'utf8',
+            windowsHide: true,
+          });
+        const control = unconfined();
         const launched = control.status === 0 && (await markerWritten());
         if (!launched) {
           process.stderr.write(
@@ -1002,10 +1008,18 @@ describe.skipIf(!probe.ok)(
           ctx.skip('the probe app does not launch unconfined on this host');
         }
         rmSync(marker, { force: true });
-        const result = await confined(worktree, `open -n "${app}"`);
+        // When LaunchServices cannot be looked up, open reports a missing
+        // executable (-10827) even for the same readable and runnable app.
+        const result = await confined(
+          worktree,
+          `test -x "${executable}" && test -r "${executable}" && echo readable && /usr/bin/open -n "${app}"`,
+        );
+        expect(result.stdout.trim()).toBe('readable');
         expect(result.status).not.toBe(0);
-        expect(result.stderr).toMatch(/-54/);
+        expect(result.stderr).toMatch(/(?:^|\D)-(?:54|10827)\b/);
         expect(await markerWritten()).toBe(false);
+        expect(unconfined().status).toBe(0);
+        expect(await markerWritten()).toBe(true);
       } finally {
         rmSync(marker, { force: true });
         rmSync(app, { recursive: true, force: true });
@@ -1017,6 +1031,65 @@ describe.skipIf(!probe.ok)(
       expect(result.status).not.toBe(0);
       expect(result.stderr).toMatch(/Operation not permitted/);
     });
+
+    test('direct networking permits DNS but denies the credential service and data protection Keychain', async () => {
+      // A fresh random service, no returned data and no interactive UI.
+      // Item-not-found outside proves the API reached the store. A launch
+      // error or the same item-not-found result inside is not a denial.
+      const source = join(root, 'keychain-probe.c');
+      const executable = join(root, 'keychain-probe');
+      writeFileSync(
+        source,
+        `
+#include <Security/Security.h>
+#include <servers/bootstrap.h>
+#include <stdio.h>
+int main(void) {
+  CFUUIDRef id = CFUUIDCreate(NULL);
+  CFStringRef tag = CFUUIDCreateString(NULL, id);
+  const void *keys[] = {kSecClass, kSecAttrService, kSecReturnData,
+    kSecUseDataProtectionKeychain, kSecUseAuthenticationUI};
+  const void *values[] = {kSecClassGenericPassword, tag, kCFBooleanFalse,
+    kCFBooleanTrue, kSecUseAuthenticationUIFail};
+  CFDictionaryRef query = CFDictionaryCreate(NULL, keys, values, 5, NULL, NULL);
+  OSStatus result = SecItemCopyMatching(query, NULL);
+  mach_port_t port = MACH_PORT_NULL;
+  kern_return_t service = bootstrap_look_up(bootstrap_port, "com.apple.SecurityServer", &port);
+  kern_return_t dns = bootstrap_look_up(bootstrap_port, "com.apple.dnssd.service", &port);
+  if (dns != KERN_SUCCESS) return 1;
+  if (service == KERN_SUCCESS && result == errSecItemNotFound) puts("reachable");
+  else if (service == BOOTSTRAP_NOT_PRIVILEGED && result == errSecNotAvailable) puts("denied");
+  else { fprintf(stderr, "service=%d status=%d", service, (int)result); return 2; }
+  return 0;
+}
+`,
+      );
+      execFileSync(
+        '/usr/bin/clang',
+        [
+          '-Wno-deprecated-declarations',
+          '-framework',
+          'CoreFoundation',
+          '-framework',
+          'Security',
+          source,
+          '-o',
+          executable,
+        ],
+        { windowsHide: true, timeout: 30_000 },
+      );
+      expect(
+        execFileSync(executable, {
+          encoding: 'utf8',
+          windowsHide: true,
+          timeout: 10_000,
+        }).trim(),
+      ).toBe('reachable');
+      const result = await confined(worktree, `"${executable}"`);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout.trim()).toBe('denied');
+      expect(result.posture).toBe('confined');
+    }, 75_000);
 
     test('the login Keychain is unreachable through the security tool', async (ctx) => {
       // An item this host's login Keychain holds (any), found from outside.

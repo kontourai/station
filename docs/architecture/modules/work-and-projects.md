@@ -352,6 +352,20 @@ their write transactions. This is a private source barrier, not an exposed
 move command or external ownership lease. See the
 [handoff design and remaining integration](../../design/channel-home-authority.md).
 
+### Task benchmark cases
+
+The [benchmark services](../../../src-server/services/benchmarks/task-benchmark-case.ts)
+prepare a reviewed Open Factory 0.2.0 example from a done Task. The
+[starting point](../../../src-server/services/benchmarks/task-benchmark-source.ts)
+comes from the Task worktree’s recorded base commit. A missing or unverifiable
+base produces an unpinned case. The [file reader and writer](../../../src-server/services/benchmarks/open-factory-benchmark.ts)
+check the suite and its task files in memory.
+
+The [personal Station routes](../../../src-server/routes/orchestration/task-benchmark-routes.ts)
+check the preview, the operator’s identity and current access to the same Task.
+Neither export nor inspection dispatches work. The operator writes the success
+criteria and chooses which files to download. See [Task benchmark cases](../../reference/api.md#task-benchmark-cases).
+
 ## Project session directory
 
 Before starting an engine, Station must resolve what a Project means on this computer. A portable repository reference and a local checkout are separate facts; this boundary checks their association before choosing the session directory.

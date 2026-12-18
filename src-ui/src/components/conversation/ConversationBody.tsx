@@ -125,7 +125,7 @@ import {
   HtmlReplyChoiceDraftContext,
   useReplyDraftTarget,
 } from '../chat/ChatInteractionContexts';
-import { durableMentionAuthority } from '../chat/composer-mentions';
+import { durableMentionAuthority } from '../chat/composer-mention-authority';
 import { EphemeralMessage } from '../chat/EphemeralMessage';
 import type {
   ForkTurnSource,
