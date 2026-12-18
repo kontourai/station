@@ -112,7 +112,7 @@ describe('account-tied personal access tokens over the production composition', 
     directories.splice(0);
   });
 
-  async function setup() {
+  async function setup(options: { realFeaturePreviews?: boolean } = {}) {
     const owned = directories[directories.length - 1];
     const homeDir = join(owned, 'data');
     mkdirSync(join(homeDir, 'security'), { mode: 0o700, recursive: true });
@@ -165,6 +165,7 @@ describe('account-tied personal access tokens over the production composition', 
     const app = new Hono();
     let appConfig: Record<string, unknown> = {};
     const context = deepStub({
+      ...(options.realFeaturePreviews ? { featurePreviews: previews } : {}),
       discordGateway: {
         getGatewayStatus: () => ({
           state: 'unavailable' as const,
@@ -509,6 +510,7 @@ describe('account-tied personal access tokens over the production composition', 
       notifications,
       owner,
       ownerOperator,
+      previews,
     };
   }
 
@@ -525,6 +527,86 @@ describe('account-tied personal access tokens over the production composition', 
     expect(
       body.data.connections.map((connection) => connection.provider),
     ).toEqual(['github', 'discord', 'slack', 'webhook', 'linear', 'jira']);
+    expect(exec).toHaveBeenCalledOnce();
+    expect(exec.mock.calls[0]?.[1]).toEqual([
+      'auth',
+      'status',
+      '--hostname',
+      'github.com',
+      '--no-refresh',
+    ]);
+  });
+
+  test('repository sign-in details reach gh only for the in-person operator with the preview on, and never refresh', async () => {
+    const exec = vi.spyOn(gitExec, 'execGitContextCommand').mockResolvedValue({
+      stdout: JSON.stringify({
+        hosts: {
+          'github.com': [
+            {
+              state: 'success',
+              active: true,
+              login: 'station-owner',
+              scopes: 'repo',
+              token: 'gho_private_token',
+            },
+          ],
+        },
+      }),
+      stderr: '',
+    });
+    const h = await setup({ realFeaturePreviews: true });
+    const member = await h.person('authdetailsmember');
+    await h.shareWith('demo', member, 'admin');
+    const path = '/api/integrations/status?include=github-authentication';
+    const metadata = async () => {
+      const response = await h.request(path, h.operator());
+      return {
+        status: response.status,
+        body: await readJson<{
+          code?: string;
+          data?: {
+            connections: Array<{
+              provider: string;
+              authentication?: unknown;
+            }>;
+          };
+        }>(response),
+      };
+    };
+
+    const off = await metadata();
+    expect(off.status).toBe(404);
+    expect(off.body.code).toBe('feature_preview_disabled');
+    expect(exec).not.toHaveBeenCalled();
+
+    await h.previews.setEnabled('repository-auth-details', true);
+    const refused = await h.request(path, member.device());
+    expect(refused.status, await refused.clone().text()).toBe(403);
+    expect(exec).not.toHaveBeenCalled();
+    const on = await metadata();
+    expect(on.status).toBe(200);
+    expect(
+      on.body.data?.connections.find(({ provider }) => provider === 'github')
+        ?.authentication,
+    ).toMatchObject({
+      state: 'signed-in',
+      account: 'station-owner',
+      scopes: ['repo'],
+    });
+    expect(JSON.stringify(on.body)).not.toContain('gho_private_token');
+    expect(exec).toHaveBeenCalledOnce();
+    expect(exec.mock.calls[0]?.[1]).toEqual([
+      'auth',
+      'status',
+      '--hostname',
+      'github.com',
+      '--json',
+      'hosts',
+      '--no-refresh',
+    ]);
+
+    await h.previews.setEnabled('repository-auth-details', false);
+    expect((await metadata()).status).toBe(404);
     expect(exec).toHaveBeenCalledOnce();
   });
 

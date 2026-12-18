@@ -635,7 +635,11 @@ describe('container source contract', () => {
     const jobs = (
       load(release) as { jobs: Record<string, { needs?: string[] }> }
     ).jobs;
-    expect(jobs.container.needs).toEqual(['preflight', 'full-regression']);
+    expect(jobs.container.needs).toEqual([
+      'preflight',
+      'full-regression',
+      'advisory',
+    ]);
     expect(jobs['assemble-draft'].needs).toEqual([
       'preflight',
       'desktop-macos',
@@ -647,6 +651,7 @@ describe('container source contract', () => {
       'ios-simulator',
       'ios-device',
       'container',
+      'advisory',
     ]);
     expect(release).toContain('packages: write');
     expect(release).toContain('linux/amd64,linux/arm64');

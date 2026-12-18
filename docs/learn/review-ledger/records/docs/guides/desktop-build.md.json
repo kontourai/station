@@ -296,7 +296,13 @@
 
     "src-ui/src/components/updates/ManagedHostUpdate.tsx",
 
-    "src-ui/src/views/settings/ServerUpdateStageApply.tsx"
+    "src-ui/src/views/settings/ServerUpdateStageApply.tsx",
+
+    "src-ui/src/components/updates/UpdateAll.tsx",
+
+    "src-ui/src/components/desktop-update/DesktopUpdateRestartDialog.tsx",
+
+    "src-ui/src/components/desktop-update/__tests__/fakeNativeUpdater.ts"
   ],
 
   "checks": [

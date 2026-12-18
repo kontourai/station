@@ -519,6 +519,31 @@ disconnects the authenticated caller's selected account and refreshes account an
 integration queries. It does not delete the integration or disconnect other people.
 
 
+### Connected app data
+
+`createConnectedAppResource({id, displayName, endpoint, uri})` from
+`@kontourai/station-sdk/client` captures the current Station selection.
+Construct it on pane mount. Discard it and its data when `isCurrent()`
+becomes false. It requires a host with a current transport policy. Feature
+detect this export for older hosts. See the [plugin example](../guides/plugins.md#read-a-personal-account-from-an-app).
+
+- `status(signal?)` checks local configuration without reading the remote
+  report. `read(signal?)` returns `{state: 'ready', text}` for valid JSON.
+  Both can report `preview-off`, `unsupported`, `forbidden`, `unconfigured`,
+  `disabled`, `mismatch` or `sign-in`. A connected status is `connected`.
+  A rejected operation does not establish a zero count.
+- `connect()` provisions a missing source with operator authority only.
+  It never replaces or re-enables an existing source. It can return a
+  status or `{state: 'authorize', authorizationUrl}`. After approval,
+  `finish(callbackUrl)` completes the existing personal sign-in and
+  returns status. `disconnect()` clears this person's Station credentials.
+  Revoke the upstream grant at the provider when necessary.
+- Use one source per resource. Reads never accept request headers, arbitrary
+  fetch paths or a caller-selected person. In-process apps share the host
+  session. Use this only on a Station whose installed code you trust.
+
+### Integration engine coverage
+
 `IntegrationViewModel.engineCoverage` says, per external engine, whether
 Station applies the untrusted-content permission to its calls to that server
 (`station-gated`), the engine reaches the server itself (`engine-direct`), or
@@ -1479,9 +1504,18 @@ The hook accepts `{ projectSlug, workingDir }`, a search string, and an `ApiRequ
 extended with `isCurrent()`. Its cache identity includes the exact API origin
 and opaque authority key. The request is cancelled or its result withheld when
 that captured authority is no longer current, so a reconnect cannot rebind an
-old result to a new account. Results are bounded to 200 entries. `partial: true`
-means the server stopped at its scan/result budget and the caller should ask the
-user to refine the path.
+old result to a new account. Results are bounded to 200 entries and ranked best
+first: exact basename, prefix, word boundary, substring, then subsequence
+matches. The host lists the working directory once into a short-lived index
+(`git ls-files` for tracked and untracked files that ignore rules do not exclude,
+or a walk that reads `.gitignore` outside a repository), refreshes it after about
+10 seconds, and checks each returned path on disk before answering.
+`partial: true` means more paths matched than were returned, or the index reached
+its size cap, and the caller should ask the user to refine the path. The hook
+reuses an answer to the same query for 15 seconds. While the next query's lookup
+runs it keeps the previous answer with `isPlaceholderData: true`; mark that
+render as updating. See the
+[mention index](../../src-server/services/projects/file-mention-index.ts).
 
 ```tsx
 import { useCodingFileMentionCandidatesQuery } from
@@ -2784,7 +2818,9 @@ CLI digest Feature Preview.
 
 - `waitForSession(apiBase, sessionId, { until, timeoutMs?, afterEventCursor? }, options?)`
   makes one bounded wait of at most 50 seconds. Give the request a deadline
-  longer than `timeoutMs` (`options.timeoutMs`).
+  longer than `timeoutMs` (`options.timeoutMs`). Its `SessionWaitAnswer` carries
+  `waitingOnPerson` (`SessionWaitingOnPerson`) while a running Session is
+  blocked on unanswered approval or input requests (#6292).
 - `getSessionDigest(apiBase, sessionId, { turnLimit?, cursor? }, options?)`
 - `listSessionActivity(apiBase, { projectSlug?, limit?, cursor?, activeWithinMinutes? }, options?)`
 

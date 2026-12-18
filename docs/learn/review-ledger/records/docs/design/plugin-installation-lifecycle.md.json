@@ -48,7 +48,15 @@
 
     "src-server/utils/git-metadata-name.ts",
 
-    "src-server/utils/own-git-repository.ts"
+    "src-server/utils/own-git-repository.ts",
+
+    "src-server/services/plugins/plugin-rollout.ts",
+
+    "src-server/services/plugins/plugin-rollout-policy.ts",
+
+    "src-server/services/plugins/plugin-rollout-checks.ts",
+
+    "src-server/routes/plugins/__tests__/plugin-rollouts.test.ts"
   ],
 
   "checks": [

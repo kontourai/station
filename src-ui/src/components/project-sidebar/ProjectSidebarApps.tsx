@@ -71,6 +71,8 @@ export function ProjectSidebarApps({
   const [libraryTrigger, setLibraryTrigger] =
     useState<HTMLButtonElement | null>(null);
   const appsEnabled = useSurfaceVisibilityFlags().has('apps-library');
+  // Clear the trigger so re-enabling the preview leaves the library closed.
+  if (!appsEnabled && libraryTrigger) setLibraryTrigger(null);
   const rows = Array.isArray(boards) ? boards : [];
   // #4688: a Board deleted or moved with Undo still pending is gone from
   // here, while the server keeps it until the Undo window closes. Slugs are
