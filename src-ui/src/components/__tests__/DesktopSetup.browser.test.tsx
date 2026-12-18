@@ -236,7 +236,7 @@ const runningFixture = `
       localService={{ state: 'available' }}
       onUseLocalService={async () => {
         calls.push('use');
-        if (calls.length === 1) throw 'The Station on this computer stopped. Start it again, then try again.';
+        if (calls.length === 1) throw 'The Station on this computer is no longer running. Run “station service start” in a terminal, then try again.';
         show(false);
       }}
       onChange={() => calls.push('change')} onClose={() => { calls.push('close'); show(false); }}
@@ -245,13 +245,16 @@ const runningFixture = `
   createRoot(document.getElementById('root')).render(<App/>);
 `;
 
-test.each([390, 1440])(
-  'the running Station is the first choice at %i px and connects after a refusal',
+// Desktop only: the shell commands behind this choice do not exist in the
+// iOS and Android apps, so the narrow case is a narrow desktop window, not a
+// phone.
+test.each([480, 1200])(
+  'the running Station is the first choice in a %i px desktop window and connects after a refusal',
   async (width) => {
     const { browser, page, errors } = await scrollBrowserFixture(
       runningFixture,
       [],
-      { viewport: { width, height: 844 }, hasTouch: width === 390 },
+      { viewport: { width, height: 800 } },
     );
     const out = process.env.STATION_SETUP_SCREENSHOTS;
     page.setDefaultTimeout(6000);
@@ -284,19 +287,19 @@ test.each([390, 1440])(
       if (out) {
         await mkdir(out, { recursive: true });
         await page.screenshot({
-          path: join(out, `running-${width}.png`),
+          path: join(out, `running-window-${width}.png`),
           animations: 'disabled',
         });
       }
       await use.click();
       await page
         .getByText(
-          'The Station on this computer stopped. Start it again, then try again.',
+          'The Station on this computer is no longer running. Run “station service start” in a terminal, then try again.',
         )
         .waitFor();
       if (out)
         await page.screenshot({
-          path: join(out, `running-refused-${width}.png`),
+          path: join(out, `running-refused-window-${width}.png`),
           animations: 'disabled',
         });
       await use.click();

@@ -35,31 +35,35 @@ export async function readLocalServiceOffer(): Promise<LocalServiceOffer | null>
   }
 }
 
+// Shown only in the desktop app (the commands exist only there). Each names
+// what to run: the offer requires a Station running as a background service,
+// which the `station` CLI manages.
+const OPEN_PREVIEW =
+  'Run “station open” in a terminal, turn on Settings → Advanced → Feature previews → Private connection for the Station app, then try again.';
 const REFUSALS: Record<string, string> = {
   'no-service':
-    'The Station on this computer stopped. Start it again, then try again.',
+    'The Station on this computer is no longer running. Run “station service start” in a terminal, then try again.',
   'ambiguous-service':
-    'More than one Station claims this computer’s Station folder. Stop the extra one, then try again.',
+    'More than one Station is running from this computer’s Station folder. Run “station service status” in a terminal to find them, stop the extra one, then try again.',
   'unverified-service':
-    'Station could not confirm the running Station is the one that started. Restart it, then try again.',
+    'Station couldn’t confirm which process is running the Station on this computer. Run “station service stop”, then “station service start” in a terminal, and try again.',
   'registry-unavailable':
-    'Station could not read which Station is running. Try again.',
+    'Station couldn’t read which Station is running on this computer. Try again. If it keeps happening, run “station doctor” in a terminal.',
   'host-too-old':
-    'The Station on this computer is too old to connect this way. Update it, then try again.',
+    'The Station on this computer is too old to connect this way. Run “station upgrade” in a terminal, then try again.',
   'home-unsafe':
-    'The Station folder on this computer can be changed by other users, so Station will not connect to it.',
+    'Other accounts on this computer can change its Station folder, so Station won’t connect to it. Run “station doctor” in a terminal to see what to fix.',
   'identity-changed':
-    'The Station on this computer has a new identity. Remove its saved Station, then connect again.',
+    'The Station on this computer has a new identity. Remove its saved Station under Manage Stations, then connect again.',
   'identity-mismatch':
-    'Something other than your Station answered. Station sent it nothing.',
-  unreachable:
-    'The Station on this computer is not accepting app connections. Turn on its pinned local connection preview, then try again.',
-  'preview-disabled':
-    'The Station on this computer has its pinned local connection preview turned off.',
+    'Something other than your Station answered, and Station sent it nothing. Run “station service stop”, then “station service start” in a terminal, and try again.',
+  unreachable: `The Station on this computer isn’t accepting app connections yet. ${OPEN_PREVIEW}`,
+  'preview-disabled': `The Station on this computer has app connections turned off. ${OPEN_PREVIEW}`,
   'enrollment-expired': 'Connecting took too long. Try again.',
   'enrollment-limited':
     'Too many connection attempts. Wait a minute, then try again.',
-  'enrollment-refused': 'The Station on this computer refused the connection.',
+  'enrollment-refused':
+    'The Station on this computer refused the connection. Run “station doctor” in a terminal to check it.',
 };
 
 /** The person-readable reason for a refusal code from the shell. */
