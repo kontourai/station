@@ -18,13 +18,17 @@
  *
  * Paint containment clips too: an ancestor whose computed `contain` includes
  * `paint` (or `strict`/`content`, which imply it) cuts at its padding box on
- * both axes even while its overflow is visible, and it clips `position:
+ * both axes whatever its overflow, even visible, and it clips `position:
  * fixed` descendants as well, being their containing block.
  *
- * Known limits, not modelled: a `clip-path` ancestor clips without hiding
- * overflow, so its cut is not applied; `overflow-clip-margin` is not added to
- * a clip edge; and a hit-area pseudo-element is assumed centred on its
- * control unless it fills a positioned ancestor, as stretched row links do.
+ * Known limits, not modelled: an overflow clip without paint containment
+ * cuts the target and its scroll reach at its border box, though the
+ * browser clips at the padding box (only the painted overlap uses the
+ * padding box), so a clipping border is credited as target; a `clip-path`
+ * ancestor clips without hiding overflow, so its cut is not applied;
+ * `overflow-clip-margin` is not added to a clip edge; and a hit-area
+ * pseudo-element is assumed centred on its control unless it fills a
+ * positioned ancestor, as stretched row links do.
  */
 import { STABLE_ANCHOR_SOURCE } from './stable-anchor';
 
@@ -187,12 +191,13 @@ export const HIT_TARGET_AUDIT = `(() => {
         painted.t = Math.max(painted.t, padding.t);
         painted.b = Math.min(painted.b, padding.b);
       }
-      // A paint-contained box with visible overflow is a hard clip at its
-      // padding box; one that hides or scrolls keeps its overflow's rule.
-      if (paint && cs.overflowX === 'visible') step(x, 'clip', padding.l, padding.r, false);
-      else step(x, cs.overflowX, ar.left, ar.right, a.scrollWidth > a.clientWidth + 1);
-      if (paint && cs.overflowY === 'visible') step(y, 'clip', padding.t, padding.b, false);
-      else step(y, cs.overflowY, ar.top, ar.bottom, a.scrollHeight > a.clientHeight + 1);
+      // A paint-contained box clips at its padding box whatever its
+      // overflow: visible becomes a hard clip, and a scroller keeps its reach
+      // rule within that box. Overflow alone still cuts at the border box.
+      const edgeX = paint ? [padding.l, padding.r] : [ar.left, ar.right];
+      const edgeY = paint ? [padding.t, padding.b] : [ar.top, ar.bottom];
+      step(x, paint && cs.overflowX === 'visible' ? 'clip' : cs.overflowX, edgeX[0], edgeX[1], a.scrollWidth > a.clientWidth + 1);
+      step(y, paint && cs.overflowY === 'visible' ? 'clip' : cs.overflowY, edgeY[0], edgeY[1], a.scrollHeight > a.clientHeight + 1);
       if (a === root) break;
     }
     const l = Math.max(target.l, x.lo), rr = Math.min(target.r, x.hi);

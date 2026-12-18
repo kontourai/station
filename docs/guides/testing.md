@@ -2277,7 +2277,7 @@ photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
 - hit targets (`tests/helpers/hit-target-audit.ts`): controls a clip hides
   on screen (an `overflow` clip, or paint containment: an ancestor whose
   `contain` includes `paint`, `strict` or `content` cuts at its padding box
-  on both axes even while its overflow is visible), overlapping targets
+  on both axes whatever its overflow, even visible), overlapping targets
   that both centres can confirm (a pair with a pinned control, in a fixed
   or sticky layer, counts unless a covering sheet is on top: `aria-modal`,
   a modal `<dialog>`, or the expanded chat dock. Content behind, or partly
@@ -2307,12 +2307,18 @@ The same check reports any other fixed or sticky layer that covers a
 control without holding a control of its own, as
 `hit-target:occluded-by-bar`: a press at the control's on-screen centre
 lands on a non-interactive part of the layer. A layer that holds a control
-there is left to the overlap check. Content behind a modal (`aria-modal`, a
-modal `<dialog>`, or a full-viewport scrim while a dialog is open), behind
-the expanded chat dock, or under an open popup (a menu, listbox, tooltip,
-dialog or popover) is exempt, and a row in a scroll area that can bring
-it fully above the layer is credited as it is for the dock. No other scroll
-position is credited.
+there is left to the overlap check. A press that lands in a modal
+(`aria-modal`, a modal `<dialog>`), the expanded chat dock or an open popup
+exempts a control outside that surface, but not one inside it: a surface's
+own sticky header or footer over its own content is reported. A popup is
+open when it is a shown popover or non-modal `<dialog>`, or when a trigger
+outside it has `aria-expanded="true"` and names it (`aria-controls`,
+`aria-owns`, `aria-describedby`) or, controlling nothing else on the page,
+has the matching `aria-haspopup`; a dialog, tooltip or listbox role nobody
+opened is not exempt. Content outside an open modal, and content under a
+full-viewport scrim while a dialog is shown, is exempt too. A row in a
+scroll area that can bring it fully above the layer is credited as it is
+for the dock. No other scroll position is credited.
 
 At widths up to 600px, Gallery reports editable fields below 16px as
 `field-text:small` findings. New findings fail the product check. The capture
