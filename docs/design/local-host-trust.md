@@ -6,7 +6,9 @@
 > confinement decision. Independent confirmation is pending.** The host
 > side and both client libraries are implemented behind the
 > `pinned-local-host` Feature Preview, which is off by default; see
-> [What is built](#what-is-built). The desktop app does not use them yet.
+> [What is built](#what-is-built). The desktop app uses them for one route,
+> **Use the Station already running on this computer** (L10), offered only
+> when that Station has the preview on.
 > Under the [lifecycle decision](../decisions/desktop-host-lifecycle.md#l9-the-app-trusts-a-local-service-only-through-a-credential-it-was-given),
 > background connections and adoption of an existing service remain blocked.
 > App-only setup can ship separately with its existing startup proof.
@@ -70,6 +72,9 @@ extra port and refuses both enrollment routes.
 | Credential kinds and where they are accepted | [`pinned-host-scope.ts`](../../src-server/security/pinned-host-scope.ts), [`host-enrolled-devices.ts`](../../src-server/services/ssh/host-enrolled-devices.ts) | [`host-enrolled-devices.test.ts`](../../src-server/services/ssh/__tests__/host-enrolled-devices.test.ts) |
 | Node client (CLI, tests) | [`pinned-host-client.ts`](../../packages/shared/src/pinned-host-client.ts), [`owner-only-file.ts`](../../packages/shared/src/owner-only-file.ts) | the listener suite: impostor TLS key, plain listener, redirect, closed port |
 | Desktop client | [`pinned_host.rs`](../../src-desktop/src/pinned_host.rs) | its own tests, which start the production host and check the same refusals from `rustls` |
+| Offer and connect (L10), request broker | [`pinned_local_service.rs`](../../src-desktop/src/pinned_local_service.rs), the broker in [`lib.rs`](../../src-desktop/src/lib.rs), the host binding in [`native_device_custody.rs`](../../src-desktop/src/native_device_custody.rs) | the same harness: the broker's own agent and request rebase reach the moved listener and send nothing to another key or a plain listener; a missing, unbound or other-bearer record and a replaced home key are refused |
+| Fail-closed service identity | `identityVerified` in [`instance-registry-bridge.ts`](../../src-server/tools/instance-registry-bridge.ts) | [`instance-registry-bridge.test.ts`](../../src-server/tools/__tests__/instance-registry-bridge.test.ts) |
+| First-run and Add Station choice | [`DesktopSetup.tsx`](../../src-ui/src/components/first-run/DesktopSetup.tsx), [`localServiceOffer.ts`](../../src-ui/src/platform/native/localServiceOffer.ts) | [`OnboardingGate.test.tsx`](../../src-ui/src/__tests__/OnboardingGate.test.tsx) drives both entry points through the one dialog |
 
 The implementation follows the [recommended protocol](#recommended-protocol)
 with these differences. Each keeps the property the proposal asked for.
@@ -124,6 +129,34 @@ with these differences. Each keeps the property the proposal asked for.
 - **Idle expiry is implemented as proposed**, at 90 days, pending the
   owner's answer.
 
+The desktop side of L10 works as follows.
+
+- **The offer.** The app offers a running Station only when the registry
+  names exactly one live service whose process is proven to be the one
+  that registered, and a handshake pinned to the home's key succeeds. The
+  registry's `pidAlive` stays fail-open because it fences a second writer;
+  the offer reads a separate `identityVerified` that is false on any
+  uncertainty (Finding 4). A managed app with no host installed has no
+  registry reader, so the pinned handshake is its only proof. The offer
+  sends no credential.
+- **The binding.** The credential's keychain companion record, at version
+  3, adds the identity pin and the home. The broker reads it beside the
+  exact bearer, and a record for another bearer, without a binding, or
+  missing refuses the request. Only references named `host-enrolled:` are
+  bound this way, and every bearer path that does not pin the listener
+  (route discovery, plugin bundles, the tray and notification feed) refuses
+  them.
+- **The port.** The saved Station keeps the origin it enrolled under. The
+  broker sends each request, and any replay, to the origin the home
+  publishes now, over a connection pinned to the key, so a restart on a new
+  port needs no reconnect.
+- **The enrollment key.** The app keeps one P-256 key per install, channel
+  and home in its own keychain service. The client id is derived from the
+  install id and that key, so enrolling again with the same key replaces
+  the device record, and a new key after a keychain reset gets a new id.
+- **The saved Station** has setup source `existing` and no `localService`,
+  so the sidecar and service paths never treat it as one they own.
+
 Known gaps in what is built: on Windows the desktop client checks a file's
 access list by path and does not compare the opened handle with it, and
 neither client can require TLS 1.3 by itself (the listener offers nothing
@@ -132,9 +165,15 @@ a check followed by a rename.
 
 Not built yet: credential rotation, host key rotation, the device-proof
 requirement for privileged requests on the listener, binding terminal
-tickets to the listener that issued them, use by the desktop app and the
-CLI ([S5](#evidence-plan-for-the-implementing-slices) onward), and the
-retirement of `local-grant.secret`. Evidence items S3, S4 and S7 are open.
+tickets to the listener that issued them, use by the CLI, the app-only
+sidecar and background setup, and the retirement of `local-grant.secret`.
+Terminal, voice and attachment-upload connections open from the webview
+directly and cannot reach the pinned listener, so they do not work on a
+Station connected this way yet; the tray's client count and the
+notification feed are refused for it. Reconnect after revocation is not
+built: a revoked credential gets the plain refusal. Evidence items S3, S4
+and S7 are open; S5 and S6 are covered at the broker and command
+boundaries but not yet in a packaged app.
 
 ## Background: what exists today
 
