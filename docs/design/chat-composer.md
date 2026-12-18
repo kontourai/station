@@ -1518,7 +1518,9 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
   engine's product and claims no move. When the Agent now points elsewhere,
   the chip's description names the session engine and Agent default, the closed
   chip adds "Default differs" (a dot on the one-row phone bar), and **Agent & model**
-  repeats both names above its model list. Saving a
+  states it on its own line. Above its model list, Agent & model always names the
+  engine ("Current engine: …", or "Previous engine: …" before a next-turn move),
+  the connection, and any move ("Agent default: …" or "Next turn on …"). Saving a
   model choice says "Model selected" while the engine has yet to serve a turn.
   Once the Session's
   engine binding has ended (`exited`, `closed`, `dead` or `error`), the caption says
