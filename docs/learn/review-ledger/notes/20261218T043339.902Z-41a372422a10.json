@@ -1,0 +1,9 @@
+{
+  "revision": "2a2356874e1592abdcb34050a12c3d2d8c92eb07",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"The only change to settings.md is the Chat images from the host paragraph (rendering while off, and a chat on another Station follows that Station's choice). This page only links to the Feature previews table and section, whose rows, anchors and the preview's catalog claims are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The only change to settings.md is the Chat images from the host paragraph (rendering while off, and a chat on another Station follows that Station's choice). This page only links to the Feature previews table and section, whose rows, anchors and the preview's catalog claims are unchanged.","inputs":["docs/user/settings.md"]}
+  ]
+}
