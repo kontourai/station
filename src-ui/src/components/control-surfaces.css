@@ -2208,24 +2208,6 @@
   display: none;
 }
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .chat-input
-    .chat-controls-row:has([data-follow-up-mode])
-    .composer-run-control
-    > :is(
-      .composer-choice__icon,
-      .chat-input__chip-stack,
-      .composer-choice__safety
-    ):has(> .composer-run-control__label),
-  .chat-input[data-phone-compact]
-    .composer-run-control
-    > :is(
-      .composer-choice__icon,
-      .chat-input__chip-stack,
-      .composer-choice__safety
-    ):has(> .composer-run-control__label) {
-    display: none;
-  }
-
   /* A phone composer clips what overflows it (index.css), which would clip
      the status row floating above it too (see `data-status-floats` below).
      So the room the row floats in is the composer's own: the composer's box
