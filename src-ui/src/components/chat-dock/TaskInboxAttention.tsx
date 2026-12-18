@@ -1,5 +1,9 @@
 import { matchesTaskReviewFilter } from '@kontourai/station-contracts/task-review';
-import { useTaskMemoryQuery, useTaskReviewQuery } from '@kontourai/station-sdk';
+import {
+  useTaskMemoryQuery,
+  useTaskReviewQuery,
+  useTasksQuery,
+} from '@kontourai/station-sdk';
 import { type ComponentProps, useState } from 'react';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
@@ -15,20 +19,41 @@ import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { inboxRowActions } from '../inbox-row/inbox-row-actions';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
-import { InboxTaskRow, SnoozeActions } from './ChatDockInboxRows';
+import { SnoozeActions } from './ChatDockInboxRows';
 import type { InboxGroupListProps } from './InboxGroupList';
+import { InboxTaskRow } from './InboxTaskRow';
 import './TaskInboxAttention.css';
 
 type Attention = NonNullable<WorkFacts['taskAttention']>;
 type TaskRow = ComponentProps<typeof InboxTaskRow>;
 
+export function TaskQuestionsUnavailable() {
+  const tasks = useTasksQuery(undefined, { enabled: false });
+  return (
+    <ErrorState
+      variant="compact"
+      title="Some Task questions may be missing"
+      action={
+        <Button
+          disabled={tasks.isFetching}
+          onClick={() => void tasks.refetch()}
+        >
+          Try again
+        </Button>
+      }
+    />
+  );
+}
+
 function Questions({
   item,
   createdAt,
+  waits,
   open,
 }: {
   item: TaskRow['item'];
   createdAt: string;
+  waits?: readonly string[];
   open: NonNullable<InboxGroupListProps['onOpenTaskQuestions']>;
 }) {
   const memory = useTaskMemoryQuery(item.id, {
@@ -51,7 +76,8 @@ function Questions({
     (record) =>
       record.taskId === item.id &&
       record.kind === 'question' &&
-      record.state === 'open',
+      record.state === 'open' &&
+      (!record.automation || waits?.includes(record.automation.waitId)),
   );
   if (!questions.length)
     return <Empty variant="compact" label="There are no open questions" />;
@@ -248,6 +274,7 @@ export function TaskInboxAttention({
         <Questions
           item={item}
           createdAt={attention.createdAt}
+          waits={attention.waits}
           open={question}
         />
       )}

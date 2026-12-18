@@ -1,0 +1,9 @@
+{
+  "revision": "a16ad4278fc680539c4dd8b6d4eabc5fa0b5d4f0",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed the merged process-heavy entries against the testing guide and scripts instructions. The inspector service test creates a temporary Git repository, and both the route and settings tests call the real reader that checks Git status. All three use the bounded process-heavy group alongside the new room-copy and release advisory tests from main. No shared outputs, global leases, worker limits or discovery rules changed.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the merged process-heavy entries against the testing guide and scripts instructions. The inspector service test creates a temporary Git repository, and both the route and settings tests call the real reader that checks Git status. All three use the bounded process-heavy group alongside the new room-copy and release advisory tests from main. No shared outputs, global leases, worker limits or discovery rules changed.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

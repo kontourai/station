@@ -17,10 +17,14 @@ import { rowProjectMarks } from '../inbox-row/row-project-marks';
 import { WorkGroupLabel } from '../inbox-row/WorkGroupLabel';
 import { WorkItemFamily } from '../inbox-row/WorkItemFamily';
 import { ErrorState } from '../state';
-import { InboxRow, InboxTaskRow } from './ChatDockInboxRows';
+import { InboxRow } from './ChatDockInboxRows';
+import { InboxTaskRow } from './InboxTaskRow';
 import type { MobileActivityGroup } from './mobile-activity-groups';
 import { inboxResolutionId } from './mobile-inbox-selection';
-import { TaskInboxAttention } from './TaskInboxAttention';
+import {
+  TaskInboxAttention,
+  TaskQuestionsUnavailable,
+} from './TaskInboxAttention';
 import { useConversationWorkState } from './useConversationWorkState';
 
 type InboxRowProps = ComponentProps<typeof InboxRow>;
@@ -505,6 +509,11 @@ export function InboxGroupList({
     : undefined;
   return (
     <>
+      {resolutionState.taskInboxScope &&
+        workFacts &&
+        Array.from(workFacts.values()).some(
+          (facts) => facts.taskQuestionsUnavailable,
+        ) && <TaskQuestionsUnavailable />}
       {resolutionState.query.isError && (
         <ErrorState
           variant="compact"

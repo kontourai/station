@@ -1,8 +1,3 @@
-import type { ApiRequestScope } from '@kontourai/station-sdk';
-import {
-  discoverDelegationOptions,
-  fetchAgentCatalog,
-} from '@kontourai/station-sdk/agent';
 import { useAppendProjectTaskRoomHumanMessageMutation } from '@kontourai/station-sdk/project-task-rooms';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { Field } from '@kontourai/ui/react';
@@ -14,78 +9,14 @@ import { Dialog } from '../components/Dialog';
 import { RoomAgentProfile } from '../components/room/RoomAgentProfile';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
+import {
+  readMembers,
+  readTeam,
+  selection,
+  type TeamScope,
+  teamLimit,
+} from './task-team-members';
 import './TaskTeamInvitation.css';
-
-type Scope = ApiRequestScope & {
-  isCurrent(): boolean;
-  draftRecoveryKey?: string;
-};
-const limit = 12;
-
-function readTeam(key: string) {
-  try {
-    const ids: unknown = JSON.parse(sessionStorage.getItem(key) ?? '[]');
-    if (
-      Array.isArray(ids) &&
-      ids.length <= limit &&
-      ids.every(
-        (id): id is string =>
-          typeof id === 'string' && !!id && id.length <= 160,
-      )
-    )
-      return [...new Set(ids)];
-  } catch {
-    // A one-time invitation still works without browser storage.
-  }
-  return undefined;
-}
-
-async function readMembers(
-  scope: Scope,
-  projectSlug: string,
-  signal: AbortSignal,
-) {
-  const options = { requestScope: scope, signal, readOnly: true };
-  const [catalog, delegation] = await Promise.all([
-    fetchAgentCatalog(scope.apiBase, options),
-    discoverDelegationOptions(scope.apiBase, { projectSlug }, options),
-  ]);
-  if (
-    !scope.isCurrent() ||
-    catalog.catalogState === 'reconciling' ||
-    (delegation.project?.slug && delegation.project.slug !== projectSlug)
-  )
-    throw new Error('Project agents are unavailable.');
-  const targets = new Map(
-    delegation.targets.map((target) => [target.id, target]),
-  );
-  return catalog.agents
-    .filter((agent) => agent.project === projectSlug)
-    .map((agent) => {
-      const target = targets.get(agent.slug);
-      return {
-        id: agent.slug,
-        name: agent.name,
-        engine: agent.engineDisplayName ?? agent.engineId,
-        engineId: agent.engineId,
-        binding: agent.execution?.agentConnectionId,
-        definition: agent.definitionFingerprint,
-        targetEngine: target?.engineId,
-        targetBinding: target?.engineConnectionId,
-        targetDefinition: target?.definitionFingerprint,
-        ready: agent.available === false ? false : target?.ready,
-      };
-    });
-}
-
-type Members = Awaited<ReturnType<typeof readMembers>>;
-
-function selection(members: Members, ids: string[]) {
-  const byId = new Map<string, Members[number]>(
-    members.map((member) => [member.id, member]),
-  );
-  return ids.map((id) => byId.get(id));
-}
 
 export default function TaskTeamInvitation({
   scope,
@@ -95,7 +26,7 @@ export default function TaskTeamInvitation({
   onClose,
   onPosted,
 }: {
-  scope: Scope;
+  scope: TeamScope;
   projectSlug: string;
   taskId: string;
   taskCreatedAt: string;
@@ -110,7 +41,9 @@ export default function TaskTeamInvitation({
     projectSlug,
   ]);
   const [saved, setSaved] = useState(() => readTeam(key));
-  const [ids, setIds] = useState<string[]>(saved ?? []);
+  const [picks, setPicks] = useState(saved ?? []);
+  const [budget, setBudget] = useState('');
+  const validBudget = !budget || /^\d+(?:\.\d{1,2})?$/.test(budget);
   const [deliverable, setDeliverable] = useState('');
   const [signOff, setSignOff] = useState('');
   const [notice, setNotice] = useState('');
@@ -146,19 +79,25 @@ export default function TaskTeamInvitation({
     roster.isSuccess && roster.isFetchedAfterMount && scope.isCurrent()
       ? roster.data
       : undefined;
-  const selected = selection(members ?? [], ids);
-  const missing = ids.filter((_, i) => !selected[i]);
+  const selected = selection(members ?? [], picks);
+  const missing = picks.filter(
+    (pick) => !members?.some((member) => member.id === pick.id),
+  );
+  const replaced = picks.filter(
+    (pick, i) => !selected[i] && !missing.includes(pick),
+  );
   const ready = selected.filter((member) => member?.ready);
-  const changed = JSON.stringify(ids) !== JSON.stringify(saved ?? []);
+  const changed = JSON.stringify(picks) !== JSON.stringify(saved ?? []);
   const { guard, DiscardModal } = useUnsavedGuard(
-    changed || !!deliverable || !!signOff,
+    changed || !!deliverable || !!signOff || !!budget,
     () => !busy,
   );
   const canReview =
     !!members &&
     !roster.isFetching &&
-    !!ids.length &&
-    ready.length === ids.length &&
+    !!picks.length &&
+    ready.length === picks.length &&
+    validBudget &&
     !!deliverable.trim() &&
     !!signOff.trim();
   const current =
@@ -166,11 +105,11 @@ export default function TaskTeamInvitation({
 
   function save() {
     try {
-      if (ids.length) sessionStorage.setItem(key, JSON.stringify(ids));
+      if (picks.length) sessionStorage.setItem(key, JSON.stringify(picks));
       else sessionStorage.removeItem(key);
-      setSaved(ids);
+      setSaved(picks);
       setNotice(
-        ids.length
+        picks.length
           ? 'Team saved for this Project in this tab.'
           : 'Saved team removed.',
       );
@@ -186,6 +125,7 @@ export default function TaskTeamInvitation({
         'Team invitation',
         ...ready.map((member) => `• ${member?.name} (${member?.id})`),
         `Deliverable · ${deliverable.trim()}`,
+        ...(budget ? [`Proposed spending limit · USD ${budget}`] : []),
         `Proposed sign-off · ${signOff.trim()}`,
         'No work started or spending authorized.',
       ].join('\n'),
@@ -207,7 +147,7 @@ export default function TaskTeamInvitation({
       if (
         !fresh?.isSuccess ||
         fresh.data === members ||
-        JSON.stringify(selection(fresh.data, ids)) !== review.members
+        JSON.stringify(selection(fresh.data, picks)) !== review.members
       ) {
         setReview(undefined);
         setNotice(
@@ -262,8 +202,17 @@ export default function TaskTeamInvitation({
             </>
           ) : (
             <>
-              <Button disabled={!changed || !!missing.length} onClick={save}>
-                {ids.length || !saved?.length
+              <Button
+                disabled={
+                  !changed ||
+                  !!missing.length ||
+                  !!replaced.length ||
+                  !members ||
+                  roster.isFetching
+                }
+                onClick={save}
+              >
+                {picks.length || !saved?.length
                   ? 'Save team'
                   : 'Remove saved team'}
               </Button>
@@ -293,8 +242,8 @@ export default function TaskTeamInvitation({
                 </p>
                 <p className="task-team__preview">{review.text}</p>
                 <p>
-                  Spending limits are unknown. Agents receive no messages or
-                  access.
+                  Station does not enforce this proposal. Agents receive no
+                  messages or access.
                 </p>
               </>
             ) : (
@@ -307,21 +256,33 @@ export default function TaskTeamInvitation({
               {missing.length > 0 && (
                 <Button
                   onClick={() =>
-                    setIds(ids.filter((id) => !missing.includes(id)))
+                    setPicks(picks.filter((pick) => !missing.includes(pick)))
                   }
                 >
                   Remove missing members ({missing.length})
                 </Button>
               )}
+              {replaced.length > 0 && (
+                <Button
+                  onClick={() =>
+                    setPicks(picks.filter((pick) => !replaced.includes(pick)))
+                  }
+                >
+                  Remove changed members ({replaced.length})
+                </Button>
+              )}
               {members.length ? (
                 <>
                   <p>
-                    Choose up to {limit} Project agents. Save the team to reuse
-                    it in this tab.
+                    Choose up to {teamLimit} Project agents. Save the team to
+                    reuse it in this tab.
                   </p>
                   <div>
                     {members.map((member) => {
-                      const checked = ids.includes(member.id);
+                      const pick = picks.find(
+                        (entry) => entry.id === member.id,
+                      );
+                      const checked = pick?.revision === member.revision;
                       return (
                         <div className="task-team__member" key={member.id}>
                           <RoomAgentProfile
@@ -332,14 +293,24 @@ export default function TaskTeamInvitation({
                           />
                           <Checkbox
                             checked={checked}
-                            disabled={!checked && ids.length >= limit}
+                            disabled={!pick && picks.length >= teamLimit}
                             onChange={(add) => {
                               setNotice('');
-                              setIds(
-                                add
-                                  ? [...ids, member.id]
-                                  : ids.filter((id) => id !== member.id),
-                              );
+                              const next = {
+                                id: member.id,
+                                revision: member.revision,
+                              };
+                              if (!add)
+                                setPicks(
+                                  picks.filter((entry) => entry !== pick),
+                                );
+                              else if (pick)
+                                setPicks(
+                                  picks.map((entry) =>
+                                    entry === pick ? next : entry,
+                                  ),
+                                );
+                              else setPicks([...picks, next]);
                             }}
                           >
                             <strong>{member.name}</strong> · {member.id}
@@ -355,15 +326,30 @@ export default function TaskTeamInvitation({
                                 .filter(Boolean)
                                 .join(' · ')}
                             </span>
+                            {pick && !checked && (
+                              <span>
+                                Setup changed. Select again to include this
+                                agent.
+                              </span>
+                            )}
                           </Checkbox>
                         </div>
                       );
                     })}
                   </div>
-                  {!!ids.length && (
+                  {!!picks.length && (
                     <p role="status">
-                      {ready.length} of {ids.length} selected agents available.
+                      {ready.length} of {picks.length} selected agents
+                      available.
                     </p>
+                  )}
+                  {members.some((member) => !member.ready) && (
+                    <Button
+                      pending={roster.isFetching}
+                      onClick={() => void roster.refetch()}
+                    >
+                      Refresh availability
+                    </Button>
                   )}
                   <Field label="Expected deliverable" htmlFor={`${id}-output`}>
                     <input
@@ -373,6 +359,29 @@ export default function TaskTeamInvitation({
                       value={deliverable}
                       onChange={(e) => setDeliverable(e.target.value)}
                     />
+                  </Field>
+                  <Field
+                    label="Proposed spending limit (USD, optional)"
+                    htmlFor={`${id}-budget`}
+                  >
+                    <input
+                      className="control control--input"
+                      id={`${id}-budget`}
+                      maxLength={12}
+                      inputMode="decimal"
+                      aria-invalid={!validBudget}
+                      aria-describedby={
+                        validBudget ? undefined : `${id}-budget-error`
+                      }
+                      value={budget}
+                      onChange={(e) => setBudget(e.target.value)}
+                    />
+                    {!validBudget && (
+                      <p id={`${id}-budget-error`} role="status">
+                        Enter a nonnegative amount with up to two decimal
+                        places.
+                      </p>
+                    )}
                   </Field>
                   <Field label="Proposed sign-off" htmlFor={`${id}-reviewer`}>
                     <input

@@ -1,0 +1,7 @@
+{
+  "owner": "@briananderson1222",
+  "introducedAt": "2026-12-16",
+  "reviewBy": "2027-01-30",
+  "promotionCriteria": "Verify disabled and revoked reads, separate signed-in people, OAuth renewal and bounded JSON on local and paired Stations before promotion.",
+  "extensions": []
+}

@@ -3,23 +3,16 @@ import type {
   DesktopUpdateState,
 } from '@kontourai/station-contracts/desktop-update';
 import { formatBytes } from '../../utils/formatBytes';
+import type { UpdateNotice } from '../updates/updatesEvents';
 
 /**
  * The desktop summary on the shared Updates control. Check failures stay
  * inside the panel: an offline laptop's hourly check must not raise chrome.
  */
-export type DesktopUpdateControlView =
-  | { kind: 'hidden' }
-  | { kind: 'download'; version: string; failed: boolean }
-  | {
-      kind: 'downloading';
-      version: string;
-      /** Whole percent, or null when the size is unknown. */
-      percent: number | null;
-      progressText: string;
-    }
-  | { kind: 'restart'; version: string; failed: boolean }
-  | { kind: 'installing'; version: string };
+export interface DesktopUpdateControlView {
+  status: string | null;
+  progress?: UpdateNotice['progress'];
+}
 
 export function downloadPercent(
   downloadedBytes: number,
@@ -30,37 +23,32 @@ export function downloadPercent(
 }
 
 export function desktopUpdateControlView(
-  state: DesktopUpdateState | null,
+  state: DesktopUpdateState,
 ): DesktopUpdateControlView {
-  if (!state) return { kind: 'hidden' };
   const { phase, error } = state;
   switch (phase.status) {
     case 'available':
       return {
-        kind: 'download',
-        version: phase.version,
-        failed: error?.context === 'download',
+        status:
+          error?.context === 'download'
+            ? 'App download failed'
+            : 'App update available',
       };
     case 'downloading': {
       const percent = downloadPercent(phase.downloadedBytes, phase.totalBytes);
+      const text =
+        percent === null ? formatBytes(phase.downloadedBytes) : `${percent}%`;
       return {
-        kind: 'downloading',
-        version: phase.version,
-        percent,
-        progressText:
-          percent === null ? formatBytes(phase.downloadedBytes) : `${percent}%`,
+        status: `App downloading ${text}`,
+        progress: { percent, text, label: 'Downloading app update' },
       };
     }
     case 'ready':
-      return {
-        kind: 'restart',
-        version: phase.version,
-        failed: error?.context === 'install',
-      };
+      return { status: 'App ready to restart' };
     case 'installing':
-      return { kind: 'installing', version: phase.version };
+      return { status: 'Installing app update…' };
     default:
-      return { kind: 'hidden' };
+      return { status: null };
   }
 }
 
