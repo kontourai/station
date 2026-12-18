@@ -3,7 +3,11 @@
  */
 
 import type { Notification } from '@kontourai/station-contracts/notification';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -76,6 +80,15 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
+function AlertPreferences({ read }: { read: () => Promise<string> }) {
+  const result = useQuery({
+    queryKey: ['notification-preferences', 'default'],
+    queryFn: read,
+    staleTime: Infinity,
+  });
+  return <span>{result.data}</span>;
+}
+
 function preferencesRoute(present: boolean | 503) {
   const refusal = (status: number) =>
     new NotificationPreferencesRequestError('refused', status);
@@ -130,6 +143,38 @@ describe('inbox rows for enveloped notifications (#2587)', () => {
     expect(
       screen.getByRole('button', { name: 'Mute this project' }),
     ).toBeTruthy();
+  });
+
+  test('muting a Project refreshes the active alert preferences as well as the availability probe', async () => {
+    preferencesRoute(true);
+    let level = 'all';
+    patchPreferences.mockImplementation(async () => {
+      level = 'off';
+      return { schemaVersion: 1 };
+    });
+    render(
+      <>
+        <AlertPreferences read={async () => level} />
+        <NotificationHistoryItem
+          notification={agentNotification()}
+          isActionPending={false}
+          isDismissPending={false}
+          onAction={vi.fn()}
+          onDismiss={vi.fn()}
+          onOpen={vi.fn()}
+        />
+      </>,
+      { wrapper },
+    );
+    await screen.findByText('all');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Mute this project' }),
+    );
+    await screen.findByText('off');
+    expect(patchPreferences).toHaveBeenCalledWith(
+      { perProject: { 'proj-1': 'off' } },
+      'http://station.test',
+    );
   });
 
   test('without the preferences route there is no Mute to press', async () => {

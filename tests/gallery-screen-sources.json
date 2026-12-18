@@ -9,6 +9,46 @@
     "src-ui/src/components/ServerOlderLaunchCheck.tsx"
   ],
   "screens": {
+    "project-factory-dark-desktop": [
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactorySection.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactorySection.css",
+      "src-ui/src/views/project-settings/ProjectOpenFactoryInventory.tsx",
+      "src-ui/src/views/project-settings/projectOpenFactoryClient.ts"
+    ],
+    "project-factory-dark-mobile": [
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactorySection.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactorySection.css",
+      "src-ui/src/views/project-settings/ProjectOpenFactoryInventory.tsx",
+      "src-ui/src/views/project-settings/projectOpenFactoryClient.ts"
+    ],
+    "project-factory-light-desktop": [
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactorySection.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactorySection.css",
+      "src-ui/src/views/project-settings/ProjectOpenFactoryInventory.tsx",
+      "src-ui/src/views/project-settings/projectOpenFactoryClient.ts"
+    ],
+    "project-factory-light-mobile": [
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactorySection.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactorySection.css",
+      "src-ui/src/views/project-settings/ProjectOpenFactoryInventory.tsx",
+      "src-ui/src/views/project-settings/projectOpenFactoryClient.ts"
+    ],
+    "project-factory-off-dark-desktop": [
+      "src-ui/src/views/ProjectSettingsView.tsx"
+    ],
+    "project-factory-off-dark-mobile": [
+      "src-ui/src/views/ProjectSettingsView.tsx"
+    ],
+    "project-factory-off-light-desktop": [
+      "src-ui/src/views/ProjectSettingsView.tsx"
+    ],
+    "project-factory-off-light-mobile": [
+      "src-ui/src/views/ProjectSettingsView.tsx"
+    ],
     "station-overview-dark-desktop": [
       "src-ui/src/views/station/StationOverview.tsx"
     ],

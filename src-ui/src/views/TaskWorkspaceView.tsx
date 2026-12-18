@@ -262,7 +262,6 @@ function isTaskNotFound(error: unknown): boolean {
 export function TaskWorkspaceView({ taskId }: { taskId: string }) {
   const previews = useSurfaceVisibilityFlags();
   const reviewEnabled = previews.has('task-review');
-  const chatAppsEnabled = previews.has('chat-apps');
   const { apiBase } = useApiBase();
   const requestScope = useHostRequestAuthorityScope();
   // Navigation survives authority verification remounts; protected pane state does not.
@@ -351,7 +350,6 @@ export function TaskWorkspaceView({ taskId }: { taskId: string }) {
           }
           reviewEnabled={reviewEnabled}
           collaborationEnabled={previews.has('task-collaboration')}
-          chatAppsEnabled={chatAppsEnabled}
           tab={tab}
           setTab={setTab}
           threadAddress={{
@@ -579,7 +577,6 @@ function TaskWorkspaceContent({
   reviewEnabled,
   collaborationEnabled,
   question,
-  chatAppsEnabled,
   tab,
   setTab,
   threadAddress,
@@ -591,7 +588,6 @@ function TaskWorkspaceContent({
   reviewEnabled: boolean;
   collaborationEnabled: boolean;
   question: string | null;
-  chatAppsEnabled: boolean;
   tab: string;
   setTab: (tab: string) => void;
   threadAddress: { id: string | undefined; open(id: string | undefined): void };
@@ -994,8 +990,7 @@ function TaskWorkspaceContent({
         id="task-panel-Details"
         aria-labelledby="task-tab-Details"
       >
-        {(chatAppsEnabled ||
-          canSendGitHubUpdate ||
+        {(canSendGitHubUpdate ||
           (flags.has('tracker-issues') && graph.task.workItemNativeId)) &&
           tab === 'Details' && (
             <TaskWriteBackSection

@@ -1,0 +1,7 @@
+{
+  "revision": "db10e7afa97a18497f92b42b6322c8961e172d5e",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Re-reviewed Reference project files: FileMentionAutocomplete now keeps host order and holds narrowed previous results while a query settles; host search ranks best first and excludes gitignored paths (git ls-files --exclude-standard or ignore-aware walk). Added that sentence; the 64-mention limit, chip and send-time scope claims are unchanged (owned by ChatInputArea, not this change).","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/FileMentionAutocomplete.tsx"]}
+  ]
+}
