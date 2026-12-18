@@ -968,7 +968,9 @@
 
     "packages/sdk/src/__tests__/taskWriteBack.test.ts",
 
-    "packages/sdk/src/__tests__/task-room-work-recovery.test.ts"
+    "packages/sdk/src/__tests__/task-room-work-recovery.test.ts",
+
+    "packages/sdk/src/__tests__/knowledge.test.ts"
   ],
 
   "checks": [
