@@ -76,7 +76,9 @@
 
     "src-ui/src/views/project-page/ProjectRoom.tsx",
 
-    "src-server/security/continuity-storage.ts"
+    "src-server/security/continuity-storage.ts",
+
+    "src-ui/src/app-shell/route-view-transition.ts"
   ],
 
   "checks": []

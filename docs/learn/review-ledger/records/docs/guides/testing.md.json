@@ -350,7 +350,11 @@
 
     "scripts/__tests__/vitest-worktree-exclusion.test.ts",
 
-    "scripts/__tests__/run-connected-agent-tests.test.ts"
+    "scripts/__tests__/run-connected-agent-tests.test.ts",
+
+    "tests/helpers/journey-profile.ts",
+
+    "tests/helpers/station-shell-fixtures.ts"
   ],
 
   "checks": [
