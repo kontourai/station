@@ -28,6 +28,10 @@ import {
   acquireStationHomeMaintenanceLease,
   acquireStationHomeRuntimeLease,
 } from '@kontourai/station-shared/station-home-lifecycle';
+import {
+  STATION_HOME_SCHEMA_FILE,
+  STATION_HOME_SCHEMA_VERSION,
+} from '@kontourai/station-shared/station-home-schema';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { withProfileStoreLock } from '../../../packages/cli/src/commands/profile-store.js';
 import {
@@ -1810,6 +1814,21 @@ describe('instance registry bridge legacy manifest transaction (archive#4457)', 
       }),
     ]);
   });
+});
+
+test('desktop startup reports a newer home schema without exposing or changing the home', () => {
+  const home = root();
+  const schema = join(home, STATION_HOME_SCHEMA_FILE);
+  const newer = JSON.stringify({ version: STATION_HOME_SCHEMA_VERSION + 1 });
+  writeFileSync(schema, newer);
+  const result = bridgeChild('ensureHomeSchemaAndIdentity', { home });
+  expect(result.status).toBe(1);
+  expect(JSON.parse(result.stdout)).toEqual({
+    ok: false,
+    error: { code: 'HOME_SCHEMA_INCOMPATIBLE' },
+  });
+  expect(result.stderr).not.toContain(home);
+  expect(readFileSync(schema, 'utf8')).toBe(newer);
 });
 
 test('home-schema incompatibility is specific and path-free across the native bridge', () => {

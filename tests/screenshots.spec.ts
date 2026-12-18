@@ -6841,6 +6841,144 @@ function personMentionScreens(): Screen[] {
 const PROJECT_SETTINGS_DESKTOP_PAGE = { width: 1440, height: 2500 } as const;
 const PROJECT_SETTINGS_PHONE_PAGE = { width: 390, height: 1200 } as const;
 
+function projectFactoryScreens(): Screen[] {
+  return ([false, true] as const).flatMap((enabled) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      [DESKTOP, MOBILE].map((viewport): Screen => {
+        const size = viewport === MOBILE ? 'mobile' : 'desktop';
+        const name = `project-factory-${enabled ? '' : 'off-'}${theme}-${size}`;
+        const slug = `gallery-${name}`;
+        const api = resolveE2EApiBase();
+        const preview = 'open-factory-inspection';
+        const setting = `${api}/api/feature-previews/${preview}`;
+        let request: ReturnType<typeof createAuthenticatedE2ERequest>;
+        let previous: boolean | undefined;
+        let created = false;
+        let reads = 0;
+        let stopCounting: (() => void) | undefined;
+        const countRead = (req: { url(): string }) => {
+          if (
+            new URL(req.url()).pathname === `/api/projects/${slug}/open-factory`
+          )
+            reads++;
+        };
+        return {
+          name,
+          title: `Project Factory inspection ${enabled ? 'on' : 'off'} — ${theme}, ${viewport.width}px`,
+          path: `/projects/${slug}/edit?section=open-factory`,
+          viewport,
+          captureTheme: theme,
+          async beforeGoto(page) {
+            reads = 0;
+            page.on('request', countRead);
+            stopCounting = () => page.off('request', countRead);
+            request = createAuthenticatedE2ERequest(page.request);
+            const previews = await request.get(`${api}/api/feature-previews`);
+            expect(previews.ok()).toBe(true);
+            const entry = (await previews.json()).data.find(
+              (item: { id: string }) => item.id === preview,
+            );
+            expect(entry).toBeDefined();
+            previous = entry.enabled;
+            expect(
+              (await request.put(setting, { data: { enabled } })).ok(),
+            ).toBe(true);
+            const workingDirectory = test.info().outputPath(slug);
+            mkdirSync(join(workingDirectory, 'workers/foreman'), {
+              recursive: true,
+            });
+            copyFileSync(
+              new URL('../factory.yaml', import.meta.url),
+              join(workingDirectory, 'factory.yaml'),
+            );
+            copyFileSync(
+              new URL('../workers/foreman/worker.md', import.meta.url),
+              join(workingDirectory, 'workers/foreman/worker.md'),
+            );
+            const project = await request.post(`${api}/api/projects`, {
+              data: { name: 'Station review', slug, workingDirectory },
+            });
+            expect(project.ok()).toBe(true);
+            created = true;
+            if (!enabled) {
+              const denied = await request.get(
+                `${api}/api/projects/${slug}/open-factory`,
+              );
+              expect(denied.status()).toBe(404);
+              expect(await denied.json()).toMatchObject({
+                code: 'feature_preview_disabled',
+              });
+            }
+          },
+          async afterGoto(page) {
+            const section = page.locator('#section-open-factory');
+            if (!enabled) {
+              await expect(page.locator('#section-workspace')).toBeVisible();
+              await expect(section).toHaveCount(0);
+              await expect(
+                page.getByRole('link', { name: 'Factory', exact: true }),
+              ).toHaveCount(0);
+              expect(reads).toBe(0);
+              return;
+            }
+            const inspect = section.getByRole('button', {
+              name: 'Inspect factory.yaml',
+            });
+            await expect(inspect).toBeVisible();
+            expect(reads).toBe(0);
+            await inspect.click();
+            await expect(
+              section.getByText('Station change review', { exact: true }),
+            ).toBeVisible();
+            await expect(
+              section.getByText('Complete', { exact: true }),
+            ).toBeVisible();
+            await expect(
+              section
+                .getByRole('list', { name: 'Stages' })
+                .locator('.open-factory__stage-name'),
+            ).toHaveText([
+              'Scope the change',
+              'Inspect the diff and evidence',
+              'Report the decision',
+            ]);
+            await expect(
+              section.getByText('maintainer_decision', { exact: true }),
+            ).toBeVisible();
+            await expect(
+              section.getByRole('button', { name: 'Show names and commands' }),
+            ).toHaveAttribute('aria-expanded', 'false');
+            await expect(
+              section.getByText('kontourai/station', { exact: true }),
+            ).toHaveCount(0);
+            expect(reads).toBe(1);
+          },
+          async cleanup() {
+            stopCounting?.();
+            try {
+              if (created) {
+                expect(
+                  (await request.delete(`${api}/api/projects/${slug}`)).ok(),
+                ).toBe(true);
+                created = false;
+              }
+            } finally {
+              if (previous !== undefined) {
+                expect(
+                  (
+                    await request.put(setting, { data: { enabled: previous } })
+                  ).ok(),
+                ).toBe(true);
+                previous = undefined;
+              }
+            }
+          },
+        };
+      }),
+    ),
+  );
+}
+
 function projectCoordinationScreens(): Screen[] {
   const sections = ['brief', 'memory', 'models', 'usage'] as const;
   return sections.flatMap((section) =>
@@ -8327,6 +8465,7 @@ const SCREENS: Screen[] = [
   ...peerRequestScreens(),
   ...shareAnswerPairingScreens(),
   ...externalHistoryScreens(),
+  ...projectFactoryScreens(),
   ...projectCoordinationScreens(),
   ...roomConversationScreens(),
   ...roomCoordinatorScreens(),

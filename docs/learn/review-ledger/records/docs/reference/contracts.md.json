@@ -466,7 +466,9 @@
 
     "packages/contracts/src/task-write-back.ts",
 
-    "packages/contracts/src/installation-analytics.ts"
+    "packages/contracts/src/installation-analytics.ts",
+
+    "packages/contracts/src/project-open-factory.ts"
   ],
 
   "checks": [
