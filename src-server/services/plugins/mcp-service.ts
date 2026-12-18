@@ -1,5 +1,10 @@
 import { parseMcpToolRef } from '@kontourai/station-contracts/layout';
 import { stationControlAppCatalog } from '../../tools/station-control-mcp-server.js';
+import {
+  type AppResourceRequest,
+  appResourceJson,
+  matchesAppResource,
+} from './connected-app-resource.js';
 
 /**
  * MCP Service - handles MCP tool management and connection status
@@ -1275,6 +1280,76 @@ export class MCPService {
       return INSTANCE_CREDENTIAL_OWNER;
     }
     return principalCredentialOwner(actor.principalId, actor.projectSlug);
+  }
+
+  /** Personal resource reads never join an agent or shared, long-lived MCP connection. */
+  async readAppResource(
+    id: string,
+    principalId: string,
+    input: AppResourceRequest,
+    signal: AbortSignal,
+    enabled: () => boolean,
+  ) {
+    const claim = this.mcpCustody.acquire(id, 'app');
+    let failed = false;
+    let account: StationToolServerOAuthProvider | undefined;
+    try {
+      if (!this.configLoader.readIntegrationAppDefinition(id))
+        return { state: 'unconfigured' };
+      const { definition: def, contributed } =
+        await this.loadIntegrationWithOwnership(id);
+      if (contributed || !matchesAppResource(def, input))
+        return { state: 'mismatch' };
+      if (def.enabled === false) return { state: 'disabled' };
+      const provider = this.createOAuthProvider(
+        def,
+        principalCredentialOwner(principalId),
+      );
+      account = provider;
+      if (!(await provider.tokens())) return { state: 'sign-in' };
+      if (input.action === 'status') return { state: 'connected' };
+      const check = async () => {
+        await this.requireCurrentDefinition(claim, def);
+        signal.throwIfAborted();
+        if (!enabled()) throw new Error('Connected app data disabled');
+      };
+      await check();
+      let presented: string | undefined;
+      const conn = await this.establishChild(def, async (child) =>
+        claim.connect(child, {
+          authProvider: {
+            token: async () => {
+              await check();
+              presented = await provider.accessToken();
+              return presented;
+            },
+            onUnauthorized: async () => {
+              await check();
+              await provider.accessToken(presented);
+            },
+          },
+          authorizationFetch: (fetch) => provider.authorizationFetch(fetch),
+        }),
+      );
+      await check();
+      const uri = input.uri;
+      const raw = await conn.client.readResource(
+        { uri },
+        { signal, timeout: 20_000 },
+      );
+      await check();
+      if (!presented || (await provider.tokens())?.access_token !== presented)
+        return { state: 'sign-in' };
+      return { state: 'ready', text: appResourceJson(raw, uri) };
+    } catch (error) {
+      failed = true;
+      // The OAuth coordinator retires rejected grants. Distinguish that
+      // case from an outage so the pane can remove previously read data.
+      if (account && !(await account.tokens())) return { state: 'sign-in' };
+      throw error;
+    } finally {
+      await this.releaseAfterOperation(claim, failed);
+    }
   }
 
   /** Connect options for a remote integration: its provider and fetch guard. */

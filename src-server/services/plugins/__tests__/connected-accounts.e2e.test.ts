@@ -4,6 +4,7 @@ import {
   runWithNativeForegroundRelay,
 } from '../../../runtime/conversation/native-foreground-invocation.js';
 import { EventBus } from '../../orchestration/event-bus.js';
+
 /**
  * #3279: two people connect the same OAuth MCP server with their own
  * accounts. Each one's turn reaches the server with their own token, and
@@ -32,6 +33,7 @@ import { Hono } from 'hono';
 import { expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 
 const runtimeSupport = vi.hoisted(() => {
   const service = new Proxy({}, { get: () => () => undefined });
@@ -189,6 +191,7 @@ function runtimeContext(
   const context = new Proxy(
     {
       app,
+      featurePreviews: new FeaturePreviewRegistry(home, logger as never),
       port: PORT,
       appConfig: {},
       configLoader: loader,
@@ -265,9 +268,24 @@ async function startFixture() {
   const issued = new Set(Object.values(tokensByCode));
   const toolCalls: Array<{ authorization: string | undefined; value: string }> =
     [];
+  const reads: string[] = [];
   const mcpHandler = createMcpHandler(
     () => {
       const server = new McpServer({ name: 'mail-fixture', version: '1.0.0' });
+      server.registerResource(
+        'summary',
+        'https://mail-fixture.example/data',
+        {},
+        async (uri) => ({
+          contents: [
+            {
+              uri: uri.href,
+              mimeType: 'application/json',
+              text: JSON.stringify({ messages: 3 }),
+            },
+          ],
+        }),
+      );
       server.registerTool(
         'whoami',
         {
@@ -347,6 +365,7 @@ async function startFixture() {
             method?: string;
             params?: { arguments?: { value?: string } };
           };
+          if (body.method === 'resources/read') reads.push(authorization);
           if (body.method === 'tools/call')
             toolCalls.push({
               authorization,
@@ -358,7 +377,13 @@ async function startFixture() {
       return new Response('not found', { status: 404 });
     }),
   );
-  return { origin, toolCalls, close: () => mcpHandler.close() };
+  return {
+    origin,
+    reads,
+    toolCalls,
+    revoke: (token: string) => issued.delete(token),
+    close: () => mcpHandler.close(),
+  };
 }
 
 async function post(
@@ -551,6 +576,112 @@ test('account status returns renewal facts only for the selected bound account w
     }
     expect(request).not.toHaveBeenCalled();
   } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test('connected apps read only the configured JSON as the signed-in person, with no tool call', async () => {
+  const fixture = await startFixture();
+  const home = makeTempDir('station-app-resource-');
+  const custody = new MCPLocalConnectionCustody();
+  try {
+    const loader = new ConfigLoader({ projectHomeDir: home });
+    const service = new MCPService(
+      loader,
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      new Map(),
+      { warn: vi.fn(), debug: vi.fn() },
+      undefined,
+      PORT,
+      undefined,
+      undefined,
+      custody,
+    );
+    const app = new Hono();
+    const context = runtimeContext(app, loader, service, home);
+    configureRuntimeRoutes(context);
+    const preview = (context as { featurePreviews: FeaturePreviewRegistry })
+      .featurePreviews;
+    const endpoint = `${fixture.origin}/mcp`;
+    const uri = `${fixture.origin}/data`;
+    const read = (who: Credential, requested = uri) =>
+      post(app, `/integrations/${SERVER}/app-resource`, who, {
+        endpoint,
+        uri: requested,
+        action: 'read',
+      });
+    expect((await read('alice-credential')).body.code).toBe(
+      'feature_preview_disabled',
+    );
+    const created = await post(app, '/integrations', 'operator-credential', {
+      id: SERVER,
+      kind: 'mcp',
+      transport: 'streamable-http',
+      endpoint,
+      credentialOwnership: { owner: 'principal' },
+      appResourceUri: uri,
+    });
+    expect(created.status, JSON.stringify(created.body)).toBe(200);
+    await preview.setEnabled('connected-app-data', true);
+    expect((await read('alice-credential')).body.data.state).toBe('disabled');
+    expect(
+      (
+        await post(
+          app,
+          `/integrations/${SERVER}/enabled`,
+          'operator-credential',
+          { enabled: true },
+        )
+      ).status,
+    ).toBe(200);
+    const callbackUrl = await consentUrl(app, 'alice-credential', 'code-alice');
+    expect(
+      (
+        await post(
+          app,
+          `/integrations/${SERVER}/oauth/callback`,
+          'alice-credential',
+          { callbackUrl },
+        )
+      ).status,
+    ).toBe(200);
+    expect((await read('kiosk-credential')).status).toBe(403);
+    expect((await read('bob-credential')).body.data.state).toBe('sign-in');
+    expect(
+      (await read('alice-credential', `${fixture.origin}/other`)).body.data
+        .state,
+    ).toBe('mismatch');
+    expect((await read('alice-credential')).body.data).toEqual({
+      state: 'ready',
+      text: '{"messages":3}',
+    });
+    const bobUrl = await consentUrl(app, 'bob-credential', 'code-bob');
+    expect(
+      (
+        await post(
+          app,
+          `/integrations/${SERVER}/oauth/callback`,
+          'bob-credential',
+          { callbackUrl: bobUrl },
+        )
+      ).status,
+    ).toBe(200);
+    expect((await read('bob-credential')).body.data.state).toBe('ready');
+    fixture.revoke('token-bob');
+    expect((await read('bob-credential')).body.data.state).toBe('sign-in');
+    await preview.setEnabled('connected-app-data', false);
+    expect((await read('alice-credential')).status).toBe(404);
+    await preview.setEnabled('connected-app-data', true);
+    await service.disconnectAccount(SERVER, { principalId: ALICE });
+    expect((await read('alice-credential')).body.data.state).toBe('sign-in');
+    expect(fixture.reads).toEqual(['Bearer token-alice', 'Bearer token-bob']);
+    expect(fixture.toolCalls).toEqual([]);
+  } finally {
+    expect((await custody.shutdown()).state).toBe('settled');
+    await fixture.close();
     vi.unstubAllGlobals();
   }
 });

@@ -100,9 +100,9 @@ export type ConfinementWriteGrant =
   | 'station-config';
 
 /**
- * Why a start whose policy asked for confinement ran at a lower approval
- * mode instead, with no mechanism engaged. Each is derived from a check at
- * the start, never written as a label:
+ * Why a confined Claude start cannot proceed. Older hosts also wrote these
+ * reasons into start records when they allowed an unconfined downgrade.
+ * The wire names remain stable so those records can still be read.
  *
  * - `confined-credential-unavailable`: no credential the confined engine
  *   can use without the operator's own state (an environment credential, or
@@ -151,7 +151,7 @@ export interface ExecutionConfinementRecord {
    */
   writeGrants?: readonly ConfinementWriteGrant[];
   /**
-   * Present when the policy asked for confinement and the start instead ran
+   * Historical records only. Present when the policy asked for confinement and the start ran
    * at a lower approval mode (full access applied as `auto`) with no
    * mechanism engaged. Then `required` is false and the posture
    * `no-mechanism`.
@@ -460,7 +460,7 @@ export type ConfinementPreflightCredentialScope =
  * - `available`: the start's own credential check passes (`source` names
  *   where it found one, never what).
  * - `unavailable`: the check fails, so a start that asks for confinement
- *   falls back for `fallback`.
+ *   is refused. The wire field `fallback` names the reason.
  * - `unverified`: the inputs the check needs could not be resolved (the
  *   reason says which); the start decides.
  * - `not-applicable`: no confined-credential check applies to this engine's

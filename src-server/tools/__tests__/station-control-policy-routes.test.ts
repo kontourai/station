@@ -68,7 +68,9 @@ beforeAll(async () => {
       path: c.req.path,
       internal: c.req.header(INTERNAL_API_TOKEN_HEADER) !== undefined,
       ...(c.req.query('inspect') ? { query: new URL(c.req.url).search } : {}),
-      ...(c.req.path.endsWith('/assessment') && c.req.method !== 'GET'
+      ...((c.req.path.endsWith('/assessment') ||
+        c.req.path.endsWith('/automation-proposals/rules')) &&
+      c.req.method !== 'GET'
         ? { body: await c.req.json() }
         : {}),
     });
@@ -471,6 +473,43 @@ function policyServerIds(name: string): readonly PolicyServerId[] {
 }
 
 describe('the authority table routes are the routes the tools call', () => {
+  test('the proposal tool passes both poll-only event matchers to the guarded rule route', async () => {
+    const options = claudeInProcessStationControlOptions(() => resolveRecord);
+    const instance = options.createInProcessStationControl('item-proposals');
+    const { transport, request } = memoryTransport();
+    await instance.connect(transport);
+    try {
+      await request(1, 'initialize', {
+        protocolVersion: '2025-06-18',
+        capabilities: {},
+        clientInfo: { name: 'engine', version: '1' },
+      });
+      for (const [id, kind] of [
+        [2, 'issue'],
+        [3, 'pull_request'],
+      ] as const) {
+        const match = {
+          type: `github.${kind}.opened`,
+          where: { [`${kind}.author_association`]: ['OWNER'] },
+        };
+        const args = { ...ARGS.propose_automation_rule, match };
+        const start = recorded.length;
+        await request(id, 'tools/call', {
+          name: 'propose_automation_rule',
+          arguments: args,
+        });
+        expect(recorded.slice(start)).toContainEqual({
+          method: 'POST',
+          path: '/api/orchestration/station-control/automation-proposals/rules',
+          internal: true,
+          body: args,
+        });
+      }
+    } finally {
+      await instance.close();
+    }
+  });
+
   test('Board dry-run returns the authoring surface and actionable errors without a Board write', async () => {
     const options = claudeInProcessStationControlOptions(() => resolveRecord);
     const instance = options.createInProcessStationControl('board-inspection');

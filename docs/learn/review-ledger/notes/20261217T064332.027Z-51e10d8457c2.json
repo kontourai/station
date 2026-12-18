@@ -1,0 +1,13 @@
+{
+  "revision": "29c6bb7b411a87c13301450e51c5ceedc6f534db",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Compared the issue rule JSON with the CLI file loader, POST /rules, the observing default and the dispatch grant. The earlier example failed the source ID schema. Checked the new route fixture uses the documented placeholders. Traced the source-first flow, initial poll, per-stream spacing and outside-author warning through the merged item triggers. No live GitHub traffic.","inputs":["docs/user/automations.md","src-server/tools/station-control-automation-proposal-tools.ts","src-server/routes/operations/__tests__/automations.routes.test.ts"]},
+
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Reviewed the merged proposal and confirmation guards, the warning derived from the validated association filter and the card read paths. Both generations of pending item descriptions keep their origin and Project labels. Closed proposals bypass correction, and the step preview controls only the extra step fields. No change to turn attribution or stored authority.","inputs":["docs/decisions/agent-proposed-automations.md","src-server/tools/station-control-automation-proposal-tools.ts","src-ui/src/__tests__/AgentSchedule.test.tsx","src-server/routes/operations/__tests__/automations.routes.test.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the merged Station Control matcher and workflow-only episode schema against source resolution, author validation and the preview checks during proposal and confirmation. Compared the two opened event payloads in the tool boundary tests and the pending card route fixtures. No provider session was used.","inputs":["docs/guides/self-configuring-agent.md","src-server/security/__tests__/automation-proposal-authority.routes.test.ts","src-server/services/automation/automation-proposals.ts","src-server/tools/station-control-automation-proposal-tools.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Compared the merged guide with the Session API links to dispatch authority, Session control and work discovery. The changes to the proposal tool describe separate automation routes and leave those three contracts and headings unchanged.","inputs":["docs/reference/session-api.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "db10e7afa97a18497f92b42b6322c8961e172d5e",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Correction to the previous note: line 103 refers to chat-app replies excluding message mentions, not composer file mentions. The guide only routes to the SDK reference for API calls and makes no file-mention lookup claim; no prose change.","inputs":["docs/guides/integrating-station.md"]}
+  ]
+}

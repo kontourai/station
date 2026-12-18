@@ -2,7 +2,10 @@
 
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
-import { ComposerActionsMenu } from '../components/chat-dock/ComposerActionsMenu';
+import {
+  ComposerActionsMenu,
+  type ComposerActionsMenuProps,
+} from '../components/chat-dock/ComposerActionsMenu';
 
 beforeAll(() => {
   Object.defineProperty(window, 'matchMedia', {
@@ -20,7 +23,7 @@ beforeAll(() => {
   });
 });
 
-function renderMenu(overrides: Record<string, unknown> = {}) {
+function renderMenu(overrides: Partial<ComposerActionsMenuProps> = {}) {
   const props = {
     triggerRef: { current: null },
     commandLauncherDisabled: false,
@@ -29,7 +32,7 @@ function renderMenu(overrides: Record<string, unknown> = {}) {
     onOpenCommandLauncher: vi.fn(),
     ...overrides,
   };
-  render(<ComposerActionsMenu {...(props as any)} />);
+  render(<ComposerActionsMenu {...props} />);
   return props;
 }
 
@@ -198,11 +201,12 @@ describe('ComposerActionsMenu', () => {
   });
 
   test('the phone draft actions appear once each in Add to message', () => {
-    const props = renderMenu({
+    const onOpenSavedDrafts = vi.fn();
+    renderMenu({
       hideCommandLauncher: true,
       onOpenTerminal: vi.fn(),
       onOpenCodingLayout: vi.fn(),
-      onOpenSavedDrafts: vi.fn(),
+      onOpenSavedDrafts,
       onClearMessage: vi.fn(),
     });
     fireEvent.click(screen.getByRole('button', { name: 'Composer actions' }));
@@ -219,7 +223,7 @@ describe('ComposerActionsMenu', () => {
       screen.getAllByRole('menuitem', { name: 'Clear message' }),
     ).toHaveLength(1);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Saved drafts' }));
-    expect(props.onOpenSavedDrafts).toHaveBeenCalledTimes(1);
+    expect(onOpenSavedDrafts).toHaveBeenCalledTimes(1);
   });
 
   test('hiding the Commands row (where / serves) keeps Delegate', () => {

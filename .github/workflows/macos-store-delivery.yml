@@ -3,6 +3,12 @@ name: "Release: Mac App Store TestFlight"
 on:
   workflow_call:
     inputs:
+      advisory_decision:
+        required: true
+        type: string
+      advisory_policy:
+        required: true
+        type: string
       source_sha:
         required: true
         type: string
@@ -30,6 +36,22 @@ jobs:
       RELEASE_TAG: ${{ inputs.tag }}
       BUNDLE_VERSION: ${{ inputs.bundle_version }}
     steps:
+      - name: Require current release advisory decisions
+        env:
+          DECISION: ${{ inputs.advisory_decision }}
+          SOURCE: ${{ inputs.source_sha }}
+          POLICY: ${{ inputs.advisory_policy }}
+          BOUNDARY: tagged-stage
+          JOB_MINUTES: '120'
+        run: |
+          set -euo pipefail
+          expires=${DECISION##*/}
+          now=$(date +%s)
+          if [[ ! "$expires" =~ ^[1-9][0-9]{9}$ || "$DECISION" != "npm/$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT/$BOUNDARY/$SOURCE/$POLICY/$expires" ]] ||
+             (( now + JOB_MINUTES * 60 >= expires || expires > now + 21600 )); then
+            echo '::error::Missing, mismatched or expired release scans. Reconcile any partial delivery before starting fresh scans.'
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.source_sha }}

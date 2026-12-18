@@ -628,6 +628,7 @@ import { createAnalyticsRoutes } from '../../routes/operations/analytics.js';
 import {
   automationOperatorProof,
   automationReviewerProof,
+  mayReviewAutomation,
 } from '../../routes/operations/automation-operator-proof.js';
 import { createAutomationRoutes } from '../../routes/operations/automations.js';
 import { createFeedbackRoutes } from '../../routes/operations/feedback.js';
@@ -1069,6 +1070,7 @@ import { pairedStationImportCaller } from '../../services/peers/peer-conversatio
 import { PeerCredentialStore } from '../../services/peers/peer-credential-store.js';
 import { PeerEnrollmentService } from '../../services/peers/peer-enrollment-service.js';
 import { PeerReadinessService } from '../../services/peers/peer-readiness-service.js';
+import { agentPluginServerId } from '../../services/plugins/agent-plugin-loader.js';
 import { DistributionProfileService } from '../../services/plugins/distribution-profile-service.js';
 import { IntegrationIconAssets } from '../../services/plugins/integration-icon-assets.js';
 import type { MCPService } from '../../services/plugins/mcp-service.js';
@@ -5034,6 +5036,30 @@ export function configureRuntimeRoutes(
       context.logger,
       context.eventBus,
       {
+        rollouts:
+          !hostedTenantRegistry &&
+          !isHostedTenantExecutionRequired() &&
+          context.timers
+            ? {
+                preview: context.featurePreviews.bind({
+                  id: 'plugin-updates',
+                  label: 'Plugin updates',
+                  description:
+                    'Choose signed publisher updates, pin versions and check automations before replacing an app.',
+                }),
+                timers: context.timers,
+                busy: () =>
+                  context.orchestrationService.listActiveTurnThreadIds()
+                    .length > 0,
+                jobs: () => schedulerService.listJobs(),
+                probe: (name) =>
+                  context.mcpService.callMCPUITool(
+                    agentPluginServerId(name, name),
+                    'station_update_check',
+                    {},
+                  ),
+              }
+            : undefined,
         browserRecovery: context.pluginBrowserRecovery,
         operationalContributions: context.pluginOperationalContributions,
         recoveryInventoryPreview: context.featurePreviews.bind({
@@ -6423,6 +6449,12 @@ export function configureRuntimeRoutes(
     // full `initialize()` — re-running init re-binds the HTTP + voice-WS ports
     // (EADDRINUSE → uncaughtException → the server shuts itself down).
     createToolRoutes(context.mcpService, context.reloadAgents, {
+      appDataPreview: context.featurePreviews.bind({
+        id: 'connected-app-data',
+        label: 'Connected app data',
+        description:
+          'Let trusted apps read private JSON from selected MCP sources using your account. Refreshes contact the source.',
+      }),
       authorizeOperator: authorizeIntegrationOperator,
       integrationIconAssets: new IntegrationIconAssets(
         context.configLoader.getProjectHomeDir(),
@@ -6985,7 +7017,39 @@ export function configureRuntimeRoutes(
       // tenancy composes no Task room, so it reads no Task memory either.
       ...(context.orchestrationEventStore
         ? {
-            openQuestionCounts: (tasks: readonly TaskRecord[]) =>
+            prepareQuestionInbox: async (request) => {
+              if (
+                !projectTaskRoomRuntime ||
+                isHostedTenantExecutionRequired() ||
+                !context.featurePreviews.taskInboxActions.select({
+                  enabled: () => true,
+                  disabled: () => false,
+                })
+              )
+                return;
+              if (!automationActions || !mayReviewAutomation(request))
+                return () => false;
+              const reviewer = await automationReviewer(request);
+              const operator = await automationOperator(request).catch(
+                () => undefined,
+              );
+              const mayAnswer = automationActions.inboxQuestions({
+                operator: Boolean(operator),
+                ...(reviewer ? { reviewerId: reviewer.principalId } : {}),
+              });
+              return (task, mark) =>
+                (!reviewer || reviewer.current()) &&
+                mayAnswer(task, mark) &&
+                runtimeRequestPrincipalMayAccessHttpRoute(
+                  request,
+                  context.environmentSecurityService,
+                  {
+                    method: 'POST',
+                    path: `/automations/runs/${mark.runId}/answer`,
+                  },
+                );
+            },
+            openQuestionCounts: (tasks, includeAutomation) =>
               projectTaskRoomRuntime && !isHostedTenantExecutionRequired()
                 ? context
                     .orchestrationEventStore!.taskMemoryStore()
@@ -6994,6 +7058,7 @@ export function configureRuntimeRoutes(
                         taskId: task.id,
                         taskCreatedAt: task.createdAt,
                       })),
+                      includeAutomation,
                     )
                 : new Map(),
             // #5064: the Overview's one-line latest report, from the same
@@ -16605,6 +16670,12 @@ export function configureRuntimeRoutes(
   // One operator proof for every Automation and isolated-repair mutation: a
   // person acting in person (never an agent session or Station Control),
   // still current, with operator membership; never in hosted mode.
+  const automationReviewer = automationReviewerProof({
+    auth: context.deploymentAuthentication?.service,
+    memberId: async (request) =>
+      (await projectMembershipAuthority(request).current()).principal.id,
+    principalCurrent: isRequestPrincipalCurrent,
+  });
   const automationOperator = automationOperatorProof({
     hosted: isHostedTenantExecutionRequired,
     principalCurrent: (request) =>
@@ -16684,13 +16755,7 @@ export function configureRuntimeRoutes(
               steppedEngine: composeSteppedEngine(context).check,
               teamRuns: (rules) => automationActions?.teamRuns(rules),
               teamRun: (rule) => automationActions?.teamRun(rule),
-              reviewerSession: automationReviewerProof({
-                auth: context.deploymentAuthentication?.service,
-                memberId: async (request) =>
-                  (await projectMembershipAuthority(request).current())
-                    .principal.id,
-                principalCurrent: isRequestPrincipalCurrent,
-              }),
+              reviewerSession: automationReviewer,
               // No action runtime (no event store): steps are unavailable.
               answerStep: async (input) =>
                 (await automationActions?.answerStep(input)) ?? {

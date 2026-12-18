@@ -1,0 +1,7 @@
+{
+  "revision": "db10e7afa97a18497f92b42b6322c8961e172d5e",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked against the chatRuntimeCoding.ts mention-hook change (cache timing and placeholder data only). The context names coding panes, File Preview and Session-directory previews; it makes no claim about mention lookup ranking, caching or listing, so no prose change.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","packages/sdk/src/query-domains/chatRuntimeCoding.ts"]}
+  ]
+}

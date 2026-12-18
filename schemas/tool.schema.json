@@ -330,6 +330,11 @@
       },
       "description": "Hint of tool names exposed by MCP server"
     },
+    "appResourceUri": {
+      "type": "string",
+      "maxLength": 2048,
+      "description": "One HTTPS JSON resource for connected apps using a personal account."
+    },
     "credentialOwnership": {
       "type": "object",
       "description": "Each person connects their own account; turns use only the credential of the principal they run as (#3279).",

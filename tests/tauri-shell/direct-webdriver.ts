@@ -259,6 +259,14 @@ export class DirectWebDriver {
     return `/session/${this.sessionId}${path}`;
   }
 
+  windowHandles() {
+    return this.request<string[]>('GET', this.sessionPath('/window/handles'));
+  }
+
+  switchWindow(handle: string) {
+    return this.request<void>('POST', this.sessionPath('/window'), { handle });
+  }
+
   async execute<T, A extends unknown[]>(fn: (...args: A) => T, ...args: A) {
     return await this.request<T>('POST', this.sessionPath('/execute/sync'), {
       script: `return (${fn.toString()}).apply(null, arguments);`,

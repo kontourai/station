@@ -1740,6 +1740,15 @@ Task). `GET /api/orchestration/station-control/task-brief` takes an optional
 (`{text, at}`: the first line of its current Task summary, at most 160
 characters, and when that revision was written) to a Task with a summary.
 
+If the open-question count cannot be read, the list still returns the Tasks
+with `openQuestionCountUnavailable: true`. Treat counts as incomplete until
+the next successful read. With **Task Inbox actions** on, a positive count
+includes only automation questions routed to the current reader, alongside
+ordinary questions. `openAutomationWaitIds` lists the included automation
+waits for that Task, or an empty array if none qualify. Neither a count nor
+a wait ID authorizes an answer. The answer route rechecks the person, the
+wait and the run.
+
 Task-list rows can also include `workChatConversationIds`, an optional array
 of canonical Conversation IDs for Inbox presentation. It combines the Task's
 primary Session, dispatched independent Task-room requests, and explicit
@@ -3279,6 +3288,16 @@ accept optional `owner` (`"self"` or, when fallback is allowed, `"instance"`) an
 only that principal's callback can complete it, and it never changes the
 integration's shared `probe.authorization`. A successful first connection records
 the tool catalog Agents load that integration's tools from.
+
+With **Connected app data** enabled, `POST /integrations/:id/app-resource`
+takes `{action, endpoint, uri}`. Use `status` for availability or `read` for
+one JSON text resource. Both addresses must match the operator's saved
+Streamable HTTP integration. HTTPS, the same origin, a principal-owned
+account and no fallback or custom headers are required. The server derives
+the person from the request. A missing person or agent request gets 403.
+The preview returns `feature_preview_disabled` (404) while off. Older hosts
+can return a plain 404. A failed read returns 502 without remote error text.
+Responses are private and uncached. See [SDK states](sdk.md#connected-app-data).
 
 `GET /integrations/:id/account[?projectSlug=]` returns the caller's own state:
 `{ownership, connectedAs, personal, project?, shared, catalogAvailable,
@@ -7194,7 +7213,29 @@ refuses is not checked (its git origin is not fetched); it is listed in
 `managedByPolicy` as `{name, message}` with the policy sentence, not as an
 error. Older servers omit the field.
 
+For comparable semantic versions the catalog scan reports only newer
+versions. While the Plugin updates preview is active, enrolled installations
+use their own checks and are omitted from ordinary update results.
+
+### Publisher updates
+
+`POST /api/plugins/:name/releases` requires a personal Station, the local
+operator, person approval and authority to choose commands. A disabled
+preview returns 404 with `feature_preview_disabled`. Send `action: "read"`
+for the current version, default, policy and review revision. Include that
+revision on every mutation. `save` accepts `defaultMode` and `policy`.
+`check` discovers the candidate. `apply` requires its exact `digest`.
+`rollback` restores retained code and pins it. `forget` returns the app to
+ordinary updates. A 200 returns `{success: true, data: PluginUpdateView}`.
+Inspect `message` and `version` for a deferred installation or verified
+recovery. An invalid request returns 400. A conflict or failed verification
+can return 409. Refresh before deciding again. See
+[publisher updates](../guides/plugins.md#follow-publisher-releases).
+
 ### Update Plugin
+
+While the preview is active, an enrolled app rejects ordinary updates with
+409. Use its publisher controls or remove the policy first.
 
 `POST /api/plugins/:name/update` uses the person-approval predicate and resolves
 the installed identity/current generation. A managed installation selects new
