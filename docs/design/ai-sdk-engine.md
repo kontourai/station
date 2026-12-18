@@ -123,12 +123,13 @@ before.
   The adapter owns both the error and the map, so the denial markers never
   need to cross the SDK as error properties. This removes the reason
   `normalizeVoltAgentToolErrors` exists (line 191).
-- **Does a denial end the turn?** The engines disagree today: VoltAgent ends
-  the turn, and Strands lets the model continue. For parity with the default
-  engine, add a stop condition that is true after any step with a denial, and
-  report `finish` with `TOOL_DENIED_FINISH_REASON`. The stop condition ends the
-  loop cleanly after the step, where VoltAgent aborts its own controller. This
-  is [open question 1](#11-open-questions).
+- **A denial ends the turn** (decided 2026-12-18). The engines disagree
+  today: VoltAgent ends the turn, and Strands lets the model continue. For
+  parity with the default engine, add a stop condition that is true after any
+  step with a denial, and report `finish` with `TOOL_DENIED_FINISH_REASON`. The
+  stop condition ends the loop cleanly after the step, where VoltAgent aborts
+  its own controller. Letting the model recover instead would be a separate
+  product change across every engine.
 - **Approval.** Keep Station's in-band approval inside `beforeToolCall`. Do not
   use tool `needsApproval` (`@ai-sdk/provider-utils` `Tool.needsApproval`).
   It stops the loop and emits a `tool-approval-request` part (line 737), so
@@ -579,7 +580,7 @@ Each step is one PR.
 | Step | Scope | Exit criteria | Risks |
 | --- | --- | --- | --- |
 | 4a. Prerequisites | #6647 (registry) and #6653 (typed seam) merged. Station bumped to Conduit 0.9.0 (published 2026-12-17) | `runtime/types.ts` imports no `@voltagent/*` type; `conduit:conformance:check` passes on 0.9.0 | The 0.9.0 bump may change probe output for the existing rows |
-| 4b. Engine core | `ai-sdk-adapter.ts`: the `streamText` loop, the tool wrapper and hook projection, the stream mapper, usage, abort, `generateText` and `generateObject`, message assembly and persistence, the journal bindings. A registry entry, no setting yet | Durable conformance passes on three engines; adapter-internal tests pass; a VoltAgent-written conversation reads back | `UIMessage` shape differences from VoltAgent; denial parity ([open question 1](#11-open-questions)) |
+| 4b. Engine core | `ai-sdk-adapter.ts`: the `streamText` loop, the tool wrapper and hook projection, the stream mapper, usage, abort, `generateText` and `generateObject`, message assembly and persistence, the journal bindings. A registry entry, no setting yet | Durable conformance passes on three engines; adapter-internal tests pass; a VoltAgent-written conversation reads back | `UIMessage` shape differences from VoltAgent; denial parity (a denial ends the turn, [§3.3](#33-how-each-need-maps-onto-streamtext)) |
 | 4c. Behavior matrix | Move the [§9.2](#92-engine-behavior-matrix) cases into a seam-level suite | VoltAgent and Strands pass unchanged; the AI SDK engine passes, or each divergence has an issue | A moved case that stops reaching its behavior. Prove each one with fault injection |
 | 4d. Setting and preview | `ai-sdk` in the enums, the `ai-sdk-engine` preview, the selecting framework, the write refusal, and the single definitions in [§8.2–8.4](#82-step-limits), with their docs | With the preview off, the value is refused and VoltAgent runs; with it on, a turn runs on the AI SDK engine through `/chat`. Enabled and disabled paths tested at each entry point | Behavior changes for Strands users (`topP`, tool filters); a saved value on a downgraded Station |
 | 4e. Conduit row | `StationFrameworkKind`, the generator and the test add `ai-sdk` | Three rows, `conduit:conformance:check` passes | Probe rejecting a Station claim stronger than Conduit's AI SDK profile |
@@ -603,9 +604,10 @@ Risks that span the slice:
 
 ## 11. Open questions
 
-1. **Does a tool denial end the turn?** VoltAgent ends it and Strands
-   continues. The recommendation matches VoltAgent for parity. Product may
-   prefer letting the model recover, which would change all engines at once.
+1. **Does a tool denial end the turn?** Decided 2026-12-18: yes, matching
+   VoltAgent ([§3.3](#33-how-each-need-maps-onto-streamtext)). Letting the
+   model recover would change every engine at once, so it is out of scope
+   here.
 2. **Should the preview alone select the engine,** instead of `runtime: "ai-sdk"`
    plus the preview? `runtime` is not user-facing, so the preview is the only
    control a person sees.

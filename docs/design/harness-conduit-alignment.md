@@ -607,7 +607,10 @@ other after slice 1.
 
 ## 9. Proposed issues
 
-These have not been filed.
+Only the first slice's issues are filed: Station slice 1 (Station items 1
+and 2 below) is #6665, and Conduit's `/acp` profile (Conduit item 1) is
+[kontourai/conduit#54](https://github.com/kontourai/conduit/issues/54). The
+rest wait until this record is accepted.
 
 **kontourai/conduit**
 
