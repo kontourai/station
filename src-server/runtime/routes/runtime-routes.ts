@@ -4141,6 +4141,7 @@ export function configureRuntimeRoutes(
     '/api/feature-previews',
     createFeaturePreviewRoutes(context.featurePreviews, context.logger, {
       hostSettings,
+      externalSessionHistory: context.externalSessionHistory?.settings,
     }),
   );
   // #2144 slice 5: the agent-facing settings deep-link registry. Its own

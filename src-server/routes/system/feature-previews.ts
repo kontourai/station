@@ -1,3 +1,4 @@
+import { EXTERNAL_SESSION_HISTORY_PREVIEW } from '@kontourai/station-contracts/orchestration';
 import { Hono } from 'hono';
 import {
   FeaturePreviewDisabledError,
@@ -7,6 +8,7 @@ import {
   FeaturePreviewNotOfferedError,
   type FeaturePreviewRegistry,
 } from '../../services/feature-previews/feature-preview-registry.js';
+import type { ExternalSessionHistorySettingsStore } from '../../services/orchestration/external-session-history-settings.js';
 import type { Logger } from '../../utils/logger.js';
 import {
   errorMessage,
@@ -66,9 +68,37 @@ const TRANSITIONAL_PREVIEWS = [
 export function createFeaturePreviewRoutes(
   previews: FeaturePreviewRegistry,
   logger: Logger,
-  { hostSettings = false }: { hostSettings?: boolean } = {},
+  {
+    hostSettings = false,
+    externalSessionHistory,
+  }: {
+    hostSettings?: boolean;
+    /**
+     * Third-party history graduated to a setting on 2026-12-18. Older
+     * clients open History's third-party browser only while this preview
+     * reads as on, so the entry mirrors the setting's master switch. Absent
+     * where the routes are not served (hosted Stations).
+     */
+    externalSessionHistory?: Pick<
+      ExternalSessionHistorySettingsStore,
+      'enabled'
+    >;
+  } = {},
 ) {
   const app = new Hono();
+  const externalHistoryEntry = () =>
+    externalSessionHistory
+      ? [
+          {
+            id: EXTERNAL_SESSION_HISTORY_PREVIEW,
+            label: 'Third-party history',
+            description:
+              'Now a setting in Host options, with a choice for each engine. This switch can no longer be changed.',
+            enabled: externalSessionHistory.enabled(),
+            graduated: true,
+          },
+        ]
+      : [];
   // Clients that already filter "transitional" still need this entry to
   // open the editor. Hosted Stations have no workload settings routes.
   const compatibilityEntries = hostSettings
@@ -121,7 +151,11 @@ export function createFeaturePreviewRoutes(
     try {
       return c.json({
         success: true,
-        data: [...previews.list(), ...compatibilityEntries],
+        data: [
+          ...previews.list(),
+          ...compatibilityEntries,
+          ...externalHistoryEntry(),
+        ],
       });
     } catch (error) {
       logger.error('Failed to load feature previews', { error });

@@ -1,6 +1,8 @@
 import type {
   ExternalSessionHistoryImport,
   ExternalSessionHistoryPage,
+  ExternalSessionHistorySettings,
+  ExternalSessionHistorySettingsUpdate,
   ExternalSessionTranscriptPage,
 } from '@kontourai/station-contracts/orchestration';
 import { envelopeError } from './api-error-message';
@@ -84,4 +86,27 @@ export async function cancelExternalSessionHistoryImport(
     opts,
   );
   if (!response.ok) await resultData(response);
+}
+
+/**
+ * The third-party history setting and its per-provider consents. Only the
+ * Station owner can read or change it. A host from before the setting has no
+ * such route; gate on the `external-session-history` catalog entry being
+ * `graduated: true` before calling.
+ */
+export async function fetchExternalSessionHistorySettings(
+  apiBase: string,
+  opts: ClientRequestOptions,
+): Promise<ExternalSessionHistorySettings> {
+  return resultData(await getJson(`${apiBase}${path}/settings`, opts));
+}
+
+export async function updateExternalSessionHistorySettings(
+  apiBase: string,
+  update: ExternalSessionHistorySettingsUpdate,
+  opts: ClientRequestOptions,
+): Promise<ExternalSessionHistorySettings> {
+  return resultData(
+    await mutateJson(`${apiBase}${path}/settings`, 'PUT', opts, update),
+  );
 }

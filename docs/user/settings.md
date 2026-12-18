@@ -542,6 +542,34 @@ save the values without enforcing them. Turning off Developer tools hides the
 editor and keeps the saved values. Host options still lists workloads that
 Station could not stop.
 
+## Third-party history
+
+On a personal Station, the owner can let global **History** browse older
+conversations from other coding tools and import the ones they choose. Open
+**Settings → Advanced → Host options → Third-party history**. Turn on
+**Browse other tools’ history**, then turn on each engine to read: Claude
+Code, Codex, OpenCode, Grok or Custom engines. Everything is off by default.
+Station reads an engine’s local history only while both switches are on.
+
+Browsing reads the provider’s own local store and leaves the transcript there.
+**Import conversation** saves it in Station. Turning off an engine, or the
+whole setting, stops browsing and imports for it at the next request,
+including an import already running. Conversations already imported stay.
+Custom engines (ACP) list sessions only when Station was started with
+`STATION_EXTERNAL_ACP_SESSIONS=1`, and show no messages.
+
+Only the owner can see or change this setting, from this Station or one of
+their own devices; an agent cannot change it. A hosted Station does not offer
+it. Following conversations that changed in the last 30 minutes is separate
+and does not use this setting (see
+[Conversations outside projects](getting-started.md#see-conversations-started-outside-station)).
+
+This replaced the **Third-party history** Feature Preview on 2026-12-18.
+After the upgrade, a Station whose preview was on keeps working: the setting
+is on, with Claude Code, Codex, OpenCode and Grok turned on, and Custom
+engines too when `STATION_EXTERNAL_ACP_SESSIONS=1` was set. A Station whose
+preview was off, or never chosen, starts with everything off.
+
 ## Feature previews
 
 **Paired Station chats** lets New Chat use another paired Station. Choose its
@@ -605,7 +633,6 @@ removed, or kept for a stated reason
 | `conversation-resolution` | Open and Settled inbox | Keeps conversations Open until explicitly settled. Task closure follows the existing Task close-on-merge setting. | Settlements and chat snoozes sync across devices. Turning it off keeps saved choices, restores turn-based grouping and uses local snoozes. No provider cost. |
 | `hidden-warnings` | Hide warnings until they change | Adds **Hide until it changes** to supported warnings. | Choices apply to this Station and signed-in person on this device. |
 | `settle-when-done` | Settle when merged | Settles a chat of the Station operator's when Station sees the last of its linked pull requests merge. See [Settle when merged](#settle-when-merged). | Needs Open and Settled inbox. Self-hosted Stations only; not offered on a hosted Station. Only pull requests Station already checks for agent feedback, one chat per pull request, and no extra forge requests. Off by default; turning it off settles nothing more and keeps what was settled. No model cost. |
-| `external-session-history` | Third-party history | In global History, browse older conversations and choose which to import. | Browsing reads local provider stores. Imports save messages in Station. Turning it off stops browsing and imports at the next request; imported conversations stay. |
 | `appearance-studio` | Appearance studio | Adds panel, corner and text controls, saved themes, portable theme files and inline chat proposal previews. Backgrounds are always available in Appearance. | Off by default. Themes and images are stored per person on this Station. Disabling hides the new actions and retains the accepted appearance; approvals pause custom styling. |
 | `notification-inbox` | Notification inbox | Opens Notifications with a list and details, starting with Needs attention. Group the list by Project and review bursts of in-app alerts together. | Set alert frequency in Settings → Notifications and choose System, Reduced or Expressive in Appearance → Layout and motion → Motion. Turning the preview off restores the sectioned page and original alert stack. |
 | `attention-snooze` | Attention snooze | Lets the attention API temporarily hide any inbox item until a chosen time, up to 30 days. A newer source version resurfaces immediately. | Local per-user state only; no provider cost or background jobs. Off by default; disabling keeps saved snoozes but omits their effect while off. |

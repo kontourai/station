@@ -183,6 +183,7 @@ On a phone: As the previous screen.
 | Learning lifecycle review | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Paired Station chats | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Workload budget settings | Developer tools | Owners edit budgets in Host options with Developer tools on. No separate preview switch. |
+| Third-party history | Setting, off by default | Graduated 2026-12-18 by owner decision (@briananderson1222). Host options has one switch plus a consent for each engine. A saved preview choice of on carries over. |
 | Plugin recovery inventory | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Repository sign-in details | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |
 | Device developer loop | Hide for the first release | Developer-only. Moves to Developer previews, shown only with Developer mode. |

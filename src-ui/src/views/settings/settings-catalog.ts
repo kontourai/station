@@ -652,6 +652,14 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['attachedSessionsOutsideProjects'],
   },
   {
+    id: 'external-session-history',
+    title: 'Third-party history',
+    section: 'host-runtime',
+    keywords: [
+      'other tools history import claude code codex opencode grok acp consent',
+    ],
+  },
+  {
     id: 'device-helper-url',
     title: 'Device helper URL',
     section: 'host-runtime',
