@@ -122,7 +122,7 @@ import { AutopilotPostureControl } from '../../views/settings/AutopilotPostureCo
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
 import { HtmlReplyChoiceDraftContext } from '../chat/ChatInteractionContexts';
-import { durableMentionAuthority } from '../chat/composer-mentions';
+import { durableMentionAuthority } from '../chat/composer-mention-authority';
 import { EphemeralMessage } from '../chat/EphemeralMessage';
 import type {
   ForkTurnSource,

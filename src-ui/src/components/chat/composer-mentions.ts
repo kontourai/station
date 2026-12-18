@@ -1,3 +1,5 @@
+export { durableMentionAuthority } from './composer-mention-authority';
+
 export interface ComposerMention {
   label: string;
   path: string;
@@ -33,15 +35,6 @@ const MAX_SESSION_REFERENCES = 8;
 const MAX_LABEL_CHARS = 512;
 const MAX_PATH_CHARS = 4096;
 const MAX_SCOPE_CHARS = 4096;
-
-export function durableMentionAuthority(input: {
-  apiBase: string;
-  connectionId: string;
-  authorityGeneration: number;
-  credentialState: string;
-}): string {
-  return JSON.stringify(input);
-}
 
 function strictEncode(value: string): string {
   return encodeURIComponent(value).replace(
