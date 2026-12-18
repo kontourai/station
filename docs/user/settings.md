@@ -95,10 +95,11 @@ page, next to Density. They are saved on this device only, so a font you have
 installed here is not assumed on another device. See
 [Text size and fonts](appearance.md#text-size-and-fonts).
 
-**Page and component transitions** is on the **Appearance** page under
-**Layout and motion**. It is off by default and has no effect while motion is
-reduced. Search Settings for **transitions** or **motion** to reach
-**Open Appearance**. See [Layout and motion](appearance.md#layout-and-motion).
+Page and component transitions come with **Motion: Expressive** on the
+**Appearance** page under **Layout and motion**. Motion starts at **System**,
+and Expressive adds nothing while your device reduces motion. Search Settings
+for **transitions** or **motion** to reach **Open Appearance**. See
+[Layout and motion](appearance.md#layout-and-motion).
 
 **Default send mode** in Your account preferences sets how follow-ups are
 sent during a running turn on this Station. Queue is the default. Steer

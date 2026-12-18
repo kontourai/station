@@ -41,17 +41,32 @@ and embeds the result. The server accepts up to 1 MiB of decoded file
 bytes, 4,096 pixels per side and 16 million pixels total. It checks the
 signature, headers and dimensions. The browser decodes the pixels.
 
-## Motion
+## Layout and motion
 
-Choose **Appearance → Layout and motion → Motion**. **System** follows your device.
-Choose **Reduced** to limit movement throughout Station. With the
-**Notification inbox** preview enabled, **Expressive** adds a spring to
-arriving alerts and a fading ring around a success checkmark. Your device’s
-reduced-motion setting takes priority in every mode.
+These choices are under **Layout and motion** on the Appearance page. When you
+are signed in, they are saved to your account on this Station. Otherwise they
+are saved on this device.
+
+- **Density**: **Comfortable** (the default) or **Compact**, which uses smaller
+  text and tighter spacing.
+- **Motion**: **System** (the default) follows your device. **Reduced** limits
+  movement throughout Station. **Expressive** adds more movement:
+  - A new page slides gently into place, and Back slides the other way.
+  - Dialogs, sheets and menus fade in and out, and pop-up notifications slide
+    in. Closing never makes you wait: the dialog is gone at once, and you can
+    keep working while its fading image disappears.
+  - With the **Notification inbox** preview enabled, arriving alerts get a
+    spring and a success checkmark gets a fading ring.
+- **Answer width**: **Narrow**, **Wide** (the default) or **Full** sets how
+  wide replies are in chat.
+
+Your device’s reduced-motion setting takes priority in every mode. When your
+device reduces motion, the Motion row says so and Expressive adds nothing. A
+browser without support for page transitions, such as the Linux desktop app on
+a system with an older WebKit, changes pages without the slide.
 
 Use **Try an alert** in **Settings → Notifications** to see your choice.
-The motion setting follows your account. How often alerts appear is set on
-each device.
+How often alerts appear is set on each device.
 
 ## Text size and fonts
 

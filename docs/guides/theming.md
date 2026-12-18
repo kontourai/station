@@ -210,10 +210,20 @@ preferences, in the same file as the color theme.
   can settle. [`prefersReducedMotion()`](../../src-ui/src/lib/reduced-motion.ts)
   reports the preference to script-driven motion. Component stylesheets that
   key their own rules directly on the media query still follow only the device.
-  With the Notification inbox preview, Expressive sets
-  `data-motion="expressive"` for extra feedback on alerts. The setting is
-  saved with the account and has no effect on the classic stack. No choice
-  overrides a device asking for reduced motion.
+  The shared kit's `--k-dur*` tokens (from `@kontourai/ui` 1.21) collapse
+  under both triggers as well.
+  Expressive sets `data-motion="expressive"`. It is offered to everyone and,
+  only while the device does not ask for reduced motion, adds the page and
+  component transitions
+  ([motion](../design/motion.md#expressive-component-transitions)):
+  [`applyMotion`](../../src-ui/src/lib/display-preferences.ts) fetches their
+  stylesheet the first time Expressive applies, every rule in it and in
+  `app-shell/view-transitions.css` sits inside
+  `prefers-reduced-motion: no-preference`, and
+  [`prefersExpressiveMotion()`](../../src-ui/src/lib/reduced-motion.ts)
+  answers script the same way. With the Notification inbox preview it also
+  adds extra feedback on alerts. The setting is saved with the account. No
+  choice overrides a device asking for reduced motion.
 
 [startup-theme.js](../../src-ui/public/startup-theme.js) stamps both before
 first paint, from the same envelope or account cache as the mode, and
@@ -223,7 +233,9 @@ with the color theme, keeps them following the settings store. Evidence:
 measures the applied sizes and the startup stamp in Chromium;
 [AppearancePage.test.tsx](../../src-ui/src/__tests__/AppearancePage.test.tsx)
 and [appearance-page-keyboard.test.ts](../../src-ui/src/__tests__/appearance-page-keyboard.test.ts)
-cover the controls, keyboard use, 44px hit areas and a reload.
+cover the controls, keyboard use, 44px hit areas and a reload; the keyboard
+suite also chooses Expressive and checks that the device's reduced-motion
+request turns its transitions off and back on.
 
 ## Text size and fonts
 
@@ -269,11 +281,14 @@ account file and no server state, so an older server is unaffected.
   stack, so kit components follow. With no choice nothing is set on the root
   and each keeps its own face: Station's chrome is DM Sans and
   JetBrains Mono, while kit components still read the kit's Hanken Grotesk and
-  IBM Plex Mono, an existing difference this setting does not remove. A custom
-  name is validated, never escaped: letters, digits, spaces and `. _ + -`, up
-  to 64 characters, and it is applied inside quotes with a generic fallback.
-  Anything else is the default. The terminal view draws on a canvas with its own
-  font and is not affected.
+  IBM Plex Mono, an existing difference this setting does not remove. Each of
+  those four faces has a metric-matched local fallback second in its stack
+  ([fonts.css](../../src-ui/src/fonts.css)), so its swap keeps line heights
+  and moves text width only slightly; tokens.css restates the kit stacks to
+  add them. A custom name is validated, never escaped: letters, digits, spaces
+  and `. _ + -`, up to 64 characters, and it is applied inside quotes with a
+  generic fallback. Anything else is the default. The terminal view draws on a
+  canvas with its own font and is not affected.
 
 [startup-theme.js](../../src-ui/public/startup-theme.js) applies all three before
 first paint from the device envelope (the account appearance cache holds

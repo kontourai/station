@@ -523,11 +523,11 @@ flow, physical devices or a released Nightly.
 
 Shared panel entrances fade and translate upward by `--k-space-4` on mobile,
 without scaling touch targets. Existing surfaces with a directional entrance
-keep their own motion. The global reduced-motion reset still applies. With
-the Appearance opt-in **Page and component transitions** on, backdrops also
-fade in and a closing dialog, sheet or menu fades out on an inert copy while
-the real surface unmounts at once
-([motion](../design/motion.md#opt-in-component-transitions)). Source
+keep their own motion. The global reduced-motion reset still applies. Under
+Appearance's **Expressive** motion, backdrops also fade in and a closing
+dialog, sheet or menu fades out on an inert copy while the real surface
+unmounts at once
+([motion](../design/motion.md#expressive-component-transitions)). Source
 rules describe the treatment; browser checks at narrow widths, both themes,
 long content and short heights establish whether controls remain reachable.
 

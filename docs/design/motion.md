@@ -24,9 +24,14 @@ hard-coded durations/easings and `transition: all` are rejected by
 | Status arrival | A status that appears or changes state lands with a small overshoot (the chat status pill, a lifecycle chip). One shot; transform and opacity only. | `--motion-base` or `--motion-slow`, `--ease-spring` |
 
 Inbox rows follow the finger without a transition while swiping. After release,
-the row snaps open or closed with the shared entrance/exit tokens. Newly mounted
-rows, including an inbox dismissal restored with Undo, have a short opacity and
-position entrance; revealed action icons have one bounded arrival. These effects
+the row snaps open or closed with the shared entrance/exit tokens. A row that
+arrives in a list that already drew rows, including an inbox dismissal restored
+with Undo, has a short opacity and position entrance
+([RowArrival](../../src-ui/src/components/inbox-row/RowArrival.tsx)); a list's
+first rows open with their panel, route or Home and do not replay it. Chat
+history is the same: a transcript row the conversation already had
+(`data-history-entry`) stays still on every surface that renders it, and only
+an arriving turn enters. Revealed action icons have one bounded arrival. These effects
 communicate placement, not command success. No stagger delays or repeated motion
 are added, and reduced motion keeps the final row and action states visible.
 Needs you stays still in Home, Inbox and the chat pill. Working uses the same
@@ -42,9 +47,69 @@ The gesture still follows the finger in all modes.
 ## When motion stays off
 
 Something a person triggers constantly does not animate. The command palette,
-a keyboard shortcut, and moving through a list stay instant. A sheet, toast,
-dialog, or first-run moment may move. If the only reason to animate is that
-it looks alive, and the person will see it often, leave it still.
+a keyboard shortcut, and moving through a list stay instant. Collapsing or
+expanding the sidebar snaps between its two widths; a dragged edge follows the
+pointer. A sheet, toast, dialog, or first-run moment may move. If the only
+reason to animate is that it looks alive, and the person will see it often,
+leave it still.
+
+## Expressive component transitions
+
+Appearance → Layout and motion → **Motion** offers System (the default),
+Reduced and Expressive to everyone. Choosing Expressive sets
+`data-motion="expressive"` on the root, and the applier
+([display-preferences.ts](../../src-ui/src/lib/display-preferences.ts)) fetches
+[component-motion.css](../../src-ui/src/styles/component-motion.css) once. No
+one else downloads that sheet, and the entry stylesheet carries none of it.
+Every rule in it requires `data-motion="expressive"` inside
+`prefers-reduced-motion: no-preference`, so a device asking for reduced motion
+always wins, and Reduced, being a different Motion value, never matches.
+[`prefersExpressiveMotion()`](../../src-ui/src/lib/reduced-motion.ts) answers
+script the same way. Expressive also keeps the alert spring and ring described
+above, which still need the Notification inbox preview.
+
+With Expressive motion:
+
+- Dialog, sheet and popover backdrops (`ResponsiveDialogSurface`) fade in
+  under the panel's existing entrance. The command palette gets a
+  `--motion-fast` fade with no travel.
+- Menus and popover dialogs opened through `AnchoredMenu` fade in while
+  moving 4px down into place.
+  Tooltips keep their own entrance. Suggestion lists that follow typing
+  (`listbox`) stay still.
+- A toast slides in from the edge it leaves toward. With the Notification
+  inbox preview, the alert spring takes its place.
+- A closing dialog, sheet, popover, palette or menu fades out. The exit plays
+  on a copy (`playExitGhost` in
+  [component-motion.ts](../../src-ui/src/lib/component-motion.ts)). The real
+  surface still unmounts in the same commit, so focus return, history and
+  focus-trap release happen at the same moment as under System. The
+  copy is `inert`, `aria-hidden` and takes no pointer input. It drops ids,
+  form names, `aria-modal` and `data-escape-owner`, cancels any entrance
+  inside it, and sits below every surface of its layer. A surface reopened during the exit is interactive on
+  top of it. The copy is removed when its animation ends. If the sheet did
+  not animate it, the copy is removed before paint. Only fixed-position
+  surfaces get a copy, so a copy never shifts layout. Surfaces with frames,
+  media or canvases close without one.
+
+The kit's `Tooltip` and `Popover` (from `@kontourai/ui/react`, and Station
+markup that reuses the kit's `.tooltip` class) have animated by default since
+`@kontourai/ui` 1.21, under every Motion value. Their timing reads the
+kit's `--k-dur*` tokens, which collapse under the device setting and
+`data-motion="reduce"`. Two Station tooltips that are shown for as long as
+they exist (the toolbar connection tip and the coding workbench's rail tip)
+set `translate: none`, so the kit's hidden-state offset does not move them.
+
+These stay instant even under Expressive. The chat dock, Inbox panel, tool
+call groups and list rows already animate under System. Tabs and segmented
+controls still switch in one frame. A sliding indicator needs a measured
+thumb element in every caller, and a crossfade makes two options look
+selected mid-fade. Disclosure content would only fade while its siblings
+still jump. Skeleton swaps have no shared owner to hook.
+[component-motion.browser.test.tsx](../../src-ui/src/__tests__/component-motion.browser.test.tsx)
+covers System, Expressive, Expressive with device reduced motion, and
+Reduced. It checks entrances, exits, focus return, hit testing through the
+copy and a reopen mid-exit.
 
 ## Easing
 
@@ -86,7 +151,10 @@ A person can also choose **Reduced** under Appearance → Layout and motion → 
 global rule from [tokens.css](../../src-ui/src/tokens.css), and
 `prefersReducedMotion()` returns true for script-driven motion. A component's
 own `@media (prefers-reduced-motion: reduce)` block still follows only the
-device; its durations are collapsed by the global rule either way. See
+device; its durations are collapsed by the global rule either way, but a delay
+it removes must also be removed under `:root[data-motion="reduce"]` (the list
+stagger in `SplitPaneLayout.css` does both). Timing set inline in a component's
+`style` is invisible to the ratchet, so transitions live in stylesheets. See
 [theming](../guides/theming.md#density-and-motion).
 
 ## Migration and ratchet
@@ -136,7 +204,40 @@ A route's pending state is the suspended route outlet itself
 (`RouteViewBoundary`'s Suspense fallback publishes it, and only while it is
 mounted), which the sidebar renders on the row the user clicked. Measured on
 the audited build: a cold route chunk takes ~1.4 s to arrive, during which the
-outlet already shows a skeleton but the nav said nothing.
+outlet already shows a skeleton but the nav said nothing. The sidebar warms
+the Automations, Customize and Settings code in idle time after the first view
+paints, and a row warms its own destination on pointer or focus
+([route-preload](../../src-ui/src/app-shell/route-preload.ts)), so a warmed
+first visit commits the page without the placeholder.
+
+### Expressive page transitions
+
+Under Expressive motion (`data-motion="expressive"`), while the device allows
+motion, a hop to a different
+page surface — the same `routeSurfaceIdentity` change that replays the
+entrance — runs a view transition instead
+([route-view-transition](../../src-ui/src/app-shell/route-view-transition.ts),
+[view-transitions.css](../../src-ui/src/app-shell/view-transitions.css)). Only
+the route outlet is captured: the departing page leaves on `--motion-fast` and
+the arriving one enters on `--motion-base`, each an 8px opacity-and-slide that
+Back mirrors. The root is not captured, so the sidebar, toolbar and banners stay
+live and still and take presses during the animation; a second hop skips the
+first instead of queueing behind it. The dock regions are captured and shown
+without animation, because a captured outlet otherwise paints above them.
+
+It is a manual `document.startViewTransition`, not React's `<ViewTransition>`:
+React animates only `startTransition` updates, which keep an already-revealed
+Suspense boundary on screen, so a cold chunk would hold the departing page with
+no skeleton and no pending route. Instead the navigation store holds its
+notification and App's location read for the one frame the browser needs to
+capture the outgoing page, then applies them together in one synchronous
+render; until then App renders from the pathname being left, so a region
+change made by the same press (Home placing itself in `main`) cannot put the
+arriving page into the outgoing snapshot. A cold page cross-fades to its skeleton; the page that later replaces
+the skeleton enters through the ordinary entrance, and a page that arrives
+inside the transition skips it. A replaced entry (a redirect), a same-surface
+change, an open phone drawer, a hidden document and a browser without the API
+navigate without a transition. Under System or Reduced nothing is held.
 
 The screenshot bucket exercises reduced motion on desktop navigation,
 Schedule loading and modal states, a notification, and the mobile chat dock at

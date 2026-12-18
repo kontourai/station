@@ -127,18 +127,19 @@ is dropped; the route's own boundary owns a failure when the person navigates.
 `route-preload.test.tsx`, `preloadable-lazy.test.tsx` and
 `QuietSidebar.routeWarming.test.tsx` cover the first commit and warm timing.
 
-**Opt-in page transitions.** [`route-view-transition.ts`](../../../src-ui/src/app-shell/route-view-transition.ts)
+**Expressive page transitions.** [`route-view-transition.ts`](../../../src-ui/src/app-shell/route-view-transition.ts)
 is the one seam every committed route change passes through:
 `navigationStore` sends its listener notification (and, for a push, the
 `popstate` App derives `currentView` from) through `commitRouteChange`, and
-App's own `popstate` handler does the same. With the Appearance opt-in off,
-or motion reduced, it applies them at once, as before. With it on, a hop to a
+App's own `popstate` handler does the same. Unless Appearance's Motion is
+Expressive and the device allows motion (`prefersExpressiveMotion()`), it
+applies them at once, as before. Under Expressive, a hop to a
 different `routeSurfaceIdentity` starts `document.startViewTransition` and
 holds those notifications until the browser has captured the outgoing page,
 then applies them in one `flushSync`. The URL and the store's own state still
 change synchronously, and `renderedLocationPathname()` keeps App rendering the
 departing pathname until then. A replaced entry passes no hop, so a redirect
-never animates. [Motion](../../design/motion.md#opt-in-page-transitions) owns
+never animates. [Motion](../../design/motion.md#expressive-page-transitions) owns
 the visual contract and the reasons for not using React's `<ViewTransition>`;
 `tests/route-view-transitions.spec.ts` covers it in Chromium only.
 
