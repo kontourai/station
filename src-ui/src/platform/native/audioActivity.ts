@@ -4,7 +4,7 @@ import type {
   DeviceNotifications,
 } from '@kontourai/station-sdk';
 import commands from './nativeCommandContract.json';
-import { notifyNatively, primeNativeNotifications } from './notify';
+import { primeNativeNotifications } from './notify';
 import { invokeTauri } from './tauriInvoke';
 
 function readActivity(value: unknown): AudioInputActivity | undefined {
@@ -81,7 +81,17 @@ export function createActivityPorts(lifetime: AbortSignal): {
           body.length > 240
         )
           return false;
-        return notifyNatively({ title, body });
+        // Post here rather than through notifyNatively, whose shared notifier
+        // treats a refused post as delivered. This port reports the result.
+        try {
+          const { sendNotification } = await import(
+            '@tauri-apps/plugin-notification'
+          );
+          sendNotification({ title, body });
+          return true;
+        } catch {
+          return false;
+        }
       },
     },
   };

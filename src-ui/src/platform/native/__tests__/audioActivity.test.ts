@@ -1,6 +1,7 @@
+import { sendNotification } from '@tauri-apps/plugin-notification';
 import { afterEach, expect, test, vi } from 'vitest';
 import { createActivityPorts } from '../audioActivity';
-import { notifyNatively, primeNativeNotifications } from '../notify';
+import { primeNativeNotifications } from '../notify';
 import { TauriNativePlatformAdapter } from '../tauri';
 import { invokeTauri } from '../tauriInvoke';
 import { completeNativeCapabilityReport } from './completeNativeCapabilityReportFixture';
@@ -10,8 +11,10 @@ vi.mock('../tauriInvoke', () => ({
   listenTauriPlugin: vi.fn(),
 }));
 vi.mock('../notify', () => ({
-  notifyNatively: vi.fn(),
   primeNativeNotifications: vi.fn(),
+}));
+vi.mock('@tauri-apps/plugin-notification', () => ({
+  sendNotification: vi.fn(),
 }));
 const invoke = vi.mocked(invokeTauri);
 const token = crypto.randomUUID();
@@ -102,10 +105,24 @@ test('device banners need their own approval and expire with the installation', 
   expect(await deviceNotifications.send(message)).toBe(false);
   expect(primeNativeNotifications).not.toHaveBeenCalled();
   vi.mocked(primeNativeNotifications).mockResolvedValue(true);
-  vi.mocked(notifyNatively).mockResolvedValue(true);
   expect(await deviceNotifications.requestPermission()).toBe(true);
   expect(await deviceNotifications.send(message)).toBe(true);
+  expect(sendNotification).toHaveBeenCalledWith(message);
   owner.abort();
   expect(await deviceNotifications.send(message)).toBe(false);
-  expect(notifyNatively).toHaveBeenCalledTimes(1);
+  expect(sendNotification).toHaveBeenCalledTimes(1);
+});
+test('a refused OS post reports false, and the next post can succeed', async () => {
+  const { deviceNotifications } = createActivityPorts(
+    new AbortController().signal,
+  );
+  const message = { title: 'Example', body: 'Open app' };
+  vi.mocked(primeNativeNotifications).mockResolvedValue(true);
+  expect(await deviceNotifications.requestPermission()).toBe(true);
+  vi.mocked(sendNotification).mockImplementationOnce(() => {
+    throw new Error('OS refused');
+  });
+  expect(await deviceNotifications.send(message)).toBe(false);
+  expect(await deviceNotifications.send(message)).toBe(true);
+  expect(sendNotification).toHaveBeenCalledTimes(2);
 });

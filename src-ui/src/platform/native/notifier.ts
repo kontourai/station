@@ -16,7 +16,7 @@ interface NativeNotifier {
   isAvailable(): Promise<boolean>;
   /** Ask once. Returns whether notifications may now be posted. */
   ensurePermission(): Promise<boolean>;
-  notify(input: { title: string; body?: string }): Promise<boolean>;
+  notify(input: { title: string; body?: string }): Promise<void>;
 }
 
 export function createNativeNotifier(): NativeNotifier {
@@ -56,13 +56,13 @@ export function createNativeNotifier(): NativeNotifier {
       // Never prompt as a side effect of an incoming notification — a
       // permission dialog that appears because a stranger's device asked to
       // pair is both confusing and a nudge to tap through.
-      if (permission !== true) return false;
+      if (permission !== true) return;
       try {
         const { sendNotification } = await api();
         sendNotification({ title, body });
-        return true;
       } catch {
-        return false;
+        // A failed OS notification must not disturb the in-app delivery that
+        // already happened.
       }
     },
   };
