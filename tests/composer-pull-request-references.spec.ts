@@ -34,7 +34,7 @@ const preview=new URLSearchParams(location.search).get('preview')!=='off';
 const target={projectSlug:'project',sessionId:'session-1',conversationId:'conversation-1',requestScope:scope};
 const base={attachments:[],disabled:false,turnInFlight:false,modelSupportsAttachments:true,fontSize:14,dockHeight:500,canModelSelect:false,availableModels:[],modelQuery:null,commandQuery:null,slashCommands:[],onCancel:()=>{},onClearInput:()=>{},onRemoveAttachment:()=>{},onClearAttachments:()=>{},onModelSelect:()=>{},onModelReset:()=>{},onModelClose:()=>{},onModelOpen:()=>{},onModelRuntimeOptionChange:()=>{},onApprovalModeChange:()=>{},onCommandSelect:async()=>{},onCommandClose:()=>{},onHistoryUp:()=>{},onHistoryDown:()=>{},updateFromInput:()=>{},closeAll:()=>{}};
 function App(){const[input,setInput]=useState('');const[sent,setSent]=useState(null);const ref=createRef();
-return <main>{sent!==null&&<article aria-label="Sent message"><LazyMarkdown>{sent}</LazyMarkdown></article>}<ChatInputArea {...base} sessionId="session-1" activeConversationId="conversation-1" input={input} textareaRef={ref} mentionRequestScope={scope} mentionAuthority="station-stable" pullRequestReferences={preview?target:undefined} onInputChange={setInput} onSend={async()=>{const result=expandComposerMentions(input,null,'station-stable');setSent(result.text??result.error);setInput('');}} /></main>}
+return <main>{sent!==null&&<article aria-label="Sent message"><LazyMarkdown>{sent}</LazyMarkdown></article>}<ChatInputArea {...base} sessionId="session-1" activeConversationId="conversation-1" input={input} textareaRef={ref} mentionRequestScope={scope} mentionAuthority="station-stable" mentionProjectSlug={target.projectSlug} pullRequestConversationId={preview?target.conversationId:undefined} onInputChange={setInput} onSend={async()=>{const result=expandComposerMentions(input,null,'station-stable');setSent(result.text??result.error);setInput('');}} /></main>}
 createRoot(document.getElementById('root')).render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><PreviewProvider><App/></PreviewProvider></QueryClientProvider>);`,
       },
       bundle: true,
@@ -261,11 +261,13 @@ test('with the preview off, # is plain text and nothing is read', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  // Past the menu's 180 ms lookup debounce, on a controlled clock.
+  await page.clock.install();
   const requests = await mount(page, 'off');
   const composer = page.getByRole('textbox');
   await composer.click();
   await composer.pressSequentially('See #12');
-  await page.waitForTimeout(400);
+  await page.clock.runFor(400);
   await expect(page.getByRole('listbox')).toHaveCount(0);
   await expect(composer).toHaveValue('See #12');
   expect(
