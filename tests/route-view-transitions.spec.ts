@@ -200,9 +200,10 @@ async function openHome(
   await mockDestinations(page);
   if (preferences) await seedAccountPreferences(page, preferences);
   await page.goto('/');
+  // Boot, not the behavior under test: allow a loaded host its cold start.
   await expect(
     page.getByRole('heading', { level: 1, name: 'Mission Control' }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 30_000 });
   if (preferences?.motionTransitions)
     await expect(page.locator('html')).toHaveAttribute(
       'data-motion-transitions',
@@ -268,6 +269,14 @@ test.describe('page transitions', () => {
     page,
   }) => {
     await openHome(page, { preferences: { motionTransitions: true } });
+    // Load Automations' code first, so the measured hop's page arrives inside
+    // its transition rather than after it from a skeleton.
+    await goTo(page, 'Automations');
+    await goTo(page, 'Home', 'Mission Control');
+    await settled(page, 2);
+    await page.evaluate(() => {
+      window.__routeTransitions!.length = 0;
+    });
     const sidebarBefore = await rail(page).boundingBox();
     const dock = page.locator('#chat-dock');
     const dockBefore = (await dock.count()) ? await dock.boundingBox() : null;
