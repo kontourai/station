@@ -242,6 +242,12 @@ describe('Task benchmark replay runner (#6583)', () => {
       });
       expect(engine.turns).toHaveLength(1);
       expect(engine.turns[0]?.input).toBe(PROMPT);
+      // Reviewing a file never gives its prompt the operator's authorship.
+      const storedTurn = world.eventStore.latestOwnTurnStarted(
+        engine.turns[0]!.threadId,
+      );
+      expect(storedTurn?.payload).toMatchObject({ method: 'turn.started' });
+      expect(storedTurn?.payload).not.toHaveProperty('authoredBy');
       const delivered = JSON.stringify([start, engine.turns[0]]);
       expect(delivered).not.toContain('CRITERIA-MARKER');
       expect(delivered).not.toContain('PROJECT-MEMORY-MARKER');
