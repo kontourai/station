@@ -689,7 +689,10 @@ Station copies the PNG, JPEG, GIF and WebP images it names by absolute path or
 chat's own temporary folder, and shows them in the reply on every device. See
 [visual replies](html-replies.md#images-saved-on-the-host) for what is admitted
 and what each "not available" message means. Turning it off stops new copies;
-copies already made stay with their chat. The default applies to new and existing
+copies already made stay with their chat. While it is off, replies show their
+images as they did before the preview, and stored copies appear again when it
+is turned back on. A chat on another Station follows that Station's choice,
+since its copies are kept there. The default applies to new and existing
 Station homes unless an operator has explicitly turned it off.
 
 **Prompt links** (`prompt-links`): a prompt link is an address on your Station
