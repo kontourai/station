@@ -1,4 +1,5 @@
 import { STATION_PLUGIN_HEADER } from '@kontourai/station-contracts/http';
+import { FOREGROUND_MESSAGE_INDETERMINATE_CODE } from '@kontourai/station-contracts/orchestration';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   NativeInvocationIndeterminateError,
@@ -8,7 +9,7 @@ import {
   streamMessage,
 } from '../api-agent-runtime';
 import { _setApiBase } from '../api-core';
-import { ChatHttpError } from '../client/chatHttpError';
+import { StationHttpError } from '../client/api-error-message';
 
 const API_BASE = 'https://station.example.test';
 
@@ -271,7 +272,7 @@ describe('streamMessage posts to Station’s /api/agents/:slug/chat', () => {
     });
   });
 
-  test('a refused request rejects with the route’s ChatHttpError and reports it once', async () => {
+  test('a refused request rejects with the route’s StationHttpError and reports it once', async () => {
     stubFetch(
       jsonResponse(
         { success: false, error: "Agent 'x' is not currently launchable" },
@@ -286,14 +287,61 @@ describe('streamMessage posts to Station’s /api/agents/:slug/chat', () => {
       onComplete,
     }).catch((caught: unknown) => caught);
 
-    expect(error).toBeInstanceOf(ChatHttpError);
+    expect(error).toBeInstanceOf(StationHttpError);
     expect(error).toMatchObject({
       status: 409,
-      serverMessage: "Agent 'x' is not currently launchable",
+      message: "Agent 'x' is not currently launchable",
     });
     expect(onError).toHaveBeenCalledTimes(1);
     expect(onError).toHaveBeenCalledWith(error);
     expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  test('a refused keyed turn the agent may already have run is marked indeterminate', async () => {
+    stubFetch(
+      jsonResponse(
+        {
+          success: false,
+          error: 'The turn may already have run',
+          code: FOREGROUND_MESSAGE_INDETERMINATE_CODE,
+          outcome: 'indeterminate',
+          details: { clientTurnId: 'turn-1' },
+        },
+        409,
+      ),
+    );
+
+    const error: unknown = await streamMessage('x', 'Hello').catch(
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toBeInstanceOf(StationHttpError);
+    expect(error).toMatchObject({
+      status: 409,
+      code: FOREGROUND_MESSAGE_INDETERMINATE_CODE,
+      outcome: 'indeterminate',
+      details: { clientTurnId: 'turn-1' },
+    });
+  });
+
+  test('a refusal without the indeterminate marker carries no outcome', async () => {
+    stubFetch(
+      jsonResponse(
+        {
+          success: false,
+          error: 'nope',
+          code: FOREGROUND_MESSAGE_INDETERMINATE_CODE,
+        },
+        409,
+      ),
+    );
+
+    const error: unknown = await streamMessage('x', 'Hello').catch(
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toBeInstanceOf(StationHttpError);
+    expect((error as { outcome?: unknown }).outcome).toBeUndefined();
   });
 
   test('an error frame fails the call after the text that arrived before it', async () => {

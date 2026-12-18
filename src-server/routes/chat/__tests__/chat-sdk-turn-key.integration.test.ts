@@ -295,8 +295,9 @@ describe('public SDK streamMessage through the production chat route', () => {
     _setApiBase(apiBase);
 
     await expect(streamMessage('missing', 'hello')).rejects.toMatchObject({
+      name: 'StationHttpError',
       status: 404,
-      serverMessage: 'Agent not found',
+      message: 'Agent not found',
     });
   });
 });

@@ -1,12 +1,14 @@
+import { FOREGROUND_MESSAGE_INDETERMINATE_CODE } from '@kontourai/station-contracts/orchestration';
 import { readWithStallWatchdog } from '@kontourai/station-contracts/stall-watchdog';
 import type { UIBlock } from '@kontourai/station-contracts/ui-block';
-import { buildConversationTurnPayload } from '../client/chat-turn-payload';
+import { StationHttpError } from '../client/api-error-message';
+import { ChatHttpError } from '../client/chatHttpError';
 import {
   chooseSentTurnKey,
   rememberSentTurnKey,
 } from '../client/sent-turn-key';
+import { isStationAnswer } from '../client/station-envelope';
 import { resolveApiBase } from '../query-core';
-import { buildChatHttpError } from './chatHttpErrorResponse';
 import type {
   ChatAttachmentInput,
   ConversationMessage,
@@ -14,12 +16,51 @@ import type {
 } from './chatRuntimeTypes';
 import { extractUIBlocks, resanitizeUIBlockProvenance } from './uiBlocks';
 
-// Keep the established streaming-module exports stable for existing consumers.
-export {
-  buildConversationTurnInput,
-  buildConversationTurnPayload,
-} from '../client/chat-turn-payload';
+// Keep the established streaming-module export stable for existing consumers.
 export { ChatHttpError } from '../client/chatHttpError';
+
+async function buildChatHttpError(response: Response): Promise<ChatHttpError> {
+  try {
+    const body = (await response.json()) as {
+      error?: unknown;
+      code?: unknown;
+      details?: unknown;
+      outcome?: unknown;
+    } | null;
+    const serverMessage =
+      body && typeof body.error === 'string' && body.error.length > 0
+        ? body.error
+        : undefined;
+    const code =
+      body && typeof body.code === 'string' && body.code.length > 0
+        ? body.code
+        : undefined;
+    // The failure form, so the envelope's `details` ride on the one field
+    // `StationHttpError` carries them in (#1796's full-access refusal is
+    // rendered from them, never from the prose).
+    const error = new ChatHttpError(
+      new StationHttpError(response.status, serverMessage, {
+        code,
+        details: body?.details ?? undefined,
+      }),
+      isStationAnswer(response, body),
+    );
+    // #3581: a keyed turn the agent may already have run. Callers branch on
+    // `outcome` (the same marker the foreground send uses) and must not
+    // resend it; every other refusal leaves `outcome` unset.
+    if (
+      code === FOREGROUND_MESSAGE_INDETERMINATE_CODE &&
+      body?.outcome === 'indeterminate'
+    )
+      return Object.assign(error, { outcome: 'indeterminate' as const });
+    return error;
+  } catch (error) {
+    rethrowDeadline(error);
+    // Body isn't JSON (or is empty) — fall back to a generic status message
+    // rather than failing to construct an error at all. Not Station's answer.
+    return new ChatHttpError(response.status, undefined, undefined, false);
+  }
+}
 
 type MessageApiPart = {
   type: string;
@@ -161,6 +202,82 @@ export function mapConversationMessages(
       provenance: message.metadata?.provenance,
     };
   });
+}
+
+export function buildConversationTurnInput(
+  content: string,
+  attachments?: ChatAttachmentInput[],
+  clientTurnId?: string,
+) {
+  if (
+    clientTurnId === undefined &&
+    (!attachments || attachments.length === 0)
+  ) {
+    return content;
+  }
+
+  const parts: Array<{
+    type: string;
+    text?: string;
+    url?: string;
+    mediaType?: string;
+  }> = [];
+
+  if (content) {
+    parts.push({ type: 'text', text: content });
+  }
+
+  for (const attachment of attachments ?? []) {
+    parts.push({
+      type: 'file',
+      url: attachment.data,
+      mediaType: attachment.type,
+    });
+  }
+
+  return [
+    {
+      id: `msg-${clientTurnId ?? Date.now()}`,
+      role: 'user',
+      parts,
+    },
+  ];
+}
+
+export function buildConversationTurnPayload(input: {
+  conversationId?: string;
+  content: string;
+  title?: string;
+  model?: string;
+  attachments?: ChatAttachmentInput[];
+  projectSlug?: string;
+  chatOptions?: Record<string, unknown>;
+  clientTurnId?: string;
+  /**
+   * Ambient, model-facing context (timezone, geolocation, …) delivered
+   * out-of-band (#685). The server composes it into the model input only;
+   * the persisted user turn stays `content`.
+   */
+  ambientContext?: string;
+}) {
+  return {
+    input: buildConversationTurnInput(
+      input.content,
+      input.attachments,
+      input.clientTurnId,
+    ),
+    ...(input.ambientContext ? { ambientContext: input.ambientContext } : {}),
+    options: {
+      ...(input.chatOptions ?? {}),
+      ...(input.clientTurnId === undefined
+        ? {}
+        : { clientTurnId: input.clientTurnId }),
+      ...(input.conversationId ? { conversationId: input.conversationId } : {}),
+      ...(input.title ? { title: input.title } : {}),
+      ...(input.model ? { model: input.model } : {}),
+    },
+    ...(input.projectSlug ? { projectSlug: input.projectSlug } : {}),
+  };
 }
 
 function buildAbortAwareHeaders(signal?: AbortSignal) {
@@ -391,3 +508,4 @@ async function streamKeyedConversationTurn(
 }
 
 import { authenticatedFetch } from '../client/http';
+import { rethrowDeadline } from '../client/request-deadline';

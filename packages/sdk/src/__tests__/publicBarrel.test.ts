@@ -139,8 +139,6 @@ const INTERNAL_QUERY_DOMAINS: Record<string, string> = {
     'implementation detail folded into chatRuntime.ts via `export *`; buildConversationTurnInput/buildConversationTurnPayload/mapConversationMessages are turn-serialization/message-shaping helpers (see client/conversations.ts) that expose generated IDs and raw HTTP payload shape, not a stable plugin contract — deliberately kept out of the public barrel.',
   chatRuntimeTypes:
     'implementation detail folded into chatRuntime.ts via `export *`.',
-  chatHttpErrorResponse:
-    "builds chatRuntimeStream's ChatHttpError for a refused chat request; a leaf module so api-agent-runtime's streamMessage can use it without importing the query layer. Not a plugin contract.",
   insightsResponse:
     'lazy response validator used by fetchInsights; keep the Insights-only schema out of the application entry.',
   usageExport:

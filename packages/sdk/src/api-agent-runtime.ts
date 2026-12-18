@@ -1,7 +1,7 @@
+import { FOREGROUND_MESSAGE_INDETERMINATE_CODE } from '@kontourai/station-contracts/orchestration';
 import { _getApiBase, _resolveAgent, getPluginHeaders } from './api-core';
-import { buildConversationTurnPayload } from './client/chat-turn-payload';
+import { StationHttpError } from './client/api-error-message';
 import { rethrowDeadline } from './client/request-deadline';
-import { buildChatHttpError } from './query-domains/chatHttpErrorResponse';
 import type { ChatAttachmentInput } from './query-domains/chatRuntimeTypes';
 import { telemetry } from './telemetry';
 
@@ -326,6 +326,88 @@ export async function sendMessage(
   }
 }
 
+/**
+ * The `POST /api/agents/:slug/chat` body for one user turn: the same shape
+ * `chatRuntimeStream`'s `buildConversationTurnPayload` sends. Restated, not
+ * imported: the application shell loads this module, and importing chat code
+ * here reorders the shell's entry chunk, which the Cold Home first-paint
+ * check refuses even when no byte of code is added.
+ */
+function streamMessageBody(
+  content: string,
+  options: StreamMessageOptions,
+): Record<string, unknown> {
+  const attachments = options.attachments ?? [];
+  const input =
+    attachments.length === 0
+      ? content
+      : [
+          {
+            id: `msg-${Date.now()}`,
+            role: 'user',
+            parts: [
+              ...(content ? [{ type: 'text', text: content }] : []),
+              ...attachments.map((attachment) => ({
+                type: 'file',
+                url: attachment.data,
+                mediaType: attachment.type,
+              })),
+            ],
+          },
+        ];
+  return {
+    input,
+    options: {
+      ...(options.userId ? { userId: options.userId } : {}),
+      ...(options.conversationId
+        ? { conversationId: options.conversationId }
+        : {}),
+      ...(options.model ? { model: options.model } : {}),
+    },
+  };
+}
+
+/**
+ * The error for a refused chat request: a `StationHttpError` carrying the
+ * route's message, `code`, `details` and, for a keyed turn the agent may
+ * already have run (#3581), `outcome: 'indeterminate'`. Not `ChatHttpError`,
+ * whose module this shell module must not import (see above); `ChatHttpError`
+ * extends `StationHttpError`, so one catch handles both.
+ */
+async function streamMessageRefusal(
+  response: Response,
+): Promise<StationHttpError> {
+  try {
+    const body = (await response.json()) as {
+      error?: unknown;
+      code?: unknown;
+      details?: unknown;
+      outcome?: unknown;
+    } | null;
+    const serverMessage =
+      body && typeof body.error === 'string' && body.error.length > 0
+        ? body.error
+        : undefined;
+    const code =
+      body && typeof body.code === 'string' && body.code.length > 0
+        ? body.code
+        : undefined;
+    const error = new StationHttpError(response.status, serverMessage, {
+      code,
+      details: body?.details ?? undefined,
+    });
+    if (
+      code === FOREGROUND_MESSAGE_INDETERMINATE_CODE &&
+      body?.outcome === 'indeterminate'
+    )
+      return Object.assign(error, { outcome: 'indeterminate' as const });
+    return error;
+  } catch (error) {
+    rethrowDeadline(error);
+    return new StationHttpError(response.status, undefined);
+  }
+}
+
 /** One `data:` frame of the chat stream that this helper reads. */
 type ChatStreamFrame = {
   type?: unknown;
@@ -462,21 +544,11 @@ export async function streamMessage(
       {
         method: 'POST',
         headers: getPluginHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify(
-          buildConversationTurnPayload({
-            content,
-            attachments: options.attachments,
-            conversationId: options.conversationId,
-            model: options.model,
-            ...(options.userId
-              ? { chatOptions: { userId: options.userId } }
-              : {}),
-          }),
-        ),
+        body: JSON.stringify(streamMessageBody(content, options)),
       },
     );
 
-    if (!response.ok) throw await buildChatHttpError(response);
+    if (!response.ok) throw await streamMessageRefusal(response);
 
     const reader = response.body?.getReader();
     if (!reader) {

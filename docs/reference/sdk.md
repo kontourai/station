@@ -3544,9 +3544,9 @@ await streamMessage('my-agent', 'And then?', { conversationId });
 reasoning, tool and approval frames, are not surfaced. A turn that waits for a
 tool approval waits for the person to answer it in Station. `onComplete`
 receives the value the call resolves to. `onError` receives the error the call
-rejects with, once. A refused request rejects with `ChatHttpError` (status,
-`serverMessage`, `code`, and `outcome: 'indeterminate'` for a turn that may
-already have run). An `error` frame, a malformed frame, or a body that ends
+rejects with, once. A refused request rejects with `StationHttpError` (`status`,
+the route's `message`, `code`, `details`, and `outcome: 'indeterminate'` for a
+turn that may already have run). An `error` frame, a malformed frame, or a body that ends
 before `[DONE]` rejects with `StreamMessageError` (`code` and `statusCode` when
 the frame carried them). After an `error` frame the helper reads on to
 `[DONE]`, so the route can settle the turn. For Station's user-facing chat,
