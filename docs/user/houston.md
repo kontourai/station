@@ -101,8 +101,10 @@ Turn on **Coordinator working picture** as well in Settings → Advanced → Fea
 previews to let Houston keep a short picture of work in flight, waiting on you
 and recently finished. Home shows notes for conversations you can still read.
 The picture follows you when you replace Houston; finished notes show for
-seven days and are removed when a later update is saved. Houston maintains the notes, so check the underlying work for its
-current state.
+seven days and are removed when a later update is saved. Deleting a
+conversation removes its note. A note about work you can no longer read is
+hidden, and it is the first to go when the picture is full. Houston maintains
+the notes, so check the underlying work for its current state.
 
 ## Limits
 
