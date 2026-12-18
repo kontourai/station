@@ -1,0 +1,7 @@
+{
+  "revision": "88d7bff47b30b581bc1f64cb55a2d43409bceb61",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked after task-review.ts absorbed the comment parsers and TASK_REVIEW_LIMITS and queries.ts exported sharedAnswerReviewQueryKey. Shared answer comment routes, limits and refusals are unchanged; parsing behavior and the contract subpath are identical.","inputs":["docs/reference/api.md","packages/contracts/src/task-review.ts","packages/sdk/src/queries.ts"]}
+  ]
+}

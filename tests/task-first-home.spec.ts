@@ -320,19 +320,13 @@ async function expectStartedChatRuns(
   await expect(
     chat.getByRole('log', { name: 'Conversation transcript' }),
   ).toContainText(prompt);
+  // The reply trigger names the chat's Agent and Model (#6559).
   await expect(
-    await runSetupControl(chat, (panel) =>
-      panel.getByRole('button', {
-        name: new RegExp(`^Agent: ${literal(agent)}(?:\\.|$)`),
-      }),
-    ),
-  ).toBeVisible();
-  await expect(
-    await runSetupControl(chat, (panel) =>
-      panel.getByRole('button', {
-        name: new RegExp(`^Agent & model:.*${literal(model)}$`),
-      }),
-    ),
+    chat.locator('.chat-controls-row').getByRole('button', {
+      name: new RegExp(
+        `^Agent & model: ${literal(agent)},.*${literal(model)}$`,
+      ),
+    }),
   ).toBeVisible();
 }
 
@@ -379,6 +373,13 @@ async function mockNoHomeAgents(page: Page) {
         ? route.fulfill(json([]))
         : rejectUnexpectedFixtureRequest(route),
   );
+}
+
+/** The chat dock's reply Agent & model trigger, named for its selection. */
+function replyModelTrigger(page: Page, selection: string) {
+  return page
+    .locator('.chat-dock .chat-controls-row')
+    .getByRole('button', { name: `Agent & model: ${selection}`, exact: true });
 }
 
 test.describe('Task-first Home (#332, mocked)', () => {
@@ -1079,17 +1080,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
       }),
     );
     await expect(agentChip).toBeVisible();
-    const openPicker = async () => {
-      const picker = await openComposerModelPicker(page, draft);
-      // The provider filter persists across openings; press it only once.
-      const filter = picker.getByRole('button', {
-        name: 'Bedrock · Prod',
-        exact: true,
-      });
-      if ((await filter.getAttribute('aria-pressed')) !== 'true')
-        await filter.click();
-      return picker;
-    };
+    const openPicker = async () => openComposerModelPicker(page, draft);
     // Choosing or resetting a Model closes the draft's picker, as the dock's
     // in-chat picker does, and focus returns to the Agent chip (the Agent
     // list closed for the picker; the first opening also loads the picker
@@ -1103,16 +1094,17 @@ test.describe('Task-first Home (#332, mocked)', () => {
         ),
       ).toBeFocused();
     };
+    // The shared picker groups an Agent's models by provider (#6559).
     const bedrockOption = (picker: Locator) =>
-      picker.getByRole('button', {
-        name: /^Shared model Station · Bedrock · Prod\b/,
-      });
+      picker
+        .getByRole('region', { name: 'Bedrock · Prod', exact: true })
+        .getByRole('button', { name: 'Shared model', exact: true });
 
     const picker = await openPicker();
     // The draft offers only providers this Agent can use; the provider the
     // dock's in-chat picker lists as disabled is not offered at all.
     await expect(
-      picker.getByRole('button', { name: 'LiteLLM · Local' }),
+      picker.getByRole('region', { name: 'LiteLLM · Local' }),
     ).toHaveCount(0);
     await expect(bedrockOption(picker)).toHaveAttribute(
       'aria-current',
@@ -1126,6 +1118,11 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await expect(bedrockOption(chosen)).toHaveAttribute('aria-current', 'true');
     // The reset names the default it restores, never the choice it clears
     // ("Use session override"): here, the Agent's default.
+    // In the compact sheet the reset sits in the collapsed Run options drawer.
+    const runOptions = chosen.getByRole('button', { name: 'Run options' });
+    if ((await runOptions.count()) > 0)
+      await expect(runOptions).toHaveAttribute('aria-expanded', 'false');
+    if ((await runOptions.count()) > 0) await runOptions.click();
     await chosen
       .getByRole('button', { name: 'Use agent default', exact: true })
       .click();
@@ -1161,12 +1158,7 @@ test.describe('Task-first Home (#332, mocked)', () => {
       },
     });
     await expect(
-      await runSetupControl(page.locator('.chat-dock'), (panel) =>
-        panel.getByRole('button', {
-          name: 'Agent & model: Station Agent, Bedrock · Prod, Shared model',
-          exact: true,
-        }),
-      ),
+      replyModelTrigger(page, 'Station Agent, Bedrock · Prod, Shared model'),
     ).toBeVisible();
   });
 
@@ -1180,56 +1172,40 @@ test.describe('Task-first Home (#332, mocked)', () => {
     await page.getByRole('button', { name: 'Show Chat', exact: true }).click();
     await completeStartedTurn(page, 'Start the project task.', 'station-agent');
 
-    const modelButton = await runSetupControl(
-      page.locator('.chat-dock'),
-      (panel) =>
-        panel.getByRole('button', {
-          name: 'Agent & model: Station Agent, Codex · Work, Shared model',
-          exact: true,
-        }),
+    // The reply trigger opens the shared Agent & model picker (#6559),
+    // grouped by provider. A provider this Agent cannot use is not offered,
+    // as in the New chat draft.
+    const modelButton = replyModelTrigger(
+      page,
+      'Station Agent, Codex · Work, Shared model',
     );
     await modelButton.click();
     const picker = modelPicker(page);
     await expect(picker).toBeVisible();
     await expect(
-      picker.getByRole('button', { name: 'LiteLLM · Local' }),
-    ).toBeDisabled();
-    await picker
-      .getByRole('button', { name: 'Bedrock · Prod', exact: true })
-      .click();
-    await picker
-      .getByRole('button', {
-        name: 'Shared model Bedrock · Prod',
-        exact: true,
-      })
-      .click();
-
+      picker.getByRole('region', { name: 'Codex · Work', exact: true }),
+    ).toBeVisible();
     await expect(
-      await runSetupControl(page.locator('.chat-dock'), (panel) =>
-        panel.getByRole('button', {
-          name: 'Agent & model: Station Agent, Bedrock · Prod, Shared model',
-          exact: true,
-        }),
-      ),
+      picker.getByRole('region', { name: 'LiteLLM · Local' }),
+    ).toHaveCount(0);
+    await picker
+      .getByRole('region', { name: 'Bedrock · Prod', exact: true })
+      .getByRole('button', { name: 'Shared model', exact: true })
+      .press('Enter');
+
+    // Enter chooses and closes; focus returns to the trigger.
+    await expect(
+      replyModelTrigger(page, 'Station Agent, Bedrock · Prod, Shared model'),
     ).toBeFocused();
-    await (
-      await runSetupControl(page.locator('.chat-dock'), (panel) =>
-        panel.getByRole('button', {
-          name: 'Agent & model: Station Agent, Bedrock · Prod, Shared model',
-          exact: true,
-        }),
-      )
+    await replyModelTrigger(
+      page,
+      'Station Agent, Bedrock · Prod, Shared model',
     ).click();
     await modelPicker(page)
       .getByRole('button', { name: 'Use agent default' })
       .click();
     await expect(
-      await runSetupControl(page.locator('.chat-dock'), (panel) =>
-        panel.getByRole('button', {
-          name: 'Agent & model: Station Agent, Codex · Work, Shared model',
-          exact: true,
-        }),
-      ),
+      replyModelTrigger(page, 'Station Agent, Codex · Work, Shared model'),
     ).toBeVisible();
   });
 
@@ -2165,13 +2141,25 @@ test.describe('Task-first Home (#332, mocked)', () => {
       page,
     }) => {
       const expectContainedAndTouchFriendly = async (picker: Locator) => {
-        await expect(
+        // Focus moves into the sheet. On a phone it lands on the sheet itself
+        // rather than search, so the keyboard waits for a tap (#6559).
+        await expect
+          .poll(() =>
+            picker.evaluate((element) =>
+              element.contains(document.activeElement),
+            ),
+          )
+          .toBe(true);
+        const rail = picker.getByRole('navigation', { name: 'Agents' });
+        for (const target of [
+          rail.getByRole('button', { name: 'Favorites', exact: true }),
+          rail.getByRole('button', { name: 'Station Agent', exact: true }),
+          picker
+            .getByRole('region', { name: 'Bedrock · Prod', exact: true })
+            .getByRole('button', { name: 'Shared model', exact: true }),
           picker.getByRole('button', { name: 'Done', exact: true }),
-        ).toBeFocused();
-        for (const name of ['Favorites', 'All models', 'Bedrock · Prod']) {
-          const bounds = await picker
-            .getByRole('button', { name, exact: true })
-            .boundingBox();
+        ]) {
+          const bounds = await target.boundingBox();
           expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(
             MIN_TOUCH_TARGET_PX,
           );
@@ -2220,11 +2208,9 @@ test.describe('Task-first Home (#332, mocked)', () => {
         }),
       ).toBeVisible();
       await completeStartedTurn(page, prompt);
-      const modelButton = await runSetupControl(page, (panel) =>
-        panel.getByRole('button', {
-          name: 'Agent & model: Station Agent, Codex · Work, Shared model',
-          exact: true,
-        }),
+      const modelButton = replyModelTrigger(
+        page,
+        'Station Agent, Codex · Work, Shared model',
       );
       await modelButton.focus();
       await expect(modelButton).toBeFocused();

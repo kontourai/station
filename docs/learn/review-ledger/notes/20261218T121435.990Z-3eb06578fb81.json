@@ -1,0 +1,9 @@
+{
+  "revision": "ffb1401cb8dc64d2247f18fae3cbeb9452a3a604",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"E2E reaches the handoff through Agent & model; the journey it proves is unchanged","inputs":["tests/station-conversation-handoff.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"E2E reaches the handoff through Agent & model; the journey it proves is unchanged","inputs":["tests/station-conversation-handoff.spec.ts"]}
+  ]
+}

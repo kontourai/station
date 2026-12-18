@@ -318,12 +318,22 @@ describe('Codex native attached-session adoption', () => {
         '-c',
         'default_permissions="station-workspace"',
         '-c',
-        'permissions.station-workspace={extends=":workspace",filesystem={":workspace_roots"={".git"="read",".agents"="read","**/.codex"="deny","**/.codex/**"="deny","**/.claude"="deny","**/.claude/**"="deny"}}}',
+        expect.stringContaining(
+          'permissions.station-workspace={extends=":workspace",filesystem={":workspace_roots"={".git"="read",".agents"="read","**/.codex"="deny","**/.codex/**"="deny","**/.claude"="deny","**/.claude/**"="deny"},',
+        ),
         '-c',
         'sandbox_workspace_write.writable_roots=[]',
         '-c',
         'approvals_reviewer="user"',
       ],
+    );
+    expect(processFactory).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.arrayContaining([
+        expect.stringContaining(
+          `${JSON.stringify(join('/source-home', 'auth.json'))}="deny"`,
+        ),
+      ]),
     );
     const lifecycle = [await nextEvent(events), await nextEvent(events)];
     expect(lifecycle).toContainEqual(
@@ -724,7 +734,9 @@ describe('Codex native attached-session adoption', () => {
         '-c',
         'default_permissions="station-workspace"',
         '-c',
-        'permissions.station-workspace={extends=":workspace",filesystem={":workspace_roots"={".git"="read",".agents"="read","**/.codex"="deny","**/.codex/**"="deny","**/.claude"="deny","**/.claude/**"="deny"}}}',
+        expect.stringContaining(
+          'permissions.station-workspace={extends=":workspace",filesystem={":workspace_roots"={".git"="read",".agents"="read","**/.codex"="deny","**/.codex/**"="deny","**/.claude"="deny","**/.claude/**"="deny"},',
+        ),
         '-c',
         'sandbox_workspace_write.writable_roots=[]',
         '-c',

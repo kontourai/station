@@ -210,7 +210,10 @@ export function useChatDockViewModel({
 
   const sessionProjectSlug = activeSessionForHook?.projectSlug ?? null;
   const { project: sessionProject } = useProject(
-    remote && !connection ? '' : (sessionProjectSlug ?? ''),
+    // The relay lists Projects but has no detail route. Keep the chat's label.
+    !readsOwnStation || connection?.routeKind === 'relay'
+      ? ''
+      : (sessionProjectSlug ?? ''),
     connection,
   );
   const sessionWorkingDir = sessionProject?.workingDirectory ?? null;

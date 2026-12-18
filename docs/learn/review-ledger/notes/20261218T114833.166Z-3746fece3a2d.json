@@ -1,0 +1,7 @@
+{
+  "revision": "e51822b66fd3ed321e81de50e9343d3f21903bc1",
+
+  "notes": [
+    {"path":"docs/design/ended-task-resume.md","note":"Checked after merging main's review sweep. PATCH /api/tasks/:taskId/status and POST /api/tasks/:taskId/resume keep their pairing-route-scopes.ts entries and tiers; this PR adds only review and presence leaves, and runtime-routes.ts resume authority composition is untouched. The account-device refusal on both resume routes is unaffected.","inputs":["docs/design/ended-task-resume.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]}
+  ]
+}

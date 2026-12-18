@@ -1,0 +1,9 @@
+{
+  "revision": "ee0f94632df41a4aea55fe96d414807eba8ff00e",
+
+  "notes": [
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the shared decision row in the guided interview. The browser test measured the native input at 13px before the fix and now checks a 44px minimum, taps it on a phone and selects it with ArrowDown on desktop. The form still preserves the answer through review and sends nothing before Send.","inputs":["docs/reference/skill-experiences.md","src-ui/src/components/DecisionChoices.css","src-ui/src/components/DecisionChoices.tsx","src-ui/src/components/skill-experiences/__tests__/SkillQuestions.browser.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Rechecked the Factory runs walkthrough after enlarging radio targets. The native input spans its label and selection stays local to the answer panel. A required note still blocks Record answer, and the change leaves the operator check, grant, and preview rules in place.","inputs":["docs/user/settings.md","src-ui/src/components/DecisionChoices.css","src-ui/src/components/DecisionChoices.tsx"]}
+  ]
+}

@@ -24,6 +24,16 @@ export interface ConversationConnection {
   };
 }
 
+/** Records and paired chats must not hand answer IDs or text to host services. */
+export function supportsHostAnswerActions(
+  connection: ConversationConnection | null,
+) {
+  return (
+    !connection?.record &&
+    (!connection?.station || connection.station.routeKind === 'host')
+  );
+}
+
 export const ConversationConnectionContext =
   createContext<ConversationConnection | null>(null);
 

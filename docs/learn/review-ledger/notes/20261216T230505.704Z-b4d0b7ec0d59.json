@@ -1,0 +1,29 @@
+{
+  "revision": "6e2d7d2296856a2728f051e7c7ae31a613235b0e",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The preview header retains its existing layout and actions while loading on demand. No workflow changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"The preview header retains its existing layout and actions while loading on demand. No workflow changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"The preview header retains its existing layout and actions while loading on demand. No workflow changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The preview header retains its existing layout and actions while loading on demand. No workflow changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"The preview header retains its existing layout and actions while loading on demand. No workflow changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"The preview header retains its existing layout and actions while loading on demand. No workflow changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The preview header retains its existing layout and actions while loading on demand. No workflow changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The preview header retains its existing layout and actions while loading on demand. No workflow changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"The preview header retains its existing layout and actions while loading on demand. No workflow changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The preview header retains its existing layout and actions while loading on demand. No workflow changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The preview header retains its existing layout and actions while loading on demand. No workflow changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"The preview header retains its existing layout and actions while loading on demand. No workflow changes.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "4c04342c671c070a9c38fe0b13c3a2625f1d7f60",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"UsageViews.tsx only changes Agent-tab fallback selection; no abstraction finding is affected.","inputs":["docs/architecture/abstraction-review.md","docs/guides/monitoring.md"]}
+  ]
+}

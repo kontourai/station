@@ -3,11 +3,11 @@
 
   "kind": "current",
 
-  "state": "partial",
+  "state": "source-reviewed",
 
-  "summary": "Scoped delta review: Reviewed the experimental command port, bound boundary layouts, optional host sequence fence, terminal-fact replacement and nested transaction ownership, including bounded Station source adoption through 029068f7728.",
+  "summary": "Package README for the experimental @kontourai/monument durability kernel: entry points, recovery storage, message delivery, steer receipts, the storage port, host table bindings, boundary and terminal protocols, participants and the conformance suite. Every section was read against packages/monument/src, the package manifest, the pack smoke script and the Station call sites under src-server that bind the kernel.",
 
-  "limits": "API and SQLite/service fixture evidence. Station boundary wiring and current/witness terminal reads are implemented and source-approved at 029068f7728; installed native-origin fidelity, older executables, concurrent writers, whole-runtime qualification and release remain unverified. Existing unchanged primitive descriptions are not a new subsystem-wide audit.",
+  "limits": "Source inspection only: no test, build, type check or pack smoke was executed, so the compiled declarations, the two edited code examples and the published tarball were not exercised. It does not establish registry or Trusted Publisher configuration, concurrent older writers, installed-runtime or provider behavior, or physical power-loss durability. The recovery claim protocol and session-boundary authority internals were read only as far as the README describes them (exports, transaction and storage behavior, pending retries and polling).",
 
   "sources": [
     "packages/monument/src/sqlite.ts",
@@ -114,7 +114,51 @@
 
     "src-server/services/orchestration/session-turn-boundary-binding.ts",
 
-    "src-server/services/orchestration/sqlite-session-control-request-keys.ts"
+    "src-server/services/orchestration/sqlite-session-control-request-keys.ts",
+
+    "packages/monument/package.json",
+
+    "packages/monument/tsconfig.build.json",
+
+    "packages/monument/src/owner.ts",
+
+    "packages/monument/src/decisions/inbox.ts",
+
+    "packages/monument/src/decisions/request-keys.ts",
+
+    "packages/monument/src/testing/sqlite-harness.ts",
+
+    "packages/monument/src/testing/recovery-harness.ts",
+
+    "packages/monument/src/testing/memory-harness.ts",
+
+    "packages/monument/src/testing/process-table.ts",
+
+    "packages/monument/src/__tests__/sqlite-adapter.test.ts",
+
+    "packages/monument/src/__tests__/sqlite-host-connection.test.ts",
+
+    "packages/monument/src/__tests__/recovery.conformance.test.ts",
+
+    "packages/agent-runtime/src/memory.ts",
+
+    "src-server/services/orchestration/__tests__/monument-recovery-storage.conformance.test.ts",
+
+    "src-server/routes/orchestration/session-agent-control.ts",
+
+    "src-server/services/orchestration/delegation-result-delivery.ts",
+
+    "src-server/services/orchestration/thread-inbox.ts",
+
+    "src-server/services/execution-target/execution-target-execution.ts",
+
+    "src-server/runtime/routes/runtime-routes.ts",
+
+    "src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts",
+
+    "src-server/domain/migrations/003-orchestration-events.ts",
+
+    ".github/workflows/publish-packages.yml"
   ],
 
   "checks": []

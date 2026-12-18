@@ -212,6 +212,31 @@ New delegated-result request IDs are `dr-` followed by the first 40 hexadecimal
 characters of SHA-256 over JSON `[childSessionId, childTerminalEventId]`.
 Existing stored IDs and semantic transition keys are retained for replay.
 
+### Station Fleet placement
+
+[`@kontourai/station-contracts/contribution`](../../packages/contracts/src/contribution.ts)
+owns `FleetPlacementRequest`, `FleetPlacementResult` and
+`RunnerCapacitySnapshot`. The receiver counts simultaneous portable turns.
+`active` includes `unresolved`. A null ceiling means no configured limit and a
+null available count means unknown headroom. Draining always leaves zero
+available slots. `revision` belongs to policy edits, `observedAt` to the
+capacity reading, and `verifiedAt` to a stored binding if there is one.
+A fresh resolution can confirm a compatibility checkout with no stored
+binding observation. Each check records an outcome for every requested
+destination in input order. A recommendation is advisory.
+
+[`PeerStationReadiness`](../../packages/contracts/src/environment-security.ts)
+can include the matched public handshake’s software version and support for
+portable execution and attempt claims. These describe protocol support.
+They grant no permission and provide no evidence of an offer or free slot.
+
+[FlowFleetRequest, FlowFleetAssignment and FlowFleetAction](../../packages/contracts/src/work-item-provider.ts)
+link a canonical Flow GitHub issue to a Project incarnation, portable resource,
+worker and versioned destination. A sender request UUID identifies one intent.
+The receiver's task and turn IDs arrive with acceptance. Flow's existing
+assignment provider owns the claim. The Station record tracks queue, dispatch
+and settlement and never substitutes for that claim.
+
 ### Delegation file refusals
 
 `@kontourai/station-contracts/attachment-staging` owns
@@ -479,7 +504,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/agent-plugin` | Agent Plugins 1.0 schema identities, name grammar, and Station extension declarations |
 | `@kontourai/station-contracts/skill-experience` | Inert v1 Skill definitions and explicit stage/rich-pane declarations, host-observed inventory identity, canonical start inputs and retained Session invocation views; see [experience contract](skill-experiences.md) |
 | `@kontourai/station-contracts/attention` | Attention projections and exact approval/permission request references and inspection states |
-| `@kontourai/station-contracts/environment-security` | Public handshake and compatibility declarations, scoped Device/Station pairing, receiver-owned additive grant kind, secret-free `PeerEnrollmentInput`/`PeerEnrollment` metadata, and the shared `StationReadinessStatus` vocabulary (`online`/`recovering`/`unconfirmed`/`unreachable`) with `PeerStationReadiness` and its pure handshake classifier; explicit `access:devices` administration scope and `device-access` / `operator-passkey` revocation provenance. Device lists may mark an unrevoked device `suspended` by a managed policy (#4519), separately from its revocation. Companion management uses the separate operator-promoted `telemetry:manage` permission, absent from presets/defaults; it does not enable sending or personal source access. A missing legacy kind denotes Device access; these declarations grant no Project membership or execution consent. See [peer enrollment](sdk.md#station-peer-enrollment). |
+| `@kontourai/station-contracts/environment-security` | Public handshake and compatibility declarations, scoped Device/Station pairing, receiver-owned additive grant kind, secret-free `PeerEnrollmentInput`/`PeerEnrollment` metadata including the optional `awaiting-owner` review step, and the shared `StationReadinessStatus` vocabulary (`online`/`recovering`/`unconfirmed`/`unreachable`) with `PeerStationReadiness` and its pure handshake classifier; explicit `access:devices` administration scope and `device-access` / `operator-passkey` revocation provenance. Device lists may include `viewerCanRevoke` for an incoming delegation grant. They may mark an unrevoked device `suspended` by a managed policy (#4519), separately from its revocation. Companion management uses the separate operator-promoted `telemetry:manage` permission, absent from presets/defaults; it does not enable sending or personal source access. A missing legacy kind denotes Device access; these declarations grant no Project membership or execution consent. See [peer enrollment](sdk.md#station-peer-enrollment). |
 | `@kontourai/station-contracts/station-routes` | The addresses a Station reports it can be reached on (`GET /api/system/routes`): LAN, Tailscale and Tailscale HTTPS origins with the Station's `environmentId`, and a parser that drops invalid entries. A client learns them as routes to the same saved Station and still checks each against the handshake before use; see [Station routes](../design/station-routes.md). It also carries the host's reachability diagnosis (`StationReachability`, `GET /api/pairing/reachability`) and tailnet publication (`StationTailnetPublication`) with their parsers, and the typed-address check (`StationEndpointCheck`, `POST /api/pairing/endpoint-check`, `parseStationEndpointCheck`), with `isLoopbackOrUnspecifiedHost` and `isLoopbackOrUnspecifiedUrl`, the one rule the host route and Connect a device both use to refuse an address that points a device at itself. |
 | `@kontourai/station-contracts/station-groups` | Station groups for people (#3557): the Admin/Member vocabulary and default, the governed permissions and each group's ceiling, the pure `capScopeToGroup`, and the `StationPerson`/`StationGroupAssignment` shapes `GET /api/pairing/people` returns. Groups only cap a person-tied Device's governed permissions; they grant nothing, never include `access:manage`, and are not Project roles |
 | `@kontourai/station-contracts/auth` | Auth status, renew results, user identity/detail models |
@@ -516,6 +541,8 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/input-request` | `station.input-request/v1`: the envelope, `form`, `decision` and `url` bodies (a `url` body is a link for the person to open and carries no data back), accept/decline/cancel response, and the transcript record of a harness question, a tool server's elicitation, a link request or an approval; reading and validation live in shared. `SessionGrantScope` (`server` \| `rule` \| `all`) scopes a session decision option |
 | `@kontourai/station-contracts/mcp-prompts` | An agent's MCP server prompts offered as slash commands (named string arguments), the listing with unreadable servers, and a prompt run's inserted text |
 | `@kontourai/station-contracts/knowledge` | Knowledge namespaces, tree/search/document metadata |
+| `@kontourai/station-contracts/surface-deep-link` | Shell deep links (`surfaceDeepLink`, the `activityDeepLink` compatibility name, `SessionMessageAnchor`) |
+| `@kontourai/station-contracts/conversation-reference` | The conversation reference link a person's message carries: `conversationReferenceUrl` builds `/?surface=chat&session=<id>`, and `parseConversationReferenceIds` and `conversationReferenceLinkTargets` read that form and the legacy `/activity?session=<id>` form for the `read_conversation` reference rule. A link is attribution of what a person sent, not an access grant by itself |
 | `@kontourai/station-contracts/live-surface` | Host-neutral live surface (#90): frame header (including `h264` access units and their `keyframe` flag), input events, control lease, optional registered viewer `sourceId` on human batches and source open/close lease actions, stream params, their strict wire parsers, the length-prefixed binary record envelope, and an H.264 SPS reader (`parseLiveSurfaceH264Sequence`) |
 | `@kontourai/station-contracts/workspace-browser-pane` | Browser pane v2 (#90): per-device pane state with a selected server-owned session and optional ordered list of up to twelve session IDs, its v1→v2 migration, and the `/api/browser/*` wire views the pane reads, including bounded network metadata and picked-element provenance |
 | `@kontourai/station-contracts/knowledge-store` | Registered roots, read-only Markdown folder identity and `KNOWLEDGE_SNAPSHOTS`, the CLI and Settings catalog for local text copies |
@@ -533,6 +560,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/plugin-foreground-work` | Bounded foreground-work declarations, start intents, effect depth, run states, and safe public outcomes. Published ahead of a server implementation: Station does not admit or list plugin foreground runs yet |
 | `@kontourai/station-contracts/project` | Project config and metadata; `findProjectSlugConflict` and `describeProjectSlugConflict`, the taken-name refusal both halves share (the sentence names the project, never its slug, and the free slug rides in the 409's `data`); and `projectIconProblem`: the one rule for a stored project icon (a short glyph, or a PNG/JPEG/WebP/ICO data URL of at most 128 KiB whose bytes match its type) that the create and update routes, the icon pickers and the renderer share |
 | `@kontourai/station-contracts/project-checkout-freshness` | How far a Project's checkout is behind its upstream, from local git refs: the `GET /api/projects/:slug/checkout-freshness` view (`stale`, `not-stale` or `unknown` with a reason), the default thresholds, `resolveProjectCheckoutStaleThresholds` and `projectCheckoutStaleReasons` |
+| `@kontourai/station-contracts/open-factory-run` | The `/api/open-factory-runs` rehearsal shapes: preview, grant, launch, response, resume and cancel requests with their boundary parsers, the preview, grant, run and summary views, stage output records (`runsModel: false`, `promptFollowed: false`), typed refusal codes, the `open-factory-runs` preview ID and the read-only stage host id `station.read-only-review` |
 | `@kontourai/station-contracts/project-open-factory` | What a Project's Open Factory declaration asks for: the `GET /api/projects/:slug/open-factory` view (`absent` with a reason, or `inspected` with status, source commit, digest, diagnostics and a bounded inventory), the `open-factory-inspection` preview ID and the text, stage and diagnostic bounds |
 | `@kontourai/station-contracts/project-lifecycle` | Pause, Archive and Delete for a Project: the `ProjectConfig.lifecycle` state, the `POST /api/projects/:slug/lifecycle` request and result (turns interrupted, still running after `PROJECT_LIFECYCLE_STOP_WAIT_MS`), `projectLifecycleHoldsWork`, the held-turn refusal, and the `GET /api/projects/:slug/deletion-preview` counts |
 | `@kontourai/station-contracts/project-session-context` | What a new Session in a Project starts from (#5062, #5065): the brief and memory note shapes and limits, their parsers, `composeProjectSessionContext` (the one composer of the brief and memory index, labelled as background) and the per-turn `ProjectSessionContextComposed` receipt. |
@@ -552,6 +580,8 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/task-overview` | Project Overview groups (#5064): `deriveTaskOverviewPlacement` files a Task's `deriveTaskLane` derivation under Waiting on you, Ready for review, Working, Landing, Idle or Resolved, with the "not queued" note for a ready pull request nobody armed and auto-resolve of an Idle Task after its Project's `overviewAutoResolveDays` (default 7, restarted by `TaskRecord.overviewReopenedAt`); `partitionTaskOverview` orders the groups. Waiting on you reads only the run and the Task, never pull requests. Pure; the caller passes `now`; never stored |
 | `@kontourai/station-contracts/task-memory` | Task memory (#4003): the Task summary revision and keyed record shapes, limits, default importance, the stateless write check (`checkTaskRecordWrite`, `taskSummaryRefusal`), refusal wording, the person's views, `taskAwaitsAnswer` for the Tasks list's `openQuestionCount`, `openQuestionCountUnavailable` for a failed read, `openAutomationWaitIds` for the caller's matching automation questions with Task Inbox actions enabled, the mark on a question a stepped automation run wrote (`TaskRecordAutomationMark` as `TaskMemoryRecord.automation`, read-only and never accepted as input; an ordinary write to a marked question is refused as `automation-question`, and a question's key decides nothing), and the Learning shapes (`TaskLearningView`, candidates, promotion and dismissal input, limits) for a done Task's promotion candidates. Echo an offered `TaskLearningStore.registrationId` as `TaskLearningPromotion.expectedRegistrationId` to pin the destination. Every bound is a refusal |
 | `@kontourai/station-contracts/task-review` | Task review thread, event, evidence, capture and independent code-review checkout projections; person and caller-bound station-control DTOs; strict boundary parsing, append-transition checks, derived views/counts, quote relocation and freshness. Code-review request identity retains Project and Task incarnations. [Contract source](../../packages/contracts/src/task-review.ts) and [pure contract tests](../../packages/contracts/src/__tests__/task-review.test.ts). Runtime integration and evidence belong to the Task review API and SDK references |
+| `@kontourai/station-contracts/task-benchmark` | Open Factory 0.2.0 benchmark cases from a done Task (#6583): the pinned specification revision, limits, slug and shorthand starting-reference rules, starting point (`pinned` from the Task worktree record or `unpinned` with a reason), draft, export, privacy finding, inspection and refusal shapes. Pure; YAML, privacy checks and git reads are the server's. [Contract source](../../packages/contracts/src/task-benchmark.ts) and [contract tests](../../packages/contracts/src/__tests__/task-benchmark.test.ts). Routes are in the [API reference](api.md#task-benchmark-cases) |
+| `@kontourai/station-contracts/task-benchmark-replay` | Replaying a done Task's pinned benchmark case on local models (#6583): the `open-factory-benchmark-runs` preview id, limits, arm mapping (`configuration` or label, `engine`, `model`, `approvalMode` `ask` or `auto`), engine options, the plan (digest, case digests, isolation, cost and warnings), run and arm records with failures, observed figures that stay absent when not reported, the person's verdict apart from any score, refusal codes and `taskBenchmarkReplayRunWarnings`. Pure. [Contract source](../../packages/contracts/src/task-benchmark-replay.ts) and [contract tests](../../packages/contracts/src/__tests__/task-benchmark-replay.test.ts). Routes are in the [API reference](api.md#task-benchmark-runs) |
 | `@kontourai/station-contracts/chat-app` | Canonical adapter ids, chips sharing status action shapes, principal links and explicit Discord import provenance, Project/conversation channel bindings, approval-correlated delivery attempts, per-app kill switches, hashed two-step link-code records and confirmation requests; [source](../../packages/contracts/src/chat-app.ts), [boundary tests](../../packages/contracts/src/__tests__/chat-app.test.ts) |
 | `@kontourai/station-contracts/integration-status` | Per-connection actions for GitHub, Discord, Slack, webhooks, Linear and Jira. Each action requires a `computedBy` probe ID, `works`, `unverified`, `not-configured`, `waiting-on-provider`, `unsupported` or `failed` state, and a diagnostic/upstream reason; [source](../../packages/contracts/src/integration-status.ts), [boundary tests](../../packages/contracts/src/__tests__/integration-status.test.ts) |
 | `@kontourai/station-contracts/task-write-back` | Bounded Task-bound outbound attempts, targets, initiators, outcomes and retry chains; [source](../../packages/contracts/src/task-write-back.ts), [store tests](../../src-server/services/orchestration/__tests__/task-write-back-store.test.ts) |
@@ -2923,6 +2953,70 @@ neither authority nor settlement. There is no Allow for
 Task choice. Persistence, first-winner arbitration and chat timeout behavior
 belong to later runtime lanes (#4139).
 
+### Shared Task guest presence
+
+[`@kontourai/station-contracts/project-shared-task`](../../packages/contracts/src/project-shared-task.ts)
+declares `ProjectSharedTaskPresence` with version
+`station.shared-task-presence/v1`. Each `people` entry holds a
+publication-specific `key` and `label`. The recipient's `selfLabel` is
+available when `canPublish` is true. Neither field grants access.
+
+`ProjectSharedTaskPresenceCommand` carries `generation`, a fresh `visitId`
+for `show`, and the same visit plus its `leaseId` for `renew` and `hide`.
+An old generation cannot authorize a new publication. The [HTTP route](api.md#shared-task-presence)
+checks the exact signed account and scope separately. Presence stays out of
+durable Task room records and has no message, cursor or typing field.
+
+### Shared answer comments
+
+`@kontourai/station-contracts/task-review` defines a narrower contract for
+[one published answer](api.md#shared-answer-comments). Every read and write
+requires Project execute permission. The server gets the author from the
+signed-in account and the answer from the publication. Command parsers
+`parseSharedAnswerReviewCreate` and `parseSharedAnswerReviewAppend` return
+`null` for malformed input or extra keys.
+
+| Command | Required fields | Optional |
+| --- | --- | --- |
+| `SharedAnswerReviewCreate` | `operationId`, `anchor`, `body` | — |
+| `SharedAnswerReviewAppend` | `operationId`, `kind: 'reply'`, `body` | — |
+| `SharedAnswerReviewAppend` | `operationId`, `kind: 'resolved'`, `reason` | — |
+| `SharedAnswerReviewAppend` | `operationId`, `kind: 'reopened'` | `reason` |
+
+`SharedAnswerReviewAnchor` accepts `{kind: 'whole'}` or
+`{kind: 'text-quote', start, end, exact, prefix, suffix}`. Check the raw
+UTF-8 Markdown against its SHA-256 digest before normalizing CRLF and CR
+to LF. Count UTF-16 code units from zero, including `start` and excluding
+`end`. Limits in those units are 2,000 for `exact`, 4,096 for the serialized
+anchor, 4,000 for `body`, 500 for `reason` and 512 for `operationId`.
+
+`SharedAnswerReviewThread` contains `threadId`, `anchor`, `state` (`open` or
+`resolved`) and ordered `events`. Each event has `actorId`, `createdAt` and
+`kind`. The opening `comment` and each `reply` carry a body. Resolution and
+reopening use the reasons above. The projection omits stored operation IDs
+and global thread ordinals.
+
+For an explicit refinement, `@kontourai/station-contracts/task-room-work`
+allows `SharedAgentRequest.review` with one to eight `SharedReviewSelectionItem`
+objects. Omit the field for ordinary requests. A selection requires
+`target.kind: 'thread'` and exactly one `context.results` reference in that
+conversation.
+
+| Field | Meaning |
+| --- | --- |
+| `threadId` | UUID of an open review thread on that exact answer |
+| `ordinal` | One-based position in its full `events` array, including state changes |
+| `body` | Exact text of the `comment` or `reply` at that position |
+
+Each thread and ordinal pair must be unique. `sharedReviewSelectionText`
+preserves selection order and limits the formatted text to 8,192 UTF-8 bytes,
+including the heading, numbering and JSON escaping. It returns `undefined`
+for invalid input. The server verifies the selection against stored events.
+
+A thread read can include `agentReplies`. Each entry gives the published
+`reference`, `agentId`, `requesterId` and selected `ordinals` in that thread.
+These links add no events and leave the review state unchanged.
+
 ## Immutable Task output review
 
 `@kontourai/station-contracts/project-task-room` defines
@@ -3497,23 +3591,30 @@ release availability.
 
 ### Shared Task agent request contracts
 
-`task-room-work` also declares separately negotiated shared work, context, and
-result versions. `hasSharedTaskIdentity` checks the Project ID, Task ID and
-canonical UTC creation time with millisecond precision. Use the enclosing
-message validator to check its remaining fields.
+[`task-room-work`](../../packages/contracts/src/task-room-work.ts) declares
+separate versions for shared work, context and results. `hasSharedTaskIdentity`
+checks the Project ID, Task ID and canonical UTC creation time with millisecond
+precision. The enclosing message validator checks the remaining fields.
 
-Shared requests bind an expected actor, Task incarnation,
-operation, Agent, exact model, brief revision and digest, selected published
-results, prompt, and new or existing thread. The expected actor is an equality
-precondition; it is not authority. Result content digests cover the published
-UTF-8 Markdown, including any published truncation notice. A reference does not
-grant the private full answer. Unknown request fields are rejected. The closed
-`SharedWithdrawalCommand` carries the work version, expected actor, Project and
-Task identity including incarnation, operation ID, and original canonical input
-digest. These are equality preconditions, not credentials or authority. A closed
-`SharedWorkRefusalReply` adds `kind: not-sent` and a bounded refusal reason to
-that identity. A receiver can attest refusal only before durable acceptance or
-mutation. A missing reply leaves the outcome uncertain.
+A shared request identifies the expected actor, original Task, operation,
+Agent, exact model, Brief revision and digest, selected published results,
+prompt and target thread. The actor and Agent fingerprint are checked against
+current access and the reviewed definition. Neither grants permission.
+
+| Operation | What Station checks |
+| --- | --- |
+| Send a new request | The host advertises `definitionBinding: required`. Include the selected Agent’s `expectedDefinitionFingerprint` (`sha256:` followed by 64 lowercase hex digits). |
+| Recover an accepted request | Reuse the original operation ID and request. Earlier v1 records without a fingerprint retain their original digest. Adding a fingerprint changes that digest. |
+| Withdraw a waiting request | `SharedWithdrawalCommand` carries the work version, expected actor, Project and Task identity including creation time, operation ID and original canonical input digest. |
+
+Unknown request fields are rejected. A `SharedWorkRefusalReply` adds
+`kind: not-sent` and a bounded refusal reason to the withdrawal identity.
+Station can confirm refusal only before durable acceptance or mutation.
+A missing reply leaves the outcome uncertain.
+
+Result content digests cover the published UTF-8 Markdown, including any
+published truncation notice. A reference grants no access to the private
+full answer.
 
 `SharedAnswerDecisions` reports the reader’s current `canApprove` and an
 `accepted` list. Each `SharedAnswerAcceptance` binds an exact `SharedResultRef`

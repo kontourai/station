@@ -108,8 +108,10 @@ export function fitsSharedOllamaTurn(
  * returns an SDK error, partial output, or a retryable provider response. */
 export async function generateSharedOllamaText(
   input: SharedOllamaInput,
-): Promise<string> {
+  allowDispatch?: () => boolean,
+): Promise<string | { kind: 'withheld' }> {
   let canSend = false;
+  let withheld = false;
   try {
     const { current, signal, ...value } = input;
     if (signal.aborted || current() !== true) refuse();
@@ -151,6 +153,12 @@ export async function generateSharedOllamaText(
         signal.aborted
       )
         refuse();
+      // Only this single-use, pre-fetch refusal proves no request escaped.
+      // Never infer that from an SDK error, timeout or missing response.
+      if (allowDispatch && allowDispatch() !== true) {
+        withheld = true;
+        refuse();
+      }
       const response = await send(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -216,6 +224,7 @@ export async function generateSharedOllamaText(
       refuse();
     return delivered;
   } catch {
+    if (withheld) return { kind: 'withheld' };
     refuse();
   } finally {
     canSend = false;

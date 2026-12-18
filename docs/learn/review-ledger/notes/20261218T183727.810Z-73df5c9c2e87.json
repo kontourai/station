@@ -1,0 +1,7 @@
+{
+  "revision": "04b280d994ceda8376471c76428cb013f9d6efae",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked after the SDK root and query barrel gained sharedAnswerReviewQueryKey. The responsive layout, touch target and viewport guidance does not depend on Task review query exports.","inputs":["docs/guides/responsive-ui.md","packages/sdk/src/index.ts","packages/sdk/src/queries.ts"]}
+  ]
+}

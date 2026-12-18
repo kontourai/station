@@ -1,4 +1,8 @@
 import {
+  parseSharedAnswerReviewAppend,
+  parseSharedAnswerReviewCreate,
+} from '@kontourai/station-contracts/task-review';
+import {
   isSharedAgentRequest,
   isSharedResultRef,
   isSharedWithdrawalCommand,
@@ -7,6 +11,8 @@ import {
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
+import { guardProjectResponse } from '../../services/projects/project-response-guard.js';
+import type { TaskReviewModule } from '../../services/projects/task-review-module.js';
 import type { createSharedTaskHost } from '../../services/projects/task-room-shared-host.js';
 
 type Host = Pick<ReturnType<typeof createSharedTaskHost>, 'enabled' | 'open'>;
@@ -30,12 +36,36 @@ const acceptance = z
   })
   .strict();
 
-export function sharedTaskHttp(host: () => Host | undefined) {
+function selectedAnswer(c: Context, reader: Reader) {
+  return reader
+    .publications()
+    ?.find(
+      ({ reference: ref }) =>
+        ref.sessionId === c.req.param('sessionId') &&
+        ref.turnId === c.req.param('turnId') &&
+        String(ref.sequence) === c.req.query('sequence') &&
+        ref.proposalDigest === c.req.query('proposalDigest') &&
+        ref.contentDigest === c.req.query('contentDigest'),
+    )?.reference;
+}
+
+export function sharedTaskHttp(
+  host: () => Host | undefined,
+  review: {
+    module: Pick<
+      TaskReviewModule,
+      'readSharedAnswer' | 'createSharedAnswer' | 'appendSharedAnswer'
+    >;
+    enabled(): boolean;
+    generation(): number;
+  },
+) {
   const app = new Hono();
   async function handle(
     c: Context,
     run: (reader: Reader) => Promise<unknown> | unknown,
     result = false,
+    previewCurrent: () => boolean = () => true,
   ) {
     c.header('Cache-Control', 'no-store');
     const unavailable = () =>
@@ -75,7 +105,10 @@ export function sharedTaskHttp(host: () => Host | undefined) {
       if (!reader) return unavailable();
       const data = await run(reader);
       if (data === undefined || !reader.current()) return unavailable();
-      return c.json({ success: true, data });
+      return await guardProjectResponse(
+        c.json({ success: true, data }),
+        async () => previewCurrent() && reader.current(),
+      );
     } catch {
       // A failed delivery cannot attest that no request was accepted.
       return unavailable();
@@ -100,18 +133,27 @@ export function sharedTaskHttp(host: () => Host | undefined) {
         return reader.withdraw(c.req.param('operationId'), value);
     }),
   );
+  function reviewGuard() {
+    const generation = review.generation();
+    return () => review.generation() === generation && review.enabled();
+  }
   app.get('/:taskId/room/agent-decisions/shared', (c) =>
-    handle(c, (reader) => reader.decisions()),
+    handle(c, (reader) => reader.decisions(), false, reviewGuard()),
   );
   app.post('/:taskId/room/agent-decisions/shared', (c) =>
-    handle(c, async (reader) => {
-      const parsed = acceptance.safeParse(await command(c.req.raw));
-      if (parsed.success)
-        return reader.acceptAnswer(
-          parsed.data.expectedActorId,
-          parsed.data.reference,
-        );
-    }),
+    handle(
+      c,
+      async (reader) => {
+        const parsed = acceptance.safeParse(await command(c.req.raw));
+        if (parsed.success)
+          return reader.acceptAnswer(
+            parsed.data.expectedActorId,
+            parsed.data.reference,
+          );
+      },
+      false,
+      reviewGuard(),
+    ),
   );
   app.get('/:taskId/room/agent-results/shared', (c) =>
     handle(c, (reader) => reader.publications()),
@@ -120,20 +162,80 @@ export function sharedTaskHttp(host: () => Host | undefined) {
     handle(
       c,
       (reader) => {
-        const selected = reader
-          .publications()
-          ?.find(
-            ({ reference: ref }) =>
-              ref.sessionId === c.req.param('sessionId') &&
-              ref.turnId === c.req.param('turnId') &&
-              String(ref.sequence) === c.req.query('sequence') &&
-              ref.proposalDigest === c.req.query('proposalDigest') &&
-              ref.contentDigest === c.req.query('contentDigest'),
-          );
-        if (selected) return reader.result(selected.reference);
+        const reference = selectedAnswer(c, reader);
+        if (reference) return reader.result(reference);
       },
       true,
     ),
+  );
+  async function comments(c: Context) {
+    c.header('Cache-Control', 'no-store');
+    if (!review.enabled())
+      return c.json(
+        {
+          success: false,
+          code: 'feature_preview_disabled',
+          previewId: 'task-review',
+          error:
+            'Enable Task review in Settings → Advanced → Feature previews.',
+          settingsPath:
+            '/settings?view=feature-previews&highlight=feature-previews',
+        },
+        404,
+      );
+    const previewCurrent = reviewGuard();
+    return handle(
+      c,
+      async (reader) => {
+        if (
+          c.req.header('X-Station-Review-Actor') !==
+          encodeURIComponent(reader.actorId)
+        )
+          return;
+        const reference = selectedAnswer(c, reader);
+        if (!reference) return;
+        const current = () => previewCurrent() && reader.current();
+        const access = {
+          reference,
+          actorId: reader.actorId,
+          shareId: reader.shareId,
+          current,
+          read: () => reader.result(reference),
+        };
+        if (c.req.method === 'GET') {
+          const threads = reader.reviewedThreads(
+            reference,
+            await review.module.readSharedAnswer(access),
+          );
+          return threads && current() ? { reference, threads } : undefined;
+        }
+        if (c.req.method !== 'POST') return;
+        const value = await command(c.req.raw);
+        const id = c.req.param('threadId');
+        if (id !== undefined) {
+          const event = parseSharedAnswerReviewAppend(value);
+          if (!event) return;
+          const thread = await review.module.appendSharedAnswer(
+            access,
+            id,
+            event,
+          );
+          return current() ? { reference, thread } : undefined;
+        }
+        const input = parseSharedAnswerReviewCreate(value);
+        if (!input) return;
+        const thread = await review.module.createSharedAnswer(access, input);
+        return current() ? { reference, thread } : undefined;
+      },
+      true,
+      previewCurrent,
+    );
+  }
+  app.get('/:taskId/room/agent-results/:sessionId/:turnId/review', comments);
+  app.post('/:taskId/room/agent-results/:sessionId/:turnId/review', comments);
+  app.post(
+    '/:taskId/room/agent-results/:sessionId/:turnId/review/:threadId',
+    comments,
   );
   return app;
 }

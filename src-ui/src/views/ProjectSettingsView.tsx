@@ -1,3 +1,4 @@
+import { OPEN_FACTORY_RUNS_PREVIEW_ID } from '@kontourai/station-contracts/open-factory-run';
 import { PROJECT_OPEN_FACTORY_PREVIEW_ID } from '@kontourai/station-contracts/project-open-factory';
 import { PROJECT_ROOM_COORDINATOR_PREVIEW_ID } from '@kontourai/station-contracts/project-room-coordinator';
 import { PULL_REQUEST_FEEDBACK_PREVIEW_ID } from '@kontourai/station-contracts/pull-request-feedback';
@@ -24,6 +25,7 @@ import {
   displayableProjectIcon,
   ProjectIcon,
 } from '../components/icons/ProjectIcon';
+import { LazyBoundary } from '../components/LazyBoundary';
 import { ModelSelector } from '../components/ModelSelector';
 import { normalizeWorkingDirectory } from '../components/modals/project-form-utils';
 import { PageRow } from '../components/PageRow';
@@ -71,15 +73,22 @@ import { ProjectSourcesSection } from './project-settings/ProjectSourcesSection'
 import { ProjectUsageSection } from './project-settings/ProjectUsageSection';
 import { useProjectCoordinationPreview } from './project-settings/projectCoordinationPreview';
 import { RoomCoordinatorSection } from './project-settings/RoomCoordinatorSection';
+import { TaskConnectionsSection } from './project-settings/TaskConnectionsSection';
 import { ToolsSection } from './project-settings/ToolsSection';
 import type { ProjectForm } from './project-settings/types';
 import {
   buildProjectForm,
   buildProjectSavePayload,
 } from './project-settings/utils';
+import { STATION_FLEET_PREVIEW } from './station/station-sections';
 import './page-layout.css';
 import './editor-layout.css';
 import './ProjectSettingsView.css';
+
+const loadFactoryRuns = () =>
+  import('./project-settings/ProjectOpenFactoryRunsSection').then((module) => ({
+    default: module.ProjectOpenFactoryRunsSection,
+  }));
 
 const PROJECT_SETTINGS_SECTIONS = [
   ['workspace', 'Workspace'],
@@ -98,7 +107,9 @@ const PROJECT_SETTINGS_SECTIONS = [
   ['pull-requests', 'Pull requests'],
   ['coordinator', 'Coordinator'],
   ['resources', 'Sources'],
+  ['task-connections', 'Task connections'],
   ['open-factory', 'Factory'],
+  ['open-factory-runs', 'Factory runs'],
   ['access', 'People and access'],
   ['knowledge', 'Project knowledge'],
   ['schedules', 'Schedules'],
@@ -220,14 +231,17 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
   const projectOverviewOn = useProjectOverviewPreview();
   const projectCoordination = useProjectCoordinationPreview();
   const schedulesOn = previewFlags.has('project-schedules');
-  // A rail item whose panel is behind a preview off would open a blank page.
-  // #6582: Open Factory inspection (`open-factory-inspection` preview).
+  const fleetOn = previewFlags.has(STATION_FLEET_PREVIEW);
   const openFactoryOn = previewFlags.has(PROJECT_OPEN_FACTORY_PREVIEW_ID);
+  // #6584: Factory rehearsal runs (`open-factory-runs` preview).
+  const openFactoryRunsOn = previewFlags.has(OPEN_FACTORY_RUNS_PREVIEW_ID);
   const settingsSections = PROJECT_SETTINGS_SECTIONS.filter(
     ([id]) =>
       (projectCoordination || !PROJECT_COORDINATION_SECTIONS.has(id)) &&
+      (fleetOn || id !== 'task-connections') &&
       (schedulesOn || id !== 'schedules') &&
-      (openFactoryOn || id !== 'open-factory'),
+      (openFactoryOn || id !== 'open-factory') &&
+      (openFactoryRunsOn || id !== 'open-factory-runs'),
   );
   const agentFeedback = previewFlags.has(PULL_REQUEST_FEEDBACK_PREVIEW_ID);
   const roomCoordinator = previewFlags.has(PROJECT_ROOM_COORDINATOR_PREVIEW_ID);
@@ -247,7 +261,8 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
 
   // A saved Factory link must leave a usable page when the preview is off.
   const activeSection =
-    requestedSection === 'open-factory' && !openFactoryOn
+    (requestedSection === 'open-factory' && !openFactoryOn) ||
+    (requestedSection === 'open-factory-runs' && !openFactoryRunsOn)
       ? 'workspace'
       : requestedSection;
 
@@ -1003,6 +1018,27 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
               hrefForSection={hrefForSection}
             />
           </div>
+          {activeSection === 'task-connections' && (
+            <div className="project-settings__panel">
+              {fleetOn && project && authority ? (
+                <TaskConnectionsSection
+                  key={authority.authorityKey + project.id}
+                  slug={slug}
+                  scope={authority}
+                  projectId={project.id}
+                  stationName={stationName}
+                  sources={() => navigateToSection('resources')}
+                />
+              ) : (
+                <PageSection title="Task connections">
+                  <p>
+                    Open this Project on a Station with the fleet preview
+                    enabled.
+                  </p>
+                </PageSection>
+              )}
+            </div>
+          )}
           {/* #6582: what the Project's factory.yaml declares, read on request */}
           <div
             className="project-settings__panel"
@@ -1017,6 +1053,24 @@ export function ProjectSettingsView({ slug }: { slug: string }) {
                   slug={slug}
                   projectId={project.id}
                   authority={authority}
+                />
+              )}
+          </div>
+          {/* #6584: rehearse the Project's Blueprint, answering its gates */}
+          <div
+            className="project-settings__panel"
+            hidden={activeSection !== 'open-factory-runs'}
+          >
+            {openFactoryRunsOn &&
+              activeSection === 'open-factory-runs' &&
+              project &&
+              authority && (
+                <LazyBoundary
+                  key={`${project.id}:${authority.apiBase}:${authority.authorityKey}`}
+                  load={loadFactoryRuns}
+                  surface={{ id: 'open-factory-runs', label: 'factory runs' }}
+                  pending={<SkeletonBlock label="Loading factory runs" />}
+                  componentProps={{ projectId: project.id, authority }}
                 />
               )}
           </div>

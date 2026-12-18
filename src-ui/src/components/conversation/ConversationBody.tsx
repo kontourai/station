@@ -36,7 +36,7 @@ import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview'
 import { conversationAccessFor } from '../../connections/station-connection';
 import { outboundStationIdentity } from '../../connections/station-state';
 import { useActiveChatActions } from '../../contexts/ActiveChatsContext';
-import { type AgentData, useAgents } from '../../contexts/AgentsContext';
+import { useAgents } from '../../contexts/AgentsContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { isTurnInFlight } from '../../contexts/active-chats-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
@@ -118,15 +118,15 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { steerRefusalMessage } from '../../utils/steerTurn';
 import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
-import { AutopilotPostureControl } from '../../views/settings/AutopilotPostureControl';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
+import type { ChatInputArea } from '../chat/ChatInputArea';
 import {
   ConversationCompanionContext,
   HtmlReplyChoiceDraftContext,
   useReplyDraftTarget,
 } from '../chat/ChatInteractionContexts';
-import { durableMentionAuthority } from '../chat/composer-mentions';
+import { durableMentionAuthority } from '../chat/composer-mention-authority';
 import { EphemeralMessage } from '../chat/EphemeralMessage';
 import type {
   ForkTurnSource,
@@ -156,14 +156,18 @@ import { useChatStatusPill } from '../chat-dock/useChatStatusPill';
 import { useSessionWorktreeFacts } from '../chat-dock/useSessionWorktree';
 import { ContextPercentage } from '../conversation-stats/ContextPercentage';
 import ProgressSilenceObservation from '../home/ProgressSilenceObservation';
-import { AgentIcon } from '../icons/AgentIcon';
+import { AgentIcon, agentIconEngineId } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { resolveNewChatAgentEnable } from '../modals/new-chat-agent-enable';
 import { StatusChip } from '../StatusChip';
 import { SessionFailureAlert } from '../session-failure/SessionFailureAlert';
 import { ErrorState, SkeletonList } from '../state';
+import { AutopilotPostureControl } from './AutopilotPostureControl';
 import { ConversationComposer } from './ConversationComposer';
-import { useConversationConnection } from './ConversationConnectionContext';
+import {
+  supportsHostAnswerActions,
+  useConversationConnection,
+} from './ConversationConnectionContext';
 import {
   ConversationLoadingStage,
   type ConversationLoadingStep,
@@ -391,8 +395,11 @@ export interface ConversationBodyProps {
   secondaryActions?: ComposerActionsMenuProps;
   onOpenAgentHandoff?: () => void;
   modelAgentChoices?: {
-    agents: readonly AgentData[];
-    onSelect: (agent: AgentData) => void;
+    agents: () => readonly import('../../hooks/useAgentModelCatalog').AgentModelEntry[];
+    defaultAgentSlug?: string;
+    renderConfirmation?: NonNullable<
+      React.ComponentProps<typeof ChatInputArea>['renderModelConfirmation']
+    >;
   };
   agentHandoffTriggerRef?: React.RefObject<HTMLButtonElement | null>;
   onOpenBackgroundTasks?: () => void;
@@ -674,12 +681,13 @@ function LiveConversationBody({
     useState<HTMLDivElement | null>(null);
   const composerLayoutReservationRef = useRef<(() => void) | null>(null);
   const hostAgents = useAgents();
+  const connection = useConversationConnection();
   const {
     apiBase,
     requestScope: mentionRequestScope,
     station,
     record: connectionRecord,
-  } = useConversationConnection();
+  } = connection;
   const visibilityFlags = useSurfaceVisibilityFlags();
   const showContextCache =
     visibilityFlags.has('context-cache-inspector') &&
@@ -776,14 +784,11 @@ function LiveConversationBody({
   const approvalModeIsNewSession =
     !activeSession?.orchestrationSessionStarted &&
     !activeSession?.conversationId;
-  // A new chat in a Project starts in that Project's approval layer
-  // (`project-chat-defaults.ts`). Read only while the chat has not started:
-  // a started session reports what its engine applied. The cached answer is
-  // also what the first send consults before queuing a personal default.
-  // `null`: this Station applies no Project layer here; `undefined`: no
-  // answer yet (loading or failed).
+  // A relay offers neither Project defaults nor live rewind. Keep an
+  // unavailable Project layer distinct from a confirmed absence (null).
+  const relay = station?.routeKind === 'relay';
   const { data: projectChatDefaultsAnswer } = useScopedProjectChatDefaultsQuery(
-    approvalModeIsNewSession ? activeSession?.projectSlug : undefined,
+    approvalModeIsNewSession && !relay ? activeSession?.projectSlug : undefined,
   );
   const projectChatDefaults = projectChatDefaultsAnswer ?? undefined;
   const mentionCredentialEvidence = captureCredentialEvidence();
@@ -816,9 +821,8 @@ function LiveConversationBody({
     [activeAcpConnection],
   );
   const accountableHuman = useMemo(
-    () =>
-      station?.routeKind === 'relay' ? null : accountableHumanFromUser(user),
-    [user, station],
+    () => (relay ? null : accountableHumanFromUser(user)),
+    [user, relay],
   );
 
   const { settings } = useFeatureSettings();
@@ -1514,17 +1518,40 @@ function LiveConversationBody({
     ? (activeOrchestrationSession?.engineStartWait ?? streamedEngineStartWait)
     : undefined;
 
-  // TTS readback when streaming ends
-  const prevStatusRef = useRef(isExecutionActive);
+  // Switching from a running chat to an idle one is not a completed reply.
+  const readbackKey =
+    settings.ttsReadbackEnabled &&
+    !callActive &&
+    !activeSession.replay &&
+    supportsHostAnswerActions(connection)
+      ? JSON.stringify([
+          station?.runtimeKey ?? mentionRequestScope?.authorityKey ?? apiBase,
+          activeSession.id,
+          conversationKey,
+        ])
+      : undefined;
+  const readingTurn = useRef<string | undefined>(undefined);
   useEffect(() => {
-    const wasStreaming = prevStatusRef.current;
-    prevStatusRef.current = isExecutionActive;
-    if (!wasStreaming || isExecutionActive) return;
-    if (callActive || !settings.ttsReadbackEnabled) return;
+    const previous = readingTurn.current;
+    readingTurn.current = isExecutionActive ? readbackKey : undefined;
+    if (
+      isExecutionActive ||
+      !readbackKey ||
+      previous !== readbackKey ||
+      station?.isCurrent() === false ||
+      mentionRequestScope?.isCurrent() === false
+    )
+      return;
+    // A stopped or refused send must not replay the preceding answer.
     const lastMsg = [...activeSession.messages]
       .reverse()
-      .find((m) => m.role === 'assistant');
-    if (!lastMsg) return;
+      .find((m) => m.role !== 'system' || m.sendFailure);
+    if (
+      lastMsg?.role !== 'assistant' ||
+      lastMsg.ephemeral ||
+      lastMsg.answerEligible === false
+    )
+      return;
     const text =
       lastMsg.contentParts
         ?.filter((p) => p.type === 'text')
@@ -1536,8 +1563,9 @@ function LiveConversationBody({
   }, [
     isExecutionActive,
     activeSession.messages,
-    callActive,
-    settings.ttsReadbackEnabled,
+    readbackKey,
+    station,
+    mentionRequestScope,
     tts.speak,
   ]);
 
@@ -1755,6 +1783,8 @@ function LiveConversationBody({
   const executionThreadId = readOnlyTranscript
     ? undefined
     : (activeSession.currentSessionId ?? activeSession.id);
+  // Relay chats support drafts, but neither rewind nor live MCP controls.
+  const liveControlThreadId = relay ? undefined : executionThreadId;
   const companion = React.useContext(ConversationCompanionContext);
   const replyDraftTarget = useReplyDraftTarget({
     enabled:
@@ -1808,7 +1838,8 @@ function LiveConversationBody({
     ?.filter(
       (model) =>
         model.executionAgentId === activeSession.executionAgentId ||
-        (onExecutionModelSelect && model.available !== false),
+        // Another engine is offered only when this client can start it.
+        (onExecutionModelSelect !== undefined && model.available !== false),
     )
     .map((model) =>
       model.executionAgentId === activeSession.executionAgentId
@@ -1830,7 +1861,7 @@ function LiveConversationBody({
           : model,
     );
   const scopedPickerModels =
-    chatWorkspace || (activeSession.agentSlug && availableModels.length > 0)
+    activeSession.agentSlug && availableModels.length > 0
       ? [
           ...availableModels.map((model) => ({
             ...model,
@@ -2269,7 +2300,7 @@ function LiveConversationBody({
     : undefined;
   const content = (
     <SessionRewindProvider
-      executionThreadId={executionThreadId}
+      executionThreadId={liveControlThreadId}
       openTurnId={activeSession.conversationActivity?.openTurn?.turnId}
     >
       {!activeSession.replay && (
@@ -2292,7 +2323,7 @@ function LiveConversationBody({
             engineMcpReconnect: activeSession.engineMcpReconnect === true,
             engineMcpComplete: activeSession.engineMcpComplete === true,
             engineName: activeAcpConnection?.name,
-            executionThreadId,
+            executionThreadId: liveControlThreadId,
           }}
         />
       )}
@@ -2383,6 +2414,7 @@ function LiveConversationBody({
       {displayedTranscriptMessages.length > 0 && (
         <BoundBrowserActivityProvider
           enabled={visibilityFlags.has('inline-browser-activity')}
+          experienceEnabled={visibilityFlags.has('browser-experience')}
           apiBase={apiBase}
           requestScope={mentionRequestScope}
           routeKind={station?.routeKind}
@@ -3599,12 +3631,38 @@ function LiveConversationBody({
             pickerModels={
               stagedAgentChange?.models ?? scopedPickerModels ?? pickerModels
             }
-            modelFavoriteCatalog={stagedAgentChange?.models ?? executionModels}
-            modelAgentChoices={modelAgentChoices}
             modelAgentSlug={
               stagedSelection?.agent.slug ?? activeSession.agentSlug
             }
-            onModelOpenEngines={() => navigate('/customize/engines')}
+            modelAgents={() => {
+              const slug =
+                stagedSelection?.agent.slug ?? activeSession.agentSlug;
+              const entries = modelAgentChoices?.agents() ?? [];
+              const catalogEntry = entries.find((entry) => entry.slug === slug);
+              const current = {
+                ...agent,
+                ...catalogEntry,
+                slug,
+                name:
+                  stagedSelection?.agent.name ??
+                  catalogEntry?.name ??
+                  agent?.name ??
+                  activeSession.agentName ??
+                  slug,
+                models:
+                  stagedAgentChange?.models ??
+                  scopedPickerModels ??
+                  pickerModels ??
+                  availableModels,
+              };
+              return catalogEntry
+                ? entries.map((entry) =>
+                    entry === catalogEntry ? current : entry,
+                  )
+                : [...entries, current];
+            }}
+            defaultModelAgentSlug={modelAgentChoices?.defaultAgentSlug}
+            renderModelConfirmation={modelAgentChoices?.renderConfirmation}
             currentExecutionAgentId={
               stagedAgentChange ? undefined : activeSession.executionAgentId
             }
@@ -3630,6 +3688,7 @@ function LiveConversationBody({
                   : secondaryActions
             }
             agentIcon={agent && <AgentIcon agent={agent} size="small" />}
+            agentIconEngine={agent && agentIconEngineId(agent)}
             agentLabel={
               stagedSelection?.agent.name ??
               agent?.name ??
@@ -3672,6 +3731,13 @@ function LiveConversationBody({
             approvalModeOverride={sessionApprovalOverride(activeSession)}
             acpSessionModes={advertisedAcpSession.modes}
             acpApproval={acpApproval}
+            acpModeDisabledReason={
+              connectionRecord?.readOnly || activeSession.replay
+                ? 'This session is read-only.'
+                : !activeSession.orchestrationSessionStarted
+                  ? 'Send a message to start the session.'
+                  : undefined
+            }
             acpCurrentModeId={activeSession.currentModeId ?? undefined}
             acpRequestedModeId={
               typeof activeSession.requestedProviderOptions?.mode === 'string'
@@ -3744,15 +3810,12 @@ function LiveConversationBody({
                 return;
               }
               if (model.executionAgentId !== activeSession.executionAgentId) {
-                if (
-                  onExecutionModelSelect &&
-                  (!chatWorkspace || !engineChangeBlockedReason)
-                ) {
+                if (onExecutionModelSelect && !engineChangeBlockedReason) {
                   chatInput.handleModelClose();
                   onExecutionModelSelect(model);
                   return;
                 }
-                if (chatWorkspace) return;
+                return;
               }
               if (chatInput.canModelSelect) {
                 chatInput.handleModelSelect(model, keepPickerOpen);
@@ -3779,9 +3842,7 @@ function LiveConversationBody({
             }
             onModelClose={chatInput.handleModelClose}
             onModelOpen={
-              chatWorkspace || stagedAgentChange || hasExecutionAlternatives
-                ? chatInput.openModelForExecution
-                : chatInput.handleModelOpen
+              chatInput.openModelForExecution ?? chatInput.handleModelOpen
             }
             onModelRuntimeOptionChange={
               stagedAgentChange?.changeOption ??

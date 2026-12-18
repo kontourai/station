@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/telemetry-lite-worker/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Before and after Chromium captures of the Lite telemetry Worker dashboards at 1280 pixels in both themes and 390 pixels, covering the public page, the insights page, a hover tooltip and the locked key prompt, all on synthetic data. Retention is stated as permanent. Added on 2026-11-05 by commit 3876f626e5 (PR #4591).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says these are local renders, not a deployed Worker, and that the token-throughput panel used a simulated dimension.",
+
+  "sources": [],
+
+  "checks": []
+}

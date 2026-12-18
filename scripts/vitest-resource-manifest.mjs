@@ -151,6 +151,12 @@ export const COORDINATOR_EXCLUSIVE_VITEST_FILES = Object.freeze([
 // has measured — and the branch that reds is then whichever one happened to
 // add the next spawn, not the design that made the deadline fragile.
 export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
+  // The benchmark route fixture creates a real repository with distinct base and final commits.
+  'src-server/routes/orchestration/__tests__/task-benchmark-routes.test.ts',
+  'src-server/services/benchmarks/__tests__/task-benchmark-source.test.ts',
+  // Benchmark replay creates real repositories and a real worktree per arm.
+  'src-server/routes/orchestration/__tests__/task-benchmark-replay-routes.test.ts',
+  'src-server/services/benchmarks/__tests__/task-benchmark-replay-runner.test.ts',
   'src-server/routes/agents/__tests__/tools.intake.process.test.ts',
   // The real report subprocess reads fixture databases while the writer is live.
   'src-server/services/infra/__tests__/storage-report.test.ts',
@@ -246,6 +252,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/runtime/frameworks/__tests__/voltagent-stream-finish-flush.process.test.ts',
   // Fresh Node children import VoltAgent and record which modules load.
   'src-server/runtime/frameworks/__tests__/voltagent-otlp-on-first-use.process.test.ts',
+  // #6081: real stdio MCP children started by the Strands loader record the
+  // argv they received; each test owns and retires its own children.
+  'src-server/runtime/frameworks/__tests__/strands-secure-arguments.process.test.ts',
   // Fake startup/cleanup owners and real Windows ConPTY releases;
   // an owned child exercises 30 concurrent native shell exits and resizes.
   'src-server/adapters/__tests__/node-pty-adapter.test.ts',
@@ -1750,6 +1759,11 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Persists 100 Task references to verify the hard ownership cap; keep the
   // synchronous filesystem loop out of the four-worker ordinary lane.
   'src-server/services/projects/__tests__/task-graph-service.test.ts',
+  // Real Git checkout and bounded revision reads through the Factory run routes.
+  'src-ui/src/views/project-settings/__tests__/ProjectOpenFactoryRunsSection.test.tsx',
+  // #6584: builds disposable Git repositories and reads them through bounded
+  // hardened git children (rev-parse, ls-tree, cat-file, diff-tree).
+  'src-server/routes/projects/__tests__/open-factory-run-routes.test.ts',
   // sol review D5 finding 4: runs a REAL `ssh` with a `ProxyCommand=sleep 30`
   // and asserts the whole process GROUP is gone after the probe's timeout.
   // The claim is about how the OS delivers a signal to a descendant, so it
@@ -1796,6 +1810,7 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   'src-ui/src/__tests__/startup-presentation.browser.test.tsx',
   // Owns Chromium to render the approval pickers under a managed ceiling (#4518).
   'src-ui/src/__tests__/approval-ceiling-pickers.browser.test.tsx',
+  'src-ui/src/__tests__/agent-model-picker.browser.test.tsx',
   // Owns Chromium to render the composer approval sheet under a managed ceiling (#4518).
   'src-ui/src/__tests__/composer-mode-sheet-managed.browser.test.tsx',
   // Mounted Coding tool navigation and sticky controls own a Chromium instance.
@@ -1803,6 +1818,9 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // Owns Chromium for real Station history traversal, including the guard bounce.
   'src-ui/src/__tests__/station-history.browser.test.tsx',
   'src-ui/src/__tests__/conversation-history-controls.browser.test.tsx',
+  'src-ui/src/__tests__/FleetPlacement.browser.test.tsx',
+  'src-ui/src/__tests__/project-task-connections.browser.test.tsx',
+  'src-ui/src/__tests__/linked-history.browser.test.tsx',
   'src-ui/src/__tests__/chat-message-appearance.browser.test.tsx',
   // Mounted local restart notice recovery owns a Chromium instance.
   'src-ui/src/__tests__/local-restart-notice.browser.test.tsx',

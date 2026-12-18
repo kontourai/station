@@ -12,6 +12,7 @@ import { LayoutRenderer } from '../layouts';
 import { describeStationFailure } from '../utils/stationFailure';
 import { layoutWorkspaceShape } from './layout-workspace-shape';
 import { PersonalBoardWorkspace } from './personal-board/PersonalBoardWorkspace';
+import { AgentSetup } from './plugin-management/AgentSetup';
 
 /** Dashboard authoring and legacy Layout tabs share one principal-owned Board.
  * Legacy panes keep their navigation and refresh controls; neither host launches
@@ -103,6 +104,7 @@ export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
   const pluginApp = typeof board?.config.plugin === 'string';
   return (
     <SDKAdapter layout={layout} appName={pluginApp ? layout.name : undefined}>
+      {layout.plugin && <AgentSetup plugin={layout.plugin} />}
       {!pluginApp && (
         <Button onClick={() => setAuthoring(true)}>Build dashboard</Button>
       )}

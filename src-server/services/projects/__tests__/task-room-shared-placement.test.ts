@@ -63,7 +63,7 @@ async function reserve(
     standing: { revision: 1 },
     agent: { generation: 1 },
     compute: { generation: 1 },
-    definitionFingerprint: 'approved',
+    definitionFingerprint: `sha256:${'a'.repeat(64)}`,
     computeDigest: 'provider',
     ...overrides,
   };
@@ -85,6 +85,7 @@ async function reserve(
     operationId,
     agentId: 'editor',
     modelId: 'approved',
+    expectedDefinitionFingerprint: binding.definitionFingerprint,
     prompt: 'Refine the analysis',
     target: { kind: 'thread', thread: target },
     context: {
@@ -414,13 +415,13 @@ test('the same thread may admit another author but cannot outlive its share, Age
     { shareId: 'replacement' },
     { agent: { generation: 2 } },
     { compute: { generation: 2 } },
-    { definitionFingerprint: 'revised' },
+    { definitionFingerprint: `sha256:${'b'.repeat(64)}` },
     { computeDigest: 'other' },
   ]) {
     await expect(
       reserve(file, 'next', 'bob', thread, override),
     ).rejects.toMatchObject({
-      receipt: { kind: 'refused', reason: 'conflict' },
+      receipt: { kind: 'refused', reason: 'thread' },
     });
   }
   const next = await reserve(file, 'next', 'bob');

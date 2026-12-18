@@ -19,6 +19,7 @@ import { regionLabel } from '../../regions/region-model';
 import type { DockMode } from '../../types';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { DashboardGlyph } from '../icons/Glyph';
+import { LayoutIcon } from '../icons/LayoutIcon';
 import { offerUndoableAction } from '../undo/undoable-actions';
 import { boardUndoKey } from './ProjectSidebarApps';
 import { useSidebarPillRegions } from './pill-region-open';
@@ -501,7 +502,11 @@ export default function ProjectSidebarBoards({
                   }}
                 >
                   <span aria-hidden="true" className="sidebar__board-glyph">
-                    {board.icon ?? <DashboardGlyph />}
+                    {board.plugin || board.icon ? (
+                      <LayoutIcon layout={board} size={20} />
+                    ) : (
+                      <DashboardGlyph />
+                    )}
                   </span>
                   <span className="sidebar__project-name">{board.name}</span>
                 </button>

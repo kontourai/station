@@ -106,6 +106,11 @@ const navigationMocks = vi.hoisted(() => ({
   showSurface: vi.fn(),
 }));
 
+vi.mock('@kontourai/station-sdk/project-task-connections', () => ({
+  useTaskConnectionOwner: () => ({ isError: true, error: { status: 403 } }),
+  usePrepareTaskProject: () => ({}),
+}));
+
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useApiBase: () => ({ apiBase: 'http://localhost:3141' }),
@@ -291,6 +296,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     isSuccess: !sdkMocks.peersError && !sdkMocks.peersLoading,
     isError: sdkMocks.peersError,
   }),
+  useProjectIdentityQuery: () => ({}),
   useProjectQuery: vi.fn(() => ({
     data: sdkMocks.project,
     isLoading: sdkMocks.isLoading,
@@ -1070,6 +1076,43 @@ describe('ProjectSettingsView (#250 shell port)', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 
+  test('the task connection deep link follows the Fleet preview and keeps owner decisions out of the project form', () => {
+    const off = renderProjectSettings('task-connections');
+    expect(screen.queryByRole('link', { name: 'Task connections' })).toBeNull();
+    expect(
+      screen.getByText(/Open this Project on a Station with the fleet preview/),
+    ).toBeTruthy();
+    expect(screen.queryByText('Owner access required')).toBeNull();
+    off.unmount();
+    sdkMocks.previews = [{ id: 'station-fleet-dashboard', enabled: true }];
+    renderProjectSettings('task-connections');
+    expect(
+      screen
+        .getByRole('link', { name: 'Task connections' })
+        .getAttribute('aria-current'),
+    ).toBe('location');
+    expect(screen.getByText('Owner access required')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  test('switching between Task connections and Factory keeps owner controls in their own section', () => {
+    sdkMocks.previews = [
+      { id: 'station-fleet-dashboard', enabled: true },
+      { id: 'open-factory-inspection', enabled: true },
+    ];
+    renderProjectSettings('task-connections');
+    const section = screen.getByLabelText('Project settings section');
+    const inspect = () =>
+      screen.queryByRole('button', { name: 'Inspect factory.yaml' });
+    expect(inspect()).toBeNull();
+    fireEvent.change(section, { target: { value: 'open-factory' } });
+    expect(inspect()).toBeTruthy();
+    expect(screen.queryByText('Owner access required')).toBeNull();
+    fireEvent.change(section, { target: { value: 'task-connections' } });
+    expect(screen.getByText('Owner access required')).toBeTruthy();
+    expect(inspect()).toBeNull();
+  });
+
   test('the Schedules item shows only while the project-schedules preview is on', () => {
     const off = renderProjectSettings('basic-info');
     expect(screen.queryByRole('link', { name: 'Schedules' })).toBeNull();
@@ -1113,6 +1156,44 @@ describe('ProjectSettingsView (#250 shell port)', () => {
       expect(
         fetch.mock.calls.some(([url]) => String(url).includes('/open-factory')),
       ).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test('the Factory runs item shows only while its preview is on, and reads nothing while off', async () => {
+    const fetch = vi.fn(
+      async (_url: RequestInfo | URL) =>
+        new Response('Not Found', { status: 404 }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const runReads = () =>
+      fetch.mock.calls.filter(([url]) =>
+        String(url).includes('/api/open-factory-runs'),
+      ).length;
+    try {
+      const off = renderProjectSettings('open-factory-runs');
+      expect(screen.getByRole('heading', { name: 'Workspace' })).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'Factory runs' })).toBeNull();
+      expect(
+        Array.from(
+          screen
+            .getByLabelText('Project settings section')
+            .querySelectorAll('option'),
+        ).map((option) => option.textContent),
+      ).not.toContain('Factory runs');
+      expect(screen.queryByText('Rehearsal only. No model runs.')).toBeNull();
+      expect(runReads()).toBe(0);
+      off.unmount();
+      sdkMocks.previews = [{ id: 'open-factory-runs', enabled: true }];
+      renderProjectSettings('open-factory-runs');
+      expect(screen.getByRole('link', { name: 'Factory runs' })).toBeTruthy();
+      expect(
+        await screen.findByText('Rehearsal only. No model runs.'),
+      ).toBeTruthy();
+      // On, opening the section asks for this Project's runs (this harness
+      // has no Station credential, so the read fails and offers a retry).
+      await screen.findByText('Couldn’t read factory runs');
     } finally {
       vi.unstubAllGlobals();
     }

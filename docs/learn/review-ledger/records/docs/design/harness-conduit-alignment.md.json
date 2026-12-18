@@ -1,0 +1,89 @@
+{
+  "path": "docs/design/harness-conduit-alignment.md",
+
+  "kind": "design",
+
+  "state": "source-reviewed",
+
+  "summary": "Proposal (status: proposal, not accepted) to describe Station's six external coding harness families as Conduit adapters and to add protocol-surface profiles to Conduit. Its account of how Station drives Claude Code, Codex, ACP agents, OpenCode, Copilot and Muse today (channels, lifecycle phases, decision delivery, context injection, asset installation, confinement and capability declarations) was checked against the harness adapters, the ACP services, the staged pre-tool evaluator and the engine capability matrix at this checkout.",
+
+  "limits": "Source inspection only; no tests were run and no live engine was exercised. Conduit sources at 6d3d0fe, the Conduit issue and pull request, and the external protocol pages for ACP, Codex, the Claude Agent SDK, the Copilot SDK, OpenCode, Kiro and Gemini were not read. The fidelity rows the document assigns to Station's channels in section 4.2, the line-reduction estimates in section 7 and the slices are the document's own reading and proposal, not qualified by this review; each cited range was matched to its symbol rather than traced end to end through every branch. Three current-state statements did not match this checkout and were left as written: the Copilot double ambient-context finding (fixed by #6660), the OpenCode project-code refusal (it applies only under the confined approval floor) and the shared MCP delivery merge helper (the OpenCode adapter does not call it).",
+
+  "sources": [
+    "src-server/runtime/agents/pre-tool-policy.ts",
+
+    "packages/contracts/src/engine-capability-matrix.ts",
+
+    "packages/contracts/src/provider.ts",
+
+    "packages/contracts/src/input-request.ts",
+
+    "src-server/providers/__tests__/tool-policy-delivery-tripwire.test.ts",
+
+    "src-server/providers/llm/builtin-acp-engines.ts",
+
+    "src-server/providers/adapters/claude-adapter.ts",
+
+    "src-server/providers/adapters/claude-adapter-events.ts",
+
+    "src-server/providers/adapters/codex-adapter.ts",
+
+    "src-server/providers/adapters/codex-adapter-events.ts",
+
+    "src-server/providers/adapters/codex-adapter-transport.ts",
+
+    "src-server/providers/adapters/codex-approval-delivery.ts",
+
+    "src-server/providers/adapters/codex-confinement.ts",
+
+    "src-server/providers/adapters/acp-adapter.ts",
+
+    "src-server/providers/adapters/acp-adapter-events.ts",
+
+    "src-server/providers/adapters/acp-approval-mode.ts",
+
+    "src-server/providers/adapters/acp-kiro-permissions.ts",
+
+    "src-server/services/acp/acp-process.ts",
+
+    "src-server/services/acp/acp-bridge-client.ts",
+
+    "src-server/services/acp/opencode-project-config.ts",
+
+    "src-server/providers/adapters/opencode-adapter.ts",
+
+    "src-server/providers/adapters/opencode-serve-session.ts",
+
+    "src-server/providers/adapters/opencode-serve-pool.ts",
+
+    "src-server/providers/adapters/copilot-sdk-adapter.ts",
+
+    "src-server/providers/adapters/copilot-sdk-approval.ts",
+
+    "src-server/providers/adapters/copilot-sdk-port.ts",
+
+    "src-server/providers/adapters/muse-serve-session.ts",
+
+    "src-server/providers/adapters/muse-serve-rpc.ts",
+
+    "src-server/providers/adapters/capability-delivery-metadata.ts",
+
+    "src-server/services/orchestration/session-agent-resolution.ts",
+
+    "src-server/services/orchestration/orchestration-service.ts",
+
+    "src-server/services/infra/managed-engine-workspace.ts",
+
+    "src-server/services/acp/managed-acp-workspace.ts",
+
+    "src-server/runtime/frameworks/conduit-framework-adapter.ts",
+
+    "scripts/generate-runtime-conformance.mjs",
+
+    "docs/conformance/tool-policy-delivery.md",
+
+    "package.json"
+  ],
+
+  "checks": []
+}

@@ -30,7 +30,7 @@ import { useChatInput } from '../../hooks/useChatInput';
 import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import type { ChatMessage, ChatSession, FileAttachment } from '../../types';
 import { ownerAttributionFromStation } from '../../utils/ownerAttribution';
-import { durableMentionAuthority } from '../chat/composer-mentions';
+import { durableMentionAuthority } from '../chat/composer-mention-authority';
 import { ConversationBody } from '../conversation/ConversationBody';
 import { ConversationConnectionProvider } from '../conversation/ConversationConnectionContext';
 import { shouldBindPanelProjectContext } from './project-context-binding';

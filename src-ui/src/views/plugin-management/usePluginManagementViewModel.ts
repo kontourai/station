@@ -54,6 +54,7 @@ import {
   type ReadyPlugin,
   type ReinstallFromSource,
 } from './types';
+import { useInstalledAppPlacements } from './useInstalledAppPlacements';
 import {
   buildPluginListItems,
   consentFailureMessage,
@@ -192,10 +193,16 @@ export function usePluginManagementViewModel() {
     ? preferredLocalSource(localSources, selectedReady.name)
     : undefined;
 
-  const { data: settingsData } = usePluginSettingsQuery(selectedReady?.name, {
+  const placements = useInstalledAppPlacements(
+    selectedReady,
+    soleLayoutTargetProject(projects),
+    !!plugins.length,
+  );
+  const settings = usePluginSettingsQuery(selectedReady?.name, {
     enabled: !!selectedReady?.hasSettings,
   });
 
+  const settingsData = settings.isError ? undefined : settings.data;
   const { data: changelogData } = usePluginChangelogQuery(selectedReady?.name, {
     enabled: !!selectedReady?.git,
   });
@@ -1117,6 +1124,8 @@ export function usePluginManagementViewModel() {
     installSource,
     isLoading,
     items,
+    ...placements,
+    retrySettings: settings.isError ? () => void settings.refetch() : undefined,
     layoutAssignment,
     loadingProviderDetails,
     message,

@@ -519,7 +519,11 @@ export function registerPluginHomeRoleRoutes(
         // surface to present. The list is what the BUILT-IN Home shows —
         // what the user is replacing — and the granted code's access is
         // stated plainly as unbounded trusted code, because that is what a
-        // trusted-plugin-react mount is.
+        // trusted-plugin-react mount is. #5752: "unrestricted access" was
+        // accurate but vague, and a person reasonably read the list as the
+        // extent of what the pane sees. The warning now names the reach in
+        // the person's own terms: everything they can read, including their
+        // projects, sessions and conversation history.
         title: `Let ${derived.paneName} render Home?`,
         summary:
           `Approving replaces this Station's built-in Home page with the "${derived.paneName}" pane from the plugin "${pluginName}". ` +
@@ -531,7 +535,7 @@ export function registerPluginHomeRoleRoutes(
           detail: 'Shown by the built-in Home you are replacing',
         })),
         warning:
-          'Only approve a plugin whose source and publisher you trust. Its Home pane runs as trusted plugin code with the same unrestricted access as any trusted plugin surface — this list is not a limit on it. Changing the plugin version or its Home pane code lapses this grant until it is approved again.',
+          'This Home pane runs inside Station with your access. It can read anything you can, including your projects, sessions and conversation history, not only the items listed here. Only approve a plugin whose source and publisher you trust. Changing the plugin version or its Home pane code lapses this grant until it is approved again.',
         approveLabel: 'Grant the Home role',
         denyLabel: 'Keep the built-in Home',
       },

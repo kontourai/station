@@ -442,12 +442,14 @@ function routes(
     prompt: string,
     clientTurnId: string = randomUUID(),
     preparation?: ExecutionPreparationRequirement,
+    expectedPeerUpdatedAt?: number,
   ) =>
     app.request('/delegations', {
       method: 'POST',
       headers,
       body: JSON.stringify({
         clientTurnId,
+        expectedPeerUpdatedAt,
         prompt,
         target: {
           environment: options.remoteEnvironmentId
@@ -870,13 +872,17 @@ describe('delegated task result delivery (#3158)', () => {
     let credential = 'first-grant';
     let supportsAttemptSettlement = true;
     let peerOffline = false;
+    const probe = vi.fn(async () => ({
+      status: peerOffline ? ('unreachable' as const) : ('online' as const),
+      checkedAt: Date.now(),
+    }));
+    const sshProfiles: SshEnvironmentView[] = [];
+    const connect = vi.fn(async () => {
+      throw new Error('no SSH environment');
+    });
     const forwarder = createRemoteStationForwarder({
-      ssh: {
-        list: () => [],
-        connect: async () => {
-          throw new Error('no SSH environment');
-        },
-      },
+      readiness: { probe },
+      ssh: { list: () => sshProfiles, connect },
       peers: {
         get: (id) =>
           id === environmentId
@@ -1084,6 +1090,7 @@ describe('delegated task result delivery (#3158)', () => {
         fetchPeer.mock.calls.some(([, init]) => init?.method === 'POST'),
       ).toBe(false);
       supportsAttemptSettlement = true;
+      probe.mockClear();
       const started = await caller.requestDelegation(
         'do the work',
         clientTurnId,
@@ -1098,13 +1105,18 @@ describe('delegated task result delivery (#3158)', () => {
       } else {
         expect(started.status, await started.clone().text()).toBe(200);
       }
+      expect(probe).toHaveBeenCalled();
       peerOffline = true;
+      probe.mockClear();
       fetchPeer.mockClear();
-      const replay = await caller.requestDelegation(
-        'do the work',
-        clientTurnId,
-        preparation,
-      );
+      const repeat = (prompt = 'do the work', expectedPeerUpdatedAt?: number) =>
+        caller.requestDelegation(
+          prompt,
+          clientTurnId,
+          preparation,
+          expectedPeerUpdatedAt,
+        );
+      const replay = await repeat('do the work', 0);
       expect(replay.status).toBe(409);
       expect(await replay.json()).toMatchObject({
         code: 'delegation_attempt_indeterminate',
@@ -1112,32 +1124,23 @@ describe('delegated task result delivery (#3158)', () => {
         retryable: false,
         details: { attemptId: postAttempts[0], environmentId },
       });
-      const changed = await caller.requestDelegation(
-        'different intent',
-        clientTurnId,
-        preparation,
-      );
-      expect(changed.status).toBe(409);
-      expect(await changed.json()).toMatchObject({
-        code: 'create_request_conflict',
-      });
+      const expectConflict = async (response: Response) => {
+        expect(response.status).toBe(409);
+        const body = await response.json();
+        expect(body).toMatchObject({ code: 'create_request_conflict' });
+        expect(JSON.stringify(body)).not.toContain(postAttempts[0]);
+      };
+      await expectConflict(await repeat('do the work', 1));
+      sshProfiles.push({ profile: { environmentId } } as SshEnvironmentView);
+      await expectConflict(await repeat());
+      expect(connect).not.toHaveBeenCalled();
+      sshProfiles.length = 0;
+      await expectConflict(await repeat('different intent'));
       credential = 'other-grant';
-      const rotated = await caller.requestDelegation(
-        'do the work',
-        clientTurnId,
-        preparation,
-      );
-      expect(rotated.status).toBe(409);
-      expect(await rotated.json()).toMatchObject({
-        code: 'create_request_conflict',
-      });
+      await expectConflict(await repeat());
       credential = 'first-grant';
       principalCurrent = false;
-      const revoked = await caller.requestDelegation(
-        'do the work',
-        clientTurnId,
-        preparation,
-      );
+      const revoked = await repeat();
       expect(revoked.status).toBe(403);
       const refusal = await revoked.json();
       expect(refusal).toMatchObject({
@@ -1149,6 +1152,7 @@ describe('delegated task result delivery (#3158)', () => {
           ([request]) => new URL(request).origin === apiBase,
         ),
       ).toEqual([]);
+      expect(probe).not.toHaveBeenCalled();
       peerOffline = false;
       expect(postAttempts).toHaveLength(1);
       if (olderLookupWins) {
