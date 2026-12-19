@@ -719,11 +719,18 @@ The start heading includes a clickable **Project** name. **Or start without a
 project** clears it. Home and New Chat use the same composer and pickers;
 **Runs on <Station>** sits below the message box.
 
+To add your first destination, turn on **Station Fleet** in **Settings →
+Advanced → Feature previews**. For a local desktop or launcher sign-in,
+also enable **Local task connections** on the sending Station. Choose
+**Runs on → Manage fleet → Connect for tasks** and ask the receiving
+Station’s operator to approve. **Open another Station**
+lets you switch from this device. Choose **Return to New Chat** to resume
+your draft.
+
 When another Station is available, **Runs on <Station>** opens **Where this work
-runs**. Choose the Station, then its Agent and model in **Run settings**. A Station that
-cannot take work right now is greyed out with its reason, such as
-**Recovering · server down or restarting** or **Unreachable**. With **Paired Station
-chats** enabled in Settings → Advanced → Feature previews, choose a Project
+runs**. **Online** means the expected Station answered. A greyed-out Station
+shows why you can’t choose it. Choose a Station, then its Agent and model
+in **Run settings**. With **Paired Station chats** enabled in Settings → Advanced → Feature previews, choose a Project
 from that Station’s own list, or **start without a project**. **Start** opens a
 chat tab that reads and replies to the conversation on the chosen Station.
 It looks like any chat, with **Via <Station>** in the header. Replies, files,
@@ -760,11 +767,12 @@ chat**; confirm the Station before continuing.
 Choose the destination’s Project explicitly; Station does not match Projects
 between computers by name. Remote Tasks keep their separate execution consent.
 
-With that preview off, or for SSH destinations, **Start** opens **Run on a
-Station** and **Run task** starts a resumable Task there. Its existing portable
-Project admission still applies. A foreground chat stays on its owning Station;
-choosing another destination starts new work. With no other Station to choose,
-the control is plain text.
+With **Paired Station chats** off, or for SSH destinations, **Start** opens
+**Run on a Station**. Review the destination and Project, then choose
+**Run task**. Use **Open task** in the confirmation to follow the results
+from the sending Station. Your existing chat stays on its original Station.
+With **Station Fleet** off and no other Station to choose, **Runs on** is
+plain text.
 
 The Project page opens on **Overview**. **Room** is shared discussion with
 people in that Project, in named channels starting with `#general`; choose the

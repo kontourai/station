@@ -25,7 +25,7 @@ export function useStationPeers(watchMs?: number) {
   const scope = useHostRequestAuthorityScope();
   const { operator, canRead: allowed } = taskConnectionAccess(observation);
   const canRead = Boolean(scope?.isCurrent() && allowed);
-  const { canEnroll } = useTaskConnectionAccess(
+  const enrollment = useTaskConnectionAccess(
     scope,
     canRead,
     observation ?? null,
@@ -40,6 +40,9 @@ export function useStationPeers(watchMs?: number) {
   });
   const forbidden =
     peers.error instanceof StationHttpError && peers.error.status === 403;
+  // A pending check is not a refusal. Only show guidance after an answer.
+  const canEnroll =
+    operator || enrollment.isSuccess ? enrollment.canEnroll : undefined;
   return { peers, forbidden, operator, canRead, canEnroll, scope };
 }
 

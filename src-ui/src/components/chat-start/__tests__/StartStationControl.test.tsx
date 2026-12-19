@@ -8,6 +8,7 @@ import {
   fireEvent,
   render as renderView,
   screen,
+  within,
 } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -15,7 +16,23 @@ import { STATION_READINESS_WATCH_MS } from '../../../hooks/useExecutionStationCa
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import { StartStationMenu } from '../StartMenus';
 import { StartPickerMenus } from '../StartPickerMenus';
-import { StartStationControl } from '../StartStationControl';
+import {
+  StationChoiceTrigger,
+  useStartStationChoice,
+} from '../StartStationControl';
+
+function StartStationControl(
+  props: Parameters<typeof useStartStationChoice>[0] & {
+    onOpen: (trigger: HTMLElement) => void;
+  },
+) {
+  return (
+    <StationChoiceTrigger
+      {...useStartStationChoice(props)}
+      onOpen={props.onOpen}
+    />
+  );
+}
 
 /**
  * What the server answered this caller, in the SDK query shapes the hook
@@ -25,6 +42,11 @@ import { StartStationControl } from '../StartStationControl';
 const reads = vi.hoisted(() => ({
   ssh: { isSuccess: true, isError: false, data: [] as unknown[] },
   peers: { isSuccess: true, isError: false, data: [] as unknown[] },
+}));
+const previews = vi.hoisted(() => new Set<string>());
+const observation = vi.hoisted(() => ({ dataUpdatedAt: 0, isFetching: false }));
+vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => previews,
 }));
 const retries = vi.hoisted(() => ({ ssh: vi.fn(), peers: vi.fn() }));
 
@@ -105,7 +127,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useSshEnvironmentsQuery: () => ({ ...reads.ssh, refetch: retries.ssh }),
   usePeerCredentialsQuery: (config?: Record<string, unknown>) => {
     peerQueryConfigs.push(config);
-    return { ...reads.peers, refetch: retries.peers };
+    return { ...reads.peers, ...observation, refetch: retries.peers };
   },
   // Station config behind the No project folder hint (#4389): nothing saved.
   useConfigQuery: () => ({
@@ -134,6 +156,9 @@ const sshEnvironment = (verifiedProjectPath: string | null) => ({
 });
 
 beforeEach(() => {
+  previews.clear();
+  observation.dataUpdatedAt = Date.now();
+  observation.isFetching = false;
   retries.ssh.mockClear();
   retries.peers.mockClear();
   window.localStorage.clear();
@@ -169,6 +194,14 @@ describe('StartStationControl', () => {
     // The control owns no dialog of its own: the old trigger mounted the
     // "Run on a Station" task launcher here.
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  test('Fleet makes setup reachable before the first remote Station is added', () => {
+    previews.add('station-fleet-dashboard');
+    const open = vi.fn();
+    render(<StartStationControl canChoose onOpen={open} />);
+    fireEvent.click(screen.getByRole('button', { name: /Runs on kontour/ }));
+    expect(open).toHaveBeenCalledOnce();
   });
 
   test('a refused paired-Station read keeps the chooser reachable for recovery', () => {
@@ -520,8 +553,8 @@ describe('the start menus wire the Station choice to the start', () => {
     ]);
     const row = screen.getByRole('button', { name: /brian-media/ });
     expect((row as HTMLButtonElement).disabled).toBe(true);
-    expect(row.className).toContain('start-menu__station--unavailable');
-    const reason = screen.getByText('Recovering · server down or restarting');
+    expect(within(row).getByText('Recovering')).toBeTruthy();
+    const reason = screen.getByText('server down or restarting');
     expect(row.getAttribute('aria-describedby')).toBe(reason.id);
     fireEvent.click(row);
     fireEvent.keyDown(row, { key: 'Enter' });
@@ -534,11 +567,47 @@ describe('the start menus wire the Station choice to the start', () => {
     ).toBe(false);
   });
 
-  test('an online paired Station and one from an older host (no readiness) stay choosable', () => {
+  test('an expired cached success is not Online while the open list refreshes', () => {
+    observation.dataUpdatedAt -= 3 * STATION_READINESS_WATCH_MS;
+    observation.isFetching = true;
     renderMenus(undefined, false, [
       { ...PAIRED, readiness: { status: 'online', checkedAt: 1 } },
+    ]);
+    const row = screen.getByRole('button', { name: /brian-media/ });
+    expect(within(row).getByText('Checking…')).toBeTruthy();
+    expect(within(row).queryByText('Online')).toBeNull();
+  });
+
+  test('an identity change blocks input and explains what answered', () => {
+    renderMenus(undefined, false, [
+      {
+        ...PAIRED,
+        readiness: {
+          status: 'unconfirmed',
+          reason: 'identity-mismatch',
+          checkedAt: 1,
+        },
+      },
+    ]);
+    const row = screen.getByRole('button', { name: /brian-media/ });
+    expect((row as HTMLButtonElement).disabled).toBe(true);
+    expect(within(row).getByText('Identity changed')).toBeTruthy();
+    expect(
+      within(row).getByText('a different Station answers at this address'),
+    ).toBeTruthy();
+  });
+
+  test('only a verified peer says Online, while a peer without a reading stays selectable', () => {
+    renderMenus(undefined, false, [
+      { ...PAIRED, readiness: { status: 'online', checkedAt: Date.now() } },
       { ...PAIRED, environmentId: 'env-old', label: 'old-host' },
     ]);
+    const online = screen.getByRole('button', { name: /brian-media/ });
+    const unknown = screen.getByRole('button', { name: /old-host/ });
+    expect(within(online).getByText('Online')).toBeTruthy();
+    expect(within(unknown).queryByText('Online')).toBeNull();
+    expect(within(unknown).getByText('Not checked')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Manage fleet' })).toBeNull();
     for (const name of [/brian-media/, /old-host/])
       expect(
         (screen.getByRole('button', { name }) as HTMLButtonElement).disabled,
@@ -573,9 +642,7 @@ describe('the start menus wire the Station choice to the start', () => {
     // Its error phase lasts until something reconnects it, and launching
     // work there does: greying it out would leave no way to choose it.
     expect((row as HTMLButtonElement).disabled).toBe(false);
-    expect(row.classList.contains('start-menu__station--unavailable')).toBe(
-      false,
-    );
+    expect(within(row).getByText('SSH')).toBeTruthy();
     expect(
       screen.getByText('Disconnected · reconnects when used'),
     ).toBeTruthy();

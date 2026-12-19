@@ -515,14 +515,6 @@
   flex: 0 0 auto;
   max-width: 60%;
 }
-/* A Station row's kind: quiet text beside the name, not a path. */
-.start-menu__detail {
-  overflow: hidden;
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 /* An icon and a colour dot take the same 24px column, so names line up. */
 .start-menu__mark {
   display: inline-flex;
@@ -645,7 +637,8 @@
   border-width: 1px 0 0;
   border-radius: var(--k-radius-overlay) var(--k-radius-overlay) 0 0;
 }
-.start-menu__overlay[data-sheet] .start-menu__list {
+.start-menu__overlay[data-sheet]
+  .start-menu__list:not(:has(+ .responsive-surface-actions)) {
   padding-bottom: max(var(--k-space-2), var(--safe-bottom, 0px));
 }
 
@@ -701,15 +694,6 @@
   container-type: inline-size;
   --composer-label-collapse: 310px;
 }
-/* A Station that cannot take work now: listed, greyed, with its reason. */
-.start-menu__list .start-menu__station--unavailable {
-  color: var(--k-text-muted);
-}
-.start-menu__list .start-menu__station--unavailable:disabled {
-  background: transparent;
-  cursor: not-allowed;
-}
-
 /* First-run Home: the lede sits right under the heading, centred and muted. */
 .start-composer__destination .start-composer__lede {
   flex-basis: 100%;
