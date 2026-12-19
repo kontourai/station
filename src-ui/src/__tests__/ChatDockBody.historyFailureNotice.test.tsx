@@ -470,7 +470,9 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
               : 'Status unavailable — resync this conversation',
         }),
       ).toBeTruthy();
-      expect(screen.queryByRole('button', { name: /Needs approval/ })).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: /Needs approval/ }),
+      ).toBeNull();
     },
   );
 
