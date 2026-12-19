@@ -1450,9 +1450,15 @@ describe('knowledge-index routes', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       });
-      const body = await readJson<{ success: boolean; error: string }>(res);
+      const body = await readJson<{
+        success: boolean;
+        code: string;
+        error: string;
+      }>(res);
       expect(res.status).toBe(400);
       expect(body.success).toBe(false);
+      // #5915: callers branch on the stable code; the sentence may change.
+      expect(body.code).toBe('no_embedding_provider');
       expect(body.error).toMatch(/embedding provider/i);
     });
 
@@ -1680,9 +1686,15 @@ describe('knowledge-index routes', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       });
-      const body = await readJson<{ success: boolean; error: string }>(res);
+      const body = await readJson<{
+        success: boolean;
+        code: string;
+        error: string;
+      }>(res);
       expect(res.status).toBe(400);
       expect(body.success).toBe(false);
+      // #5915: callers branch on the stable code; the sentence may change.
+      expect(body.code).toBe('no_embedding_provider');
       expect(body.error).toMatch(/embedding provider/i);
     });
 
@@ -1817,9 +1829,15 @@ describe('knowledge-index routes', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: 'anything' }),
       });
-      const body = await readJson<{ success: boolean; error: string }>(res);
+      const body = await readJson<{
+        success: boolean;
+        code: string;
+        error: string;
+      }>(res);
       expect(res.status).toBe(400);
       expect(body.success).toBe(false);
+      // #5915: callers branch on the stable code; the sentence may change.
+      expect(body.code).toBe('no_embedding_provider');
       expect(body.error).toMatch(/embedding provider/i);
     });
 

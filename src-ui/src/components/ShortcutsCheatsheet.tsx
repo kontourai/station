@@ -6,6 +6,7 @@ import {
 } from '../contexts/KeyboardShortcutsContext';
 import { listedShortcuts } from '../contexts/listedShortcuts';
 import { Dialog } from './Dialog';
+import { Keycap } from './Keycap';
 import {
   findShortcutConflicts,
   groupShortcuts,
@@ -89,9 +90,7 @@ export function ShortcutsCheatsheet({
                     <span className="shortcuts-cheatsheet__desc">
                       {shortcut.description}
                     </span>
-                    <kbd className="shortcuts-cheatsheet__kbd">
-                      {getDisplay(shortcut.id)}
-                    </kbd>
+                    <Keycap>{getDisplay(shortcut.id)}</Keycap>
                   </div>
                 ))}
               </div>
@@ -107,13 +106,13 @@ export function ShortcutsCheatsheet({
                 <span className="shortcuts-cheatsheet__desc">
                   {shortcut.description}
                 </span>
-                <kbd className="shortcuts-cheatsheet__kbd">
+                <Keycap>
                   {shortcut.chords
                     .map((chord) =>
                       formatShortcutChord(chord.modifiers, chord.key, isMac),
                     )
                     .join(' then ')}
-                </kbd>
+                </Keycap>
               </div>
             ))}
           </div>

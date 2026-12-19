@@ -1,0 +1,7 @@
+{
+  "revision": "89a1322584a5633fbe1305c466fb7a75b1e622f0",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"path-read-pin-boundary.test.ts only gains a classification entry for the pinned host enrollment suite, which lists a request directory under its temporary Station home. The guide's description of the repo-scan selection and walker classification is unchanged.","inputs":["docs/guides/testing.md","scripts/__tests__/path-read-pin-boundary.test.ts"]}
+  ]
+}

@@ -299,6 +299,36 @@ goes to the program. `terminalViewShortcuts(mac?)` returns these keys as
 `{key, modifiers}` in Station's shortcut vocabulary, where `cmd` is Control
 off a Mac) for a host's shortcut list.
 
+## Desktop input activity preview
+
+An installed bundle can export `activate(context: PluginActivationContext)` and
+return a synchronous disposer. Keep the context local to that activation. Both
+`audioActivity` and `deviceNotifications` are optional. On a supported local
+Station Desktop connection, call `watch` from an explicit user action. For
+example, a dictation tool can offer to pause when another app uses the input.
+
+```ts
+import type { PluginActivationContext } from '@kontourai/station-sdk';
+
+export function watchInput(context: PluginActivationContext, signal: AbortSignal) {
+  return context.audioActivity?.watch(signal, ({ browser, communication }) => {
+    showPauseSuggestion(browser || communication);
+  });
+}
+```
+
+`showPauseSuggestion` represents your own UI. The promise resolves to `denied`,
+`unavailable` or `stopped`. Abort the signal to stop. Station closes the watch on
+unload or connection change. Treat a failure as unknown activity. Each sample
+contains two booleans. Voice search may look like a call, and muted calls may
+have no signal. Do not infer consent to record or a participant's identity.
+
+For a separate notification switch, await `deviceNotifications.requestPermission()`
+and check its result before calling `send({ title, body })`. Use at most 100
+characters for the title and 240 for the body. Delivery is best effort while
+Station runs. Keep an in-app action available even if the OS accepts a banner.
+See the [native boundary](../design/native-capabilities.md#desktop-input-activity).
+
 ## Local speech and media tools
 
 The React-free `@kontourai/station-sdk/client` exports
@@ -1813,6 +1843,10 @@ Returns the navigation a plugin may read and drive: `pathname`,
 `activeConversation`, `activeChat`, `activeTab`, `isDockOpen` and
 `isDockMaximized`, plus `navigate`, `setProject`, `setLayout`, `setLayoutTab`,
 `setConversation`, `setActiveChat` and `setDockState`.
+
+For a personal Board, `navigate('/boards/my-board', { tab: 'review' })`
+selects the matching declared tab, even if that Board is already open. A missing
+or unrecognized tab opens the first tab. Project layouts use `setLayoutTab`.
 
 #### `useDockState(): { isOpen: boolean; setOpen: (v: boolean) => void; toggle: () => void }`
 
@@ -6052,12 +6086,24 @@ agentQueries.stats(agentSlug, conversationId)        // GET /agents/:slug/conver
 
 ### Search a registered file source
 
+Knowledge rebuild, migration and search reject with a `StationHttpError`
+whose `code` is `no_embedding_provider` when no usable embedding provider is
+available. Branch on that code, not on the message, which may be reworded.
+
 With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
 `searchKnowledgeIndexWithReport` takes `localRegistrationId` together with one
 ID in `rootIds` for a direct record search. Check that the current Station offers
 and enables the preview before sending this option. Older hosts can ignore
 unknown options and use an embedding connection. A direct response reports
 `index.mode === 'local'`, `index.skippedRoots` and `index.scanLimitReached`.
+
+For a file graph, pass `expectedRegistrationId` and the active `requestScope`
+to `getKnowledgeGraph` or `useKnowledgeGraphQuery`. The client rejects a
+missing or changed registration in the response, including on older hosts.
+The hook separates pinned results by authority and registration. Show
+`partial` when present and true. `edgesTruncated` indicates the link limit
+was reached. A missing edge can also reflect a record scan limit.
+
 For `markdown-folder`, pass `validateKnowledgeRoot`’s `folderIdentity` back
 as `expectedFolderIdentity` to `createKnowledgeRoot` with the same path.
 If the folder changes, check it again before connecting. Use direct search. Show `index.incompleteRoots` when
@@ -6212,7 +6258,12 @@ removing a rating through the SDK invalidates all three views. Use
 
 Analysis requests share one active job. Re-rating, removing feedback, clearing
 analysis, or stopping the service prevents older model results from being
-published. Existing model calls settle before queued work starts. Unchanged
+published. Another Station process sharing the same home is fenced too, but
+not completely: the store keeps an analysis epoch that clearing advances, and
+a summary publishes only while its analyzed ratings are unchanged. With no
+cross-process lock, a clear that lands between the final file check and the
+atomic write can still be overwritten. Existing model calls
+settle before queued work starts. Unchanged
 summary prompts reuse their cached result; changed inputs are not identified by
 rating count alone. Invalid model output remains an error rather than being
 saved as analyzed feedback.

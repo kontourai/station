@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { TrackerBrand } from '../../components/icons/TrackerBrand';
 import { LazyTaskMarkdown } from '../../components/LazyTaskMarkdown';
-import { describeReadFailure, ErrorState } from '../../components/state';
+import { describeWriteFailure, ErrorState } from '../../components/state';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 
 export function TrackerDelivery({
@@ -46,7 +46,7 @@ export function TrackerDelivery({
         setComment('');
       }
     } catch (e) {
-      setError(describeReadFailure(e));
+      setError(describeWriteFailure(e, 'update the tracker'));
     } finally {
       if (revision) {
         setPreview(undefined);

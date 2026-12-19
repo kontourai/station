@@ -15,6 +15,12 @@ fn frontend_commands_match_tauri_dispatch() {
             command_metadata!(native_capability_report),
             "app",
         ),
+        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
+        (
+            "audioActivity",
+            command_metadata!(audio_activity::station_audio_activity),
+            "webview",
+        ),
         ("externalLink", command_metadata!(open_external_link), "app"),
         #[cfg(not(target_os = "android"))]
         (

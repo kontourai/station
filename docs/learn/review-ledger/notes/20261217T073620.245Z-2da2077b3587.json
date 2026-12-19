@@ -1,0 +1,9 @@
+{
+  "revision": "a86700fe86213a6ecced6b79217c3514be3d71f8",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"#3467: e2eProviderConfigEnv and the Playwright env also isolate GROK_HOME with the same smoke-live authentication boundary as CLAUDE_CONFIG_DIR/CODEX_HOME. Suite selection, ports and coverage claims are unchanged.","inputs":["scripts/run-e2e-suite.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"#3467: e2eProviderConfigEnv and the Playwright env also isolate GROK_HOME with the same smoke-live authentication boundary as CLAUDE_CONFIG_DIR/CODEX_HOME. Suite selection, ports and coverage claims are unchanged.","inputs":["scripts/run-e2e-suite.mjs"]}
+  ]
+}

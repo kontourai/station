@@ -4,6 +4,8 @@ use tauri::Manager;
 
 #[cfg(target_os = "android")]
 mod android_dns;
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
+mod audio_activity;
 #[cfg(not(mobile))]
 mod bundled_server_state;
 mod channel_ports_generated;
@@ -75,6 +77,8 @@ mod native_secure_entry;
 mod native_station_key_custody;
 mod pairing_deep_link_channels_generated;
 mod panic_log;
+#[cfg(not(mobile))]
+mod pinned_host;
 #[cfg(not(mobile))]
 mod plugin_bundle_protocol;
 #[cfg(all(
@@ -332,6 +336,16 @@ fn compile_target_capability_report(identifier: &str) -> NativeCapabilityReport 
         },
         image_share_intake_capability(cfg!(target_os = "android")),
         clipboard_image_capability(cfg!(mobile)),
+        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
+        NativeCapabilityStatus {
+            id: "audio-input-activity",
+            state: if audio_activity::available() {
+                "permission-required"
+            } else {
+                "unsupported"
+            },
+            reason: "Browser and communication input activity requires device consent.",
+        },
     ];
 
     #[cfg(mobile)]
@@ -15754,6 +15768,8 @@ If a stable instance is running, this launch will focus its window and exit.",
 
     #[cfg(not(mobile))]
     let desktop_invoke_handler: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
+        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
+        audio_activity::station_audio_activity,
         desktop_companion::station_desktop_quit,
         project_browser::station_project_browser,
         #[cfg(target_os = "linux")]

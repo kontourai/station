@@ -14,10 +14,13 @@ import {
  * allowed to show lives here rather than being retyped per view.
  */
 describe('describeReadFailure', () => {
-  test('uses target context for an access refusal without leaking the machine code', () => {
+  test('says a refused read (403) refused this device access, without calling it a message or leaking the machine code', () => {
     expect(
       describeReadFailure(new ChatHttpError(403, 'insufficient_scope')),
-    ).toBe("Station didn't accept this message.");
+    ).toBe('Station refused this device access.');
+    expect(
+      describeReadFailureDetail(new ChatHttpError(403, 'insufficient_scope')),
+    ).toBe('Station refused this device access.');
   });
   test('keeps an unknown diagnostic out of user copy', () => {
     expect(describeReadFailure(new Error('skills read failed'))).toBe(

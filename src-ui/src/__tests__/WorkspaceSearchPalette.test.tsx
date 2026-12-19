@@ -1254,12 +1254,20 @@ test.each([
 ] as const)(
   'Knowledge carries the typed query only to %s on submit',
   async (label, kind) => {
-    const paths: string[] = [];
+    const setupRequests = ['GET /api/knowledge/roots'];
+    if (kind === 'task') setupRequests.push('GET /api/knowledge/capabilities');
+    const requests: string[] = [];
     const searches: unknown[] = [];
     const fetch = vi.fn(
       async (input: RequestInfo | URL, init?: RequestInit) => {
-        const path = new URL(String(input)).pathname;
-        paths.push(path);
+        const { pathname: path, search } = new URL(String(input));
+        requests.push(`${init?.method} ${path}${search}`);
+        if (path === '/api/knowledge/capabilities')
+          return reply({
+            canManageSources: true,
+            canAttachLegacy: false,
+            canCheckHostPaths: false,
+          });
         if (path === '/api/knowledge/roots')
           return reply(
             kind === 'task'
@@ -1317,10 +1325,12 @@ test.each([
     const start = await screen.findByRole('searchbox', {
       name: kind === 'task' ? 'Search chat messages' : 'Search this source',
     });
-    if (kind === 'task')
+    if (kind === 'task') {
       expect(
         screen.getByRole('link', { name: 'Connect a source' }),
       ).toBeTruthy();
+      await screen.findByRole('button', { name: 'Start notes' });
+    }
     fireEvent.change(start, { target: { value: 'cobalt' } });
     fireEvent.change(screen.getByLabelText('Knowledge source'), {
       target: {
@@ -1330,7 +1340,7 @@ test.each([
       },
     });
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(paths).toEqual(['/api/knowledge/roots']);
+    expect(requests).toEqual(setupRequests);
     const input = screen.getByRole('searchbox');
     expect(input).toHaveProperty('value', 'cobalt');
     fireEvent.keyDown(input, { key: 'Enter' });
@@ -1349,10 +1359,10 @@ test.each([
       await waitFor(() =>
         expect(window.location.pathname).toBe('/tasks/task-a'),
       );
-      expect(paths).toEqual([
-        '/api/knowledge/roots',
-        '/api/search',
-        '/api/search/resolve-open',
+      expect(requests).toEqual([
+        ...setupRequests,
+        'POST /api/search',
+        'POST /api/search/resolve-open',
       ]);
     } else {
       expect(row.textContent).toContain('Agent response');

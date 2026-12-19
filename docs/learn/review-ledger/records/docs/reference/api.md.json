@@ -870,7 +870,11 @@
 
     "src-server/services/open-factory/open-factory-run-preview.ts",
 
-    "src-server/services/open-factory/open-factory-run-view.ts"
+    "src-server/services/open-factory/open-factory-run-view.ts",
+
+    "src-server/routes/knowledge/knowledge-record-routes.ts",
+
+    "src-server/services/knowledge/source-graph.ts"
   ],
 
   "checks": [

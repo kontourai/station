@@ -24,6 +24,7 @@ import {
 import { displayModelIdentifier } from '../../utils/modelDisplay';
 import { LazyBoundary } from '../LazyBoundary';
 import './TurnProvenanceCard.css';
+import { ArrowDownGlyph, ArrowRightGlyph } from '../icons/Glyph';
 
 const loadContextInjectionDisclosure = () =>
   import('./ContextInjectionDisclosure');
@@ -666,7 +667,7 @@ export function TurnProvenanceCard({
           <span className="turn-provenance__badge">{findings.join(' · ')}</span>
         )}
         <span aria-hidden="true" className="turn-provenance__chevron">
-          {open ? '⌄' : '›'}
+          {open ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
         </span>
       </button>
 

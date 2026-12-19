@@ -1,0 +1,25 @@
+{
+  "revision": "8e831cb3021835d9df5ed6a4b3bff62a7a9d37a9",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Display form now also drops every other format character except ZWJ and ZWNJ (INVISIBLE_FORMAT is Cf minus the joiners plus the existing fillers and variation selectors), checked against packages/contracts/src/display-text.ts and the display-text.test.ts rows for U+1D173, U+1BCA0, U+FFF9–FFFB and U+0600/U+070F (#3417).","inputs":["docs/conformance/tool-policy-delivery.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"display-text row now says every format character except ZWJ and ZWNJ is removed, matching packages/contracts/src/display-text.ts INVISIBLE_FORMAT (#3417).","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/glossary.md","note":"Only the display-text row's character list changed (#3417); glossary, integrating-station and contracts AGENTS.md make no claim about it.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the display-text row's character list changed (#3417); glossary, integrating-station and contracts AGENTS.md make no claim about it.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Only the display-text row's character list changed (#3417); glossary, integrating-station and contracts AGENTS.md make no claim about it.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Comment only: the saveNative-less path runs only in test compositions (#5832). Citing pages' claims are unchanged; api.md already describes the production path.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Comment only: the saveNative-less path runs only in test compositions (#5832). Citing pages' claims are unchanged; api.md already describes the production path.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Comment only: the saveNative-less path runs only in test compositions (#5832). Citing pages' claims are unchanged; api.md already describes the production path.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Comment only: the saveNative-less path runs only in test compositions (#5832). Citing pages' claims are unchanged; api.md already describes the production path.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Comment only: states that the record take-back is conditional and the settings take-back restores this request's keys (#5833). module-map is unaffected.","inputs":["src-server/routes/connections/acp.ts"]}
+  ]
+}

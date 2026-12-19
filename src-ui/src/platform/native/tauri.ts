@@ -3,7 +3,9 @@ import { readNativeCommandError } from './nativeCommandError';
 import { validateNativeShareText } from './share';
 import { parseNativeImageList } from './share-image';
 import { invokeTauri, listenTauriPlugin } from './tauriInvoke';
+import { activateDesktopPlugin } from './tauriPluginActivation';
 import type {
+  ActivatablePlugin,
   BundledServerOwnership,
   BundledServerPhase,
   BundledServerStatus,
@@ -120,6 +122,11 @@ const INITIAL_TAURI_CAPABILITIES: Record<
     state: 'enabled',
     reason: 'The native host can deliver typed events through Tauri core.',
   },
+  'audio-input-activity': {
+    id: 'audio-input-activity',
+    state: 'disabled',
+    reason: 'Microphone activity requires a supported desktop host.',
+  },
   'local-browser-preview': {
     id: 'local-browser-preview',
     state: 'disabled',
@@ -181,6 +188,7 @@ const CAPABILITY_IDS: NativeCapabilityId[] = [
   'desktop-tray',
   'haptics',
   'host-event-bridge',
+  'audio-input-activity',
   'local-browser-preview',
   'workspace-pane-pop-out',
   'pairing-deep-link',
@@ -752,6 +760,19 @@ export class TauriNativePlatformAdapter implements NativePlatformAdapter {
       ...this.capabilities[id],
       ...(this.capabilityReportReadFailed ? { reportVerified: false } : {}),
     };
+  }
+
+  activatePlugin(
+    plugin: ActivatablePlugin,
+    apiBase: string,
+    signal: AbortSignal,
+  ) {
+    return activateDesktopPlugin(
+      plugin,
+      apiBase,
+      signal,
+      this.capability('audio-input-activity'),
+    );
   }
 
   private invalidateCapabilityReport(): void {

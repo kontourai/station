@@ -58,4 +58,32 @@ describe('the Bedrock credential check', () => {
     await vi.advanceTimersByTimeAsync(2_000);
     await expect(check).resolves.toBe(false);
   });
+
+  test('a caller that stops waiting ends its wait at once and leaves no timer armed', async () => {
+    chains.behaviours = ['stall'];
+    const controller = new AbortController();
+    const check = checkBedrockCredentials({ signal: controller.signal });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(vi.getTimerCount()).toBe(1);
+
+    controller.abort();
+    await expect(check).resolves.toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test('a lookup that settles clears its timer', async () => {
+    chains.behaviours = ['credentials'];
+    await expect(checkBedrockCredentials()).resolves.toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test('a caller whose budget already ended starts no chain', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      checkBedrockCredentials({ signal: controller.signal }),
+    ).resolves.toBe(false);
+    expect(chains.started).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

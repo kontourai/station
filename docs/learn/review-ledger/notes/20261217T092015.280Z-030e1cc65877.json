@@ -1,0 +1,131 @@
+{
+  "revision": "2c82b2b35cea5718de0973d1b5f586ca5b00af36",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"The Chat loading placeholder now marks its body .chat-pane-loading instead of portaling a spacer into the bar; checked citing pages, their region-host claims still hold.","inputs":["src-ui/src/app-shell/RegionShells.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Replaced .chat-dock__header-reserve with a .chat-dock:has(.chat-pane-loading) title-cluster minimum height; checked citing pages, none state the loading bar's height.","inputs":["src-ui/src/index.css"]}
+  ]
+}

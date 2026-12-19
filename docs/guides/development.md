@@ -1378,8 +1378,8 @@ replaces a deleted file or a file replaces the parent directory of a deleted
 child. Readiness keeps those deletions in scope for boundary checks and
 continues scanning new or modified files for content rules.
 
-`npm run ci:fast` runs affected tests
-against `STATION_CI_FAST_BASE` first, then fixed runtime, lockfile, workflow,
+`npm run ci:fast` runs the state-primitives ratchet first, then affected
+tests against `STATION_CI_FAST_BASE`, then fixed runtime, lockfile, workflow,
 evidence-check registration, generated-output, documentation,
 verification-policy, lint, governance and typecheck invariants. It is not
 the full static/build chain or full Vitest corpus.
@@ -1454,7 +1454,10 @@ npm run ui:first-paint -- <base-worktree>/dist-ui-first-paint dist-ui-first-pain
 If a feature needs more JavaScript before Home paints, explain the increase
 in its PR and get the owner's approval. A designated maintainer applies
 `first-paint-approved`, and a designated maintainer submits an approving
-review on the current PR head. The single-PR queue check verifies that head
+review on the current PR head. GitHub refuses an author's own approving
+review, so a designated maintainer may instead comment
+`first-paint-approved <full head SHA>` on the PR; that comment approves only
+the head it names. The single-PR queue check verifies that head
 against GitHub's queue entry and checks the latest review state per reviewer.
 If approval arrived after a failed PR check, rerun the complete PR CI run
 once so its trusted admission job can read the updated review and label.

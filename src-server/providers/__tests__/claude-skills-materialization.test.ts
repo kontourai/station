@@ -870,6 +870,52 @@ describe('global-config refusal guard (#896, agent-engine-unification.md §6.1)'
     expect(existsSync(join(globalClaudeDir, 'skills'))).toBe(false);
   });
 
+  test('a descendant of the global config dir whose first segment is named ..foo is refused (#5045)', async () => {
+    const globalClaudeDir = join(scratch, 'fake-home', '.claude');
+    mkdirSync(globalClaudeDir, { recursive: true });
+    const cwd = join(globalClaudeDir, '..foo', 'project');
+    const resolveSkillDir = vi.fn();
+
+    const result = await materializeSkills({
+      skillIds: ['pizza-skill'],
+      cwd,
+      sessionId: 'session-a',
+      resolveSkillDir,
+      globalConfigDirs: [globalClaudeDir],
+    });
+
+    expect(result.materialized).toEqual([]);
+    expect(result.skipped).toEqual([
+      { id: 'pizza-skill', reason: 'global-config-target' },
+    ]);
+    expect(resolveSkillDir).not.toHaveBeenCalled();
+    // Refused before any mkdir inside the global config dir.
+    expect(existsSync(join(globalClaudeDir, '..foo'))).toBe(false);
+  });
+
+  test('a sibling of the global config dir named with a leading .. is still allowed', async () => {
+    // `<home>/..claude-work` is next to `<home>/.claude`, not inside it.
+    const fakeHome = join(scratch, 'fake-home');
+    mkdirSync(join(fakeHome, '.claude'), { recursive: true });
+    const cwd = join(fakeHome, '..claude-work');
+    const sourceDir = writeSkillSource(join(scratch, 'source'), 'pizza-skill', {
+      'SKILL.md': '# Pizza\n',
+    });
+
+    const result = await materializeSkills({
+      skillIds: ['pizza-skill'],
+      cwd,
+      sessionId: 'session-a',
+      resolveSkillDir: async () => sourceDir,
+      globalConfigDirs: [join(fakeHome, '.claude')],
+    });
+
+    expect(result.materialized).toEqual(['pizza-skill']);
+    expect(existsSync(join(skillsDir(cwd), 'pizza-skill', 'SKILL.md'))).toBe(
+      true,
+    );
+  });
+
   test('an ordinary repo cwd is unaffected', async () => {
     const fakeHome = join(scratch, 'fake-home');
     mkdirSync(fakeHome, { recursive: true });

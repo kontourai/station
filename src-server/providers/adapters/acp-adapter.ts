@@ -5247,9 +5247,14 @@ export class AcpAdapter implements ProviderAdapterShape {
         if (outcome.outcome !== 'cancelled') return { outcome };
       }
 
+      // #6076: the governed-edit grant lasts for this Station session, so it
+      // answers only with the agent's allow-once option. An edit that offers
+      // allow-always alone goes to the person: choosing it would leave a
+      // native standing rule the engine keeps past Station.
       if (governedEdit && !needsPerson && record.openCodeEditGrant) {
-        const granted = mapAcpDecisionToOutcome('accept', answerOptions);
-        if (granted.outcome !== 'cancelled') return { outcome: granted };
+        const once = answerOptions.find(({ kind }) => kind === 'allow_once');
+        if (once)
+          return { outcome: { outcome: 'selected', optionId: once.optionId } };
       }
 
       // #3290: the chat's approval mode answers what it allows (Auto: a file

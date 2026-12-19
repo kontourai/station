@@ -183,8 +183,7 @@ export class ApprovalInboxNotificationProvider
       if (!target) {
         continue;
       }
-      this.targetsByNotificationId.set(notification.id, target);
-      this.notificationIdByRequestKey.set(target.requestKey, notification.id);
+      this.bind(notification.id, target);
     }
   }
 
@@ -199,8 +198,21 @@ export class ApprovalInboxNotificationProvider
     if (!target) {
       return;
     }
-    this.targetsByNotificationId.set(notification.id, target);
-    this.notificationIdByRequestKey.set(target.requestKey, notification.id);
+    this.bind(notification.id, target);
+  }
+
+  /**
+   * One card answers a request key. #6083: a later opening that reuses a
+   * request ID gets its own card; the card it supersedes stops answering
+   * for the request, so clearing or dismissing it can never decline the
+   * live request now bound to the new card.
+   */
+  private bind(notificationId: string, target: InboxTarget): void {
+    const previous = this.notificationIdByRequestKey.get(target.requestKey);
+    if (previous !== undefined && previous !== notificationId)
+      this.targetsByNotificationId.delete(previous);
+    this.targetsByNotificationId.set(notificationId, target);
+    this.notificationIdByRequestKey.set(target.requestKey, notificationId);
   }
 
   /**
@@ -378,6 +390,10 @@ export class ApprovalInboxNotificationProvider
         type: 'respondToRequest' as const,
         threadId: target.threadId,
         requestId: target.requestId,
+        // #6083: bound to the opening this card was for, as an action is.
+        ...(target.requestEventId
+          ? { expectedRequestEventId: target.requestEventId }
+          : {}),
         decision: 'decline' as const,
       };
       await (clientOrigin
@@ -404,7 +420,11 @@ export class ApprovalInboxNotificationProvider
       return;
     }
     this.targetsByNotificationId.delete(notificationId);
-    this.notificationIdByRequestKey.delete(target.requestKey);
+    // Only this card's own mapping: a later card may answer the key now.
+    if (
+      this.notificationIdByRequestKey.get(target.requestKey) === notificationId
+    )
+      this.notificationIdByRequestKey.delete(target.requestKey);
   }
 
   /**
@@ -619,6 +639,9 @@ export function wireApprovalInboxNotifications(
     // A Session that acts for no person (an automation's) says which Task
     // is waiting; an ordinary chat's card is unchanged.
     const waitingTask = provider.unattendedSessionTitle(event.threadId);
+    // #6083: an engine can reuse a request ID on a thread. The tag names the
+    // request; the event ID names which opening this card answers, so a
+    // later opening gets a live card of its own, not the settled one.
     const notification = await notificationService.schedule(
       APPROVAL_INBOX_SOURCE,
       {
@@ -652,6 +675,7 @@ export function wireApprovalInboxNotifications(
           toolName: toolRequestFromPayload(event.payload).toolName,
         },
       },
+      { occurrenceKey: 'requestEventId' },
     );
     // A rewrite can race the request's resolution: the card is settled
     // (actioned, expired) between the binding read and this write. A settled

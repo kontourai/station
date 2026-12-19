@@ -22,6 +22,8 @@ import { useRevealOnce } from '../../hooks/useRevealOnce';
 import { formatBytes } from '../../utils/formatBytes';
 import { attentionWord } from '../../views/home/work-status';
 import {
+  ArrowDownGlyph,
+  ArrowRightGlyph,
   DiscardGlyph,
   DocumentGlyph,
   EditGlyph,
@@ -407,7 +409,7 @@ function ToolCallRow({
           >
             {lineContent}
             <span className="tool-call__chevron" aria-hidden="true">
-              {isExpanded ? '⌄' : '›'}
+              {isExpanded ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
             </span>
           </button>
         ) : (

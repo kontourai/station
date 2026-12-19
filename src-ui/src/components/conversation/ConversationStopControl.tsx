@@ -1,6 +1,6 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import type { ConversationCapabilityDecision } from '../../connections/station-connection';
-import { describeStationFailure } from '../../utils/stationFailure';
+import { describeWriteFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { ComposerStopButton } from '../chat/ComposerStopButton';
 import { ConfirmModal } from '../modals/ConfirmModal';
@@ -84,6 +84,7 @@ export function ConversationStopControl({
     };
   }, []);
   const confirmed = intent.kind === 'task' || confirmation !== undefined;
+  const refusal = intent.kind === 'task' ? 'stop the task' : 'stop the turn';
   return (
     <>
       {!confirmation &&
@@ -131,7 +132,7 @@ export function ConversationStopControl({
           confirmDisabled={!allowed}
           error={
             failure || error
-              ? describeStationFailure(failure ?? error).body
+              ? describeWriteFailure(failure ?? error, refusal)
               : null
           }
           onCancel={close}
@@ -139,7 +140,7 @@ export function ConversationStopControl({
         />
       )}
       {!confirmed && failure && (
-        <span role="alert">{describeStationFailure(failure).body}</span>
+        <span role="alert">{describeWriteFailure(failure, refusal)}</span>
       )}
     </>
   );

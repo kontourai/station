@@ -1,0 +1,7 @@
+{
+  "owner": "@briananderson1222",
+  "introducedAt": "2026-12-18",
+  "reviewBy": "2027-02-01",
+  "promotionCriteria": "Independent security confirmation of docs/design/local-host-trust.md recorded on #6019, the impostor-listener and enrollment tests passing on macOS, Windows and Linux, and 30 days without a fix; then promote and retire the per-boot local grant, or remove.",
+  "extensions": []
+}

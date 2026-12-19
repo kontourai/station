@@ -21,6 +21,7 @@ import { MyAccessPanel } from '../components/profile/MyAccessPanel';
 import { StationPeoplePanel } from '../components/profile/StationPeoplePanel';
 import {
   describeReadFailure,
+  describeWriteFailure,
   Empty,
   ErrorState,
   SkeletonBlock,
@@ -346,7 +347,7 @@ function LegacyProfile() {
                 <ErrorState
                   variant="compact"
                   title="Usage refresh failed"
-                  description={`Showing the last available snapshot. ${describeReadFailure(rebuildError || error)}`}
+                  description={`Showing the last available snapshot. ${rebuildError ? describeWriteFailure(rebuildError, 'rebuild usage') : describeReadFailure(error)}`}
                   action={
                     <Button
                       size="sm"

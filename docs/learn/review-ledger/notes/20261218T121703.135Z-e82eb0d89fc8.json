@@ -1,0 +1,7 @@
+{
+  "revision": "c60ca5d832769e6ec7d097b9661badf9ee49e1f6",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"plugins.md catalog section changed for Meeting Notes 1.2.0; integrating-station links the plugin guide generically and states nothing about this app; no change.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md"]}
+  ]
+}

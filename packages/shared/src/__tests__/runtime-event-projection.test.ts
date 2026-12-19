@@ -3076,6 +3076,58 @@ describe('#2316 retired and cancelled cards, and subagent requests', () => {
     });
   });
 
+  // #6170: a call that never ran is ended by what settled it, so its tool
+  // group's duration has an end.
+  it.each([
+    [
+      'denied',
+      {
+        method: 'request.resolved',
+        requestId: 'req-c1',
+        status: 'denied',
+      },
+    ],
+    [
+      'settled as cancelled',
+      {
+        method: 'request.resolved',
+        requestId: 'req-c1',
+        status: 'cancelled',
+      },
+    ],
+    [
+      'retired by its turn end',
+      { method: 'turn.aborted', turnId: 't-1', reason: 'interrupted' },
+    ],
+  ] as const)('ends a card %s at the settling event', (_name, settle) => {
+    const settledAt = '2026-06-27T00:00:14.000Z';
+    expect(
+      card([...opened({}), ev({ ...settle, createdAt: settledAt } as never)]),
+    ).toMatchObject({ completedAt: settledAt });
+  });
+
+  it('keeps the end a tool result already recorded on a denied card', () => {
+    expect(
+      card([
+        ...opened({}),
+        ev({
+          method: 'tool.completed',
+          turnId: 't-1',
+          toolCallId: 'c1',
+          status: 'error',
+          error: 'denied',
+          createdAt: '2026-06-27T00:00:09.000Z',
+        }),
+        ev({
+          method: 'request.resolved',
+          requestId: 'req-c1',
+          status: 'denied',
+          createdAt: '2026-06-27T00:00:14.000Z',
+        }),
+      ]),
+    ).toMatchObject({ completedAt: '2026-06-27T00:00:09.000Z' });
+  });
+
   it('keeps a subagent request open across the main turn completion only', () => {
     const subagent = opened({ agentId: 'agent-bg' });
     expect(

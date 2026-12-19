@@ -1962,6 +1962,56 @@ describe("a delegated child's untrusted read reaches its parent (#4828)", () => 
     ).toBe(true);
   });
 
+  test.each([
+    ['GET', '/api/connections/agents'],
+    ['GET', '/api/agents'],
+    ['GET', '/api/projects/acme'],
+  ])(
+    'an admitted %s %s, which returns no child result, does not mark the parent (#4853)',
+    async (method, path) => {
+      const sessionId = nextSession('op-');
+      childRead(sessionId);
+      await sharedUntrustedContentLedger.conversationHasRead(
+        `child-of-${sessionId}`,
+      );
+      const probe = { leaf: `${method} ${path}`, reached: [] };
+      boundaryProbe = probe;
+      try {
+        // 204 from the boundary probe: the guard admitted the call.
+        expect(await rest(method, path, callerHeaders(sessionId))).toEqual({
+          status: 204,
+        });
+        expect(probe.reached).toHaveLength(1);
+      } finally {
+        boundaryProbe = undefined;
+      }
+      expect(
+        await sharedUntrustedContentLedger.conversationHasRead(sessionId),
+      ).toBe(false);
+    },
+  );
+
+  test("a delegation read that returns the child's result still marks the parent (#4853)", async () => {
+    const sessionId = nextSession('op-');
+    childRead(sessionId);
+    await sharedUntrustedContentLedger.conversationHasRead(
+      `child-of-${sessionId}`,
+    );
+    const path = '/api/orchestration/delegations/task-1';
+    const probe = { leaf: `GET ${path}`, reached: [] };
+    boundaryProbe = probe;
+    try {
+      expect(await rest('GET', path, callerHeaders(sessionId))).toEqual({
+        status: 204,
+      });
+    } finally {
+      boundaryProbe = undefined;
+    }
+    expect(
+      await sharedUntrustedContentLedger.conversationHasRead(sessionId),
+    ).toBe(true);
+  });
+
   test('a parent whose children read nothing untrusted is not marked', async () => {
     const sessionId = nextSession('op-');
     expect(

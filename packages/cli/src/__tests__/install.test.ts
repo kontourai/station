@@ -471,6 +471,16 @@ describe('plugin CLI API authority', () => {
         ),
       )
       .mockResolvedValueOnce(
+        Response.json({
+          valid: true,
+          manifest: { name: 'curated-demo', version: '1.0.0' },
+          components: [],
+          contentDigest: 'sha256:registry-reviewed',
+          grantRevision: 'registry-reviewed-revision',
+          permissions: { required: [], autoGranted: [], pendingConsent: [] },
+        }),
+      )
+      .mockResolvedValueOnce(
         Response.json({ success: false }, { status: 202 }),
       );
     const { install, installRegistryPlugin } = await import(
@@ -493,9 +503,202 @@ describe('plugin CLI API authority', () => {
     process.exitCode = undefined;
 
     // A 202 that does not say pending is still a refusal.
-    await expect(installRegistryPlugin('curated-demo', parsed)).rejects.toThrow(
-      'Registry install failed with HTTP 202',
+    await expect(
+      installRegistryPlugin(
+        'curated-demo',
+        { ...parsed, flags: { yes: true } },
+        null,
+      ),
+    ).rejects.toThrow('Registry install failed with HTTP 202');
+  });
+
+  // #2809: `station registry install <id>` carries the same preview and
+  // operator decision as the direct install and the Registry view. Without
+  // it the server refuses every entry that contributes code.
+  describe('registry install', () => {
+    const registryPreview = {
+      valid: true,
+      manifest: {
+        name: 'starter-layout',
+        displayName: 'Starter layout',
+        version: '2.0.0',
+        entrypoint: 'dist/bundle.js',
+        layout: { tabs: [] },
+      },
+      components: [{ type: 'layout', id: 'starter' }],
+      contentDigest: 'sha256:registry-bytes',
+      grantRevision: 'grant-revision-1',
+      registryTrustRevision: 'registry-trust-1',
+      permissions: {
+        required: ['network.fetch'],
+        autoGranted: [],
+        pendingConsent: [{ permission: 'network.fetch', tier: 'standard' }],
+      },
+      dependencies: [
+        {
+          id: 'starter-kit-helper',
+          consent: {
+            contentDigest: 'sha256:helper-bytes',
+            grantRevision: 'helper-grant-1',
+            registryTrustRevision: 'registry-trust-1',
+            permissions: ['storage.read'],
+            dependencies: [],
+            pendingConsent: [],
+          },
+        },
+      ],
+    };
+    const requests = () =>
+      authenticatedFetch.mock.calls.map(([url, init]) => ({
+        url: String(url),
+        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      }));
+
+    test('previews the entry, discloses what it contributes, then installs with the approval bound to what was shown', async () => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+      authenticatedFetch
+        .mockResolvedValueOnce(Response.json(registryPreview))
+        .mockResolvedValueOnce(Response.json({ success: true }));
+      const { installRegistryPlugin } = await import('../commands/install.js');
+
+      await installRegistryPlugin('starter-layout', parsed, approve);
+
+      expect(requests()).toEqual([
+        {
+          url: 'http://127.0.0.1:3141/api/plugins/preview',
+          body: { registryId: 'starter-layout' },
+        },
+        {
+          url: 'http://127.0.0.1:3141/api/registry/plugins/install',
+          body: {
+            id: 'starter-layout',
+            consent: {
+              permissions: ['network.fetch'],
+              contentDigest: 'sha256:registry-bytes',
+              registryTrustRevision: 'registry-trust-1',
+              grantRevision: 'grant-revision-1',
+              dependencies: ['starter-kit-helper'],
+              dependencyApprovals: [
+                {
+                  id: 'starter-kit-helper',
+                  permissions: ['storage.read'],
+                  contentDigest: 'sha256:helper-bytes',
+                  registryTrustRevision: 'registry-trust-1',
+                  grantRevision: 'helper-grant-1',
+                  dependencies: [],
+                },
+              ],
+            },
+          },
+        },
+      ]);
+      const printed = log.mock.calls.map((call) => String(call[0]));
+      expect(printed).toContain(
+        'Install Starter layout@2.0.0 from registry entry starter-layout?',
+      );
+      expect(printed).toContain('  contents  sha256:registry-bytes');
+      expect(printed).toContain('  contributes an in-page bundle, a layout');
+      expect(printed).toContain('  installs  starter-kit-helper alongside it');
+      expect(printed).toContain(
+        '✅ Installed registry plugin starter-layout through Station',
+      );
+    });
+
+    test('installs non-interactively only when --yes approved the disclosure', async () => {
+      authenticatedFetch
+        .mockResolvedValueOnce(Response.json(registryPreview))
+        .mockResolvedValueOnce(Response.json({ success: true }));
+      const { installRegistryPlugin } = await import('../commands/install.js');
+
+      await installRegistryPlugin(
+        'starter-layout',
+        { ...parsed, flags: { yes: true } },
+        null,
+      );
+
+      expect(requests().map((request) => request.url)).toEqual([
+        'http://127.0.0.1:3141/api/plugins/preview',
+        'http://127.0.0.1:3141/api/registry/plugins/install',
+      ]);
+      expect(requests()[1].body.consent.contentDigest).toBe(
+        'sha256:registry-bytes',
+      );
+    });
+
+    test('a declined disclosure sends no install', async () => {
+      authenticatedFetch.mockResolvedValueOnce(Response.json(registryPreview));
+      const { installRegistryPlugin } = await import('../commands/install.js');
+
+      await expect(
+        installRegistryPlugin('starter-layout', parsed, decline),
+      ).rejects.toThrow(
+        'Not installed: the install was not approved. Nothing was added or changed.',
+      );
+
+      expect(requests().map((request) => request.url)).toEqual([
+        'http://127.0.0.1:3141/api/plugins/preview',
+      ]);
+    });
+
+    test('a non-interactive run without --yes is refused, not assumed', async () => {
+      authenticatedFetch.mockResolvedValueOnce(Response.json(registryPreview));
+      const { installRegistryPlugin } = await import('../commands/install.js');
+
+      await expect(
+        installRegistryPlugin('starter-layout', parsed, null),
+      ).rejects.toThrow(/there is no terminal to ask\. Re-run with --yes/);
+
+      expect(requests()).toHaveLength(1);
+    });
+
+    test.each([
+      ['no content digest', { contentDigest: undefined }],
+      ['no permission revision', { grantRevision: undefined }],
+    ])(
+      'a preview with %s has nothing to approve, so no install is sent',
+      async (_label, change) => {
+        authenticatedFetch.mockResolvedValueOnce(
+          Response.json({ ...registryPreview, ...change }),
+        );
+        const { installRegistryPlugin } = await import(
+          '../commands/install.js'
+        );
+
+        await expect(
+          installRegistryPlugin(
+            'starter-layout',
+            { ...parsed, flags: { yes: true } },
+            null,
+          ),
+        ).rejects.toThrow(/nothing to approve|omitted a current permission/);
+
+        expect(requests()).toHaveLength(1);
+      },
     );
+
+    test('a content change since the preview is reported as the server refused it', async () => {
+      authenticatedFetch
+        .mockResolvedValueOnce(Response.json(registryPreview))
+        .mockResolvedValueOnce(
+          Response.json(
+            {
+              success: false,
+              message:
+                'The plugin changed since it was previewed. Preview it again.',
+              consent: { reason: 'content-changed' },
+            },
+            { status: 400 },
+          ),
+        );
+      const { installRegistryPlugin } = await import('../commands/install.js');
+
+      await expect(
+        installRegistryPlugin('starter-layout', parsed, approve),
+      ).rejects.toThrow(
+        'The plugin changed since it was previewed. Preview it again.',
+      );
+      expect(requests()).toHaveLength(2);
+    });
   });
 
   test('an older server that sends no recovery field defers to the plugin row and does not exit 2', async () => {

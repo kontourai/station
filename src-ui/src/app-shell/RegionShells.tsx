@@ -56,12 +56,27 @@ function renderAmbientChatPane(
   );
 }
 
+/**
+ * Chat's loading placeholder, sized as the settled pane is (#5771): the
+ * skeleton sits in the dock body's own shell element, which a collapsed dock
+ * hides as it hides the settled chat's body, and while it is mounted the
+ * region bar holds the height Chat's header gives it (`.chat-pane-loading`
+ * in index.css). Either way a scrolled page does not move when Chat arrives.
+ */
+function ChatPaneLoading() {
+  return (
+    <div className="dock-slot__body chat-pane-loading">
+      <SkeletonBlock count={1} label="Loading Chat" />
+    </div>
+  );
+}
+
 function AmbientChatPane(props: AmbientChatPaneProps) {
   const ChatPane = useMemo(() => lazy(loadAmbientChatPane), []);
   // The pane owner's boundary retains named-conversation recovery for both
   // renderer failures and rejected imports.
   return (
-    <Suspense fallback={<SkeletonBlock count={1} label="Loading Chat" />}>
+    <Suspense fallback={<ChatPaneLoading />}>
       <ChatPane {...props} />
     </Suspense>
   );

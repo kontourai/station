@@ -1,0 +1,27 @@
+{
+  "revision": "32476f2c8215d98c142f4ab930ea8f5c24b7c669",
+
+  "notes": [
+    {"path":"docs/design/plugin-authority-model.md","note":"Checked after desktop activation moved into the Tauri adapter chunk. PluginRegistry still resolves installed assets through desktopPluginBundleUrl over the host-authenticated station-plugin protocol without a nonce, refuses unsupported origins before loading, and still passes only apiBase on web, remote profiles and frames. No page's claim changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked after desktop activation moved into the Tauri adapter chunk. PluginRegistry still resolves installed assets through desktopPluginBundleUrl over the host-authenticated station-plugin protocol without a nonce, refuses unsupported origins before loading, and still passes only apiBase on web, remote profiles and frames. No page's claim changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked after desktop activation moved into the Tauri adapter chunk. PluginRegistry still resolves installed assets through desktopPluginBundleUrl over the host-authenticated station-plugin protocol without a nonce, refuses unsupported origins before loading, and still passes only apiBase on web, remote profiles and frames. No page's claim changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked after desktop activation moved into the Tauri adapter chunk. PluginRegistry still resolves installed assets through desktopPluginBundleUrl over the host-authenticated station-plugin protocol without a nonce, refuses unsupported origins before loading, and still passes only apiBase on web, remote profiles and frames. No page's claim changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked after desktop activation moved into the Tauri adapter chunk. PluginRegistry still resolves installed assets through desktopPluginBundleUrl over the host-authenticated station-plugin protocol without a nonce, refuses unsupported origins before loading, and still passes only apiBase on web, remote profiles and frames. No page's claim changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked after desktop activation moved into the Tauri adapter chunk. PluginRegistry still resolves installed assets through desktopPluginBundleUrl over the host-authenticated station-plugin protocol without a nonce, refuses unsupported origins before loading, and still passes only apiBase on web, remote profiles and frames. No page's claim changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked after desktop activation moved into the Tauri adapter chunk. PluginRegistry still resolves installed assets through desktopPluginBundleUrl over the host-authenticated station-plugin protocol without a nonce, refuses unsupported origins before loading, and still passes only apiBase on web, remote profiles and frames. No page's claim changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked after desktop activation moved into the Tauri adapter chunk. PluginRegistry still resolves installed assets through desktopPluginBundleUrl over the host-authenticated station-plugin protocol without a nonce, refuses unsupported origins before loading, and still passes only apiBase on web, remote profiles and frames. No page's claim changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked after desktop activation moved into the Tauri adapter chunk. PluginRegistry still resolves installed assets through desktopPluginBundleUrl over the host-authenticated station-plugin protocol without a nonce, refuses unsupported origins before loading, and still passes only apiBase on web, remote profiles and frames. No page's claim changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"examples/elevenlabs-voice/README.md","note":"Checked after desktop activation moved into the Tauri adapter chunk. PluginRegistry still resolves installed assets through desktopPluginBundleUrl over the host-authenticated station-plugin protocol without a nonce, refuses unsupported origins before loading, and still passes only apiBase on web, remote profiles and frames. No page's claim changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Checked after desktop activation moved into the Tauri adapter chunk. PluginRegistry still resolves installed assets through desktopPluginBundleUrl over the host-authenticated station-plugin protocol without a nonce, refuses unsupported origins before loading, and still passes only apiBase on web, remote profiles and frames. No page's claim changed.","inputs":["src-ui/src/core/PluginRegistry.ts"]}
+  ]
+}

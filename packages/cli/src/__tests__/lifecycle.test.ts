@@ -776,6 +776,15 @@ function stoppedServiceProbe(
   return null;
 }
 
+/**
+ * The launcher a reinstall remedy names for the default stale-manifest
+ * fixture, a unit that runs the source checkout at /srv/station: that
+ * checkout's own `./station`, never a `station` found on PATH (#4238). A
+ * Windows remedy still reads the manifest, which names no launcher.
+ */
+const SOURCE_UNIT_LAUNCHER =
+  process.platform === 'win32' ? 'station' : '/srv/station/station';
+
 function expectServiceGuidance(
   message: string | null,
   action: 'install' | 'status' | 'uninstall',
@@ -5826,13 +5835,18 @@ describe('upgrade', () => {
           }),
         ),
       ).toMatchObject({ sha: '0123456789abcdef0123456789abcdef01234567' });
-      expectServiceGuidance(log.mock.calls.flat().join('\n'), 'install', [
-        '--instance=beta-upgrade',
-        `--base=${channelHome}`,
-        '--port=3141',
-        '--ui-port=3000',
-        '--host=127.0.0.1',
-      ]);
+      expectServiceGuidance(
+        log.mock.calls.flat().join('\n'),
+        'install',
+        [
+          '--instance=beta-upgrade',
+          `--base=${channelHome}`,
+          '--port=3141',
+          '--ui-port=3000',
+          '--host=127.0.0.1',
+        ],
+        SOURCE_UNIT_LAUNCHER,
+      );
     } finally {
       log.mockRestore();
     }
@@ -6382,13 +6396,18 @@ describe('upgrade', () => {
       expect(log.mock.calls.flat().join('\n')).toContain(
         'Service scheduling is stale for source-guidance',
       );
-      expectServiceGuidance(log.mock.calls.flat().join('\n'), 'install', [
-        '--instance=source-guidance',
-        `--base=${serviceHome}`,
-        '--port=3141',
-        '--ui-port=3000',
-        '--host=127.0.0.1',
-      ]);
+      expectServiceGuidance(
+        log.mock.calls.flat().join('\n'),
+        'install',
+        [
+          '--instance=source-guidance',
+          `--base=${serviceHome}`,
+          '--port=3141',
+          '--ui-port=3000',
+          '--host=127.0.0.1',
+        ],
+        SOURCE_UNIT_LAUNCHER,
+      );
     } finally {
       log.mockRestore();
     }
