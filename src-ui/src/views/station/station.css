@@ -444,7 +444,7 @@
   overflow-wrap: anywhere;
 }
 
-.station-peer-setup .page-row:is(:hover, :focus-within) {
+.station-peer-setup .page-row--linked:is(:hover, :focus-within) {
   border-color: var(--k-action);
   background: var(--k-panel-raised);
 }

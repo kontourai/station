@@ -676,7 +676,7 @@ export function NewChatModal({
     authority: requestAuthority,
     collapseDockForSetup: true,
     readyToResume:
-      startWithDefault &&
+      automaticMode &&
       !runtimeFetching &&
       !modelsFetching &&
       !setupFetching &&

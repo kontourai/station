@@ -365,15 +365,15 @@ export function StartProjectMenu({
 
 function stationBadge(
   station: ExecutionStation,
-  stale: boolean,
+  now: number,
+  updatedAt: number,
   checking: boolean,
 ) {
   if (station.kind !== 'paired') return;
-  if (station.unavailableReason || (!stale && station.readiness))
-    return stationHealthBadges[peerHealth(station.readiness)];
-  return checking
+  const status = peerHealth(station.readiness, now, updatedAt);
+  return checking && status === 'unchecked'
     ? { label: 'Checking…', tone: 'active' as const }
-    : { label: 'Not checked', tone: 'neutral' as const };
+    : stationHealthBadges[status];
 }
 
 export function StartStationMenu({
@@ -384,7 +384,7 @@ export function StartStationMenu({
   stationsUnavailable,
   onManageFleet,
   checkingPeers = false,
-  peerListUpdatedAt,
+  peerListUpdatedAt = 0,
   onRetry,
   onChoose,
   onClose,
@@ -406,9 +406,6 @@ export function StartStationMenu({
   const now = useCoarseNow(undefined, {
     intervalMs: STATION_READINESS_WATCH_MS,
   });
-  const stale =
-    peerListUpdatedAt !== undefined &&
-    now - peerListUpdatedAt > 2 * STATION_READINESS_WATCH_MS;
   return (
     <ResponsiveDialogSurface
       layer={layer}
@@ -429,7 +426,12 @@ export function StartStationMenu({
       <div className="start-menu__list station-choices">
         {stations.map((station) => {
           const selected = station.id === selectedId;
-          const badge = stationBadge(station, stale, checkingPeers);
+          const badge = stationBadge(
+            station,
+            now,
+            peerListUpdatedAt,
+            checkingPeers,
+          );
           // The chip already names the state. Keep just the explanation below it.
           const note = station.sshDisconnected
             ? 'Disconnected · reconnects when used'

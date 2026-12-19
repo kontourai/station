@@ -22,6 +22,7 @@ import { useStationProbes } from '../../hooks/useStationProbes';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useThisDeviceAccess } from '../../hooks/useThisDeviceAccess';
 import { copyToClipboard } from '../../lib/clipboard';
+import { MANAGE_FLEET_EVENT } from '../../lib/newChatIntent';
 import { readRecentStations } from '../../lib/recentStations';
 import { reachPhrase } from '../../lib/stationReach';
 import {
@@ -480,7 +481,13 @@ function StationMenuSurface({
               className="menu-row"
               onClick={() => {
                 onClose();
-                navigationStore.navigate(STATION_FLEET_PATH);
+                // Home can take a draft along using its usual setup journey.
+                if (
+                  window.dispatchEvent(
+                    new Event(MANAGE_FLEET_EVENT, { cancelable: true }),
+                  )
+                )
+                  navigationStore.navigate(STATION_FLEET_PATH);
               }}
             >
               Manage fleet

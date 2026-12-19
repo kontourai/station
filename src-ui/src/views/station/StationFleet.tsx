@@ -230,7 +230,8 @@ function AvailableStorage({ storage }: Pick<FleetCardProps, 'storage'>) {
 }
 
 function peerGuidance(peer: PeerCredentialSummary, health: Health) {
-  if (health === 'unknown') return 'Station could not confirm this connection.';
+  if (health === 'unknown' || health === 'unchecked')
+    return 'Station could not confirm this connection.';
   if (peer.readiness?.reason === 'identity-mismatch')
     return 'A different Station answered. Check the address with its owner before connecting again.';
   if (health === 'offline' || health === 'unreachable')
@@ -777,10 +778,7 @@ export default function StationFleet() {
       ? connectionRouteKind({ url: peer.apiBase, kind: 'manual' })
       : undefined;
     const scopes = peer?.scope.split(/\s+/) ?? [];
-    const directHealth =
-      now - peers.dataUpdatedAt <= 2 * STATION_READINESS_WATCH_MS
-        ? peerHealth(peer?.readiness)
-        : 'unknown';
+    const directHealth = peerHealth(peer?.readiness, now, peers.dataUpdatedAt);
     const tunnelHealth = tunnel
       ? now - ssh.dataUpdatedAt <= FRESH_FOR_MS
         ? sshHealth(tunnel)
@@ -822,7 +820,9 @@ export default function StationFleet() {
     <section className="station-section" aria-label="Execution hosts">
       <StationPeerSetup
         canEnroll={
-          canRead && canEnroll && peers.isSuccess && health === 'connected'
+          canRead && peers.isSuccess && health === 'connected'
+            ? canEnroll
+            : undefined
         }
       />
       {(!canRead || peersForbidden) && (

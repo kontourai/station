@@ -637,7 +637,8 @@
   border-width: 1px 0 0;
   border-radius: var(--k-radius-overlay) var(--k-radius-overlay) 0 0;
 }
-.start-menu__overlay[data-sheet] .start-menu__list {
+.start-menu__overlay[data-sheet]
+  .start-menu__list:not(:has(+ .station-choices__manage)) {
   padding-bottom: max(var(--k-space-2), var(--safe-bottom, 0px));
 }
 

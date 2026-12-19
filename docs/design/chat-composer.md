@@ -619,6 +619,8 @@ underlying foreground composer. Before the Station reads answer, the
 control is plain text. With the **Station Fleet** preview enabled, the
 chooser opens even with only the current Station. **Manage fleet** opens
 **Fleet** with a **Return to New Chat** action that restores the draft.
+The Station menu uses the same handoff when the Home composer holds a
+message or attachments.
 Without the preview, a successful read with no alternatives leaves the
 control as plain text. Prepared visual skills and coding-context drafts keep their
 existing chat-only path.

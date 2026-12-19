@@ -34,6 +34,7 @@ import {
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import {
   dispatchNewChatIntent,
+  MANAGE_FLEET_EVENT,
   type NewChatHandoff,
   type NewChatIntent,
   type NewChatStartBinding,
@@ -663,6 +664,24 @@ export function HomeStartComposer({
     !composerHidden && Boolean(worktreeBaseNote),
     selection.refetchProjectChatDefaults,
   );
+  // The header can leave Home too. Let ordinary navigation handle an empty
+  // composer and send an active draft through the same flow as Runs on.
+  const takeDraftToFleet = useEffectEvent((event: Event) => {
+    if (
+      event.defaultPrevented ||
+      composerHidden ||
+      !(prompt || startFiles.length)
+    )
+      return;
+    event.preventDefault();
+    if (!pending) handOff({ kind: 'fleet' });
+  });
+  useEffect(() => {
+    window.addEventListener(MANAGE_FLEET_EVENT, takeDraftToFleet);
+    return () =>
+      window.removeEventListener(MANAGE_FLEET_EVENT, takeDraftToFleet);
+  }, []);
+
   const canStart =
     !worktreeBaseNote &&
     Boolean(prompt.trim()) &&

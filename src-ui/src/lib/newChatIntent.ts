@@ -15,6 +15,7 @@ export interface StartAutopilot {
   seconds: number;
 }
 
+export const MANAGE_FLEET_EVENT = 'station:manage-fleet';
 export const OPEN_NEW_CHAT_EVENT = 'station:open-new-chat';
 
 /**

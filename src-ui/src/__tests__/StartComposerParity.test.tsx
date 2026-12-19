@@ -603,6 +603,25 @@ test('Home yields its start surface to an open dock showing a chat and restores 
 
 // #5493: an open dock with no chat in it has no composer of its own, so Home
 // keeps its start surface rather than leaving the page with none.
+test('the Station menu takes an unsent Home draft to Fleet without submitting it', () => {
+  state.featurePreviews = [{ id: 'station-fleet-dashboard', enabled: true }];
+  const ui = renderBoth();
+  const openFleet = () =>
+    fireEvent(window, new Event('station:manage-fleet', { cancelable: true }));
+  expect(openFleet()).toBe(true);
+  fireEvent.change(
+    ui.home().getByRole('textbox', { name: 'What would you like done?' }),
+    { target: { value: 'Review my draft' } },
+  );
+  expect(openFleet()).toBe(false);
+  expect(ui.starts.at(-1)?.detail).toMatchObject({
+    initialPrompt: 'Review my draft',
+    handoff: { kind: 'fleet' },
+  });
+  expect(ui.starts.at(-1)?.detail.startWithDefault).not.toBe(true);
+  ui.cleanupListener();
+});
+
 test('Private memory moves the Home draft to the picker without starting it', async () => {
   state.featurePreviews = [{ id: 'private-memory', enabled: true }];
   const ui = renderBoth();

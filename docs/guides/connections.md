@@ -469,8 +469,9 @@ independently, so check the destination in that window before approving.
 The operator can still request
 access directly and is the only one who can replace or remove a saved connection.
 
-Each request has its own six-digit number. Give the receiver’s approver the
-number shown for the access they are reviewing. A different number turns that
+Each request has its own six-digit number. Ask the receiving Station’s
+operator to approve task access and match its number. A device sign-in
+alone cannot approve delegation. A different number turns that
 request down. Choose **Check approval** to save the task connection.
 **Request access for this device** remains available independently.
 

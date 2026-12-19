@@ -51,7 +51,11 @@ function SetupRoute({ id, sender }: { id?: string; sender?: string }) {
   );
 }
 
-export function StationPeerSetup({ canEnroll }: { canEnroll: boolean }) {
+export function StationPeerSetup({
+  canEnroll,
+}: {
+  canEnroll: boolean | undefined;
+}) {
   const name = useThisStationName() ?? 'This Station';
   const scope = useHostRequestAuthorityScope();
   const taskRouteId = useId();
@@ -75,6 +79,16 @@ export function StationPeerSetup({ canEnroll }: { canEnroll: boolean }) {
                   peerOnly: true,
                 });
             }}
+          />
+        )}
+        {canEnroll === false && (
+          <PageRow
+            label="Connect for tasks"
+            description={
+              <>
+                Ask the owner to set this up on <bdi>{name}</bdi>.
+              </>
+            }
           />
         )}
       </div>

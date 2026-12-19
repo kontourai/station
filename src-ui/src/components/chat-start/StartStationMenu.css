@@ -53,7 +53,8 @@
 
 .station-choices__manage {
   display: flex;
-  padding: var(--k-space-2) var(--start-menu-inset);
+  padding: var(--k-space-2) var(--start-menu-inset)
+    max(var(--k-space-2), var(--safe-bottom, 0px));
   border-top: var(--k-border-thin) solid var(--k-line);
 }
 

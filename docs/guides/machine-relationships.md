@@ -72,8 +72,9 @@ Under **Add Station**, follow the arrow from the device or Station you want to u
 
 - **Open another Station** lets you switch from this device to a saved Station.
 - **Connect for tasks** lets the current Station send work. If your sign-in
-  can request access, confirm the destination and ask its owner to approve.
-  Device access starts unchecked.
+  can request access, confirm the destination and ask its operator to
+  approve. Device access starts unchecked. A desktop or launcher sign-in
+  on a personal Station needs **Local task connections** enabled on the sender.
 
 You can also request task access from **Manage Station → Other Stations →
 Connect for tasks** without the Fleet preview.

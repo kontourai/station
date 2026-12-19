@@ -7,6 +7,7 @@ import {
 } from '@kontourai/station-contracts/contribution';
 import {
   _setApiBase,
+  peerCredentialQueries,
   setClientCredentialResolver,
 } from '@kontourai/station-sdk';
 import { chromium } from '@playwright/test';
@@ -226,7 +227,7 @@ function renderRoute(path: string) {
     );
   };
   const view = render(route(path));
-  return { ...view, go: (path: string) => view.rerender(route(path)) };
+  return { ...view, client, go: (path: string) => view.rerender(route(path)) };
 }
 
 beforeEach(() => {
@@ -592,6 +593,22 @@ test('Other Stations shows task permission independently of a responding address
   expect(screen.queryByText('Can send work')).toBeNull();
 });
 
+test('Other Stations retires a cached Online badge while a refresh is pending', async () => {
+  const view = renderRoute('/station/other-stations');
+  await screen.findByText('Linux Studio');
+  expect(screen.getAllByText('Online').length).toBeGreaterThan(0);
+  const key = peerCredentialQueries.list(state.scope).queryKey;
+  state.peerFetch.mockImplementation(() => new Promise(() => {}));
+  view.client.setQueryData(key, view.client.getQueryData(key), {
+    updatedAt: Date.now() - 60_000,
+  });
+  void view.client.invalidateQueries({ queryKey: key });
+  await screen.findAllByText('Not checked');
+  expect(screen.queryByText('Online')).toBeNull();
+  expect(screen.getByText('Unreachable')).toBeTruthy();
+  await view.client.cancelQueries({ queryKey: key });
+});
+
 test('Other Stations explains a changed identity and never assumes an older host is online', async () => {
   state.peerFetch.mockImplementation(async () =>
     Response.json({
@@ -616,7 +633,7 @@ test('Other Stations explains a changed identity and never assumes an older host
   state.enabled = true;
   const view = renderRoute('/station/other-stations');
   await screen.findByText(/a different Station answers/);
-  expect(screen.getByText('Unconfirmed')).toBeTruthy();
+  expect(screen.getByText('Not checked')).toBeTruthy();
   expect(screen.getByText('No task access')).toBeTruthy();
   expect(screen.queryByText(/Online/)).toBeNull();
   view.go('/station/fleet');
@@ -1111,6 +1128,7 @@ test('a phone with inventory access can reach device setup without gaining task 
     screen.queryByRole('button', { name: 'Connect for tasks' }),
   ).toBeNull();
   const setup = within(screen.getByRole('region', { name: 'Add Station' }));
+  await setup.findByText(/Ask the owner to set this up on/);
   fireEvent.click(setup.getByRole('link', { name: 'Open another Station' }));
   expect(state.navigate).toHaveBeenCalledWith('/station/saved');
   expect(consumePendingConnectionsModal()).toBeNull();
