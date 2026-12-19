@@ -1,0 +1,7 @@
+{
+  "revision": "229d1313a5413f80b2d2cbf61b294727fee5e428",
+
+  "notes": [
+    {"path":"examples/knowledge-library/README.md","note":"Added one paragraph pointing to the repository graph example for exporting and importing Station's own graph into a separate Station's Project root; the plugin's read-only root, graph and record queries described elsewhere in this README are unchanged.","inputs":["examples/knowledge-library/README.md"]}
+  ]
+}
