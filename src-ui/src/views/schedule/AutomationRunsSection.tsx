@@ -43,8 +43,7 @@ function RunOutcomeGlyph({ outcome }: { outcome: AutomationRun['outcome'] }) {
   if (outcome === 'worked') return <CheckGlyph />;
   if (outcome === 'failed')
     return <LiveStatusGlyph kind="failed" animate={false} />;
-  if (outcome === 'running')
-    return <LiveStatusGlyph kind="working" animate={false} />;
+  if (outcome === 'running') return <LiveStatusGlyph kind="working" />;
   // A routine skip is not an alarm: it is the strip's own muted cell.
   if (outcome === 'skipped')
     return (

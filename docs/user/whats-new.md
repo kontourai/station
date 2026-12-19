@@ -4,6 +4,24 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-19
 
+Nightly desktop `0.2.0-nightly.20261219.1` · Nightly for Android `0.2.0-nightly.20261219.1` · Nightly npm package `0.13.0-nightly.20261219.50526017127`
+
+[`2be655a`](https://github.com/kontourai/station/commit/2be655a8d10562069a4e1ba4d06ae8e83110c523)
+
+### Features
+
+- [#6696](https://github.com/kontourai/station/pull/6696) feat(chat): mention chats with @ and retire the Reference chat row
+- [#6131](https://github.com/kontourai/station/pull/6131) feat(ui): first-release new projects, Task search, Inbox and bell, plain refusals (Phase 3/4 part 1)
+
+### Fixes
+
+- [#6708](https://github.com/kontourai/station/pull/6708) fix(ui): let the Working orbit move in rows, chips and cards
+- [#6703](https://github.com/kontourai/station/pull/6703) fix(chat): stop an Escape the composer consumed from reaching outer handlers (#6692)
+- [#6702](https://github.com/kontourai/station/pull/6702) fix(settings): hide Log requests in chat on hosted Stations
+- [#6699](https://github.com/kontourai/station/pull/6699) fix(ci): give fast-checks plans dense in process-heavy files more shards (#6693)
+
+## 2026-12-19
+
 Nightly desktop `0.2.0-nightly.20261219` · Nightly for Android `0.2.0-nightly.20261219` · Nightly npm package `0.13.0-nightly.20261219.50466135784`
 
 [`7f1a1d2`](https://github.com/kontourai/station/commit/7f1a1d2a8a8cb4d66bbe38f98d37134644132a35)
@@ -196,16 +214,3 @@ Nightly npm package `0.13.0-nightly.20261218.50197274028`
 - [#6598](https://github.com/kontourai/station/pull/6598) fix(release): find Tauri's versioned NSIS compiler in the Windows space proof
 - [#6596](https://github.com/kontourai/station/pull/6596) fix(automation): show the actual GitHub event before confirming a rule
 - [#6550](https://github.com/kontourai/station/pull/6550) fix(server): refuse full-access workspace starts without confinement
-
-## 2026-12-17
-
-Nightly npm package `0.13.0-nightly.20261217.50162197277`
-
-[`f0731fc`](https://github.com/kontourai/station/commit/f0731fc17ab58b70c9a71fae7d09e2e28188d2d8)
-
-### Features
-
-- [#6599](https://github.com/kontourai/station/pull/6599) feat(desktop): coordinate app and local server updates after confirmation
-- [#6571](https://github.com/kontourai/station/pull/6571) feat(plugins): let trusted apps read a personal MCP resource
-- [#6546](https://github.com/kontourai/station/pull/6546) feat(sharing): verify Task handoffs across reviewers, teams and Stations
-- [#6586](https://github.com/kontourai/station/pull/6586) feat(dev): walk through a Station review using Open Factory 0.2.0

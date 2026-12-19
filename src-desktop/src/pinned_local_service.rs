@@ -561,52 +561,150 @@ fn connect_blocking(
     }
 
     let name = unused_profile_name(&store);
-    let now_ms = crate::now_millis_f64()?;
-    let mut requires_auth = store.clone();
-    requires_auth.revision = store.revision + 1;
-    requires_auth.profiles.push(enrolled_profile(
+    let profile = enrolled_profile(
         &name,
         &origin,
         &reference,
         &enrolled.environment_id,
         &client_instance_id,
-        now_ms,
-    ));
-    crate::station_profile_store_write_internal(
-        &app,
+        crate::now_millis_f64()?,
+    );
+    publish_enrolled_profile(
         &authority,
         &pending,
-        serde_json::to_string(&requires_auth)
-            .map_err(|_| "invalid saved Station update".to_string())?,
-        store.revision,
-        Some(handle.clone()),
+        &store,
+        profile,
+        &handle,
+        &EnrollmentStore {
+            read: &|| {
+                crate::parse_station_profile_store(&crate::read_station_profile_contents(&app)?)
+            },
+            write: &|contents, expected, pairing| {
+                crate::station_profile_store_write_internal(
+                    &app, &authority, &pending, contents, expected, pairing,
+                )
+            },
+            commit: &|handle| {
+                crate::credential_vault_commit_pairing_internal(&app, &authority, &pending, handle)
+            },
+        },
     )?;
-    crate::credential_vault_commit_pairing_internal(&app, &authority, &pending, &handle).map_err(
-        |_| {
+    crate::station_profile_authorize_active_internal(&app, &authority, &name)?;
+    Ok(name)
+}
+
+/// The saved-Station operations a connect uses, so a test can run them
+/// against a store in a temporary directory and fail one on purpose.
+pub(crate) struct EnrollmentStore<'a> {
+    pub(crate) read: &'a dyn Fn() -> Result<CredentialProfileStore, String>,
+    pub(crate) write: &'a dyn Fn(String, u64, Option<String>) -> Result<(), String>,
+    pub(crate) commit: &'a dyn Fn(&str) -> Result<(), String>,
+}
+
+/// Saves an enrolled Station in the three steps every pairing takes: a
+/// `requires-auth` entry, the credential, then `configured`. If a step after
+/// the first write fails, the entry, its credential and its pending handle
+/// are removed, so the next attempt saves under the same name.
+pub(crate) fn publish_enrolled_profile(
+    authority: &crate::NativeProfileAuthority,
+    pending: &crate::NativePendingPairingCredentials,
+    store: &CredentialProfileStore,
+    profile: CredentialProfile,
+    handle: &str,
+    operations: &EnrollmentStore<'_>,
+) -> Result<(), NativeCommandError> {
+    let name = profile.name.clone();
+    let reference = profile
+        .credential_ref
+        .clone()
+        .ok_or_else(|| "an enrolled Station needs its credential reference".to_string())?;
+    let mut requires_auth = store.clone();
+    requires_auth.revision = store.revision + 1;
+    requires_auth.profiles.push(profile);
+    let result = (|| -> Result<(), NativeCommandError> {
+        (operations.write)(
+            serde_json::to_string(&requires_auth)
+                .map_err(|_| "invalid saved Station update".to_string())?,
+            store.revision,
+            Some(handle.to_owned()),
+        )?;
+        (operations.commit)(handle).map_err(|_| {
             NativeCommandError::new(
                 "credential_replacement_write_failed",
                 "Station could not save the credential. Unlock your keychain or credential store, then try again.",
             )
-        },
-    )?;
-    let mut configured = requires_auth.clone();
-    configured.revision = requires_auth.revision + 1;
-    for profile in &mut configured.profiles {
-        if profile.name == name {
-            profile.configuration_state = "configured".to_string();
+        })?;
+        let mut configured = requires_auth.clone();
+        configured.revision = requires_auth.revision + 1;
+        for profile in &mut configured.profiles {
+            if profile.name == name {
+                profile.configuration_state = "configured".to_string();
+            }
+        }
+        (operations.write)(
+            serde_json::to_string(&configured)
+                .map_err(|_| "invalid saved Station update".to_string())?,
+            requires_auth.revision,
+            Some(handle.to_owned()),
+        )?;
+        Ok(())
+    })();
+    if result.is_err() {
+        if let Err(error) = abandon_enrollment(authority, pending, handle, &reference, operations) {
+            log::warn!("could not remove an unfinished Station connection: {error}");
         }
     }
-    crate::station_profile_store_write_internal(
-        &app,
-        &authority,
-        &pending,
-        serde_json::to_string(&configured)
-            .map_err(|_| "invalid saved Station update".to_string())?,
-        requires_auth.revision,
-        Some(handle),
-    )?;
-    crate::station_profile_authorize_active_internal(&app, &authority, &name)?;
-    Ok(name)
+    result
+}
+
+/// Undoes an unfinished connect: forgets its pending credential and removes
+/// the saved Station that names its reference. Removing the Station also
+/// retires a credential that already reached the keychain.
+fn abandon_enrollment(
+    authority: &crate::NativeProfileAuthority,
+    pending: &crate::NativePendingPairingCredentials,
+    handle: &str,
+    reference: &NativeCredentialReference,
+    operations: &EnrollmentStore<'_>,
+) -> Result<(), String> {
+    pending
+        .0
+        .lock()
+        .map_err(|_| "native pairing credential state unavailable")?
+        .remove(handle);
+    {
+        let key = crate::credential_reference_key(reference)?;
+        let mut state = authority
+            .0
+            .lock()
+            .map_err(|_| "Station native authority is unavailable")?;
+        state.transitioning.remove(&key);
+        state.bindings.remove(&key);
+    }
+    let current = (operations.read)()?;
+    let Some(name) = current
+        .profiles
+        .iter()
+        .find(|profile| profile.credential_ref.as_ref() == Some(reference))
+        .map(|profile| profile.name.clone())
+    else {
+        return Ok(());
+    };
+    let mut next = current.clone();
+    next.revision = current
+        .revision
+        .checked_add(1)
+        .ok_or("Station revision overflow")?;
+    next.profiles.retain(|profile| profile.name != name);
+    if next.default_profile.as_deref() == Some(name.as_str()) {
+        next.default_profile = None;
+    }
+    next.project_profiles.retain(|_, profile| *profile != name);
+    (operations.write)(
+        serde_json::to_string(&next).map_err(|_| "invalid saved Station update")?,
+        current.revision,
+        None,
+    )
 }
 
 /// The host's display-name rules: at most 64 characters, trimmed, no
