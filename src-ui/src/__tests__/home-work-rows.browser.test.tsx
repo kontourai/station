@@ -182,6 +182,7 @@ test.each([390, 1440] as const)(
           resolve(import.meta.dirname, '../index.css'),
         ),
       });
+      await page.evaluate(() => document.fonts.ready);
       for (const theme of ['dark', 'light'] as const) {
         await page.evaluate(
           (value) => document.documentElement.setAttribute('data-theme', value),

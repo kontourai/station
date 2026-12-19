@@ -136,16 +136,28 @@ async function watch(page: Page) {
 const farthestFrom = (tops: readonly number[], place: number) =>
   Math.max(...tops.map((top) => Math.abs(top - place)));
 
-/** A finger drags the transcript by `yDistance` px (positive: earlier rows). */
+/** A finger drags the transcript by `yDistance` px (positive: earlier rows).
+ *  Linux CI does not turn `synthesizeScrollGesture` into a scroll, so this
+ *  uses the same touch-move path as the slow-drag case, which does. */
 async function drag(page: Page, yDistance: number) {
   const box = (await transcript(page).boundingBox())!;
   const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Input.synthesizeScrollGesture', {
-    x: Math.round(box.x + box.width / 2),
-    y: Math.round(box.y + box.height / 2),
-    yDistance,
-    gestureSourceType: 'touch',
-    speed: 1_200,
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height * 0.3;
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x, y }],
+  });
+  const steps = 24;
+  for (let step = 1; step <= steps; step += 1) {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x, y: y + (yDistance * step) / steps }],
+    });
+  }
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [],
   });
   await cdp.detach();
   // Past the momentum window a lifted finger leaves behind.

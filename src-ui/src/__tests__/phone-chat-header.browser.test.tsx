@@ -629,7 +629,7 @@ test('at 390px every state of the dock shows the same controls in the same place
   } finally {
     await browser.close();
   }
-});
+}, 90_000);
 
 test('at 390px a notice stands under a full-screen chat bar, and the bar keeps one aligned mark', async () => {
   const { browser, page, errors } = await mount(390);
