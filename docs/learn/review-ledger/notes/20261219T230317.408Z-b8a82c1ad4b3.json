@@ -1,0 +1,7 @@
+{
+  "revision": "c7f83e8fdc5e53c4757f15374cb872c366eb37c7",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"searchStation sends POST /api/search?include=provider, accepts provider as text, and drops unknown row fields; a Station without the opt-in leaves provider out. Checked against packages/sdk/src/client/unified-search.ts and src-server/routes/search.ts.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/unified-search.ts","src-server/routes/search.ts"]}
+  ]
+}
