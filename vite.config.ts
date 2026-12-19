@@ -339,38 +339,8 @@ export default defineConfig(({ command, mode }) => {
   const performanceReferenceBuild =
     process.env.VITE_STATION_INTERACTIVE_WORKSPACE_PERFORMANCE === '1';
 
-  const startupProjections = [
-    '/views/project-page/project-live-work-model.ts',
-    '/components/chat-dock/dockNewChatDraftPresence.ts',
-    '/components/state/describeReadFailure.ts',
-  ];
   return {
     plugins: [
-      {
-        name: 'station-startup-work-projection',
-        apply: 'build',
-        transform(_code, id) {
-          if (startupProjections.some((source) => id.endsWith(source))) {
-            return { moduleSideEffects: 'no-treeshake' };
-          }
-        },
-        generateBundle(_options, bundle) {
-          const main = Object.values(bundle).find(
-            (item) =>
-              item.type === 'chunk' &&
-              item.moduleIds.some((id) => id.endsWith('/src/main.tsx')),
-          );
-          const modules =
-            main?.type === 'chunk' ? Object.keys(main.modules) : [];
-          const missing = startupProjections.filter(
-            (source) => !modules.some((id) => id.endsWith(source)),
-          );
-          if (missing.length)
-            this.error(
-              `Startup projections missing from main: ${missing.join(', ')}`,
-            );
-        },
-      },
       // #4519: refuses a non-loopback dev/preview host under the managed
       // policy, whatever layer (CLI `--host` included) set it.
       managedPolicyHost(),

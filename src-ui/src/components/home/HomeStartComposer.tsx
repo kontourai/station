@@ -213,7 +213,7 @@ export function HomeStartComposer({
   projectPrompt,
   projectFocus,
   onShapeTask,
-  renderProjectDefaults,
+  renderProjectLayout,
 }: {
   compact?: boolean;
   firstSession?: boolean;
@@ -231,7 +231,10 @@ export function HomeStartComposer({
   projectPrompt?: string;
   projectFocus?: number;
   onShapeTask?: (prompt: string) => void;
-  renderProjectDefaults?: (defaults: ProjectStartDefaults) => React.ReactNode;
+  renderProjectLayout?: (
+    composer: React.ReactNode,
+    defaults?: ProjectStartDefaults,
+  ) => React.ReactNode;
 }) {
   const { namespace, status } = useAuthorityPersistence();
   const currentStationKey = useHomeAutopilotStation();
@@ -955,9 +958,9 @@ export function HomeStartComposer({
     : defaultConnection
       ? subscriptionName(defaultConnection.type)
       : undefined;
-  const projectDefaults =
-    !loading && renderProjectDefaults
-      ? renderProjectDefaults({
+  const projectDefaults: ProjectStartDefaults | undefined =
+    !loading && renderProjectLayout
+      ? {
           agent: defaultAgent,
           engineLabel: defaultConnection?.name,
           modelLabel: defaultSelection.effectiveModel.id
@@ -972,11 +975,10 @@ export function HomeStartComposer({
               selection.projectChatDefaultsUnavailable,
             approvalConnections: acpConnections,
           },
-        })
-      : null;
+        }
+      : undefined;
   const startSurface = (
     <div hidden={composerHidden}>
-      {projectDefaults}
       <StartComposer
         compact={compact}
         placeholder={projectPrompt}
@@ -1220,7 +1222,9 @@ export function HomeStartComposer({
       {firstHeading && !projectSlug && dockHoldsComposer && (
         <h1>{firstHeading}</h1>
       )}
-      {startSurface}
+      {renderProjectLayout
+        ? renderProjectLayout(startSurface, projectDefaults)
+        : startSurface}
     </>
   );
 }
