@@ -54,6 +54,8 @@ test('exported HTTP client and server spans omit private scheduler job names and
         createRequire(import.meta.url)('http');
       for (const path of [
         '/scheduler/jobs/private%20job/run?name=private-query',
+        // #6655: the family's `/api` path redacts the job name too.
+        '/api/scheduler/jobs/private%20job/run?name=private-query',
         '/unrelated/control',
       ]) {
         await new Promise<void>((resolve, reject) => {
@@ -102,6 +104,10 @@ test('exported HTTP client and server spans omit private scheduler job names and
       schedulerSpans.map((span) => span.kind).sort(),
       JSON.stringify(spans.map(({ name, kind }) => ({ name, kind }))),
     ).toEqual([2, 3]);
+    const apiSchedulerSpans = spans.filter(
+      (span) => span.name === 'POST /api/scheduler/jobs/:target/run',
+    );
+    expect(apiSchedulerSpans.map((span) => span.kind).sort()).toEqual([2, 3]);
     expect(spans).toContainEqual(
       expect.objectContaining({ name: 'POST /', kind: 3 }),
     );

@@ -67,3 +67,21 @@ test.each([
     expect(JSON.stringify(result)).not.toContain('sentinel');
   },
 );
+
+test('a pasted server named status is refused with the reserved-id message (#6655)', () => {
+  expect(
+    extractPastedSecrets(
+      JSON.stringify({ mcpServers: { status: { command: 'fixture-tool' } } }),
+    ),
+  ).toEqual({
+    error:
+      "The id 'status' is reserved for a Station route. Choose another id for this tool server.",
+  });
+  expect(
+    extractPastedSecrets(
+      JSON.stringify({
+        mcpServers: { 'status-board': { command: 'fixture-tool' } },
+      }),
+    ),
+  ).toHaveProperty('candidates');
+});

@@ -34,6 +34,7 @@ import {
   __resetStationControlMcpTokensForTests,
   revokeStationControlMcpToken,
 } from '../../runtime/mcp/station-control-mcp-token.js';
+import { installApiRouteAliases } from '../../runtime/routes/api-route-aliases.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import { INTERNAL_API_TOKEN_HEADER } from '../../utils/internal-api-token.js';
 import {
@@ -62,6 +63,9 @@ let server: ReturnType<typeof serve>;
 beforeAll(async () => {
   vi.stubEnv('STATION_EXPERIMENTAL_S3_SOURCES', '1');
   const app = new Hono();
+  // Routed as Station routes it (#6655): a tool that calls a family's `/api`
+  // path is matched, as by the guard, at that family's root path.
+  installApiRouteAliases(app);
   app.all('*', async (c) => {
     recorded.push({
       method: c.req.method,

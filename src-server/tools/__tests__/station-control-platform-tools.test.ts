@@ -129,7 +129,7 @@ describe('station-control platform tools (characterization)', () => {
       error: 'No client is connected',
     });
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      `${API_BASE}/acp/setup`,
+      `${API_BASE}/api/acp/setup`,
       `${API_BASE}/api/ui`,
     ]);
     expect(JSON.parse(fetchMock.mock.calls[1][1]?.body as string)).toEqual({

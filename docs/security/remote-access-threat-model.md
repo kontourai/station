@@ -387,6 +387,12 @@ malformed identity never produce verified provenance.
 | `WS /api/terminal/socket` on the main API listener | `401` before upgrade unless it redeems a single-use ticket | Same | Same; the ticket's minting request must be the operator in person or one of the operator's own paired devices ([terminal socket](#terminal-socket-on-operator-devices-3994)) |
 | Voice WebSocket paths other than health | Existing local flow | Closed before session allocation | Requires the first-frame protocol below |
 
+A root API family's `/api` path, such as `/api/scheduler/jobs` or
+`/api/agent-runtime/:slug/invoke` for `/agents/:slug/invoke`, is routed as
+its root path before any of these checks run
+([mapping](../../src-server/runtime/routes/api-route-aliases.ts)), so it
+takes exactly the root path's row, scope and refusals.
+
 Account-bound Knowledge access is limited to GET/HEAD source capabilities,
 root and adapter listings, record listings/details, graph reads and exact
 import-original downloads. Originals require current durable Project membership
