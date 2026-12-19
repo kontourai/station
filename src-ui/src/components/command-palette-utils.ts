@@ -75,9 +75,11 @@ type TextualTier = 0 | 1 | 2;
  * so that "ag" ranks "Agents" above "Manage" and an exact prefix wins.
  */
 export function fuzzyScore(query: string, text: string): number {
-  const q = query.toLowerCase();
-  const t = text.toLowerCase();
+  return fuzzyScoreLowered(query.toLowerCase(), text.toLowerCase());
+}
 
+/** `fuzzyScore` over text both sides have already lower-cased. */
+function fuzzyScoreLowered(q: string, t: string): number {
   if (q.length === 0) return 0;
   if (q.length > t.length) return -1;
 
@@ -135,23 +137,48 @@ const LABEL_PREFIX_FLOOR = 500;
  * weaker label matches, is unchanged.
  */
 export function scoreCommand(query: string, command: PaletteCommand): number {
-  const matches = (text: string) =>
-    !command.matchContiguous || text.toLowerCase().includes(query.toLowerCase())
-      ? fuzzyScore(query, text)
-      : -1;
-  const labelScore = matches(command.label);
+  return scoreLoweredCommand(query.toLowerCase(), command);
+}
+
+/**
+ * A command's label and keywords, lower-cased once. The palette keeps its
+ * command objects across keys, so each key ranks against this cache instead
+ * of lower-casing every label and keyword again.
+ */
+const loweredCommandText = new WeakMap<
+  PaletteCommand,
+  { label: string; keywords: readonly string[] }
+>();
+function lowered(command: PaletteCommand) {
+  let text = loweredCommandText.get(command);
+  if (!text) {
+    text = {
+      label: command.label.toLowerCase(),
+      keywords: (command.keywords ?? []).map((keyword) =>
+        keyword.toLowerCase(),
+      ),
+    };
+    loweredCommandText.set(command, text);
+  }
+  return text;
+}
+
+function scoreLoweredCommand(q: string, command: PaletteCommand): number {
+  const text = lowered(command);
+  const matches = (t: string) =>
+    !command.matchContiguous || t.includes(q) ? fuzzyScoreLowered(q, t) : -1;
+  const labelScore = matches(text.label);
   if (labelScore >= LABEL_PREFIX_FLOOR) return labelScore;
   let best = labelScore;
-  for (const kw of command.keywords ?? []) {
+  for (const kw of text.keywords) {
     const s = Math.min(matches(kw), LABEL_PREFIX_FLOOR - 1);
     if (s > best) best = s;
   }
   return best;
 }
 
-function textualTier(query: string, command: PaletteCommand): TextualTier {
-  const label = command.label.toLowerCase();
-  const normalized = query.toLowerCase();
+function textualTier(normalized: string, command: PaletteCommand): TextualTier {
+  const label = lowered(command).label;
   if (label === normalized) return 2;
   if (label.startsWith(normalized)) return 1;
   return 0;
@@ -187,13 +214,14 @@ export function rankCommands(
   }
 
   const byId = new Map(frecency.map((entry) => [entry.commandId, entry]));
+  const normalized = trimmed.toLowerCase();
   const scored: Array<
     ScoredCommand & { _idx: number; _tier: TextualTier; _boost: number }
   > = [];
   commands.forEach((command, idx) => {
-    const score = scoreCommand(trimmed, command);
+    const score = scoreLoweredCommand(normalized, command);
     if (score < 0) return;
-    const tier = textualTier(trimmed, command);
+    const tier = textualTier(normalized, command);
     // History never crosses textual tiers and never changes a fuzzy/keyword
     // result. It only resolves literal exact/prefix matches more helpfully.
     const boost =

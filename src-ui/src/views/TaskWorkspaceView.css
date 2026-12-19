@@ -1895,10 +1895,10 @@
   padding-inline: var(--k-space-1);
   font-weight: 600;
 }
-.task-room-message-text:has(.task-room-mention) > div {
+.task-room-message-text[data-leading-mention] > div {
   display: inline;
 }
-.task-room-message-text:has(.task-room-mention) > div > p:first-child {
+.task-room-message-text[data-leading-mention] > div > p:first-child {
   display: inline;
 }
 .task-room-status .action-overflow__trigger {

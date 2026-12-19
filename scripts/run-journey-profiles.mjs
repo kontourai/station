@@ -21,6 +21,11 @@ export const JOURNEYS = [
     ids: ['inbox-refresh', 'inbox-refresh-mobile'],
   },
   {
+    spec: 'tests/chat-dock-inbox-open.spec.ts',
+    grep: 'profiles background session projection updates with the Inbox open',
+    ids: ['session-projection-churn'],
+  },
+  {
     spec: 'tests/mobile-chat-composer.spec.ts',
     grep: 'virtualizes a long real transcript|profiles switching between authoritative conversations',
     ids: ['long-transcript-stream', 'conversation-switch'],
@@ -58,6 +63,11 @@ export const JOURNEYS = [
     spec: 'tests/task-first-home.spec.ts',
     grep: 'desktop active work reveals real files and task context beside usable chat',
     ids: ['desktop-workspace'],
+  },
+  {
+    spec: 'tests/task-first-home.spec.ts',
+    grep: 'profiles navigation between primary destinations',
+    ids: ['route-navigation', 'settings-search', 'palette-typing'],
   },
 ];
 export function validateJourneyProfile(
@@ -238,6 +248,59 @@ export function validateJourneyProfile(
           : null)
     )
       errors.push('missing/invalid input timing observation');
+    const stability = profile.layoutStability;
+    const sumShifts = (entries) =>
+      entries.reduce((total, entry) => total + entry.value, 0);
+    const near = (a, b) => Math.abs(a - b) < 1e-9;
+    if (
+      !stability ||
+      typeof stability.supported !== 'boolean' ||
+      stability.scope !== 'final-document' ||
+      !Array.isArray(stability.shifts) ||
+      !Array.isArray(stability.topSources) ||
+      (!stability.supported && stability.shifts.length > 0) ||
+      stability.shifts.some(
+        (entry) =>
+          !Number.isFinite(entry?.value) ||
+          entry.value < 0 ||
+          typeof entry.hadRecentInput !== 'boolean' ||
+          !Number.isFinite(entry.startTime) ||
+          entry.startTime < responsiveness?.phaseStartMs ||
+          entry.startTime > responsiveness?.phaseEndMs ||
+          !Array.isArray(entry.sources),
+      ) ||
+      stability.shiftCount < stability.shifts.length ||
+      (stability.shiftCount === stability.shifts.length &&
+        (!near(stability.cumulativeShift, sumShifts(stability.shifts)) ||
+          stability.unexpectedShiftCount !==
+            stability.shifts.filter((entry) => !entry.hadRecentInput).length ||
+          !near(
+            stability.unexpectedCumulativeShift,
+            sumShifts(
+              stability.shifts.filter((entry) => !entry.hadRecentInput),
+            ),
+          ))) ||
+      !(stability.largestUnexpectedSessionWindow >= 0) ||
+      stability.largestUnexpectedSessionWindow >
+        stability.unexpectedCumulativeShift + 1e-9
+    )
+      errors.push('missing/invalid layout stability observation');
+  }
+  if (id === 'route-navigation') {
+    const navigation = profile.observations;
+    if (
+      navigation?.hopCount !== 9 ||
+      !Array.isArray(navigation.hops) ||
+      navigation.hops.length !== 9 ||
+      navigation.hops.some(
+        (hop) =>
+          !Number.isFinite(hop?.pressToArrivalMs) ||
+          hop.pressToArrivalMs < 0 ||
+          !Number.isInteger(hop.placeholderFrames) ||
+          !Number.isFinite(hop.layoutShift),
+      )
+    )
+      errors.push('incomplete route navigation observation');
   }
   return errors;
 }
@@ -288,6 +351,46 @@ export function summarizeJourneyProfiles(profiles) {
                 ),
                 blockingOver50MedianMs: median(
                   group.map((p) => p.responsiveness.blockingOver50Ms),
+                ),
+              }
+            : {}),
+          ...(group.every((profile) => profile.inputTiming)
+            ? {
+                worstInteractionMedianMs: median(
+                  group.map(
+                    (p) => p.inputTiming.worstObservedInteractionMs ?? 0,
+                  ),
+                ),
+              }
+            : {}),
+          ...(group.every((profile) => profile.layoutStability)
+            ? {
+                layoutShiftMedian: median(
+                  group.map((p) => p.layoutStability.cumulativeShift),
+                ),
+                unexpectedLayoutShiftMedian: median(
+                  group.map((p) => p.layoutStability.unexpectedCumulativeShift),
+                ),
+              }
+            : {}),
+          ...(id === 'route-navigation' &&
+          group.every((profile) => profile.observations?.hops)
+            ? {
+                navigationPlaceholderFramesMedian: median(
+                  group.map((p) => p.observations.placeholderFrames),
+                ),
+                navigationArrivalTotalMedianMs: median(
+                  group.map((p) => p.observations.pressToArrivalMs),
+                ),
+                navigationHopArrivalMedianMs: Object.fromEntries(
+                  group[0].observations.hops.map((hop, index) => [
+                    `${hop.pass}:${hop.name}`,
+                    median(
+                      group.map(
+                        (p) => p.observations.hops[index].pressToArrivalMs,
+                      ),
+                    ),
+                  ]),
                 ),
               }
             : {}),

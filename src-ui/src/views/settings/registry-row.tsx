@@ -12,7 +12,8 @@
  */
 import type { SettingDefinition } from '@kontourai/station-contracts/settings-registry';
 import { Select } from '@kontourai/ui/react';
-import type { ReactNode } from 'react';
+import { type ReactNode, Suspense } from 'react';
+import { SkeletonBlock } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
 import {
   CUSTOM_ROW_RENDERERS,
@@ -98,17 +99,27 @@ export function renderSettingRow({
           className="setting-managed-fieldset"
           disabled={key === 'approvalGuardian' ? undefined : locked}
         >
-          <Custom
-            definition={
-              catalogEntry
-                ? { ...definition, label: catalogEntry.title }
-                : definition
+          {/* A lazily loaded editor waits in its own row while the rest of
+              the page shows. Settings search mounts its results in a
+              transition, where the page's own boundary would instead keep
+              the previous results on screen until the editor arrives. */}
+          <Suspense
+            fallback={
+              <SkeletonBlock count={1} label="Loading settings section" />
             }
-            value={value}
-            readOnly={locked}
-            provenance={provenance}
-            onChange={onChange}
-          />
+          >
+            <Custom
+              definition={
+                catalogEntry
+                  ? { ...definition, label: catalogEntry.title }
+                  : definition
+              }
+              value={value}
+              readOnly={locked}
+              provenance={provenance}
+              onChange={onChange}
+            />
+          </Suspense>
         </fieldset>
       </div>
     );

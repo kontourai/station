@@ -26,6 +26,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { markHomeStartPainted } from '../app-shell/after-home-paint';
 import { ChatWorkspacePane } from '../components/chat-dock/ChatDock';
 import { DockShell } from '../components/chat-dock/DockShell';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
@@ -391,12 +392,22 @@ async function expectWrapperPresent() {
 
 // Declared first: the flags are module-registry state shared by this file.
 describe('conversation open chunks', () => {
-  test('a mounted dock fetches the open chunks before any conversation needs them', async () => {
+  test('a mounted dock fetches the open chunks once Home has painted, before any conversation needs them', async () => {
     expect(openChunksLoaded).toEqual({
       revalidator: false,
       sdkOpenClient: false,
     });
     renderDockedChat();
+    // This document opened on Home: the preload is not one of the requests
+    // Home's first view waits on.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(openChunksLoaded).toEqual({
+      revalidator: false,
+      sdkOpenClient: false,
+    });
+    act(() => markHomeStartPainted());
     await vi.waitFor(
       () =>
         expect(openChunksLoaded).toEqual({

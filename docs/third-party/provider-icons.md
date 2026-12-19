@@ -1,7 +1,11 @@
 # Provider and integration icons
 
 `BrandIcon` renders bundled provider marks. Claude Code, Codex/OpenAI, Pi,
-Kiro and OpenCode use inline paths from the lazy-loaded `BrandMarks.tsx`.
+Kiro and OpenCode use inline paths from the lazy-loaded `BrandMarks.tsx`. The
+first-run engine cards on Home fetch it only after the first view
+(`markAfterHomePaint`): once Home's start composer has painted when the page
+opened on it, and at once when it opened on a chat or the open dock. Their
+tiles keep their size until the marks arrive.
 Muse Code, Cursor, Goose and Qwen Code use local SVG image assets under
 `src-ui/public/provider-icons/`. The Claude, Codex, Pi, Kiro, and OpenCode path data is taken from
 each provider's own published asset, retrieved 2026-09-25:

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import {
-  CHAT_DOCK_INBOX_EXIT_MS,
+  CHAT_DOCK_INBOX_EXIT,
   chatModelLabel,
   effectiveChatModelId,
   firstRunDockNudge,
@@ -163,19 +163,17 @@ describe('effectiveChatModelId (#3309)', () => {
     ).toBe('gpt-5');
   });
 
-  test('the exit budget equals the --motion-base token the exit CSS animates on', () => {
-    // Read from tokens.css, not restated: the CSS owns the duration and this
-    // constant owns when the element leaves the tree, so a drift between them
-    // deletes the panel mid-animation. Asserting the number against itself
-    // would prove nothing about that pairing.
+  test('the exit budget is the --motion-base token the exit CSS animates on, which follows the kit step', () => {
+    // The CSS owns the duration and the hook reads the same token when the
+    // panel closes, so the pairing is by name: a drift would delete the panel
+    // mid-animation.
+    expect(CHAT_DOCK_INBOX_EXIT).toBe('--motion-base');
     const tokens = readFileSync(
       path.resolve(import.meta.dirname, '..', 'tokens.css'),
       'utf8',
     );
-    const declared = tokens.match(/--motion-base:\s*([0-9.]+)(m?s);/);
-    expect(declared, 'expected --motion-base in tokens.css').not.toBeNull();
-    const ms = Number(declared?.[1]) * (declared?.[2] === 'ms' ? 1 : 1000);
-    expect(CHAT_DOCK_INBOX_EXIT_MS).toBe(ms);
+    // Station's step is the kit's, so a retune there reaches this exit.
+    expect(tokens).toMatch(/--motion-base:\s*var\(--k-dur\);/);
 
     // And the exit rule really does animate on that token rather than a
     // literal, so the pairing above is about the same duration.

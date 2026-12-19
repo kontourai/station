@@ -36,6 +36,11 @@
   position: relative;
   min-width: 0;
   border-radius: var(--radius-md);
+}
+
+/* Only a row arriving into a list that already drew rows enters
+   (RowArrival.tsx); a list's first rows open with their surface. */
+.inbox-row--arriving {
   animation: inbox-row-enter var(--motion-base) var(--ease-standard);
 }
 

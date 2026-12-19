@@ -10,7 +10,10 @@
   isolation: isolate;
 }
 
-#chat-dock .chat-message-anchor[data-history-entry] > .message-row {
+/* History is shown, not arriving: wherever a transcript renders (the dock,
+   the chat workspace pane, a child's transcript), a row the conversation
+   already had stays still when it mounts or scrolls back into view. */
+.chat-message-anchor[data-history-entry] > .message-row {
   animation-name: none;
 }
 
@@ -887,7 +890,7 @@
   > .chat-stream-status[data-chat-stream-status]:not(:has(button)):has(
     ~ .chat-input
   )
-  > span {
+  > .chat-stream-status__label {
   padding: var(--k-space-1) var(--k-space-2);
   border: var(--k-border-thin) solid var(--k-line-strong);
   border-radius: var(--k-radius-control);
