@@ -535,11 +535,15 @@ test.describe('Project lifecycle', () => {
     });
     await expect(create).toBeInViewport({ ratio: 1 });
     await create.click();
-    const select = dialog.getByRole('button', { name: 'Select Project' });
+    const recovery = page.getByRole('dialog', { name: 'Finish setup' });
+    const select = recovery.getByRole('button', {
+      name: 'Select project',
+      exact: true,
+    });
     await expect(select).toBeEnabled();
     blockCatalog = false;
     await select.click();
-    await expect(dialog).toHaveCount(0);
+    await expect(recovery).toHaveCount(0);
     expect(creations).toBe(1);
     await expect(page).toHaveURL(/\/$/);
     await expect(

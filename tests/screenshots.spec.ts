@@ -6456,7 +6456,6 @@ function channelNavigationScreens(): Screen[] {
               return;
             }
             if (scene === 'rail' || scene === 'attention') {
-              const needsYouBadge = '[title="Needs you: 1"]';
               if (scene === 'rail') {
                 const collapse = page.getByRole('button', {
                   name: 'Collapse workspace map',
@@ -6473,9 +6472,12 @@ function channelNavigationScreens(): Screen[] {
                   name: /^Onboarding revamp views/,
                 });
                 await expect(project).toHaveAccessibleName(/Needs you: 1/);
-                const badge = sidebar.locator(needsYouBadge);
-                await expect(badge).toBeVisible();
-                await expect(badge).toHaveText('1');
+                const projectRow = sidebar
+                  .locator('.sidebar__project-row')
+                  .filter({ has: project });
+                await expect(
+                  projectRow.getByText('1', { exact: true }),
+                ).toBeVisible();
                 await project.click();
                 const views = page.getByRole('dialog', {
                   name: 'Onboarding revamp views',

@@ -7,6 +7,7 @@ import {
 
 import {
   enableChatWorkspacePreview,
+  fulfillStationShellRead,
   mockShellRecoveryStatus,
 } from './helpers/station-shell-fixtures';
 
@@ -115,6 +116,8 @@ async function seedRoutes(page: Page) {
     const url = new URL(route.request().url());
     const path = url.pathname;
 
+    if (path === '/api/attention' && (await fulfillStationShellRead(route)))
+      return;
     if (path === '/api/system/status') {
       await route.fulfill(
         json({
