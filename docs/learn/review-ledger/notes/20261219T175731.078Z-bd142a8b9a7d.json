@@ -1,0 +1,17 @@
+{
+  "revision": "2057b44f30b07e07481df3675ee6465920f95cb8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"chat.css adds citation pill, excerpt, sent-card, inline-link and ::highlight(station-citation) styles beside the existing source-quote rules; checked citing pages' layout and responsive claims, which remain accurate.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"chat.css adds citation pill, excerpt, sent-card, inline-link and ::highlight(station-citation) styles beside the existing source-quote rules; checked citing pages' layout and responsive claims, which remain accurate.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/placement.md","note":"chat.css adds citation pill, excerpt, sent-card, inline-link and ::highlight(station-citation) styles beside the existing source-quote rules; checked citing pages' layout and responsive claims, which remain accurate.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"chat.css adds citation pill, excerpt, sent-card, inline-link and ::highlight(station-citation) styles beside the existing source-quote rules; checked citing pages' layout and responsive claims, which remain accurate.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"chat.css adds citation pill, excerpt, sent-card, inline-link and ::highlight(station-citation) styles beside the existing source-quote rules; checked citing pages' layout and responsive claims, which remain accurate.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"chat.css adds citation pill, excerpt, sent-card, inline-link and ::highlight(station-citation) styles beside the existing source-quote rules; checked citing pages' layout and responsive claims, which remain accurate.","inputs":["src-ui/src/components/chat/chat.css"]}
+  ]
+}

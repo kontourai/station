@@ -1,0 +1,7 @@
+{
+  "revision": "6750300631588c52e9d8838791810437a3f72fa8",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Rechecked 3.3 after the review fixes: native item and pill are preview-gated (CitationSelectionToolbar phoneOffers, ConversationBody renders CitationPill only with the preview), touch places the floating button below the selection, the editor has Go to source plus Save/Done and the chip × removes, the read-back records the answer's revision at that moment, reconciliation by caret, and the layout journey in answer-quoting.spec.ts.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat/MessageBubble.tsx","src-ui/src/components/chat/chat.css","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/hooks/useChatInput.ts","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

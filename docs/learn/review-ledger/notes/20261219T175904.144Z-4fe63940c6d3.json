@@ -1,0 +1,17 @@
+{
+  "revision": "2057b44f30b07e07481df3675ee6465920f95cb8",
+
+  "notes": [
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"The registry adds the constructor-owned UI-only 'citations' preview (rememberConsumer) with a lifecycle record and settings row; checked citing pages' claims about the registry and preview lifecycle remain accurate.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The registry adds the constructor-owned UI-only 'citations' preview (rememberConsumer) with a lifecycle record and settings row; checked citing pages' claims about the registry and preview lifecycle remain accurate.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The registry adds the constructor-owned UI-only 'citations' preview (rememberConsumer) with a lifecycle record and settings row; checked citing pages' claims about the registry and preview lifecycle remain accurate.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"The registry adds the constructor-owned UI-only 'citations' preview (rememberConsumer) with a lifecycle record and settings row; checked citing pages' claims about the registry and preview lifecycle remain accurate.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The registry adds the constructor-owned UI-only 'citations' preview (rememberConsumer) with a lifecycle record and settings row; checked citing pages' claims about the registry and preview lifecycle remain accurate.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The registry adds the constructor-owned UI-only 'citations' preview (rememberConsumer) with a lifecycle record and settings row; checked citing pages' claims about the registry and preview lifecycle remain accurate.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]}
+  ]
+}

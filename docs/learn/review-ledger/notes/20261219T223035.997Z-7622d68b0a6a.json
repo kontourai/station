@@ -1,0 +1,7 @@
+{
+  "revision": "cdc15829694095f7e45b9a658a5d10723cde145c",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Only removed the export keyword from helpers no other file uses (code-health gate); behavior unchanged, and this page's claims about the source remain accurate.","inputs":["src-ui/src/utils/answer-quotes.ts"]}
+  ]
+}
