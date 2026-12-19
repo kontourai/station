@@ -1,3 +1,4 @@
+import { useConnections } from '@kontourai/station-connect';
 import type { AuthorityObservation } from '@kontourai/station-contracts/authority-observation';
 import {
   type TerminalLaunchProfile,
@@ -13,6 +14,7 @@ import { useMemo } from 'react';
 import { borrowTerminalSessionStore } from '../components/coding-layout/terminalSessionStore';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
+import { isPinnedConnection } from '../platform/native/pinnedConnection';
 
 /**
  * What the viewer may do with terminals. A plugin principal holds no terminal
@@ -84,6 +86,7 @@ function startSession(
 
 export function useRelatedTerminalSessions(): RelatedTerminalSessions {
   const { apiBase, connectionId } = useApiBase();
+  const pinned = isPinnedConnection(useConnections().activeConnection);
   const { observation } = useAuthorityPersistence();
   const authority = viewerTerminalAuthority(observation);
   return useMemo(
@@ -104,7 +107,11 @@ export function useRelatedTerminalSessions(): RelatedTerminalSessions {
         return typeof slug === 'string' ? slug : null;
       },
       async running(scope, terminalId) {
-        const borrowed = borrowTerminalSessionStore(apiBase, connectionId);
+        const borrowed = borrowTerminalSessionStore(
+          apiBase,
+          connectionId,
+          pinned,
+        );
         try {
           const records = await borrowed.store.list(scope);
           return records.some(
@@ -119,7 +126,11 @@ export function useRelatedTerminalSessions(): RelatedTerminalSessions {
         }
       },
       start(scope, launch) {
-        const borrowed = borrowTerminalSessionStore(apiBase, connectionId);
+        const borrowed = borrowTerminalSessionStore(
+          apiBase,
+          connectionId,
+          pinned,
+        );
         if (borrowed.store.failure) borrowed.store.restart();
         return startSession(
           borrowed.store.open(scope, { cols: 80, rows: 24, launch }),
@@ -132,6 +143,6 @@ export function useRelatedTerminalSessions(): RelatedTerminalSessions {
         );
       },
     }),
-    [apiBase, authority, connectionId],
+    [apiBase, authority, connectionId, pinned],
   );
 }

@@ -154,6 +154,16 @@ The desktop side of L10 works as follows.
   and home in its own keychain service. The client id is derived from the
   install id and that key, so enrolling again with the same key replaces
   the device record, and a new key after a keychain reset gets a new id.
+- **Sockets and uploads.** The webview cannot trust the listener's key, so
+  for a host-enrolled Station the desktop opens terminal and voice sockets
+  itself ([`pinned_socket.rs`](../../src-desktop/src/pinned_socket.rs)),
+  over TLS that trusts only that key, and relays frames to the webview. It
+  opens only the terminal and voice socket paths and sends no credential:
+  a terminal socket is admitted by the ticket the webview fetched through
+  the pinned request broker, and voice on the pinned listener is
+  credential-free speech, as desktop voice is on its own port. Attachment
+  uploads go through `station_native_attachment_upload`, which sends the
+  stage grant, never the credential, over the same pinned connection.
 - **The saved Station** has setup source `existing` and no `localService`,
   so the sidecar and service paths never treat it as one they own.
 - **The CLI** shares the saved Stations and the keychain. Until it has a
@@ -164,9 +174,10 @@ The desktop side of L10 works as follows.
 
 An independent review of this slice found the CLI and self-provision paths
 above before it shipped; tests for both fail when their refusal is removed.
-Two gaps remain. A connect that fails after its first saved-Station write
-leaves a `requires-auth` entry, and the next attempt saves under a new name.
-An earlier app build has no prefix refusal, so after a downgrade it would
+A connect that fails after its first saved-Station write removes that
+entry, its pending credential and any credential it wrote, so the next
+attempt saves under the same name. One gap remains: an earlier app build
+has no prefix refusal, so after a downgrade it would
 send the credential over ordinary TLS to the enrolled origin, which only a
 certificate the person's own trust store accepts for `127.0.0.1` could
 answer.
@@ -181,10 +192,8 @@ Not built yet: credential rotation, host key rotation, the device-proof
 requirement for privileged requests on the listener, binding terminal
 tickets to the listener that issued them, use by the CLI, the app-only
 sidecar and background setup, and the retirement of `local-grant.secret`.
-Terminal, voice and attachment-upload connections open from the webview
-directly and cannot reach the pinned listener, so they do not work on a
-Station connected this way yet; the tray's client count and the
-notification feed are refused for it. Reconnect after revocation is not
+The tray's client count and the notification feed are refused for a
+Station connected this way. Reconnect after revocation is not
 built: a revoked credential gets the plain refusal. Evidence items S3, S4
 and S7 are open; S5 and S6 are covered at the broker and command
 boundaries but not yet in a packaged app.
