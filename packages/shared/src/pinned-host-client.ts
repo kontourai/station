@@ -429,9 +429,12 @@ function refusal(response: PinnedHostResponse): PinnedHostError {
         : typeof nested?.code === 'string'
           ? nested.code
           : '';
+  // The host's own code never enters a message. Messages reach the person's
+  // terminal, and a refusal is named by one of our own states.
+  const state = REFUSAL_STATES[code] ?? 'enrollment-refused';
   return new PinnedHostError(
-    REFUSAL_STATES[code] ?? 'enrollment-refused',
-    `Station refused the connection request (${code || response.status}).`,
+    state,
+    `Station refused the connection request (${state}).`,
   );
 }
 
