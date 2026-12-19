@@ -1,7 +1,7 @@
 import { PNG } from 'pngjs';
 import { expect, test } from 'vitest';
 import { echoTimes, keyFrames } from '../../tests/helpers/composer-echo';
-import { summarizeLayoutShifts } from '../../tests/helpers/journey-profile';
+import { summarizeLayoutShifts } from '../../tests/helpers/layout-shift-summary';
 import {
   main,
   summarizeJourneyProfiles,
