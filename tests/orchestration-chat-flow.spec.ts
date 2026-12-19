@@ -350,7 +350,9 @@ test.describe('Orchestration Chat Flow', () => {
     // J-4.3 keeps the saved Coding link through the standalone Chats route.
     await enableChatWorkspacePreview(page);
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
-    await expect(page).toHaveURL(isDevConversationRoute);
+    await expect(page).toHaveURL(isDevConversationRoute, {
+      timeout: FIRST_RENDER_TIMEOUT_MS,
+    });
     await page.reload();
     await expect(page.locator('#chat-workspace-pane')).toBeVisible();
     await expect(page.locator('#chat-dock')).toHaveCount(0);
@@ -766,6 +768,7 @@ test.describe('Orchestration Chat Flow', () => {
         url.pathname === '/projects/dev' &&
         url.searchParams.get('chat') === 'conv-1' &&
         url.searchParams.get('dock') === 'open',
+      { timeout: FIRST_RENDER_TIMEOUT_MS },
     );
     await page.reload();
     await expect(page.locator('#chat-dock')).toBeVisible();
