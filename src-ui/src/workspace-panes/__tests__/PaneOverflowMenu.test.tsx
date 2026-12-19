@@ -90,6 +90,15 @@ describe('PaneOverflowMenu', () => {
       name: 'Reload without cache',
     });
     expect(reload.getAttribute('aria-keyshortcuts')).toBe('Meta+Shift+R');
+    // #5899: the shortcut is the shared keycap; a value hint stays plain text.
+    expect(
+      reload.querySelector('.pane-menu__hint kbd.keycap')?.textContent,
+    ).toBe('⇧⌘R');
+    expect(
+      within(menu)
+        .getByRole('menuitem', { name: 'Console: 2 new' })
+        .querySelector('kbd'),
+    ).toBeNull();
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Screenshot' }));
     expect(onScreenshot).toHaveBeenCalledOnce();
     expect(screen.queryByRole('menu')).toBeNull();

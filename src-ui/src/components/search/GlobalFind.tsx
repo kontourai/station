@@ -47,6 +47,7 @@ import {
 } from './work-search-row';
 import '../CommandPalette.css';
 import './GlobalFind.css';
+import { Keycap } from '../Keycap';
 
 export function SearchSourceWarnings({
   data,
@@ -767,7 +768,7 @@ export function GlobalFind({
                       !guided && !prefixed && row.id !== ask?.id,
                     )}
                     {row.shortcut && shell.keyboardLegend ? (
-                      <kbd className="command-palette__key">{row.shortcut}</kbd>
+                      <Keycap>{row.shortcut}</Keycap>
                     ) : (guided ? row.kind : (row.action ?? row.kind)) ? (
                       <span className="command-palette__option-group">
                         {guided ? row.kind : (row.action ?? row.kind)}

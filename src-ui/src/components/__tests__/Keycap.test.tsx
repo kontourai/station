@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -16,21 +16,6 @@ import { Keycap } from '../Keycap';
 
 const SRC_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const KEYCAP_CSS = join('components', 'Keycap.css');
-
-/**
- * Surfaces still drawing a raw `<kbd>` because an open pull request is
- * reworking them. Each moves to `Keycap` when it lands; the list only
- * shrinks. Their `.command-palette__key` is the canonical rule's alias.
- */
-const PENDING_RAW_KBD = new Set(
-  [
-    'components/CommandPalette.tsx',
-    'components/search/GlobalFind.tsx',
-    'components/chat-dock/ChatWorkspaceLists.tsx',
-    'components/project-sidebar/QuietSidebar.tsx',
-    'components/notifications/NotificationContainer.tsx',
-  ].map((path) => path.split('/').join(sep)),
-);
 
 const HEIGHT_PROPERTIES =
   /^(?:height|min-height|max-height|line-height|font|font-size|box-sizing|padding(?:-(?:top|bottom|block(?:-start|-end)?))?|border(?:-(?:width|top|bottom|block(?:-start|-end)?)(?:-width)?)?)$/;
@@ -96,19 +81,9 @@ describe('Keycap', () => {
     const raw = sources('.tsx').filter(
       (path) =>
         path !== join('components', 'Keycap.tsx') &&
-        !PENDING_RAW_KBD.has(path) &&
         /<kbd[\s>]/.test(readFileSync(join(SRC_ROOT, path), 'utf8')),
     );
     expect(raw, 'Render <Keycap> instead of <kbd>').toEqual([]);
-  });
-
-  test('the pending list names only files that still draw a raw kbd', () => {
-    for (const path of PENDING_RAW_KBD) {
-      expect(
-        readFileSync(join(SRC_ROOT, path), 'utf8'),
-        `${path} no longer draws <kbd>; remove it from PENDING_RAW_KBD`,
-      ).toMatch(/<kbd[\s>]/);
-    }
   });
 
   test('no stylesheet changes a keycap’s height', () => {
@@ -125,7 +100,7 @@ describe('Keycap', () => {
     expect(placementClasses.size).toBeGreaterThan(0);
     const keycapSubject = (compound: string) =>
       /^kbd\b|[^\w-]kbd\b/.test(compound) ||
-      /\.(?:keycap|command-palette__key)(?![\w-])/.test(compound) ||
+      /\.keycap(?![\w-])/.test(compound) ||
       [...placementClasses].some((name) =>
         new RegExp(`\\.${name}(?![\\w-])`).test(compound),
       );

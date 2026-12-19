@@ -125,6 +125,7 @@ import {
 } from './ResponsiveDialogSurface';
 import { Empty, ErrorState, SkeletonBlock } from './state';
 import './CommandPalette.css';
+import { Keycap } from './Keycap';
 
 const PaletteOverlayContext = createContext<{
   onClose: () => void;
@@ -1487,9 +1488,7 @@ export function CommandPalette() {
                 setActiveIndex(0);
               }}
             />
-            {showKeyboardHints && (
-              <kbd className="command-palette__key">esc</kbd>
-            )}
+            {showKeyboardHints && <Keycap>esc</Keycap>}
           </div>
         </div>
 
@@ -1649,9 +1648,7 @@ export function CommandPalette() {
                           )}
                         </span>
                         {cmd.shortcut && showKeyboardHints ? (
-                          <kbd className="command-palette__key">
-                            {cmd.shortcut}
-                          </kbd>
+                          <Keycap>{cmd.shortcut}</Keycap>
                         ) : cmd.kind ? (
                           <span className="command-palette__option-group">
                             {cmd.kind}
