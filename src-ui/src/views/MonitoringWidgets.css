@@ -97,29 +97,12 @@
 
 /* Settled dots are static. The base rule used to pulse, and `.status-dot` is
    shared with the integration list, so every integration dot pulsed forever
-   once this sheet loaded. No component emits `.status-dot-connecting` today. */
-.status-dot-connecting {
-  background: var(--health-warning);
-  animation: statusPulse var(--motion-status-breathe) var(--ease-standard)
-    infinite;
-}
+   once this sheet loaded. */
 .status-dot-error {
   background: var(--health-error);
 }
 .status-dot-disconnected {
   background: var(--text-tertiary);
-}
-
-@keyframes statusPulse {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 0.5;
-    transform: scale(0.85);
-  }
 }
 
 .monitoring-summary {
@@ -467,7 +450,7 @@
   flex-shrink: 0;
 }
 
-@keyframes pulse {
+@keyframes agent-status-pulse {
   0%,
   100% {
     opacity: 1;
@@ -508,7 +491,8 @@
 .agent-status.running {
   background: var(--bg-tertiary);
   color: var(--success-text);
-  animation: pulse var(--motion-status-breathe) var(--ease-standard) infinite;
+  animation: agent-status-pulse var(--motion-status-breathe)
+    var(--ease-standard) infinite;
 }
 .agent-status.historical-status {
   background: var(--text-tertiary);
@@ -543,17 +527,16 @@
   margin-top: 0.75rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--border-primary);
-  animation: slideDown var(--motion-slow) var(--ease-out);
+  animation: running-conversations-enter var(--motion-slow) var(--ease-out);
 }
 
-@keyframes slideDown {
+/* Opacity and a small travel, per the entrance grammar (docs/design/motion.md).
+   This used to grow `max-height` from 0 to 200px, a layout animation that also
+   clipped a longer list until it finished. */
+@keyframes running-conversations-enter {
   from {
     opacity: 0;
-    max-height: 0;
-  }
-  to {
-    opacity: 1;
-    max-height: 200px;
+    translate: 0 -4px;
   }
 }
 

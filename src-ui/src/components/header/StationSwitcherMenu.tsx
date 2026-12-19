@@ -19,8 +19,10 @@ import { toastStore } from '../../contexts/ToastContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useManagedRemoteClientsLimit } from '../../hooks/useManagedRemoteClientsRefusal';
 import { useStationProbes } from '../../hooks/useStationProbes';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useThisDeviceAccess } from '../../hooks/useThisDeviceAccess';
 import { copyToClipboard } from '../../lib/clipboard';
+import { type FleetRequest, MANAGE_FLEET_EVENT } from '../../lib/newChatIntent';
 import { readRecentStations } from '../../lib/recentStations';
 import { reachPhrase } from '../../lib/stationReach';
 import {
@@ -34,7 +36,11 @@ import {
   switchRowWord,
 } from '../../lib/stationSwitcher';
 import { describeStationFailure } from '../../utils/stationFailure';
-import { STATION_PATH } from '../../views/station/station-sections';
+import {
+  STATION_FLEET_PATH,
+  STATION_FLEET_PREVIEW,
+  STATION_PATH,
+} from '../../views/station/station-sections';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { InlineLink } from '../InlineLink';
 import { ManagedRemoteClientsNote } from '../managed/ManagedRemoteClientsNote';
@@ -73,6 +79,25 @@ function showError(text: string) {
   toastStore.show(text, undefined, 5000, undefined, undefined, 'error');
 }
 
+function openFleet() {
+  const detail: FleetRequest = {};
+  const request = new CustomEvent(MANAGE_FLEET_EVENT, {
+    cancelable: true,
+    detail,
+  });
+  if (window.dispatchEvent(request))
+    navigationStore.navigate(STATION_FLEET_PATH);
+  else if (detail.blocked) {
+    toastStore.upsert({
+      message: {
+        starting: 'Wait for this chat to start, then open Fleet.',
+        hidden: 'Close the chat dock to bring your Home draft to Fleet.',
+        project: 'Check the Project for this draft before opening Fleet.',
+      }[detail.blocked],
+    });
+  }
+}
+
 type StationMenuProps = {
   anchor: HTMLElement;
   connections: SavedConnection[];
@@ -97,9 +122,8 @@ type StationMenuProps = {
 
 /**
  * The Station menu: the Station in use and how it is reached, the other
- * Stations this browser saved to switch to, then Connect a device and Manage
- * Station. Forgetting a Station, its details and every other action live on
- * the Station page.
+ * Stations this browser saved to switch to, then shortcuts for device
+ * pairing, Fleet (when enabled) and the Station page.
  *
  * At every width the menu asks the Station whether this browser may invite
  * another device, and offers Connect a device only on a fresh yes: the
@@ -146,6 +170,7 @@ function StationMenuSurface({
   deviceAccessLine?: string;
 }) {
   const conditions = useStationConditions();
+  const fleet = useSurfaceVisibilityFlags().has(STATION_FLEET_PREVIEW);
   const retryRef = useRef<HTMLButtonElement>(null);
   // #4519: under the managed limit "Connect a device" is disabled, and the
   // policy's sentence and Get help link show below it, as on every other
@@ -466,6 +491,19 @@ function StationMenuSurface({
               }}
             >
               {PAIRING_LABELS.connectDevice}
+            </button>
+          )}
+          {fleet && (
+            <button
+              type="button"
+              role="menuitem"
+              className="menu-row"
+              onClick={() => {
+                onClose();
+                openFleet();
+              }}
+            >
+              Manage fleet
             </button>
           )}
           <button
