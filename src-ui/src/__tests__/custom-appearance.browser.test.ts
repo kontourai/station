@@ -196,25 +196,32 @@ describe('custom appearance in Chromium', () => {
     expect(await bodySize()).not.toBe('18px');
   });
 
-  test('the dock keeps the page covered while its inline panes share a background', async () => {
+  // docs/decisions/custom-appearance.md: over a scene the chat list takes the
+  // bar's panel share, and the details card stands on the whole panel, so
+  // text over the moon or sun stays readable in each.
+  test('the dock keeps the page covered: its chat list takes the bar share, its details card the whole panel', async () => {
     const base = await page.addStyleTag({
       content: `:root { --k-bg: #101820; --k-panel: #16212c }
         .chat-dock-inbox, .session-context-card { background-color: var(--k-panel); }`,
     });
     const colors = () =>
-      page
-        .locator('.chat-dock-inbox, .session-context-card')
-        .evaluateAll((panes) =>
-          panes.map((pane) => getComputedStyle(pane).backgroundColor),
-        );
+      Promise.all(
+        ['.chat-dock-inbox', '.session-context-card'].map((selector) =>
+          page
+            .locator(selector)
+            .evaluate((pane) => getComputedStyle(pane).backgroundColor),
+        ),
+      );
     const solid = ['rgb(22, 33, 44)', 'rgb(22, 33, 44)'];
     try {
       expect(await colors()).toEqual(solid);
       await harness('setVisual', { landscape: 1, panelOpacity: 0.5 });
       const tint = await colors();
-      expect(tint).toHaveLength(2);
-      expect(tint[0]).toBe(tint[1]);
-      expect(tint[0]).toMatch(/0\.3\)$/);
+      expect(tint[0], 'the chat list').toMatch(/ \/ 0\.72\)$/);
+      // The whole panel colour, with no alpha.
+      expect(tint[1], 'the details card').toMatch(
+        /^(rgb\(22, 33, 44\)|color\(srgb [0-9. ]+\))$/,
+      );
       expect(
         await page
           .locator('.chat-dock__workspace')
