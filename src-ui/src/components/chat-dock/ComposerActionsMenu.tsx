@@ -163,7 +163,7 @@ export function ComposerActionsMenu({
         onClick={run(onStartMention)}
       >
         Mention a file or chat
-        <kbd className="composer-actions-menu__item-hint">@</kbd>
+        <Keycap>@</Keycap>
       </button>,
     );
   if (onOpenSavedDrafts)
