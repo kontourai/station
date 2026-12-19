@@ -98,7 +98,7 @@ ready before the first animation frame, the intro is skipped.
 visible intro time for the one launch presentation, so bootstrap handoffs do
 not replay it. Pending
 platform setup, shared-Project entry and authority observation supply their own
-current stage text; labels use Hanken Grotesk and a small entrance transition.
+current stage text. Labels use the interface font and a small entrance transition.
 There is no timer-driven sequence of invented loading stages. Reduced motion
 uses the completed static lockup and track without waiting or fading. Hidden
 documents pause the intro clock. Desktop observation starts the animation only
@@ -266,11 +266,11 @@ account file and no server state, so an older server is unaffected.
   family name. They are applied as `--st-font-ui` and `--st-font-mono`, which
   tokens.css reads into `--font-sans` and `--font-mono` ahead of Station's own
   stacks, and the kit's `--k-font-ui` and `--k-font-mono` are set to the same
-  stack, so kit components follow. With no choice nothing is set on the root
-  and each keeps its own face: Station's chrome is DM Sans and
-  JetBrains Mono, while kit components still read the kit's Hanken Grotesk and
-  IBM Plex Mono, an existing difference this setting does not remove. A custom
-  name is validated, never escaped: letters, digits, spaces and `. _ + -`, up
+  stack. With no choice, Station and shared controls both use DM Sans for
+  interface text and JetBrains Mono for code. The defaults live in
+  [tokens.css](../../src-ui/src/tokens.css) and apply before first paint.
+  Reset removes the inline choice for that role without changing the other.
+  A custom name accepts letters, digits, spaces and `. _ + -`, up
   to 64 characters, and it is applied inside quotes with a generic fallback.
   Anything else is the default. The terminal view draws on a canvas with its own
   font and is not affected.

@@ -2,15 +2,10 @@
    Import this file first in index.css.
    Color tokens stay in the themed :root blocks in index.css. */
 
-:root {
-  /* Font families. The person's interface and code fonts (Settings →
-     Appearance) arrive as inline `--st-font-ui` and `--st-font-mono` on the
-     root, with the kit's `--k-font-ui` and `--k-font-mono` set to the same
-     stack (lib/font-preferences.ts, public/startup-theme.js); the stacks after
-     the comma are Station's own, used when none is chosen, and the kit keeps
-     its own faces then. Read a family token (--k-font-* in new CSS), never a
-     literal: a font setting changes them in one place. */
-  --font-sans: var(
+/* The kit loads after Station and declares defaults on :root. Keep one
+   family per role even before startup. Inline font choices still win. */
+html:root {
+  --k-font-ui: var(
     --st-font-ui,
     "DM Sans",
     "DM Sans Fallback",
@@ -18,7 +13,7 @@
     system-ui,
     sans-serif
   );
-  --font-mono: var(
+  --k-font-mono: var(
     --st-font-mono,
     "JetBrains Mono",
     "SF Mono",
@@ -26,6 +21,12 @@
     "Cascadia Code",
     monospace
   );
+}
+
+:root {
+  /* Older Station components follow the same roles as new kit controls. */
+  --font-sans: var(--k-font-ui);
+  --font-mono: var(--k-font-mono);
 
   /* Type sizes are the --st-* roles below (set per density and text size
      further down), so a size changes in one place. The old --text-* names

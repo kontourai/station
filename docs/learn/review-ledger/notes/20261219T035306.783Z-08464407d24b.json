@@ -1,0 +1,7 @@
+{
+  "revision": "c46a59d9ea21c3c63aff660e5e52414bd374be95",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Settings now points guests' sign-in address setup at Project settings, People and access, Sharing setup or Sign-in address, and documents Guest sign-in address, Link settings, Password only and Use default. All labels exist in AccessSection and InviteFlow.","inputs":["docs/user/settings.md","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]}
+  ]
+}

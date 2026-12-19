@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { GuestProjectAccessView } from '../GuestProjectAccessView';
+import { GuestReviewLink } from '../GuestReviewLink';
 
 const apiBase = 'https://station.example.test';
 const owner = humanPrincipal('deployment', 'owner', 'Owner');
@@ -183,6 +184,35 @@ vi.mock('../../../hooks/useUnsavedGuard', () => ({
 }));
 
 afterEach(() => vi.unstubAllGlobals());
+
+test('a local guest can manage access without exposing a link or operator controls', async () => {
+  const stub: Stub = {
+    posts: [],
+    access: () => envelope(adminView({ invitationOrigin: 'https://[::1]' })),
+    observe: () => observation(['orchestration:read', 'orchestration:operate']),
+    mutate: () => {
+      throw new Error('Unexpected write');
+    },
+  };
+  stubFetch(stub);
+  mount();
+  await screen.findByText(/Ask the Station operator to set an HTTPS/);
+  expect(screen.getByText('Project members')).toBeTruthy();
+  expect(
+    screen.queryByRole('button', {
+      name: /Sign-in address|Create link|Copy link/,
+    }),
+  ).toBeNull();
+  expect(stub.posts).toEqual([]);
+});
+
+test('no thread link is offered from a loopback browser', () => {
+  expect(window.location.hostname).toBe('localhost');
+  render(<GuestReviewLink number={1} getLink={vi.fn()} />);
+  expect(
+    screen.queryByRole('button', { name: 'Copy link to thread 1' }),
+  ).toBeNull();
+});
 
 test('an approved admin creates a manual invitation link stamped with the captured actor', async () => {
   const stub: Stub = {
@@ -424,12 +454,7 @@ test("a 401 refusal re-reads the list and points at this browser's approval, not
   expect(stub.posts).toHaveLength(1);
 });
 
-test('a confirmation opened under one scope never submits as a newer cached scope', async () => {
-  // The capture seam: a revoke confirmation holds scope A, then a refresh
-  // replaces the cached administration with scope B (same local id/slug,
-  // different station identity) before Confirm. The client must send A's
-  // captured intent — never silently retarget onto B. Server scope/actor
-  // checks stay the authority; this only proves no B mutation is sent.
+test('a Station change retires the old confirmation and requires a fresh decision', async () => {
   const contributor = humanPrincipal(
     'deployment',
     'guest-contributor',
@@ -478,8 +503,12 @@ test('a confirmation opened under one scope never submits as a newer cached scop
     scope: { ...viewA.scope, stationId: 'station-two' },
   };
   client.setQueryData(accessKey, current);
-  // Only the station identity changed, so the stale confirmation stays
-  // open; confirming it must still send scope A with actor A.
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Confirm change' })).toBeNull(),
+  );
+  expect(stub.posts).toHaveLength(0);
+  const fresh = screen.getAllByRole('button', { name: 'Revoke access' });
+  fireEvent.click(fresh[fresh.length - 1]);
   fireEvent.click(
     await screen.findByRole('button', { name: 'Confirm change' }),
   );
@@ -491,7 +520,7 @@ test('a confirmation opened under one scope never submits as a newer cached scop
     expectedActor: admin.id,
   });
   const sentScope = stub.posts[0].body.scope as Record<string, string>;
-  expect(sentScope.stationId).toBe('station-one');
+  expect(sentScope.stationId).toBe('station-two');
   expect(sentScope.portableProjectId).toBe('prj_shared');
   expect(sentScope.localProjectId).toBe('local-one');
 });

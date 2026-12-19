@@ -14,6 +14,7 @@ import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod/v3';
 import {
+  attestedBrowserVisibleHost,
   attestedProxyPeerAddress,
   getDirectSocketAddress,
   getRuntimeNativeDeviceProofPrincipal,
@@ -23,15 +24,25 @@ import {
 import { readVerifiedNativeVirtualApplicationRequest } from '../../services/connections/virtual-application.js';
 import { localAccountSignOutOrigin } from '../../services/identity/account-signout-origins.js';
 import type { LoadedDeploymentAuthentication } from '../../services/identity/deployment-authentication-loader.js';
+import type { LoadedLocalAccounts } from '../../services/identity/local-account-runtime.js';
 import { ProjectMembershipRefusal } from '../../services/projects/project-membership-store.js';
+
+const invitationPreview = z
+  .object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) })
+  .strict();
+const invitationAcceptance = invitationPreview.extend({
+  // Existing native and relay clients use token-only requests.
+  expectedActor: z.string().min(1).max(2048).optional(),
+});
 
 /** Narrow account endpoint owner. Loading this surface grants no personal-device API scope. */
 export function createDeploymentAuthenticationRoutes(
-  authentication?: LoadedDeploymentAuthentication,
+  authentication?: LoadedDeploymentAuthentication | LoadedLocalAccounts,
   acceptInvitation?: (
     request: Request,
     token: string,
     environment: unknown,
+    expectedActor?: string,
   ) => Promise<ProjectMembershipScope>,
   previewInvitation?: (token: string) => Promise<ProjectInvitationPreview>,
   signOutBrowserOrigins: readonly string[] = [],
@@ -162,7 +173,39 @@ export function createDeploymentAuthenticationRoutes(
     }
     await next();
   });
-  app.get('/', (c) => c.json({ data: authentication!.service.describe() }));
+  app.get('/', (c) => {
+    const provider = authentication!;
+    const data = provider.service.describe();
+    if (!('accountDirectory' in provider)) return c.json({ data });
+    // Same-origin GETs usually have no Origin header. The Station UI proxy
+    // attests the browser-facing authority. These hints only narrow the menu,
+    // never admit a request or alter a provider's ceremony checks.
+    const origin = c.req.header('Origin');
+    const host =
+      attestedBrowserVisibleHost({
+        environment: c.env,
+        header: (name) => c.req.header(name),
+      }) ?? new URL(c.req.url).host;
+    const alternate = provider.allowedBrowserOrigins?.some(
+      (candidate) =>
+        candidate !== provider.publicOrigin &&
+        candidate.startsWith('https://') &&
+        (origin ? origin === candidate : host === new URL(candidate).host),
+    );
+    if (!alternate) return c.json({ data });
+    return c.json({
+      data: {
+        ...data,
+        externalLogins: [],
+        endpoints: data.endpoints.filter(
+          ({ operation, path }) =>
+            !operation.startsWith('passkey-') &&
+            !path.startsWith('/oidc/') &&
+            operation !== 'callback',
+        ),
+      },
+    });
+  });
   app.get('/session', async (c) => {
     const result = await authentication!.service.authenticate(c.req.raw);
     if (result.kind !== 'authenticated')
@@ -202,8 +245,10 @@ export function createDeploymentAuthenticationRoutes(
   });
   const invitationOperation = async (
     c: Context,
+    schema: z.ZodType<z.infer<typeof invitationAcceptance>>,
     operation?: (
       token: string,
+      expectedActor?: string,
     ) => Promise<
       | ProjectInvitationPreview
       | { scope: ProjectMembershipScope; grantsDeviceAccess: false }
@@ -212,11 +257,8 @@ export function createDeploymentAuthenticationRoutes(
     if (!operation)
       return c.json({ error: { code: 'project_sharing_unavailable' } }, 501);
     try {
-      const body = z
-        .object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) })
-        .strict()
-        .parse(await c.req.json());
-      return c.json({ data: await operation(body.token) });
+      const body = schema.parse(await c.req.json());
+      return c.json({ data: await operation(body.token, body.expectedActor) });
     } catch (error) {
       if (error instanceof z.ZodError || error instanceof SyntaxError)
         return c.json({ error: { code: 'invalid_invitation_request' } }, 400);
@@ -233,14 +275,20 @@ export function createDeploymentAuthenticationRoutes(
     }
   };
   app.post('/invitation-preview', (c) =>
-    invitationOperation(c, previewInvitation),
+    invitationOperation(c, invitationPreview, previewInvitation),
   );
   app.post('/accept-invitation', (c) =>
     invitationOperation(
       c,
+      invitationAcceptance,
       acceptInvitation
-        ? async (token) => ({
-            scope: await acceptInvitation(c.req.raw, token, c.env),
+        ? async (token, expectedActor) => ({
+            scope: await acceptInvitation(
+              c.req.raw,
+              token,
+              c.env,
+              expectedActor,
+            ),
             grantsDeviceAccess: false,
           })
         : undefined,

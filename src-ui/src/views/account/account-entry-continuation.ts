@@ -64,9 +64,73 @@ export function rememberSharedWork(destination?: SharedWorkDestination) {
   );
 }
 
+const SIGN_IN_DESTINATION = 'station-sign-in-destination';
+const RETURN_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const RETURN_LIFETIME = 10 * 60_000;
+
+export function saveSignInDestination(
+  marker: unknown,
+  destination?: SharedWorkDestination,
+) {
+  try {
+    sessionStorage.removeItem(SIGN_IN_DESTINATION);
+    if (!destination || typeof marker !== 'string' || !RETURN_ID.test(marker))
+      return;
+    sessionStorage.setItem(
+      SIGN_IN_DESTINATION,
+      JSON.stringify({
+        marker,
+        path: sharedWorkPath(destination),
+        started: Date.now(),
+      }),
+    );
+  } catch {
+    // Sign-in still works when the tab cannot remember the selection.
+  }
+}
+
+// Consume on any account visit. A new link, reset or unrelated login wins.
+function takeSignInDestination(query: URLSearchParams) {
+  try {
+    const raw = sessionStorage.getItem(SIGN_IN_DESTINATION);
+    if (raw === null) return;
+    sessionStorage.removeItem(SIGN_IN_DESTINATION);
+    if (raw.length > 8192) return;
+    const [marker, duplicate] = query.getAll('signInReturn');
+    if (
+      !marker ||
+      duplicate !== undefined ||
+      !RETURN_ID.test(marker) ||
+      window.location.pathname !== '/account' ||
+      window.location.hash
+    )
+      return;
+    const stored = JSON.parse(raw);
+    if (
+      stored?.marker !== marker ||
+      typeof stored.started !== 'number' ||
+      typeof stored.path !== 'string'
+    )
+      return;
+    const age = Date.now() - stored.started;
+    if (age < 0 || age >= RETURN_LIFETIME) return;
+    const destination = sharedWorkDestination(
+      new URLSearchParams(stored.path.slice('/account#'.length)),
+    );
+    if (destination && sharedWorkPath(destination) === stored.path)
+      return destination;
+  } catch {
+    // Missing or malformed tab state has no bearing on authorization.
+  }
+}
+
 export function readAccountEntryContinuation() {
   const fragment = new URLSearchParams(window.location.hash.slice(1));
   const query = new URLSearchParams(window.location.search);
+  const returned = takeSignInDestination(query);
+  const hasReturn = query.has('signInReturn');
+  query.delete('signInReturn');
   const authenticationError =
     window.location.pathname === '/account' && query.has('error');
   if (authenticationError) {
@@ -84,7 +148,7 @@ export function readAccountEntryContinuation() {
       fragment.has('share') ||
       fragment.has('accepted') ||
       discussionLink);
-  const destination = memberLink ? sharedWorkDestination(fragment) : undefined;
+  const destination = memberLink ? sharedWorkDestination(fragment) : returned;
   let invitation: string | undefined;
   let shareId = boundedId(fragment.get('share'));
   if (provided && /^[A-Za-z0-9_-]{43}$/.test(provided)) {
@@ -101,14 +165,15 @@ export function readAccountEntryContinuation() {
     } catch {
       /* The open page still carries this in memory. */
     }
-  } else if (provided !== null || memberLink) {
+  } else if (provided !== null || memberLink || returned) {
     // Explicit member links and invalid invitations both supersede a pending invite.
     try {
       sessionStorage.removeItem(INVITATION_STATE_KEY);
     } catch {
       /* There is no invitation in this page's state. */
     }
-  } else {
+  } else if (!hasReturn) {
+    // A member callback must never claim an unrelated pending invitation.
     try {
       const stored = JSON.parse(
         sessionStorage.getItem(INVITATION_STATE_KEY) ?? 'null',
@@ -139,7 +204,14 @@ export function readAccountEntryContinuation() {
       ? candidate
       : undefined;
   const invalidDiscussion = discussionLink && !destination;
-  if (provided || candidate || authenticationError || invalidDiscussion)
+  if (hasReturn && destination) rememberSharedWork(destination);
+  else if (
+    provided ||
+    candidate ||
+    hasReturn ||
+    authenticationError ||
+    invalidDiscussion
+  )
     window.history.replaceState(
       null,
       '',

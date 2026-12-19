@@ -1,0 +1,7 @@
+{
+  "revision": "96e2bd73fdc0e1510ea54b7e8f90cd409085a54f",
+
+  "notes": [
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Since capture revision e279b3db the only AccessSection.tsx change reads the Station routes preview from useDeveloperFeatures().stationRoutes or the dynamic-route-publications flag directly instead of through useStationRoutesPreview, the same rule. The rendered invitation form, role choice, sign-in address and Copy link controls are unchanged.","inputs":["docs/learn/media/project-invitation-after-390-light.png","src-ui/src/views/project-settings/AccessSection.tsx"]}
+  ]
+}

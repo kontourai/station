@@ -804,6 +804,10 @@
 
     "src-server/routes/agents/__tests__/agent-audience-contract.routes.test.ts",
 
+    "src-server/runtime/routes/pairing-endpoint-check-route.ts",
+
+    "src-server/services/connections/tailscale-serve-exposure.ts",
+
     "scripts/cli-mcp-parity.json",
 
     "src-server/routes/orchestration/__tests__/task-benchmark-routes.test.ts",

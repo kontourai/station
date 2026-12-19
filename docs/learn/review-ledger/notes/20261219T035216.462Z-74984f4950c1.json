@@ -1,0 +1,7 @@
+{
+  "revision": "c46a59d9ea21c3c63aff660e5e52414bd374be95",
+
+  "notes": [
+    {"path":"docs/plans/multiplayer-access-control.md","note":"InviteFlow still rechecks its role and action selection on submit and now offers an optional guest sign-in address. StationDevices keeps Change access with Read-only and Participate in shared Projects. Server checks remain authoritative as the plan states.","inputs":["docs/plans/multiplayer-access-control.md","src-ui/src/components/people/InviteFlow.tsx","src-ui/src/views/station/StationDevices.tsx"]}
+  ]
+}

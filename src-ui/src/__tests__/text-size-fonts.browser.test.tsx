@@ -20,6 +20,8 @@ const css = (path: string) =>
   resolveCssImports(resolve(REPO_ROOT, 'src-ui/src', path));
 
 const fixture = `
+import {createRoot} from 'react-dom/client';
+import {Button} from './src-ui/src/components/Button';
 import {
   applyCodeFont,
   applyInterfaceFont,
@@ -33,8 +35,11 @@ document.getElementById('root').innerHTML = [
   '<div class="message assistant" data-probe="chat" style="font-size:' + scaledPx(14) + '">Hi</div>',
   '<div class="code-block-frame"><div class="code-block-body"><code data-probe="code">x</code></div></div>',
   '<span data-probe="kit" style="font: var(--k-text-md) var(--k-font-ui)">Kit</span>',
+  '<code data-probe="kitCode" style="font-family:var(--k-font-mono)">Sample</code>',
+  '<div id="actions"></div>',
   '<span data-probe="meta" style="font-size: var(--st-meta)">Meta</span>',
 ].join('');
+createRoot(document.getElementById('actions')).render(<Button data-probe="action">Invite</Button>);
 window.typography = {
   set(choice) {
     const root = document.documentElement;
@@ -54,6 +59,14 @@ type Probes = Record<string, { size: number; family: string }>;
 test('Text size and fonts change what the page paints, in either density, and the startup script applies them before React', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(fixture);
   try {
+    for (const file of ['dm-sans-latin.woff2', 'jetbrains-mono-latin.woff2']) {
+      await page.route(`**/fonts/${file}`, (route) =>
+        route.fulfill({
+          path: resolve(REPO_ROOT, 'src-ui/public/fonts', file),
+          contentType: 'font/woff2',
+        }),
+      );
+    }
     for (const path of [
       'index.css',
       'components/page-frame/page-frame.css',
@@ -62,6 +75,16 @@ test('Text size and fonts change what the page paints, in either density, and th
     ])
       await page.addStyleTag({ content: css(path) });
     await page.locator('[data-probe="title"]').waitFor();
+    await page.getByRole('button', { name: 'Invite' }).waitFor();
+    for (const family of ['DM Sans', 'JetBrains Mono']) {
+      expect(
+        await page.evaluate(
+          async (name) =>
+            (await document.fonts.load(`400 16px "${name}"`)).length,
+          family,
+        ),
+      ).toBeGreaterThan(0);
+    }
     // Desktop widths: the phone sets its own (smaller) page title role.
     await page.setViewportSize({ width: 1280, height: 800 });
 
@@ -102,8 +125,9 @@ test('Text size and fonts change what the page paints, in either density, and th
     expect(base.kit.size).toBe(14);
     expect(base.title.family).toMatch(/^"?DM Sans/);
     expect(base.code.family).toMatch(/^"?JetBrains Mono/);
-    // With no choice the kit keeps its own face: the setting changes nothing.
-    expect(base.kit.family).toMatch(/Hanken Grotesk/);
+    expect(base.kit.family).toBe(base.title.family);
+    expect(base.action.family).toBe(base.title.family);
+    expect(base.kitCode.family).toBe(base.code.family);
     expect(
       await page.evaluate(() => document.documentElement.style.cssText),
     ).toBe('');
@@ -151,13 +175,21 @@ test('Text size and fonts change what the page paints, in either density, and th
     await set({ density: null });
 
     // The fonts reach the page, the kit's components and code, independently.
-    await set({ ui: 'serif', code: 'courier' });
+    await set({ ui: 'serif' });
+    const interfaceOnly = await read();
+    expect(interfaceOnly.action.family).toBe(interfaceOnly.title.family);
+    expect(interfaceOnly.kitCode.family).toBe(base.code.family);
+    await set({ code: 'courier' });
     const fonts = await read();
     expect(fonts.title.family).toMatch(/^Georgia/);
     expect(fonts.row.family).toMatch(/^Georgia/);
     expect(fonts.kit.family).toMatch(/^Georgia/);
     expect(fonts.code.family).toMatch(/Courier/);
     expect(fonts.title.size).toBe(28);
+    await set({ ui: 'default' });
+    const codeOnly = await read();
+    expect(codeOnly.action.family).toBe(base.title.family);
+    expect(codeOnly.kitCode.family).toBe(fonts.code.family);
 
     await set({ ui: 'custom:Fira Code', code: 'custom:Cascadia Mono' });
     const custom = await read();
@@ -215,6 +247,8 @@ test('Text size and fonts change what the page paints, in either density, and th
             style: root.getAttribute('style') ?? '',
             titleSize: Number.parseFloat(title.fontSize),
             titleFamily: title.fontFamily,
+            actionFamily: getComputedStyle(document.querySelector('button')!)
+              .fontFamily,
             codeFamily: code.fontFamily,
           };
         },
@@ -223,6 +257,7 @@ test('Text size and fonts change what the page paints, in either density, and th
     const none = await boot(null);
     expect(none.style).toBe('');
     expect(none.titleSize).toBe(28);
+    expect(none.actionFamily).toBe(base.title.family);
     const saved = await boot({
       textSize: 125,
       interfaceFont: 'serif',
@@ -230,6 +265,7 @@ test('Text size and fonts change what the page paints, in either density, and th
     });
     expect(saved.titleSize).toBeCloseTo(35, 2);
     expect(saved.titleFamily).toMatch(/^Georgia/);
+    expect(saved.actionFamily).toBe(saved.titleFamily);
     expect(saved.codeFamily).toMatch(/^"Fira Code"/);
     // A size the registry refuses (out of range, fractional) is 100%, exactly
     // what the settings store will say a moment later, so nothing flashes.

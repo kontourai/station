@@ -90,6 +90,12 @@
 
     "src-ui/src/views/account/__tests__/GuestTaskHistory.browser.test.tsx",
 
+    "tests/helpers/guest-https.ts",
+
+    "tests/project-guest-admin-live.spec.ts",
+
+    "tests/helpers/guest-dns.cjs",
+
     "src-ui/src/views/account/GuestAnswerDecision.tsx"
   ],
 

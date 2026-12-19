@@ -20,6 +20,7 @@ interface DeviceAccessLevel {
   label: string;
   /** What choosing it means, where it is chosen. */
   detail: string;
+  accountDetail?: string;
 }
 
 export const DEVICE_ACCESS_LEVELS = {
@@ -34,6 +35,8 @@ export const DEVICE_ACCESS_LEVELS = {
   standard: {
     label: 'Standard',
     detail: 'Can read, operate, and open a terminal.',
+    accountDetail:
+      'Includes terminal permission, which guest accounts can’t use.',
   },
   'full-device': {
     label: 'Full device access',

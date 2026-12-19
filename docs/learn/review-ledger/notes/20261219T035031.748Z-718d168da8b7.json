@@ -1,0 +1,7 @@
+{
+  "revision": "c46a59d9ea21c3c63aff660e5e52414bd374be95",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"account-entry-continuation.ts now keeps a shared-work destination across sign-in in tab storage for ten minutes, bound to a signInReturn marker, and consumes it once. The decision link fragment still selects an accepted publication from the recipient's authorized list and carries no invitation, message or answer text; api.md and settings.md additions concern invitation routes.","inputs":["docs/design/shared-task-channels.md","src-ui/src/views/account/account-entry-continuation.ts","docs/reference/api.md","docs/user/settings.md"]}
+  ]
+}

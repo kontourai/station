@@ -4,6 +4,7 @@ import {
   getProjectInvitationPreview,
   runAccountOperation,
 } from '@kontourai/station-sdk/account-authentication';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   QueryClient,
   QueryClientProvider,
@@ -30,10 +31,12 @@ import {
   readAccountEntryContinuation,
   rememberSharedWork,
   type SharedWorkDestination,
+  saveSignInDestination,
   sharedWorkDestination,
 } from './account-entry-continuation';
 import './account-entry.css';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
+import { AccountSignInChoices } from './AccountSignInChoices';
 import { MemberPasskeys } from './MemberPasskeys';
 import {
   passkeyFailureMessage,
@@ -192,6 +195,22 @@ export function AccountEntryView({
   const passkey = useMutation({ gcTime: 0, mutationFn: runPasskeyCeremony });
   const busy = mutation.isPending || passkey.isPending;
   const login = descriptor.data?.login;
+  const requiredEmail = invitationView?.recipientEmail;
+  const needsVerifiedEmail =
+    !!requiredEmail && login?.kind === 'username-password';
+  const availableProviders = descriptor.data?.externalLogins?.filter(
+    (provider) => provider.available !== false,
+  );
+  const preferExternal =
+    needsVerifiedEmail && mode === 'sign-in' && !!availableProviders?.length;
+  const wrongAccount =
+    requiredEmail &&
+    session.data &&
+    !session.data.contacts.some(
+      ({ kind, value }) =>
+        kind === 'email' &&
+        value.trim().toLowerCase() === requiredEmail.trim().toLowerCase(),
+    );
   const createAndSignIn = !!invitation && login?.kind === 'username-password';
   const endpoint = (operation: string) =>
     descriptor.data?.endpoints.find(
@@ -294,6 +313,11 @@ export function AccountEntryView({
         throw new StationUiError(
           'The sign-in provider returned an unsupported destination.',
         );
+      if (!active.current) return;
+      saveSignInDestination(
+        'signInReturn' in result ? result.signInReturn : undefined,
+        destination,
+      );
       window.location.assign(url.href);
     } catch (cause) {
       setError(userFacingErrorMessage(cause));
@@ -338,7 +362,10 @@ export function AccountEntryView({
             'Use this Station’s configured sign-in method.',
           );
         const path = mode === 'register' ? login.signUpPath : login.signInPath;
-        if (!path || (mode === 'register' && !invitation))
+        if (
+          !path ||
+          (mode === 'register' && (!invitation || needsVerifiedEmail))
+        )
           throw new StationUiError(
             'Open your Project invitation to create an account.',
           );
@@ -396,12 +423,13 @@ export function AccountEntryView({
   }
 
   async function join() {
-    if (!invitation) return;
+    const expectedActor = session.data?.principal.id;
+    if (!invitation || !expectedActor || wrongAccount) return;
     setError(undefined);
     try {
       const result = await mutation.mutateAsync({
         path: '/accept-invitation',
-        body: { token: invitation },
+        body: { token: invitation, expectedActor },
       });
       if (
         !result ||
@@ -429,6 +457,26 @@ export function AccountEntryView({
       setInvitation(undefined);
       clearAccountEntryContinuation(invitation);
     } catch (cause) {
+      if (!active.current) return;
+      if (
+        cause instanceof StationHttpError &&
+        (cause.status === 401 || cause.status === 403)
+      ) {
+        // Drop the stale identity before offering another explicit acceptance.
+        const queryKey = ['account', apiBase, 'session'];
+        await client.resetQueries({ queryKey });
+        const current = client.getQueryData<typeof session.data>(queryKey);
+        if (current === null) {
+          setError('Sign in again to accept this invitation.');
+          return;
+        }
+        if (current && current.principal.id !== expectedActor) {
+          setError(
+            'Your account changed. Check who’s signed in before joining.',
+          );
+          return;
+        }
+      }
       setError(userFacingErrorMessage(cause));
     } finally {
       mutation.reset();
@@ -462,6 +510,13 @@ export function AccountEntryView({
       ? descriptor.data?.externalLogins?.map((provider) => (
           <Button
             key={provider.id}
+            variant={
+              preferExternal &&
+              availableProviders?.length === 1 &&
+              provider.available !== false
+                ? 'primary'
+                : undefined
+            }
             disabled={busy || provider.available === false}
             onClick={() => void externalSignIn(provider.startPath)}
           >
@@ -488,7 +543,10 @@ export function AccountEntryView({
   const passkeyMode =
     mode === 'sign-in' && passkeyPath('passkey-sign-in')
       ? 'sign-in'
-      : mode === 'register' && invitation && passkeyPath('passkey-register')
+      : mode === 'register' &&
+          invitation &&
+          !needsVerifiedEmail &&
+          passkeyPath('passkey-register')
         ? 'register'
         : mode === 'reset' && passkeyPath('passkey-recover')
           ? 'recover'
@@ -577,10 +635,14 @@ export function AccountEntryView({
                   {formatDateTime(invitationView.expiresAt)}
                 </time>
               </p>
-              {invitationView.recipientEmail && (
+              {requiredEmail && (
                 <p>
-                  Use an account with the verified email{' '}
-                  <strong>{invitationView.recipientEmail}</strong>.
+                  {wrongAccount
+                    ? 'Switch to an account verified for '
+                    : 'Use an account verified for '}
+                  <strong>
+                    <bdi>{requiredEmail}</bdi>
+                  </strong>
                 </p>
               )}
             </div>
@@ -654,7 +716,9 @@ export function AccountEntryView({
                   ))}
                 </div>
               )}
-              {invitation ? (
+              {invitation && wrongAccount ? (
+                <div className="account-entry__actions">{signOutButton}</div>
+              ) : invitation ? (
                 <>
                   <div className="account-entry__actions">
                     {signOutButton}
@@ -723,7 +787,11 @@ export function AccountEntryView({
             </div>
           ) : login?.kind === 'email-password' ||
             login?.kind === 'username-password' ? (
-            <>
+            <AccountSignInChoices
+              requiresEmail={needsVerifiedEmail && mode === 'sign-in'}
+              hasProvider={preferExternal}
+              providers={externalChoices}
+            >
               <form
                 className="account-entry__credentials"
                 onSubmit={(event) => {
@@ -732,6 +800,7 @@ export function AccountEntryView({
                 }}
               >
                 {invitation &&
+                  !needsVerifiedEmail &&
                   login.signUpPath &&
                   (mode === 'sign-in' || mode === 'register') && (
                     <fieldset
@@ -892,9 +961,9 @@ export function AccountEntryView({
                     Forgot password?
                   </Button>
                 )}
-                {externalChoices}
+                {!preferExternal && externalChoices}
               </div>
-            </>
+            </AccountSignInChoices>
           ) : externalChoices?.length ? (
             <div className="account-entry__actions">{externalChoices}</div>
           ) : (

@@ -1,0 +1,7 @@
+{
+  "revision": "c46a59d9ea21c3c63aff660e5e52414bd374be95",
+
+  "notes": [
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"With a loopback or wildcard sign-in address, AccessSection shows This computer only and Sign-in address and hides the raw address, as the page says. Live specs and handoff helpers match the steps; the guest copy control is now named Copy link manually.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/project-settings/AccessSection.tsx","tests/project-guest-shared-task-live.spec.ts","tests/helpers/guest-agent-handoff.ts","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]}
+  ]
+}

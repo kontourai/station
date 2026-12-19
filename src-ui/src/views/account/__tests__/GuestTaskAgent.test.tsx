@@ -1,4 +1,7 @@
-/** @vitest-environment jsdom */
+/**
+ * @vitest-environment jsdom
+ * @vitest-environment-options {"url":"https://review.example.test/"}
+ */
 import { createHash, webcrypto } from 'node:crypto';
 import {
   PROJECT_SHARED_TASK_VERSION,
@@ -1265,7 +1268,7 @@ test('clipboard refusal exposes only the member link for manual copying', async 
   copy.focus();
   fireEvent.click(copy);
   const input = await screen.findByRole('textbox', {
-    name: 'Copy link manually · This computer only',
+    name: 'Copy link manually',
   });
   expect(input).toHaveProperty('readOnly', true);
   expect(input).toHaveProperty(

@@ -1,0 +1,25 @@
+{
+  "revision": "40b98f1ed01e66af10d12c79e9eceb9fb5af2021",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the account setup link and invitation instructions against the provider sign-in change. Installation, local account setup and explicit acceptance still use the linked deployment guide.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified the invitation prompt is owned by the local account provider. The callback, membership checks and Device approval remain with their existing owners.","inputs":["docs/architecture/module-map.md","src-server/services/identity/local-account-provider.ts"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked the OIDC issuer assertions for invitation reauthentication and ordinary SSO. Neither the prompt nor an authenticated provider session issues a Project grant.","inputs":["docs/architecture/modules/identity-and-access.md","src-server/services/identity/__tests__/local-account-oidc.test.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Verified with two Keycloak accounts that Restart login can switch the remembered identity, the wrong account gets no grant and acceptance remains explicit. A saved member link retains ordinary provider sign-in.","inputs":["docs/guides/deployment-authentication.md","src-server/services/identity/__tests__/local-account-oidc.test.ts","src-server/services/identity/local-account-provider.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked configured issuer, callback and origin requirements. The invitation requests fresh authentication without new settings or changes to returning sign-in.","inputs":["docs/guides/deployment.md","src-server/services/identity/local-account-provider.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the referenced deployment authentication guide. The provider prompt changes no integration endpoints, credentials or invitation acceptance contract.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/privacy-policy.md","note":"Checked the provider authorization request. The new prompt carries no invitation address or token. Account storage, provider disclosure and membership checks are unchanged.","inputs":["docs/privacy-policy.md","src-server/services/identity/local-account-provider.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Reviewed the browser-only OIDC prompt against Android data safety. It adds no collected fields, recipients, native permissions or device identifiers.","inputs":["docs/reference/play-data-safety.md","src-server/services/identity/local-account-provider.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Verified wrong-account refusal, zero grants before acceptance and revocation despite the retained provider session. Prompting for login neither authenticates a Device nor bypasses the server grant check.","inputs":["docs/security/remote-access-threat-model.md","src-server/services/identity/local-account-provider.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the sign-in guide link and first-use flow. Provider users can switch accounts during an invitation and returning members still open their saved link.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]}
+  ]
+}

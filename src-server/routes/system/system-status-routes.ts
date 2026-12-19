@@ -1180,7 +1180,11 @@ export function createSystemStatusRoutes(deps: SystemStatusDeps) {
   app.get('/routes', async (c) => {
     if (!deps.resolveStationRoutes) return c.json({ error: 'not_found' }, 404);
     systemOps.add(1, { op: 'get_routes' });
-    return c.json(await deps.resolveStationRoutes());
+    const routes = await deps.resolveStationRoutes();
+    if (c.req.query('purpose') !== 'invitation') return c.json(routes);
+    c.header('Cache-Control', 'no-store');
+    const invitation = await deps.invitationRoutes?.(c.req.raw);
+    return c.json(invitation ? { ...routes, invitation } : routes);
   });
 
   app.get('/identity', (c) => {

@@ -1,0 +1,27 @@
+{
+  "revision": "eee7005a75b6badb7b395ac72fed3833dbba67e7",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Compared both editors, the stored grant and the device update service. A simple guest sees Read-only and Participate first. More options reveals extra choices. Existing custom grants open expanded and preserve inherited access on base edits. Participation warns before narrowing.","inputs":["docs/guides/connections.md","packages/connect/src/__tests__/DeviceScopeEditor.test.tsx","packages/connect/src/react/connection-manager-modal/DeviceScopeEditor.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Traced the Connect account check and Apply path. Stored device grants still depend on approval at the destination, separate Project membership and the caller’s effective rights. No changes to enrollment, delegation or revocation.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/user/appearance.md","note":"Checked the shared interface and code tokens against startup preferences and Reset. The default and explicit faces now agree across Station and kit controls. Device-only persistence, custom font validation and the separate terminal font remain intact.","inputs":["docs/user/appearance.md","src-ui/src/lib/font-preferences.ts","src-ui/src/tokens.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Inspected the paired device entry. Sign in as operator gates the list, with Connect a device and Back still available. No grant labels appear.","inputs":["docs/learn/media/operator-s3-paired-before-sign-in.png","packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Reviewed the passkey consent prompt and separate confirmation for access edits. The paired list and access choices are not shown here.","inputs":["docs/learn/media/operator-s3-consent-sign-in.png","packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Verified both personal browser rows are Read-only with Change access and Remove. The account-bound participation label does not apply to either.","inputs":["docs/learn/media/operator-s3-paired-after-sign-in.png","packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Checked the second browser returns to the sign-in requirement without showing the inventory. Changing the grant label does not change this boundary.","inputs":["docs/learn/media/operator-s3-other-browser-refused.png","packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Inspected the signed-out capture. The operator inventory is gated and Connect is available. No guest device editor is open. The saved participation label applies only to account-bound read and operate grants.","inputs":["docs/learn/media/operator-s4-before-sign-in.png","packages/connect/src/react/connection-manager-modal/DeviceScopeEditor.tsx","packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Inspected both collapsed personal device rows, Change access and Remove actions and passkey reminder. The guest-only filter leaves this view unchanged. The saved participation label applies only to account-bound read and operate grants.","inputs":["docs/learn/media/operator-s4-after-sign-in.png","packages/connect/src/react/connection-manager-modal/DeviceScopeEditor.tsx","packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked the personal second browser review from Read to Read with Skip approval prompts. The passkey and Cancel actions still match the unchanged personal flow. The saved participation label applies only to account-bound read and operate grants.","inputs":["docs/learn/media/operator-s4-step-up-review.png","packages/connect/src/react/connection-manager-modal/DeviceScopeEditor.tsx","packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Verified the collapsed second browser shows Custom access after approval. The guest choice change has no effect on these personal rows. The saved participation label applies only to account-bound read and operate grants.","inputs":["docs/learn/media/operator-s4-after-step-up.png","packages/connect/src/react/connection-manager-modal/DeviceScopeEditor.tsx","packages/connect/src/react/connection-manager-modal/PairedDeviceList.tsx"]}
+  ]
+}

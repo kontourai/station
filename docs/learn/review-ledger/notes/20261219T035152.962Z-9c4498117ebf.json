@@ -1,0 +1,7 @@
+{
+  "revision": "c46a59d9ea21c3c63aff660e5e52414bd374be95",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"contracts.md's station-routes row adds isSharingOrigin for guest links. Integration guidance on SDK entry points and authentication is unaffected.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md"]}
+  ]
+}

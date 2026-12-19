@@ -257,6 +257,7 @@ async function fixture(
     }
     return response;
   };
+  let signInReturn: string | undefined;
   const begin = async (token = invitation) => {
     const response = await call('/oidc/test-idp/begin', {
       body: {},
@@ -264,9 +265,19 @@ async function fixture(
     });
     expect(response.status).toBe(200);
     const value = z
-      .object({ data: z.object({ url: z.string().url() }) })
+      .object({
+        data: z.object({
+          url: z.string().url(),
+          signInReturn: z.string().uuid().optional(),
+        }),
+      })
       .parse(await response.json());
+    signInReturn = value.data.signInReturn;
+    if (signInReturn) expect(value.data.url).not.toContain(signInReturn);
     expect(value.data.url).not.toContain(invitation);
+    expect(new URL(value.data.url).searchParams.getAll('prompt')).toEqual(
+      token ? ['login'] : [],
+    );
     const authorize = await fetch(value.data.url, { redirect: 'manual' });
     const callback = authorize.headers.get('location');
     if (!callback) throw new Error('Issuer did not return a callback');
@@ -284,6 +295,7 @@ async function fixture(
     );
   return {
     begin,
+    signInReturn: () => signInReturn,
     call,
     account,
     eligibility,
@@ -330,6 +342,31 @@ async function fixture(
 }
 
 describe('local accounts with a real HTTP OIDC issuer', () => {
+  test('only Station chooses the return address and ties each login or retry to a fresh marker', async () => {
+    const f = await fixture();
+    const refused = await f.call('/oidc/test-idp/begin', {
+      body: { callbackURL: 'https://other.example.test/' },
+    });
+    expect(refused.status).toBe(400);
+    await f.call('/callback/test-idp', { url: await f.begin() });
+    const url = await f.begin('');
+    const first = f.signInReturn();
+    expect(first).toBeDefined();
+    const success = await f.call('/callback/test-idp', { url });
+    expect(success.headers.get('location')).toBe(
+      stationOrigin + '/account?signInReturn=' + first,
+    );
+    const cancelled = new URL(await f.begin(''));
+    expect(f.signInReturn()).toBeDefined();
+    expect(f.signInReturn()).not.toBe(first);
+    cancelled.searchParams.delete('code');
+    cancelled.searchParams.set('error', 'access_denied');
+    const failure = await f.call('/callback/test-idp', { url: cancelled.href });
+    const retry = new URL(failure.headers.get('location')!);
+    expect(retry.origin + retry.pathname).toBe(stationOrigin + '/account');
+    expect(retry.searchParams.get('signInReturn')).toBe(f.signInReturn());
+    expect(retry.searchParams.get('error')).toBe('access_denied');
+  });
   test('verifies a code/PKCE/nonce flow and rechecks the invitation using verified email', async () => {
     const f = await fixture();
     const callback = await f.begin();

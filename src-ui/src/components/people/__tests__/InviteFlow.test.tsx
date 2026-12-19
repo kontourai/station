@@ -35,7 +35,7 @@ vi.mock('../../../contexts/NavigationContext', () => ({
 }));
 
 vi.mock('../../../contexts/ApiBaseContext', () => ({
-  useHostRequestAuthorityScope: () => ({ ...host }),
+  useHostRequestAuthorityScope: () => ({ ...host, isCurrent: () => true }),
 }));
 
 const owner = humanPrincipal('deployment', 'owner', 'Owner');
@@ -138,6 +138,7 @@ test('creates an email-restricted invitation and reveals its link to copy', asyn
   expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
 
   fireEvent.click(screen.getByLabelText('Require a verified email address'));
+  expect(screen.getByText(/A local username alone/)).toBeTruthy();
   // A required email that is still empty holds the form back.
   expect(create.disabled).toBe(true);
   fireEvent.change(screen.getByLabelText('Email address'), {
@@ -221,54 +222,107 @@ test.each([
   'http://localhost:45678',
   'http://dev.localhost:45678',
   'http://[::1]:45678',
-])(
-  'an invitation at %s explains that another computer cannot use it',
-  async (origin) => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () =>
-        Response.json({
-          success: true,
-          data: { ...view, invitationOrigin: origin },
-        }),
-      ),
-    );
-    renderAccess();
-    await screen.findByText(origin);
-    expect(
-      screen.getByText(/This address only works on this computer/),
-    ).toBeTruthy();
-    expect(
-      screen.queryByText(/Creating a link does not make this Station public/),
-    ).toBeNull();
-  },
-);
+  'https://guest.localhost.',
+  'https://127.1',
+  'https://2130706433',
+  'https://127.23.0.9',
+  'https://[::ffff:7f00:1]',
+  'https://0.0.0.0',
+  'https://[::]',
+  'https://[::ffff:0:0]',
+])('replaces the Project form at %s with sign-in setup', async (origin) => {
+  const read = vi.fn(async (_input: unknown, init?: RequestInit) => {
+    if (init?.method && init.method !== 'GET')
+      throw new Error('Unexpected write');
+    return Response.json({
+      success: true,
+      data: { ...view, invitationOrigin: origin },
+    });
+  });
+  vi.stubGlobal('fetch', read);
+  renderAccess();
+  await screen.findByText('This computer only');
+  expect(screen.queryByText(origin)).toBeNull();
+  expect(
+    screen.queryByRole('button', {
+      name: /Create link|Copy link|Sharing setup/,
+    }),
+  ).toBeNull();
+  expect(screen.queryByLabelText('Project role')).toBeNull();
+  expect(screen.getByText('Project members')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Sign-in address' }));
+  expect(navigation.navigate).toHaveBeenCalledWith('/settings', {
+    view: 'system',
+    highlight: 'local-accounts',
+  });
+  expect(
+    read.mock.calls.every(([, init]) => (init?.method ?? 'GET') === 'GET'),
+  ).toBe(true);
+  expect(writeText).not.toHaveBeenCalled();
+});
 
-test('missing account sign-in keeps invitation creation disabled and offers Station setup', async () => {
+test('a LAN address without HTTPS needs a secure address, not a different network', async () => {
+  const origin = 'http://192.168.0.22:8080';
+  vi.stubGlobal('fetch', async () =>
+    Response.json({
+      success: true,
+      data: { ...view, invitationOrigin: origin },
+    }),
+  );
+  renderAccess();
+  await screen.findByText('HTTPS required');
+  expect(screen.queryByText('This computer only')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Sign-in address' })).toBeTruthy();
+});
+
+test.each([
+  'https://192.168.0.22:8443',
+  'https://[fd00::7]',
+  'https://station.tailnet.ts.net',
+  'https://127.example.com',
+])('allows the configured HTTPS destination %s', async (origin) => {
+  const create = vi.fn(async () => true);
+  const { rerender } = render(
+    <InviteFlow
+      invitationOrigin={origin}
+      busy={false}
+      canGrant={() => true}
+      create={create}
+    />,
+  );
+  expect(screen.getByText(origin)).toBeTruthy();
+  const submit = screen.getByRole('button', { name: 'Create link' });
+  fireEvent.click(submit);
+  expect(create).toHaveBeenCalledOnce();
+  rerender(
+    <InviteFlow
+      invitationOrigin="https://localhost"
+      busy={false}
+      canGrant={() => true}
+      create={create}
+    />,
+  );
+  expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull();
+  expect(screen.queryByText(origin)).toBeNull();
+});
+
+test('missing account sign-in offers Station setup without an invitation form', async () => {
   const { invitationOrigin: _origin, ...withoutSignIn } = view;
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url) =>
-      Response.json({
-        success: true,
-        data: String(url).endsWith('/api/feature-previews')
-          ? [{ id: 'project-sharing-setting', enabled: true }]
-          : withoutSignIn,
-      }),
-    ),
+    vi.fn(async () => Response.json({ success: true, data: withoutSignIn })),
   );
   renderAccess();
-  const create = await screen.findByRole('button', {
-    name: 'Create link',
-  });
-  expect((create as HTMLButtonElement).disabled).toBe(true);
-  const setup = screen.getByRole('button', { name: 'Sharing setup' });
+  const setup = await screen.findByRole('button', { name: 'Sign-in address' });
+  expect(screen.queryByRole('button', { name: 'Create link' })).toBeNull();
   await waitFor(() =>
     expect((setup as HTMLButtonElement).disabled).toBe(false),
   );
   fireEvent.click(setup);
   expect(navigation.navigate).toHaveBeenCalledWith('/settings', {
     view: 'system',
+    highlight: 'local-accounts',
   });
   expect(posts).toHaveLength(0);
 });

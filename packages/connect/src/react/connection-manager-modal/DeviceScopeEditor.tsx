@@ -77,8 +77,7 @@ export type ScopeBaseChoice =
 const COLLABORATOR_MANAGEMENT_OPTION = {
   choice: COLLABORATOR_MANAGEMENT_CHOICE,
   label: DEVICE_ACCESS_LEVELS['collaborator-management'].label,
-  // The shared line, then what only this editor can say about choosing it.
-  detail: `${DEVICE_ACCESS_LEVELS['collaborator-management'].detail} Project admins can manage members. Selecting this clears the extra capabilities below.`,
+  detail: DEVICE_ACCESS_LEVELS['collaborator-management'].detail,
 } as const;
 
 /**
@@ -189,7 +188,7 @@ export function closestBasePreset(scope: string): PairingScopePreset | null {
 }
 
 /** True when the scope holds exactly the delegation token set, no more. */
-function isExactDelegationScope(scope: string): boolean {
+export function isExactDelegationScope(scope: string): boolean {
   const tokens = parsePairingScope(scope) ?? [];
   return (
     tokens.length === PAIRING_SCOPE_PRESETS.delegation.length &&
@@ -200,12 +199,8 @@ function isExactDelegationScope(scope: string): boolean {
 /**
  * The tokens the editor's current selection resolves to, including the
  * collaborator-management choice: exactly the delegation token set, full
- * stop — ticked capabilities take no effect with this choice (the UI
- * clears and disables them while it is selected, so this ignore is
- * unreachable from the form and exists only as enforcement). Every other
- * choice keeps the ordinary behavior: base plus explicitly ticked
- * capabilities. Never terminal, never device management, never the
- * standard preset's extras.
+ * stop. Extra permissions stay in the draft if the operator switches back
+ * to a base preset before applying.
  */
 export function scopeChoiceTokens(
   choice: ScopeBaseChoice | null,
@@ -247,27 +242,38 @@ export function DeviceScopeEditor({
   onCancel: () => void;
 }) {
   const [openedScope] = useState(currentScope);
+  const held = parsePairingScope(openedScope) ?? [];
+  const showStandard =
+    !accountBound || closestBasePreset(openedScope) === 'standard';
   const [choice, setChoice] = useState<ScopeBaseChoice | null>(() =>
     accountBound && isExactDelegationScope(currentScope)
       ? COLLABORATOR_MANAGEMENT_CHOICE
       : closestBasePreset(currentScope),
   );
-  const [elevated, setElevated] = useState<ReadonlySet<PairingScope>>(() => {
-    const tokens = new Set(parsePairingScope(currentScope) ?? []);
-    return new Set(
-      ELEVATED_GRANTS.map(({ token }) => token).filter((token) =>
-        tokens.has(token),
+  const [elevated, setElevated] = useState<ReadonlySet<PairingScope>>(
+    () => new Set(held),
+  );
+  // Never collapse an existing custom grant into a simpler choice.
+  const [expanded, setExpanded] = useState(
+    () =>
+      !accountBound ||
+      !(
+        isExactDelegationScope(openedScope) ||
+        (held.length === 1 && closestBasePreset(openedScope) === 'read-only')
       ),
-    );
-  });
-
-  // A default-grant device (migrated / scope-omitting / continuity) carries
-  // `access:manage`, which has NO promotion path: the server refuses to
-  // re-grant it, deliberately. So the first edit of such a device drops it
-  // permanently. That must be said BEFORE Apply, not discovered after.
-  const dropsDeviceManagement = (
-    parsePairingScope(currentScope) ?? []
-  ).includes(PAIRING_SCOPE_ACCESS_MANAGE);
+  );
+  const participating = choice === COLLABORATOR_MANAGEMENT_CHOICE;
+  const scope = scopeChoiceTokens(choice, elevated);
+  // Only an inherited grant can carry access:manage across a base edit.
+  const inherited = held.includes(PAIRING_SCOPE_ACCESS_MANAGE);
+  if (inherited && !participating && scope.length > 0)
+    scope.push(PAIRING_SCOPE_ACCESS_MANAGE);
+  const grants = ELEVATED_GRANTS.filter(
+    ({ token }) =>
+      !accountBound ||
+      token !== PAIRING_SCOPE_TERMINAL_OBSERVE ||
+      held.includes(token),
+  );
 
   return (
     <div className="station-connect-scope-editor">
@@ -277,69 +283,77 @@ export function DeviceScopeEditor({
         aria-label={`Access level for ${deviceName}`}
       >
         {[
-          ...BASE_PRESETS.map(({ preset: option, label, detail }) => ({
+          ...BASE_PRESETS.filter(
+            ({ preset }) => preset !== 'standard' || showStandard,
+          ).map(({ preset: option, label, detail }) => ({
             option: option as ScopeBaseChoice | null,
             label,
-            detail,
+            detail:
+              accountBound && option === 'standard'
+                ? DEVICE_ACCESS_LEVELS.standard.accountDetail
+                : detail,
           })),
           {
             option:
               COLLABORATOR_MANAGEMENT_OPTION.choice as ScopeBaseChoice | null,
             label: COLLABORATOR_MANAGEMENT_OPTION.label,
-            detail: COLLABORATOR_MANAGEMENT_OPTION.detail,
+            detail: accountBound
+              ? COLLABORATOR_MANAGEMENT_OPTION.detail
+              : 'Only for a browser signed in to an account.',
           },
           {
             option: NO_BASE_OPTION.preset as ScopeBaseChoice | null,
             label: NO_BASE_OPTION.label,
             detail: NO_BASE_OPTION.detail,
           },
-        ].map(({ option, label, detail }) => (
-          <label
-            className="station-connect-scope-editor__option"
-            key={option ?? 'none'}
-          >
-            <input
-              type="radio"
-              name={`scope-${deviceName}`}
-              checked={choice === option}
-              disabled={busy}
-              onChange={() => {
-                setChoice(option);
-                // The collaborator choice grants exactly read+operate, so
-                // previously ticked capabilities must go visibly — leaving
-                // them checked while claiming a narrow grant would lie.
-                if (option === COLLABORATOR_MANAGEMENT_CHOICE)
-                  setElevated(new Set());
-              }}
-            />
-            <span>
-              <strong>{label}</strong>
-              <span className="station-connect-scope-editor__detail">
-                {detail}
+        ]
+          .filter(
+            ({ option }) =>
+              expanded ||
+              option === 'read-only' ||
+              option === COLLABORATOR_MANAGEMENT_CHOICE,
+          )
+          .map(({ option, label, detail }) => (
+            <label
+              className="station-connect-scope-editor__option"
+              key={option ?? 'none'}
+            >
+              <input
+                type="radio"
+                name={`scope-${deviceName}`}
+                checked={choice === option}
+                disabled={
+                  busy ||
+                  (option === COLLABORATOR_MANAGEMENT_CHOICE && !accountBound)
+                }
+                onChange={() => setChoice(option)}
+              />
+              <span>
+                <strong>{label}</strong>
+                <span className="station-connect-scope-editor__detail">
+                  {detail}
+                </span>
               </span>
-            </span>
-          </label>
-        ))}
+            </label>
+          ))}
       </div>
 
-      <div className="station-connect-scope-editor__group">
-        <div className="station-connect-scope-editor__elevated-header">
-          Also allowed
-        </div>
-        {choice === COLLABORATOR_MANAGEMENT_CHOICE && (
-          <p className="station-connect-scope-editor__notice">
-            Collaborator management grants exactly read and operate —
-            capabilities take no effect with this choice. Choose Delegation to
-            combine read and operate with a capability below.
-          </p>
-        )}
-        {ELEVATED_GRANTS.map(
-          ({ token, label, detail, elevated: isElevated }) => (
+      {expanded && (
+        <div className="station-connect-scope-editor__group">
+          <div className="station-connect-scope-editor__elevated-header">
+            Also allowed
+          </div>
+          {participating && held.some((token) => !scope.includes(token)) && (
+            <p className="station-connect-scope-editor__notice">
+              Participation removes extra permissions.
+            </p>
+          )}
+          {grants.map(({ token, label, detail, elevated: isElevated }) => (
             <label className="station-connect-scope-editor__option" key={token}>
               <input
                 type="checkbox"
-                checked={elevated.has(token)}
-                disabled={busy || choice === COLLABORATOR_MANAGEMENT_CHOICE}
+                checked={!participating && elevated.has(token)}
+                disabled={busy || participating}
                 onChange={(event) => {
                   setElevated((current) => {
                     const next = new Set(current);
@@ -357,43 +371,40 @@ export function DeviceScopeEditor({
                   </span>
                 )}
                 <span className="station-connect-scope-editor__detail">
-                  {detail}
+                  {accountBound && token === PAIRING_SCOPE_TERMINAL_OBSERVE
+                    ? 'Guest accounts can’t watch terminals.'
+                    : detail}
                 </span>
               </span>
             </label>
-          ),
-        )}
-      </div>
+          ))}
+        </div>
+      )}
 
-      {dropsDeviceManagement && (
+      {inherited && participating && (
         <p className="station-connect-scope-editor__notice">
           {/* The first version called this "device management access", which
               is wrong: a paired device is refused the pairing family
               regardless. What access:manage actually gates is a different
               set of sensitive surfaces, and the notice has to name them or
               it is asking for a decision the reader cannot make (review). */}
-          This device inherited extra access from an earlier Station version —
-          telemetry disclosure, fleet receipts, share management, unattended
-          grants, peer credentials, and credential recovery. Changing its access
-          removes that permanently: there is no way to grant it back.
+          This device inherited access to telemetry disclosure, fleet receipts,
+          share management, unattended grants, peer credentials, and credential
+          recovery. Once removed, there is no way to grant it back.
         </p>
       )}
 
       <div className="station-connect-row__actions station-connect-row__actions--static">
-        <button
-          type="button"
-          // An empty scope is not a valid grant and the server refuses it.
-          // Saying so by disabling the control is better than letting
-          // someone submit a change that cannot mean anything; revoking is
-          // the control for "no access at all", and it is right there.
-          disabled={busy || scopeChoiceTokens(choice, elevated).length === 0}
-          onClick={() =>
-            onApply(scopeChoiceTokens(choice, elevated), openedScope)
-          }
-          className="station-connect-btn station-connect-btn--inline"
-        >
-          Apply
-        </button>
+        {!expanded && (
+          <button
+            type="button"
+            disabled={busy}
+            className="station-connect-btn station-connect-btn--quiet station-connect-btn--inline"
+            onClick={() => setExpanded(true)}
+          >
+            More options
+          </button>
+        )}
         <button
           type="button"
           disabled={busy}
@@ -401,6 +412,18 @@ export function DeviceScopeEditor({
           className="station-connect-btn station-connect-btn--secondary station-connect-btn--inline"
         >
           Cancel
+        </button>
+        <button
+          type="button"
+          // An empty scope is not a valid grant and the server refuses it.
+          // Saying so by disabling the control is better than letting
+          // someone submit a change that cannot mean anything; revoking is
+          // the control for "no access at all", and it is right there.
+          disabled={busy || scope.length === 0}
+          onClick={() => onApply(scope, openedScope)}
+          className="station-connect-btn station-connect-btn--primary station-connect-btn--inline"
+        >
+          Apply
         </button>
       </div>
     </div>

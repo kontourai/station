@@ -1,0 +1,7 @@
+{
+  "revision": "c46a59d9ea21c3c63aff660e5e52414bd374be95",
+
+  "notes": [
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"connections.md now limits Participate in shared Projects to account-bound Devices and notes Standard and Watch terminals appear for them only when already granted. This page cites no Device scope claim; its subregistry curation and admission design is unchanged.","inputs":["docs/design/mcp-subregistry-curation.md","docs/guides/connections.md"]}
+  ]
+}

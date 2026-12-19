@@ -13,23 +13,11 @@ import type { GrantableProjectRole } from './projectRoles';
 export function InvitationAccess({ role }: { role: GrantableProjectRole }) {
   return (
     <div className="invitation-access" role="status">
-      <span>
-        <ChecklistGlyph />
-        Read all published Tasks in this Project
-      </span>
-      <span>
-        <PeopleGlyph />
-        Read messages and files in Project rooms and view shared layouts
-      </span>
-      {role === 'viewer' ? (
+      {role === 'admin' && (
         <span>
-          <LockGlyph />
-          Read-only
-        </span>
-      ) : (
-        <span>
-          <MessageGlyph />
-          The operator enables replies per browser
+          <ShieldGlyph />
+          Manage members and shared layouts. Only the operator approves
+          browsers.
         </span>
       )}
       {(role === 'contributor' || role === 'admin') && (
@@ -44,13 +32,25 @@ export function InvitationAccess({ role }: { role: GrantableProjectRole }) {
           </span>
         </>
       )}
-      {role === 'admin' && (
+      {role === 'viewer' ? (
         <span>
-          <ShieldGlyph />
-          Manage members and shared layouts. Only the operator approves
-          browsers.
+          <LockGlyph />
+          Read-only
+        </span>
+      ) : (
+        <span>
+          <MessageGlyph />
+          The operator enables replies per browser
         </span>
       )}
+      <span>
+        <ChecklistGlyph />
+        Read all published Tasks in this Project
+      </span>
+      <span>
+        <PeopleGlyph />
+        Read messages and files in Project rooms and view shared layouts
+      </span>
     </div>
   );
 }

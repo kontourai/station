@@ -383,19 +383,81 @@ function pinnedLookup(address: string): LookupFunction {
 /** The handshake answer is a small JSON document; refuse anything larger. */
 const PROBE_MAX_BYTES = 64 * 1024;
 
+interface ProbeOptions {
+  /** Extra trust anchors; tests use their own CA. Production uses the system's. */
+  readonly ca?: string | Buffer;
+  /** Overall deadline for the whole probe (connect, TLS, headers, body). */
+  readonly timeoutMs?: number;
+}
+
 export function createStationEndpointProbe(
-  input: {
-    /** Extra trust anchors; tests use their own CA. Production uses the system's. */
-    readonly ca?: string | Buffer;
-    /** Overall deadline for the whole probe (connect, TLS, headers, body). */
-    readonly timeoutMs?: number;
-  } = {},
+  input: ProbeOptions = {},
+): StationEndpointProbe {
+  return probeDocument(
+    input,
+    '/.well-known/station/v1',
+    (body, environmentId) => {
+      const value: unknown = JSON.parse(body);
+      return isRecord(value) && value.environmentId === environmentId
+        ? 'same-station'
+        : 'different-station';
+    },
+  );
+}
+
+/** An API-only proxy can answer the handshake but cannot open an invite.
+ * Probe only after the host has admitted this exact account origin. */
+export function createStationInvitationProbe(
+  input: ProbeOptions = {},
+): StationEndpointProbe {
+  const identity = createStationEndpointProbe(input);
+  const page = probeDocument(input, '/account/join', (body, _id, type) =>
+    type?.split(';')[0]?.trim().toLowerCase() === 'text/html' &&
+    body.includes('name="station-eager-entry"') &&
+    body.includes('id="root"')
+      ? 'same-station'
+      : 'unreachable',
+  );
+  const login = probeDocument(
+    input,
+    '/api/account-auth',
+    (body, environmentId) => {
+      const value: unknown = JSON.parse(body);
+      const data = isRecord(value) ? value.data : undefined;
+      return isRecord(data) &&
+        data.issuer === `urn:station:local-accounts:${environmentId}` &&
+        isRecord(data.login) &&
+        data.login.kind === 'username-password'
+        ? 'same-station'
+        : 'unreachable';
+    },
+  );
+  return async (...args) => {
+    const results = await Promise.all([
+      identity(...args),
+      page(...args),
+      login(...args),
+    ]);
+    return (
+      results.find((result) => result !== 'same-station') ?? 'same-station'
+    );
+  };
+}
+
+function probeDocument(
+  input: ProbeOptions,
+  path: '/.well-known/station/v1' | '/account/join' | '/api/account-auth',
+  classify: (
+    body: string,
+    environmentId: string,
+    type: string | undefined,
+  ) => Awaited<ReturnType<StationEndpointProbe>>,
 ): StationEndpointProbe {
   return (origin, environmentId, addresses) =>
     new Promise((resolveProbe) => {
       let url: URL;
       try {
-        url = new URL('/.well-known/station/v1', origin);
+        url = new URL(path, origin);
       } catch {
         resolveProbe('unreachable');
         return;
@@ -427,7 +489,9 @@ export function createStationEndpointProbe(
         url,
         {
           method: 'GET',
-          headers: { accept: 'application/json' },
+          headers: {
+            accept: path === '/account/join' ? 'text/html' : 'application/json',
+          },
           // A fresh connection each time: a pooled socket would answer for
           // an address that no longer routes.
           agent: false,
@@ -453,11 +517,8 @@ export function createStationEndpointProbe(
           });
           response.on('end', () => {
             try {
-              const value = JSON.parse(body) as unknown;
               settle(
-                isRecord(value) && value.environmentId === environmentId
-                  ? 'same-station'
-                  : 'different-station',
+                classify(body, environmentId, response.headers['content-type']),
               );
             } catch {
               settle('unreachable');

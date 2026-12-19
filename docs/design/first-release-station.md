@@ -74,9 +74,9 @@ On a phone: The table reflows to stacked rows.
 
 ### `station-17b` Devices with access: access editor
 
-On a phone: The editor stacks the four options.
+On a phone, the editor stacks the available options.
 
-1. **An inline access editor under the row: Read-only, Delegation, Standard, Participate in shared Projects.** Participate is disabled because a member's role caps it, which is the existing cap. _(layout; slice 2.2)_
+1. **Change access** opens under the device. Guest browsers normally offer **Read-only** and **Participate in shared Projects**. **Standard** remains visible for existing Standard grants. **Delegation** appears for guests when it preserves extra grants. Participation requires an account binding and remains subject to Project roles.
 2. **"Remove device" (danger) and "Save access".** _(layout; slice 2.2)_
 
 ### `station-18` Confirm it's you

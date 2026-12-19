@@ -18,6 +18,7 @@ import {
 import type { Context } from 'hono';
 import {
   checkStationEndpoint,
+  createStationInvitationProbe,
   type StationEndpointProbe,
   type TailscaleRunner,
 } from '../../services/connections/tailscale-serve-exposure.js';
@@ -28,6 +29,11 @@ export interface PairingEndpointCheckOptions {
   readonly environmentId: () => Promise<string>;
   readonly runner: TailscaleRunner;
   readonly probe?: StationEndpointProbe;
+  readonly mayCheckInvitation?: (
+    request: Request,
+    origin: string,
+  ) => Promise<boolean>;
+  readonly invitationProbe?: StationEndpointProbe;
 }
 
 /** Checks running at once; more are refused rather than queued. */
@@ -63,6 +69,8 @@ export function configurePairingEndpointCheckRoute(
     readonly approvalRequiresOperator: (c: Context) => Response;
   },
 ): void {
+  const invitationProbe =
+    input.options?.invitationProbe ?? createStationInvitationProbe();
   let running = 0;
   app.post(STATION_ENDPOINT_CHECK_PATH, async (c) => {
     const options = input.options;
@@ -84,15 +92,25 @@ export function configurePairingEndpointCheckRoute(
         : undefined,
     );
     if (!endpoint) return c.json({ error: 'invalid_request' }, 400);
+    const invitation =
+      !!body &&
+      typeof body === 'object' &&
+      'purpose' in body &&
+      body.purpose === 'invitation';
     if (running >= MAX_CONCURRENT_CHECKS) return c.json({ error: 'busy' }, 429);
     running += 1;
     let result: StationEndpointCheck['result'];
     try {
+      if (
+        invitation &&
+        !(await options.mayCheckInvitation?.(request, endpoint))
+      )
+        return c.json({ error: 'route_unavailable' }, 403);
       result = await checkStationEndpoint({
         origin: endpoint,
         environmentId: await options.environmentId(),
         runner: options.runner,
-        probe: options.probe,
+        probe: invitation ? invitationProbe : options.probe,
       });
     } finally {
       running -= 1;
@@ -100,6 +118,7 @@ export function configurePairingEndpointCheckRoute(
     if (!input.isPrincipalCurrent(request))
       return c.json({ error: 'unauthorized' }, 401);
     c.header('Cache-Control', 'no-store');
-    return c.json({ endpoint, result } satisfies StationEndpointCheck);
+    const check = { endpoint, result } satisfies StationEndpointCheck;
+    return c.json(invitation ? { ...check, purpose: 'invitation' } : check);
   });
 }

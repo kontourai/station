@@ -139,6 +139,8 @@ function createHarness(
     ) => Promise<'same-station' | 'different-station' | 'unreachable'>;
     /** The typed-address check's probe; omitted, the check is not mounted. */
     checkProbe?: StationEndpointProbe;
+    invitationProbe?: StationEndpointProbe;
+    passwordOrigin?: string;
     status?: string;
   } = {},
 ) {
@@ -240,6 +242,9 @@ function createHarness(
             environmentId: async () => ENVIRONMENT_ID,
             runner: tailscale.runner,
             probe: options.checkProbe,
+            mayCheckInvitation: async (_request: Request, origin: string) =>
+              origin === options.passwordOrigin,
+            invitationProbe: options.invitationProbe,
           },
         }
       : {}),
@@ -601,6 +606,36 @@ describe('the typed-address check (#6048)', () => {
   const answering = (
     answer: 'same-station' | 'different-station' | 'unreachable',
   ) => vi.fn<StationEndpointProbe>(async () => answer);
+
+  test('invitation checks require explicit admission and never fall back to the pairing probe', async () => {
+    const checkProbe = answering('same-station');
+    const invitationProbe = answering('unreachable');
+    const endpoint = 'https://design.team.example';
+    const h = createHarness({
+      checkProbe,
+      invitationProbe,
+      passwordOrigin: endpoint,
+    });
+    const result = await h.post(
+      STATION_ENDPOINT_CHECK_PATH,
+      MASTER_CREDENTIAL,
+      { endpoint: 'https://other.example', purpose: 'invitation' },
+    );
+    expect(result.status).toBe(403);
+    expect(invitationProbe).not.toHaveBeenCalled();
+    const approved = await h.post(
+      STATION_ENDPOINT_CHECK_PATH,
+      MASTER_CREDENTIAL,
+      { endpoint, purpose: 'invitation' },
+    );
+    expect(await approved.json()).toEqual({
+      endpoint,
+      purpose: 'invitation',
+      result: 'unreachable',
+    });
+    expect(invitationProbe).toHaveBeenCalledWith(endpoint, ENVIRONMENT_ID, []);
+    expect(checkProbe).not.toHaveBeenCalled();
+  });
 
   test.each(['same-station', 'different-station', 'unreachable'] as const)(
     'reports %s for the origin the operator typed',
