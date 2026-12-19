@@ -82,7 +82,7 @@ export const CHAT_REFERENCE_GLYPH = '↗';
  * pull request, `@` for a file or folder, `↗` for a chat, so each reads
  * differently while the canonical tokens and the sent text stay as they were.
  */
-export function composerTokenGlyph(token: ComposerToken): string {
+function composerTokenGlyph(token: ComposerToken): string {
   if (isPullRequestReferenceToken(token)) return '#';
   return 'path' in token ? '@' : CHAT_REFERENCE_GLYPH;
 }

@@ -33,7 +33,7 @@ export interface ChatMentionCandidate {
 /** The inventory window the server serves on one personal page. */
 export const CHAT_MENTION_INVENTORY_LIMIT = 100;
 /** Rows the Chats group shows at once. */
-export const MAX_CHAT_MENTION_ROWS = 6;
+const MAX_CHAT_MENTION_ROWS = 6;
 /** The server refuses shorter message-search queries. */
 const MIN_MESSAGE_SEARCH_QUERY = 2;
 /** Typing settles this long before a message search goes out. */
@@ -44,7 +44,7 @@ const MESSAGE_SEARCH_DEBOUNCE_MS = 200;
  * it lists is ineligible (a hosted Station's answer). The `@` menu then offers
  * no Chats group rather than chats that can never be chosen.
  */
-export function chatMentionsUnavailable(
+function chatMentionsUnavailable(
   items: readonly InventoryItem[],
 ): boolean {
   return (
@@ -61,7 +61,7 @@ interface InventoryItem {
   referenceEligibility?: { eligible: boolean };
 }
 
-export function rankChatMentionCandidates(input: {
+function rankChatMentionCandidates(input: {
   items: readonly InventoryItem[];
   query: string;
   messageHits?: readonly ConversationMessageSearchResult[];
