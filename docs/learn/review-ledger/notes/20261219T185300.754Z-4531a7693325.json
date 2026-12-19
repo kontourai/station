@@ -1,0 +1,13 @@
+{
+  "revision": "124f4d881e019fe5a184b64677e41f2c8c3f2016",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked against every citing page: the read-only Task brief now loads its frame lazily and keeps the brief and its note readable while loading or if loading fails; message rendering, approvals and checkpoints are unchanged.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked against every citing page: the read-only Task brief now loads its frame lazily and keeps the brief and its note readable while loading or if loading fails; message rendering, approvals and checkpoints are unchanged.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked against every citing page: the read-only Task brief now loads its frame lazily and keeps the brief and its note readable while loading or if loading fails; message rendering, approvals and checkpoints are unchanged.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked against every citing page: the read-only Task brief now loads its frame lazily and keeps the brief and its note readable while loading or if loading fails; message rendering, approvals and checkpoints are unchanged.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]}
+  ]
+}

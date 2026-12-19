@@ -1,0 +1,17 @@
+{
+  "revision": "124f4d881e019fe5a184b64677e41f2c8c3f2016",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked against every citing page: the Task proposal card module now also owns the framed read-only brief (lazy, same chunk as the live card); Create Task/Open Task, project choice, issue linking, brief saving and failure copy are unchanged.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked against every citing page: the Task proposal card module now also owns the framed read-only brief (lazy, same chunk as the live card); Create Task/Open Task, project choice, issue linking, brief saving and failure copy are unchanged.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked against every citing page: the Task proposal card module now also owns the framed read-only brief (lazy, same chunk as the live card); Create Task/Open Task, project choice, issue linking, brief saving and failure copy are unchanged.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked against every citing page: the Task proposal card module now also owns the framed read-only brief (lazy, same chunk as the live card); Create Task/Open Task, project choice, issue linking, brief saving and failure copy are unchanged.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked against every citing page: the Task proposal card module now also owns the framed read-only brief (lazy, same chunk as the live card); Create Task/Open Task, project choice, issue linking, brief saving and failure copy are unchanged.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked against every citing page: the Task proposal card module now also owns the framed read-only brief (lazy, same chunk as the live card); Create Task/Open Task, project choice, issue linking, brief saving and failure copy are unchanged.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]}
+  ]
+}
