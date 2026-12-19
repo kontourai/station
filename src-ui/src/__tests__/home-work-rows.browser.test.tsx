@@ -96,7 +96,8 @@ function measure() {
         : dot
           ? box(dot).right
           : path
-            ? box(path).right + (0.9 * box((path as SVGPathElement).ownerSVGElement!).width) / 16
+            ? box(path).right +
+              (0.9 * box((path as SVGPathElement).ownerSVGElement!).width) / 16
             : box(glyph).left + box(glyph).width / 2 + 6;
       const wordLines = (() => {
         const range = document.createRange();

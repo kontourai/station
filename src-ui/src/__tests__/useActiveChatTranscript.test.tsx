@@ -77,12 +77,12 @@ import {
   recordSequencedLiveEvent,
   resetSequencedLiveEventsForTests,
 } from '../hooks/orchestration/sequencedLiveEvents';
+import { setStreamConnectionState } from '../hooks/orchestration/streamConnectionState';
 import {
   clearTranscriptWindowCache,
   readTranscriptWindow,
   transcriptWindowCacheKey,
 } from '../hooks/orchestration/transcriptWindowCache';
-import { setStreamConnectionState } from '../hooks/orchestration/streamConnectionState';
 import { handleTurnStartedEvent } from '../hooks/orchestration/turnHandlers';
 import {
   HISTORY_TRANSPORT_RETRY_DELAYS_MS,

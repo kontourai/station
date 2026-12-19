@@ -698,11 +698,7 @@
    the file needs no query of its own). */
 .start-composer__actions:has(> .start-composer__run),
 .start-composer__run {
-  gap: clamp(
-    var(--k-space-1),
-    calc((100cqi - 300px) * 1000),
-    var(--k-space-2)
-  );
+  gap: clamp(var(--k-space-1), calc((100cqi - 300px) * 1000), var(--k-space-2));
 }
 /* A removable chip keeps its words and its 44px target whole. A memory
    chip sits beside the control's slot: the unit may take a row more rather
