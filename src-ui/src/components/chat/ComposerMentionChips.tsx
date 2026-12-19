@@ -72,7 +72,7 @@ export function ComposerMentionChips({
           >
             <AgentSessionLink
               sessionId={token.conversationId}
-              className="composer-mentions__chip composer-mentions__chip--chat"
+              className="composer-mentions__chip composer-mentions__open"
               label={`Open chat ${token.label}`}
             >
               <span aria-hidden="true">{CHAT_REFERENCE_GLYPH}</span>

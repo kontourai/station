@@ -10,7 +10,7 @@
   background: var(--k-panel-raised);
 }
 
-.chat-input .composer-mentions__chip--chat {
+.chat-input .composer-mentions__reference > .composer-mentions__open {
   border: 0;
   background: transparent;
   text-decoration: none;
