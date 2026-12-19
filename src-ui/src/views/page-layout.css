@@ -1195,7 +1195,7 @@
     min-width: 0;
   }
 
-  .page-select-wrap:has(.page-select-wrap__value) select {
+  .page-select-wrap:has(.page-select-wrap__value) select.control--select {
     height: 100%;
     color: transparent;
   }
