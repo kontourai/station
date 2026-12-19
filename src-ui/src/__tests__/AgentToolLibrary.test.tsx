@@ -158,6 +158,25 @@ test('one list makes the source clear and attaching tools preserves the draft an
   expect(screen.queryByRole('button', { name: 'Edit connection' })).toBeNull();
   expect(screen.getByText('All Projects on this Station')).toBeTruthy();
 });
+test('search finds a source by its own words and by any tool it carries', async () => {
+  fixture();
+  await screen.findByText('Station Docs');
+  const search = screen.getByRole('searchbox', { name: 'Search tools' });
+  for (const [value, listed] of [
+    ['DOCS', true],
+    ['setup instr', true],
+    ['change', false],
+    ['write', true],
+    ['nothing here', false],
+    ['', true],
+  ] as const) {
+    fireEvent.change(search, { target: { value } });
+    expect(
+      Boolean(screen.queryByText('Station Docs')),
+      `listed for "${value}"`,
+    ).toBe(listed);
+  }
+});
 test('a Project admin requests installation and sees durable pending state without changing the agent', async () => {
   const h = fixture(false, false);
   await screen.findByRole('button', { name: 'Request' });

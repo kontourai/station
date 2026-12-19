@@ -71,7 +71,7 @@
 
 :is(.approval-review-row, .tool-call:has(.approval-review-card))
   .tool-call__section
-  pre {
+  .tool-call__code {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

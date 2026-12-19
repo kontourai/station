@@ -123,6 +123,15 @@ rows in place. `ListRefreshPull` wraps the reading surface.
 Repeated manual requests join the one in progress. Connection recovery and
 provider mutations keep their existing action owners.
 
+A list that is re-read often passes its background activity as an
+[`UpdatingSource`](../../src-ui/src/components/refresh/updatingSource.ts)
+rather than a flag: reading `isFetching` in the list's owner re-renders every
+row each time a background read starts and ends. Home and the chat Inbox feed
+theirs from `WorkListsUpdatingProbe`, a leaf whose disabled observers share the
+lists' cache entries without starting a read. For the same reason, a reader
+that needs only a count or a lookup from the session list selects it with
+`select` ([SDK reference](../reference/sdk.md)).
+
 Engine availability events refresh active reads of the Agents catalog and cached
 connection lists, details and ACP discovery through
 [useServerEvents](../../src-ui/src/hooks/useServerEvents.ts). Connection caches
@@ -233,6 +242,15 @@ visual styling belong in CSS classes. Dynamic geometry and CSS custom-property
 values can legitimately use `style`; `ResponsiveDialogSurface` is an existing
 example. Do not ban its measured viewport/anchor values or replace them with
 hardcoded offsets to satisfy a blanket “no inline styles” slogan.
+
+Chrome shares one invalidation set across every `:has()` that sits outside its
+selector's subject (`.a:has(.b) .c`). Because `:has()` arguments here include
+attribute selectors, any element insertion or removal, or a textarea's text
+rewrite, can restyle every element in the document that matches one of those
+subjects. Give such a subject a class, id or attribute, never only a tag or a
+`:not()`; [has-invalidation-scope.test.ts](../../src-ui/src/__tests__/has-invalidation-scope.test.ts)
+enforces this and lists the one reviewed exception. For the same reason, work that runs on every keystroke or frame
+should avoid inserting and removing elements.
 
 Map a status value to a tone with the helpers in
 [station-tones.ts](../../src-ui/src/components/kontour/station-tones.ts) and

@@ -1,0 +1,89 @@
+/* ═══ Page transitions (Expressive motion) ═══
+ * `route-view-transition.ts` starts a view transition for a hop to a
+ * different page while the person chose Expressive and the device allows
+ * motion, and
+ * marks the root with `data-route-transition="forward|back"` only while it
+ * runs. The names below apply only in that window, so a named element never
+ * keeps the stacking context a `view-transition-name` creates. The
+ * pseudo-element rules need no gate of their own: they match only names that
+ * exist inside it.
+ *
+ * Only the route outlet is captured and animated. The root is not captured,
+ * so the sidebar, toolbar and banners stay live and still — and, with
+ * `pointer-events: none` on the overlay, take presses during the animation,
+ * so a second hop starts at once instead of waiting it out. A captured
+ * element paints above everything that is not captured, so the dock regions,
+ * which overlay the outlet's bottom band, are captured too and shown live
+ * with no animation of their own. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-motion="expressive"][data-route-transition] {
+    view-transition-name: none;
+
+    & #station-main {
+      view-transition-name: station-route;
+    }
+
+    & .app__main > [data-region="left"] {
+      view-transition-name: station-region-left;
+    }
+
+    & .app__main > [data-region="right"] {
+      view-transition-name: station-region-right;
+    }
+
+    & .app__main > [data-region="bottom"] {
+      view-transition-name: station-region-bottom;
+    }
+  }
+}
+
+:root[data-route-transition]::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(station-route) {
+  animation-duration: var(--motion-base);
+}
+
+/* Forward, the arriving page comes in from the end side and the departing
+   one leaves toward the start; Back mirrors it. */
+::view-transition-old(station-route) {
+  animation: route-view-out var(--motion-fast) var(--ease-standard) both;
+}
+
+::view-transition-new(station-route) {
+  animation: route-view-in var(--motion-base) var(--ease-out) both;
+}
+
+:root[data-route-transition="back"] {
+  --route-view-shift: calc(var(--k-space-2) * -1);
+}
+
+::view-transition-group(station-region-left),
+::view-transition-group(station-region-right),
+::view-transition-group(station-region-bottom),
+::view-transition-new(station-region-left),
+::view-transition-new(station-region-right),
+::view-transition-new(station-region-bottom) {
+  animation: none;
+}
+
+::view-transition-old(station-region-left),
+::view-transition-old(station-region-right),
+::view-transition-old(station-region-bottom) {
+  display: none;
+}
+
+@keyframes route-view-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--route-view-shift, var(--k-space-2)) * -1));
+  }
+}
+
+@keyframes route-view-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--route-view-shift, var(--k-space-2)));
+  }
+}

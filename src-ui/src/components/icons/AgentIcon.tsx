@@ -24,6 +24,8 @@ interface AgentIconProps {
   /** Set only when the icon has no adjacent text describing the agent. */
   accessibleLabel?: string;
   fallbackGlyph?: boolean;
+  /** See `BrandIcon`'s `markAfterHomePaint`. */
+  markAfterHomePaint?: boolean;
 }
 
 const SIZE_MAP = { small: 24, medium: 32, large: 48 };
@@ -49,6 +51,7 @@ export function AgentIcon({
   style,
   accessibleLabel,
   fallbackGlyph,
+  markAfterHomePaint,
 }: AgentIconProps) {
   const px = typeof size === 'number' ? size : SIZE_MAP[size];
   return (
@@ -64,6 +67,7 @@ export function AgentIcon({
       style={style}
       alt={accessibleLabel}
       fallback={fallbackGlyph ? <AgentGlyph /> : undefined}
+      markAfterHomePaint={markAfterHomePaint}
       // archive#1424: deterministic identicon fallback — same agent always
       // gets the same hue, so two unbranded agents without artwork stay
       // visually distinguishable instead of rendering the same flat tile.

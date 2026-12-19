@@ -85,6 +85,44 @@ const BULK_ACKNOWLEDGE_LABEL = 'Dismiss';
 
 const notificationDoneKey = (id: string) => `inbox-notification:${id}`;
 
+/**
+ * The URL mirrors the filters for links and Back. WebKit (Tauri on macOS and
+ * iOS) rate-limits `history.replaceState` and throws a SecurityError past its
+ * budget, so a typed query is written once typing pauses; any other filter
+ * change, and leaving the page, writes at once.
+ */
+const QUERY_URL_WRITE_DELAY_MS = 300;
+
+function sameFiltersBesidesQuery(
+  left: NotificationHistoryFilters,
+  right: NotificationHistoryFilters,
+) {
+  return (
+    left.from === right.from &&
+    left.to === right.to &&
+    left.categories.join('\n') === right.categories.join('\n')
+  );
+}
+
+/** Writes `filters` to the page's own entry; a page already left keeps none. */
+function writeFiltersToUrl(
+  filters: NotificationHistoryFilters,
+  pathname: string,
+) {
+  if (window.location.pathname !== pathname) return;
+  const url = new URL(window.location.href);
+  url.search = writeNotificationHistoryFilters(
+    url.searchParams,
+    filters,
+  ).toString();
+  if (url.href === window.location.href) return;
+  try {
+    window.history.replaceState(window.history.state, '', url);
+  } catch {
+    // Rate-limited. The page keeps its filters; the next write carries them.
+  }
+}
+
 export function NotificationsPage() {
   const { navigate } = useNavigation();
   const { apiBase } = useApiBase();
@@ -309,26 +347,56 @@ export function NotificationsPage() {
     },
   });
 
-  const updateFilters = useCallback((next: NotificationHistoryFilters) => {
-    const url = new URL(window.location.href);
-    url.search = writeNotificationHistoryFilters(
-      url.searchParams,
-      next,
-    ).toString();
-    window.history.replaceState(window.history.state, '', url);
-    setFilters(next);
+  const latestFilters = useRef(filters);
+  const pendingUrlWrite = useRef<{
+    filters: NotificationHistoryFilters;
+    pathname: string;
+    timer: number;
+  } | null>(null);
+  const cancelUrlWrite = useCallback(() => {
+    const pending = pendingUrlWrite.current;
+    pendingUrlWrite.current = null;
+    if (pending) window.clearTimeout(pending.timer);
+    return pending;
   }, []);
+  const flushUrlWrite = useCallback(() => {
+    const pending = cancelUrlWrite();
+    if (pending) writeFiltersToUrl(pending.filters, pending.pathname);
+  }, [cancelUrlWrite]);
+  const updateFilters = useCallback(
+    (next: NotificationHistoryFilters) => {
+      const typing = sameFiltersBesidesQuery(next, latestFilters.current);
+      latestFilters.current = next;
+      setFilters(next);
+      cancelUrlWrite();
+      const pathname = window.location.pathname;
+      if (!typing) {
+        writeFiltersToUrl(next, pathname);
+        return;
+      }
+      pendingUrlWrite.current = {
+        filters: next,
+        pathname,
+        timer: window.setTimeout(flushUrlWrite, QUERY_URL_WRITE_DELAY_MS),
+      };
+    },
+    [cancelUrlWrite, flushUrlWrite],
+  );
+  useEffect(() => flushUrlWrite, [flushUrlWrite]);
 
   useEffect(() => {
     const syncFromLocation = () => {
+      // The entry navigated to carries its own filters.
+      cancelUrlWrite();
       const params = new URLSearchParams(window.location.search);
-      setFilters(readNotificationHistoryFilters(params));
+      latestFilters.current = readNotificationHistoryFilters(params);
+      setFilters(latestFilters.current);
       setApprovalTarget(params.get('approval') ?? '');
       setPairingTarget(params.get('pairing') ?? '');
     };
     window.addEventListener('popstate', syncFromLocation);
     return () => window.removeEventListener('popstate', syncFromLocation);
-  }, []);
+  }, [cancelUrlWrite]);
 
   const pendingPairingCount = inbox.items.filter(
     (item) => item.kind === 'device-pairing' && item.viewerCanDecide,

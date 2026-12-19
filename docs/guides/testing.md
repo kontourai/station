@@ -288,7 +288,24 @@ For fixture-backed UI diagnosis on a host without the POSIX Station E2E lifecycl
 
 Inbox refresh has its own group, `--group=inbox-refresh`, in `tests/chat-dock-inbox-open.spec.ts`. Its desktop and mobile-width phases (`inbox-refresh` and `inbox-refresh-mobile`) use 64 session rows and an open, writable stored conversation. The fixture keeps session identities, timestamps and ordering fixed while changing one non-retained title; rendered row identity and ordering are not independently asserted. Initial reads, draft entry, list expansion, nonzero list scrolling and opening the actions menu precede the measured phase. **Refresh chats** must issue successful post-click session, Task, conversation-inventory and supported remote-session reads, display the changed title, return focus to the actions trigger and retain the list's final scroll position within 2px. After the phase, mobile returns to the reader; both widths check the same URL, draft and answer position. This does not prove transient frame stability, a scrolled-away transcript, failure recovery, pull-to-refresh or backend latency.
 
-To diagnose one registered spec independently, add `--spec=tests/task-first-home.spec.ts`, `--spec=tests/mobile-chat-composer.spec.ts`, `--spec=tests/transcript-load-stability.spec.ts`, or `--spec=tests/chat-dock-inbox-open.spec.ts`. To isolate a workload group, use `--group=home-history` (navigation, typing and explicit refresh at both Home widths), `--group=inbox-refresh` (explicit Inbox refresh at both widths), `--group=long-transcript-stream` (transcript and conversation switching), `--group=reply-composer` (multiline typing and clearing), or `--group=desktop-workspace`. The summary records `selectedSpecs` and `selectedGroups`; a focused capture does not qualify omitted journeys. Retain failures from broader attempts rather than presenting the focused selection as an application-wide pass.
+Background session churn has its own group, `--group=session-projection-churn`, in the same spec. With the desktop Inbox and Home open over the same 64 rows, eight `session-projection-updated` frames each advance one quiet row's event counter and last-event time, as a turn-progress tick does. The last frame also renames that row. Each frame must cause exactly one successful session read-model read, and the renamed row must appear. The phase measures what the UI re-renders for a list read that changed one row; it does not model a megabyte list, server projection latency or the read throttle's timing.
+
+To diagnose one registered spec independently, add `--spec=tests/task-first-home.spec.ts`, `--spec=tests/mobile-chat-composer.spec.ts`, `--spec=tests/transcript-load-stability.spec.ts`, or `--spec=tests/chat-dock-inbox-open.spec.ts`. To isolate a workload group, use `--group=home-history` (navigation, typing and explicit refresh at both Home widths), `--group=inbox-refresh` (explicit Inbox refresh at both widths), `--group=session-projection-churn` (background session read-model refreshes), `--group=long-transcript-stream` (transcript and conversation switching), `--group=reply-composer` (multiline typing and clearing), `--group=desktop-workspace`, or `--group=route-navigation` (sidebar navigation, Settings search and command palette typing). The summary records `selectedSpecs` and `selectedGroups`; a focused capture does not qualify omitted journeys. Retain failures from broader attempts rather than presenting the focused selection as an application-wide pass.
+
+To profile with the account's Expressive motion (page and component
+transitions) on, set `STATION_JOURNEY_MOTION=expressive` for the run, for
+example
+`STATION_JOURNEY_MOTION=expressive npm run test:journeys:profile -- --ui-only --group=route-navigation --samples=3`.
+The runner passes its environment to each spec. The shared shell fixtures and
+the route-navigation journey then answer the account-preferences read with
+`motion: 'expressive'`. The navigation journey also emulates
+`prefers-reduced-motion: no-preference` and checks for
+`data-motion="expressive"` before measuring, and its workload records
+`expressiveMotion: 1`. Every profile records `expressiveMotion`: whether the
+root carried that value when the measured phase ended. Unset, journeys run
+with the default (System). Compare only profiles with the same value. Only
+Chromium is profiled, so this does not measure WebKit or the native shells,
+which may lack the View Transitions API.
 
 Long-task records are drained at the browser-clock snapshots and filtered to the recorded interval. Their scope is the final document: a navigation resets the start boundary to that document's time origin and does not retain outgoing-document tasks. Metric endpoints exclude profiler startup and teardown; raw CPU/allocation sampling still has instrumentation overhead.
 
@@ -297,6 +314,10 @@ The UI-only lane runs Chromium. Its 50ms long-task detection boundary is distinc
 Each phase retains `hostObservation` from the Playwright runner host: CPU count (`null` when unavailable), total memory, and samples at phase entry, nominal one-second intervals, and phase exit. Samples contain monotonic offsets, free memory, host-wide busy percentage from deltas of Node's reported CPU ticks, and Unix 1/5/15-minute load averages. The first CPU percentage is `null`, as are unavailable CPU deltas; Windows load averages are `null`, not an idle reading. Short phases may have only the two boundary samples, and a delayed timer can leave longer gaps. Host sampling has its own runner-clock boundaries: elapsed timing includes initialization but ends before the final synchronous sample; browser endpoint reads follow that sample. Its overhead is not calibrated. These observations include Station, the browser, profiling overhead and unrelated host work; they do not identify competing processes, I/O wait, container CPU quotas, physical-phone load or a cause for a timing change. Inspect the retained context and same-source repeatability controls before interpreting small gains. No automatic contention threshold or performance verdict is applied. Compare only captures with the same instrumentation.
 
 Each journey receipt also retains `inputTiming`: browser Event Timing records with a positive interaction ID, filtered to the same final-document interval. Observation starts before the app loads and requests a 16 ms duration threshold. Raw records contain only event names, browser-clock times, durations and interaction IDs, not keys, text or element selectors. Durations are browser-rounded and threshold-censored: unreported events are not zero-latency input. `supported: false` means observation is unavailable; a supported empty capture still has `worstObservedInteractionMs: null`. Event counts and distinct observed interaction counts differ because several events can belong to one interaction. The worst observed duration is not field INP or a per-keystroke census. Separate keyboard records from the initial focus click when assessing typing, and compare only captures with the same instrumentation.
+
+Each UI-only receipt also retains `layoutStability`: Layout Instability API records for the same final-document interval. Each record keeps its browser-clock start, value, `hadRecentInput`, and up to five sources named by tag, id, test id and classes, never text. `cumulativeShift` sums every shift, including those within 500 ms of a press or key, because a navigation's own reflow is what the navigation journey measures. `unexpectedCumulativeShift` and `largestUnexpectedSessionWindow` exclude those shifts and window the rest with a 1 s gap and a 5 s cap, as CLS does. Shifts a person caused by filtering a list are expected; read `topSources` before treating a value as a defect. This is a journey diagnostic, not field CLS.
+
+The `route-navigation` group moves through Home, Automations, Customize and Settings from the sidebar twice, then uses browser Back, at 1440px with 200 sessions and a 4x CPU throttle. The first pass is each destination's first visit, so it shows whether the sidebar's idle and hover warming (`src-ui/src/app-shell/route-preload.ts`) reached the destination before the press; the second returns to code the browser already has. `observations.hops` records, per hop, the press-to-arrival time (the first animation frame showing the destination heading with no route placeholder in `main`), placeholder frames, frames with no page heading, chat dock absence, the longest frame gap and layout shift during the hop. Frame times are read when each `requestAnimationFrame` callback runs, not at compositor presentation. The same test then profiles `settings-search` (type and clear a five-letter Settings filter) and `palette-typing` (type and clear eight characters in the command palette). Settings sections whose reads the fixture does not model answer 503 and render their compact failure state on both sides of a comparison.
 
 Per-journey files describe the measured phase; only a completed wrapper summary means every selected test, including fixture teardown, succeeded. Profiles retain `.cpuprofile`, `.heapprofile`, per-journey JSON, source maps when emitted by the opt-in build, and a median summary. Inspect before choosing a fix. Preserve the real journey's assertions, then compare the same workload after the change. A counter can become a regression assertion when it represents a deterministic contract, such as one store read per request. Do not turn a noisy single-host timing into a blocking gate merely because a cleanup improved one sample.
 
@@ -3714,9 +3735,12 @@ Sessions.
 
 `tests/home-font-swap.spec.ts` owns delayed-font Home geometry and draft focus
 at 360, 390 and 1440 pixels in both themes, using the same canonical fixture in
-`tests/helpers/task-first-home.ts`. It is extended coverage because the six
+`tests/helpers/task-first-home.ts`. A seventh case holds the kit's Hanken
+Grotesk and IBM Plex Mono on the Project page at 1440 pixels and checks that
+text drawn in them keeps its height and its summed width (within 2.5%) when the
+faces replace their fallbacks. It is extended coverage because the seven
 cases require actual local Arial. A host without that font skips them; those
-skips establish no font qualification. Windows qualification requires all six
+skips establish no font qualification. Windows qualification requires all seven
 cases to execute without skips. Closed-sheet Home geometry, draft/focus,
 mobile touch targets and model-picker opening/closing are checked before and
 after the real DM Sans font loads; this does not establish model persistence,
@@ -3994,10 +4018,12 @@ verification policy` context reconciles it, and the ruleset lists required
 contexts. `fast-checks-plan`
 computes the affected-test selection once; `fast-checks-shard` runs it as one
 to four deterministic round-robin slices, or up to sixteen for a plan above
-1,600 files (#5829, see below). `FAST_CHECKS_FILES_PER_SHARD` in
+1,600 files or with more than 140 process-heavy files (#5829, #6693, see
+below). `FAST_CHECKS_FILES_PER_SHARD` in
 `scripts/lib/fast-checks-shards.mjs` sets the threshold at 100 files:
 1–100 use one job, 101–200 two, 201–300 three, and 301–1,600 four; above 1,600
-files the adaptive range of 5 to 16 slices applies. It was 40
+files, or above 140 process-heavy files in a plan of more than 300, the
+adaptive range of 5 to 16 slices applies. It was 40
 until hosted runs showed medium plans over-split: a 145-file plan used four
 runners for two to three minutes of tests each behind ~two minutes of setup. With
 `STATION_FAST_CHECKS_SKIP_EMPTY_SHARDS=true`, an empty plan allocates no shard
@@ -4009,12 +4035,25 @@ This is a tunable proxy, first justified by #3101's 2026-10-01 sample (1.4
 minutes of setup for 0.2 minutes of tests per shard while the 20-job pool was
 saturated) and raised from hosted runs of 2026-11-12/13, where shards of
 70–100 files took 4.4–9 minutes, inside the merge-group statics job's
-11.5–17. Plans of 301–1,600 files keep four shards. Above 1,600 files each
+11.5–17. Plans of 301–1,600 files keep four shards unless their process-heavy
+group needs more (below). Above 1,600 files each
 shard takes at most 400 files, up to sixteen shards (#5829): a 2,758-file plan
 on four shards (about 689 files each) overran the twenty-minute shard budget
 five times with no failed test, while the 1,571-file plan on four shards
 (about 393 each) peaked at 15.6 minutes. The 400-file target holds from 1,601
 to 6,400 files; above that the sixteen-shard cap wins and slices grow past 400.
+A plan above 300 files also gives each shard at most 35 process-heavy files
+(#6693), up to the same cap. Round-robin already deals every resource group
+evenly across shards, so only more shards lower that density. A 1,539-file and
+a 1,545-file plan on four shards (about 386 files and 44 process-heavy files
+each) overran the budget in a PR run and a merge group with no failed test.
+The overrunning shard held the same process-heavy files both times, and that
+group took 9 to 10 minutes there against 3 to 7 on the other shards. Of 923
+hosted attempts on four or more shards between 2026-12-05 and 2026-12-19, all
+six overruns had more than 40 process-heavy files a shard, and none of the 895
+at 40 or fewer overran. That plan now takes six shards; on that sample the term
+adds 92 legs to 4,153, where a 300-file large-plan target would add 584 and
+still leave one overrunning plan at 49 process-heavy files a shard.
 Every shard of an ordinary PR still takes one of the five shared PR slots, and
 one run has at most four shard legs in flight (`max-parallel: 4`) on every
 event, so a larger plan runs in waves: sixteen legs are four waves, each a

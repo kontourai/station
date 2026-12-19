@@ -1052,6 +1052,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   // import edge to this suite.
   'src-ui/src/__tests__/dialog-eyebrow-ratchet.test.ts',
   'src-ui/src/__tests__/dock-bottom-clearance.test.ts',
+  // Walks src-ui/src and packages/ for every stylesheet's :has() subjects; a
+  // new stylesheet has no import edge to this suite.
+  'src-ui/src/__tests__/has-invalidation-scope.test.ts',
   'src-ui/src/__tests__/home-surface-single-mounter.test.ts',
   'src-ui/src/__tests__/keepPreviousDataConsumers.test.ts',
   // Walks src-ui/src for every dialog `panelClassName` and checks its computed

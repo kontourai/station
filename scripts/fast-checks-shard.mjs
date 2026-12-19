@@ -29,7 +29,7 @@ import {
   FAST_CHECKS_RECEIPT_KIND,
   FAST_CHECKS_SHARD_BUDGET_MS,
   FAST_CHECKS_SHARD_COUNT,
-  fastChecksShardCount,
+  fastChecksPlanShardCount,
   isPassingFastChecksStatus,
   parseFastChecksShard,
   sliceFastChecksPlan,
@@ -302,7 +302,7 @@ async function planCommand({ out }, { cwd, env, report, planShards, now }) {
     // An old fixed matrix must still receive its four-way plan (#3101).
     shardCount:
       env.STATION_FAST_CHECKS_ADAPTIVE_SHARDS === 'true'
-        ? fastChecksShardCount(selected.fileCount)
+        ? fastChecksPlanShardCount(selected)
         : FAST_CHECKS_SHARD_COUNT,
   };
   const errors = validateFastChecksPlan(plan);

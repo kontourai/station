@@ -288,9 +288,12 @@ and says why beside itself ("Choose an engine above to start", tied to Start by
 `aria-describedby`); the text field stays editable and keeps what is typed.
 Other drafts put the selected Project in **What would you like to do?**
 and keep **No project** available. The message box starts compact while recent
-work loads, then stays that size on established Home. If someone starts using
-the composer before Home confirms there is no prior work, Home keeps the
-composer in place when an engine is already ready. Without a runnable Agent,
+work loads, then stays that size on established Home. While Home cannot yet
+tell whether this is a first run (no Project or work is known), it shows one
+placeholder for up to three seconds rather than a composer it may replace. If
+the answer takes longer, the compact composer appears, and if someone starts
+using it before Home confirms there is no prior work, Home keeps the composer
+in place when an engine is already ready. Without a runnable Agent,
 the draft stays editable while Home checks whether first-run setup is needed.
 The first-run welcome still appears when needed and stays in place through
 sign-in. An Agent explicitly chosen before the compact composer settles can
@@ -900,7 +903,7 @@ Returning to the latest message clears the remembered position so the next
 visit follows new replies.
 Moving between Inbox and its reader, or following a link between chats on a
 phone, uses a short transition in the direction of navigation. Input and
-navigation stay available during the transition. The existing **Appearance → Motion →
+navigation stay available during the transition. The existing **Appearance → Layout and motion → Motion →
 Reduced** preference and the device's reduced-motion preference skip this motion.
 Completed answers expose an
 icon-only Branch action beside Copy, using the recorded turn's existing fork
@@ -2007,7 +2010,10 @@ simple per-device preference rather than claiming to detect an attached keyboard
   the draft shrinks below two lines — scrolling, never overlapped, with Send
   always on screen. The transcript is never taken out of the layout, and the
   composer re-measures whenever a sibling in the dock appears, leaves or
-  resizes.
+  resizes. While a phone's Inbox hides the reader, the composer keeps its
+  last reservation instead of measuring zero, and redoes it in the resize
+  that shows the reader again, before that frame paints, so the reader's
+  place does not shift on return.
 - A send the engine refuses because of its attachments
   (`attachment_input_unsupported`) is shown as one chat error with **Remove
   attachments** instead of Retry, because the same send would be refused

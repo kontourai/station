@@ -166,6 +166,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useACPConnectionRegistryQuery: () => ({ data: [] }),
 }));
 
+import { markHomeStartPainted } from '../app-shell/after-home-paint';
 import { subscribeHelpMenuRequests } from '../components/header/helpMenuRequest';
 import { ProjectSidebar } from '../components/project-sidebar/ProjectSidebar';
 import {
@@ -223,6 +224,10 @@ function currentRows(): string[] {
     document.querySelectorAll('#mobile-navigation [aria-current="page"]'),
   ).map((node) => node.getAttribute('aria-label') ?? node.textContent ?? '');
 }
+
+// The Customize dot loads after the person's first view (`AfterFirstView`);
+// these tests start after it.
+markHomeStartPainted();
 
 beforeEach(() => {
   state.previews = [];

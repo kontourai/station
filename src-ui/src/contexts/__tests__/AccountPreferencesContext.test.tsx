@@ -17,7 +17,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Toggle } from '../../components/Toggle';
 import { useQueryCacheReconnectSync } from '../../hooks/useQueryCacheReconnectSync';
@@ -214,6 +214,40 @@ test('a real preference control saves account scope and preserves device storage
     ).value,
   ).toBe('connection-default');
   expect(screen.getByLabelText('Current theme').textContent).toBe('light');
+  view.unmount();
+});
+
+const accountReaderRenders = { count: 0 };
+const AccountReader = memo(function AccountReader() {
+  accountReaderRenders.count++;
+  return (
+    <output aria-label="Preference status">
+      {useAccountPreferences().status}
+    </output>
+  );
+});
+
+test('a provider render that changes no preference state re-renders no reader', async () => {
+  const qc = client();
+  const mounted = () => (
+    <QueryClientProvider client={qc}>
+      <AccountPreferencesProvider>
+        <AccountReader />
+      </AccountPreferencesProvider>
+    </QueryClientProvider>
+  );
+  accountReaderRenders.count = 0;
+  const view = render(mounted());
+  await waitFor(() =>
+    expect(screen.getByLabelText('Preference status').textContent).toBe(
+      'account',
+    ),
+  );
+  const settled = accountReaderRenders.count;
+  // The provider re-renders with its parent; its value has not changed.
+  view.rerender(mounted());
+  view.rerender(mounted());
+  expect(accountReaderRenders.count).toBe(settled);
   view.unmount();
 });
 
