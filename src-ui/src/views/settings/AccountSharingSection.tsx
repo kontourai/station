@@ -22,10 +22,16 @@ import { Toggle } from '../../components/Toggle';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
+import {
+  accountSharingConsentReviewMode,
+  prepareAccountSharingConsentReview,
+} from '../../platform/native/accountSharingConsent';
 import { userFacingErrorMessage } from '../../utils/errorText';
 
 /** How often to look again while the Station restarts into a change. */
 const RESTART_POLL_MS = 1_500;
+
+const RECONCILE_MAX_MS = 60_000;
 
 const SOURCE_LABEL: Record<
   AccountSharingOriginOption['sources'][number],
@@ -102,20 +108,17 @@ function SharingControls({
   const [restarting, setRestarting] = useState<{
     choice: AccountSharingChoice;
     since: string;
+    until: number;
+    replyLost?: boolean;
   }>();
   const [confirmation, setConfirmation] = useState<{
+    id: string;
     reviewUrl: string;
     expiresAt: number;
+    opened?: boolean;
     choice: AccountSharingChoice;
   }>();
-  useEffect(() => {
-    if (!confirmation) return;
-    const timeout = window.setTimeout(
-      () => setConfirmation(undefined),
-      Math.max(0, confirmation.expiresAt - Date.now()),
-    );
-    return () => window.clearTimeout(timeout);
-  }, [confirmation]);
+  const [reviewing, setReviewing] = useState(false);
   const [commitDelayed, setCommitDelayed] = useState(false);
   const query = useQuery({
     queryKey: key,
@@ -144,6 +147,7 @@ function SharingControls({
   const [error, setError] = useState<string>();
   const [uncertain, setUncertain] = useState(false);
 
+  const [needsRecheck, setNeedsRecheck] = useState(false);
   const view = query.data;
   const committing = isCommitting(view);
   useEffect(() => {
@@ -154,61 +158,195 @@ function SharingControls({
     const timeout = window.setTimeout(() => setCommitDelayed(true), 30_000);
     return () => window.clearTimeout(timeout);
   }, [committing]);
-  const localAccounts = view?.active.localAccounts;
-  const previous = useRef(localAccounts);
+  const observedActiveChoice = useRef<AccountSharingChoice | undefined>(
+    undefined,
+  );
   useEffect(() => {
-    if (localAccounts === undefined) return;
-    if (previous.current !== undefined && previous.current !== localAccounts)
+    if (!view) return;
+    const active = activeChoice(view);
+    const previous = observedActiveChoice.current;
+    observedActiveChoice.current = active;
+    if (previous && !sameChoice(previous, active)) {
+      setDraft((current) =>
+        current && sameChoice(current, active) ? undefined : current,
+      );
+      setError(undefined);
       void client.invalidateQueries({
         queryKey: [
           'operator-accounts',
           authority.apiBase,
           authority.authorityKey,
         ],
+        exact: true,
       });
-    previous.current = localAccounts;
-  }, [client, authority.apiBase, authority.authorityKey, localAccounts]);
-  if (
-    confirmation &&
-    view &&
-    sameChoice(activeChoice(view), confirmation.choice)
-  )
-    setConfirmation(undefined);
-  // The restart is over once the Station reports the change, or reports a
-  // later apply outcome that is not it.
-  if (
-    restarting &&
-    view &&
-    (sameChoice(activeChoice(view), restarting.choice) ||
-      (view.lastApply &&
+    }
+  }, [view, client, authority.apiBase, authority.authorityKey]);
+  useEffect(() => {
+    if (!confirmation) return;
+    if (view && sameChoice(activeChoice(view), confirmation.choice)) {
+      setConfirmation(undefined);
+      setDraft(undefined);
+      setError(undefined);
+      return;
+    }
+    const timer = window.setTimeout(
+      () => {
+        setConfirmation(undefined);
+        setDraft(confirmation.choice);
+        if (confirmation.opened) {
+          setRestarting({
+            choice: confirmation.choice,
+            since: new Date().toISOString(),
+            until: Date.now() + RECONCILE_MAX_MS,
+            replyLost: true,
+          });
+        } else {
+          setError('Confirmation expired. Review the change again.');
+        }
+      },
+      Math.max(0, confirmation.expiresAt - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [confirmation, view]);
+
+  useEffect(() => {
+    if (!restarting) return;
+    if (query.isSuccess && view) {
+      if (sameChoice(activeChoice(view), restarting.choice)) {
+        setRestarting(undefined);
+        setDraft(undefined);
+        setError(undefined);
+        return;
+      }
+      if (
+        view.lastApply &&
         view.lastApply.at >= restarting.since &&
-        view.lastApply.outcome !== 'applied'))
-  )
-    setRestarting(undefined);
+        sameChoice(view.lastApply.choice, restarting.choice) &&
+        view.lastApply.outcome !== 'applied'
+      ) {
+        setRestarting(undefined);
+        setDraft(restarting.choice);
+        return;
+      }
+    }
+    const timer = window.setTimeout(
+      () => {
+        setRestarting(undefined);
+        setDraft(restarting.choice);
+        setNeedsRecheck(true);
+        setError(
+          'The change was not confirmed. Check Station before trying again.',
+        );
+      },
+      Math.max(0, restarting.until - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [restarting, view, query.isSuccess]);
 
   async function apply() {
     if (!draft) return;
     setError(undefined);
     const since = new Date().toISOString();
     try {
+      if (needsRecheck) {
+        const checked = await query.refetch();
+        if (!checked.isSuccess) return;
+        if (sameChoice(activeChoice(checked.data), draft)) {
+          setDraft(undefined);
+          setNeedsRecheck(false);
+          return;
+        }
+        if (checked.data.pending?.ready) return;
+        setNeedsRecheck(false);
+      }
       const result = await mutation.mutateAsync(draft);
       if (result.changed && 'confirmation' in result) {
         setConfirmation({
+          id: result.confirmation.id,
           reviewUrl: result.confirmation.reviewUrl,
           expiresAt: result.confirmation.expiresAt,
           choice: draft,
         });
       } else {
         setUncertain(result.changed && result.durabilityUncertain === true);
-        if (result.changed) setRestarting({ choice: draft, since });
+        if (result.changed)
+          setRestarting({
+            choice: draft,
+            since,
+            until: Date.now() + RECONCILE_MAX_MS,
+          });
       }
       setDraft(undefined);
       await client.invalidateQueries({ queryKey: key });
     } catch (cause) {
-      setError(userFacingErrorMessage(cause));
+      if (
+        cause instanceof StationHttpError &&
+        cause.status >= 400 &&
+        cause.status < 500
+      ) {
+        setError(userFacingErrorMessage(cause));
+        return;
+      }
+      setRestarting({
+        choice: draft,
+        since,
+        until: Date.now() + RECONCILE_MAX_MS,
+        replyLost: true,
+      });
       await client.invalidateQueries({ queryKey: key });
     } finally {
       mutation.reset();
+    }
+  }
+
+  async function reviewConfirmation() {
+    if (!confirmation || reviewing) return;
+    const surface = prepareAccountSharingConsentReview();
+    if (!surface) {
+      setError('Allow pop-ups to open the confirmation page.');
+      return;
+    }
+    setError(undefined);
+    setReviewing(true);
+    setConfirmation({ ...confirmation, opened: true });
+    const since = new Date().toISOString();
+    try {
+      const status = await surface.show(
+        confirmation.id,
+        confirmation.reviewUrl,
+      );
+      if (status !== undefined) {
+        setConfirmation(undefined);
+        if (status === 'approved') {
+          setRestarting({
+            choice: confirmation.choice,
+            since,
+            until: Date.now() + RECONCILE_MAX_MS,
+          });
+        } else {
+          setRestarting(undefined);
+          if (status === 'expired') {
+            setDraft(confirmation.choice);
+            setError('Confirmation expired. Review the change again.');
+          } else {
+            setError(undefined);
+          }
+        }
+        await client.invalidateQueries({ queryKey: key });
+      }
+    } catch {
+      surface.close();
+      setDraft(confirmation.choice);
+      setConfirmation(undefined);
+      setRestarting({
+        choice: confirmation.choice,
+        since,
+        until: Date.now() + RECONCILE_MAX_MS,
+        replyLost: true,
+      });
+      await client.invalidateQueries({ queryKey: key });
+    } finally {
+      setReviewing(false);
     }
   }
 
@@ -252,7 +390,11 @@ function SharingControls({
   const active = activeChoice(view);
   const choice = confirmation?.choice ?? restarting?.choice ?? draft ?? active;
   const busy =
-    !!confirmation || !!restarting || committing || mutation.isPending;
+    !!confirmation ||
+    !!restarting ||
+    committing ||
+    reviewing ||
+    mutation.isPending;
   const selectable = view.origins.filter((option) => !option.unavailable);
   // Turning it on again preselects the last stored address, if still offered.
   const storedOrigin = view.stored?.enabled
@@ -281,7 +423,7 @@ function SharingControls({
     <StatusChip tone="caution">Awaiting review</StatusChip>
   ) : restarting ? (
     <StatusChip tone="active" running>
-      Restarting
+      {restarting.replyLost ? 'Checking' : 'Restarting'}
     </StatusChip>
   ) : changed ? (
     <StatusChip tone="caution">Unsaved</StatusChip>
@@ -373,6 +515,13 @@ function SharingControls({
               )}
             </fieldset>
           )}
+          {restarting ? (
+            <p className="settings__field-hint" role="status">
+              {restarting.replyLost
+                ? 'Checking whether Station applied this change…'
+                : 'Waiting for Station to finish applying this change…'}
+            </p>
+          ) : null}
           {!restarting && !confirmation && changed && (
             <ActionRow
               className="account-sharing__actions"
@@ -390,6 +539,9 @@ function SharingControls({
                   variant="primary"
                   disabled={
                     !canRestart ||
+                    query.isFetching ||
+                    reviewing ||
+                    view.pending?.ready === true ||
                     mutation.isPending ||
                     (choice.enabled &&
                       !selectable.some(
@@ -435,7 +587,7 @@ function SharingControls({
       {view.pending && !committing && !restarting && !confirmation && (
         <p className="settings__field-hint" role="status">
           {view.pending.ready
-            ? 'A previous change is still pending. Restart Station to finish applying it.'
+            ? 'A change is still pending. Check Station before trying again.'
             : 'A previous change is still pending. Apply again to finish it.'}
         </p>
       )}
@@ -444,15 +596,28 @@ function SharingControls({
           className="account-sharing__actions"
           overflowLabel="Sign-in setup actions"
           primary={
-            <a
-              className="account-sharing__review"
-              href={confirmation.reviewUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-description="Confirm the restart in a new tab."
-            >
-              Open review <ExternalLinkGlyph />
-            </a>
+            accountSharingConsentReviewMode() === 'native' ? (
+              <Button
+                disabled={reviewing}
+                onClick={() => void reviewConfirmation()}
+              >
+                Review in the app dialog
+              </Button>
+            ) : (
+              <a
+                className="account-sharing__review"
+                href={confirmation.reviewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-description="Confirm the restart in a new tab."
+                onClick={(event) => {
+                  event.preventDefault();
+                  void reviewConfirmation();
+                }}
+              >
+                Open review <ExternalLinkGlyph />
+              </a>
+            )
           }
         />
       )}

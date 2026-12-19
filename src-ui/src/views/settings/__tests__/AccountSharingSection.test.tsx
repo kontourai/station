@@ -1,4 +1,8 @@
 /** @vitest-environment jsdom */
+import {
+  DEPLOYMENT_AUTHENTICATION_BASE_PATH,
+  DEPLOYMENT_AUTHENTICATION_VERSION,
+} from '@kontourai/station-contracts/deployment-authentication';
 import type { AccountSharingSettingView } from '@kontourai/station-contracts/local-accounts';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -12,10 +16,20 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { AccountSharingSection } from '../AccountSharingSection';
+import { LocalAccountsSection } from '../LocalAccountsSection';
 
 const host = vi.hoisted(() => ({
   apiBase: 'https://station.example.test',
   authorityKey: 'operator-one',
+}));
+const review = vi.hoisted(() => ({
+  show: vi.fn<(...args: string[]) => Promise<string | undefined>>(),
+  close: vi.fn(),
+  mode: vi.fn<() => 'native' | 'browser'>(() => 'browser'),
+}));
+vi.mock('../../../platform/native/accountSharingConsent', () => ({
+  prepareAccountSharingConsentReview: () => review,
+  accountSharingConsentReviewMode: () => review.mode(),
 }));
 const previews = vi.hoisted(() => ({
   data: [{ id: 'project-sharing-setting', enabled: true }] as
@@ -30,6 +44,9 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
 }));
 const clients: QueryClient[] = [];
 beforeEach(() => {
+  review.show.mockReset().mockResolvedValue(undefined);
+  review.close.mockReset();
+  review.mode.mockReturnValue('browser');
   previews.data = [{ id: 'project-sharing-setting', enabled: true }];
   setClientCredentialResolver(() => ({
     origin: host.apiBase,
@@ -41,15 +58,16 @@ afterEach(() => {
   for (const client of clients.splice(0)) client.clear();
   setClientCredentialResolver(undefined);
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
-function mount() {
+function mount(accounts = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   clients.push(client);
   return render(
     <QueryClientProvider client={client}>
-      <AccountSharingSection />
+      {accounts ? <LocalAccountsSection /> : <AccountSharingSection />}
     </QueryClientProvider>,
   );
 }
@@ -126,47 +144,70 @@ test('retains a remembered loopback address with its reachability warning', asyn
   ).toBeTruthy();
 });
 
-test('shows an unresolved pending change from the server', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () =>
+test.each([false, true])(
+  'keeps a genuinely pending change informative (ready=%s)',
+  async (ready) => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(async () =>
       reply({
         ...off,
-        pending: {
-          choice: { enabled: true, publicOrigin: OFFERED },
-          ready: false,
-        },
+        pending: { choice: { enabled: true, publicOrigin: OFFERED }, ready },
       }),
-    ),
-  );
-  mount();
-  expect(
-    await screen.findByText(/previous change is still pending/),
-  ).toBeTruthy();
-});
+    );
+    vi.stubGlobal('fetch', fetch);
+    mount();
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(
+      screen.getByText(
+        ready ? /A change is still pending/ : /Apply again to finish it/,
+      ),
+    ).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(45_000));
+    expect(fetch).toHaveBeenCalledTimes(1);
+  },
+);
 
-test('checks the saved choice after the new process starts without suggesting a second restart', async () => {
-  const choice = { enabled: true as const, publicOrigin: OFFERED };
-  const active = {
-    ...off.active,
+const on: AccountSharingSettingView = {
+  ...off,
+  active: {
     projectSharing: true,
     localAccounts: true,
+    externalProvider: false,
     publicOrigin: OFFERED,
+  },
+  stored: { enabled: true, publicOrigin: OFFERED },
+};
+
+test('refreshes an already active choice until its pending commit clears, then stops', async () => {
+  vi.useFakeTimers();
+  let current: AccountSharingSettingView = {
+    ...on,
+    pending: { choice: { enabled: true, publicOrigin: OFFERED }, ready: true },
   };
-  const read = vi
-    .fn()
-    .mockResolvedValueOnce(
-      reply({ ...off, active, pending: { choice, ready: true } }),
-    )
-    .mockImplementation(async () => reply({ ...off, active, stored: choice }));
-  vi.stubGlobal('fetch', read);
+  const fetch = vi.fn(async () => reply(current));
+  vi.stubGlobal('fetch', fetch);
   mount();
-  await screen.findByText('Saving');
-  expect(screen.queryByText(/previous change is still pending/)).toBeNull();
-  expect(screen.getByRole('switch').hasAttribute('disabled')).toBe(true);
-  await screen.findByText('On', {}, { timeout: 4500 });
-  expect(read).toHaveBeenCalledTimes(2);
-  expect(screen.getByRole('switch').hasAttribute('disabled')).toBe(false);
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(screen.getByText('Saving')).toBeTruthy();
+  expect(screen.getByRole('switch')).toHaveProperty('disabled', true);
+  expect(screen.queryByText(/Restart Station/)).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(1);
+
+  current = {
+    ...on,
+    lastApply: {
+      outcome: 'applied',
+      choice: { enabled: true, publicOrigin: OFFERED },
+      at: new Date().toISOString(),
+    },
+  };
+  await act(() => vi.advanceTimersByTimeAsync(1_500));
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText('Saving')).toBeNull();
+  expect(screen.getByRole('switch')).toHaveProperty('disabled', false);
+  expect(screen.getByText('On')).toBeTruthy();
+  await act(() => vi.advanceTimersByTimeAsync(45_000));
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
 
 test('a stalled save stops polling and lets the operator confirm persistence without another write', async () => {
@@ -192,6 +233,8 @@ test('a stalled save stops polling and lets the operator confirm persistence wit
     await act(() => vi.advanceTimersByTimeAsync(200));
     expect(screen.getByText('Saving')).toBeTruthy();
     await act(() => vi.advanceTimersByTimeAsync(31_000));
+    expect(screen.getByText(/could not confirm it will survive/)).toBeTruthy();
+    expect(read.mock.calls.length).toBeGreaterThan(1);
     const check = screen.getByRole('button', { name: 'Check again' });
     const count = read.mock.calls.length;
     await act(() => vi.advanceTimersByTimeAsync(5000));
@@ -205,6 +248,100 @@ test('a stalled save stops polling and lets the operator confirm persistence wit
     vi.useRealTimers();
   }
 });
+
+function signInMethods() {
+  return reply({
+    version: DEPLOYMENT_AUTHENTICATION_VERSION,
+    issuer: 'station:test',
+    displayName: 'Station account',
+    sessionCookies: ['station-account'],
+    login: { kind: 'username-password', signInPath: '/sign-in/username' },
+    endpoints: [],
+  });
+}
+
+test.each([
+  ['enable', off, on],
+  ['disable', on, off],
+] as const)(
+  'refreshes the neighboring accounts caller only after the server confirms %s',
+  async (_label, initial, changed) => {
+    let current = initial;
+    let accountsEnabled = initial.active.localAccounts;
+    const fetch = vi.fn(async (url: string) =>
+      url.endsWith(DEPLOYMENT_AUTHENTICATION_BASE_PATH)
+        ? signInMethods()
+        : url.endsWith('/api/operator/accounts')
+          ? reply(
+              accountsEnabled
+                ? { kind: 'local', accounts: [] }
+                : { kind: 'none' },
+            )
+          : reply(current),
+    );
+    vi.stubGlobal('fetch', fetch);
+    mount(true);
+    const invitation = /Invite someone from Project settings/;
+    await screen.findByRole('switch');
+    const expectAccounts = (enabled: boolean) => {
+      expect(!!screen.queryByText(invitation)).toBe(enabled);
+      expect(!!screen.queryByText('Username and password')).toBe(enabled);
+    };
+    await waitFor(() => expectAccounts(initial.active.localAccounts));
+    const client = clients[clients.length - 1];
+    const sharingKey = [
+      'operator-account-sharing',
+      host.apiBase,
+      host.authorityKey,
+    ];
+    const otherAuthority = [
+      'operator-accounts',
+      host.apiBase,
+      'another-operator',
+    ];
+    const otherStation = [
+      'operator-accounts',
+      'https://other.example.test',
+      host.authorityKey,
+    ];
+    const accountsSubquery = [
+      'operator-accounts',
+      host.apiBase,
+      host.authorityKey,
+      'detail',
+    ];
+    for (const key of [otherAuthority, otherStation, accountsSubquery])
+      client.setQueryData(key, { kind: 'none' });
+    const accountReads = () =>
+      fetch.mock.calls.filter(([url]) => url.endsWith('/api/operator/accounts'))
+        .length;
+    expect(accountReads()).toBe(1);
+
+    accountsEnabled = changed.active.localAccounts;
+    current = {
+      ...initial,
+      pending: { choice: changed.stored ?? { enabled: false }, ready: true },
+    };
+    await act(() =>
+      client.invalidateQueries({ queryKey: sharingKey, exact: true }),
+    );
+    expect(accountReads()).toBe(1);
+    expectAccounts(initial.active.localAccounts);
+
+    current = changed;
+    await act(() =>
+      client.invalidateQueries({ queryKey: sharingKey, exact: true }),
+    );
+    await waitFor(() => expectAccounts(changed.active.localAccounts));
+    expect(accountReads()).toBe(2);
+    await act(() =>
+      client.invalidateQueries({ queryKey: sharingKey, exact: true }),
+    );
+    expect(accountReads()).toBe(2);
+    for (const key of [otherAuthority, otherStation, accountsSubquery])
+      expect(client.getQueryState(key)?.isInvalidated).toBe(false);
+  },
+);
 
 test('reports an uncertain publication while Station restarts', async () => {
   vi.stubGlobal(
@@ -227,43 +364,397 @@ test('reports an uncertain publication while Station restarts', async () => {
   ).toBeTruthy();
 });
 
-test('opens a separate review before any restart is reported', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (_url: string, init?: RequestInit) =>
-      init?.method === 'PUT'
-        ? reply({
-            changed: true,
-            confirmation: {
-              id: '12345678-1234-4123-8123-123456789abc',
-              reviewUrl:
-                'http://localhost:3144/consent/12345678-1234-4123-8123-123456789abc',
-              expiresAt: Date.now() + 60000,
-            },
-          })
-        : reply(off),
-    ),
-  );
-  mount();
+test.each([
+  ['browser', undefined],
+  ['native approval', 'approved'],
+  ['native cancellation', 'denied'],
+])(
+  'hands the sharing transaction to requester review: %s',
+  async (_label, outcome) => {
+    review.show.mockResolvedValue(outcome);
+    review.mode.mockReturnValue(outcome === undefined ? 'browser' : 'native');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) =>
+        init?.method === 'PUT'
+          ? reply({
+              changed: true,
+              confirmation: {
+                id: '12345678-1234-4123-8123-123456789abc',
+                reviewUrl:
+                  'http://localhost:3144/consent/12345678-1234-4123-8123-123456789abc',
+                expiresAt: Date.now() + 300_000,
+              },
+            })
+          : reply(off),
+      ),
+    );
+    mount();
+    fireEvent.click(
+      await screen.findByRole('switch', {
+        name: 'Project sharing with local accounts',
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Review change' }));
+    const link = await screen.findByRole(
+      outcome === undefined ? 'link' : 'button',
+      {
+        name:
+          outcome === undefined ? 'Open review' : 'Review in the app dialog',
+      },
+    );
+    if (outcome === undefined)
+      expect(link.getAttribute('href')).toContain(
+        '/consent/12345678-1234-4123-8123-123456789abc',
+      );
+    expect(
+      screen.queryByText(/Waiting for Station to finish applying this change/),
+    ).toBeNull();
+    if (outcome === undefined)
+      expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.closest('.account-sharing__actions')).toBeTruthy();
+    expect(screen.getByText('Awaiting review')).toBeTruthy();
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect(screen.getByRole('switch')).toHaveProperty('disabled', true);
+    expect(screen.queryByRole('button', { name: 'Review change' })).toBeNull();
+    fireEvent.click(link);
+    await waitFor(() =>
+      expect(review.show).toHaveBeenCalledWith(
+        '12345678-1234-4123-8123-123456789abc',
+        'http://localhost:3144/consent/12345678-1234-4123-8123-123456789abc',
+      ),
+    );
+    if (outcome !== undefined) {
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('button', {
+            name: 'Review in the app dialog',
+          }),
+        ).toBeNull(),
+      );
+      expect(review.close).not.toHaveBeenCalled();
+      if (outcome === 'approved') {
+        expect(
+          await screen.findByText(
+            'Waiting for Station to finish applying this change…',
+          ),
+        ).toBeTruthy();
+      } else {
+        expect(
+          screen.queryByText(
+            'Waiting for Station to finish applying this change…',
+          ),
+        ).toBeNull();
+      }
+    } else {
+      expect(
+        screen.getByRole('link', {
+          name: 'Open review',
+        }),
+      ).toBeTruthy();
+    }
+  },
+);
+
+async function beginNativeReview() {
+  await act(() => vi.advanceTimersByTimeAsync(1));
   fireEvent.click(
-    await screen.findByRole('switch', {
-      name: 'Project sharing with local accounts',
-    }),
+    screen.getByRole('switch', { name: 'Project sharing with local accounts' }),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Review change' }));
-  const link = await screen.findByRole('link', {
-    name: 'Open review',
-  });
-  expect(link.getAttribute('href')).toBe(
-    'http://localhost:3144/consent/12345678-1234-4123-8123-123456789abc',
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Review in the app dialog' }),
   );
-  expect(link.getAttribute('target')).toBe('_blank');
-  expect(link.closest('.account-sharing__actions')).toBeTruthy();
-  expect(screen.getByText('Awaiting review')).toBeTruthy();
-  expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
-  expect(screen.getByRole('switch').hasAttribute('disabled')).toBe(true);
+  await act(() => vi.advanceTimersByTimeAsync(1));
+}
+
+function confirmationReply(expiresAt = Date.now() + 300_000) {
+  return reply({
+    changed: true,
+    confirmation: {
+      id: '12345678-1234-4123-8123-123456789abc',
+      reviewUrl:
+        'http://localhost:3144/consent/12345678-1234-4123-8123-123456789abc',
+      expiresAt,
+    },
+  });
+}
+
+test('reconciles a lost native decision reply with late success without resubmission', async () => {
+  vi.useFakeTimers();
+  review.mode.mockReturnValue('native');
+  review.show.mockImplementation(
+    () =>
+      new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('timeout')), 20_000),
+      ),
+  );
+  let current = off;
+  let writes = 0;
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (init?.method === 'PUT') {
+      writes++;
+      return confirmationReply();
+    }
+    if (url.endsWith(DEPLOYMENT_AUTHENTICATION_BASE_PATH))
+      return signInMethods();
+    if (url.endsWith('/api/operator/accounts'))
+      return reply(
+        current.active.localAccounts
+          ? { kind: 'local', accounts: [] }
+          : { kind: 'none' },
+      );
+    return reply(current);
+  });
+  vi.stubGlobal('fetch', fetch);
+  mount(true);
+  await beginNativeReview();
+  await act(() => vi.advanceTimersByTimeAsync(20_000));
+  expect(screen.getByText(/Checking whether Station applied/)).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Review change' })).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(24_000));
+  expect(screen.queryByText(/Invite someone from Project settings/)).toBeNull();
+  current = {
+    ...on,
+    pending: { choice: { enabled: true, publicOrigin: OFFERED }, ready: true },
+  };
+  await act(() => vi.advanceTimersByTimeAsync(1_500));
+  expect(screen.getByText('Saving')).toBeTruthy();
+  expect(screen.getByRole('switch')).toHaveProperty('disabled', true);
+  expect(screen.queryByText(/Restart Station/)).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(screen.getByText(/Invite someone from Project settings/)).toBeTruthy();
+  current = on;
+  await act(() => vi.advanceTimersByTimeAsync(1_500));
+  expect(screen.queryByText('Saving')).toBeNull();
+  expect(screen.getByRole('switch')).toHaveProperty('disabled', false);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Review change' })).toBeNull();
+  const reads = fetch.mock.calls.length;
+  await act(() => vi.advanceTimersByTimeAsync(90_000));
+  expect(fetch).toHaveBeenCalledTimes(reads);
+  expect(writes).toBe(1);
 });
+
+test.each(['approved', 'lost-reply'] as const)(
+  'bounds %s reconciliation when the active choice never settles, then permits a fresh review',
+  async (outcome) => {
+    vi.useFakeTimers();
+    review.mode.mockReturnValue('native');
+    if (outcome === 'approved') review.show.mockResolvedValue('approved');
+    else review.show.mockRejectedValue(new Error('Review unavailable'));
+    let writes = 0;
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        writes++;
+        return confirmationReply();
+      }
+      return reply(off);
+    });
+    vi.stubGlobal('fetch', fetch);
+    mount();
+    await beginNativeReview();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(screen.getByText(/The change was not confirmed/)).toBeTruthy();
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Review change' }),
+    ).toHaveProperty('disabled', false);
+    const reads = fetch.mock.calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(90_000));
+    expect(fetch).toHaveBeenCalledTimes(reads);
+    fireEvent.click(screen.getByRole('button', { name: 'Review change' }));
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect(writes).toBe(2);
+    expect(
+      screen.getByRole('button', { name: 'Review in the app dialog' }),
+    ).toBeTruthy();
+  },
+);
+
+test('a confirmed native cancellation stops watching without changing the stored choice', async () => {
+  vi.useFakeTimers();
+  review.mode.mockReturnValue('native');
+  review.show.mockResolvedValue('denied');
+  let writes = 0;
+  const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+    if (init?.method === 'PUT') {
+      writes++;
+      return confirmationReply();
+    }
+    return reply(off);
+  });
+  vi.stubGlobal('fetch', fetch);
+  mount();
+  await beginNativeReview();
+  expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('false');
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Review in the app dialog' }),
+  ).toBeNull();
+  const reads = fetch.mock.calls.length;
+  await act(() => vi.advanceTimersByTimeAsync(90_000));
+  expect(fetch).toHaveBeenCalledTimes(reads);
+  expect(writes).toBe(1);
+});
+
+test('a refused creation preserves draft and retry without watching for an apply', async () => {
+  vi.useFakeTimers();
+  const fetch = vi.fn(async (_url: string, init?: RequestInit) =>
+    init?.method === 'PUT'
+      ? Response.json(
+          {
+            success: false,
+            code: 'operator_required',
+            error: 'Operator required.',
+          },
+          { status: 403 },
+        )
+      : reply(off),
+  );
+  vi.stubGlobal('fetch', fetch);
+  mount();
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  fireEvent.click(screen.getByRole('switch'));
+  fireEvent.click(screen.getByRole('button', { name: 'Review change' }));
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(screen.getByRole('alert')).toBeTruthy();
+  expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
+  expect(screen.getByRole('button', { name: 'Review change' })).toHaveProperty(
+    'disabled',
+    false,
+  );
+  expect(screen.queryByText(/Checking whether Station applied/)).toBeNull();
+  const reads = fetch.mock.calls.length;
+  await act(() => vi.advanceTimersByTimeAsync(90_000));
+  expect(fetch).toHaveBeenCalledTimes(reads);
+});
+
+test('a retry rechecks server state and does not resubmit a change applied after the watch cutoff', async () => {
+  vi.useFakeTimers();
+  review.mode.mockReturnValue('native');
+  review.show.mockRejectedValue(new Error('lost reply'));
+  let current = off;
+  let writes = 0;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        writes++;
+        return confirmationReply();
+      }
+      return reply(current);
+    }),
+  );
+  mount();
+  await beginNativeReview();
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+  expect(screen.getByText(/The change was not confirmed/)).toBeTruthy();
+  current = on;
+  fireEvent.click(screen.getByRole('button', { name: 'Review change' }));
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(screen.getByText('On')).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Review change' })).toBeNull();
+  expect(writes).toBe(1);
+});
+
+test.each(['withdrawn', 'rolled-back'] as const)(
+  'a confirmed %s outcome preserves draft and retry after an uncertain decision',
+  async (outcome) => {
+    vi.useFakeTimers();
+    review.mode.mockReturnValue('native');
+    review.show.mockRejectedValue(new Error('lost reply'));
+    let current = off;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) =>
+        init?.method === 'PUT' ? confirmationReply() : reply(current),
+      ),
+    );
+    mount();
+    await beginNativeReview();
+    current = {
+      ...off,
+      lastApply: {
+        at: new Date().toISOString(),
+        choice: { enabled: true, publicOrigin: OFFERED },
+        outcome,
+        reason: 'The supervisor did not apply this change.',
+      },
+    };
+    await act(() => vi.advanceTimersByTimeAsync(1_500));
+    expect(
+      screen.getByText(/The supervisor did not apply this change/),
+    ).toBeTruthy();
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Review change' }),
+    ).toHaveProperty('disabled', false);
+    expect(screen.queryByText(/Checking whether/)).toBeNull();
+  },
+);
+
+test.each([false, true])(
+  'an abandoned browser confirmation expires and stops polling (opened=%s)',
+  async (opened) => {
+    vi.useFakeTimers();
+    let writes = 0;
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'PUT') {
+        writes++;
+        return confirmationReply(Date.now() + 3_000);
+      }
+      return reply(off);
+    });
+    vi.stubGlobal('fetch', fetch);
+    mount();
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    fireEvent.click(screen.getByRole('switch'));
+    fireEvent.click(screen.getByRole('button', { name: 'Review change' }));
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    if (opened)
+      fireEvent.click(
+        screen.getByRole('link', {
+          name: 'Open review',
+        }),
+      );
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    if (opened) {
+      expect(screen.getByText(/Checking whether Station applied/)).toBeTruthy();
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+    }
+    expect(
+      screen.getByText(
+        opened ? /The change was not confirmed/ : /Confirmation expired/,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('link', {
+        name: 'Open review',
+      }),
+    ).toBeNull();
+    expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Review change' }),
+    ).toHaveProperty('disabled', false);
+    const reads = fetch.mock.calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(90_000));
+    expect(fetch).toHaveBeenCalledTimes(reads);
+    expect(writes).toBe(1);
+  },
+);
 
 test('the operator picks an offered address, confirms, and Station restarts into it', async () => {
   const writes: unknown[] = [];
@@ -368,7 +859,7 @@ test('an unsupervised Station cannot apply, and a rolled-back change is reported
   expect(screen.getByText(/last change was rolled back/)).toBeTruthy();
 });
 
-test('a caller that is not the operator is told so, and a refused apply shows its reason', async () => {
+test('a caller that is not the operator is told so, and an uncertain apply is checked', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async () =>
@@ -409,7 +900,9 @@ test('a caller that is not the operator is told so, and a refused apply shows it
     }),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Review change' }));
-  expect(await screen.findByText(/Try again in a moment/)).toBeTruthy();
+  expect(
+    await screen.findByText(/Checking whether Station applied/),
+  ).toBeTruthy();
 });
 
 test('the section is absent until its Feature Preview is on, and asks for nothing', async () => {

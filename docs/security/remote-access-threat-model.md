@@ -157,7 +157,7 @@ repository-owned private-tailnet deployment described in the
 [deployment guide](../guides/deployment.md) private, and do not expose it to an
 untrusted network.
 
-Consent decisions are served by a separate listener on its own origin. The
+Browser consent decisions are served by a separate listener on its own origin. The
 `dynamic-route-publications` preview is off by default; while off, legacy
 `STATION_TRUSTED_CONSENT_ORIGIN` or port-pinned HTTP behavior remains. When
 enabled, requests resolve the current approval publication: a persisted operator
@@ -184,9 +184,11 @@ here: the consent cookie is not `Secure`;
 marking it so would break the plain-http consent path. See
 the [deployment guide](../guides/deployment.md#reaching-the-consent-origin-over-https).
 
-The Project sharing setting uses a transaction-bound consent session and the
-separate review page to isolate its decision from app-origin scripts. This is
-not a fresh passkey assertion or proof of human presence or same-machine
+The Project sharing setting uses a transaction-bound consent session. Browsers
+isolate its decision on the separate review page. Native apps retain that exact
+session in the host and review it in OS chrome over the authenticated API
+connection; the renderer receives neither the session secret nor render nonce.
+This is not a fresh passkey assertion or proof of human presence or same-machine
 location: a caller holding the operator credential can automate the HTTP
 review and decision, and a holder of the exact transaction cookie can decide
 that transaction. Browser Origin and Fetch Metadata do not authenticate raw
