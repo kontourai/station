@@ -54,7 +54,7 @@ export function CitationPill() {
   if (!current) return null;
   return (
     // biome-ignore lint/a11y/useSemanticElements: a one-button group, not a fieldset of inputs.
-    <div className="citation-pill" role="group" aria-label="Selected text">
+    <div className="citation-offer" role="group" aria-label="Selected text">
       <Button
         variant="secondary"
         disabled={current.disabled}

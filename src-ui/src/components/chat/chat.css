@@ -909,14 +909,14 @@
 }
 
 /* Citations: the touch pill above the composer, excerpts, sent cards. */
-.citation-pill {
+.citation-offer {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--k-space-1);
   padding: var(--k-space-1) 0;
 }
-.citation-pill .button {
+.citation-offer .button {
   min-height: 44px;
   border-radius: var(--st-radius-pill);
 }
@@ -951,8 +951,7 @@
   min-height: 72px;
   resize: vertical;
   font: inherit;
-  /* Phones zoom into a field under 16px. */
-  font-size: max(16px, var(--k-text-sm));
+  font-size: var(--st-body);
 }
 .citation-editor__hint {
   margin: 0;
@@ -1018,20 +1017,9 @@
 }
 .citation-target {
   border-radius: var(--k-radius-control);
-  animation: citation-target-pulse 1.4s ease-in-out 2;
-}
-@keyframes citation-target-pulse {
-  50% {
-    box-shadow: 0 0 0 var(--k-space-1)
-      color-mix(in srgb, var(--k-brand) 35%, transparent);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .citation-target {
-    animation: none;
-    box-shadow: 0 0 0 var(--k-space-1)
-      color-mix(in srgb, var(--k-brand) 35%, transparent);
-  }
+  outline: var(--k-border-thick) solid
+    color-mix(in srgb, var(--k-brand) 45%, transparent);
+  outline-offset: var(--k-space-1);
 }
 .source-quote-drafts {
   max-height: 180px;

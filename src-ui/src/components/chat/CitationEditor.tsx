@@ -5,6 +5,7 @@ import {
   type SavedCitation,
   withCitationComment,
 } from '../../utils/citations';
+import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
 import { CitationExcerpt } from './CitationExcerpt';
@@ -49,6 +50,18 @@ export function CitationEditor({
   const close = () => {
     if (!commentsEnabled || save()) onClose();
   };
+  const goToSource = () => {
+    if (commentsEnabled && !save()) return;
+    onClose();
+    openSource({
+      source: citation.source,
+      sessionId: citation.sessionId,
+      messageId: citation.messageId,
+      ...(citation.turnId ? { turnId: citation.turnId } : {}),
+      ...(citation.toolCallId ? { toolCallId: citation.toolCallId } : {}),
+      selector: citation,
+    });
+  };
   return (
     <Dialog
       open
@@ -59,33 +72,27 @@ export function CitationEditor({
       onClose={close}
       initialFocusRef={commentsEnabled ? textarea : undefined}
       footer={
-        <>
-          <Button variant="ghost" onClick={onRemove}>
-            Remove
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              if (commentsEnabled && !save()) return;
-              onClose();
-              openSource({
-                source: citation.source,
-                sessionId: citation.sessionId,
-                messageId: citation.messageId,
-                ...(citation.turnId ? { turnId: citation.turnId } : {}),
-                ...(citation.toolCallId
-                  ? { toolCallId: citation.toolCallId }
-                  : {}),
-                selector: citation,
-              });
-            }}
-          >
-            Go to source
-          </Button>
-          <Button onClick={close} disabled={tooLong}>
-            {commentsEnabled && changed ? 'Save' : 'Done'}
-          </Button>
-        </>
+        <ActionRow
+          overflowLabel="More quote actions"
+          primary={
+            <Button onClick={close} disabled={tooLong}>
+              {commentsEnabled && changed ? 'Save' : 'Done'}
+            </Button>
+          }
+          secondary={
+            <Button variant="ghost" onClick={goToSource}>
+              Go to source
+            </Button>
+          }
+          overflow={[
+            {
+              key: 'remove',
+              label: 'Remove from reply',
+              tone: 'danger',
+              onSelect: onRemove,
+            },
+          ]}
+        />
       }
     >
       <CitationExcerpt citation={citation} />

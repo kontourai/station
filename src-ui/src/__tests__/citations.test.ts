@@ -234,13 +234,13 @@ describe('composer anchors', () => {
       citationId: 'cite01abc',
     });
     expect(next).toBe('Explain @[q:retry the request|cite01abc] this');
-    expect(composerDisplayValue(next)).toBe('Explain ❝retry the request this');
+    expect(composerDisplayValue(next)).toBe('Explain “retry the request this');
     expect(citationAnchorDisplayEnd(next, 'cite01abc')).toBe(
-      'Explain ❝retry the request '.length,
+      'Explain “retry the request '.length,
     );
     const edited = reconcileComposerDisplay(
       next,
-      'Please explain ❝retry the request this now',
+      'Please explain “retry the request this now',
     );
     expect(edited).toBe(
       'Please explain @[q:retry the request|cite01abc] this now',

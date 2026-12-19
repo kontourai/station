@@ -679,7 +679,7 @@ test('ChatDock sends scoped file and conversation references while preserving a 
     .getByRole('list', { name: 'Composer references' })
     .getByRole('button', { name: `Quote “${quote.excerpt}”. Open` });
   await expect(citationChip).toBeVisible();
-  await expect(composer).toHaveValue(`❝${quote.excerpt} `);
+  await expect(composer).toHaveValue(`“${quote.excerpt} `);
   await closeRunSetup(page);
   // Typed after the citation, which keeps its place in the reply.
   await composer.click();
@@ -711,7 +711,7 @@ test('ChatDock sends scoped file and conversation references while preserving a 
   await expect(mentionMenu).toBeHidden();
   await expect(composer).toBeFocused();
   await expect(composer).toHaveValue(
-    `❝${quote.excerpt} Review @alpha.ts ↗Earlier work `,
+    `“${quote.excerpt} Review @alpha.ts ↗Earlier work `,
   );
   await expect
     .poll(() =>
@@ -765,7 +765,7 @@ test('ChatDock sends scoped file and conversation references while preserving a 
     'textarea[placeholder*="Type a message"]',
   );
   await expect(restoredComposer).toHaveValue(
-    `❝${quote.excerpt} Review @alpha.ts ↗Earlier work `,
+    `“${quote.excerpt} Review @alpha.ts ↗Earlier work `,
   );
   await expect(citationChip).toBeVisible();
   const evidenceRoot = join(process.cwd(), '.kontourai', 'chat-563');

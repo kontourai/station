@@ -142,10 +142,13 @@ describe('CitationEditor', () => {
     });
   });
 
-  test('without the preview there is no comment field, and Remove still works', () => {
+  test('without the preview there is no comment field, and Remove still works', async () => {
     const props = renderEditor(false);
     expect(screen.queryByLabelText('Comment (optional)')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More quote actions' }));
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Remove from reply' }),
+    );
     expect(props.onRemove).toHaveBeenCalled();
     expect(props.onSave).not.toHaveBeenCalled();
   });

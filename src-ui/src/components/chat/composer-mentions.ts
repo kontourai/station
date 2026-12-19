@@ -98,7 +98,7 @@ export function isCitationAnchorToken(
 }
 
 /** The glyph a citation shows in the draft and its chip. */
-export const CITATION_GLYPH = '❝';
+export const CITATION_GLYPH = '“';
 
 /** The anchor for a citation saved with the draft under `citationId`. */
 export function citationAnchorToken(input: {

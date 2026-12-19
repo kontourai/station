@@ -192,7 +192,7 @@ export function useCitationReveal({
           if (!done && !controller.signal.aborted) {
             finish();
             showToast(
-              'Couldn’t load the message this quote came from.',
+              "Couldn't load the message this quote came from.",
               undefined,
               undefined,
               undefined,

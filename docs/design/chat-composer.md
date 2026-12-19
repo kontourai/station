@@ -2085,7 +2085,7 @@ occurrence; otherwise nothing is guessed. An answer is read back through the
 quote-source route before it is cited, so the citation records the revision.
 
 In the draft a citation is an anchor token, `@[q:label|id]`, shown as
-`❝label` in the textarea and as a chip in the composer's reference row; the
+`“label` in the textarea and as a chip in the composer's reference row; the
 citation itself is saved with the draft's quotes, so drafts, Saved drafts,
 handoffs and Discard undo keep it. A draft holds up to 16. A chip opens the
 [citation editor](../../src-ui/src/components/chat/CitationEditor.tsx): the
@@ -2106,8 +2106,8 @@ can produce the same message. A sent reply renders the block as
 [cards](../../src-ui/src/components/chat/SentCitations.tsx) instead of raw
 text; the inline link moves focus to its card. A card opens the source chat
 through the guarded reveal, loads the cited turn when it is outside the
-loaded history, and highlights the words (CSS Custom Highlight, or a pulse
-on the message without it). When the words changed, the message is shown
+loaded history, and highlights the words (CSS Custom Highlight, or an outline
+around the message without it). When the words changed, the message is shown
 and a notice says so. Older `#station-quote=` links keep their source
 inspection dialog.
 

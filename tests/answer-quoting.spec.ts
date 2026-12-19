@@ -239,7 +239,7 @@ test('a cited passage becomes a chip with a comment and a sent card that opens i
   await mount(page, () => ({}));
   await selectAndCite(page);
   await expect(page.getByRole('textbox', { name: 'Reply' })).toHaveValue(
-    'Keep existing draft ❝selected words ',
+    'Keep existing draft “selected words ',
   );
   await page
     .getByRole('button', { name: 'Remove quote “selected words”' })
@@ -304,7 +304,7 @@ test('a phone browser offers Cite selection above the composer, not beside the O
       page.getByRole('button', { name: 'Cite', exact: true }),
     ).toHaveCount(0);
     const pill = page
-      .locator('.citation-pill')
+      .locator('.citation-offer')
       .getByRole('button', { name: 'Cite selection' });
     await expect(pill).toBeVisible();
     await pill.tap();
