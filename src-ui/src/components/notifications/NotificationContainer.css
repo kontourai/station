@@ -19,7 +19,11 @@
   right: var(--toast-right-offset, 20px);
   display: flex;
   width: min(400px, calc(100vw - 40px));
-  max-height: calc(100dvh - var(--notification-top) - 16px);
+  /* Above a bottom dock's bar, too (`--notice-dock-cap`, ChatDockHeader.css). */
+  max-height: min(
+    calc(100dvh - var(--notification-top) - 16px),
+    var(--notice-dock-cap, 100dvh)
+  );
   flex-direction: column;
   gap: 8px;
   pointer-events: none;
@@ -568,7 +572,10 @@
     right: max(var(--k-space-2), var(--safe-right, 0px));
     left: max(var(--k-space-2), var(--safe-left, 0px));
     width: auto;
-    max-height: calc(100dvh - var(--notification-top) - 8px);
+    max-height: min(
+      calc(100dvh - var(--notification-top) - 8px),
+      var(--notice-dock-cap, 100dvh)
+    );
   }
 
   /* Keep the Inbox heading and settings reachable while an Undo is offered. */
@@ -588,7 +595,7 @@
 
   /* With Inbox open, leave room for the controls and its own scrolling list. */
   :root:has(.mobile-inbox:not([hidden])) .notification-container {
-    max-height: 45dvh;
+    max-height: min(45dvh, var(--notice-dock-cap, 100dvh));
   }
 
   .notification-approval-queue__panel {

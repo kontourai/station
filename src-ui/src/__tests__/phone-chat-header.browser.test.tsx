@@ -46,6 +46,8 @@ import { ChatDockMobileHeader } from '@/components/chat-dock/ChatDockMobileHeade
 import { ChatDockHeader } from '@/components/chat-dock/ChatDockHeader';
 import { ChatDockResizeHandle } from '@/components/chat-dock/ChatDockResizeHandle';
 import { MobileInboxPanel } from '@/components/chat-dock/MobileInboxPanel';
+import { deriveDockSlotGeometry } from '@/hooks/dock-slot-geometry';
+import { reportRegionClearance } from '@/regions/region-clearance';
 
 const phone = window.matchMedia('(max-width: 768px)').matches;
 const noop = () => {};
@@ -71,7 +73,7 @@ function RegionBar({ full, children }) {
 function Shell() {
   const [scene, setScene] = React.useState({
     bar: 'workspace', dock: 'full', showing: 'chat', unread: 0, working: 0,
-    workingHere: false, bare: false,
+    workingHere: false, bare: false, region: 'bottom', height: 420,
   });
   const [inboxTools, setInboxTools] = React.useState(null);
   window.setScene = (next) => setScene((current) => ({ ...current, ...next }));
@@ -88,20 +90,29 @@ function Shell() {
   // As ChatDock chooses: a phone's minimised bar and its Chats list are the
   // dock's own bar whichever bar an open chat has.
   const bar = phone && (collapsed || scene.showing === 'inbox') ? 'dock' : scene.bar;
+  const side = scene.region !== 'bottom';
+  // The clearance writer, as DockShell reports its placement and height.
+  React.useLayoutEffect(() => {
+    reportRegionClearance(scene.region, deriveDockSlotGeometry({
+      placement: scene.region, isOpen: !collapsed, height: scene.height, width: 400,
+    }));
+    return () => reportRegionClearance(scene.region, null);
+  });
   return (
     <div className="app app--with-sidebar" style={{ height: '100dvh' }}>
       <div className={'app__main' + (phone && full ? ' app__main--mobile-dock-fullscreen' : '')}>
         <header className="app-toolbar" data-testid="toolbar"><span>Station</span></header>
         <main className="main-content" style={{ flex: 1 }}><div className="content-view"><h1>Home</h1></div></main>
-        <section id="chat-dock" data-testid="dock" data-region="bottom" aria-label="Dock"
-          className={['chat-dock', collapsed ? 'is-collapsed' : '', full ? 'is-maximized' : '', 'chat-dock--bottom'].join(' ')}
+        <section id="chat-dock" data-testid="dock" data-region={scene.region} aria-label="Dock"
+          className={['chat-dock', collapsed ? 'is-collapsed' : '', full ? 'is-maximized' : '', 'chat-dock--' + scene.region].join(' ')}
           style={{
             '--chat-visual-viewport-height': window.innerHeight + 'px',
             '--chat-visual-viewport-top': '0px',
             '--chat-visual-viewport-bottom': '0px',
-            height: collapsed ? 'calc(var(--chat-dock-header-height) + var(--safe-bottom, 0px))'
+            height: side ? undefined
+              : collapsed ? 'calc(var(--chat-dock-header-height) + var(--safe-bottom, 0px))'
               : full ? 'calc(var(--chat-visual-viewport-height) - var(--app-toolbar-total-height))'
-              : '420px',
+              : scene.height + 'px',
           }}>
           <ChatDockResizeHandle mode={phone ? 'mobile-snap' : 'desktop-free'}
             snap={collapsed ? 'collapsed' : full ? 'full' : 'half'} currentHeight={420}
@@ -167,6 +178,13 @@ function Shell() {
     </div>
   );
 }
+// A stack of notices, each its own: more than fit above a dock dragged high.
+window.raiseMany = (count) => {
+  for (let index = 0; index < count; index += 1) {
+    const id = toastStore.show('Notice ' + (index + 1) + ': the export finished and its file is ready to open.', undefined, 0);
+    toastStore.pause(id, 'focus', true);
+  }
+};
 window.raise = () => {
   const id = toastStore.show(${JSON.stringify(NOTICE)}, undefined, 0);
   toastStore.pause(id, 'focus', true);
@@ -941,9 +959,99 @@ test('at 1440px the dock bars follow the same rule and the notice keeps its plac
   }
 });
 
+/** Each bar control a notice card (or the stack's overflow row) lies over. */
+function coveredBarControls(page: Page) {
+  return page.evaluate(() => {
+    const stack = document
+      .querySelector('.notification-container')!
+      .getBoundingClientRect();
+    const bar = document.querySelector(
+      '#chat-dock :is(.chat-workspace-header, .chat-dock__mobile-header, .chat-dock__header)',
+    )!;
+    const notices = [
+      ...document.querySelectorAll(
+        '.notification-container :is([data-testid="toast-card"], .notification-container__overflow)',
+      ),
+    ].map((notice) => {
+      // What of it shows: the stack scrolls what it cannot hold.
+      const box = notice.getBoundingClientRect();
+      return {
+        left: Math.max(box.left, stack.left),
+        right: Math.min(box.right, stack.right),
+        top: Math.max(box.top, stack.top),
+        bottom: Math.min(box.bottom, stack.bottom),
+      };
+    });
+    const covered = [...bar.querySelectorAll('button, a, [role="button"]')]
+      .filter((control) => {
+        const box = control.getBoundingClientRect();
+        return (
+          box.width > 0 &&
+          notices.some(
+            (notice) =>
+              notice.left < box.right &&
+              notice.right > box.left &&
+              notice.top < box.bottom &&
+              notice.bottom > box.top,
+          )
+        );
+      })
+      .map(
+        (control) => control.getAttribute('aria-label') ?? control.textContent,
+      );
+    return {
+      covered,
+      notices: notices.length,
+      stackBottom: Math.round(stack.bottom),
+      barTop: Math.round(bar.getBoundingClientRect().top),
+    };
+  });
+}
+
+test.each([
+  [1440, 900],
+  [390, 844],
+] as const)(
+  'at %ix%i a stack of notices never covers a dock bar’s controls, in any placement or height',
+  async (width) => {
+    const { browser, page, errors } = await mount(width);
+    try {
+      await page.evaluate(() => window.raiseMany(8));
+      await page.getByTestId('toast-card').first().waitFor();
+      const placements: [string, Record<string, unknown>][] = [
+        ['collapsed', { region: 'bottom', dock: 'collapsed' }],
+        ['half open', { region: 'bottom', dock: 'half', height: 420 }],
+        // Dragged to within 40px of the toolbar.
+        ['dragged high', { region: 'bottom', dock: 'half', height: 760 }],
+        ['full screen', { region: 'bottom', dock: 'full' }],
+        ...(width > 768
+          ? ([
+              ['right', { region: 'right', dock: 'half' }],
+              ['left', { region: 'left', dock: 'half' }],
+            ] as [string, Record<string, unknown>][])
+          : []),
+      ];
+      for (const [name, next] of placements) {
+        await scene(page, { showing: 'chat', ...next });
+        const found = await coveredBarControls(page);
+        expect(found.notices, name).toBeGreaterThan(1);
+        expect(found.covered, `${name}: ${JSON.stringify(found)}`).toEqual([]);
+        await page.screenshot({
+          path: resolve(out, `notices-${name.replace(/ /g, '-')}-${width}.png`),
+        });
+      }
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  120_000,
+);
+
 declare global {
   interface Window {
     setScene(next: Record<string, unknown>): void;
     raise(): void;
+    raiseMany(count: number): void;
   }
 }

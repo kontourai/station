@@ -39,21 +39,84 @@
 }
 
 /* A full-screen dock on a computer has its bar there too, and a notice stood
-   on its settings, menu and hide controls. The same rule: a notice starts
+   on its settings, menu and hide controls. So does a side dock, whose bar
+   stands under the toolbar at every width. The same rule: a notice starts
    under the bar. The Chat workspace bar is a 44px row where the classic bar
-   is a 28px one, inside the same padding and edge. A dock that is not full
-   screen has its bar down the window, clear of a notice. */
+   is a 28px one, inside the same padding and edge. */
 :root:has(
-  .chat-dock.is-maximized .chat-dock__header:not(.chat-dock__mobile-header)
+  .chat-dock:is(.is-maximized, .chat-dock--left, .chat-dock--right)
+    .chat-dock__header:not(.chat-dock__mobile-header)
 ) {
   --notice-chat-bar-clearance: var(--chat-dock-header-height);
 }
 
 :root:has(
-  :is(.chat-dock.is-maximized, .chat-workspace-pane--fullscreen)
+  :is(
+      .chat-dock:is(.is-maximized, .chat-dock--left, .chat-dock--right),
+      .chat-workspace-pane--fullscreen
+    )
     .chat-workspace-header:not([data-mobile])
 ) {
   --notice-chat-bar-clearance: calc(
+    var(--chat-dock-header-height) +
+    var(--st-touch) -
+    var(--chat-header-hit, 28px)
+  );
+}
+
+/* A bottom dock's bar is wherever its height puts it: collapsed on the
+   window's foot, half open, or dragged up near the toolbar. The notice stack
+   keeps to the room between the toolbar and the dock's top edge
+   (`--notice-dock-cap`, NotificationContainer.css), so a tall stack scrolls
+   instead of running onto the bar. Once that room is too short for a card
+   (under 120px), the stack starts under the bar instead. The clamp is a
+   step: 0px while there is room, and the room plus the bar's depth once
+   there is not.
+   `--dock-bottom-clearance` is the dock's whole footprint, mid-drag too. */
+:root:has(.chat-dock--bottom:not(.is-maximized)):not(
+  :has(.chat-workspace-pane--fullscreen)
+) {
+  --notice-dock-room: calc(
+    100dvh -
+    var(--app-toolbar-height, 46px) -
+    var(--safe-top, 0px) -
+    var(--dock-bottom-clearance, 0px)
+  );
+  --notice-chat-bar-clearance: clamp(
+    0px,
+    (120px - var(--notice-dock-room)) *
+    10000,
+    var(--notice-dock-room) +
+    var(--notice-dock-bar, var(--chat-dock-header-height))
+  );
+  --notice-dock-cap: calc(
+    var(--notice-dock-room) -
+    16px +
+    var(--notice-chat-bar-clearance) *
+    100
+  );
+}
+
+/* On a computer an open dock's row never takes the page's floor
+   (`--region-bottom-track`, index.css), however far up it is dragged: the
+   room above it is at least that floor, and there the stack stays. */
+@media (min-width: 769px) and (not ((max-height: 540px) and (pointer: coarse))) {
+  :root:has(.chat-dock--bottom:not(.is-maximized)):not(
+    :has(.chat-workspace-pane--fullscreen)
+  ) {
+    --notice-dock-room: max(
+      calc(
+        100dvh -
+        var(--app-toolbar-total-height, 46px) -
+        var(--dock-bottom-clearance, 0px)
+      ),
+      min(35dvh, 160px)
+    );
+  }
+}
+
+:root:has(.chat-dock--bottom .chat-workspace-header:not([data-mobile])) {
+  --notice-dock-bar: calc(
     var(--chat-dock-header-height) +
     var(--st-touch) -
     var(--chat-header-hit, 28px)
