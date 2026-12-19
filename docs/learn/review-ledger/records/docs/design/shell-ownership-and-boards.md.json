@@ -28,8 +28,6 @@
 
     "src-ui/src/components/project-sidebar/ProjectLayoutChips.tsx",
 
-    "src-ui/src/components/project-sidebar/SidebarPopover.tsx",
-
     "src-ui/src/components/project-sidebar/useProjectSidebarState.ts",
 
     "src-ui/src/components/header/Header.tsx",
@@ -56,7 +54,9 @@
 
     "src-ui/src/__tests__/ConversationReader.test.tsx",
 
-    "src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx"
+    "src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx",
+
+    "src-ui/src/components/AnchoredMenu.tsx"
   ],
 
   "checks": [
