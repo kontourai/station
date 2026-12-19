@@ -117,7 +117,7 @@ On a phone: The same page in one column.
 
 On a phone: The same card in one column.
 
-1. **The proposal frame has a readable title, a "Proposed" tag, and facts.** The Automation card uses `StatusSummary` and `ActionRow`. [#6035](https://github.com/kontourai/station/issues/6035) tracks sharing the frame across cards. _(layout; slice 5.16)_
+1. **The proposal frame has a readable title, a "Proposed" tag, and facts.** The Automation card uses `StatusSummary` and `ActionRow`. Amended while building ([#6035](https://github.com/kontourai/station/issues/6035)): this card is the shared proposal frame, `ProposalCard`, and the Appearance, Task and Device access cards use it too. Each keeps its own words and actions in their order: the Task card's Goal, Done when and Suggested first step are its facts and its review state is the tag, and the Device access card is titled "Device access request". _(layout; slice 5.16)_
 2. **"When" reads as a sentence plus the first run.** Cron previews the first run in the schedule’s zone. An exact interval starts counting at creation. _(copy; slice 5.16)_
 3. **"Runs in: This chat · Station Assistant".** A conversation target uses that chat’s current agent. Project proposals run as Tasks, and old proposals without a target still write a file. _(copy; slice 5.16)_
 4. **Create automation, Edit first, Not now.** "Edit first" opens the form pre-filled. Submitting unchanged approves the exact proposal. **Create edited copy** makes a separate automation under ordinary creation rules and keeps the proposal open. **Not now** declines it from the quiet note line. The action row holds the two labelled actions (#3045). After approval, **Open automation** follows the stored job identity. _(new screen state; slice 5.16)_

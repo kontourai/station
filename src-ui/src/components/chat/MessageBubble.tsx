@@ -1553,11 +1553,10 @@ function MessageBubbleComponent({
                 )}
               />
             ) : (
-              <section className="task-proposal" aria-label="Task proposal">
-                <span className="task-proposal__eyebrow">
-                  Task proposal · Read only
-                </span>
-                <TaskProposalDetails proposal={taskProposal} />
+              <TaskProposalDetails
+                proposal={taskProposal}
+                badge={{ label: 'Read only', tone: 'neutral' }}
+              >
                 <p className="task-proposal__note">
                   {automationChatHeld ? (
                     automationChatHeld
@@ -1572,7 +1571,7 @@ function MessageBubbleComponent({
                     </>
                   )}
                 </p>
-              </section>
+              </TaskProposalDetails>
             ))}
         </div>
         {msg.role === 'assistant' && msg.turnCutOff === 'max-tokens' ? (

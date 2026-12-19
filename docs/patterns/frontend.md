@@ -193,6 +193,11 @@ with its feature. A new rule should have real consumers and one style owner.
   words; wider screens show the words. The Automation page's run log uses it
   ([AutomationRunsSection](../../src-ui/src/views/schedule/AutomationRunsSection.tsx)).
   A page never adds its own phone breakpoint for this.
+- Something an agent proposes in chat (an automation, an appearance, a Task,
+  device access) uses [ProposalCard](../../src-ui/src/components/chat/ProposalCard.tsx):
+  title and status, then facts, then the card's own text, then one `ActionRow`.
+  The card keeps its data, approval behavior and words; only the frame is
+  shared.
 - Pass one compact button or link directly to the `PageSection` actions slot.
   It shares the title line whenever it fits, with the description underneath.
   Larger groups wrap at the available section width. Keep phone targets at

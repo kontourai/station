@@ -6,7 +6,13 @@ import type {
 } from '@kontourai/station-contracts/task-graph';
 import { StationHttpError, taskQueries } from '@kontourai/station-sdk';
 import { QueryClient } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { TaskProposalCard } from '../components/chat/TaskProposalCard';
 import { activeChatsStore } from '../contexts/active-chats-store';
@@ -152,15 +158,21 @@ test('the proposal card shows the goal, Done when checklist and first step', () 
       projectId="alpha"
     />,
   );
-  expect(
-    screen.getByRole('region', { name: 'Task proposal' }).textContent,
-  ).toContain('Errors keep the current step visible.');
+  const card = screen.getByRole('region', { name: 'Task proposal' });
+  expect(card.textContent).toContain('Errors keep the current step visible.');
   expect(
     screen.getByText('People can see which step is running.'),
   ).toBeTruthy();
+  // The proposal frame (#6035): title and status, then the facts in order.
   expect(
-    screen.getByRole('heading', { name: 'Suggested first step' }),
+    screen.getByRole('heading', { name: 'Show installer progress' }),
   ).toBeTruthy();
+  expect(within(card).getByRole('status').textContent).toBe(
+    'Review before creating',
+  );
+  expect(
+    [...card.querySelectorAll('dt')].map((term) => term.textContent),
+  ).toEqual(['Goal', 'Done when', 'Suggested first step']);
 });
 
 test('opening a proposal creates no Task before acceptance', () => {
@@ -196,7 +208,11 @@ test('a reloaded accepted card opens its linked Task without accepting again', (
       projectId="alpha"
     />,
   );
-  expect(screen.getByText('Task proposal · Accepted')).toBeTruthy();
+  expect(
+    within(screen.getByRole('region', { name: 'Task proposal' })).getByRole(
+      'status',
+    ).textContent,
+  ).toBe('Accepted');
   expect(screen.queryByRole('button', { name: 'Create Task' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Open Task' }));
   expect(host.navigate).toHaveBeenCalledWith('/tasks/accepted-task');

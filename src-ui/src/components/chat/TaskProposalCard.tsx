@@ -16,6 +16,7 @@ import { useNavigation } from '../../contexts/NavigationContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { TrackerBrand } from '../icons/TrackerBrand';
 import { LazyTaskMarkdown } from '../LazyTaskMarkdown';
@@ -158,13 +159,31 @@ export function TaskProposalCard({
     }
   }
   return (
-    <section className="task-proposal" aria-label="Task proposal">
-      <span className="task-proposal__eyebrow">
-        {taskId
-          ? 'Task proposal · Accepted'
-          : 'Task proposal · Review before creating'}
-      </span>
-      <TaskProposalDetails proposal={proposal} Text={LazyTaskMarkdown} />
+    <TaskProposalDetails
+      proposal={proposal}
+      Text={LazyTaskMarkdown}
+      badge={
+        taskId
+          ? { label: 'Accepted', tone: 'positive' }
+          : { label: 'Review before creating', tone: 'caution' }
+      }
+      actions={
+        <ActionRow
+          overflowLabel="More Task proposal actions"
+          primary={
+            <Button
+              variant="primary"
+              disabled={(!selectedProject || needsSource) && !taskId}
+              pending={create.isPending}
+              pendingLabel="Creating Task…"
+              onClick={() => void accept()}
+            >
+              {taskId ? 'Open Task' : 'Create Task'}
+            </Button>
+          }
+        />
+      }
+    >
       {!taskId && issueRef && (
         <div>
           {mismatch && (
@@ -230,15 +249,6 @@ export function TaskProposalCard({
         conversation.
       </p>
       {failure && <p role="alert">{failure}</p>}
-      <Button
-        variant="primary"
-        disabled={(!selectedProject || needsSource) && !taskId}
-        pending={create.isPending}
-        pendingLabel="Creating Task…"
-        onClick={() => void accept()}
-      >
-        {taskId ? 'Open Task' : 'Create Task'}
-      </Button>
-    </section>
+    </TaskProposalDetails>
   );
 }
