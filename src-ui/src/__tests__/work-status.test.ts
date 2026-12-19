@@ -196,6 +196,26 @@ describe('the status ladder, from real server summaries', () => {
     });
   });
 
+  it('names an engine built-in or another server’s running tool in words', () => {
+    const running = (name: string) => {
+      const activity = RUNNING_TOOL.conversationActivity!;
+      return statusOf({
+        ...RUNNING_TOOL,
+        conversationActivity: {
+          ...activity,
+          runningTools: activity.runningTools!.map((tool) => ({
+            ...tool,
+            name,
+          })),
+        },
+      }).line;
+    };
+    expect(running('TodoWrite')).toBe('Working · Updating the plan · 1m 12s');
+    expect(running('mcp__github__create_issue')).toBe(
+      'Working · Creating issue · 1m 12s',
+    );
+  });
+
   it('counts reported child work ahead of the tool line', () => {
     const summary = folded('runningWithChildren');
     expect(summary.conversationActivity?.runningChildWork).toMatchObject({

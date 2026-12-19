@@ -398,7 +398,8 @@ authored Agent prompt through their own delivery channel.
 ### S3. Device — this browser/client
 Theme, accent color, chat font size, voice STT/TTS providers, system voice and playback speed, feature toggles
 (voice pill, TTS readback, mobile pairing, push), dock/layout geometry, chat
-display prefs (show reasoning, show tool details, auto-hide), known-environments
+display prefs (auto-hide; show reasoning and show tool details until they were
+retired), known-environments
 registry, saved connections. Today: ~25 ad-hoc localStorage keys. Target: **one
 versioned, schema-validated client-settings store** (single key, explicit
 migrations from every legacy key, hydration-tracked so UI can distinguish
@@ -414,7 +415,7 @@ Already mostly right; the revamp names it as a rule rather than an accident:
   region override, prompt/skills/tools/commands).
 - **Connection / engine / plugin / integration** → their own detail panels.
 - **Chat/session** → ChatSettingsPanel, re-founded (build slice 4, #1273,
-  shipped): display prefs (reasoning/tool details/font) are S3 device
+  shipped): display prefs (font; reasoning/tool details until retired) are S3 device
   settings with an explicit per-session URL-param override; dock mode has a
   device-scope fallback.
 Entity screens keep their homes; the global page never absorbs them. Cross-links

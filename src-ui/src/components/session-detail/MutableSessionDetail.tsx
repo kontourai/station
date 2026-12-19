@@ -25,6 +25,7 @@ import type { OrchestrationEvent } from '../../hooks/orchestration/types';
 import type { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import { useMutableSessionDetailState } from '../../hooks/useMutableSessionDetailState';
 import { requestTaskShaping } from '../../lib/task-shaping';
+import { toolNameWords } from '../../utils/chat-progress';
 import {
   clientOriginDetail,
   clientOriginSummary,
@@ -389,7 +390,9 @@ export function MutableSessionDetail({
       isStopped={isStopped}
       connected={livePhase === 'caught-up'}
       connectionLabel={connectionLabel}
-      currentActivity={currentTool ? `Using ${currentTool}` : undefined}
+      currentActivity={
+        currentTool ? currentToolActivity(currentTool) : undefined
+      }
       onOpenInChat={openInChat}
       menuActions={menuActions}
     />
@@ -648,4 +651,10 @@ export function MutableSessionDetail({
       )}
     </section>
   );
+}
+
+/** The running tool in words: its own phrase, else "Using <name>". */
+function currentToolActivity(name: string): string {
+  const words = toolNameWords(name, 'running');
+  return words.phrase ? words.text : `Using ${words.text}`;
 }

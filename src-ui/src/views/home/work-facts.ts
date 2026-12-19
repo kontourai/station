@@ -14,6 +14,7 @@ import {
   conversationStateKey,
 } from '../../connections/station-state';
 import type { ChatUIState } from '../../contexts/active-chats-state';
+import { toolNameWords } from '../../utils/chat-progress';
 import { serverWorkLive } from '../../utils/conversation-activity';
 import {
   orchestrationLifecycleLabel,
@@ -199,7 +200,14 @@ function workActivityFrom(
     (threadId === undefined || activity.openTurn.threadId === threadId)
       ? activity.openTurn
       : undefined;
-  const toolName = openTurn ? activity.runningTools?.at(-1)?.name : undefined;
+  // In words ("Updating the plan", "Creating issue"), as the transcript's
+  // running row reads, never the engine's raw name.
+  const runningName = openTurn
+    ? activity.runningTools?.at(-1)?.name
+    : undefined;
+  const toolName = runningName
+    ? toolNameWords(runningName, 'running').text
+    : undefined;
   const childWorkCount =
     threadId === undefined || activity.currentThreadId === threadId
       ? activity.runningChildWork?.count
