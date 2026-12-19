@@ -4239,6 +4239,12 @@ export function configureRuntimeRoutes(
           hosted: hostedTenantRegistry !== undefined,
         }) && context.orchestrationEventStore !== undefined,
       externalSessionHistory: context.externalSessionHistory?.settings,
+      // The same condition as `chatLogApproval` below, which offers the card.
+      chatLogRequests: isHostedTenantExecutionRequired()
+        ? undefined
+        : async () =>
+            (await context.configLoader.loadAppConfig())
+              .chatServerLogApproval === true,
     }),
   );
   // #2144 slice 5: the agent-facing settings deep-link registry. Its own
@@ -4957,6 +4963,8 @@ export function configureRuntimeRoutes(
   // through `observe`; each request also reads the saved value, which
   // catches an edit made outside Station. The unattended
   // `diagnostics-session` grant (`agentGrant` below) does not read this.
+  // The feature preview catalog lists a graduated `chat-server-log-approval`
+  // entry under the same condition, and Settings shows the setting only then.
   const chatLogApproval = isHostedTenantExecutionRequired()
     ? undefined
     : (() => {

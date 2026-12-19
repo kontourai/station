@@ -28,6 +28,9 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-19T09:37:13Z | nightly-desktop | 0.2.0-nightly.20261219 | `7f1a1d2` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50466135784) |
+| 2026-12-19T09:37:13Z | nightly-android | 0.2.0-nightly.20261219 | `7f1a1d2` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50466135784) |
+| 2026-12-19T08:47:55Z | nightly-npm | 0.13.0-nightly.20261219.50466135784 | `7f1a1d2` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/50466135784) |
 | 2026-12-19T00:40:22Z | nightly-desktop | 0.2.0-nightly.20261218.3 | `da32af5` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50407217821) |
 | 2026-12-19T00:40:22Z | nightly-android | 0.2.0-nightly.20261218.3 | `da32af5` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50407217821) |
 | 2026-12-18T23:23:17Z | nightly-npm | 0.13.0-nightly.20261218.50407217821 | `da32af5` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/50407217821) |
@@ -678,6 +681,102 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-19T09:37:13Z · nightly-desktop · 0.2.0-nightly.20261219
+
+- Ship SHA: `7f1a1d2a8a8cb4d66bbe38f98d37134644132a35`
+- Artifact built at: `2026-12-19T08:45:47.726Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 50466135784)
+
+### Changelog
+
+Commits since `da32af5` ([full sha](https://github.com/kontourai/station/commit/da32af57f62a085d6d90c8d6fdc3f604577aa044)):
+
+**Features**
+
+- [#6689](https://github.com/kontourai/station/pull/6689) feat(desktop): use the Station already running on this computer over the pinned listener
+- [#6685](https://github.com/kontourai/station/pull/6685) feat(previews): carry out the December 18 owner decisions on five previews
+- [#6626](https://github.com/kontourai/station/pull/6626) feat(chat): reference pull requests with # in the composer (Feature Preview)
+- [#6639](https://github.com/kontourai/station/pull/6639) feat(desktop): let installed apps request microphone activity reminders and offer Meeting Notes 1.2.0
+- [#6683](https://github.com/kontourai/station/pull/6683) feat(security): pinned local listener and host enrollment behind a preview
+- [#6680](https://github.com/kontourai/station/pull/6680) feat(knowledge): explore source links and refine scoped recall
+- [#6385](https://github.com/kontourai/station/pull/6385) feat(sharing): preserve reading position, share typing and manage Task agent requests
+
+**Fixes**
+
+- [#6695](https://github.com/kontourai/station/pull/6695) fix(examples): let the repository graph export and import this repository
+- [#6681](https://github.com/kontourai/station/pull/6681) fix(ci): let a sole maintainer approve first-paint growth on their own PR
+- [#6651](https://github.com/kontourai/station/pull/6651) fix: close 41 validated backlog issues in one combined change
+
+**Other**
+
+- [#6697](https://github.com/kontourai/station/pull/6697) test(pairing): warm PowerShell once before the real local-grant boundary test (#2315)
+- [#6694](https://github.com/kontourai/station/pull/6694) test(chat): make the engine note's own-line check stable and able to fail
+
+## 2026-12-19T09:37:13Z · nightly-android · 0.2.0-nightly.20261219
+
+- Ship SHA: `7f1a1d2a8a8cb4d66bbe38f98d37134644132a35`
+- Artifact built at: `2026-12-19T08:47:14.068Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 50466135784)
+
+### Changelog
+
+Commits since `da32af5` ([full sha](https://github.com/kontourai/station/commit/da32af57f62a085d6d90c8d6fdc3f604577aa044)):
+
+**Features**
+
+- [#6689](https://github.com/kontourai/station/pull/6689) feat(desktop): use the Station already running on this computer over the pinned listener
+- [#6685](https://github.com/kontourai/station/pull/6685) feat(previews): carry out the December 18 owner decisions on five previews
+- [#6626](https://github.com/kontourai/station/pull/6626) feat(chat): reference pull requests with # in the composer (Feature Preview)
+- [#6639](https://github.com/kontourai/station/pull/6639) feat(desktop): let installed apps request microphone activity reminders and offer Meeting Notes 1.2.0
+- [#6683](https://github.com/kontourai/station/pull/6683) feat(security): pinned local listener and host enrollment behind a preview
+- [#6680](https://github.com/kontourai/station/pull/6680) feat(knowledge): explore source links and refine scoped recall
+- [#6385](https://github.com/kontourai/station/pull/6385) feat(sharing): preserve reading position, share typing and manage Task agent requests
+
+**Fixes**
+
+- [#6695](https://github.com/kontourai/station/pull/6695) fix(examples): let the repository graph export and import this repository
+- [#6681](https://github.com/kontourai/station/pull/6681) fix(ci): let a sole maintainer approve first-paint growth on their own PR
+- [#6651](https://github.com/kontourai/station/pull/6651) fix: close 41 validated backlog issues in one combined change
+
+**Other**
+
+- [#6697](https://github.com/kontourai/station/pull/6697) test(pairing): warm PowerShell once before the real local-grant boundary test (#2315)
+- [#6694](https://github.com/kontourai/station/pull/6694) test(chat): make the engine note's own-line check stable and able to fail
+
+## 2026-12-19T08:47:55Z · nightly-npm · 0.13.0-nightly.20261219.50466135784
+
+- Ship SHA: `7f1a1d2a8a8cb4d66bbe38f98d37134644132a35`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261219.50466135784 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `da32af5` ([full sha](https://github.com/kontourai/station/commit/da32af57f62a085d6d90c8d6fdc3f604577aa044)):
+
+**Features**
+
+- [#6689](https://github.com/kontourai/station/pull/6689) feat(desktop): use the Station already running on this computer over the pinned listener
+- [#6685](https://github.com/kontourai/station/pull/6685) feat(previews): carry out the December 18 owner decisions on five previews
+- [#6626](https://github.com/kontourai/station/pull/6626) feat(chat): reference pull requests with # in the composer (Feature Preview)
+- [#6639](https://github.com/kontourai/station/pull/6639) feat(desktop): let installed apps request microphone activity reminders and offer Meeting Notes 1.2.0
+- [#6683](https://github.com/kontourai/station/pull/6683) feat(security): pinned local listener and host enrollment behind a preview
+- [#6680](https://github.com/kontourai/station/pull/6680) feat(knowledge): explore source links and refine scoped recall
+- [#6385](https://github.com/kontourai/station/pull/6385) feat(sharing): preserve reading position, share typing and manage Task agent requests
+
+**Fixes**
+
+- [#6695](https://github.com/kontourai/station/pull/6695) fix(examples): let the repository graph export and import this repository
+- [#6681](https://github.com/kontourai/station/pull/6681) fix(ci): let a sole maintainer approve first-paint growth on their own PR
+- [#6651](https://github.com/kontourai/station/pull/6651) fix: close 41 validated backlog issues in one combined change
+
+**Other**
+
+- [#6697](https://github.com/kontourai/station/pull/6697) test(pairing): warm PowerShell once before the real local-grant boundary test (#2315)
+- [#6694](https://github.com/kontourai/station/pull/6694) test(chat): make the engine note's own-line check stable and able to fail
 
 ## 2026-12-19T00:40:22Z · nightly-desktop · 0.2.0-nightly.20261218.3
 

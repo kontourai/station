@@ -1,0 +1,7 @@
+{
+  "revision": "c35c286858791cb8fbd44b4dd1d95f90bc520ed1",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked after ChatInputArea stopped propagation of an Escape it consumes by closing its command, model, mention or pull request menu (#6692), with a test proving the key no longer reaches outer handlers before the menu's own listener attaches. The guide's Escape claims (closing composer menus, leaving drafts, previews, child transcripts) still hold; none says a menu-closing Escape also reaches outer handlers.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}
