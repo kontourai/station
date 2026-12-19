@@ -16,6 +16,8 @@
 }
 
 .automation-owner__link {
+  /* The shared touch floor: 44px on coarse pointers, none otherwise. */
+  min-block-size: var(--touch-target-min, auto);
   padding: 0;
   border: 0;
   background: none;
@@ -33,10 +35,4 @@
   outline: var(--k-focus-ring-width) solid var(--k-focus);
   outline-offset: var(--k-space-1);
   border-radius: var(--st-radius-control);
-}
-
-@media (pointer: coarse) {
-  .automation-owner__link {
-    min-block-size: 44px;
-  }
 }
