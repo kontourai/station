@@ -1,0 +1,7 @@
+{
+  "revision": "fd1005ef9605a09f772a26402e2ed11db1a01e71",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated shipped docs content carries the updated workspace-surfaces, settings, SDK and glossary prose; the reference's description of the docs MCP tool, topics and generation is unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}
