@@ -10973,8 +10973,8 @@ the Node client.
 - `POST /.well-known/station/v1/host-enrollment/requests` with
   `{ id, clientId, environmentId, purpose, deviceKey, deviceName, mac }`.
   `id` names a request file the caller created under
-  `<STATION_HOME>/runtime/host-enrollment/requests`; `purpose` is `desktop`
-  or `cli`; `mac` proves the file's nonce over the other fields and the
+  `<STATION_HOME>/runtime/host-enrollment/requests`; `purpose` is `desktop`,
+  `cli` or `browser`; `mac` proves the file's nonce over the other fields and the
   identity pin. The Station takes the file, whatever the outcome, and
   answers `{ challenge, expiresAt }`.
 - `POST /.well-known/station/v1/host-enrollment/requests/:id/complete` with
@@ -10982,6 +10982,11 @@ the Node client.
   device key's signature of it. Success answers
   `{ environmentId, device, credential }`. The Device carries the
   `desktop-host` or `cli-host` mint kind and appears under paired Devices.
+  The `browser` purpose issues no credential and records no Device: success
+  answers `{ environmentId, token, path }`, a single-use browser sign-in
+  token that replaces any unspent launcher token, which the browser redeems
+  at `path`, the ordinary `pairing/ui-bootstrap` route. `station open` uses
+  it for a home with an identity key.
 
 Refusals are `{ error }` with one of `invalid_request` (400),
 `enrollment_refused` (403), `home_unsafe` (409), `enrollment_expired` (410)
