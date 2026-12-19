@@ -1,0 +1,13 @@
+{
+  "revision": "d51cfdbc81769484b610411781cf7ff5bffe60e7",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the serialized mirror tick against the cited claims: the source still contacts the standby every 10 seconds, takeover still waits 90 seconds without contact, a failed check still sets lastAttemptFailed, and the paired HTTP route, enrollment, and status fields are unchanged. Overlapping ticks now wait instead of returning early; no cited page described the old early return.","inputs":["src-server/runtime/routes/project-room-continuity.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the serialized mirror tick against the cited claims: the source still contacts the standby every 10 seconds, takeover still waits 90 seconds without contact, a failed check still sets lastAttemptFailed, and the paired HTTP route, enrollment, and status fields are unchanged. Overlapping ticks now wait instead of returning early; no cited page described the old early return.","inputs":["src-server/runtime/routes/project-room-continuity.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the serialized mirror tick against the cited claims: the source still contacts the standby every 10 seconds, takeover still waits 90 seconds without contact, a failed check still sets lastAttemptFailed, and the paired HTTP route, enrollment, and status fields are unchanged. Overlapping ticks now wait instead of returning early; no cited page described the old early return.","inputs":["src-server/runtime/routes/project-room-continuity.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the serialized mirror tick against the cited claims: the source still contacts the standby every 10 seconds, takeover still waits 90 seconds without contact, a failed check still sets lastAttemptFailed, and the paired HTTP route, enrollment, and status fields are unchanged. Overlapping ticks now wait instead of returning early; no cited page described the old early return.","inputs":["src-server/runtime/routes/project-room-continuity.ts"]}
+  ]
+}

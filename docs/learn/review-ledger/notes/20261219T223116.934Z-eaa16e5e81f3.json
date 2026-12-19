@@ -1,0 +1,7 @@
+{
+  "revision": "d51cfdbc81769484b610411781cf7ff5bffe60e7",
+
+  "notes": [
+    {"path":"docs/guides/home-transfer-controller.md","note":"The lost-promotion HTTP test now overlaps the retry tick with an in-flight check and still expects the same takeover, fencing, and successor write. The home-transfer guide's takeover table and retry claims remain accurate.","inputs":["src-server/runtime/routes/__tests__/project-room-continuity.test.ts"]}
+  ]
+}
