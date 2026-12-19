@@ -67,3 +67,9 @@ jobs:
         run: |
           # This local test identity is never a release reservation or published feed.
           ./scripts/build-windows-nightly.ps1 -SourceSha (git rev-parse HEAD) -BundleVersion 244399
+      - name: Verify signed updater install and signature refusals
+        shell: pwsh
+        env:
+          STATION_UPDATER_RUNNER: ${{ runner.environment }}
+          CARGO_PROFILE_TEST_DEBUG: '0'
+        run: ./scripts/verify-windows-updater-install.ps1
