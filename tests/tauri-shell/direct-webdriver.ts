@@ -628,6 +628,17 @@ export function createMemoizedTauriShellFixtureStop(input: {
 
 export interface TauriShellFixtureOptions {
   onProcessStarted?: () => void;
+  /**
+   * Runs once the fixture home and saved Station store exist and before the
+   * app starts, for a lane that puts something in the home first, such as
+   * a Station already running as a service.
+   */
+  beforeLaunch?: (paths: {
+    stationRoot: string;
+    stationHome: string;
+    instance: string;
+    serverPort: number;
+  }) => Promise<void> | void;
   onProcessGroupSettled?: (stationRoot: string) => Promise<void>;
   /**
    * Extra environment for the app process. The sidecar `Command` never calls
@@ -791,6 +802,12 @@ export async function startTauriShellFixture(
     )}\n`,
     { mode: 0o600 },
   );
+  await options.beforeLaunch?.({
+    stationRoot,
+    stationHome,
+    instance,
+    serverPort,
+  });
   const appLog = createWriteStream(join(outputDir, 'app.log'), { flags: 'w' });
   const childEnv: NodeJS.ProcessEnv = {
     ...process.env,
