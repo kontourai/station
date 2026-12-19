@@ -176,7 +176,7 @@ vi.mock('../hooks/useKeyboardShortcut', () => ({
   useKeyboardShortcut: () => {},
 }));
 
-import { CommandPalette } from '../components/CommandPalette';
+import { CommandPaletteHost } from '../components/CommandPaletteHost';
 import { CommandPaletteEntry } from '../components/header/CommandPaletteEntry';
 
 async function renderShell(chatWorkspace = false) {
@@ -205,7 +205,7 @@ async function renderShell(chatWorkspace = false) {
             <header>
               <CommandPaletteEntry />
             </header>
-            <CommandPalette />
+            <CommandPaletteHost />
           </ChatWorkspacePreviewContext.Provider>
         </ConnectionsProvider>
       </QueryClientProvider>,
@@ -257,7 +257,7 @@ describe('CommandPaletteEntry (#4694)', () => {
     });
     fireEvent.click(pill);
     const search = within(
-      screen.getByRole('dialog', { name: 'Command palette' }),
+      await screen.findByRole('dialog', { name: 'Command palette' }),
     ).getByRole('combobox');
 
     // JSDOM cannot give the native launch dialog exclusive browser focus.
@@ -280,7 +280,9 @@ describe('CommandPaletteEntry (#4694)', () => {
     // A tap need not focus the button; nothing here focuses it.
     expect(document.activeElement).not.toBe(pill);
     fireEvent.click(pill);
-    const dialog = screen.getByRole('dialog', { name: 'Command palette' });
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Command palette',
+    });
     const search = within(dialog).getByRole('combobox');
     const first = within(dialog).getByRole('button', {
       name: 'Search tasks and messages',
@@ -320,7 +322,7 @@ describe('CommandPaletteEntry (#4694)', () => {
     expect(pill.title).toBe('Search or run a command');
     fireEvent.click(pill);
     expect(
-      screen.getByRole('dialog', { name: 'Command palette' }),
+      await screen.findByRole('dialog', { name: 'Command palette' }),
     ).toBeTruthy();
     // No keyboard to learn shortcuts for, and no footer to teach them: the
     // palette is a one-column bottom sheet (navigation-22).
@@ -342,6 +344,7 @@ describe('CommandPalette empty query (navigation-22)', () => {
       screen.getByRole('button', { name: /^Search or run a command/ }),
     );
 
+    await screen.findByRole('dialog', { name: 'Command palette' });
     expect(sectionLabels()).toEqual(['Go to', 'Actions']);
     // Go to and Actions run in two columns where there is room.
     expect(
@@ -389,6 +392,7 @@ describe('CommandPalette empty query (navigation-22)', () => {
       fireEvent.click(
         screen.getByRole('button', { name: /^Search or run a command/ }),
       );
+      await screen.findByRole('dialog', { name: 'Command palette' });
       expect(sectionLabels()).toContain('Go to');
       expect(
         screen.getByRole('button', {
