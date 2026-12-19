@@ -44,9 +44,7 @@ const MESSAGE_SEARCH_DEBOUNCE_MS = 200;
  * it lists is ineligible (a hosted Station's answer). The `@` menu then offers
  * no Chats group rather than chats that can never be chosen.
  */
-function chatMentionsUnavailable(
-  items: readonly InventoryItem[],
-): boolean {
+function chatMentionsUnavailable(items: readonly InventoryItem[]): boolean {
   return (
     items.length > 0 &&
     items.every((item) => item.referenceEligibility?.eligible !== true)
