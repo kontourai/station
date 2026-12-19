@@ -82,6 +82,8 @@ mod pinned_host;
 #[cfg(not(mobile))]
 mod pinned_local_service;
 #[cfg(not(mobile))]
+mod pinned_socket;
+#[cfg(not(mobile))]
 mod plugin_bundle_protocol;
 #[cfg(all(
     not(mobile),
@@ -5361,6 +5363,206 @@ async fn station_native_http_request(
     .map_err(|error| {
         NativeCommandError::from(format!("native Station request task failed: {error}"))
     })?
+}
+
+/// Opens a WebSocket to the pinned local listener for the active saved
+/// Station (#6019). Only a Station whose credential is host-enrolled has
+/// one: every other Station's webview opens its own socket, unchanged.
+#[cfg(not(mobile))]
+#[tauri::command]
+async fn station_native_socket_open(
+    app: AppHandle,
+    authority: State<'_, NativeProfileAuthority>,
+    url: String,
+    protocols: Vec<String>,
+    on_event: Channel<pinned_socket::SocketEvent>,
+) -> Result<String, NativeCommandError> {
+    let authority = authority.inner().clone();
+    run_saved_station_command(move || {
+        station_native_socket_open_blocking(&app, &authority, &url, &protocols, on_event)
+    })
+    .await
+}
+
+#[cfg(not(mobile))]
+fn station_native_socket_open_blocking(
+    app: &AppHandle,
+    authority: &NativeProfileAuthority,
+    url: &str,
+    protocols: &[String],
+    on_event: Channel<pinned_socket::SocketEvent>,
+) -> Result<String, NativeCommandError> {
+    let refused = |refusal: pinned_socket::SocketRefusal| {
+        NativeCommandError::new(refusal.code(), "the Station socket could not be opened")
+    };
+    let mut parsed = url::Url::parse(url).map_err(|_| "invalid Station socket URL".to_string())?;
+    let http_scheme = match parsed.scheme() {
+        "wss" => "https",
+        "ws" => "http",
+        _ => return Err("invalid Station socket URL".to_string().into()),
+    };
+    parsed
+        .set_scheme(http_scheme)
+        .map_err(|_| "invalid Station socket URL".to_string())?;
+    let path = pinned_socket::allowed_path(&parsed)
+        .ok_or_else(|| refused(pinned_socket::SocketRefusal::Path))?;
+    if !pinned_socket::valid_protocols(protocols) {
+        return Err(refused(pinned_socket::SocketRefusal::Protocols));
+    }
+    let origin = exact_origin(parsed.as_str()).map_err(NativeCommandError::from)?;
+    let reference = authorized_profile_for_origin(app, authority, &origin)?;
+    if !pinned_local_service::is_host_enrolled(&reference) {
+        return Err(NativeCommandError::new(
+            "socket_not_pinned",
+            "this Station's sockets are opened by the webview",
+        ));
+    }
+    // The credential is read only to find the binding beside it; it is
+    // never sent on the socket.
+    let credential = credential_entry(&reference)
+        .map_err(|_| NativeCommandError::new("request_binding_stale", "request_binding_stale"))?
+        .get_password()
+        .map_err(|_| NativeCommandError::new("request_binding_stale", "request_binding_stale"))?;
+    let target = native_http_pinned_target(app, &reference, &credential)
+        .map_err(|code| {
+            NativeCommandError::new(code, "the local Station could not be reached safely")
+        })?
+        .ok_or_else(|| NativeCommandError::new("socket_not_pinned", "socket_not_pinned"))?;
+    drop(credential);
+    revalidate_native_http_profile(app, authority, None, &origin, &reference)?;
+    let (socket, protocol) =
+        pinned_socket::connect(&target.host, path, protocols).map_err(refused)?;
+    on_event
+        .send(pinned_socket::SocketEvent::Open { protocol })
+        .map_err(|_| "the webview closed the socket".to_string())?;
+    pinned_socket::start(socket, move |event| on_event.send(event).is_ok()).map_err(refused)
+}
+
+/// Sends a frame on a socket the bridge opened. Returns false when the
+/// socket has already closed.
+#[cfg(not(mobile))]
+#[tauri::command]
+fn station_native_socket_send(id: String, frame: pinned_socket::Outgoing) -> bool {
+    pinned_socket::send(&id, frame)
+}
+
+#[cfg(not(mobile))]
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct NativeAttachmentUploadResponse {
+    status: u16,
+    body: String,
+}
+
+/// Whether `path` is one attachment stage's upload route.
+#[cfg(not(mobile))]
+fn attachment_upload_path(url: &url::Url) -> bool {
+    const ROOT: &str = "/api/orchestration/attachment-staging/";
+    url.query().is_none()
+        && url.fragment().is_none()
+        && url.path().strip_prefix(ROOT).is_some_and(|stage| {
+            !stage.is_empty()
+                && stage.len() <= 256
+                && stage
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'%'))
+        })
+}
+
+/// Uploads one staged attachment for a Station connected through the pinned
+/// local listener (#6019). The upload grant authorizes it, as it does for
+/// the webview's own upload to every other Station; the host-enrolled
+/// credential is never sent, and the request goes only over TLS pinned to
+/// the Station's identity key.
+#[cfg(not(mobile))]
+#[tauri::command]
+async fn station_native_attachment_upload(
+    app: AppHandle,
+    authority: State<'_, NativeProfileAuthority>,
+    url: String,
+    grant: String,
+    data_url: String,
+) -> Result<NativeAttachmentUploadResponse, NativeCommandError> {
+    let authority = authority.inner().clone();
+    run_saved_station_command(move || {
+        station_native_attachment_upload_blocking(&app, &authority, &url, &grant, &data_url)
+    })
+    .await
+}
+
+#[cfg(not(mobile))]
+fn station_native_attachment_upload_blocking(
+    app: &AppHandle,
+    authority: &NativeProfileAuthority,
+    url: &str,
+    grant: &str,
+    data_url: &str,
+) -> Result<NativeAttachmentUploadResponse, NativeCommandError> {
+    let parsed = url::Url::parse(url).map_err(|_| "invalid Station upload URL".to_string())?;
+    if !attachment_upload_path(&parsed)
+        || grant.len() != 43
+        || !grant
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+        || data_url.len() > NATIVE_HTTP_BODY_LIMIT
+    {
+        return Err(NativeCommandError::new(
+            "invalid_request",
+            "the attachment upload is not valid",
+        ));
+    }
+    let origin = exact_origin(parsed.as_str()).map_err(NativeCommandError::from)?;
+    let reference = authorized_profile_for_origin(app, authority, &origin)?;
+    if !pinned_local_service::is_host_enrolled(&reference) {
+        return Err(NativeCommandError::new(
+            "upload_not_pinned",
+            "this Station's uploads are sent by the webview",
+        ));
+    }
+    let credential = credential_entry(&reference)
+        .map_err(|_| NativeCommandError::new("request_binding_stale", "request_binding_stale"))?
+        .get_password()
+        .map_err(|_| NativeCommandError::new("request_binding_stale", "request_binding_stale"))?;
+    let target = native_http_pinned_target(app, &reference, &credential)
+        .map_err(|code| {
+            NativeCommandError::new(code, "the local Station could not be reached safely")
+        })?
+        .ok_or_else(|| NativeCommandError::new("upload_not_pinned", "upload_not_pinned"))?;
+    drop(credential);
+    revalidate_native_http_profile(app, authority, None, &origin, &reference)?;
+    pinned_attachment_upload(&target, url, grant, data_url)
+}
+
+/// The upload itself, over the pinned connection `target` names.
+#[cfg(not(mobile))]
+fn pinned_attachment_upload(
+    target: &NativePinnedTarget,
+    url: &str,
+    grant: &str,
+    data_url: &str,
+) -> Result<NativeAttachmentUploadResponse, NativeCommandError> {
+    let target_url = target
+        .rebase(url)
+        .ok_or_else(|| NativeCommandError::new("request_binding_stale", "request_binding_stale"))?;
+    let request = ureq::http::Request::builder()
+        .method("PUT")
+        .uri(&target_url)
+        .header("Authorization", format!("Bearer {grant}"))
+        .header("Content-Type", "text/plain;charset=utf-8")
+        .body(data_url.as_bytes().to_vec())
+        .map_err(|_| NativeCommandError::new("invalid_request", "invalid_request"))?;
+    let mut response = target.agent().run(request).map_err(|error| {
+        let detail = native_request_transport_detail(&error);
+        NativeCommandError::new(detail.code, detail.detail)
+    })?;
+    let status = response.status().as_u16();
+    let body = response
+        .body_mut()
+        .with_config()
+        .limit(64 * 1024)
+        .read_to_string()
+        .map_err(|_| "the Station's upload response was unreadable".to_string())?;
+    Ok(NativeAttachmentUploadResponse { status, body })
 }
 
 // ── Native consent broker (archive#3677) ───────────────────────────────────
@@ -16062,6 +16264,9 @@ If a stable instance is running, this launch will focus its window and exit.",
         station_local_self_provision,
         pinned_local_service::station_local_service_offer,
         pinned_local_service::station_local_service_connect,
+        station_native_socket_open,
+        station_native_socket_send,
+        station_native_attachment_upload,
         station_native_http_request,
         station_native_public_handshake,
         station_native_http_cancel,
@@ -27679,5 +27884,57 @@ mod profile_schema_birth_tests {
         assert!(
             !station_profile_store_genesis_admissible_with_schema(directory.path(), true).unwrap()
         );
+    }
+}
+
+#[cfg(all(test, not(mobile)))]
+mod pinned_upload_tests {
+    use super::*;
+    use crate::pinned_host::tests::{enroll_app, station_home, DeviceKey, Station};
+
+    #[test]
+    fn an_upload_reaches_the_pinned_listener_with_its_grant_and_never_the_credential() {
+        let home = station_home();
+        let _station = Station::start(home.path());
+        let enrolled = enroll_app(
+            home.path(),
+            &uuid::Uuid::new_v4().to_string(),
+            &DeviceKey::generate(),
+        )
+        .unwrap();
+        let host = pinned_host::resolve(home.path(), Some(&enrolled.pin)).unwrap();
+        let target = NativePinnedTarget { host };
+        let grant = "G".repeat(43);
+        // The renderer names the origin it enrolled under; the upload goes to
+        // the listener the home publishes now.
+        let response = pinned_attachment_upload(
+            &target,
+            "https://127.0.0.1:1/api/orchestration/attachment-staging/stage-1",
+            &grant,
+            "data:text/plain;base64,aGk=",
+        )
+        .unwrap();
+        assert_eq!(response.status, 200);
+        let body: serde_json::Value = serde_json::from_str(&response.body).unwrap();
+        assert_eq!(body["stageId"], "stage-1");
+        assert_eq!(body["authorization"], format!("Bearer {grant}"));
+        assert_eq!(body["body"], "data:text/plain;base64,aGk=");
+        assert!(!response.body.contains(enrolled.credential.as_str()));
+    }
+
+    #[test]
+    fn only_a_stage_upload_path_is_accepted() {
+        let path = |value: &str| attachment_upload_path(&url::Url::parse(value).unwrap());
+        assert!(path(
+            "https://127.0.0.1:9/api/orchestration/attachment-staging/stage-1"
+        ));
+        for refused in [
+            "https://127.0.0.1:9/api/orchestration/attachment-staging/",
+            "https://127.0.0.1:9/api/orchestration/attachment-staging/prepare/x",
+            "https://127.0.0.1:9/api/orchestration/attachment-staging/a?b=1",
+            "https://127.0.0.1:9/api/auth/status",
+        ] {
+            assert!(!path(refused), "{refused}");
+        }
     }
 }
