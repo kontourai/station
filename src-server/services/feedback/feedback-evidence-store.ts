@@ -58,6 +58,7 @@ const envelope = z
     ratings: z.array(rating),
     summary: z.unknown(),
     summaryBasis: z.string().optional(),
+    analysisEpoch: z.number().int().nonnegative().optional(),
     ratingEvidence: z
       .array(
         z
@@ -213,6 +214,9 @@ export class FeedbackEvidenceStore {
           summary: parseFeedbackSummary(parsed.summary),
           summaryBasis: parsed.summaryBasis,
           ratingEvidence: parsed.ratingEvidence,
+          ...(parsed.analysisEpoch === undefined
+            ? {}
+            : { analysisEpoch: parsed.analysisEpoch }),
         },
         assertCurrent,
       };

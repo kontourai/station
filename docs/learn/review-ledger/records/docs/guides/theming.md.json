@@ -122,15 +122,19 @@
 
     "package.json#/dependencies/@kontourai~1ui",
 
-    "pnpm-lock.yaml#/packages/@kontourai~1ui@1.20.1",
-
     "package.json#/dependencies/shiki",
 
     "package.json#/dependencies/@pierre~1diffs",
 
     "src-ui/src/lib/display-preferences.ts",
 
-    "src-ui/public/startup-theme.js"
+    "src-ui/public/startup-theme.js",
+
+    "pnpm-lock.yaml#/packages/@kontourai~1ui@1.21.0",
+
+    "src-ui/src/lib/reduced-motion.ts",
+
+    "src-ui/src/lib/expressive-motion.ts"
   ],
 
   "checks": [

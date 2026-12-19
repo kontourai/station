@@ -15,7 +15,6 @@ import {
   removeOwnedInstance,
 } from '@kontourai/station-shared/instance-registry';
 import {
-  birthProvesReuse,
   lookupProcessBirthFingerprint,
   resolveOwnProcessIdentity,
 } from '@kontourai/station-shared/process-identity';
@@ -224,10 +223,27 @@ function redactedCode(
   return 'OPERATION_FAILED';
 }
 
+/**
+ * Whether the entry's process is proven to be the one that registered it:
+ * the signal probe answered, a birth was recorded, and the observed birth
+ * equals it. Every uncertainty is `false`. This is the trust direction
+ * (#6020 L10): the desktop offers a running service only on this proof,
+ * while `pidAlive` stays fail-open because it fences a second writer.
+ */
+function recordedBirth(instance: { birth?: string }): string | undefined {
+  return typeof instance.birth === 'string' && instance.birth.length > 0
+    ? instance.birth
+    : undefined;
+}
+
 export function readRegistryInstances(
   stationHome: string,
-  options: { processProbe?: ProcessProbe } = {},
+  options: {
+    processProbe?: ProcessProbe;
+    lookupBirth?: (pid: number) => string | null;
+  } = {},
 ) {
+  const lookupBirth = options.lookupBirth ?? lookupProcessBirthFingerprint;
   // Desktop startup is the reconciliation boundary for a sidecar left by a
   // force-killed parent. This mutates only records whose pid/birth identity
   // proves they are stale; a live sibling remains a live owner.
@@ -239,6 +255,12 @@ export function readRegistryInstances(
       typeof instance.pid === 'number'
         ? processLiveness(instance.pid, options.processProbe)
         : undefined;
+    const birth = recordedBirth(instance);
+    // One birth lookup serves both fields; on Windows each is a process call.
+    const observedBirth =
+      typeof instance.pid === 'number' && liveness === 'alive' && birth
+        ? lookupBirth(instance.pid)
+        : null;
     return {
       id,
       ...instance,
@@ -257,7 +279,17 @@ export function readRegistryInstances(
             // A reused birth proves staleness only after the signal probe
             // succeeded. An ambiguous probe must keep the registry fence.
             (liveness !== 'alive' ||
-              !birthProvesReuse(instance.birth, instance.pid))
+              // No birth or no observation proves nothing (fail-open).
+              observedBirth == null ||
+              observedBirth === birth)
+          : null,
+      // Fail-closed for trust (#6020 L10): the desktop offers a running
+      // service only when its process is proven to be the one registered.
+      identityVerified:
+        typeof instance.pid === 'number'
+          ? liveness === 'alive' &&
+            birth !== undefined &&
+            observedBirth === birth
           : null,
     };
   });

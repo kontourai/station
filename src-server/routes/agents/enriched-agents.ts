@@ -731,19 +731,27 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
       // while a disabled, missing, or broken engine must be repaired first.
       // Project the connection's observed state rather than labelling every
       // alias "engine disabled" from the refusal prose.
-      const unavailableConnectionFix =
+      const unavailableConnection =
         spec.execution?.agentConnectionId &&
         runtimeConnectionAttributionAvailable &&
         (!connection?.enabled || connection.status !== 'ready')
           ? externalEngineUnavailable(
               spec.execution.agentConnectionId,
               runtimeConnectionsById,
-            ).fix
+            )
           : undefined;
+      const unavailableConnectionFix = unavailableConnection?.fix;
       return {
         ...payload,
         available: false,
-        unavailableReason: sessionAgentUnavailableReason,
+        // #6095: an engine the managed policy does not allow cannot be
+        // enabled, so the refusal is the organization's sentence, not the
+        // enable hint. The execution-target resolver answers `policy` with
+        // this reason as its managed 403.
+        unavailableReason:
+          unavailableConnection?.fix.kind === 'policy'
+            ? unavailableConnection.reason
+            : sessionAgentUnavailableReason,
         unavailableFix: unavailableConnectionFix ?? {
           // A usable connection with no authored Agent is the one state
           // where Enable is truthful. `enable` below is the stricter

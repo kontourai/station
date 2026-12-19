@@ -361,7 +361,48 @@ describe('enrollment happy path', () => {
     expect((await json(await hostCall(h, ''))).passkeys).toHaveLength(2);
   });
 
-  test('one confirmation enrolls one passkey: the consumed request cannot enroll another', async () => {
+  // D5 (#4100): one host confirmation admits up to two passkeys within its
+  // five-minute ceremony window; each ceremony keeps its own single-use
+  // challenge.
+  test('one confirmation enrolls a second passkey without a new host confirmation, and refuses a third', async () => {
+    const { started, options } = await confirmedWithOptions(h);
+    const first = new SoftwareAuthenticator();
+    const firstResponse = first.register(options, { origin: ORIGIN });
+    expect(
+      (await verify(h, started.requestId, firstResponse, 'Primary')).status,
+    ).toBe(201);
+    // The first ceremony's challenge is spent: replaying it stores nothing.
+    const replay = await verify(h, started.requestId, firstResponse);
+    expect(replay.status).toBe(400);
+    expect((await json(replay)).error).toBe('challenge_invalid');
+    expect((await json(await fetchStatus(h, started.requestId))).state).toBe(
+      'confirmed',
+    );
+
+    const second = await optionsFor(h, started.requestId);
+    expect(second.res.status).toBe(200);
+    expect(second.body.challenge).not.toBe(options.challenge);
+    expect(
+      (
+        await verify(
+          h,
+          started.requestId,
+          new SoftwareAuthenticator().register(second.body as never, {
+            origin: ORIGIN,
+          }),
+          'Backup',
+        )
+      ).status,
+    ).toBe(201);
+    expect((await json(await hostCall(h, ''))).passkeys).toHaveLength(2);
+
+    const third = await optionsFor(h, started.requestId);
+    expect(third.res.status).toBe(409);
+    expect(third.body.error).toBe('request_closed');
+    expect((await json(await hostCall(h, ''))).passkeys).toHaveLength(2);
+  });
+
+  test('a second passkey after the confirmation window lapses needs a new host confirmation', async () => {
     const { started, options } = await confirmedWithOptions(h);
     expect(
       (
@@ -372,9 +413,37 @@ describe('enrollment happy path', () => {
         )
       ).status,
     ).toBe(201);
-    const again = await optionsFor(h, started.requestId);
-    expect(again.res.status).toBe(409);
-    expect(again.body.error).toBe('request_closed');
+    h.clock.now += ENROLLMENT_CEREMONY_TTL_MS + 1;
+
+    const late = await optionsFor(h, started.requestId);
+    expect(late.res.status).toBe(404);
+    expect((await json(await hostCall(h, ''))).passkeys).toHaveLength(1);
+  });
+
+  test('a second ceremony minted inside the window cannot finish after it lapses', async () => {
+    const { started, options } = await confirmedWithOptions(h);
+    expect(
+      (
+        await verify(
+          h,
+          started.requestId,
+          new SoftwareAuthenticator().register(options, { origin: ORIGIN }),
+        )
+      ).status,
+    ).toBe(201);
+    const second = await optionsFor(h, started.requestId);
+    expect(second.res.status).toBe(200);
+    h.clock.now += ENROLLMENT_CEREMONY_TTL_MS + 1;
+
+    const late = await verify(
+      h,
+      started.requestId,
+      new SoftwareAuthenticator().register(second.body as never, {
+        origin: ORIGIN,
+      }),
+    );
+    expect(late.ok).toBe(false);
+    expect((await json(await hostCall(h, ''))).passkeys).toHaveLength(1);
   });
 });
 
@@ -609,8 +678,11 @@ describe('challenge handling', () => {
       origin: ORIGIN,
     });
     expect((await verify(h, started.requestId, response)).status).toBe(201);
+    // The request still admits a second passkey (D5), but not on this
+    // challenge: it was spent by the first verification.
     const replay = await verify(h, started.requestId, response);
-    expect(replay.status).toBe(409);
+    expect(replay.status).toBe(400);
+    expect((await json(replay)).error).toBe('challenge_invalid');
     expect((await json(await hostCall(h, ''))).passkeys).toHaveLength(1);
   });
 

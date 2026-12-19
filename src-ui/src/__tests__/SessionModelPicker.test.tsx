@@ -2,18 +2,35 @@
 
 import { authenticatedFetch } from '@kontourai/station-sdk';
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
-import { useState } from 'react';
+import { Profiler, useState } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { ResponsiveDialogSurface } from '../components/ResponsiveDialogSurface';
 import { SessionModelPicker } from '../components/session/SessionModelPicker';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { SelectableModel } from '../utils/modelCapabilities';
+
+// Each model row draws one default-size icon: the probe for which rows a
+// render reaches. The current-model summary draws a larger one.
+const renderLog = vi.hoisted(() => ({ events: [] as string[] }));
+vi.mock('../components/icons/ModelIcon', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../components/icons/ModelIcon')>();
+  return {
+    ...actual,
+    ModelIcon: (props: Parameters<typeof actual.ModelIcon>[0]) => {
+      if (props.size === undefined)
+        renderLog.events.push(`row:${props.model.id}`);
+      return actual.ModelIcon(props);
+    },
+  };
+});
 
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
@@ -133,6 +150,54 @@ function modelChoices(group = screen.getByRole('group', { name: /^Models$/ })) {
 }
 
 describe('SessionModelPicker', () => {
+  test('a search key commits before any model row redraws', async () => {
+    const models = [
+      'gpt-5.6',
+      'gpt-5.5',
+      'gpt-5.4',
+      'claude-opus',
+      'claude-haiku',
+    ].map((id) => ({ id, name: id.toUpperCase() }));
+    render(
+      <Profiler id="picker" onRender={() => renderLog.events.push('commit')}>
+        <SessionModelPicker
+          models={models}
+          currentModel="gpt-5.6"
+          onSelect={vi.fn()}
+          onReset={vi.fn()}
+          onRuntimeOptionChange={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </Profiler>,
+    );
+    const search = screen.getByRole('searchbox', { name: 'Search models' });
+    for (const [value, rows] of [
+      ['g', 3],
+      ['gp', 3],
+      ['gpt-5.5', 1],
+      ['gp', 3],
+      ['', 5],
+    ] as const) {
+      renderLog.events = [];
+      fireEvent.change(search, { target: { value } });
+      await act(async () => {});
+      const firstCommit = renderLog.events.indexOf('commit');
+      expect(
+        renderLog.events.slice(0, firstCommit),
+        `after "${value}"`,
+      ).toEqual([]);
+      expect(search).toHaveProperty('value', value);
+      expect(modelChoices()).toHaveLength(rows);
+    }
+    // A key that leaves the same rows listed redraws none of them.
+    renderLog.events = [];
+    fireEvent.change(search, { target: { value: 'g' } });
+    await act(async () => {});
+    fireEvent.change(search, { target: { value: 'gpt' } });
+    await act(async () => {});
+    expect(renderLog.events.filter((event) => event !== 'commit')).toEqual([]);
+  });
+
   test('keeps direct and engine routes distinct for the same model and provider', () => {
     renderPicker({
       currentModel: 'shared',

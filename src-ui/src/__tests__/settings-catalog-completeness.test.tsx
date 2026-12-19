@@ -28,7 +28,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { type ComponentProps, Suspense } from 'react';
+import { type ComponentProps, Profiler, Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   ChatWorkspacePreviewContext,
@@ -49,6 +49,32 @@ import {
 import { RESETTABLE_STATION_SETTING_KEYS } from '../views/settings/station-reset';
 import { visibleCatalogIds } from './helpers/settings-catalog-visibility';
 
+vi.mock(
+  '@kontourai/station-sdk/external-session-history-settings-query',
+  () => ({
+    useExternalSessionHistorySettingsQuery: () => ({
+      isLoading: false,
+      error: null,
+      data: {
+        enabled: false,
+        providers: {
+          claude: false,
+          codex: false,
+          opencode: false,
+          grok: false,
+          acp: false,
+        },
+        acpListing: false,
+      },
+      refetch: vi.fn(),
+    }),
+    useUpdateExternalSessionHistorySettings: () => ({
+      mutate: vi.fn(),
+      isPending: false,
+      error: null,
+    }),
+  }),
+);
 // The memory review panel has its own tests; this catalog test does not render it.
 vi.mock('../views/settings/MemoryReview', () => ({ MemoryReview: () => null }));
 vi.mock('../views/settings/DeviceHostsPanel', () => ({
@@ -395,6 +421,23 @@ vi.mock('@kontourai/station-sdk', async () => {
           label: 'Settings overview',
           description: 'Show the overview',
           enabled: overviewPreviewEnabled,
+        },
+        // A host that serves Third-party history as a setting.
+        // A personal Station lists Log requests in chat as graduated, which
+        // shows its setting in Permissions and safety.
+        {
+          id: 'chat-server-log-approval',
+          label: 'Log requests in chat',
+          description: '',
+          enabled: false,
+          graduated: true,
+        },
+        {
+          id: 'external-session-history',
+          label: 'Third-party history',
+          description: 'Now a setting in Host options.',
+          enabled: false,
+          graduated: true,
         },
         ...(legacyBudgetDisabled
           ? [
@@ -758,8 +801,15 @@ vi.mock('../components/ModelSelector', async (importOriginal) => {
       ),
   };
 });
+// The order the page renders and commits in, for the search-echo test: the
+// Appearance section's theme control logs each render, the harness's
+// Profiler each commit.
+const renderLog = vi.hoisted(() => ({ events: [] as string[] }));
 vi.mock('../components/header/ThemeToggle', () => ({
-  ThemeToggle: () => <button type="button">theme</button>,
+  ThemeToggle: () => {
+    renderLog.events.push('page');
+    return <button type="button">theme</button>;
+  },
 }));
 vi.mock('../views/settings/CoreUpdateCheck', () => ({
   CoreUpdateCheck: ({
@@ -863,14 +913,19 @@ describe('settings catalog completeness', () => {
           <Suspense
             fallback={<div role="status" aria-label="Loading Settings page" />}
           >
-            <ChatWorkspacePreviewContext.Provider
-              value={{
-                ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
-                enabled: chatWorkspaceEnabled,
-              }}
+            <Profiler
+              id="settings"
+              onRender={() => renderLog.events.push('commit')}
             >
-              <SettingsView onBack={vi.fn()} />
-            </ChatWorkspacePreviewContext.Provider>
+              <ChatWorkspacePreviewContext.Provider
+                value={{
+                  ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
+                  enabled: chatWorkspaceEnabled,
+                }}
+              >
+                <SettingsView onBack={vi.fn()} />
+              </ChatWorkspacePreviewContext.Provider>
+            </Profiler>
           </Suspense>
         </AuthorityPersistenceContext.Provider>
       </QueryClientProvider>
@@ -1364,6 +1419,82 @@ describe('settings catalog completeness', () => {
     // title is the page frame's (page-frame-registry.ts), rendered by the
     // shell above this body, so the page itself renders only the failure.
 
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  // #207: a cold start with the Station unreachable failed the config read
+  // and every section showed "Unable to load settings", hiding the settings
+  // this device stores itself.
+  test('a failed config read keeps this device’s Chat settings usable and says the Station’s chat rows could not load', async () => {
+    const retry = vi.fn();
+    configSnapshot = {
+      config: null,
+      dataUpdatedAt: 0,
+      error: new Error('config read failed'),
+      retry,
+    };
+    deviceChatSettings = { ...deviceChatSettings, chatShowReasoning: false };
+    window.history.replaceState({}, '', '/settings?view=chat');
+
+    const { container } = await renderSettings();
+
+    expect(container.querySelector('.settings__skeleton')).toBeNull();
+    const chat = container.querySelector('#section-chat') as HTMLElement;
+    expect(chat).toBeTruthy();
+    // No Station default is claimed while the Station's settings are unread.
+    expect(chat.textContent).not.toContain('Station default');
+    // The Station's own chat rows say they could not load, in the section,
+    // with a way back; they are not silently dropped.
+    expect(
+      within(chat).getByText("Couldn't load Station chat settings"),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText('Default chat font size')).toBeNull();
+    fireEvent.click(within(chat).getByRole('button', { name: 'Retry' }));
+    expect(retry).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('switch', { name: 'Show reasoning' }));
+    expect(setDeviceSetting.mock.calls).toEqual([['chatShowReasoning', true]]);
+  });
+
+  test('a failed config read answers a search for a Station chat row with the failure, not nothing', async () => {
+    configSnapshot = {
+      config: null,
+      dataUpdatedAt: 0,
+      error: new Error('config read failed'),
+      retry: vi.fn(),
+    };
+    window.history.replaceState({}, '', '/settings?view=chat');
+    await renderSettings();
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Filter settings' }),
+      { target: { value: 'chat title model' } },
+    );
+    expect(
+      await screen.findByText("Couldn't load Station chat settings"),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+  });
+
+  test('a failed config read on a mixed page renders the device section beside the Station failure', async () => {
+    const retry = vi.fn();
+    configSnapshot = {
+      config: null,
+      dataUpdatedAt: 0,
+      error: new Error('config read failed'),
+      retry,
+    };
+    window.history.replaceState({}, '', '/settings?view=advanced');
+
+    const { container } = await renderSettings();
+
+    expect(screen.getByText('Unable to load settings')).toBeTruthy();
+    expect(container.querySelector('#section-developer-tools')).toBeTruthy();
+    expect(
+      screen.getByRole('switch', { name: 'Enable developer tools' }),
+    ).toBeTruthy();
+    expect(
+      container.querySelector('[aria-label="This Station settings"]'),
+    ).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledTimes(1);
   });
@@ -2863,6 +2994,32 @@ describe('settings catalog completeness', () => {
     ).toBeTruthy();
     fireEvent.change(filter(), { target: { value: '' } });
     expect(document.activeElement).toBe(filter());
+  });
+
+  test('commits each Settings filter key before the page renders its results', async () => {
+    window.history.replaceState({}, '', '/settings?view=appearance');
+    await renderSettings();
+    const filter = screen.getByRole('searchbox', { name: 'Filter settings' });
+    // Opening a view moves focus to its section on the next frame; type
+    // after it.
+    await waitFor(() =>
+      expect(document.activeElement?.id).toBe('section-appearance'),
+    );
+    filter.focus();
+    for (const value of ['t', 'th', 'the', 'them', 'theme', 'them', '']) {
+      renderLog.events = [];
+      fireEvent.change(filter, { target: { value } });
+      await act(async () => {});
+      // The key's own commit comes first; the page follows it, so mounting
+      // the matching sections never holds the typed character back.
+      expect(renderLog.events.slice(0, 2), `after "${value}"`).toEqual([
+        'commit',
+        'page',
+      ]);
+      expect(filter).toHaveProperty('value', value);
+      expect(document.activeElement, `focus after "${value}"`).toBe(filter);
+    }
+    expect(screen.getByRole('button', { name: 'theme' })).toBeTruthy();
   });
 
   test('searches across topics and restores the selected topic when cleared', async () => {

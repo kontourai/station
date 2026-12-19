@@ -67,7 +67,7 @@ interface RuntimeInitializationContext {
   codexToolFamiliesAdmitted?: InitializeRuntimeDeps['codexToolFamiliesAdmitted'];
   stationControlCallerRecords?: InitializeRuntimeDeps['stationControlCallerRecords'];
   attachedSessionSources?: AttachedSessionSource[];
-  externalSessionHistoryPreview?: FeaturePreviewSelector;
+  externalSessionHistorySettings?: InitializeRuntimeDeps['externalSessionHistorySettings'];
   port: number;
   host?: string;
   logger: Logger;
@@ -123,8 +123,8 @@ interface RuntimeInitializationContext {
   ) => Promise<BuiltinAgentEngineBinding | null>;
   onACPConnectionsReady?: () => void | Promise<void>;
   orchestrationEventStore: EventStore;
-  /** The `chat-host-images` Feature Preview selector (station-runtime binds it). */
-  hostImagesPreview?: FeaturePreviewSelector;
+  /** Chat images from the host, the setting station-runtime composes. */
+  hostImagesEnabled?: () => boolean;
   coordinatorSessionPreview?: FeaturePreviewSelector;
   /** Station tools from chat (`chat-station-tools`). */
   chatStationToolsPreview?: FeaturePreviewSelector;
@@ -205,6 +205,9 @@ interface RuntimeInitializationContext {
     usageAggregator?: UsageAggregator;
   }) => void | Promise<void>;
   onVoltAgentCreated: (voltAgent: import('@voltagent/core').VoltAgent) => void;
+  onHttpServerCreated?: (
+    server: import('./station-http-server.js').StationHttpServer,
+  ) => void;
 }
 
 export function createRuntimeInitializationDeps(
@@ -212,7 +215,7 @@ export function createRuntimeInitializationDeps(
 ): InitializeRuntimeDeps {
   return {
     attachedSessionSources: context.attachedSessionSources ?? [],
-    externalSessionHistoryPreview: context.externalSessionHistoryPreview,
+    externalSessionHistorySettings: context.externalSessionHistorySettings,
     port: context.port,
     host: context.host,
     logger: context.logger,
@@ -237,7 +240,7 @@ export function createRuntimeInitializationDeps(
     resolveBuiltinEngineBinding: context.resolveBuiltinEngineBinding,
     onACPConnectionsReady: context.onACPConnectionsReady,
     orchestrationEventStore: context.orchestrationEventStore,
-    hostImagesPreview: context.hostImagesPreview,
+    hostImagesEnabled: context.hostImagesEnabled,
     coordinatorSessionPreview: context.coordinatorSessionPreview,
     chatStationToolsPreview: context.chatStationToolsPreview,
     stationAgentPromptPolicy: context.stationAgentPromptPolicy,
@@ -293,5 +296,6 @@ export function createRuntimeInitializationDeps(
     onOrchestrationServiceCreated: context.onOrchestrationServiceCreated,
     onRouteServicesReady: context.onRouteServicesReady,
     onVoltAgentCreated: context.onVoltAgentCreated,
+    onHttpServerCreated: context.onHttpServerCreated,
   };
 }

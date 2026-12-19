@@ -1,0 +1,17 @@
+{
+  "revision": "84dd0e1be1805ce61cf8d6a84729b41f024f13fb",
+
+  "notes": [
+    {"path":"docs/design/project-membership.md","note":"Reviewed the local directory fixture and its identity-bound grants across service recreation. Replay uses the original authenticated actor and selection. Project role, approval, membership and invitation semantics are unchanged.","inputs":["docs/design/project-membership.md","src-server/services/identity/__tests__/local-account-provider.test.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The controlled restart test recreates the services, reloads one selected note from the original publication and checks a single simulated provider call, credited reply and replay with an empty inbox. This is service recovery in one process.","inputs":["docs/design/task-room-agent-requests.md","src-server/services/identity/__tests__/local-account-provider.test.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the three new guest review, pending and Agent action inventory entries against their CSS and tests. The inventory records evidence and the unverified interrupted phone path. It changes no primitives, theme tokens, server ownership or guard policy.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the three new guest review, pending and Agent action inventory entries against their CSS and tests. The inventory records evidence and the unverified interrupted phone path. It changes no primitives, theme tokens, server ownership or guard policy.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the three new guest review, pending and Agent action inventory entries against their CSS and tests. The inventory records evidence and the unverified interrupted phone path. It changes no primitives, theme tokens, server ownership or guard policy.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the three new guest review, pending and Agent action inventory entries against their CSS and tests. The inventory records evidence and the unverified interrupted phone path. It changes no primitives, theme tokens, server ownership or guard policy.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

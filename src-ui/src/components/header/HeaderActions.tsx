@@ -10,7 +10,7 @@ import {
 import { pendingMatchNumberDescription } from '@kontourai/station-contracts/match-number-display';
 import { telemetry } from '@kontourai/station-sdk';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { afterHomeStartPaint } from '../../app-shell/after-home-paint';
+import { idleAfterHomeStartPaint } from '../../app-shell/after-home-paint';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
 import {
   useApiBase,
@@ -218,15 +218,6 @@ function StationSwitchShortcut({ onToggle }: { onToggle: () => void }) {
   return null;
 }
 
-function warmHelpOnIdle(preload: () => void): () => void {
-  if (typeof globalThis.requestIdleCallback === 'function') {
-    const handle = globalThis.requestIdleCallback(preload, { timeout: 2_000 });
-    return () => globalThis.cancelIdleCallback?.(handle);
-  }
-  const timer = setTimeout(preload, 0);
-  return () => clearTimeout(timer);
-}
-
 export function HeaderActions({
   currentView,
   showHelp,
@@ -266,16 +257,7 @@ export function HeaderActions({
       setKeepHelpMounted(true);
       return;
     }
-    const preload = () => setKeepHelpMounted(true);
-    if (!onHome) return warmHelpOnIdle(preload);
-    let cancelIdle: (() => void) | undefined;
-    const stopWatching = afterHomeStartPaint(() => {
-      cancelIdle = warmHelpOnIdle(preload);
-    });
-    return () => {
-      stopWatching();
-      cancelIdle?.();
-    };
+    return idleAfterHomeStartPaint(onHome, () => setKeepHelpMounted(true));
   }, [keepHelpMounted, onHome, showHelp]);
   const profile = usePlatformProfile();
   const stationConditions = useStationConditions();

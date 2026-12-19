@@ -31,6 +31,20 @@ import { DiscordTurnRelayStore } from './discord-turn-relay-store.js';
 
 const DISCORD_GATEWAY_URL = 'wss://gateway.discord.gg/?v=10&encoding=json';
 const DISCORD_GUILD_MESSAGES_INTENT = 1 << 9;
+/**
+ * Close codes after which Discord will refuse every retry until the operator
+ * changes the token, intents or shard settings. Reconnecting only burns
+ * identify attempts against Discord's rate limit, so the gateway stops (#3908).
+ */
+const DISCORD_FATAL_CLOSE_CODES: ReadonlyMap<number, string> = new Map([
+  [4004, 'authentication failed'],
+  [4010, 'invalid shard'],
+  [4011, 'sharding required'],
+  [4012, 'invalid API version'],
+  [4013, 'invalid intents'],
+  [4014, 'disallowed intents'],
+]);
+const DEFAULT_MAX_RECONNECT_DELAY_MS = 60_000;
 const channelRef = (guildId: string, channelId: string) => ({
   kind: 'discord',
   id: `${guildId}/${channelId}`,
@@ -57,7 +71,12 @@ interface DiscordGatewayServiceOptions {
    */
   managedRefusal?: string;
   socketFactory?: (url: string) => GatewaySocket;
+  /** Base delay before the first reconnect; it doubles per failed attempt. */
   reconnectDelayMs?: number;
+  /** Upper bound for the exponential reconnect delay. */
+  maxReconnectDelayMs?: number;
+  /** Jitter source in [0, 1); tests inject a fixed value. */
+  random?: () => number;
   onAuthorization?: (result: DiscordAuthorizationResult) => void;
   /**
    * The same foreground orchestration entrypoint used by interactive callers.
@@ -132,6 +151,10 @@ export class DiscordGatewayService {
   private readonly core: ChatAppCore;
   private readonly socketFactory: (url: string) => GatewaySocket;
   private readonly reconnectDelayMs: number;
+  private readonly maxReconnectDelayMs: number;
+  private readonly random: () => number;
+  private reconnectAttempt = 0;
+  private fatalClose: { code: number; reason: string } | undefined;
   private readonly relayStore: DiscordTurnRelayStore;
   private readonly dispatchingSessions = new Set<string>();
   private standingAdmission?: StandingAgentsService['channelAdmission'];
@@ -157,8 +180,15 @@ export class DiscordGatewayService {
       this.core,
     );
     this.relayStore = new DiscordTurnRelayStore(options.homeDir);
+    // CodeQL keys this line's grandfathered js/request-forgery baseline entry
+    // (#688) on the text from here through the next line, so keep both as is.
     this.socketFactory = options.socketFactory ?? ((url) => new WebSocket(url));
     this.reconnectDelayMs = options.reconnectDelayMs ?? 1_000;
+    this.maxReconnectDelayMs = Math.max(
+      this.reconnectDelayMs,
+      options.maxReconnectDelayMs ?? DEFAULT_MAX_RECONNECT_DELAY_MS,
+    );
+    this.random = options.random ?? Math.random;
   }
 
   setStandingAgentAdmission(admit: StandingAgentsService['channelAdmission']) {
@@ -236,6 +266,8 @@ export class DiscordGatewayService {
   start(): void {
     if (!this.stopped && this.socket) return;
     this.stopped = false;
+    this.fatalClose = undefined;
+    this.reconnectAttempt = 0;
     let configuration: DiscordGatewayConfiguration;
     try {
       configuration = this.configurationStore.read();
@@ -331,6 +363,11 @@ export class DiscordGatewayService {
         reason:
           'Discord gateway is connected; channel and identity authorization still apply.',
       };
+    if (this.fatalClose)
+      return {
+        state: 'failed',
+        reason: `Discord closed the gateway with code ${this.fatalClose.code} (${this.fatalClose.reason}); Station stopped reconnecting. Fix the Discord bot configuration, then restart Station.`,
+      };
     if (this.gatewayState === 'failed')
       return { state: 'failed', reason: 'Discord gateway connection failed.' };
     return { state: 'failed', reason: 'Discord gateway is not connected.' };
@@ -354,8 +391,10 @@ export class DiscordGatewayService {
               typeof envelope.d.session_id === 'string' &&
               envelope.d.session_id.length > 0) ||
               (envelope.t === 'RESUMED' && !!this.sessionId))
-          )
+          ) {
             this.gatewayState = 'connected';
+            this.reconnectAttempt = 0;
+          }
         } catch {
           // The message handler owns invalid-envelope diagnostics.
         }
@@ -367,23 +406,54 @@ export class DiscordGatewayService {
       this.options.logger.warn('Discord gateway connection error');
       recordGatewayEvent('connection_error');
     });
-    socket.on('close', () => this.handleClose(socket));
+    socket.on('close', (code?: unknown) =>
+      this.handleClose(socket, typeof code === 'number' ? code : undefined),
+    );
   }
 
-  private handleClose(socket: GatewaySocket): void {
+  private handleClose(socket: GatewaySocket, code: number | undefined): void {
     if (this.socket !== socket) return;
     this.socket = undefined;
     this.gatewayState = this.stopped ? 'stopped' : 'connecting';
     if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
     this.heartbeatTimer = undefined;
     if (this.stopped) return;
+    const fatalReason =
+      code === undefined ? undefined : DISCORD_FATAL_CLOSE_CODES.get(code);
+    if (code !== undefined && fatalReason) {
+      this.gatewayState = 'failed';
+      this.fatalClose = { code, reason: fatalReason };
+      this.sessionId = undefined;
+      this.resumeGatewayUrl = undefined;
+      this.sequence = undefined;
+      this.options.logger.warn(
+        `Discord gateway closed with fatal code ${code} (${fatalReason}); not reconnecting`,
+      );
+      recordGatewayEvent('fatal_close');
+      return;
+    }
     recordGatewayEvent('reconnecting');
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = undefined;
       if (!this.stopped)
         this.connect(this.resumeGatewayUrl ?? DISCORD_GATEWAY_URL);
-    }, this.reconnectDelayMs);
+    }, this.nextReconnectDelayMs());
     this.reconnectTimer.unref?.();
+  }
+
+  /**
+   * Capped exponential backoff with equal jitter: the wait lies between half
+   * and all of `base * 2^attempt`, bounded by the cap. A READY or RESUMED
+   * dispatch resets the attempt count.
+   */
+  private nextReconnectDelayMs(): number {
+    const ceiling = Math.min(
+      this.maxReconnectDelayMs,
+      this.reconnectDelayMs * 2 ** Math.min(this.reconnectAttempt, 30),
+    );
+    this.reconnectAttempt += 1;
+    const jitter = Math.min(Math.max(this.random(), 0), 1);
+    return Math.round(ceiling / 2 + (ceiling / 2) * jitter);
   }
 
   private handleMessage(raw: unknown): void {

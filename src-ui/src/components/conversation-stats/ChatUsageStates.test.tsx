@@ -109,6 +109,44 @@ function serve(transport: (url: URL, method?: string) => Response) {
   return read;
 }
 
+test('Usage loads the memory breakdown for the selected chat and retries a failed read', async () => {
+  let available = false;
+  const read = serve((url, method) => {
+    expect(method).toBe('GET');
+    expect(url.href).toBe(
+      `${scope.apiBase}/api/orchestration/conversations/chat%2Fa/context-cache`,
+    );
+    if (!available) return new Response(null, { status: 503 });
+    return Response.json({
+      success: true,
+      data: {
+        sessionId: 'chat/a',
+        prompt: {
+          turnId: 'turn-1',
+          modelId: 'sonnet',
+          inputTokens: 100,
+          estimatedTokens: {
+            systemAndTools: 10,
+            memoryAndBrief: 25,
+            messages: 65,
+            toolWork: 0,
+            delegated: 0,
+          },
+          cache: { state: 'unknown' },
+        },
+        compaction: { mode: 'full-history' },
+      },
+    });
+  });
+  mount({ conversationId: 'chat/a', showContextCache: true });
+  await screen.findByText('Could not read context and cache');
+  available = true;
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  const memory = await screen.findByText('Memory and briefs');
+  expect(memory.nextElementSibling?.textContent).toBe('25');
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
 test.each([false, true])(
   'subscription selects the chat profile and honors account access (restricted = %s)',
   async (restricted) => {

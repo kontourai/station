@@ -307,7 +307,7 @@ export function GuestProjectAccessView({
               !observation.data.grant.grantedScopes.includes(
                 'orchestration:operate',
               )
-                ? ' This browser is also view only until the Station operator approves it for managing collaborators.'
+                ? ' Admins also need “Participate in shared Projects” on this browser.'
                 : ''}
             </p>
             {refreshAction}
@@ -363,9 +363,9 @@ export function GuestProjectAccessView({
   const writeDisabledReason = observationMismatch
     ? 'The signed-in account changed while this list was open. Refresh before changing anything.'
     : observation.data === undefined
-      ? 'This browser’s approval couldn’t be checked. Ask the Station operator to approve this browser for managing collaborators.'
+      ? 'Couldn’t check browser access. Refresh to try again.'
       : !canOperate
-        ? 'View only. To change people or invitations, ask the Station operator to approve this browser for managing collaborators.'
+        ? 'Ask the operator to check “Participate in shared Projects” for this browser.'
         : undefined;
   // The remount key clears one-time invitation links and pending
   // confirmations whenever the rendered authority or Project changes.

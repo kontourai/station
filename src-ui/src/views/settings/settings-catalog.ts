@@ -652,6 +652,14 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['attachedSessionsOutsideProjects'],
   },
   {
+    id: 'external-session-history',
+    title: 'Third-party history',
+    section: 'host-runtime',
+    keywords: [
+      'other tools history import claude code codex opencode grok acp consent',
+    ],
+  },
+  {
     id: 'device-helper-url',
     title: 'Device helper URL',
     section: 'host-runtime',
@@ -805,6 +813,13 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['approvalGuardian'],
   },
   {
+    id: 'chat-server-log-approval',
+    title: 'Log requests in chat',
+    section: 'permissions',
+    keywords: ['server logs', 'diagnostics', 'read_logs', 'agent approval'],
+    configKeys: ['chatServerLogApproval'],
+  },
+  {
     id: 'default-model',
     title: 'Default model',
     section: 'agent-runs',
@@ -898,6 +913,13 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'agent-runs',
     configKeys: ['claudeArtifactsEnabled'],
     keywords: ['claude', 'artifact', 'publish', 'claude.ai', 'page'],
+  },
+  {
+    id: 'chat-host-images',
+    title: 'Chat images from the host',
+    section: 'agent-runs',
+    configKeys: ['chatHostImages'],
+    keywords: ['image', 'screenshot', 'picture', 'reply', 'temporary folder'],
   },
   {
     id: 'review-guides',
@@ -1083,6 +1105,9 @@ const SETTINGS_CATALOG_SOURCE = [
       'density',
       'dark mode',
       'light mode',
+      'motion',
+      'animation',
+      'transitions',
     ],
   },
   {

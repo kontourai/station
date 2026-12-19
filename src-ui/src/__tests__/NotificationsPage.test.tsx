@@ -399,7 +399,10 @@ test('a project filter and search narrow rows and the URL keeps them', async () 
     target: { value: 'alpha' },
   });
   await userEvent.type(screen.getByRole('searchbox'), 'Build approval');
-  expect(window.location.search).toBe('?project=alpha&q=Build+approval');
+  // The typed query reaches the URL once typing pauses.
+  await waitFor(() =>
+    expect(window.location.search).toBe('?project=alpha&q=Build+approval'),
+  );
   expect(
     screen.getByRole('heading', { name: 'Needs you · 1 of 3' }),
   ).toBeTruthy();
@@ -409,6 +412,94 @@ test('a project filter and search narrow rows and the URL keeps them', async () 
     target: { value: 'none' },
   });
   expect(screen.getByText('Build approval three')).toBeTruthy();
+});
+
+describe('a typed query and the URL', () => {
+  beforeEach(() => {
+    attention = {
+      items: [approval('one', 'alpha'), approval('two', 'beta')],
+      pendingCount: 2,
+      needsYouCount: 2,
+    };
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  function typeQuery(text: string) {
+    const search = screen.getByRole('searchbox');
+    for (let end = 1; end <= text.length; end++)
+      fireEvent.change(search, { target: { value: text.slice(0, end) } });
+  }
+
+  test('filters on every key and writes the URL once typing pauses', () => {
+    vi.useFakeTimers();
+    const replaceState = vi.spyOn(window.history, 'replaceState');
+    mount();
+
+    typeQuery('one');
+    expect(screen.getByText('Build approval one')).toBeTruthy();
+    expect(screen.queryByText('Build approval two')).toBeNull();
+    typeQuery('one-x');
+    expect(screen.queryByText('Build approval one')).toBeNull();
+    expect(replaceState).not.toHaveBeenCalled();
+
+    act(() => vi.advanceTimersByTime(300));
+    expect(replaceState).toHaveBeenCalledTimes(1);
+    expect(new URLSearchParams(window.location.search).get('q')).toBe('one-x');
+  });
+
+  test('a refused URL write leaves the filter working', () => {
+    vi.useFakeTimers();
+    vi.spyOn(window.history, 'replaceState').mockImplementation(() => {
+      throw new DOMException(
+        'Attempt to use history.replaceState() more than 100 times per 10 seconds',
+        'SecurityError',
+      );
+    });
+    mount();
+
+    typeQuery('one');
+    act(() => vi.advanceTimersByTime(300));
+    fireEvent.change(screen.getByRole('searchbox'), {
+      target: { value: 'two' },
+    });
+
+    expect(screen.getByRole('searchbox')).toHaveProperty('value', 'two');
+    expect(screen.getByText('Build approval two')).toBeTruthy();
+    expect(screen.queryByText('Build approval one')).toBeNull();
+  });
+
+  test('leaving the page writes the pending query to its own entry only', () => {
+    vi.useFakeTimers();
+    const view = mount();
+    typeQuery('one');
+    view.unmount();
+    expect(new URLSearchParams(window.location.search).get('q')).toBe('one');
+
+    window.history.replaceState({}, '', '/inbox');
+    const again = mount();
+    typeQuery('two');
+    window.history.pushState({}, '', '/settings');
+    again.unmount();
+    expect(window.location.pathname).toBe('/settings');
+    expect(window.location.search).toBe('');
+  });
+
+  test('a history navigation replaces a pending query', () => {
+    vi.useFakeTimers();
+    mount();
+    typeQuery('one');
+    act(() => {
+      window.history.pushState({}, '', '/inbox?q=two');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    act(() => vi.advanceTimersByTime(300));
+
+    expect(new URLSearchParams(window.location.search).get('q')).toBe('two');
+    expect(screen.getByRole('searchbox')).toHaveProperty('value', 'two');
+  });
 });
 
 test('a filtered empty has Show all and restores the rows', () => {

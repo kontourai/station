@@ -1,0 +1,7 @@
+{
+  "revision": "832e871b34a409039aec340968481bf4b5448470",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the settings guide against the client, launch service and lost-response journey. Setup now generates its launch ID with the Station client. The retry assertion still requires identical request bodies and one Task, and authorization still comes from the operator and the reviewed grant.","inputs":["src-ui/src/views/project-settings/__tests__/ProjectOpenFactoryRunsSection.test.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "124acec6dbe76fc4d2f070c91ba5f6deaf4ab057",
+
+  "notes": [
+    {"path":"docs/reference/browser-and-devices.md","note":"Checked the new device access request paragraph against device-access-proposals.ts (install read live from DeviceToolchain.state for approved proposals: installing, installed with version, failed with reason and retryable, never detail), device-toolchain.ts POST /toolchain/update (operator, person, 409 not-set-up when Agent access is off) and DeviceAccessProposalActions.tsx (progress, installed, failure with Retry via the update path, plain approval for an absent or unknown install). Approval semantics unchanged: a failed install keeps Agent access on. The new route tests in device-agent.routes.test.ts cover the failed, installing, installed, retry and revoked-retry cases; the existing consent, expiry, decline, operator-only and preview claims were rechecked against the unchanged tests.","inputs":["docs/reference/browser-and-devices.md","src-server/routes/__tests__/device-agent.routes.test.ts"]}
+  ]
+}

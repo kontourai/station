@@ -394,7 +394,7 @@
   --color-accent: var(--accent-yellow);
   --color-error: var(--error-text);
   --color-success: var(--success-text);
-  --color-warning: var(--warning-text);
+  --color-warning: var(--k-caution);
 }
 
 /* Must precede [data-theme="light"]: equal specificity, last wins (archive#1062). */
@@ -701,7 +701,7 @@
   --color-accent: var(--accent-yellow);
   --color-error: var(--error-text);
   --color-success: var(--success-text);
-  --color-warning: var(--warning-text);
+  --color-warning: var(--k-caution);
 }
 
 * {
@@ -1186,7 +1186,9 @@ button:hover:where(:not(:disabled)) {
    that is already gone. Adding an unmount-delay just to play a fast
    opacity-out would be exactly the "state machinery" the design pass chose
    to avoid — see docs/design/motion.md and the design decision recorded in
-   station#753's report. */
+   station#753's report. With the opt-in transitions on, the close plays on
+   an inert copy instead (lib/component-motion.ts); the surface itself still
+   unmounts at once. */
 .responsive-surface-panel {
   animation: responsive-surface-panel-enter var(--motion-base)
     var(--ease-emphasized);
@@ -1441,18 +1443,45 @@ button:hover:where(:not(:disabled)) {
   padding-right: calc(var(--fold-split-end) + var(--fold-split-gap));
 }
 
-/* Root-route (`/`) restore placeholder (archive#223) — holds the content pane's
-   shape (header line + main panel) while `resolveHomeSurface` is pending,
-   instead of a blank flash or a spinner. */
+/* Root-route (`/`) restore placeholder (archive#223) — holds Home's shape
+   while `resolveHomeSurface` is pending, instead of a blank flash or a
+   spinner. Its box is `.home-view`'s (views/HomeView.css, which loads with
+   Home): the same centered column and gutters, then the compact composer's
+   three rows at their measured heights (title and project, the input box,
+   the location line: 146/126/44px at 1440, 98/178/44px at 390), so the
+   composer and the work under it land where the placeholder stood. */
 .home-route-skeleton {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 24px;
+  gap: var(--k-space-2);
+  width: min(960px, 100%);
+  margin: 0 auto;
+  padding: clamp(24px, 5vw, 64px);
+  padding-top: max(
+    var(--k-space-3),
+    calc(clamp(24px, 5vw, 64px) - var(--dock-bottom-clearance, 0px))
+  );
+}
+
+.home-route-skeleton__start {
+  display: grid;
+  grid-template-rows: 146px 126px 44px;
+  row-gap: var(--k-space-3);
+  align-items: center;
+  justify-items: center;
 }
 
 .home-route-skeleton__title {
-  max-width: 240px;
+  max-width: 360px;
+}
+
+.home-route-skeleton__composer {
+  justify-self: stretch;
+  height: 100%;
+}
+
+.home-route-skeleton > .skeleton-list {
+  padding-inline: 0;
 }
 
 /* Legacy class names for backward compatibility */
@@ -1888,6 +1917,15 @@ button:hover:where(:not(:disabled)) {
    the bar's clusters exactly as they were when the pane rendered the bar. */
 .chat-dock__pane-toolbar {
   display: contents;
+}
+
+/* While Chat's chunk loads, the bar's title cluster holds the height Chat's
+   header gives it (`.chat-workspace-header`'s minimum in
+   ChatWorkspaceHeader.css, which loads with the chunk), so the bar does not
+   grow when Chat arrives (#5771). ChatDockLoadingHeight.test.tsx measures
+   the two against each other. */
+.chat-dock:has(.chat-pane-loading) .chat-dock__title {
+  min-block-size: 44px;
 }
 
 /* The `dock` host's active panel: the one element between the shell and the
@@ -2426,6 +2464,12 @@ button:hover:where(:not(:disabled)) {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+}
+
+/* The This chat card's column while its chunk loads (the card sets the
+   same width), so the transcript takes its final width once. */
+.session-context-card-slot {
+  flex: 0 0 auto;
 }
 
 /* A collapsed dock that holds a New chat draft keeps it mounted, hidden. */
@@ -5709,6 +5753,16 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  /* Home's restore placeholder follows `.home-view`'s phone gutters and the
+     compact composer's phone row heights (see `.home-route-skeleton`). */
+  .home-route-skeleton {
+    padding: var(--k-space-2) var(--k-space-4) var(--k-space-6);
+  }
+
+  .home-route-skeleton__start {
+    grid-template-rows: 98px 178px 44px;
+  }
+
   /* Where a header stacks, an action's outcome chip takes its own line under
      the buttons, start-aligned with the title. */
   .action-row:has(> .action-row__status) {
@@ -5741,6 +5795,29 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   /* The drawer and its backdrop own presses until navigation closes. */
   .sidebar-backdrop ~ .app__main > .chat-dock.is-collapsed {
     pointer-events: none;
+  }
+
+  /* Mobile Safari zooms the whole page when an editable control below 16px
+     receives focus. This floor belongs in the entry sheet: a page whose own
+     chunk does not load the chat's control-surfaces.css (Knowledge search,
+     Settings) still needs it. control-surfaces.css repeats it for wider
+     coarse-pointer screens, which this sheet's query does not describe.
+     Attribute/not selectors outrank compact component classes. */
+  :root
+    :is(
+      input:not([type]),
+      input[type="text"],
+      input[type="search"],
+      input[type="email"],
+      input[type="password"],
+      input[type="url"],
+      input[type="tel"],
+      input[type="number"],
+      input[type="time"],
+      select:not([multiple])
+    ),
+  textarea:not([readonly]) {
+    font-size: max(var(--st-field-floor), var(--st-heading));
   }
 
   /* The collapsed chat dock renders as a bottom bar on mobile. At the desktop

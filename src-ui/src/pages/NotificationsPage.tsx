@@ -75,6 +75,37 @@ import './NotificationsPage.css';
 
 const INBOX_TABS_ID = 'station-inbox';
 
+/**
+ * The URL mirrors the filters for links and Back. WebKit (Tauri on macOS and
+ * iOS) rate-limits `history.replaceState` and throws a SecurityError past its
+ * budget, so a typed query is written once typing pauses; any other filter
+ * change, and leaving the page, writes at once.
+ */
+const QUERY_URL_WRITE_DELAY_MS = 300;
+
+/** Replaces the page's own entry; a page already left keeps none. */
+function replacePageUrl(url: URL, pathname: string) {
+  if (window.location.pathname !== pathname) return;
+  if (url.href === window.location.href) return;
+  try {
+    window.history.replaceState(window.history.state, '', url);
+  } catch {
+    // Rate-limited. The page keeps its filters; the next write carries them.
+  }
+}
+
+function writeFiltersToUrl(
+  filters: NotificationHistoryFilters,
+  pathname: string,
+) {
+  const url = new URL(window.location.href);
+  url.search = writeNotificationHistoryFilters(
+    url.searchParams,
+    filters,
+  ).toString();
+  replacePageUrl(url, pathname);
+}
+
 export function NotificationsPage() {
   const { navigate } = useNavigation();
   const { projects } = useProjects();
@@ -92,19 +123,54 @@ export function NotificationsPage() {
     key: string;
     tab: NotificationHistoryFilters['tab'];
   }>();
+  const pendingUrlWrite = useRef<{
+    filters: NotificationHistoryFilters;
+    pathname: string;
+    timer: number;
+  } | null>(null);
+  const cancelUrlWrite = () => {
+    const pending = pendingUrlWrite.current;
+    pendingUrlWrite.current = null;
+    if (pending) window.clearTimeout(pending.timer);
+    return pending;
+  };
+  const flushUrlWrite = () => {
+    const pending = cancelUrlWrite();
+    if (pending) writeFiltersToUrl(pending.filters, pending.pathname);
+  };
+  const flushUrlWriteRef = useRef(flushUrlWrite);
+  flushUrlWriteRef.current = flushUrlWrite;
+  // Leaving the page writes a typed query that is still waiting.
+  useEffect(() => () => flushUrlWriteRef.current(), []);
   useEffect(() => {
-    const sync = () => setParams(new URLSearchParams(window.location.search));
+    const sync = () => {
+      // The entry navigated to carries its own filters.
+      const pending = pendingUrlWrite.current;
+      pendingUrlWrite.current = null;
+      if (pending) window.clearTimeout(pending.timer);
+      setParams(new URLSearchParams(window.location.search));
+    };
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
   }, []);
   const filters = readNotificationHistoryFilters(params);
-  const updateFilters = (next: NotificationHistoryFilters) => {
+  // Only the search box types; any other change writes the URL at once.
+  const updateFilters = (next: NotificationHistoryFilters, typing = false) => {
     const url = new URL(window.location.href);
     const search = writeNotificationHistoryFilters(url.searchParams, next);
-    url.search = search.toString();
-    window.history.replaceState(window.history.state, '', url);
     if (next.query) search.set('q', next.query);
     setParams(search);
+    cancelUrlWrite();
+    const pathname = window.location.pathname;
+    if (!typing) {
+      writeFiltersToUrl(next, pathname);
+      return;
+    }
+    pendingUrlWrite.current = {
+      filters: next,
+      pathname,
+      timer: window.setTimeout(flushUrlWrite, QUERY_URL_WRITE_DELAY_MS),
+    };
   };
   const approval = params.has('station')
     ? undefined
@@ -314,6 +380,7 @@ export function NotificationsPage() {
           activation="automatic"
           activeKey={activeTab}
           onSelect={(key) => {
+            cancelUrlWrite();
             const url = new URL(window.location.href);
             for (const selector of ['approval', 'pairing', 'toolRequest'])
               url.searchParams.delete(selector);
@@ -322,7 +389,7 @@ export function NotificationsPage() {
               tab: key as NotificationHistoryFilters['tab'],
             });
             url.search = search.toString();
-            window.history.replaceState(window.history.state, '', url);
+            replacePageUrl(url, window.location.pathname);
             setParams(search);
           }}
           items={[
@@ -377,7 +444,7 @@ export function NotificationsPage() {
               placeholder="Search the inbox…"
               value={filters.query}
               onChange={(event) =>
-                updateFilters({ ...filters, query: event.target.value })
+                updateFilters({ ...filters, query: event.target.value }, true)
               }
             />
           </label>

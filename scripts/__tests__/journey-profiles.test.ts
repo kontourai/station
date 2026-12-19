@@ -1,6 +1,7 @@
 import { PNG } from 'pngjs';
 import { expect, test } from 'vitest';
 import { echoTimes, keyFrames } from '../../tests/helpers/composer-echo';
+import { summarizeLayoutShifts } from '../../tests/helpers/layout-shift-summary';
 import {
   main,
   summarizeJourneyProfiles,
@@ -139,6 +140,10 @@ test('UI-only captures require production assets and actual browser provenance',
         { startTime: 100, duration: 90 },
       ],
     },
+    layoutStability: summarizeLayoutShifts(true, [
+      { startTime: 150, value: 0.1, hadRecentInput: true, sources: [] },
+      { startTime: 170, value: 0.05, hadRecentInput: false, sources: [] },
+    ]),
   };
   expect(
     validateJourneyProfile(captured, 'home-history', 'sha', undefined, {
@@ -419,4 +424,175 @@ test('queued pre-key frames do not consume the six post-key frames', () => {
   expect(keyFrames(frames, 10)).toEqual(frames.slice(9, 16));
   expect(() => keyFrames(frames, 0)).toThrow('Missing frame');
   expect(() => keyFrames(frames, 20)).toThrow('Missing frame');
+});
+
+test('UI-only captures require a layout stability record consistent with its shifts', () => {
+  const stability = summarizeLayoutShifts(true, [
+    { startTime: 20, value: 0.1, hadRecentInput: true, sources: [] },
+    { startTime: 150, value: 0.05, hadRecentInput: false, sources: [] },
+  ]);
+  const captured = {
+    ...profile,
+    buildMode: 'production',
+    buildProvenanceSha256: 'build-digest',
+    viewport: { width: 1440, height: 900 },
+    device: { userAgent: 'Chromium', devicePixelRatio: 1 },
+    hostObservation: {
+      scope: 'runner-host',
+      sampleIntervalMs: 1000,
+      logicalCpus: 4,
+      totalMemoryBytes: 1024,
+      samples: [
+        {
+          offsetMs: 0,
+          cpuBusyPercent: null,
+          freeMemoryBytes: 512,
+          loadAverage: null,
+        },
+        {
+          offsetMs: 200,
+          cpuBusyPercent: 10,
+          freeMemoryBytes: 500,
+          loadAverage: null,
+        },
+      ],
+    },
+    inputTiming: {
+      supported: true,
+      scope: 'final-document',
+      durationThresholdMs: 16,
+      observedEventCount: 0,
+      observedInteractionCount: 0,
+      worstObservedInteractionMs: null,
+      events: [],
+    },
+    responsiveness: {
+      scope: 'final-document',
+      phaseStartMs: 0,
+      phaseEndMs: 200,
+      longTaskCount: 0,
+      longestTaskMs: 0,
+      blockingOver50Ms: 0,
+      longTasks: [],
+    },
+    layoutStability: stability,
+  };
+  const validate = (layoutStability: object | null) =>
+    validateJourneyProfile(
+      { ...captured, layoutStability },
+      'home-history',
+      'sha',
+      undefined,
+      { uiOnly: true, buildProvenanceSha256: 'build-digest' },
+    );
+  expect(validate(stability)).toEqual([]);
+  for (const changed of [
+    null,
+    { ...stability, scope: 'page' },
+    { ...stability, cumulativeShift: 0.05 },
+    { ...stability, unexpectedCumulativeShift: 0.15 },
+    { ...stability, unexpectedShiftCount: 2 },
+    { ...stability, largestUnexpectedSessionWindow: 0.2 },
+    { ...stability, supported: false },
+    {
+      ...stability,
+      shifts: [{ ...stability.shifts[0], startTime: 250 }, stability.shifts[1]],
+    },
+  ])
+    expect(validate(changed)).toContain(
+      'missing/invalid layout stability observation',
+    );
+});
+
+test('layout shift summaries keep input-adjacent shifts and window the rest like CLS', () => {
+  const shift = (startTime: number, value: number, hadRecentInput = false) => ({
+    startTime,
+    value,
+    hadRecentInput,
+    sources: [
+      { node: 'div.row', previous: [0, 0, 1, 1], current: [0, 4, 1, 1] },
+    ],
+  });
+  const summary = summarizeLayoutShifts(true, [
+    shift(0, 0.3, true),
+    shift(100, 0.1),
+    shift(900, 0.1),
+    // A gap over 1 s starts a new window.
+    shift(2500, 0.15),
+  ]);
+  expect(summary).toMatchObject({
+    shiftCount: 4,
+    unexpectedShiftCount: 3,
+    largestUnexpectedSessionWindow: 0.2,
+    topSources: [{ node: 'div.row' }],
+  });
+  expect(summary.cumulativeShift).toBeCloseTo(0.65);
+  expect(summary.unexpectedCumulativeShift).toBeCloseTo(0.35);
+  // Windows are capped at 5 s even without a 1 s gap.
+  const long = summarizeLayoutShifts(
+    true,
+    Array.from({ length: 12 }, (_, index) => shift(index * 900, 0.1)),
+  );
+  expect(long.largestUnexpectedSessionWindow).toBeCloseTo(0.6);
+});
+
+test('route navigation profiles require every hop and summarize per-hop arrival', () => {
+  const hop = (name: string, pass: number, pressToArrivalMs: number) => ({
+    name,
+    pass,
+    pressToArrivalMs,
+    placeholderFrames: pass === 1 ? 3 : 0,
+    layoutShift: 0,
+  });
+  const hops = [1, 2].flatMap((pass) =>
+    ['Automations', 'Customize', 'Settings', 'Home'].map((name) =>
+      hop(name, pass, pass === 1 ? 300 : 12),
+    ),
+  );
+  hops.push(hop('Back to Settings', 2, 20));
+  const capture = {
+    ...profile,
+    id: 'route-navigation',
+    observations: {
+      hopCount: 9,
+      placeholderFrames: 12,
+      pressToArrivalMs: 1300,
+      hops,
+    },
+  };
+  expect(validateJourneyProfile(capture, 'route-navigation', 'sha')).toEqual(
+    [],
+  );
+  for (const observations of [
+    undefined,
+    { ...capture.observations, hopCount: 8, hops: hops.slice(1) },
+    {
+      ...capture.observations,
+      hops: [{ ...hops[0], pressToArrivalMs: null }, ...hops.slice(1)],
+    },
+  ])
+    expect(
+      validateJourneyProfile(
+        { ...capture, observations },
+        'route-navigation',
+        'sha',
+      ),
+    ).toContain('incomplete route navigation observation');
+  const summary = summarizeJourneyProfiles([
+    capture,
+    {
+      ...capture,
+      observations: { ...capture.observations, placeholderFrames: 0 },
+    },
+    capture,
+  ])['route-navigation'];
+  expect(summary).toMatchObject({
+    navigationPlaceholderFramesMedian: 12,
+    navigationArrivalTotalMedianMs: 1300,
+    navigationHopArrivalMedianMs: {
+      '1:Automations': 300,
+      '2:Home': 12,
+      '2:Back to Settings': 20,
+    },
+  });
 });

@@ -15,6 +15,12 @@ import {
   mutateJson,
 } from './http';
 import { unwrapProjectResponse } from './project-response';
+import { presenceHeader } from './shared-task-presence';
+
+export {
+  changeProjectSharedTaskPresence,
+  readProjectSharedTaskPresence,
+} from './shared-task-presence';
 
 const id = z.string().min(1).max(256);
 const scope = z
@@ -279,16 +285,41 @@ export function watchProjectSharedTaskHistory(
   apiBase: string,
   shared: ProjectSharedTaskSummary,
   changed: () => void,
-  options: ClientRequestOptions & { onDocumentChanged?: () => void },
+  options: ClientRequestOptions & {
+    onDocumentChanged?: () => void;
+    /** Direct account sessions only. No announcement or roster is carried by this stream. */
+    presence?: {
+      principalId: string;
+      onEvent: (event: 'available' | 'changed' | 'unavailable') => void;
+    };
+  },
 ) {
-  const { onDocumentChanged, ...request } = options;
+  const { onDocumentChanged, presence, ...request } = options;
+  const hint =
+    presence &&
+    request.authentication === 'omit' &&
+    !new Headers(request.headers).has('Authorization') &&
+    !new Headers(request.headers).has('X-Station-Presence')
+      ? presenceHeader(shared, presence.principalId)
+      : undefined;
+  let observing = false;
+  function unavailable() {
+    if (!observing) return;
+    observing = false;
+    presence?.onEvent('unavailable');
+  }
   const project = encodeURIComponent(shared.project.localProjectSlug);
   const task = encodeURIComponent(shared.task.id);
   const stream = fetchSSE(
     `${apiBase}/api/projects/${project}/shared-work/${task}/history?share=${encodeURIComponent(shared.shareId)}`,
     {
       ...request,
+      ...(hint && {
+        headers: { ...request.headers, ...hint },
+        redirect: 'error' as const,
+      }),
       onOpen: (response) => {
+        unavailable();
         if (
           !response.headers.get('content-type')?.startsWith('text/event-stream')
         )
@@ -297,10 +328,24 @@ export function watchProjectSharedTaskHistory(
       onMessage: (frame) => {
         if (frame.event === 'changed') changed();
         else if (frame.event === 'document-changed') onDocumentChanged?.();
+        else if (hint && presence && frame.event?.startsWith('presence-')) {
+          if (frame.data !== '{}') unavailable();
+          else if (frame.event === 'presence-available') {
+            observing = true;
+            presence.onEvent('available');
+          } else if (frame.event === 'presence-changed' && observing)
+            presence.onEvent('changed');
+          else unavailable();
+        }
         return true;
       },
-      onError: changed,
+      onError: () => {
+        unavailable();
+        changed();
+      },
     },
   );
+  if (hint)
+    stream.signal.addEventListener('abort', unavailable, { once: true });
   return stream;
 }

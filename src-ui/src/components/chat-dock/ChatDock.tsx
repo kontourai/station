@@ -1,4 +1,5 @@
 import { surfaceDeepLink } from '@kontourai/station-contracts/surface-deep-link';
+import { idleAfterFirstView } from '../../app-shell/after-home-paint';
 import { requestCenterChatPage } from '../../app-shell/chat-placement';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { DEVELOPER_TOOLS_FLAG } from '../../app-shell/destination-registry';
@@ -12,13 +13,18 @@ import {
   useAuthorityPersistence,
   useClientBootstrapReadiness,
 } from '../../contexts/AuthorityPersistenceContext';
+import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { usePublishConversationOnScreen } from '../../contexts/conversation-on-screen-store';
+import { readPendingHandoffIntent } from '../../hooks/pendingHandoffIntent';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import type { ContinuedConversation } from '../../lib/continue-in-project';
 import { approvalModeLabel } from '../../utils/approvalMode';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
-import { selectChatReadyAgents } from '../agent-selection-policy';
+import {
+  projectAgentScopeAllows,
+  selectChatReadyAgents,
+} from '../agent-selection-policy';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
 import {
   comparisonModelEffort,
@@ -44,13 +50,24 @@ import {
 } from '../dialog-history';
 import { RefreshGlyph } from '../icons/Glyph';
 import { refreshListQueries, useListRefresh } from '../refresh/ListRefresh';
+import { createUpdatingSource } from '../refresh/updatingSource';
+import { WorkListsUpdatingProbe } from '../refresh/WorkListsUpdatingProbe';
 import { ChildChatNavigation } from './ChildChatNavigation';
 import type {
   ChildChatController,
   ChildChatTarget,
 } from './ChildChatNavigationContext';
 import { ChildChatOutlet } from './ChildChatNavigationContext';
-import { inboxRetryable, refreshInboxActionList } from './inboxRetry';
+import {
+  acceptConversationHandoffUiState,
+  beginConversationHandoffUiState,
+  refuseConversationHandoffUiState,
+} from './conversationHandoffUiState';
+import {
+  inboxFailedReads,
+  inboxRetryable,
+  refreshInboxActionList,
+} from './inboxRetry';
 import '../chat/TaskShaping.css';
 import './ChatDockDeepLinkOpening.css';
 import { resolveEngineCapabilityMatrix } from '@kontourai/station-contracts/engine-capability-matrix';
@@ -148,10 +165,6 @@ import {
   ensureOrchestrationEventStream,
   resyncOrchestrationEventStream,
 } from '../../hooks/orchestration/ensureOrchestrationEventStream';
-import {
-  getStreamConnectionState,
-  subscribeStreamConnectionState,
-} from '../../hooks/orchestration/streamConnectionState';
 import { useConversationActivityFeed } from '../../hooks/orchestration/useConversationActivityFeed';
 import { TranscriptPrefetchTargetProvider } from '../../hooks/orchestration/useTranscriptWindowPrefetch';
 import { useACPConnections } from '../../hooks/useACPConnections';
@@ -232,6 +245,7 @@ import {
   isCurrentInboxItem,
   rowReadsUnread,
 } from '../../views/home/conversation-read-state';
+import { useHomeTaskStatus } from '../../views/home/home-task-status-loader';
 import { chatTaskSessionId } from '../../views/home/home-view-model';
 import {
   openChatInboxRows,
@@ -296,11 +310,12 @@ import {
 import { ChatDockContentArea } from './ChatDockContentArea';
 import { ChatDockHeader } from './ChatDockHeader';
 import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
+import { ChatDockInboxSlot } from './ChatDockInboxSlot';
 import {
   ChatPaneFileDropBoundary,
   isChatPaneFileDropEnabled,
 } from './ChatPaneFileDropBoundary';
-import { ChatWorkspaceHeader } from './ChatWorkspaceHeader';
+import './ChatWorkspaceHeader.css';
 import type { ComposerActionsMenuProps } from './ComposerActionsMenu';
 import { ConversationPickerRecovery } from './ConversationPickerRecovery';
 import type { ContinuedOnStation } from './ConversationStationHandoff';
@@ -333,7 +348,8 @@ import {
 } from './projectChatRequest';
 import { SessionContextChip } from './SessionContextChip';
 import {
-  SESSION_CONTEXT_EXIT_MS,
+  SESSION_CONTEXT_CARD_WIDTH,
+  SESSION_CONTEXT_EXIT,
   useSessionContextCardFits,
 } from './sessionContextCardModel';
 import {
@@ -522,6 +538,44 @@ const loadActiveWorkContextFrame = () =>
     default: module.ActiveWorkContextFrame,
   }));
 
+const loadHandoffConfirm = () =>
+  import('../agent-model/HandoffConfirm').then((module) => ({
+    default: module.HandoffConfirm,
+  }));
+
+function HandoffConfirm(
+  props: ComponentProps<
+    typeof import('../agent-model/HandoffConfirm').HandoffConfirm
+  >,
+) {
+  return (
+    <LazyBoundary
+      load={loadHandoffConfirm}
+      pending={<SkeletonBlock label="Loading agent switch" />}
+      componentProps={props}
+    />
+  );
+}
+
+const loadWorkspaceHeader = () =>
+  import('./ChatWorkspaceHeader').then((module) => ({
+    default: module.ChatWorkspaceHeader,
+  }));
+
+function ChatWorkspaceHeader(
+  props: ComponentProps<
+    typeof import('./ChatWorkspaceHeader').ChatWorkspaceHeader
+  >,
+) {
+  return (
+    <LazyBoundary
+      load={loadWorkspaceHeader}
+      pending={<div className="chat-workspace-header" aria-hidden="true" />}
+      componentProps={props}
+    />
+  );
+}
+
 const loadMobileHeader = () =>
   import('./ChatDockMobileHeader').then((module) => ({
     default: module.ChatDockMobileHeader,
@@ -619,9 +673,11 @@ const loadConversationOpenRevalidator = () =>
 /**
  * The first open after a page load otherwise waits on the revalidator chunk
  * and then its controller chunk (which carries the SDK open client) before
- * its `/open` request starts. Fetch both when the dock mounts, at idle, so
- * that request starts on the first effect. Fire-and-forget: the boundaries
- * report a failed import where they render.
+ * its `/open` request starts. Fetch both when the dock mounts, at the first
+ * idle period after the person's first view (`idleAfterFirstView`: on Home,
+ * once its composer has painted), so that request starts on the first effect
+ * without adding to what Home's first view waits on. Fire-and-forget: the
+ * boundaries report a failed import where they render.
  */
 export function preloadConversationOpenChunks(): Promise<unknown> {
   return Promise.all([
@@ -631,17 +687,10 @@ export function preloadConversationOpenChunks(): Promise<unknown> {
 }
 
 function useConversationOpenPreload() {
-  useEffect(() => {
-    const idle = globalThis.requestIdleCallback;
-    if (typeof idle === 'function') {
-      const handle = idle(() => void preloadConversationOpenChunks(), {
-        timeout: 2_000,
-      });
-      return () => globalThis.cancelIdleCallback?.(handle);
-    }
-    const timer = setTimeout(() => void preloadConversationOpenChunks(), 0);
-    return () => clearTimeout(timer);
-  }, []);
+  useEffect(
+    () => idleAfterFirstView(() => void preloadConversationOpenChunks()),
+    [],
+  );
 }
 
 /**
@@ -1007,15 +1056,21 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // UX audit T5: the query's own state travels with its data. `data` defaults
   // to `[]` while the read is pending or failed, and the dock used to read
   // that empty array as "this session does not exist on the server".
+  // `isFetching` is read only when the view model needs it: the list is read
+  // again about once a second while any session runs, and reading the flag
+  // here re-rendered the whole dock as each of those reads started and ended.
+  const orchestrationSessionsQuery = useOrchestrationSessionsQuery();
   const {
     data: orchestrationSessions = [],
     status: orchestrationSessionsStatus,
-    isFetching: orchestrationSessionsFetching,
     isError: orchestrationSessionsFailed,
     error: orchestrationSessionsError,
+    dataUpdatedAt: orchestrationSessionsUpdatedAt,
     refetch: refetchOrchestrationSessions,
     isFetchedAfterMount: orchestrationSessionsFetchedAfterMount,
-  } = useOrchestrationSessionsQuery();
+  } = orchestrationSessionsQuery;
+  const orchestrationSessionsFetching = () =>
+    orchestrationSessionsQuery.isFetching;
   // The inbox rows' hover cards resolve git facts against the row's local
   // session working directory — the one derivation Home's rows share.
   const gitLocationByThreadId = useGitLocationByThreadId();
@@ -1026,6 +1081,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const { resolveModelLabel } = useCatalogModelLabel();
   // The one inbox derivation, shared with the sidebar's Open-chats rows.
   const durableTasks = useTasksQuery();
+  // Tasks are held back until their wording has loaded (#5057).
+  const durableTaskStatus = useHomeTaskStatus(durableTasks.data);
   const remoteInboxSessions = useRemoteSessionsQuery(
     stationViewReadQueryOptions,
   );
@@ -1049,14 +1106,54 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const taskItemsPending =
     orchestrationSessionsStatus === 'pending' ||
     durableTasks.isPending ||
+    durableTaskStatus.pending ||
     inventory.isPending ||
     remoteInboxSessions.isLoading ||
     !agentsLoaded;
-  const taskItemsFailed =
-    orchestrationSessionsFailed ||
-    inventory.isError ||
-    durableTasks.isError ||
-    (remoteInboxSessions.isError && !remoteInboxUnavailable);
+  const remoteInboxFailed =
+    remoteInboxSessions.isError && !remoteInboxUnavailable;
+  // Which reads failed, not just whether one did: the warning over the held
+  // rows is keyed on them (#6245).
+  const inboxFailedReadList = useMemo(
+    () =>
+      inboxFailedReads({
+        orchestration: {
+          failed: orchestrationSessionsFailed,
+          error: orchestrationSessionsError,
+          retainedAt: orchestrationSessionsUpdatedAt,
+        },
+        inventory: {
+          failed: inventory.isError,
+          error: inventory.error,
+          retainedAt: inventory.dataUpdatedAt,
+        },
+        tasks: {
+          failed: durableTasks.isError,
+          error: durableTasks.error,
+          retainedAt: durableTasks.dataUpdatedAt,
+        },
+        remote: {
+          failed: remoteInboxFailed,
+          error: remoteInboxSessions.error,
+          retainedAt: remoteInboxSessions.dataUpdatedAt,
+        },
+      }),
+    [
+      orchestrationSessionsFailed,
+      orchestrationSessionsError,
+      orchestrationSessionsUpdatedAt,
+      inventory.isError,
+      inventory.error,
+      inventory.dataUpdatedAt,
+      durableTasks.isError,
+      durableTasks.error,
+      durableTasks.dataUpdatedAt,
+      remoteInboxFailed,
+      remoteInboxSessions.error,
+      remoteInboxSessions.dataUpdatedAt,
+    ],
+  );
+  const taskItemsFailed = inboxFailedReadList.length > 0;
   const refetchInventory = inventory.refetch;
   const refetchTasks = durableTasks.refetch;
   const refetchRemote = remoteInboxSessions.refetch;
@@ -1090,17 +1187,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     enabled: Boolean(requestAuthority),
     refresh: refreshInbox,
   });
-  const streamReceiving = useSyncExternalStore(
-    subscribeStreamConnectionState,
-    () => getStreamConnectionState(apiBase).phase === 'receiving',
-    () => false,
-  );
-  const inboxUpdating =
-    streamReceiving ||
-    orchestrationSessionsFetching ||
-    inventory.isFetching ||
-    durableTasks.isFetching ||
-    remoteInboxSessions.isFetching;
+  // Fed by `WorkListsUpdatingProbe` below and read only by the inbox status.
+  const [inboxUpdating] = useState(createUpdatingSource);
   // The newest answer any of the lists gave: what "From 4:52 PM" says when a
   // later refresh fails and the rows are the ones already held.
   const inboxHeldSince = Math.max(
@@ -1118,6 +1206,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     () => ({
       retryable: inboxRetryableNow,
       failed: taskItemsFailed,
+      failedReads: inboxFailedReadList,
       pending: taskItemsPending,
       updating: inboxUpdating,
       refresh: requestAuthority ? inboxRefresh : undefined,
@@ -1127,6 +1216,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       inboxRetryableNow,
       inboxHeldSince,
       taskItemsFailed,
+      inboxFailedReadList,
       taskItemsPending,
       inboxUpdating,
       inboxRefresh,
@@ -1921,6 +2011,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     setActiveChat,
   ]);
   const workspaceFold = useFoldSplit(workspaceRowRef);
+  const desktopInboxMaxWidth =
+    previewInboxColumn && workspaceFold?.axis !== 'vertical'
+      ? inboxMaxWidth
+      : undefined;
   useFoldSplit(conversationSurfaceRef);
   // The dock as it was before a phone draft forced it to full height, so a
   // dismissed draft puts it back and a started one opens its chat at that
@@ -3131,24 +3225,202 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
     report: (message) => showToast(message, 'error'),
   });
+  const switchBlockedReason = !conversationCanMutate
+    ? 'This chat can’t switch agents right now.'
+    : stagedAgentChange.pending
+      ? 'Check the pending agent change first.'
+      : stagedAgentChange.previewChecking
+        ? 'Checking agent change settings…'
+        : handoffDisabledReason;
   const modelAgentChoices =
-    chatWorkspace &&
-    conversationCanMutate &&
-    activeSession &&
-    !handoffDisabledReason &&
-    !stagedAgentChange.previewChecking &&
-    !stagedAgentChange.pending
+    activeSession && hostConversation
       ? {
-          agents: selectChatReadyAgents({
-            agents: conversationAgents,
-            agentConnections: executionSelection.agentConnections,
-            selectedProjectSlug: activeSession.projectSlug,
-            selectedProjectAgentFilter:
-              executionSelection.selectedProjectConfig?.agents,
-          }),
-          onSelect: (agent: AgentData) => {
-            chatInput.handleModelClose();
-            openConversationHandoff(chatInput.textareaRef.current, agent.slug);
+          agents: () =>
+            conversationAgents
+              .filter((candidate) =>
+                projectAgentScopeAllows(
+                  activeSession.projectSlug,
+                  executionSelection.selectedProjectConfig?.agents,
+                  candidate,
+                ),
+              )
+              .map((candidate) => ({
+                ...candidate,
+                models: executionSelection
+                  .executionModelsForAgent(candidate)
+                  .map((model) =>
+                    switchBlockedReason
+                      ? {
+                          ...model,
+                          available: false,
+                          unavailableReason: switchBlockedReason,
+                        }
+                      : model,
+                  ),
+              })),
+          defaultAgentSlug: executionSelection.newChatDefaultSlug,
+          renderConfirmation: (
+            choice:
+              | import('../agent-model/AgentModelPicker').AgentModelChoice
+              | undefined,
+            { cancel, close }: { cancel: () => void; close: () => void },
+          ) => {
+            const conversationId = activeSession.conversationId;
+            if (!conversationId || !conversationCanMutate) return null;
+            if (!choice) {
+              if (!readPendingHandoffIntent(apiBase, conversationId))
+                return null;
+              return (
+                <>
+                  <p role="status">The last switch hasn't finished.</p>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      close();
+                      openConversationHandoff(chatInput.textareaRef.current);
+                    }}
+                  >
+                    Details
+                  </Button>
+                </>
+              );
+            }
+            const candidates = selectChatReadyAgents({
+              agents: conversationAgents,
+              agentConnections: executionSelection.agentConnections,
+              selectedProjectSlug: activeSession.projectSlug,
+              selectedProjectAgentFilter:
+                executionSelection.selectedProjectConfig?.agents,
+            });
+            const target = conversationAgents.find(
+              (entry) => entry.slug === choice.agentSlug,
+            );
+            const executionAgentId = choice.model.executionAgentId;
+            const executionTarget = executionAgentId
+              ? conversationAgents.find(
+                  (entry) => entry.slug === executionAgentId,
+                )
+              : target;
+            const executionPreset =
+              choice.agentSlug === activeSession.agentSlug || executionAgentId
+                ? { executionAgentId, modelId: choice.model.id }
+                : undefined;
+            const sessionId = activeSession.id;
+            return (
+              <HandoffConfirm
+                key={JSON.stringify([
+                  conversationId,
+                  choice.agentSlug,
+                  executionAgentId,
+                  choice.model.providerId,
+                  choice.model.id,
+                ])}
+                onCancel={cancel}
+                onDetails={() => {
+                  close();
+                  if (choice.agentSlug === activeSession.agentSlug) {
+                    conversationBoundaryDialogs.openExecutionHandoff(
+                      choice.model,
+                      chatInput.textareaRef.current,
+                    );
+                  } else {
+                    openConversationHandoff(
+                      chatInput.textareaRef.current,
+                      choice.agentSlug,
+                      choice.model,
+                    );
+                  }
+                }}
+                run={{
+                  apiBase,
+                  conversationId,
+                  sessionId,
+                  projectSlug: activeSession.projectSlug,
+                  initialMessage: chatInput.input,
+                  draftQuotes: chatInput.quotes,
+                  prepareDraft: chatInput.prepareOutgoingText,
+                  hasAttachments: chatInput.attachments.length > 0,
+                  busyTurnId:
+                    activeChatsStore.getSnapshot()[sessionId]
+                      ?.pendingClientTurnId,
+                  blockedReason: switchBlockedReason,
+                  executionPreset,
+                  executionAgentId,
+                  targetId: choice.agentSlug,
+                  target,
+                  executionTarget,
+                  candidates,
+                  targetModels: target
+                    ? executionSelection
+                        .executionModelsForAgent(target)
+                        .filter(
+                          (route) =>
+                            route.executionAgentId === executionAgentId &&
+                            route.available !== false,
+                        )
+                    : [],
+                  targetName: target?.name ?? 'This agent',
+                  engineLabel:
+                    choice.model.engineName ??
+                    executionTarget?.engineDisplayName,
+                  modelId: choice.model.id,
+                  modelOptions: {},
+                  onStage:
+                    stagedAgentChange.enabled && !switchBlockedReason
+                      ? (agent, binding, modelId, resetEngine) =>
+                          stagedAgentChange.stage(
+                            agent,
+                            binding,
+                            modelId ?? choice.model.id,
+                            resetEngine,
+                          )
+                      : undefined,
+                  onDispatchStarted: (input) =>
+                    updateChat(
+                      sessionId,
+                      beginConversationHandoffUiState(
+                        activeChatsStore.getSnapshot()[sessionId],
+                        { ...input, now: Date.now() },
+                      ),
+                    ),
+                  onDefiniteFailure: (clientTurnId) =>
+                    updateChat(
+                      sessionId,
+                      refuseConversationHandoffUiState(
+                        activeChatsStore.getSnapshot()[sessionId],
+                        clientTurnId,
+                      ),
+                    ),
+                  onAccepted: ({
+                    receipt,
+                    target,
+                    clearsComposer,
+                    sentQuotes,
+                  }) => {
+                    updateChat(
+                      sessionId,
+                      acceptConversationHandoffUiState(
+                        activeChatsStore.getSnapshot()[sessionId],
+                        target,
+                        receipt,
+                        conversationAgents.find(
+                          (entry) =>
+                            entry.slug === receipt.target.executionAgentId,
+                        ),
+                      ),
+                    );
+                    if (clearsComposer) {
+                      chatInput.handleClearInput();
+                      chatDraftsStore.consumeQuotes(sessionId, sentQuotes);
+                    }
+                    invalidate(orchestrationQueries.sessions().queryKey);
+                    invalidate(conversationQueries.inventory().queryKey);
+                    close();
+                  },
+                  onClose: close,
+                }}
+              />
+            );
           },
         }
       : undefined;
@@ -3236,15 +3508,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const [sessionContextCardPresent, setSessionContextCardPresent] =
     useState(false);
   const sessionContextCardShown =
-    sessionContextCardVisible && sessionContextCardPresent;
+    sessionContextCardVisible === true && sessionContextCardPresent;
   // The header chip stands in for the card while the dock is too narrow for
-  // it. Both play an exit before they unmount (`SESSION_CONTEXT_EXIT_MS`), so
+  // it. Both play an exit before they unmount (`SESSION_CONTEXT_EXIT`), so
   // trading one for the other is a crossfade, not a snap.
   const sessionContextChipPresence = useExitTransition(
     sessionContextAvailable &&
-      !sessionContextCardVisible &&
+      sessionContextCardVisible === false &&
       (isPaneOpen || isCollapsedDragPreview),
-    SESSION_CONTEXT_EXIT_MS,
+    SESSION_CONTEXT_EXIT,
   );
   // The This chat card (or, too narrow for it, its chip) is where Background
   // tasks, Chat inventory, the Copy commands and where the chat came from
@@ -4702,8 +4974,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   // The card stays mounted for its exit with the props it last showed: the
   // live props go to null the moment the chat stops offering a card.
   const sessionContextCardPresence = useExitTransition(
-    sessionContextCardVisible && sessionContextCardProps !== null,
-    SESSION_CONTEXT_EXIT_MS,
+    sessionContextCardVisible === true && sessionContextCardProps !== null,
+    SESSION_CONTEXT_EXIT,
   );
   const lastSessionContextCardPropsRef = useRef(sessionContextCardProps);
   if (sessionContextCardProps)
@@ -5163,14 +5435,22 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   );
   const hideSummary = useDismissSessionSummaryMutation();
   const restoreSummary = useShowSessionSummaryMutation();
+  const openReplyModelPicker = () => {
+    selectInspectorTab(null);
+    setDockState(true, isMobile || isDockMaximized);
+    setMobileInboxOpen(false);
+    chatInput.openModelForExecution();
+  };
   const switchAgent = workspaceConversation
     ? {
         disabledReason: stagedAgentChange.pending
           ? 'Check the pending Agent change first.'
           : stagedAgentChange.previewChecking
             ? 'Checking Agent change settings…'
-            : handoffDisabledReason,
-        onSelect: () => openConversationHandoff(sessionContextChipRef.current),
+            : !conversationCanMutate
+              ? switchBlockedReason
+              : undefined,
+        onSelect: openReplyModelPicker,
       }
     : undefined;
   if (workspaceConversation) {
@@ -5390,13 +5670,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
               onOpen: selectChatsRouteChat,
             }
           : undefined,
-        onOpenModel:
-          conversationCanMutate && chatInput.canModelSelect
-            ? () => {
-                selectInspectorTab(null);
-                chatInput.handleModelOpen();
-              }
-            : undefined,
+        onOpenModel: conversationCanMutate ? openReplyModelPicker : undefined,
+        modelBlockedReason: conversationCanMutate
+          ? undefined
+          : switchBlockedReason,
       }
     : undefined;
   const codingLayoutSlug = sessionCodingLayout?.slug ?? null;
@@ -6321,6 +6598,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       : undefined;
   const pane = (
     <TranscriptPrefetchTargetProvider value={transcriptPrefetchTarget}>
+      <WorkListsUpdatingProbe source={inboxUpdating} streamApiBase={apiBase} />
       {backgroundDraftStarts.map((request) => (
         <BackgroundDraftStart
           key={request.sessionId}
@@ -7061,6 +7339,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             authority: requestAuthority,
                             pending: taskItemsPending,
                             loadError: taskItemsFailed,
+                            failedReads: inboxFailedReadList,
                             heldSince: inboxHeldSince,
                             retryable: inboxRetryableNow,
                             updating: inboxUpdating,
@@ -7103,13 +7382,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               ...desktopInboxPanelProps,
                               onNewChat: openNewChatFromDesktopInbox,
                               exiting: inboxPresence.exiting,
-                              maxWidth:
-                                previewInboxColumn &&
-                                workspaceFold?.axis !== 'vertical'
-                                  ? inboxMaxWidth
-                                  : undefined,
+                              maxWidth: desktopInboxMaxWidth,
                             }}
-                            pending={null}
+                            pending={
+                              <ChatDockInboxSlot
+                                maxWidth={desktopInboxMaxWidth}
+                              />
+                            }
                           />
                         )}
                       {workspaceShown &&
@@ -7791,7 +8070,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             exiting: sessionContextCardPresence.exiting,
                             inventoryButtonRef: sessionContextInventoryRef,
                           }}
-                          pending={null}
+                          // Its column, held while the chunk loads, so the
+                          // transcript is not narrowed under the reader.
+                          pending={
+                            <div
+                              className="session-context-card-slot"
+                              aria-hidden="true"
+                              style={{ width: SESSION_CONTEXT_CARD_WIDTH }}
+                            />
+                          }
                         />
                       ) : null}
                       {workspaceShown && <LandscapeSlot />}

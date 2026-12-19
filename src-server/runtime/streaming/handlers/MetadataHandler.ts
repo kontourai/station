@@ -167,14 +167,13 @@ export class MetadataHandler implements StreamHandler {
         });
         break;
       case 'reasoning-end': {
-        const reasoningChunk = chunk as StreamChunk & { text?: string };
-        if (reasoningChunk.text) {
+        if (chunk.text) {
           this.monitoringEmitter.emitReasoning({
             slug,
             conversationId,
             userId,
             traceId,
-            text: reasoningChunk.text,
+            text: chunk.text,
           });
         }
         break;

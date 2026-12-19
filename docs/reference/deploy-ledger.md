@@ -28,6 +28,13 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-19T09:37:13Z | nightly-desktop | 0.2.0-nightly.20261219 | `7f1a1d2` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50466135784) |
+| 2026-12-19T09:37:13Z | nightly-android | 0.2.0-nightly.20261219 | `7f1a1d2` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50466135784) |
+| 2026-12-19T08:47:55Z | nightly-npm | 0.13.0-nightly.20261219.50466135784 | `7f1a1d2` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/50466135784) |
+| 2026-12-19T00:40:22Z | nightly-desktop | 0.2.0-nightly.20261218.3 | `da32af5` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50407217821) |
+| 2026-12-19T00:40:22Z | nightly-android | 0.2.0-nightly.20261218.3 | `da32af5` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50407217821) |
+| 2026-12-18T23:23:17Z | nightly-npm | 0.13.0-nightly.20261218.50407217821 | `da32af5` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/50407217821) |
+| 2026-12-18T19:27:30Z | nightly-npm | 0.13.0-nightly.20261218.50369460729 | `bc29961` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/50369460729) |
 | 2026-12-18T08:42:51Z | nightly-desktop | 0.2.0-nightly.20261218.1 | `595ecb4` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50246286819) |
 | 2026-12-18T08:42:51Z | nightly-android | 0.2.0-nightly.20261218.1 | `595ecb4` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50246286819) |
 | 2026-12-18T07:24:47Z | nightly-npm | 0.13.0-nightly.20261218.50246286819 | `595ecb4` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/50246286819) |
@@ -674,6 +681,257 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-19T09:37:13Z · nightly-desktop · 0.2.0-nightly.20261219
+
+- Ship SHA: `7f1a1d2a8a8cb4d66bbe38f98d37134644132a35`
+- Artifact built at: `2026-12-19T08:45:47.726Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 50466135784)
+
+### Changelog
+
+Commits since `da32af5` ([full sha](https://github.com/kontourai/station/commit/da32af57f62a085d6d90c8d6fdc3f604577aa044)):
+
+**Features**
+
+- [#6689](https://github.com/kontourai/station/pull/6689) feat(desktop): use the Station already running on this computer over the pinned listener
+- [#6685](https://github.com/kontourai/station/pull/6685) feat(previews): carry out the December 18 owner decisions on five previews
+- [#6626](https://github.com/kontourai/station/pull/6626) feat(chat): reference pull requests with # in the composer (Feature Preview)
+- [#6639](https://github.com/kontourai/station/pull/6639) feat(desktop): let installed apps request microphone activity reminders and offer Meeting Notes 1.2.0
+- [#6683](https://github.com/kontourai/station/pull/6683) feat(security): pinned local listener and host enrollment behind a preview
+- [#6680](https://github.com/kontourai/station/pull/6680) feat(knowledge): explore source links and refine scoped recall
+- [#6385](https://github.com/kontourai/station/pull/6385) feat(sharing): preserve reading position, share typing and manage Task agent requests
+
+**Fixes**
+
+- [#6695](https://github.com/kontourai/station/pull/6695) fix(examples): let the repository graph export and import this repository
+- [#6681](https://github.com/kontourai/station/pull/6681) fix(ci): let a sole maintainer approve first-paint growth on their own PR
+- [#6651](https://github.com/kontourai/station/pull/6651) fix: close 41 validated backlog issues in one combined change
+
+**Other**
+
+- [#6697](https://github.com/kontourai/station/pull/6697) test(pairing): warm PowerShell once before the real local-grant boundary test (#2315)
+- [#6694](https://github.com/kontourai/station/pull/6694) test(chat): make the engine note's own-line check stable and able to fail
+
+## 2026-12-19T09:37:13Z · nightly-android · 0.2.0-nightly.20261219
+
+- Ship SHA: `7f1a1d2a8a8cb4d66bbe38f98d37134644132a35`
+- Artifact built at: `2026-12-19T08:47:14.068Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 50466135784)
+
+### Changelog
+
+Commits since `da32af5` ([full sha](https://github.com/kontourai/station/commit/da32af57f62a085d6d90c8d6fdc3f604577aa044)):
+
+**Features**
+
+- [#6689](https://github.com/kontourai/station/pull/6689) feat(desktop): use the Station already running on this computer over the pinned listener
+- [#6685](https://github.com/kontourai/station/pull/6685) feat(previews): carry out the December 18 owner decisions on five previews
+- [#6626](https://github.com/kontourai/station/pull/6626) feat(chat): reference pull requests with # in the composer (Feature Preview)
+- [#6639](https://github.com/kontourai/station/pull/6639) feat(desktop): let installed apps request microphone activity reminders and offer Meeting Notes 1.2.0
+- [#6683](https://github.com/kontourai/station/pull/6683) feat(security): pinned local listener and host enrollment behind a preview
+- [#6680](https://github.com/kontourai/station/pull/6680) feat(knowledge): explore source links and refine scoped recall
+- [#6385](https://github.com/kontourai/station/pull/6385) feat(sharing): preserve reading position, share typing and manage Task agent requests
+
+**Fixes**
+
+- [#6695](https://github.com/kontourai/station/pull/6695) fix(examples): let the repository graph export and import this repository
+- [#6681](https://github.com/kontourai/station/pull/6681) fix(ci): let a sole maintainer approve first-paint growth on their own PR
+- [#6651](https://github.com/kontourai/station/pull/6651) fix: close 41 validated backlog issues in one combined change
+
+**Other**
+
+- [#6697](https://github.com/kontourai/station/pull/6697) test(pairing): warm PowerShell once before the real local-grant boundary test (#2315)
+- [#6694](https://github.com/kontourai/station/pull/6694) test(chat): make the engine note's own-line check stable and able to fail
+
+## 2026-12-19T08:47:55Z · nightly-npm · 0.13.0-nightly.20261219.50466135784
+
+- Ship SHA: `7f1a1d2a8a8cb4d66bbe38f98d37134644132a35`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261219.50466135784 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `da32af5` ([full sha](https://github.com/kontourai/station/commit/da32af57f62a085d6d90c8d6fdc3f604577aa044)):
+
+**Features**
+
+- [#6689](https://github.com/kontourai/station/pull/6689) feat(desktop): use the Station already running on this computer over the pinned listener
+- [#6685](https://github.com/kontourai/station/pull/6685) feat(previews): carry out the December 18 owner decisions on five previews
+- [#6626](https://github.com/kontourai/station/pull/6626) feat(chat): reference pull requests with # in the composer (Feature Preview)
+- [#6639](https://github.com/kontourai/station/pull/6639) feat(desktop): let installed apps request microphone activity reminders and offer Meeting Notes 1.2.0
+- [#6683](https://github.com/kontourai/station/pull/6683) feat(security): pinned local listener and host enrollment behind a preview
+- [#6680](https://github.com/kontourai/station/pull/6680) feat(knowledge): explore source links and refine scoped recall
+- [#6385](https://github.com/kontourai/station/pull/6385) feat(sharing): preserve reading position, share typing and manage Task agent requests
+
+**Fixes**
+
+- [#6695](https://github.com/kontourai/station/pull/6695) fix(examples): let the repository graph export and import this repository
+- [#6681](https://github.com/kontourai/station/pull/6681) fix(ci): let a sole maintainer approve first-paint growth on their own PR
+- [#6651](https://github.com/kontourai/station/pull/6651) fix: close 41 validated backlog issues in one combined change
+
+**Other**
+
+- [#6697](https://github.com/kontourai/station/pull/6697) test(pairing): warm PowerShell once before the real local-grant boundary test (#2315)
+- [#6694](https://github.com/kontourai/station/pull/6694) test(chat): make the engine note's own-line check stable and able to fail
+
+## 2026-12-19T00:40:22Z · nightly-desktop · 0.2.0-nightly.20261218.3
+
+- Ship SHA: `da32af57f62a085d6d90c8d6fdc3f604577aa044`
+- Artifact built at: `2026-12-18T23:37:27.215Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 50407217821)
+
+### Changelog
+
+Commits since `595ecb4` ([full sha](https://github.com/kontourai/station/commit/595ecb4cb12922b010a1c7277c62126d3f50693d)):
+
+**Features**
+
+- [#6357](https://github.com/kontourai/station/pull/6357) feat(sharing): add opt-in Task presence and shared answer review
+- [#6575](https://github.com/kontourai/station/pull/6575) feat(chat): bring the shared Agent & model picker to compact replies
+- [#6593](https://github.com/kontourai/station/pull/6593) feat: replay reviewed Open Factory benchmark cases and compare model runs
+- [#6669](https://github.com/kontourai/station/pull/6669) feat(tasks): rehearse Open Factory Blueprints with operator-only human gates
+- [#6592](https://github.com/kontourai/station/pull/6592) feat: review and exchange Open Factory benchmark cases from done Tasks
+- [#6616](https://github.com/kontourai/station/pull/6616) feat(chat): rank composer menu results and detect /, @, # at the caret
+- [#6324](https://github.com/kontourai/station/pull/6324) feat(fleet): review connections, place Project work and resume chats on their Station
+- [#6649](https://github.com/kontourai/station/pull/6649) feat(runtime): record VoltAgent framework route hits and own the Hono app type
+
+**Fixes**
+
+- [#6670](https://github.com/kontourai/station/pull/6670) fix(previews): correct eight preview reviews' defects and record their decisions
+- [#6673](https://github.com/kontourai/station/pull/6673) fix(ci): install Python for node-pty builds in Playwright jobs
+- [#6652](https://github.com/kontourai/station/pull/6652) fix(server): isolate Station credentials from child workloads and sandboxed commands
+- [#6570](https://github.com/kontourai/station/pull/6570) fix(apps): show installed app icons and setup actions
+- [#6664](https://github.com/kontourai/station/pull/6664) fix(previews): correct five preview defects and record their reviews
+- [#6611](https://github.com/kontourai/station/pull/6611) fix(chat): admit read_conversation for the reference link the composer sends
+- [#6663](https://github.com/kontourai/station/pull/6663) fix: fully close six validated backlog issues (round 2)
+
+**Docs**
+
+- [#6678](https://github.com/kontourai/station/pull/6678) docs: advance the review coverage baseline and record two changesets
+- [#6675](https://github.com/kontourai/station/pull/6675) docs: record reviews of preview fixes that landed against newly cited inputs
+- [#6674](https://github.com/kontourai/station/pull/6674) docs: record reviews of inputs that changed while the ledger review landed
+- [#6672](https://github.com/kontourai/station/pull/6672) docs: review four documents that landed during the ledger review
+- [#6667](https://github.com/kontourai/station/pull/6667) docs: review the 223 documents without a complete review record
+- [#6658](https://github.com/kontourai/station/pull/6658) docs(design): AI SDK engine and harness-Conduit alignment design records
+
+**Other**
+
+- [#6668](https://github.com/kontourai/station/pull/6668) refactor(runtime)!: engine consolidation slices 1–2 — Station-owned HTTP host and typed engine seam
+- [#6623](https://github.com/kontourai/station/pull/6623) build(deps): combine Dependabot runtime, UI, tooling and CodeQL updates, defer Biome, hono 5 and jsdom 31.3
+
+## 2026-12-19T00:40:22Z · nightly-android · 0.2.0-nightly.20261218.3
+
+- Ship SHA: `da32af57f62a085d6d90c8d6fdc3f604577aa044`
+- Artifact built at: `2026-12-18T23:29:21.091Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 50407217821)
+
+### Changelog
+
+Commits since `595ecb4` ([full sha](https://github.com/kontourai/station/commit/595ecb4cb12922b010a1c7277c62126d3f50693d)):
+
+**Features**
+
+- [#6357](https://github.com/kontourai/station/pull/6357) feat(sharing): add opt-in Task presence and shared answer review
+- [#6575](https://github.com/kontourai/station/pull/6575) feat(chat): bring the shared Agent & model picker to compact replies
+- [#6593](https://github.com/kontourai/station/pull/6593) feat: replay reviewed Open Factory benchmark cases and compare model runs
+- [#6669](https://github.com/kontourai/station/pull/6669) feat(tasks): rehearse Open Factory Blueprints with operator-only human gates
+- [#6592](https://github.com/kontourai/station/pull/6592) feat: review and exchange Open Factory benchmark cases from done Tasks
+- [#6616](https://github.com/kontourai/station/pull/6616) feat(chat): rank composer menu results and detect /, @, # at the caret
+- [#6324](https://github.com/kontourai/station/pull/6324) feat(fleet): review connections, place Project work and resume chats on their Station
+- [#6649](https://github.com/kontourai/station/pull/6649) feat(runtime): record VoltAgent framework route hits and own the Hono app type
+
+**Fixes**
+
+- [#6670](https://github.com/kontourai/station/pull/6670) fix(previews): correct eight preview reviews' defects and record their decisions
+- [#6673](https://github.com/kontourai/station/pull/6673) fix(ci): install Python for node-pty builds in Playwright jobs
+- [#6652](https://github.com/kontourai/station/pull/6652) fix(server): isolate Station credentials from child workloads and sandboxed commands
+- [#6570](https://github.com/kontourai/station/pull/6570) fix(apps): show installed app icons and setup actions
+- [#6664](https://github.com/kontourai/station/pull/6664) fix(previews): correct five preview defects and record their reviews
+- [#6611](https://github.com/kontourai/station/pull/6611) fix(chat): admit read_conversation for the reference link the composer sends
+- [#6663](https://github.com/kontourai/station/pull/6663) fix: fully close six validated backlog issues (round 2)
+
+**Docs**
+
+- [#6678](https://github.com/kontourai/station/pull/6678) docs: advance the review coverage baseline and record two changesets
+- [#6675](https://github.com/kontourai/station/pull/6675) docs: record reviews of preview fixes that landed against newly cited inputs
+- [#6674](https://github.com/kontourai/station/pull/6674) docs: record reviews of inputs that changed while the ledger review landed
+- [#6672](https://github.com/kontourai/station/pull/6672) docs: review four documents that landed during the ledger review
+- [#6667](https://github.com/kontourai/station/pull/6667) docs: review the 223 documents without a complete review record
+- [#6658](https://github.com/kontourai/station/pull/6658) docs(design): AI SDK engine and harness-Conduit alignment design records
+
+**Other**
+
+- [#6668](https://github.com/kontourai/station/pull/6668) refactor(runtime)!: engine consolidation slices 1–2 — Station-owned HTTP host and typed engine seam
+- [#6623](https://github.com/kontourai/station/pull/6623) build(deps): combine Dependabot runtime, UI, tooling and CodeQL updates, defer Biome, hono 5 and jsdom 31.3
+
+## 2026-12-18T23:23:17Z · nightly-npm · 0.13.0-nightly.20261218.50407217821
+
+- Ship SHA: `da32af57f62a085d6d90c8d6fdc3f604577aa044`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261218.50407217821 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `bc29961` ([full sha](https://github.com/kontourai/station/commit/bc299611b562db0044070b9e56faa37365bcee66)):
+
+**Features**
+
+- [#6357](https://github.com/kontourai/station/pull/6357) feat(sharing): add opt-in Task presence and shared answer review
+
+**Other**
+
+- [#6668](https://github.com/kontourai/station/pull/6668) refactor(runtime)!: engine consolidation slices 1–2 — Station-owned HTTP host and typed engine seam
+
+## 2026-12-18T19:27:30Z · nightly-npm · 0.13.0-nightly.20261218.50369460729
+
+- Ship SHA: `bc299611b562db0044070b9e56faa37365bcee66`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261218.50369460729 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `595ecb4` ([full sha](https://github.com/kontourai/station/commit/595ecb4cb12922b010a1c7277c62126d3f50693d)):
+
+**Features**
+
+- [#6575](https://github.com/kontourai/station/pull/6575) feat(chat): bring the shared Agent & model picker to compact replies
+- [#6593](https://github.com/kontourai/station/pull/6593) feat: replay reviewed Open Factory benchmark cases and compare model runs
+- [#6669](https://github.com/kontourai/station/pull/6669) feat(tasks): rehearse Open Factory Blueprints with operator-only human gates
+- [#6592](https://github.com/kontourai/station/pull/6592) feat: review and exchange Open Factory benchmark cases from done Tasks
+- [#6616](https://github.com/kontourai/station/pull/6616) feat(chat): rank composer menu results and detect /, @, # at the caret
+- [#6324](https://github.com/kontourai/station/pull/6324) feat(fleet): review connections, place Project work and resume chats on their Station
+- [#6649](https://github.com/kontourai/station/pull/6649) feat(runtime): record VoltAgent framework route hits and own the Hono app type
+
+**Fixes**
+
+- [#6670](https://github.com/kontourai/station/pull/6670) fix(previews): correct eight preview reviews' defects and record their decisions
+- [#6673](https://github.com/kontourai/station/pull/6673) fix(ci): install Python for node-pty builds in Playwright jobs
+- [#6652](https://github.com/kontourai/station/pull/6652) fix(server): isolate Station credentials from child workloads and sandboxed commands
+- [#6570](https://github.com/kontourai/station/pull/6570) fix(apps): show installed app icons and setup actions
+- [#6664](https://github.com/kontourai/station/pull/6664) fix(previews): correct five preview defects and record their reviews
+- [#6611](https://github.com/kontourai/station/pull/6611) fix(chat): admit read_conversation for the reference link the composer sends
+- [#6663](https://github.com/kontourai/station/pull/6663) fix: fully close six validated backlog issues (round 2)
+
+**Docs**
+
+- [#6678](https://github.com/kontourai/station/pull/6678) docs: advance the review coverage baseline and record two changesets
+- [#6675](https://github.com/kontourai/station/pull/6675) docs: record reviews of preview fixes that landed against newly cited inputs
+- [#6674](https://github.com/kontourai/station/pull/6674) docs: record reviews of inputs that changed while the ledger review landed
+- [#6672](https://github.com/kontourai/station/pull/6672) docs: review four documents that landed during the ledger review
+- [#6667](https://github.com/kontourai/station/pull/6667) docs: review the 223 documents without a complete review record
+- [#6658](https://github.com/kontourai/station/pull/6658) docs(design): AI SDK engine and harness-Conduit alignment design records
+
+**Other**
+
+- [#6623](https://github.com/kontourai/station/pull/6623) build(deps): combine Dependabot runtime, UI, tooling and CodeQL updates, defer Biome, hono 5 and jsdom 31.3
 
 ## 2026-12-18T08:42:51Z · nightly-desktop · 0.2.0-nightly.20261218.1
 

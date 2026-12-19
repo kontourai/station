@@ -1,32 +1,53 @@
-import { EXTERNAL_SESSION_HISTORY_PREVIEW } from '@kontourai/station-contracts/orchestration';
+import { EXTERNAL_SESSION_HISTORY_PROVIDERS } from '@kontourai/station-contracts/orchestration';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
+import { isOperatorInPersonNotAgent } from '../security/coding-authority.js';
 import { isBoundRuntimeOwner } from '../security/runtime-request-security.js';
 import {
-  FeaturePreviewDisabledError,
-  requireFeaturePreview,
-} from '../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../services/feature-previews/feature-preview-registry.js';
-import {
+  type ArchiveAdmission,
   type AttachedSessionFollowService,
   ExternalSessionHistoryUnavailable,
 } from '../services/orchestration/attached-session-follow-service.js';
+import {
+  ExternalSessionHistoryRefusedError,
+  type ExternalSessionHistorySettingsStore,
+} from '../services/orchestration/external-session-history-settings.js';
 
 const listQuery = z.object({
   offset: z.coerce.number().int().min(0).max(4096).default(0),
-  provider: z.enum(['claude', 'codex', 'opencode', 'grok', 'acp']).optional(),
+  provider: z.enum(EXTERNAL_SESSION_HISTORY_PROVIDERS).optional(),
   search: z.string().max(120).default(''),
 });
 const archiveId = z.string().regex(/^[0-9a-f]{64}$/);
 const archiveCursor = z.string().uuid().optional();
 const importOperationId = z.string().regex(/^[0-9a-f]{32}$/);
+const settingsUpdate = z
+  .object({
+    enabled: z.boolean().optional(),
+    providers: z
+      .object(
+        Object.fromEntries(
+          EXTERNAL_SESSION_HISTORY_PROVIDERS.map((provider) => [
+            provider,
+            z.boolean().optional(),
+          ]),
+        ) as Record<
+          (typeof EXTERNAL_SESSION_HISTORY_PROVIDERS)[number],
+          z.ZodOptional<z.ZodBoolean>
+        >,
+      )
+      .strict()
+      .optional(),
+  })
+  .strict();
 
 export interface ExternalSessionHistoryRouteDeps {
   follow: Pick<
     AttachedSessionFollowService,
     'listArchive' | 'readArchive' | 'importArchive' | 'cancelArchiveImport'
   >;
-  preview: FeaturePreviewSelector;
+  /** The setting and its per-provider consents, read at every check. */
+  settings: ExternalSessionHistorySettingsStore;
 }
 
 export function createExternalSessionHistoryRoutes(
@@ -35,26 +56,25 @@ export function createExternalSessionHistoryRoutes(
   },
 ) {
   const app = new Hono();
-  function assertCurrent(c: Context) {
+  function assertOwner(c: Context) {
     if (!isBoundRuntimeOwner(c.req.raw) || !options.isOwnerCurrent(c.req.raw)) {
       throw new ExternalArchiveAccessError();
     }
-    requireFeaturePreview(
-      options.preview,
-      EXTERNAL_SESSION_HISTORY_PREVIEW,
-      'Third-party history',
-    );
+  }
+  function assertCurrent(c: Context, provider?: string) {
+    assertOwner(c);
+    options.settings.assertAdmitted(provider);
     c.req.raw.signal.throwIfAborted();
   }
 
-  function admit(c: Context): () => void {
+  function admit(c: Context): ArchiveAdmission {
     c.header('Cache-Control', 'no-store');
     assertCurrent(c);
-    return () => assertCurrent(c);
+    return (provider) => assertCurrent(c, provider);
   }
 
   app.onError((error, c) => {
-    if (error instanceof FeaturePreviewDisabledError)
+    if (error instanceof ExternalSessionHistoryRefusedError)
       return c.json(error.refusal, 404);
     if (error instanceof ExternalArchiveAccessError)
       return c.json(
@@ -79,10 +99,39 @@ export function createExternalSessionHistoryRoutes(
     );
   });
 
+  // The setting itself. Reading and changing it need the same owner
+  // standing as browsing; a request that may be an agent's cannot change it.
+  app.get('/settings', (c) => {
+    c.header('Cache-Control', 'no-store');
+    assertOwner(c);
+    return c.json({ success: true, data: options.settings.read() });
+  });
+  app.put('/settings', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    assertOwner(c);
+    if (!isOperatorInPersonNotAgent(c.req.raw))
+      throw new ExternalArchiveAccessError();
+    const patch = settingsUpdate.parse(await c.req.json().catch(() => null));
+    const data = await options.settings.update(patch);
+    return c.json({ success: true, data });
+  });
+
   app.get('/', async (c) => {
-    const assertAdmission = admit(c);
+    const admitted = admit(c);
     const input = listQuery.parse(c.req.query());
-    const data = await options.follow.listArchive(input, assertAdmission);
+    const assertAdmission: ArchiveAdmission = (provider) =>
+      admitted(provider ?? input.provider);
+    assertAdmission();
+    // Without a provider, list only the consented ones, as of this request.
+    const providers = input.provider
+      ? undefined
+      : options.settings.consentedProviders();
+    if (providers?.length === 0)
+      throw new ExternalSessionHistoryRefusedError('provider_not_consented');
+    const data = await options.follow.listArchive(
+      { ...input, providers },
+      assertAdmission,
+    );
     return c.json({ success: true, data });
   });
   app.get('/:id/transcript', async (c) => {

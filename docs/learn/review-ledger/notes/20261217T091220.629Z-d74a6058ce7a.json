@@ -1,0 +1,7 @@
+{
+  "revision": "b4d84e22a35094bc2e2d2144f9c4d7de04171204",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Re-checked after making composerTokenDisplay, COMPOSER_TOKEN_PREFIXES and ComposerPullRequestReference module-private: no behavior changed, so the getting-started Reference project files and Reference a pull request claims (chips, # menu, link on send, limits) remain accurate.","inputs":["src-ui/src/components/chat/composer-mentions.ts"]}
+  ]
+}

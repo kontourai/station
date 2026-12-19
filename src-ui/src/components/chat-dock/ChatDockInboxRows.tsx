@@ -80,6 +80,7 @@ import {
   inboxRowActions,
 } from '../inbox-row/inbox-row-actions';
 import { inboxRowChips } from '../inbox-row/inbox-row-chips';
+import { useRowArrival } from '../inbox-row/RowArrival';
 import { useInboxRowIdentityActions } from '../inbox-row/useInboxRowIdentityActions';
 import { WorkRunDuration } from '../inbox-row/WorkRunDuration';
 import { LazyBoundary } from '../LazyBoundary';
@@ -886,6 +887,7 @@ export function InboxRow({
   // A sheet that stays open across shelf changes needs the new row’s anchor.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  const arriving = useRowArrival();
   const hasUnsentDraft = useHasUnsentComposerDraft(item);
   // #3075: the server's read state. The current chat in a focused window is
   // being read as its output lands, so it never reads as unread here (the
@@ -1133,6 +1135,7 @@ export function InboxRow({
       className={[
         'chat-dock-inbox__row',
         'inbox-row',
+        arriving && 'inbox-row--arriving',
         rowDetails && 'chat-row',
         rowDetails && actionsOnHold && 'chat-row--phone',
         `inbox-row--${size}`,

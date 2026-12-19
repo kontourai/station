@@ -158,6 +158,12 @@
 
     "src-server/routes/environments/__tests__/peer-readiness-routes.test.ts",
 
+    "src-server/services/projects/shared-task-presence.ts",
+
+    "src-ui/src/views/account/GuestTaskPresence.tsx",
+
+    "src-ui/src/views/account/guest-task-presence.ts",
+
     "src-ui/src/components/ConnectionGraph.tsx"
   ],
 

@@ -1,6 +1,10 @@
 {
-  "pageLocalMediaQueryCeiling": 93,
+  "pageLocalMediaQueryCeiling": 94,
   "pageLocal": {
+    "src-ui/src/app-shell/view-transitions.css": {
+      "count": 1,
+      "reason": "prefers-reduced-motion: no-preference. The opt-in page transitions name the route outlet only while the device allows motion, so the device's Reduced setting always wins over the opt-in. A motion capability query, not responsive layout."
+    },
     "src-ui/src/components/Checkbox.css": {
       "count": 1,
       "reason": "The shared checkbox control's own 44px touch floor. Nothing above it owns this control's box."
@@ -42,8 +46,8 @@
       "reason": "First-run Home on a phone: a found-engine row's step wraps under its text, and the card under the composer moves its action under the text. One shared rule for both blocks."
     },
     "src-ui/src/components/control-surfaces.css": {
-      "count": 6,
-      "reason": "Shared shell, composer and transcript-action control families keep their base, variants and six responsive conditions together in original source order. These move from chat.css without increasing the existing aggregate responsive-rule ceiling."
+      "count": 5,
+      "reason": "Shared shell, composer and transcript-action control families keep their base, variants and five responsive conditions together in original source order. These move from chat.css without increasing the existing aggregate responsive-rule ceiling."
     },
     "src-ui/src/components/modals/TaskChatStart.css": {
       "count": 1,
@@ -148,6 +152,10 @@
     "src-ui/src/pages/ProfilePage.css": {
       "count": 1,
       "reason": "The profile hero and stats grid stack and centre at 700px."
+    },
+    "src-ui/src/styles/component-motion.css": {
+      "count": 1,
+      "reason": "prefers-reduced-motion: no-preference. The opt-in component transitions sheet (fetched only after someone turns transitions on) gates every rule on the device allowing motion, so the device's Reduced setting always wins over the opt-in. A motion capability query, not responsive layout."
     },
     "src-ui/src/views/HomeView.css": {
       "count": 1,

@@ -960,6 +960,22 @@ session metadata. Changing the engine on a bound conversation requires an
 explicit handoff; omitting the override on that handoff restores the authored
 binding and model default.
 
+### Change an engine mode during a session
+
+`POST /api/orchestration/sessions/:threadId/engine-mode` accepts
+`{ "modeId": "plan" }` for the exact live session. This request applies an
+advertised mode without sending a message. The route requires a person with
+session control. An unavailable session returns HTTP 404 with the
+`session-unavailable` code. Busy sessions and modes outside the live catalog are
+refused.
+Station checks confinement, the full-access grant and managed policy before
+applying a mode that grants full access.
+
+An applied result includes the engine mode ID and publishes
+`session.engine-mode-observed`. If the result is indeterminate, check the
+observed mode in the chat before trying again. A successful mode change is
+retained across credential recovery for that session.
+
 ### Send a staged Agent change
 
 With **Stage chat Agent changes** enabled, submit the first message with
@@ -3049,13 +3065,27 @@ reply**. This display does not enable Stop or Steer for a closed turn.
 Elapsed displays share `src-ui/src/utils/relativeTime.ts` and use `45s`,
 `2m 1s`, and `1h 4m`. Under an hour, live clocks retain seconds.
 
-## Third-party history preview
+## Third-party history
 
-A Station owner can browse the host's provider transcripts through the enabled
-**Third-party history** Feature Preview on a personal Station.
+A Station owner can browse the host's provider transcripts on a personal
+Station while the **Third-party history** setting is on and the provider is
+consented ([Settings](../user/settings.md#third-party-history)). Hosted
+Stations mount none of these routes. Every route needs owner standing: the
+operator at the host or one of the owner's own paired devices.
 
+- `GET /api/orchestration/external-history/settings` returns
+  `ExternalSessionHistorySettings` (`@kontourai/station-contracts/orchestration`):
+  `enabled`, one boolean per provider in `providers` (`claude`, `codex`,
+  `opencode`, `grok`, `acp`) and `acpListing`, which says whether Station
+  started with `STATION_EXTERNAL_ACP_SESSIONS=1`. Everything is `false` by
+  default. `PUT` with `{ enabled?, providers? }` saves a partial change and
+  returns the result. A request that may be an agent's is refused with 403.
+  An unknown field or provider is refused with 400 and saves nothing. The
+  choice is stored in `<home>/config/external-session-history.json`. An
+  unreadable file refuses every history request below.
 - `GET /api/orchestration/external-history?offset=0&search=` returns one bounded
-  recent catalog page. Specify `provider` to page further through that engine.
+  recent catalog page from the consented providers. Specify `provider` to page
+  further through that engine.
   It reports partial results when a scan reaches its budget or cannot complete.
 - `GET /api/orchestration/external-history/:id/transcript` reads a bounded text
   preview without importing it. The response sets `truncated` when it shortens
@@ -3070,8 +3100,33 @@ A Station owner can browse the host's provider transcripts through the enabled
   cancel independently of the HTTP transport. Canceling stops pending work
   between writes. Batches an earlier request committed, and their progress,
   remain available. A first request that is canceled, refused or fails saves
-  nothing, not even the Session's start record. Turning the preview off or
-  losing owner standing refuses the next write.
+  nothing, not even the Session's start record. Turning the setting off,
+  withdrawing the conversation's provider, or losing owner standing refuses
+  the next write.
+
+Each request checks the setting, and the provider it reads, before it reads
+a provider store and again before each write. A refusal answers 404 with
+`code: 'feature_preview_disabled'` and `previewId: 'external-session-history'`,
+the envelope clients of the retired preview read, plus `reason`
+(`history_off` or `provider_not_consented`), the `provider` when known, and a
+`settingsPath` that opens the setting. A listing without `provider` reads only
+consented providers, and is refused when none is. Imported conversations stay
+when the setting or a provider is turned off.
+
+ACP sessions need both their consent and `STATION_EXTERNAL_ACP_SESSIONS=1`:
+the variable also decides whether the capability probe asks agents for their
+session lists at all, which background following uses too.
+
+For clients released before the setting, `GET /api/feature-previews` on a
+personal Station lists `external-session-history` with `graduated: true` and
+`enabled` equal to the setting's master switch. Its switch cannot be
+changed: `PUT /api/feature-previews/external-session-history` answers 404
+with `persisted: false`. At its first start after the upgrade, Station
+carries a saved preview choice over once: on becomes the setting on with
+`claude`, `codex`, `opencode` and `grok` consented, plus `acp` when
+`STATION_EXTERNAL_ACP_SESSIONS=1` is set; off or never saved becomes
+everything off. If the preview file cannot be read, nothing is saved and the
+next start tries again.
 
 The catalog IDs and cursors are opaque and scoped to the serving Station.
 Refresh the catalog if a source or its cursor expires.

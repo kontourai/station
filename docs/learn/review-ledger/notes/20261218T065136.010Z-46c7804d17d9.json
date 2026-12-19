@@ -1,0 +1,17 @@
+{
+  "revision": "87007cea6f9a7a910419c7c48c7ca62f558ecbe0",
+
+  "notes": [
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Traced open-factory/runs.json from the rehearsal service to home archive and update rollback. The registry now explicitly treats its directory as Station state, preserving the existing backup default. Checked the CLI, distribution, module map, configuration, ACP and speech guidance. The live and external exclusions for services, provider profiles and media downloads are unchanged.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced open-factory/runs.json from the rehearsal service to home archive and update rollback. The registry now explicitly treats its directory as Station state, preserving the existing backup default. Checked the CLI, distribution, module map, configuration, ACP and speech guidance. The live and external exclusions for services, provider profiles and media downloads are unchanged.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Traced open-factory/runs.json from the rehearsal service to home archive and update rollback. The registry now explicitly treats its directory as Station state, preserving the existing backup default. Checked the CLI, distribution, module map, configuration, ACP and speech guidance. The live and external exclusions for services, provider profiles and media downloads are unchanged.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Traced open-factory/runs.json from the rehearsal service to home archive and update rollback. The registry now explicitly treats its directory as Station state, preserving the existing backup default. Checked the CLI, distribution, module map, configuration, ACP and speech guidance. The live and external exclusions for services, provider profiles and media downloads are unchanged.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Traced open-factory/runs.json from the rehearsal service to home archive and update rollback. The registry now explicitly treats its directory as Station state, preserving the existing backup default. Checked the CLI, distribution, module map, configuration, ACP and speech guidance. The live and external exclusions for services, provider profiles and media downloads are unchanged.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Traced open-factory/runs.json from the rehearsal service to home archive and update rollback. The registry now explicitly treats its directory as Station state, preserving the existing backup default. Checked the CLI, distribution, module map, configuration, ACP and speech guidance. The live and external exclusions for services, provider profiles and media downloads are unchanged.","inputs":["packages/shared/src/station-home-store-registry.ts"]}
+  ]
+}

@@ -229,6 +229,7 @@ describe('e2e manifest', () => {
       'tests/browser-relay-route-acceptance.spec.ts': expect.any(String),
       'tests/buffered-answer-delivery.spec.ts': expect.any(String),
       'tests/task-first-home.spec.ts': expect.any(String),
+      'tests/boot-stability.spec.ts': expect.any(String),
     });
     expect(new Set(classified).size).toBe(classified.length);
     expect(new Set(classified)).toEqual(new Set(productSpecs));

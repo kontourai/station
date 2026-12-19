@@ -13,8 +13,16 @@ import {
   within,
 } from '@testing-library/react';
 import type React from 'react';
-import { createRef, useRef, useState } from 'react';
-import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { createRef, useCallback, useRef, useState } from 'react';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import {
   ChatWorkspacePreviewContext,
   DEFAULT_CHAT_WORKSPACE_PREVIEW,
@@ -30,6 +38,10 @@ import {
   startConversationReferenceDrag,
 } from '../components/chat/conversationReferenceDrag';
 import { ScrollToBottomButton } from '../components/chat/ScrollToBottomButton';
+import {
+  openChatPermissionCommand,
+  useChatPermissionCommand,
+} from '../components/command-palette-chat';
 import { ChatStatusPill } from '../components/status/ChatStatusPill';
 import { AccountPreferencesContext } from '../contexts/AccountPreferencesContext';
 import {
@@ -43,14 +55,16 @@ import { useComposerAttachments } from '../hooks/useComposerAttachments';
 import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 import { useStreamingContent } from '../hooks/useStreamingContent';
 import { deviceSettingsStore } from '../lib/device-settings-store';
-import {
-  modelPreferenceKey,
-  updateModelPickerPreferences,
-} from '../settings/modelPickerPreferences';
 
 /** A custom-appearance hook selector, from the contract (APPEARANCE_HOOKS). */
 const appearanceHook = (id: string) =>
   APPEARANCE_HOOKS.find((hook) => hook.id === id)!.selector;
+
+vi.mock('../hooks/orchestration/chatForeground', async (original) => ({
+  ...(await original<typeof import('../hooks/orchestration/chatForeground')>()),
+  isChatInForeground: ({ chatKey }: { chatKey?: string }) =>
+    chatKey === 'permission-picker-chat',
+}));
 
 const fetchConversationInventory = vi.hoisted(() => vi.fn());
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
@@ -87,6 +101,14 @@ vi.mock('@kontourai/station-sdk/coding-file-mentions-query', () => ({
 vi.mock('../components/voice/VoiceOrb', () => ({
   VoiceOrb: () => null,
 }));
+
+/** The loaded Agent & model dialog, past the first-open loading surface. */
+async function loadedPicker() {
+  const search = await screen.findByRole('searchbox', {
+    name: 'Search models',
+  });
+  return search.closest<HTMLElement>('[role="dialog"]')!;
+}
 
 beforeAll(() => {
   Object.defineProperty(window, 'matchMedia', {
@@ -181,7 +203,15 @@ function ComposerWithCommands({
   );
 }
 
-function ComposerWithSuggestions({ onKeyDown }: { onKeyDown: () => void }) {
+function ComposerWithSuggestions({
+  onKeyDown,
+  slashCommands = [
+    { cmd: '/compact', description: 'Compact this conversation' },
+  ],
+}: {
+  onKeyDown: () => void;
+  slashCommands?: { cmd: string; description: string }[];
+}) {
   const [input, setInput] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { commandQuery, modelQuery, updateFromInput, closeCommand, closeAll } =
@@ -201,9 +231,7 @@ function ComposerWithSuggestions({ onKeyDown }: { onKeyDown: () => void }) {
         updateFromInput={updateFromInput}
         onCommandClose={closeCommand}
         closeAll={closeAll}
-        slashCommands={[
-          { cmd: '/compact', description: 'Compact this conversation' },
-        ]}
+        slashCommands={slashCommands}
       />
     </div>
   );
@@ -213,8 +241,6 @@ function renderChatInputArea(overrides: Record<string, unknown> = {}) {
   const props = chatInputAreaProps(overrides);
 
   render(<ChatInputArea {...props} />);
-  if (props.modelQuery === null)
-    fireEvent.click(screen.getByTestId('run-setup-trigger'));
   return props;
 }
 
@@ -340,30 +366,18 @@ describe('ChatInputArea', () => {
     render(
       <PreviewComposer agentLabel={agentLabel} onModelSelect={onModelSelect} />,
     );
-    fireEvent.click(screen.getByTestId('run-setup-trigger'));
     fireEvent.click(
       screen.getByRole('button', { name: /^Agent & model:.*Fast/ }),
     );
-    const dialog = within(
-      await screen.findByRole('dialog', { name: 'Agent & model' }),
-    );
-    await dialog.findByRole('searchbox');
-    return dialog;
+    // A first open shows a loading surface, then the picker's own dialog.
+    return within(await loadedPicker());
   }
 
-  test('agent-bound models, collections and search stay on the agent’s engine', async () => {
+  test('the agent rail scopes model search and direct picks keep their route', async () => {
     const onModelSelect = vi.fn();
     const picker = await openPreviewPicker('Coder', onModelSelect);
-    const collections = within(
-      picker.getByRole('navigation', { name: 'Model collections' }),
-    );
-    expect(
-      collections.getAllByRole('button').map((item) => item.textContent),
-    ).toEqual(['Favorites', 'Recent', 'All 2']);
-    expect(picker.queryByRole('button', { name: /^External/ })).toBeNull();
+    expect(picker.getByRole('navigation', { name: 'Agents' })).toBeTruthy();
     const search = picker.getByRole('searchbox');
-    fireEvent.change(search, { target: { value: 'External' } });
-    expect(picker.getByText('Nothing matches your search.')).toBeTruthy();
     fireEvent.change(search, { target: { value: 'Large' } });
     fireEvent.keyDown(search, { key: 'ArrowDown' });
     const choice = picker.getByRole('button', { name: /^Large/ });
@@ -372,7 +386,7 @@ describe('ChatInputArea', () => {
     expect(onModelSelect).toHaveBeenCalledWith('large');
   });
 
-  test('with Chat workspace off, the composer can pick a model on another engine', async () => {
+  test('another engine requires confirmation even with Chat workspace off', async () => {
     const onModelSelect = vi.fn();
     render(
       <PreviewComposer
@@ -381,47 +395,11 @@ describe('ChatInputArea', () => {
         preview={false}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Coder · Fast' }));
     fireEvent.click(screen.getByRole('button', { name: /^Agent & model:/ }));
-    const picker = within(
-      await screen.findByRole('dialog', { name: 'Agent & model' }),
-    );
-    await picker.findByRole('searchbox');
-    expect(picker.getByRole('button', { name: 'All models' })).toBeTruthy();
+    const picker = within(await loadedPicker());
     fireEvent.click(picker.getByRole('button', { name: /^External/ }));
-    expect(onModelSelect).toHaveBeenCalledExactlyOnceWith('external');
-  });
-
-  test('favorites on other engines are kept and counted without appearing in the list', async () => {
-    const favorite = modelPreferenceKey('current', 'fast');
-    const otherFavorite = modelPreferenceKey('current', 'external');
-    updateModelPickerPreferences((current) => ({
-      ...current,
-      favorites: [favorite, otherFavorite],
-      recents: [otherFavorite, favorite],
-    }));
-    try {
-      const picker = await openPreviewPicker('Coder');
-      fireEvent.click(picker.getByRole('button', { name: 'Favorites' }));
-      const models = within(picker.getByRole('group', { name: 'Models' }));
-      expect(models.getByRole('button', { name: /^Fast/ })).toBeTruthy();
-      expect(models.queryByRole('button', { name: /^External/ })).toBeNull();
-      expect(
-        picker.getByText('1 favorite runs on another engine'),
-      ).toBeTruthy();
-      fireEvent.click(picker.getByRole('button', { name: 'Recent' }));
-      expect(models.getByRole('button', { name: /^Fast/ })).toBeTruthy();
-      expect(models.queryByRole('button', { name: /^External/ })).toBeNull();
-      expect(
-        deviceSettingsStore.get('modelPickerPreferences').favorites,
-      ).toEqual([favorite, otherFavorite]);
-    } finally {
-      updateModelPickerPreferences((current) => ({
-        ...current,
-        favorites: [],
-        recents: [],
-      }));
-    }
+    expect(onModelSelect).not.toHaveBeenCalled();
+    expect(picker.getByRole('status').textContent).toContain('switch agents');
   });
 
   test('agent-bound effort offers all five reported levels', async () => {
@@ -442,11 +420,11 @@ describe('ChatInputArea', () => {
     ).toEqual(['standard', 'fast']);
   });
 
-  test('a picker with no agent context still allows selecting other engines', async () => {
+  test('a picker without a display label still offers model choices', async () => {
     const onModelSelect = vi.fn();
     const picker = await openPreviewPicker(undefined, onModelSelect);
-    fireEvent.click(picker.getByRole('button', { name: /^External/ }));
-    expect(onModelSelect).toHaveBeenCalledWith('external');
+    fireEvent.click(picker.getByRole('button', { name: /^Large/ }));
+    expect(onModelSelect).toHaveBeenCalledWith('large');
   });
 
   test('follows the account default until choosing a mode for this Session', async () => {
@@ -726,6 +704,23 @@ describe('ChatInputArea', () => {
       (screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement)
         .disabled,
     ).toBe(true);
+  });
+
+  // #6692: the menu's own Escape listener attaches after it first renders.
+  // Until then the composer handles Escape itself, and the key must still go
+  // no further than the composer.
+  test('Escape that the composer handles itself does not reach outer key handlers', () => {
+    const onKeyDown = vi.fn();
+    render(
+      <ComposerWithSuggestions onKeyDown={onKeyDown} slashCommands={[]} />,
+    );
+    const input = screen.getByRole('textbox', { name: 'Message' });
+    input.focus();
+    fireEvent.change(input, { target: { value: '/' } });
+    expect(screen.queryByRole('option')).toBeNull();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(onKeyDown).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(input);
   });
 
   test('the slash popup consumes Escape, retains input focus and closes on an outside click', async () => {
@@ -1519,11 +1514,11 @@ describe('ChatInputArea', () => {
     expect(model.getAttribute('aria-description')).toContain(
       'This Agent reports no selectable models.',
     );
-    expect(model.getAttribute('aria-disabled')).toBe('true');
+    expect((model as HTMLButtonElement).disabled).toBe(false);
     model.focus();
     fireEvent.click(model);
     expect(document.activeElement).toBe(model);
-    expect(props.onModelOpen).not.toHaveBeenCalled();
+    expect(props.onModelOpen).toHaveBeenCalled();
   });
 
   // Stop could be pressed again while the first request was
@@ -1665,6 +1660,94 @@ describe('ChatInputArea', () => {
     },
   );
 
+  test('the phone bar keeps one + for message actions while the conversation withholds its own', async () => {
+    vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+      media: query,
+      onchange: null,
+    }));
+    try {
+      // A chat that is opening or resolving passes no `secondaryActions`.
+      renderChatInputArea({ input: 'draft', secondaryActions: undefined });
+      expect(
+        (
+          screen.getByRole('textbox', {
+            name: 'Message',
+          }) as HTMLTextAreaElement
+        ).placeholder,
+      ).toBe('Type a message…');
+      expect(
+        screen.queryByRole('button', { name: 'More draft options' }),
+      ).toBeNull();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Composer actions' }),
+      );
+      const menu = await screen.findByRole('menu', {
+        name: 'Composer actions',
+      });
+      expect(
+        within(menu).getByRole('menuitem', { name: /^Attach files/ }),
+      ).toBeTruthy();
+      expect(
+        within(menu).getByRole('menuitem', { name: 'Saved drafts' }),
+      ).toBeTruthy();
+      expect(
+        within(menu).getByRole('menuitem', { name: 'Clear message' }),
+      ).toBeTruthy();
+      // Conversation actions stay out until the conversation offers them.
+      expect(
+        within(menu).queryByRole('menuitem', { name: 'Delegate' }),
+      ).toBeNull();
+      // The bar's own Attach button is folded into `+`, not shown beside it.
+      expect(screen.queryByRole('button', { name: 'Attach files' })).toBeNull();
+
+      // The bar's transient hints stay to one line too, so opening a chat
+      // does not grow and shrink the empty bar as its hint changes.
+      cleanup();
+      renderChatInputArea({
+        disabled: true,
+        loadingConversation: true,
+        allowDraftWhileDisabled: true,
+      });
+      expect(
+        (
+          screen.getByRole('textbox', {
+            name: 'Message',
+          }) as HTMLTextAreaElement
+        ).placeholder,
+      ).toBe('Start typing…');
+      cleanup();
+      renderChatInputArea({
+        disabled: true,
+        allowDraftWhileDisabled: true,
+        turnInFlight: true,
+      });
+      expect(
+        (
+          screen.getByRole('textbox', {
+            name: 'Message',
+          }) as HTMLTextAreaElement
+        ).placeholder,
+      ).toBe('Draft a follow-up…');
+    } finally {
+      vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+        media: query,
+        onchange: null,
+      }));
+    }
+  });
+
   test('vertical arrows retain multiline draft editing instead of recalling message history', () => {
     const props = renderChatInputArea({ input: 'first line\nsecond line' });
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'ArrowUp' });
@@ -1719,65 +1802,21 @@ describe('ChatInputArea', () => {
     expect(props.onInputChange).not.toHaveBeenCalled();
   });
 
-  test('shows selector values while retaining named controls and keyboard activation', () => {
-    const onOpenAgentHandoff = vi.fn();
-    const agentHandoffTriggerRef = createRef<HTMLButtonElement>();
-    renderChatInputArea({
+  test('one model trigger carries the agent and model and opens by keyboard activation', () => {
+    const props = renderChatInputArea({
       agentLabel: 'Codex reviewer',
-      onOpenAgentHandoff,
-      agentHandoffTriggerRef,
       currentModel: 'claude-sonnet',
     });
-
-    const agent = screen.getByRole('button', {
-      name: 'Agent: Codex reviewer. Change Agent',
+    const chip = screen.getByRole('button', {
+      name: 'Agent & model: Codex reviewer, Claude Sonnet',
     });
-    expect(agent.querySelector('.chat-input__agent-name')?.textContent).toBe(
-      'Codex reviewer',
+    expect(chip.querySelector('.agent-model-trigger__model')?.textContent).toBe(
+      'Claude Sonnet',
     );
-    expect(agent.querySelector('.chat-input__chip-caption')?.textContent).toBe(
-      'Agent',
-    );
-    expect(agent.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    expect(agent.title).toBe('Agent: Codex reviewer. Change Agent');
-    expect(agentHandoffTriggerRef.current).toBe(agent);
-    expect(agent.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(
-      screen
-        .getByRole('button', { name: /^Agent & model:/ })
-        .querySelector('.chat-input__model-name')?.textContent,
-    ).not.toBe('Model');
-    expect(
-      screen
-        .getByRole('button', { name: /^Agent & model:/ })
-        .getAttribute('title'),
-    ).toMatch(/^Agent & model:/);
-    agent.focus();
-    // Browsers synthesize an untrusted click for keyboard activation of a
-    // native button; detail=0 distinguishes that path from pointer input.
-    fireEvent.click(agent, { detail: 0 });
-    expect(onOpenAgentHandoff).toHaveBeenCalledOnce();
-  });
-
-  test('names an unavailable Agent change with its existing handoff reason', () => {
-    renderChatInputArea({
-      agentLabel: 'Codex reviewer',
-      onOpenAgentHandoff: vi.fn(),
-      agentHandoffDisabled: true,
-      agentHandoffDisabledReason: 'Wait for the current turn to finish.',
-    });
-
-    const agent = screen.getByRole('button', {
-      name: 'Agent: Codex reviewer. Can’t change Agent yet. Wait for the current turn to finish.',
-    }) as HTMLButtonElement;
-    expect(agent.getAttribute('aria-disabled')).toBe('true');
-    agent.focus();
-    expect(document.activeElement).toBe(agent);
-    expect(agent.title).toBe(
-      'Agent: Codex reviewer. Can’t change Agent yet. Wait for the current turn to finish.',
-    );
-    fireEvent.click(agent);
-    expect(document.activeElement).toBe(agent);
+    expect(chip.getAttribute('aria-haspopup')).toBe('dialog');
+    chip.focus();
+    fireEvent.click(chip, { detail: 0 });
+    expect(props.onModelOpen).toHaveBeenCalledOnce();
   });
 
   test('opens offline with no cached catalog and explains that models are unavailable', async () => {
@@ -1801,7 +1840,6 @@ describe('ChatInputArea', () => {
     }
 
     render(<OfflineComposer />);
-    fireEvent.click(screen.getByTestId('run-setup-trigger'));
     fireEvent.click(screen.getByRole('button', { name: /^Agent & model:/ }));
 
     const picker = within(
@@ -1834,13 +1872,14 @@ describe('ChatInputArea', () => {
       screen.getByText('Existing models, if shown, may be out of date.'),
     ).toBeTruthy();
     fireEvent.click(
-      within(screen.getByRole('group', { name: 'Models' })).getByRole(
+      within(screen.getByRole('region', { name: 'Models' })).getByRole(
         'button',
         { name: /^Claude Sonnet/ },
       ),
     );
     expect(onModelSelect).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'claude-sonnet' }),
+      true,
     );
   }, 7_500);
 
@@ -1862,28 +1901,26 @@ describe('ChatInputArea', () => {
       ],
     });
 
-    expect(
-      await screen.findByRole('dialog', { name: 'Agent & model' }),
-    ).toBeTruthy();
+    expect(await loadedPicker()).toBeTruthy();
     // #4403: the popover is the one dialog; the picker inside is not another.
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(
       (screen.getByPlaceholderText(/Type a message/) as HTMLTextAreaElement)
         .value,
     ).toBe('keep this draft');
-    expect(screen.getByRole('group', { name: 'Thinking effort' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Effort' })).toBeTruthy();
   });
 
-  test('#1291 anchors the model popover from the start (left) edge, matching its left-edge trigger', () => {
+  test('#1291 anchors the model popover from the start (left) edge, matching its left-edge trigger', async () => {
     renderChatInputArea({ modelQuery: '' });
 
     // The model chip sits at the left edge of the composer meta rail, like
     // ComposerActionsMenu and ComposerModeSheet — it must anchor with
     // `--start`, not `--end`, or the clamp saturates and pins the panel to
     // the far left of the viewport (archive#1291).
-    const overlay = screen
-      .getByRole('dialog', { name: 'Agent & model' })
-      .closest('.responsive-surface-overlay');
+    const overlay = (await loadedPicker()).closest(
+      '.responsive-surface-overlay',
+    );
     expect(overlay?.className).toContain('composer-popover-overlay--start');
     expect(overlay?.className).not.toContain('composer-popover-overlay--end');
   });
@@ -1904,13 +1941,10 @@ describe('ChatInputArea', () => {
     });
     expect(modelButton.getAttribute('aria-label')).toContain('OpenCode');
     expect(modelButton.getAttribute('aria-label')).toContain('Big Pickle');
-    expect(modelButton.title).toContain('OpenCode');
     expect(
-      modelButton.querySelector('.chat-input__model-name')?.textContent,
+      modelButton.querySelector('.agent-model-trigger__model')?.textContent,
     ).toBe('Big Pickle');
-    expect(
-      modelButton.querySelector('.chat-input__chip-caption')?.textContent,
-    ).toBe('Model');
+    expect(modelButton.querySelector('.chat-input__chip-caption')).toBeNull();
     // The source moved from a second visible line into the accessible description:
     // that subline is what made this pill two rows tall on a phone, and the
     // override state stays visible via the pill's own variant class.
@@ -1961,14 +1995,10 @@ describe('ChatInputArea', () => {
       ],
       modelRuntimeOptions: { effort: 'high' },
     });
-    fireEvent.click(screen.getByTestId('run-setup-trigger'));
     expect(
-      within(screen.getByRole('dialog', { name: 'Run settings' })).getByRole(
-        'button',
-        {
-          name: 'Agent & model: Claude Code, Opus 5.5, high effort',
-        },
-      ),
+      screen.getByRole('button', {
+        name: 'Agent & model: Claude Code, Opus 5.5, high effort',
+      }),
     ).toBeTruthy();
   });
 
@@ -1999,16 +2029,12 @@ describe('ChatInputArea', () => {
       currentModel: undefined,
     });
 
-    const setup = within(screen.getByRole('dialog', { name: 'Run settings' }));
-    const modelButton = setup.getByRole('button', {
-      name: 'Agent & model',
-    });
+    const modelButton = screen.getByRole('button', { name: 'Agent & model' });
     // The phone-width pill keeps a short word; the name keeps the full one.
     expect(
-      modelButton.querySelector('.chat-input__model-name')?.textContent,
-    ).toBe('Model');
+      modelButton.querySelector('.agent-model-trigger__model')?.textContent,
+    ).toBe('Model not reported');
     expect(modelButton.getAttribute('aria-label')).toBe('Agent & model');
-    expect(screen.queryByText('Model not reported')).toBeNull();
     expect(screen.queryByText('unknown')).toBeNull();
     expect(screen.queryByText('Default Model')).toBeNull();
   });
@@ -2035,39 +2061,61 @@ describe('ChatInputArea', () => {
     );
   });
 
-  test('offers a session-only reset when an override is active', () => {
+  test('offers a session-only reset when an override is active', async () => {
     const onModelReset = vi.fn();
     renderChatInputArea({
+      modelQuery: '',
       currentModel: 'override-model',
       currentModelSource: 'session override',
       onModelReset,
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Use default model' }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Use default model' }),
+    );
     expect(onModelReset).toHaveBeenCalledOnce();
   });
 
-  test('a reset waiting on the turn stays in place, unavailable, with its reason', () => {
+  test('offers the reset for an override its source does not flag, such as the same model on another provider', async () => {
     const onModelReset = vi.fn();
     renderChatInputArea({
+      modelQuery: '',
+      currentModel: 'shared-model',
+      currentModelSource: 'agent default',
+      currentProviderId: 'bedrock-prod',
+      onModelReset,
+    });
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Use default model' }),
+    );
+    expect(onModelReset).toHaveBeenCalledOnce();
+  });
+
+  test('a reset waiting on the turn stays in place, unavailable, with its reason', async () => {
+    const onModelReset = vi.fn();
+    renderChatInputArea({
+      modelQuery: '',
       currentModel: 'override-model',
       currentModelSource: 'session override',
       onModelReset,
       modelResetDisabledReason: 'Wait for the current turn to finish.',
     });
 
-    const reset = screen.getByRole('button', { name: 'Use default model' });
-    expect(reset.getAttribute('aria-disabled')).toBe('true');
-    const describedBy = reset.getAttribute('aria-describedby');
+    const reset = await screen.findByRole('button', {
+      name: 'Use default model',
+    });
+    expect((reset as HTMLButtonElement).disabled).toBe(true);
     expect(
-      describedBy && document.getElementById(describedBy)?.textContent,
-    ).toBe('Wait for the current turn to finish.');
+      screen.getByText('Wait for the current turn to finish.'),
+    ).toBeTruthy();
     fireEvent.click(reset);
     expect(onModelReset).not.toHaveBeenCalled();
   });
 
   test('a reset the conversation cannot take is not offered as a chip', () => {
     renderChatInputArea({
+      modelQuery: '',
       currentModel: 'override-model',
       currentModelSource: 'session override',
       onModelReset: vi.fn(),
@@ -2089,14 +2137,15 @@ describe('ChatInputArea', () => {
     ['unknown', 'Use default model'],
   ] as const)(
     'names a %s reset after the default it restores',
-    (source, name) => {
+    async (source, name) => {
       renderChatInputArea({
+        modelQuery: '',
         currentModel: 'override-model',
         currentModelSource: 'session override',
         defaultModelSource: source,
         onModelReset: vi.fn(),
       });
-      expect(screen.getByRole('button', { name })).toBeTruthy();
+      expect(await screen.findByRole('button', { name })).toBeTruthy();
     },
   );
 
@@ -2336,6 +2385,7 @@ describe('ChatInputArea', () => {
     const { rerender } = render(
       <ChatInputArea
         {...renderProps({
+          modelQuery: '',
           sessionId: 'session-a',
           executionMode: 'external',
           agentConnectionId: 'codex',
@@ -2347,9 +2397,9 @@ describe('ChatInputArea', () => {
 
     // Start an escalation on session A — opens the mode sheet and picks full
     // access, which must land on the confirm step rather than applying.
-    if (!screen.queryByRole('dialog', { name: 'Run settings' }))
-      fireEvent.click(screen.getByTestId('run-setup-trigger'));
-    fireEvent.click(screen.getByRole('button', { name: /^Approval mode:/ }));
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Approval mode:/ }),
+    );
     // The mode sheet is lazy-loaded; wait for it rather than the Suspense null.
     await screen.findByRole('radiogroup', { name: 'Approval mode' });
     fireEvent.click(screen.getByRole('radio', { name: /^Full access/ }));
@@ -2362,6 +2412,7 @@ describe('ChatInputArea', () => {
     rerender(
       <ChatInputArea
         {...renderProps({
+          modelQuery: '',
           sessionId: 'session-b',
           executionMode: 'external',
           agentConnectionId: 'codex',
@@ -2378,7 +2429,9 @@ describe('ChatInputArea', () => {
       screen.queryByRole('button', { name: 'Enable full access' }),
     ).toBeNull();
     expect(
-      screen.getByRole('button', { name: /^Approval mode: Ask first\./ }),
+      await screen.findByRole('button', {
+        name: /^Approval mode: Ask first\./,
+      }),
     ).toBeTruthy();
     expect(onApprovalModeChange).not.toHaveBeenCalled();
   });
@@ -2387,6 +2440,7 @@ describe('ChatInputArea', () => {
     const onAcpSessionModeChange = vi.fn();
     const onApprovalModeChange = vi.fn();
     renderChatInputArea({
+      modelQuery: '',
       executionMode: 'external',
       agentConnectionId: 'kiro',
       acpApproval: { control: 'engine', engineId: null, engineName: 'Kiro' },
@@ -2399,24 +2453,20 @@ describe('ChatInputArea', () => {
       onApprovalModeChange,
     });
 
-    expect(
-      await screen.findByRole('button', { name: /^Session mode: Build\./ }),
-    ).toBeTruthy();
+    await screen.findByRole('radiogroup', { name: 'Session mode' });
     expect(
       screen.queryByRole('button', { name: /^Approval mode:/ }),
     ).toBeNull();
 
-    fireEvent.click(
-      screen.getByRole('button', { name: /^Session mode: Build\./ }),
-    );
     await screen.findByRole('radiogroup', { name: 'Session mode' });
     fireEvent.click(screen.getByRole('radio', { name: /Plan/ }));
     expect(onAcpSessionModeChange).toHaveBeenCalledWith('plan');
     expect(onApprovalModeChange).not.toHaveBeenCalled();
   });
 
-  test('station#1945: an ACP chat with no advertised modes does not invent a session-mode picker', () => {
+  test('station#1945: an ACP chat with no advertised modes does not invent a session-mode picker', async () => {
     renderChatInputArea({
+      modelQuery: '',
       executionMode: 'external',
       agentConnectionId: 'kiro',
       acpApproval: { control: 'engine', engineId: null, engineName: 'Kiro' },
@@ -2430,7 +2480,7 @@ describe('ChatInputArea', () => {
       screen.queryByRole('button', { name: /^Approval mode:/ }),
     ).toBeNull();
     expect(
-      screen.getByRole('button', { name: /^Approval: Set by engine\./ }),
+      await screen.findByText(/decides which of its actions ask/),
     ).toBeTruthy();
   });
 
@@ -2438,6 +2488,7 @@ describe('ChatInputArea', () => {
     test('OpenCode, governed by Station, offers the approval modes beside its build/plan Mode', async () => {
       const onApprovalModeChange = vi.fn();
       renderChatInputArea({
+        modelQuery: '',
         executionMode: 'external',
         agentConnectionId: 'my-opencode',
         acpApproval: {
@@ -2455,7 +2506,7 @@ describe('ChatInputArea', () => {
         onApprovalModeChange,
       });
       expect(
-        await screen.findByRole('button', { name: /^Session mode: build\./ }),
+        await screen.findByRole('radiogroup', { name: 'Session mode' }),
       ).toBeTruthy();
       expect(
         screen.queryByRole('button', { name: /^Approval: Set by engine/ }),
@@ -2483,8 +2534,10 @@ describe('ChatInputArea', () => {
         acpSessionModes: [],
         onApprovalModeChange: vi.fn(),
       };
-      renderChatInputArea(props);
-      const chip = screen.getByRole('button', { name: /^Approval mode:/ });
+      renderChatInputArea({ ...props, modelQuery: '' });
+      const chip = await screen.findByRole('button', {
+        name: /^Approval mode:/,
+      });
       expect(chip.getAttribute('aria-label')).toMatch(
         /Default — OpenCode's own settings/,
       );
@@ -2497,7 +2550,11 @@ describe('ChatInputArea', () => {
       ).toBeTruthy();
       cleanup();
 
-      renderChatInputArea({ ...props, lastAppliedApprovalMode: 'ask' });
+      renderChatInputArea({
+        ...props,
+        modelQuery: '',
+        lastAppliedApprovalMode: 'ask',
+      });
       expect(
         screen
           .getByRole('button', { name: /^Approval mode:/ })
@@ -2505,8 +2562,9 @@ describe('ChatInputArea', () => {
       ).toMatch(/^Approval mode: Ask — Ask first/);
     });
 
-    test('a pick OpenCode could not be switched to is shown as not applied, never as the pick', () => {
+    test('a pick OpenCode could not be switched to is shown as not applied, never as the pick', async () => {
       renderChatInputArea({
+        modelQuery: '',
         executionMode: 'external',
         agentConnectionId: 'my-opencode',
         acpApproval: {
@@ -2518,7 +2576,9 @@ describe('ChatInputArea', () => {
         approvalModeOverride: { mode: 'ask', state: 'not-applied' },
         onApprovalModeChange: vi.fn(),
       });
-      const chip = screen.getByRole('button', { name: /^Approval mode:/ });
+      const chip = await screen.findByRole('button', {
+        name: /^Approval mode:/,
+      });
       // Visibly not the "Default" a takeover shows (finding 7).
       expect(chip.textContent).toContain('Own settings');
       expect(chip.textContent).not.toContain('Default');
@@ -2548,46 +2608,44 @@ describe('ChatInputArea', () => {
         onApprovalModeChange: vi.fn(),
       };
       const optionsFor = async () => {
-        fireEvent.click(
-          await screen.findByRole('button', { name: /^Session mode:/ }),
-        );
         await screen.findByRole('radiogroup', { name: 'Session mode' });
         return screen
           .getAllByRole('radio')
           .map((radio) => radio.getAttribute('value'));
       };
       // On OpenCode's own settings: the user's agents are offered.
-      renderChatInputArea(props);
+      renderChatInputArea({ ...props, modelQuery: '' });
       expect(await optionsFor()).toEqual(['build', 'plan', 'helper']);
       cleanup();
       // Station runs a mode on it: only what it governs.
-      renderChatInputArea({ ...props, lastAppliedApprovalMode: 'ask' });
+      renderChatInputArea({
+        ...props,
+        modelQuery: '',
+        lastAppliedApprovalMode: 'ask',
+      });
       expect(await optionsFor()).toEqual(['build', 'plan']);
     });
 
-    test('an engine that decides for itself says so, and its explanation opens', async () => {
+    test('an engine-owned approval mode is explained in the footer', async () => {
       renderChatInputArea({
+        modelQuery: '',
         executionMode: 'external',
         agentConnectionId: 'kiro',
         acpApproval: { control: 'engine', engineId: null, engineName: 'Kiro' },
-        acpSessionModes: [],
       });
-      const chip = screen.getByRole('button', {
-        name: /^Approval: Set by engine\. Kiro decides which of its actions ask/,
-      });
+      expect(
+        await screen.findByText(
+          'Kiro decides which of its actions ask before they run.',
+        ),
+      ).toBeTruthy();
       expect(
         screen.queryByRole('button', { name: /^Approval mode:/ }),
       ).toBeNull();
-      fireEvent.click(chip);
-      const sheet = await screen.findByRole('dialog', { name: 'Approval' });
-      expect(sheet.textContent).toMatch(
-        /Station's approval modes do not apply here/,
-      );
-      expect(screen.queryByRole('radiogroup')).toBeNull();
     });
 
-    test('a connection merely named opencode that decides for itself gets the disclosure, not the modes', () => {
+    test('a connection merely named opencode that decides for itself gets the disclosure, not the modes', async () => {
       renderChatInputArea({
+        modelQuery: '',
         executionMode: 'external',
         agentConnectionId: 'opencode',
         acpApproval: { control: 'engine', engineId: null },
@@ -2597,7 +2655,7 @@ describe('ChatInputArea', () => {
         screen.queryByRole('button', { name: /^Approval mode:/ }),
       ).toBeNull();
       expect(
-        screen.getByRole('button', { name: /^Approval: Set by engine\./ }),
+        await screen.findByText(/decides which of its actions ask/),
       ).toBeTruthy();
     });
   });
@@ -2690,6 +2748,15 @@ describe('ChatInputArea', () => {
   });
 });
 
+/** Reports one client rect for every element: rendered, as jsdom's are not. */
+function stubRenderedElements() {
+  return vi
+    .spyOn(Element.prototype, 'getClientRects')
+    .mockImplementation(
+      () => [new DOMRect(0, 0, 1, 1)] as unknown as DOMRectList,
+    );
+}
+
 function renderProps(overrides: Record<string, unknown> = {}) {
   return {
     agentSlug: 'station',
@@ -2738,13 +2805,24 @@ function renderProps(overrides: Record<string, unknown> = {}) {
 }
 
 describe('ChatInputArea dock reservation', () => {
+  // jsdom renders no boxes, so every element reports no client rects, which
+  // is how a composer hidden behind a phone's Inbox looks. These tests are
+  // about a composer on screen.
+  let shown: ReturnType<typeof stubRenderedElements>;
+  beforeEach(() => {
+    shown = stubRenderedElements();
+  });
+  afterEach(() => shown.mockRestore());
+
   test('sizes a visible draft once on mount and again when the text changes', () => {
     const mirrors = new Set<HTMLTextAreaElement>();
+    const measuredValues: string[] = [];
     const height = vi
       .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
       .mockImplementation(function (this: HTMLElement) {
         if (!(this instanceof HTMLTextAreaElement)) return 0;
         mirrors.add(this);
+        measuredValues.push(this.value);
         return this.value.includes('\n') ? 76 : 42;
       });
     try {
@@ -2754,35 +2832,112 @@ describe('ChatInputArea dock reservation', () => {
         name: 'Message',
       });
       expect(field.style.height).toBe('42px');
-      expect(mirrors.size).toBe(1);
+      expect(measuredValues).toEqual(['hello']);
       view.rerender(<ChatInputArea {...props} input={'first\nsecond'} />);
       expect(field.style.height).toBe('76px');
-      expect(mirrors.size).toBe(2);
+      expect(measuredValues).toEqual(['hello', 'first\nsecond']);
+      // One measuring twin for the draft's lifetime, never the draft itself.
+      expect(mirrors.size).toBe(1);
+      expect(mirrors.has(field)).toBe(false);
     } finally {
       height.mockRestore();
     }
   });
 
+  test('measures each keystroke without inserting or removing an element', () => {
+    // Every element insertion or removal schedules a `:has()` invalidation on
+    // each affected ancestor up to the root, a document-wide style pass. A
+    // per-key measuring clone cost two of those on every keystroke.
+    const height = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        if (!(this instanceof HTMLTextAreaElement)) return 0;
+        return this.value.length > 8 ? 76 : 42;
+      });
+    try {
+      const props = chatInputAreaProps();
+      const view = render(<ChatInputArea {...props} input="a" />);
+      const field = screen.getByRole<HTMLTextAreaElement>('textbox', {
+        name: 'Message',
+      });
+      const fieldset = field.parentElement as HTMLElement;
+      const changed: Node[] = [];
+      const observer = new MutationObserver((records) => {
+        for (const record of records)
+          changed.push(...record.addedNodes, ...record.removedNodes);
+      });
+      observer.observe(fieldset, { childList: true });
+      for (const input of ['ab', 'a wrapping draft', 'c', '']) {
+        view.rerender(<ChatInputArea {...props} input={input} />);
+        expect(field.style.height).toBe(input.length > 8 ? '76px' : '42px');
+      }
+      changed.push(
+        ...observer
+          .takeRecords()
+          .flatMap((record) => [...record.addedNodes, ...record.removedNodes]),
+      );
+      observer.disconnect();
+      expect(changed).toEqual([]);
+      // No second textarea for document selectors or assistive technology.
+      expect(fieldset.querySelectorAll('textarea')).toHaveLength(1);
+    } finally {
+      height.mockRestore();
+    }
+  });
+
+  test('a keystroke changes the draft without replacing its text node', () => {
+    // React also writes a controlled textarea's value to its default value,
+    // its text content: a node removal and insertion on every key, each a
+    // `:has()` invalidation up to the root.
+    const props = chatInputAreaProps();
+    const view = render(<ChatInputArea {...props} input="a" />);
+    const field = screen.getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Message',
+    });
+    const observer = new MutationObserver(() => {});
+    observer.observe(field, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    for (const input of ['ab', 'first\nsecond', '', 'c']) {
+      view.rerender(<ChatInputArea {...props} input={input} />);
+      expect(field.value).toBe(input);
+    }
+    const records = observer.takeRecords();
+    observer.disconnect();
+    expect(records).toEqual([]);
+  });
+
+  test('a draft it mounted with does not linger as text after a send clears it', () => {
+    // The text node is kept across keys, so the draft the textarea mounted
+    // with must not stay its content once the value moves on.
+    const props = chatInputAreaProps();
+    const view = render(<ChatInputArea {...props} input="then summarize" />);
+    const field = screen.getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Message',
+    });
+    expect(field.value).toBe('then summarize');
+    view.rerender(<ChatInputArea {...props} input="" />);
+    expect(field.value).toBe('');
+    expect(field.textContent).toBe('');
+    expect(screen.queryByText('then summarize')).toBeNull();
+  });
+
   test('measures each edit once after learning the native two-row height', () => {
     const reads: number[] = [];
-    const measuredTogether = new WeakSet<Element>();
+    const styleReads: Element[] = [];
     const computed = window.getComputedStyle;
     const styles = vi
       .spyOn(window, 'getComputedStyle')
       .mockImplementation((element, pseudo) => {
-        if (element instanceof HTMLTextAreaElement) {
-          const mirror = element.parentElement?.querySelector(
-            'textarea[aria-hidden="true"]',
-          );
-          if (mirror && mirror !== element) measuredTogether.add(mirror);
-        }
+        if (element instanceof HTMLTextAreaElement) styleReads.push(element);
         return computed.call(window, element, pseudo);
       });
     const height = vi
       .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
       .mockImplementation(function (this: HTMLElement) {
         if (!(this instanceof HTMLTextAreaElement)) return 0;
-        expect(measuredTogether.has(this)).toBe(true);
         reads.push(this.rows);
         return this.value.length > 8 ? 90 : this.clientHeight;
       });
@@ -2798,8 +2953,11 @@ describe('ChatInputArea dock reservation', () => {
       expect(reads).toEqual([2, 1]);
       for (const input of ['ab', 'a wrapping draft', 'c']) {
         reads.length = 0;
+        styleReads.length = 0;
         view.rerender(<ChatInputArea {...props} input={input} />);
         expect(reads).toEqual([1]);
+        // The draft's computed style is read once per edit, all of it at once.
+        expect(styleReads).toEqual([draft]);
         expect(draft.style.height).toBe(input.length > 8 ? '90px' : '40px');
       }
       draft.style.fontSize = '22px';
@@ -2902,6 +3060,75 @@ describe('ChatInputArea dock reservation', () => {
       expect(body?.hasAttribute('data-composer-priority')).toBe(false);
     } finally {
       restore();
+    }
+  });
+
+  test('a composer the Inbox hides keeps its reservation and redoes it in the resize that shows it', async () => {
+    // A phone's Inbox covers the reader with `hidden`. Every box then reads
+    // zero; reserving from those readings dropped the transcript's padding
+    // and the composer's room, and the first frames back painted the
+    // transcript in the wrong place.
+    const callbacks: Array<() => void> = [];
+    class CapturingObserver {
+      constructor(callback: () => void) {
+        callbacks.push(callback);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', CapturingObserver);
+    let hidden = false;
+    shown.mockImplementation(
+      () => (hidden ? [] : [new DOMRect(0, 0, 1, 1)]) as unknown as DOMRectList,
+    );
+    const clientHeight = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return !hidden && this.classList.contains('chat-dock__body') ? 50 : 0;
+      });
+    const rect = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        const height =
+          !hidden && this.classList.contains('chat-input') ? 200 : 0;
+        return { height, top: 0, bottom: height } as DOMRect;
+      });
+    const frame = () =>
+      act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    try {
+      const view = render(
+        <div className="chat-dock__body">
+          <div className="chat-messages" />
+          <ChatInputArea {...renderProps({ dockHeight: 120 })} />
+        </div>,
+      );
+      const body = view.container.querySelector('.chat-dock__body');
+      const composer = view.container.querySelector<HTMLElement>('.chat-input');
+      await frame();
+      expect(body?.getAttribute('data-composer-priority')).toBe('');
+      const reserved = composer?.style.minHeight;
+      expect(reserved).toBe('50px');
+
+      hidden = true;
+      for (const run of callbacks) run();
+      await frame();
+      expect(body?.getAttribute('data-composer-priority')).toBe('');
+      expect(composer?.style.minHeight).toBe(reserved);
+
+      // Shown, with a different room to give: redone in this callback, not
+      // a frame later.
+      hidden = false;
+      clientHeight.mockImplementation(function (this: HTMLElement) {
+        return this.classList.contains('chat-dock__body') ? 400 : 0;
+      });
+      for (const run of callbacks) run();
+      expect(body?.hasAttribute('data-composer-priority')).toBe(false);
+      expect(composer?.style.minHeight).toBe('200px');
+    } finally {
+      clientHeight.mockRestore();
+      rect.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 
@@ -3254,22 +3481,15 @@ describe('ChatInputArea queued-retry Discard', () => {
   );
 });
 
-test('an unnamed selection uses the Run settings label and identifies the missing Agent', () => {
+test('an unnamed selection uses the Agent and model label', () => {
   renderChatInputArea({
     agentSlug: '',
     agentLabel: undefined,
-    executionEngineLabel: 'Claude Code',
     currentModel: undefined,
     agentDefaultModel: undefined,
     availableModels: [],
   });
-  expect(
-    screen.getByTestId('run-setup-trigger').getAttribute('aria-label'),
-  ).toBe('Run settings');
-  const setup = within(screen.getByRole('dialog', { name: 'Run settings' }));
-  expect(
-    setup.getByRole('button', { name: 'Agent: Not reported' }),
-  ).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Agent & model' })).toBeTruthy();
 });
 
 test.each([undefined, 'claude'])(
@@ -3282,7 +3502,7 @@ test.each([undefined, 'claude'])(
       agentLabel: 'Writer',
       agentIcon: <span>Agent mark</span>,
     });
-    const trigger = screen.getByTestId('run-setup-trigger');
+    const trigger = screen.getByRole('button', { name: /^Agent & model/ });
     await waitFor(() =>
       expect(trigger.querySelector('[data-brand-key="claude"]') !== null).toBe(
         executionEngineId === 'claude',
@@ -3291,7 +3511,9 @@ test.each([undefined, 'claude'])(
     expect(trigger.textContent).not.toContain('EN');
     // The Agent mark names the Agent; the visible text is the Model's.
     expect(trigger.textContent).not.toContain('Writer');
-    expect(trigger.getAttribute('aria-label')).toMatch(/^Writer ·/);
+    expect(trigger.getAttribute('aria-label')).toMatch(
+      /^Agent & model: Writer/,
+    );
   },
 );
 
@@ -3302,13 +3524,10 @@ test.each([
   'reply setup exposes a conversation override independently of approval state: %j',
   (override) => {
     renderChatInputArea(override);
-    const trigger = screen.getByTestId('run-setup-trigger');
-    expect(trigger.querySelector('.composer-run-control__safety')).toBeNull();
-    expect(
-      trigger.querySelector('.composer-run-control__changed'),
-    ).toBeTruthy();
-    expect(trigger.getAttribute('aria-label')).toContain(
-      'changed for this conversation',
+    const trigger = screen.getByRole('button', { name: /^Agent & model/ });
+    expect(trigger.textContent).not.toContain('⚠');
+    expect(trigger.getAttribute('aria-description')).toMatch(
+      /changed for this conversation/i,
     );
   },
 );
@@ -3322,8 +3541,8 @@ test('reply setup omits an unresolved model instead of naming Model', () => {
   });
   expect(
     screen
-      .getByTestId('run-setup-trigger')
-      .querySelector('.composer-choice__value')?.textContent,
+      .getByRole('button', { name: /^Agent & model/ })
+      .querySelector('.agent-model-trigger__model')?.textContent,
   ).toBe('Writer');
 });
 
@@ -3339,13 +3558,13 @@ test('ACP reply setup uses the connection engine mark', async () => {
   await waitFor(() =>
     expect(
       screen
-        .getByTestId('run-setup-trigger')
+        .getByRole('button', { name: /^Agent & model/ })
         .querySelector('[data-brand-key="opencode"]'),
     ).not.toBeNull(),
   );
 });
 
-test('on a phone, choosing another engine closes Chat settings; another model of the same engine does not', async () => {
+test('on a phone, another engine requires confirmation while a same-engine pick keeps the picker open', async () => {
   const mobile = (query: string) => ({
     matches: true,
     addEventListener: vi.fn(),
@@ -3370,8 +3589,7 @@ test('on a phone, choosing another engine closes Chat settings; another model of
       pickerModels: models,
       onModelSelect,
     });
-    fireEvent.click(screen.getByTestId('run-setup-trigger'));
-    expect(screen.getByRole('dialog', { name: 'Run settings' })).toBeTruthy();
+    expect(await loadedPicker()).toBeTruthy();
     fireEvent.click(
       await screen.findByRole(
         'button',
@@ -3379,12 +3597,13 @@ test('on a phone, choosing another engine closes Chat settings; another model of
         { timeout: 5_000 },
       ),
     );
-    expect(screen.getByRole('dialog', { name: 'Run settings' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Agent & model' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^GPT Six/ }));
-    expect(onModelSelect).toHaveBeenLastCalledWith(
-      expect.objectContaining({ id: 'gpt-6' }),
+    expect(onModelSelect).toHaveBeenCalledTimes(1);
+    const picker = screen.getByRole('dialog', { name: 'Agent & model' });
+    expect(within(picker).getByRole('status').textContent).toContain(
+      'switch agents',
     );
-    expect(screen.queryByRole('dialog', { name: 'Run settings' })).toBeNull();
   } finally {
     vi.mocked(window.matchMedia).mockImplementation((query: string) => ({
       ...mobile(query),
@@ -3406,6 +3625,7 @@ test('a draft sized while hidden is measured again once it shows, not pinned at 
     },
   });
   const callbacks: Array<() => void> = [];
+  let shown: ReturnType<typeof stubRenderedElements> | undefined;
   const previousObserver = globalThis.ResizeObserver;
   globalThis.ResizeObserver = class {
     constructor(callback: () => void) {
@@ -3422,6 +3642,7 @@ test('a draft sized while hidden is measured again once it shows, not pinned at 
     expect(textarea.style.height).not.toBe('0px');
     // Shown: the next resize measures it.
     measured = 46;
+    shown = stubRenderedElements();
     await act(async () => {
       for (const callback of callbacks) callback();
       await new Promise((resolve) =>
@@ -3430,6 +3651,7 @@ test('a draft sized while hidden is measured again once it shows, not pinned at 
     });
     expect(textarea.style.height).toBe('46px');
   } finally {
+    shown?.mockRestore();
     globalThis.ResizeObserver = previousObserver;
     if (scrollHeight)
       Object.defineProperty(
@@ -3460,12 +3682,12 @@ test('reply setup names a requested effort after the model, never a guessed one'
     availableModels: models,
     modelRuntimeOptions: { effort: 'high' },
   });
-  const trigger = screen.getByTestId('run-setup-trigger');
+  const trigger = screen.getByRole('button', { name: /^Agent & model/ });
   expect(
-    trigger.querySelector('.composer-run-control__label')?.textContent,
-  ).toBe('Opus · High');
+    trigger.querySelector('.agent-model-trigger__model')?.textContent,
+  ).toBe('Opus');
   expect(trigger.getAttribute('aria-label')).toMatch(
-    /^Claude Code · Opus · High/,
+    /^Agent & model: Claude Code, Opus, high effort/,
   );
   cleanup();
 
@@ -3479,8 +3701,8 @@ test('reply setup names a requested effort after the model, never a guessed one'
   });
   expect(
     screen
-      .getByTestId('run-setup-trigger')
-      .querySelector('.composer-run-control__label')?.textContent,
+      .getByRole('button', { name: /^Agent & model/ })
+      .querySelector('.agent-model-trigger__model')?.textContent,
   ).toBe('Opus');
 });
 
@@ -3628,6 +3850,47 @@ describe('ChatInputArea: Send while a file is uploading', () => {
     expect(onSend).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: "Don't send" })).toBeNull();
   });
+});
+
+function PermissionPickerHarness() {
+  const [query, setQuery] = useState<string | null>(null);
+  const command = useChatPermissionCommand(true);
+  const open = useCallback(() => setQuery(''), []);
+  return (
+    <>
+      {command && (
+        <button
+          type="button"
+          onClick={() => openChatPermissionCommand(command)}
+        >
+          Open permissions command
+        </button>
+      )}
+      <ChatInputArea
+        {...chatInputAreaProps({
+          sessionId: 'permission-picker-chat',
+          executionEngineId: 'claude',
+          executionMode: 'external',
+          agentConnectionId: 'claude',
+          modelQuery: query,
+          onModelOpen: open,
+          onModelClose: () => setQuery(null),
+        })}
+      />
+    </>
+  );
+}
+
+test('the closed picker registers the palette permission command and opens focused on approvals', async () => {
+  render(<PermissionPickerHarness />);
+  expect(screen.queryByRole('dialog', { name: 'Agent & model' })).toBeNull();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Open permissions command' }),
+  );
+  const picker = await loadedPicker();
+  expect(document.activeElement).toBe(
+    within(picker).getByRole('button', { name: /^Approval mode:/ }),
+  );
 });
 
 function StreamedReply({ id }: { id: string }) {

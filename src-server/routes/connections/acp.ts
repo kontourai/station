@@ -495,15 +495,87 @@ async function registerPersistedACPConnection(
   id: string,
   name: string = id,
 ): Promise<Awaited<ReturnType<typeof materializeEngineAgent>> | undefined> {
+  if (!(await registerACPConnectionIdentity(ctx, id))) return;
+  return materializeEngineAgent(ctx.configLoader as ConfigLoader, id, name);
+}
+
+/**
+ * The registry half of {@link registerPersistedACPConnection}: answers false
+ * when the context has no durable identity path to register through.
+ */
+async function registerACPConnectionIdentity(
+  ctx: RuntimeContext,
+  id: string,
+): Promise<boolean> {
   // Transport-only route fixtures do not expose a filesystem loader. Real
   // runtime contexts do, and therefore always take the durable identity path.
-  if (typeof (ctx.configLoader as any).getProjectHomeDir !== 'function') return;
+  if (
+    typeof (ctx.configLoader as Partial<ConfigLoader>).getProjectHomeDir !==
+    'function'
+  )
+    return false;
   await registerEngineConnection(
     ctx.configLoader as ConfigLoader,
     engineConnectionId(id),
     { kind: 'user-acp' },
   );
-  return materializeEngineAgent(ctx.configLoader as ConfigLoader, id, name);
+  return true;
+}
+
+/**
+ * Puts a connection's record back as it was before this request wrote it,
+ * only while the stored record is still the one this request wrote: a peer
+ * that changed or removed it since keeps its commit (#5833). Answers whether
+ * the record was put back.
+ */
+async function takeBackACPRecord(
+  ctx: RuntimeContext,
+  previous: ACPConnectionConfig,
+  written: ACPConnectionConfig,
+): Promise<boolean> {
+  const config = await ctx.configLoader.loadACPConfig();
+  const index = config.connections.findIndex(
+    (candidate) => candidate.id === written.id,
+  );
+  if (index === -1 || !isDeepStrictEqual(config.connections[index], written))
+    return false;
+  config.connections[index] = previous;
+  await ctx.configLoader.saveACPConfig(config);
+  return true;
+}
+
+/**
+ * Removes the settings a deleted connection kept beside its record (#5833),
+ * so a connection added later under the same id starts without them. For a
+ * connection called `acp`, the model an earlier writer kept for it under the
+ * global adapter's entry goes too; that entry's own fields stay.
+ */
+async function removeACPConnectionSettings(
+  ctx: RuntimeContext,
+  id: string,
+): Promise<void> {
+  const loader = ctx.configLoader as Partial<ConfigLoader>;
+  if (typeof loader.mutateAppConfig !== 'function') return;
+  const settingsId = acpConnectionSettingsId(id);
+  await loader.mutateAppConfig((current) => {
+    const settings = current.agentConnections ?? {};
+    const legacyModel = legacyAcpConnectionDefaultModel(settings, id);
+    if (!(settingsId in settings) && legacyModel === undefined) return {};
+    const { [settingsId]: _removed, ...next } = settings;
+    if (legacyModel !== undefined) {
+      const globalEntry = next[id] ?? {};
+      const { defaultModel: _model, ...otherConfig } = (globalEntry.config ??
+        {}) as Record<string, unknown>;
+      const { config: _config, ...otherFields } = globalEntry;
+      const kept =
+        Object.keys(otherConfig).length > 0
+          ? { ...otherFields, config: otherConfig }
+          : otherFields;
+      if (Object.keys(kept).length > 0) next[id] = kept;
+      else delete next[id];
+    }
+    return { agentConnections: next };
+  });
 }
 
 /**
@@ -1569,7 +1641,53 @@ export function createACPRoutes(
             // repair that does handshake materializes or adopts below.
             const connected = await connectNewACPConnection(ctx, next);
             if (connected) {
-              await registerPersistedACPConnection(ctx, id, next.name);
+              let registered = false;
+              try {
+                registered = await registerACPConnectionIdentity(ctx, id);
+              } catch (error) {
+                // A registration the registry refuses late (a peer bound
+                // the id to another runtime after this request read it)
+                // must not leave the record and settings this request wrote
+                // behind a failed response (#5833). The record goes back only
+                // while it is still this request's write. The settings
+                // take-back restores the keys this request wrote, as the
+                // failed-record-write path does, so a peer's commit to any
+                // other key stands.
+                ctx.logger?.warn?.(
+                  'ACP connection registration was refused; taking the save back',
+                  { id, error: errorMessage(error) },
+                );
+                const restored = await takeBackACPRecord(
+                  ctx,
+                  stored,
+                  next,
+                ).catch((restoreError) => {
+                  ctx.logger?.warn?.(
+                    'ACP connection record could not be put back',
+                    { id, error: errorMessage(restoreError) },
+                  );
+                  return false;
+                });
+                await takeBackSettings?.().catch((restoreError) =>
+                  ctx.logger?.warn?.(
+                    'ACP connection settings could not be put back',
+                    { id, error: errorMessage(restoreError) },
+                  ),
+                );
+                // Only a record put back is reconnected as it was; a peer
+                // that changed the record since owns its own reconnect.
+                if (restored) {
+                  await ctx.acpBridge.removeConnection(id).catch(() => {});
+                  await connectNewACPConnection(ctx, stored);
+                }
+                throw error;
+              }
+              if (registered)
+                await materializeEngineAgent(
+                  ctx.configLoader as ConfigLoader,
+                  id,
+                  next.name,
+                );
             } else {
               ctx.acpBridge.continueFirstContact?.(id);
             }
@@ -1605,6 +1723,15 @@ export function createACPRoutes(
           );
           await ctx.configLoader.saveACPConfig(config);
           beginMutation();
+          // Nor may the settings it kept beside its record (its default
+          // model): a connection added later under the same id would inherit
+          // them (#5833).
+          await removeACPConnectionSettings(ctx, id).catch((error) =>
+            ctx.logger?.warn?.('ACP connection settings could not be removed', {
+              id,
+              error: errorMessage(error),
+            }),
+          );
           engineSignIn()?.forget(id);
           forgetEngineAuthStatus(id);
           await ctx.acpBridge.removeConnection(id);

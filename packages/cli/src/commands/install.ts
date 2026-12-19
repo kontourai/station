@@ -14,11 +14,7 @@ import {
   StationRequestTimeoutError,
 } from '@kontourai/station-sdk/client';
 import type { ParsedCoreArgs, ResolvedApiBase } from './core-api.js';
-import {
-  configureApiCredential,
-  resolveApiBase,
-  resolveApiBaseDetailed,
-} from './core-api.js';
+import { configureApiCredential, resolveApiBaseDetailed } from './core-api.js';
 import { INVOKED_CWD, isGitUrl } from './helpers.js';
 import { showOrSaveRegistry } from './install-registry.js';
 import { promptYN } from './platform.js';
@@ -225,14 +221,29 @@ async function previewPlugin(
   parsed: ParsedCoreArgs,
   target: ResolvedApiBase,
 ): Promise<PluginPreviewResult> {
+  return requestPluginPreview(
+    { source: resolvePluginSourceForStation(source, target) },
+    parsed,
+    target,
+  );
+}
+
+/**
+ * `POST /preview` for a source, or for a registry entry by its id: Station
+ * resolves and stages the entry's source exactly as its registry install
+ * would, which is what the Registry view previews too (#2809).
+ */
+async function requestPluginPreview(
+  body: { source: string } | { registryId: string },
+  parsed: ParsedCoreArgs,
+  target: ResolvedApiBase,
+): Promise<PluginPreviewResult> {
   const result = await pluginRequest<PluginPreviewResult>(
     parsed,
     '/preview',
     {
       method: 'POST',
-      body: JSON.stringify({
-        source: resolvePluginSourceForStation(source, target),
-      }),
+      body: JSON.stringify(body),
       // POST to carry the source; the route inspects a manifest and installs
       // nothing, so a timeout here reports as a read, not a write.
       readOnly: true,
@@ -241,6 +252,103 @@ async function previewPlugin(
   );
   if (!result.valid) throw new Error(result.error || 'Plugin is not valid');
   return result;
+}
+
+/**
+ * Refuses a preview that carries nothing to approve: no content digest or
+ * permissions (a Station older than the preview route's consent fields), or
+ * no current permission revision for the plugin or a dependency it
+ * installs. Nothing is sent after either refusal.
+ */
+function assertApprovablePreview(
+  previewed: PluginPreviewResult,
+  apiBase: string,
+): asserts previewed is PluginPreviewResult & {
+  contentDigest: string;
+  permissions: NonNullable<PluginPreviewResult['permissions']>;
+} {
+  if (!previewed.contentDigest || !previewed.permissions) {
+    throw new Error(
+      `Station at ${apiBase} did not report what installing this plugin requires, so there is nothing to approve. Upgrade Station, or install the plugin from Apps › Library.`,
+    );
+  }
+  const revisionPresent = (value: unknown) =>
+    typeof value === 'string' && value.length > 0;
+  if (
+    !revisionPresent(previewed.grantRevision) ||
+    (previewed.dependencies ?? []).some(
+      (dependency) =>
+        dependency.consent &&
+        !revisionPresent(dependency.consent.grantRevision),
+    )
+  )
+    throw new Error(
+      'Station preview omitted a current permission revision. Upgrade Station and preview again; no installation was sent.',
+    );
+}
+
+/**
+ * Prints what the preview found and takes the operator's answer: `--yes`
+ * typed in the same command line, or an interactive yes. A run with neither
+ * is refused, never assumed.
+ */
+async function approvePreviewedInstall(
+  subject: string,
+  previewed: PluginPreviewResult,
+  parsed: ParsedCoreArgs,
+  confirm: ((question: string) => Promise<boolean>) | null,
+): Promise<void> {
+  for (const line of describeInstall(subject, previewed)) console.log(line);
+  if (parsed.flags.yes === true) return;
+  if (!confirm) {
+    throw new Error(
+      'Not installed: nothing approved it, and there is no terminal to ask. Re-run with --yes to approve what is listed above, or install it from Apps › Library. Nothing was added or changed.',
+    );
+  }
+  if (!(await confirm('Install it?'))) {
+    throw new Error(
+      'Not installed: the install was not approved. Nothing was added or changed.',
+    );
+  }
+}
+
+/**
+ * The operator's decision as an install request carries it, bound to the
+ * content digest and revisions of exactly what the preview showed.
+ */
+function previewedConsent(
+  previewed: PluginPreviewResult & {
+    contentDigest: string;
+    permissions: NonNullable<PluginPreviewResult['permissions']>;
+  },
+) {
+  const dependencies = previewed.dependencies ?? [];
+  return {
+    permissions: previewed.permissions.required,
+    contentDigest: previewed.contentDigest,
+    registryTrustRevision: previewed.registryTrustRevision,
+    grantRevision: previewed.grantRevision,
+    dependencies: dependencies.map((dependency) => dependency.id),
+    ...(dependencies.some((dependency) => dependency.consent)
+      ? {
+          dependencyApprovals: dependencies.flatMap((dependency) =>
+            dependency.consent
+              ? [
+                  {
+                    id: dependency.id,
+                    permissions: dependency.consent.permissions,
+                    contentDigest: dependency.consent.contentDigest,
+                    registryTrustRevision:
+                      dependency.consent.registryTrustRevision,
+                    grantRevision: dependency.consent.grantRevision,
+                    dependencies: dependency.consent.dependencies,
+                  },
+                ]
+              : [],
+          ),
+        }
+      : {}),
+  };
 }
 
 export async function preview(
@@ -347,11 +455,7 @@ export async function install(
   // `/install` with no `consent` is refused by the route, which is correct:
   // the CLI used to install third-party code with no disclosure at all.
   const previewed = await previewPlugin(source, parsed, target);
-  if (!previewed.contentDigest || !previewed.permissions) {
-    throw new Error(
-      `Station at ${target.apiBase} did not report what installing this plugin requires, so there is nothing to approve. Upgrade Station, or install the plugin from Apps › Library.`,
-    );
-  }
+  assertApprovablePreview(previewed, target.apiBase);
   // Installed but not active (Needs recovery): recover it rather than add
   // another copy of its code. `--reinstall` installs again on purpose, for a
   // source that changed since. An inventory that cannot be read does not
@@ -376,38 +480,12 @@ export async function install(
       );
   }
 
-  const revisionPresent = (value: unknown) =>
-    typeof value === 'string' && value.length > 0;
-  if (
-    !revisionPresent(previewed.grantRevision) ||
-    (previewed.dependencies ?? []).some(
-      (dependency) =>
-        dependency.consent &&
-        !revisionPresent(dependency.consent.grantRevision),
-    )
-  )
-    throw new Error(
-      'Station preview omitted a current permission revision. Upgrade Station and preview again; no installation was sent.',
-    );
-
-  for (const line of describeInstall(source, previewed)) console.log(line);
   // `--yes` is an approval the operator typed, with the source in the same
   // command line. Everything else has to be answered interactively — and a
   // non-interactive run without `--yes` is refused rather than assumed,
   // because assuming it is exactly the "consent nobody gave" this gate exists
   // to stop.
-  if (parsed.flags.yes !== true) {
-    if (!confirm) {
-      throw new Error(
-        'Not installed: nothing approved it, and there is no terminal to ask. Re-run with --yes to approve what is listed above, or install it from Apps › Library. Nothing was added or changed.',
-      );
-    }
-    if (!(await confirm('Install it?'))) {
-      throw new Error(
-        'Not installed: the install was not approved. Nothing was added or changed.',
-      );
-    }
-  }
+  await approvePreviewedInstall(source, previewed, parsed, confirm);
 
   const { payload: result, unapplied } = await pluginLifecycleRequest<{
     success: boolean;
@@ -428,37 +506,9 @@ export async function install(
         source: resolvePluginSourceForStation(source, target),
         skip: skipList,
         consent: {
-          permissions: previewed.permissions.required,
-          contentDigest: previewed.contentDigest,
-          registryTrustRevision: previewed.registryTrustRevision,
-          grantRevision: previewed.grantRevision,
+          ...previewedConsent(previewed),
           ...(previewed.gitMetadata
             ? { gitMetadata: previewed.gitMetadata }
-            : {}),
-          dependencies: (previewed.dependencies ?? []).map(
-            (dependency) => dependency.id,
-          ),
-          ...((previewed.dependencies ?? []).some(
-            (dependency) => dependency.consent,
-          )
-            ? {
-                dependencyApprovals: (previewed.dependencies ?? []).flatMap(
-                  (dependency) =>
-                    dependency.consent
-                      ? [
-                          {
-                            id: dependency.id,
-                            permissions: dependency.consent.permissions,
-                            contentDigest: dependency.consent.contentDigest,
-                            registryTrustRevision:
-                              dependency.consent.registryTrustRevision,
-                            grantRevision: dependency.consent.grantRevision,
-                            dependencies: dependency.consent.dependencies,
-                          },
-                        ]
-                      : [],
-                ),
-              }
             : {}),
         },
       }),
@@ -813,12 +863,37 @@ export async function registry(registryUrl?: string): Promise<void> {
   await showOrSaveRegistry(registryUrl);
 }
 
+/**
+ * `station registry install <id>` (#2809). Like the direct install and the
+ * Registry view, it previews first: Station resolves and stages the entry's
+ * source, the CLI prints what Station derived from it, and only an approval
+ * the operator gives (`--yes`, or an interactive yes) is sent, bound to the
+ * digest and revisions of what was shown. Without that decision the server
+ * refuses any entry that contributes code, so an `{id}` alone never installs
+ * one.
+ */
 export async function installRegistryPlugin(
   id: string,
   parsed: ParsedCoreArgs = NO_FLAGS,
+  /** As for {@link install}: `null` when there is nobody to ask. */
+  confirm: ((question: string) => Promise<boolean>) | null = process.stdin.isTTY
+    ? promptYN
+    : null,
 ): Promise<void> {
-  const apiBase = resolveApiBase(parsed);
-  configureApiCredential(parsed, apiBase);
+  const target = resolvePluginTarget(parsed);
+  const apiBase = target.apiBase;
+  const previewed = await requestPluginPreview(
+    { registryId: id },
+    parsed,
+    target,
+  );
+  assertApprovablePreview(previewed, apiBase);
+  await approvePreviewedInstall(
+    `registry entry ${id}`,
+    previewed,
+    parsed,
+    confirm,
+  );
   let response: Response;
   try {
     response = await authenticatedFetch(
@@ -826,7 +901,7 @@ export async function installRegistryPlugin(
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id }),
+        body: JSON.stringify({ id, consent: previewedConsent(previewed) }),
       },
     );
   } catch (error) {

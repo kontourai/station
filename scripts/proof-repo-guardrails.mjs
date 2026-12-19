@@ -1414,7 +1414,9 @@ for (const [label, source, owner, helpers] of [
     'usePushNotifications',
     pushNotifications,
     './web-push-browser-registration',
-    ['syncBrowserPushSubscription', 'enableBrowserPushSubscription'],
+    // #6547 moved confirm and remove behind syncBrowserPushSubscription;
+    // the registration module's own check below keeps them called.
+    ['enableBrowserPushSubscription', 'syncBrowserPushSubscription'],
   ],
   [
     'Web Push browser registration',
@@ -1434,6 +1436,20 @@ for (const [label, source, owner, helpers] of [
     if (!called.has(helper))
       errors.push(`${label} must call ${helper} from ${owner}.`);
   }
+}
+// The sync path confirms a current subscription and removes a stale one
+// through the module's own helpers, never a hand-rolled request.
+for (const helper of [
+  'confirmBrowserPushRegistration',
+  'removeBrowserPushSubscription',
+]) {
+  if (
+    !new RegExp(`async function ${helper}\\(`).test(browserPushRegistration) ||
+    !new RegExp(`await ${helper}\\(`).test(browserPushRegistration)
+  )
+    errors.push(
+      `Web Push browser registration must define and call ${helper}.`,
+    );
 }
 
 const awaitedPushSyncCalls = collectAwaitedLocalCalls(

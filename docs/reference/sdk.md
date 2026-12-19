@@ -299,6 +299,36 @@ goes to the program. `terminalViewShortcuts(mac?)` returns these keys as
 `{key, modifiers}` in Station's shortcut vocabulary, where `cmd` is Control
 off a Mac) for a host's shortcut list.
 
+## Desktop input activity preview
+
+An installed bundle can export `activate(context: PluginActivationContext)` and
+return a synchronous disposer. Keep the context local to that activation. Both
+`audioActivity` and `deviceNotifications` are optional. On a supported local
+Station Desktop connection, call `watch` from an explicit user action. For
+example, a dictation tool can offer to pause when another app uses the input.
+
+```ts
+import type { PluginActivationContext } from '@kontourai/station-sdk';
+
+export function watchInput(context: PluginActivationContext, signal: AbortSignal) {
+  return context.audioActivity?.watch(signal, ({ browser, communication }) => {
+    showPauseSuggestion(browser || communication);
+  });
+}
+```
+
+`showPauseSuggestion` represents your own UI. The promise resolves to `denied`,
+`unavailable` or `stopped`. Abort the signal to stop. Station closes the watch on
+unload or connection change. Treat a failure as unknown activity. Each sample
+contains two booleans. Voice search may look like a call, and muted calls may
+have no signal. Do not infer consent to record or a participant's identity.
+
+For a separate notification switch, await `deviceNotifications.requestPermission()`
+and check its result before calling `send({ title, body })`. Use at most 100
+characters for the title and 240 for the body. Delivery is best effort while
+Station runs. Keep an in-app action available even if the OS accepts a banner.
+See the [native boundary](../design/native-capabilities.md#desktop-input-activity).
+
 ## Local speech and media tools
 
 The React-free `@kontourai/station-sdk/client` exports
@@ -825,6 +855,13 @@ This client cache policy leaves server read-time observations unchanged and does
 not replace dispatch authorization. Fetching session summaries directly still
 returns the latest server timestamps.
 
+`config.select` narrows one observer to a value derived from the shared rows,
+such as a count or a lookup. The selection is deep-shared, so the observer
+re-renders only when the selection changes, not on every list read while a
+session runs. It does not change the read, its freshness or its cache entry.
+Return plain objects and arrays (a `Map` is never shared) and keep `select`
+stable across renders.
+
 `useOrchestrationSessionActivityQuery(threadId, apiBase?, config?)` reads only
 one newest turn through the bounded session event-window endpoint. It has a
 separate cache by API base and Session, does not paginate older history, and
@@ -1268,8 +1305,9 @@ the caller lacks access or the recorded App is unavailable.
 Account-bound Devices admitted to a shared Task room can use the existing room
 reads, messages and presence calls subject to their Device scope and current
 membership. The account-bound allowlist does not admit the attachment routes,
-document batch settlement or agent-request routes in this slice; discovery
-reports document writing unavailable. See the [Task room API](api.md#account-bound-task-room-access)
+document batch settlement or personal agent requests. Discovery reports document
+writing unavailable. [Shared agent requests](#shared-task-agent-request-negotiation)
+have separate preview and execution checks. See the [Task room API](api.md#account-bound-task-room-access)
 for the exact leaves and action mapping.
 
 `@kontourai/station-sdk/project-task-rooms` exports
@@ -1289,6 +1327,40 @@ still supply nonempty message/prompt text. Existing bindings protect their bytes
 from age and size reclamation. See [Task room images and files](../design/task-room-agent-requests.md#images-and-files)
 for limits, persistence and mixed-version behavior.
 
+### Guest presence in a shared Task
+
+Use `@kontourai/station-sdk/project-shared-tasks` on the guest's own Station
+origin with the direct signed-in browser session. Keep the exact shared listing
+entry in `shared` and recheck the current account before and after reads.
+
+1. Pass `{ authentication: 'omit', presence: { principalId, onEvent } }` to
+   `watchProjectSharedTaskHistory` alongside the existing Brief and Chat
+   callbacks. This leaves authentication to the browser session. With no
+   `available` event, keep presence hidden.
+2. On `available` or `changed`, call
+   `readProjectSharedTaskPresence(apiBase, shared, { principalId, signal })`.
+   Render `people` as other visible participants. Show typing only for
+   entries with `typing: true`. Offer the `selfLabel` for review only if
+   `canPublish` is true.
+3. After explicit confirmation, call
+   `changeProjectSharedTaskPresence(apiBase, shared, action, { principalId, signal })`.
+   Use [show, renew and hide](api.md#shared-task-presence) for one visit.
+   Discard the lease on departure, loss of access or a changed generation.
+4. Offer a separate unchecked typing choice each visit only with
+   `canType: true`. The SDK requests typing support automatically. Older
+   hosts omit the field. After opt-in and a successful `show`, pass
+   `{ command: 'typing', generation, visitId, leaseId, sequence, typing }`
+   to the same change method. Increase `sequence` for every signal,
+   including stops. Never attach a draft. Stop on blur or opt-out and keep
+   renewing the visible visit independently.
+5. Clear the roster on `unavailable`, disconnect or failed validation.
+   A reconnect can refresh the list. Only a new confirmation may show the guest.
+
+The [client](../../packages/sdk/src/client/shared-task-presence.ts) rejects a
+different publication, duplicate people or labels, and mismatched leases. It
+limits responses to 8 KiB. Keep visit identifiers and rosters out of durable
+storage. A guest can keep reading the Task if presence is unsupported.
+
 ### Shared Task agent request negotiation
 
 The [shared client](../../packages/sdk/src/client/task-room-work.ts) uses the
@@ -1300,9 +1372,11 @@ redirects and a separate request scope. Other callers must supply a matching
 `requestScope`. Neither path falls back to personal delegation.
 
 1. Call `fetchSharedTaskRoomCapabilities` for this Task. Stop if the host
-   cannot offer the requested Agent, model and context.
-2. Call `submitSharedTaskRoomAgentRequest` with the selected Brief and
-   answer references. Keep the original intent for `fetchSharedTaskRoomRequests`
+   cannot offer the requested Agent, model and context. Older hosts without
+   `definitionBinding: required` appear unavailable.
+2. Copy the selected Agent’s `definitionFingerprint` into
+   `expectedDefinitionFingerprint`. Call `submitSharedTaskRoomAgentRequest`
+   with that selection, the Brief and answer references. Keep the original intent for `fetchSharedTaskRoomRequests`
    or `withdrawSharedTaskRoomRequest`. A withdrawal must match the original
    operation, actor, Task, Project and input digest. It can only stop waiting work.
 3. Use `fetchSharedTaskRoomResults` to discover published references and
@@ -1320,7 +1394,12 @@ Task identity, current actor ID and publication options. Preserve the exact
 `taskCreatedAt` from the shared Task. The client rejects an invalid publication
 UUID or noncanonical creation time before reading any requests. Each
 `PendingSharedTaskRoomRequest` carries the withdrawal preconditions, publication,
-Agent, model and status. It omits prompts, Brief text and selected answers.
+Agent, model, status and `target`. It omits prompts, Brief text and answer
+text. A new question has target `'new-thread'`. A follow-up has a
+`SharedResultRef` when its single verified source belongs to the destination
+thread, otherwise `'thread'`. Match the entire reference against the current
+publication list before displaying an answer number. Pass the original
+status back unchanged for withdrawal.
 
 | Status | Available action |
 | --- | --- |
@@ -1337,10 +1416,62 @@ changes to discard stale reads.
 
 A matching acknowledgement binds the operation to the SHA-256 digest of
 its recursively key-sorted JSON. A missing acknowledgement is unconfirmed.
-Check the same operation before retrying. A closed, matching refusal under
-current authority can report `not-sent`. A refused withdrawal leaves the
+Check the same operation before retrying. A local `unavailable` result after
+an Agent edit prevents a new POST but cannot settle an earlier lost reply.
+A closed, matching refusal under current authority can report `not-sent`. A refused withdrawal leaves the
 original request outstanding. A durable `refused` record was accepted into
 the journal. Only a published result proves that an answer is available.
+
+### Shared answer comments
+
+Use `@kontourai/station-sdk/shared-answer-review` in a signed-in browser
+on the publishing Station's origin. Take `scope` (`SharedTaskIdentity`) and
+`reference` (`SharedResultRef`) from the [shared Task flow](#shared-task-agent-request-negotiation).
+Before anchoring a quote, verify the answer with `fetchSharedTaskRoomResult`
+from `@kontourai/station-sdk/client`.
+
+```ts
+import { fetchSharedAnswerReview } from '@kontourai/station-sdk/shared-answer-review'
+
+const options = { authentication: 'omit', shareId, isCurrent, signal } as const
+const args = [apiBase, scope, reference, principalId] as const
+const threads = await fetchSharedAnswerReview(...args, options)
+```
+
+Use the current account's `principalId`. The client sets the
+[actor header](api.md#shared-answer-comments) and rejects caller headers,
+explicit credentials and separate request scopes. Invalidate `isCurrent`
+when authority changes. The abort signal is optional.
+
+To cache these threads, key the query with
+`sharedAnswerReviewQueryKey(principalId, reference)` from the SDK root or query
+barrel. Add a per-visit value if each visit needs its own cache entry.
+
+| Call | Result |
+| --- | --- |
+| `fetchSharedAnswerReview(...args, options)` | Read-only list of `SharedAnswerReviewThread` |
+| `createSharedAnswerReview(...args, input, options)` | Thread opened with the requested anchor, author and body |
+| `appendSharedAnswerReview(...args, threadId, input, options)` | Selected thread ending with the requested action, author and text or reason |
+
+Use the [shared commands](contracts.md#shared-answer-comments) for `input`.
+The client caps responses at 8 MiB and checks the answer reference, thread
+history and unique thread IDs. A failed read leaves the comments unknown.
+If a write lacks a matching acknowledgement, read again before acting.
+Never replay it automatically.
+
+For explicit feedback, build [`review`](contracts.md#shared-answer-comments)
+from the chosen events in open threads. Preserve each `threadId`, the event's
+index in the full history plus one, and its exact `body`. Preview
+`sharedReviewSelectionText(review)` from `@kontourai/station-contracts/task-room-work`.
+Stop if it returns `undefined`.
+
+Pass `review` to `submitSharedTaskRoomAgentRequest` as part of the request
+with the original Agent and model, an existing thread target and
+`context.results: [reference]`. Keep the whole request for reconciliation.
+Read the source review again to discover `agentReplies`. The client rejects
+repeated or earlier turns, links outside the conversation and ordinals
+that do not identify comments or replies. Verify the linked Markdown with
+`fetchSharedTaskRoomResult`.
 
 ### Project Room coordinator
 
@@ -1719,6 +1850,10 @@ Returns the navigation a plugin may read and drive: `pathname`,
 `activeConversation`, `activeChat`, `activeTab`, `isDockOpen` and
 `isDockMaximized`, plus `navigate`, `setProject`, `setLayout`, `setLayoutTab`,
 `setConversation`, `setActiveChat` and `setDockState`.
+
+For a personal Board, `navigate('/boards/my-board', { tab: 'review' })`
+selects the matching declared tab, even if that Board is already open. A missing
+or unrecognized tab opens the first tab. Project layouts use `setLayoutTab`.
 
 #### `useDockState(): { isOpen: boolean; setOpen: (v: boolean) => void; toggle: () => void }`
 
@@ -2352,8 +2487,23 @@ The catalog and transcript load on demand.
 `useImportExternalSessionHistory(scope)` accepts a catalog ID and an
 `AbortSignal` and a client operation ID. It saves bounded batches and returns the saved thread ID.
 Canceling keeps the batches an earlier request committed, and a later request
-can resume from the saved cursor. A canceled or failed first batch saves nothing. Use the Station's **Third-party history** preview
-availability before mounting these queries.
+can resume from the saved cursor. A canceled or failed first batch saves nothing.
+
+The `@kontourai/station-sdk/external-session-history-settings-query` subpath
+exports `useExternalSessionHistorySettingsQuery(scope, { enabled? })`, which
+reads the owner-only setting and its per-provider consents, and
+`useUpdateExternalSessionHistorySettings(scope)` saves a partial
+`ExternalSessionHistorySettingsUpdate`; it refreshes the setting, the feature
+preview catalog and the history listings. The plain client functions are
+`fetchExternalSessionHistorySettings` and
+`updateExternalSessionHistorySettings`. The setting has its own subpath so
+the history browser and Settings load no shared module.
+
+Gate on the `external-session-history` entry of `useFeaturePreviewsQuery`:
+mount the history queries while it is `enabled`, and read or change the
+setting only when it is also `graduated: true`. An older host lists it
+without `graduated` and has no settings route. A refused request rejects
+with a `StationHttpError` whose `code` is `feature_preview_disabled`.
 
 ### Unified search (backend and SDK slice)
 
@@ -3476,52 +3626,84 @@ Import this exceptional-path API from
 prevents the parser and transport from joining the initial application bundle
 through the root SDK barrel.
 
-### `sendMessage(agentSlug, content, options?): Promise<any>`
+### `sendMessage(agentSlug, content, options?): Promise<SendMessageResult>`
 
-Posts to the framework's `/agents/:id/text` route and returns its JSON response.
-This is not the canonical orchestration chat/Session API and does not dispatch
-an arbitrary external-engine Agent. Use the bound chat actions or the
+Posts `{ input, model? }` to Station's `POST /agents/:slug/invoke` and resolves
+with the Agent's reply. The route runs one turn of an active Station-engine
+Agent without a conversation or Dock entry, so the only option is `model`. To
+continue a conversation or send attachments, use `streamMessage`. This is not
+the canonical orchestration chat/Session API and does not dispatch an
+arbitrary external-engine Agent. Use the bound chat actions or the
 [Session API](./session-api.md) for that workflow. Request authorization,
 available runtime Agents and provider configuration still apply.
 
 ```ts
 interface SendMessageOptions {
   model?: string;
-  conversationId?: string;
-  userId?: string;
-  attachments?: Array<{ type: string; content: string; mimeType?: string }>;
+}
+
+interface SendMessageResult {
+  text: string;
+  runId?: string; // the native invocation record; older servers omit it
 }
 ```
 
 ```ts
-const result = await sendMessage('my-agent', 'Hello', { conversationId: 'abc' });
+const { text } = await sendMessage('my-agent', 'Hello');
 ```
 
-### `streamMessage(agentSlug, content, options?): Promise<void>`
+A refusal, such as 404 for an unknown Agent, rejects with the route's `error`
+text. A received response with no reply text rejects as an invalid response.
+Like `invokeAgent`, a 409 uncertainty envelope, or a response lost after the
+request was sent, rejects with `NativeInvocationIndeterminateError`. Work may
+have started, so do not retry automatically.
 
-Posts to the framework's `/agents/:id/stream` route. `onChunk` receives decoded
-transport chunks, including SSE framing; the helper does not parse them into
-message text or canonical Session events. Transport chunk boundaries are not
-event boundaries. `onComplete` means the response body ended, not that a
-canonical turn-completion receipt was observed.
+### `streamMessage(agentSlug, content, options?): Promise<StreamMessageResult>`
+
+Posts one user turn to Station's `POST /api/agents/:slug/chat`, the same route
+and request body as `streamConversationTurn`. It reads the route's server-sent
+events and resolves once Station sends `[DONE]`. `model`, `conversationId` and
+`userId` travel in the request's `options`. `attachments` (`{ data, type }`,
+where `data` is a URL or data URL and `type` its media type) become file parts
+of the user message.
 
 ```ts
-interface StreamMessageOptions extends SendMessageOptions {
-  onChunk?: (chunk: string) => void;
-  onComplete?: () => void;
+interface StreamMessageOptions {
+  model?: string;
+  conversationId?: string; // omit to start a new conversation
+  userId?: string; // the conversation owner; defaults to the signed-in user
+  attachments?: ChatAttachmentInput[];
+  onChunk?: (text: string) => void;
+  onComplete?: (result: StreamMessageResult) => void;
   onError?: (error: Error) => void;
 }
+
+interface StreamMessageResult {
+  text: string; // every text delta, joined
+  conversationId?: string;
+  clientTurnId?: string; // from the X-Station-Client-Turn-Id header
+  finishReason?: string;
+}
 ```
 
 ```ts
-await streamMessage('my-agent', 'Explain this', {
-  onChunk: (chunk) => rawStreamParser.feed(chunk),
-  onComplete: () => rawStreamParser.end(),
+const { text, conversationId } = await streamMessage('my-agent', 'Explain this', {
+  onChunk: (delta) => output.append(delta),
 });
+await streamMessage('my-agent', 'And then?', { conversationId });
 ```
 
-`rawStreamParser` is caller-supplied and must understand the framework's event
-format. For Station's user-facing chat, prefer its canonical Session stream.
+`onChunk` receives each reply text delta, in order. Other frames, such as
+reasoning, tool and approval frames, are not surfaced. A turn that waits for a
+tool approval waits for the person to answer it in Station. `onComplete`
+receives the value the call resolves to. `onError` receives the error the call
+rejects with, once. A refused request rejects with `StationHttpError` (`status`,
+the route's `message`, `code`, `details`, and `outcome: 'indeterminate'` for a
+turn that may already have run). An `error` frame, a malformed frame, or a body that ends
+before `[DONE]` rejects with `StreamMessageError` (`code` and `statusCode` when
+the frame carried them). After an `error` frame the helper reads on to
+`[DONE]`, so the route can settle the turn. For Station's user-facing chat,
+prefer its canonical Session stream.
 
 ### `invokeAgent(agentSlug, content, options?): Promise<any>`
 
@@ -5943,12 +6125,24 @@ agentQueries.stats(agentSlug, conversationId)        // GET /agents/:slug/conver
 
 ### Search a registered file source
 
+Knowledge rebuild, migration and search reject with a `StationHttpError`
+whose `code` is `no_embedding_provider` when no usable embedding provider is
+available. Branch on that code, not on the message, which may be reworded.
+
 With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
 `searchKnowledgeIndexWithReport` takes `localRegistrationId` together with one
 ID in `rootIds` for a direct record search. Check that the current Station offers
 and enables the preview before sending this option. Older hosts can ignore
 unknown options and use an embedding connection. A direct response reports
 `index.mode === 'local'`, `index.skippedRoots` and `index.scanLimitReached`.
+
+For a file graph, pass `expectedRegistrationId` and the active `requestScope`
+to `getKnowledgeGraph` or `useKnowledgeGraphQuery`. The client rejects a
+missing or changed registration in the response, including on older hosts.
+The hook separates pinned results by authority and registration. Show
+`partial` when present and true. `edgesTruncated` indicates the link limit
+was reached. A missing edge can also reflect a record scan limit.
+
 For `markdown-folder`, pass `validateKnowledgeRoot`’s `folderIdentity` back
 as `expectedFolderIdentity` to `createKnowledgeRoot` with the same path.
 If the folder changes, check it again before connecting. Use direct search. Show `index.incompleteRoots` when
@@ -6103,7 +6297,12 @@ removing a rating through the SDK invalidates all three views. Use
 
 Analysis requests share one active job. Re-rating, removing feedback, clearing
 analysis, or stopping the service prevents older model results from being
-published. Existing model calls settle before queued work starts. Unchanged
+published. Another Station process sharing the same home is fenced too, but
+not completely: the store keeps an analysis epoch that clearing advances, and
+a summary publishes only while its analyzed ratings are unchanged. With no
+cross-process lock, a clear that lands between the final file check and the
+atomic write can still be overwritten. Existing model calls
+settle before queued work starts. Unchanged
 summary prompts reuse their cached result; changed inputs are not identified by
 rating count alone. Invalid model output remains an error rather than being
 saved as analyzed feedback.
@@ -7404,6 +7603,12 @@ A refresh that observes a pull request merged also lets Station reconcile the
 Tasks a person opted in to closing on merge when the caller holds the operate tier;
 it changes nothing in what the read returns (see the [API reference](api.md#keep-a-declared-output)).
 
+`getPullRequestReferences(apiBase, { project, thread?, search?, ref? },
+options?)` reads the composer's `#` menu list for the repository a Project's
+checkout (or the Session's worktree) resolves to: recent pull requests, a
+search, or one number. A Station with the Pull request references preview
+off rejects it with `StationHttpError` code `feature_preview_disabled`.
+
 The [client](../../packages/sdk/src/client/conversation-pull-request-links.ts)
 and [route/store boundary](../../src-server/routes/pull-requests/conversation-pull-request-links.ts)
 own explicit links separately from provider-derived or Task-kept references.
@@ -8245,6 +8450,9 @@ use these same fetchers.
 
 ### Task review threads
 
+For a published answer in a guest browser, use the
+[shared answer comments client](#shared-answer-comments).
+
 `taskCodeReviewQueryKey(scope, projectId, taskId, taskCreatedAt)`,
 `useTaskCodeReviewQuery(scope, projectId, taskId, taskCreatedAt, enabled)` and
 `useRequestTaskCodeReviewMutation(scope, projectId, taskId, taskCreatedAt)`
@@ -8548,3 +8756,15 @@ state on eligible account rows. `useProviderAllowanceMutation(scope)` submits a
 single account's accepted notice revision or withdraws it with `null`. It uses
 the captured host authority and the server requires the operator to make this
 choice. See [Engine accounts and usage](api.md#engine-accounts-and-usage).
+
+
+## Live engine mode
+
+`setSessionEngineMode` from `@kontourai/station-sdk/client` (or its own
+`@kontourai/station-sdk/client/session-engine-mode` subpath, to load it on use)
+applies an advertised
+mode to an idle session. Pass the exact session ID and capture the owning
+Station’s request scope. The result distinguishes an applied mode, a refusal,
+an indeterminate response, and an unavailable route on an older Station.
+When Station recognizes the route but the session is unavailable, the SDK
+returns a refusal with reason `session-unavailable`.

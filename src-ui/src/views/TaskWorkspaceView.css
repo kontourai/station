@@ -1483,6 +1483,8 @@
   margin-bottom: var(--k-space-2);
 }
 .task-room-avatars {
+  /* Keep the status menu in place while the first participant loads. */
+  min-inline-size: var(--room-avatar-size, var(--k-space-6));
   margin-left: auto;
 }
 .task-room-avatars ul {
@@ -1893,10 +1895,10 @@
   padding-inline: var(--k-space-1);
   font-weight: 600;
 }
-.task-room-message-text:has(.task-room-mention) > div {
+.task-room-message-text[data-leading-mention] > div {
   display: inline;
 }
-.task-room-message-text:has(.task-room-mention) > div > p:first-child {
+.task-room-message-text[data-leading-mention] > div > p:first-child {
   display: inline;
 }
 .task-room-status .action-overflow__trigger {

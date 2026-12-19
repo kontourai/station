@@ -40,7 +40,7 @@ import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview'
 import { conversationAccessFor } from '../../connections/station-connection';
 import { outboundStationIdentity } from '../../connections/station-state';
 import { useActiveChatActions } from '../../contexts/ActiveChatsContext';
-import { type AgentData, useAgents } from '../../contexts/AgentsContext';
+import { useAgents } from '../../contexts/AgentsContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { isTurnInFlight } from '../../contexts/active-chats-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
@@ -124,6 +124,7 @@ import { turnToolsRunning } from '../../utils/turn-tools-running';
 import { requestsWaitingOnUser } from '../../utils/waiting-approvals';
 import { Button } from '../Button';
 import { ChatEmptyState } from '../chat/ChatEmptyState';
+import type { ChatInputArea } from '../chat/ChatInputArea';
 import {
   ConversationCompanionContext,
   HtmlReplyChoiceDraftContext,
@@ -159,7 +160,7 @@ import { useChatStatusPill } from '../chat-dock/useChatStatusPill';
 import { useSessionWorktreeFacts } from '../chat-dock/useSessionWorktree';
 import { ContextPercentage } from '../conversation-stats/ContextPercentage';
 import ProgressSilenceObservation from '../home/ProgressSilenceObservation';
-import { AgentIcon } from '../icons/AgentIcon';
+import { AgentIcon, agentIconEngineId } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { resolveNewChatAgentEnable } from '../modals/new-chat-agent-enable';
 import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
@@ -399,8 +400,11 @@ export interface ConversationBodyProps {
   secondaryActions?: ComposerActionsMenuProps;
   onOpenAgentHandoff?: () => void;
   modelAgentChoices?: {
-    agents: readonly AgentData[];
-    onSelect: (agent: AgentData) => void;
+    agents: () => readonly import('../../hooks/useAgentModelCatalog').AgentModelEntry[];
+    defaultAgentSlug?: string;
+    renderConfirmation?: NonNullable<
+      React.ComponentProps<typeof ChatInputArea>['renderModelConfirmation']
+    >;
   };
   agentHandoffTriggerRef?: React.RefObject<HTMLButtonElement | null>;
   onOpenBackgroundTasks?: () => void;
@@ -742,6 +746,14 @@ function LiveConversationBody({
       ? activeSession.conversationId
       : undefined;
   const settled = useSettledConversation(settledConversationId, turnInFlight);
+  const isSettled = Boolean(settled);
+  const settledFooter = useMemo(
+    () =>
+      isSettled ? (
+        <SettledConversationFooter conversationId={settledConversationId} />
+      ) : undefined,
+    [isSettled, settledConversationId],
+  );
   const worktreeSettlement = useSessionWorktreeFacts(settledConversationId).data
     ?.settlement;
   const unavailableWorktreeNotice =
@@ -878,6 +890,17 @@ function LiveConversationBody({
   // server's own refusal still stands.
   const callerAccess = conversationAccessFor(activeSession, station);
   const callerMayContinue = callerAccess?.continue !== false;
+  // The composer's `#` menu: this host's own chat in a Project, while the
+  // Pull request references preview is on. Absent, `#` stays text.
+  // The composer's `#` menu: this host's own chat, while the Pull request
+  // references preview is on. The composer builds its target.
+  const pullRequestConversationId =
+    visibilityFlags.has('pull-request-references') &&
+    callerMayContinue &&
+    !activeSession.replay &&
+    (!station || station.routeKind === 'host')
+      ? activeSession.conversationId
+      : undefined;
   const [visualTarget, setVisualTarget] = useState<string>();
   const visualScope =
     visibilityFlags.has('visual-assistance') &&
@@ -1301,32 +1324,52 @@ function LiveConversationBody({
       ),
     [transcript.events],
   );
-  const historyElisionNotice = elidedHistoryText ? (
-    <details
-      className="history-elided chat-dock__history-elided"
-      data-testid="chat-dock-history-elided"
-    >
-      <summary>Some recorded details are omitted</summary>
-      {elidedHistoryText}
-    </details>
-  ) : undefined;
-  const historyFailureNotice = historyFailure ? (
-    <div className="session-history-error" role="alert">
-      <strong>Session history is unavailable.</strong>
-      <span className="session-history-error__detail">
-        {transcript.upgradeRequired
-          ? ' Update Station to use bounded managed-session history.'
-          : ` ${describeStationFailure(transcript.error, station).body}`}
-      </span>
-      <button
-        type="button"
-        className="button button--secondary session-history-error__retry"
-        onClick={() => void transcript.reload()}
-      >
-        Retry
-      </button>
-    </div>
-  ) : undefined;
+  // The notices below reach the memoized transcript as props, so each keeps
+  // its element until what it shows changes; a fresh element per render
+  // would redraw the list on every composer key.
+  const historyElisionNotice = useMemo(
+    () =>
+      elidedHistoryText ? (
+        <details
+          className="history-elided chat-dock__history-elided"
+          data-testid="chat-dock-history-elided"
+        >
+          <summary>Some recorded details are omitted</summary>
+          {elidedHistoryText}
+        </details>
+      ) : undefined,
+    [elidedHistoryText],
+  );
+  const reloadHistory = transcript.reload;
+  const historyUpgradeRequired = transcript.upgradeRequired;
+  const historyError = transcript.error;
+  const historyFailureNotice = useMemo(
+    () =>
+      historyFailure ? (
+        <div className="session-history-error" role="alert">
+          <strong>Session history is unavailable.</strong>
+          <span className="session-history-error__detail">
+            {historyUpgradeRequired
+              ? ' Update Station to use bounded managed-session history.'
+              : ` ${describeStationFailure(historyError, station).body}`}
+          </span>
+          <button
+            type="button"
+            className="button button--secondary session-history-error__retry"
+            onClick={() => void reloadHistory()}
+          >
+            Retry
+          </button>
+        </div>
+      ) : undefined,
+    [
+      historyFailure,
+      historyUpgradeRequired,
+      historyError,
+      station,
+      reloadHistory,
+    ],
+  );
   // The empty filler's loading wait (the filler names the wait itself).
   const showLoadingSkeleton = conversationLoading && !historyFailureNotice;
   const loadingLabel = transcript.catchingUp ? 'Catching up' : 'Loading chat';
@@ -1545,11 +1588,19 @@ function LiveConversationBody({
   const [removingMessages, setRemovingMessages] = useState<Set<string>>(
     new Set(),
   );
-  const ephemeralMessages = activeSession.messages.filter((m) => m.ephemeral);
+  // Both feed `renderOverride`, the transcript's memoized prop, so each keeps
+  // its identity until the messages change rather than per composer key.
+  const ephemeralMessages = useMemo(
+    () => activeSession.messages.filter((m) => m.ephemeral),
+    [activeSession.messages],
+  );
   const sendFailureNotice = latestSendFailureLine(
     activeSession.messages.filter((message) => !message.deliveryNotice),
   );
-  const staleSendFailures = staleSendFailureIds(activeSession.messages);
+  const staleSendFailures = useMemo(
+    () => staleSendFailureIds(activeSession.messages),
+    [activeSession.messages],
+  );
   const queuedRetry = latestQueuedRetryNotice(
     activeSession.messages,
     activeSession.status === 'queued',
@@ -1803,7 +1854,8 @@ function LiveConversationBody({
     ?.filter(
       (model) =>
         model.executionAgentId === activeSession.executionAgentId ||
-        (onExecutionModelSelect && model.available !== false),
+        // Another engine is offered only when this client can start it.
+        (onExecutionModelSelect !== undefined && model.available !== false),
     )
     .map((model) =>
       model.executionAgentId === activeSession.executionAgentId
@@ -1825,7 +1877,7 @@ function LiveConversationBody({
           : model,
     );
   const scopedPickerModels =
-    chatWorkspace || (activeSession.agentSlug && availableModels.length > 0)
+    activeSession.agentSlug && availableModels.length > 0
       ? [
           ...availableModels.map((model) => ({
             ...model,
@@ -1892,6 +1944,9 @@ function LiveConversationBody({
   // review) — same pattern as `inputRef` above.
   const sendRef = useRef(chatInput.handleSend);
   sendRef.current = chatInput.handleSend;
+  // Whether there is a draft decides the terminal-session row's New chat; the
+  // text itself is read at the click, so only crossing empty redraws rows.
+  const hasDraft = chatInput.input.trim() !== '';
 
   // Dock-specific message overrides: ephemeral messages and system events
   const renderOverride = useCallback(
@@ -1920,13 +1975,13 @@ function LiveConversationBody({
             isRemoving={removingMessages.has(messageId)}
             onDismiss={() => handleDismissEphemeral(messageId)}
             msg={
-              msg.terminalSession && chatInput.input.trim() && onNewChat
+              msg.terminalSession && hasDraft && onNewChat
                 ? {
                     ...msg,
                     action: {
                       label: 'New chat',
                       handler: () =>
-                        void Promise.resolve(onNewChat(chatInput.input)).catch(
+                        void Promise.resolve(onNewChat(inputRef.current)).catch(
                           surfaceRecoveryFailure,
                         ),
                     },
@@ -1934,11 +1989,10 @@ function LiveConversationBody({
                 : msg
             }
             onAction={
-              (msg.terminalSession && chatInput.input.trim() && onNewChat) ||
-              msg.action
+              (msg.terminalSession && hasDraft && onNewChat) || msg.action
                 ? () => {
                     if (msg.terminalSession && onNewChat) {
-                      void Promise.resolve(onNewChat(chatInput.input))
+                      void Promise.resolve(onNewChat(inputRef.current))
                         .then(() => clearEphemeralMessages(activeSession.id))
                         .catch(surfaceRecoveryFailure);
                     } else {
@@ -2150,7 +2204,7 @@ function LiveConversationBody({
       activeSession.agentConnectionId,
       navigate,
       renderedSession.messages,
-      chatInput.input,
+      hasDraft,
       clearEphemeralMessages,
       handleDismissEphemeral,
       onNewChat,
@@ -2404,11 +2458,7 @@ function LiveConversationBody({
               renderAfterMessage,
               emptyState: historyFailureNotice,
               historyNotice: historyElisionNotice,
-              transcriptFooter: settled ? (
-                <SettledConversationFooter
-                  conversationId={settledConversationId}
-                />
-              ) : undefined,
+              transcriptFooter: settledFooter,
               hasOlderMessages: transcript.enabled && transcript.hasMore,
               // #2316: the pending-approvals strip derives from the window's
               // events inside the lazily loaded list.
@@ -2465,7 +2515,9 @@ function LiveConversationBody({
           data-chat-stream-status={activeSession.id}
           title="Live updates are paused; the remote request may still be running."
         >
-          <span>{streamStatus.label}</span>
+          <span className="chat-stream-status__label">
+            {streamStatus.label}
+          </span>
           {streamStatus.blocked && (
             <button
               type="button"
@@ -3513,6 +3565,7 @@ function LiveConversationBody({
             mentionProjectSlug={activeSession.projectSlug}
             mentionRequestScope={mentionRequestScope}
             mentionAuthority={mentionAuthority}
+            pullRequestConversationId={pullRequestConversationId}
             attachments={queueEditing ? [] : chatInput.attachments}
             textareaRef={chatInput.textareaRef}
             onEnabledChange={onComposerEnabledChange}
@@ -3615,12 +3668,38 @@ function LiveConversationBody({
             pickerModels={
               stagedAgentChange?.models ?? scopedPickerModels ?? pickerModels
             }
-            modelFavoriteCatalog={stagedAgentChange?.models ?? executionModels}
-            modelAgentChoices={modelAgentChoices}
             modelAgentSlug={
               stagedSelection?.agent.slug ?? activeSession.agentSlug
             }
-            onModelOpenEngines={() => navigate('/customize/engines')}
+            modelAgents={() => {
+              const slug =
+                stagedSelection?.agent.slug ?? activeSession.agentSlug;
+              const entries = modelAgentChoices?.agents() ?? [];
+              const catalogEntry = entries.find((entry) => entry.slug === slug);
+              const current = {
+                ...agent,
+                ...catalogEntry,
+                slug,
+                name:
+                  stagedSelection?.agent.name ??
+                  catalogEntry?.name ??
+                  agent?.name ??
+                  activeSession.agentName ??
+                  slug,
+                models:
+                  stagedAgentChange?.models ??
+                  scopedPickerModels ??
+                  pickerModels ??
+                  availableModels,
+              };
+              return catalogEntry
+                ? entries.map((entry) =>
+                    entry === catalogEntry ? current : entry,
+                  )
+                : [...entries, current];
+            }}
+            defaultModelAgentSlug={modelAgentChoices?.defaultAgentSlug}
+            renderModelConfirmation={modelAgentChoices?.renderConfirmation}
             currentExecutionAgentId={
               stagedAgentChange ? undefined : activeSession.executionAgentId
             }
@@ -3646,6 +3725,7 @@ function LiveConversationBody({
                   : secondaryActions
             }
             agentIcon={agent && <AgentIcon agent={agent} size="small" />}
+            agentIconEngine={agent && agentIconEngineId(agent)}
             agentLabel={
               stagedSelection?.agent.name ??
               agent?.name ??
@@ -3688,6 +3768,13 @@ function LiveConversationBody({
             approvalModeOverride={sessionApprovalOverride(activeSession)}
             acpSessionModes={advertisedAcpSession.modes}
             acpApproval={acpApproval}
+            acpModeDisabledReason={
+              connectionRecord?.readOnly || activeSession.replay
+                ? 'This session is read-only.'
+                : !activeSession.orchestrationSessionStarted
+                  ? 'Send a message to start the session.'
+                  : undefined
+            }
             acpCurrentModeId={activeSession.currentModeId ?? undefined}
             acpRequestedModeId={
               typeof activeSession.requestedProviderOptions?.mode === 'string'
@@ -3760,15 +3847,12 @@ function LiveConversationBody({
                 return;
               }
               if (model.executionAgentId !== activeSession.executionAgentId) {
-                if (
-                  onExecutionModelSelect &&
-                  (!chatWorkspace || !engineChangeBlockedReason)
-                ) {
+                if (onExecutionModelSelect && !engineChangeBlockedReason) {
                   chatInput.handleModelClose();
                   onExecutionModelSelect(model);
                   return;
                 }
-                if (chatWorkspace) return;
+                return;
               }
               if (chatInput.canModelSelect) {
                 chatInput.handleModelSelect(model, keepPickerOpen);
@@ -3795,9 +3879,7 @@ function LiveConversationBody({
             }
             onModelClose={chatInput.handleModelClose}
             onModelOpen={
-              chatWorkspace || stagedAgentChange || hasExecutionAlternatives
-                ? chatInput.openModelForExecution
-                : chatInput.handleModelOpen
+              chatInput.openModelForExecution ?? chatInput.handleModelOpen
             }
             onModelRuntimeOptionChange={
               stagedAgentChange?.changeOption ??

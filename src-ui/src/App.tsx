@@ -9,6 +9,7 @@ import {
   useQueryClient,
 } from '@kontourai/station-sdk';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AfterFirstView } from './app-shell/AfterFirstView';
 import { AppViewContent } from './app-shell/AppViewContent';
 import { LayoutChatPlacementContext } from './app-shell/chat-placement';
 import {
@@ -21,6 +22,10 @@ import { PromptLinkHost } from './app-shell/PromptLinkHost';
 import { resolveLayoutChatPlacement } from './app-shell/project-layout-kind';
 import { MainRegionSurface, RegionShells } from './app-shell/RegionShells';
 import { resolveHomeSurface } from './app-shell/resolve-home-surface';
+import {
+  commitRouteChange,
+  renderedLocationPathname,
+} from './app-shell/route-view-transition';
 import {
   getLegacyPathRedirect,
   getParentView,
@@ -130,7 +135,7 @@ const loadServerEventsMount = () =>
 
 import { useActiveStationName } from './hooks/useActiveStationName';
 import { useFeatureSettings } from './hooks/useFeatureSettings';
-import { useFocusReporter } from './hooks/useFocusReporter';
+import { FocusReporter } from './hooks/useFocusReporter';
 import { useFoldSplit } from './hooks/useFoldSplit';
 import { useIsMobile } from './hooks/useIsMobile';
 import { useKeyboardShortcut } from './hooks/useKeyboardShortcut';
@@ -215,9 +220,6 @@ function App({
   useTurnNotificationReads();
   // Register the listener before the lazy transport can start.
   useServerEventsListener();
-  // #2585: tell Station whether this document is being looked at, so
-  // notification delivery can avoid interrupting a surface already in use.
-  useFocusReporter();
   // archive#1223: invalidate the persisted (cache-first) query whitelist the
   // moment the connection is confirmed reachable, so restored/stale data is
   // immediately followed by a fresh refetch.
@@ -283,17 +285,21 @@ function App({
   });
 
   // Navigation functions (declared early so useEffect closures can reference them)
+  //
+  // A view with an address only commits through it: the store announces the
+  // committed URL and the location listener below derives the view from it.
+  // Setting the view first showed the destination before the unsaved-changes
+  // guard had answered, and left it under the old URL when the guard kept
+  // the person where they were.
   const navigateToView = useCallback(
     (view: NavigationView) => {
-      setCurrentView(view);
       if (view.type === 'layout') {
         setLayout(view.projectSlug, view.layoutSlug);
         return;
       }
       const path = getPathForView(view);
-      if (path) {
-        navigate(path);
-      }
+      if (path) navigate(path);
+      else setCurrentView(view);
     },
     [navigate, setLayout],
   );
@@ -314,12 +320,16 @@ function App({
   const showSurface = useShowSurface();
   const showHome = useCallback(() => showSurface('home'), [showSurface]);
 
-  // Listen for path changes (back/forward navigation)
+  // Listen for path changes (back/forward navigation). A page transition
+  // that is waiting to capture the outgoing page holds this read until it
+  // has (`commitRouteChange`); otherwise it applies at once, as it always did.
   useEffect(() => {
     const handlePathChange = () => {
       if (navigationStore.traversalAwaitsGuard) return;
-      setCurrentView(
-        resolveCurrentLocation({ lastProject, lastProjectLayout }),
+      commitRouteChange(() =>
+        setCurrentView(
+          resolveCurrentLocation({ lastProject, lastProjectLayout }),
+        ),
       );
     };
 
@@ -492,14 +502,17 @@ function App({
     currentView.type === 'chats' &&
     !currentView.usage &&
     visibility.previewsLoading;
+  // The live pathname, except while an opt-in page transition holds the
+  // outgoing page for capture (`renderedLocationPathname`).
+  const routePathname = renderedLocationPathname();
   const displayCurrentView: NavigationView =
-    window.location.pathname === '/'
+    routePathname === '/'
       ? { type: 'home' }
       : currentView.type === 'chats' &&
           !currentView.usage &&
           !chatWorkspace.enabled &&
           !chatsPreviewPending
-        ? { type: 'not-found', path: window.location.pathname }
+        ? { type: 'not-found', path: routePathname }
         : currentView;
   const isPanePopOut =
     isSecondaryWindow && displayCurrentView.type === 'workspace-pane';
@@ -688,7 +701,7 @@ function App({
   // scroll memory belongs here rather than in any route. Keyed on pathname —
   // the same key an in-app navigation and a browser Back both land on.
   const contentViewRef = useRef<HTMLDivElement>(null);
-  useScrollRestoration(contentViewRef, window.location.pathname);
+  useScrollRestoration(contentViewRef, routePathname);
   // On a folded display the route outlet keeps its column off the crease
   // (`.fold-avoid-crease`); a split layout inside it snaps to the crease
   // itself instead.
@@ -768,11 +781,17 @@ function App({
             {/* archive#2773: a rejected chunk is cached by React forever, and these mount
           above the whole shell — an unguarded 404 after a deploy rebuilt
           dist-ui would blank the app rather than lose one piece of chrome. */}
-            <LazyBoundary
-              load={loadStationLaunchChecks}
-              pending={null}
-              componentProps={{ apiBase: API_BASE }}
-            />
+            <AfterFirstView>
+              {/* #2585: tell Station whether this document is being looked
+                at, so notification delivery can avoid interrupting a surface
+                already in use. */}
+              <FocusReporter />
+              <LazyBoundary
+                load={loadStationLaunchChecks}
+                pending={null}
+                componentProps={{ apiBase: API_BASE }}
+              />
+            </AfterFirstView>
             <LazyBoundary
               load={loadOutboundQueueFlushMount}
               pending={null}
@@ -880,7 +899,7 @@ function App({
                         <WorkspaceStationState />
                       )}
                       <SetupReturnNotice />
-                      {window.location.pathname === '/' ? (
+                      {routePathname === '/' ? (
                         // #928 C2a: `/` renders the `main` region's occupant.
                         // Home (the default, and what a null occupant means) is
                         // `renderHomeRoute` above; any other surface renders its

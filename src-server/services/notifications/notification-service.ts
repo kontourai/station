@@ -484,12 +484,23 @@ export class NotificationService {
    * record — those belong to `scheduleEnveloped`, so a caller cannot forge an
    * agent's provenance or squat (and then dismiss) an agent's dedupe key.
    * Records squatted on an `agent:` tag before this upgrade are not migrated.
+   *
+   * #6083: `dedupe.occurrenceKey` is for an in-process producer whose dedupe
+   * tag can name more than one occurrence over time, such as an approval
+   * request ID an engine reuses on a thread. The occurrence is the string at
+   * `metadata[occurrenceKey]`. A record under the tag for a different
+   * occurrence is that earlier occurrence's history, whatever its status: it
+   * gives up the tag (and is expired if it was still live), and this
+   * occurrence gets a new record of its own. A schedule for the same
+   * occurrence dedupes as without it, so a dismissal or a settlement of it
+   * stands.
    */
   async schedule(
     source: string,
     opts: ScheduleNotificationOpts,
+    dedupe?: { occurrenceKey: string },
   ): Promise<Notification> {
-    return this.scheduleUntrusted(source, opts, false);
+    return this.scheduleUntrusted(source, opts, false, dedupe?.occurrenceKey);
   }
 
   /**
@@ -534,6 +545,7 @@ export class NotificationService {
     source: string,
     opts: ScheduleNotificationOpts,
     fromRequest: boolean,
+    occurrenceKey?: string,
   ): Promise<Notification> {
     const metadata = jsonSafeMetadata(opts.metadata);
     if (Object.hasOwn(metadata, 'envelope'))
@@ -558,8 +570,15 @@ export class NotificationService {
         (!fromRequest && tag.startsWith(REST_NOTIFICATION_DEDUPE_PREFIX)))
     )
       throw new NotificationReservedFieldError('dedupeTag');
-    return (await this.scheduleRecord(source, opts, metadata, undefined))
-      .notification;
+    return (
+      await this.scheduleRecord(
+        source,
+        opts,
+        metadata,
+        undefined,
+        occurrenceKey,
+      )
+    ).notification;
   }
 
   /**
@@ -829,12 +848,14 @@ export class NotificationService {
     opts: ScheduleNotificationOpts,
     metadata: Record<string, unknown>,
     envelope: NotificationEnvelopeV1 | undefined,
+    occurrenceKey?: string,
   ): Promise<{
     notification: Notification;
     created: boolean;
     updated: boolean;
   }> {
     let displaced: string | undefined;
+    let superseded: StoredNotification | undefined;
     let remaining = 0;
     let actionsChanged = false;
     let tombstoned = false;
@@ -877,6 +898,40 @@ export class NotificationService {
             Object.hasOwn(existing.metadata ?? {}, 'envelope')
           ) {
             throw new NotificationReservedFieldError('dedupeTag');
+          }
+          // #6083: a record for an earlier occurrence of this tag keeps its
+          // own status as history and releases the tag, so this occurrence
+          // is delivered as a new, live record. Known limits: a record
+          // mid-action (an action lease) keeps the tag, and this schedule
+          // then returns it unchanged, so the new occurrence gets no record
+          // of its own and nothing here schedules it again once the action
+          // settles; and a retention tombstone keeps no occurrence, so a tag
+          // reused after its record was pruned stays settled.
+          const occurrence =
+            occurrenceKey === undefined ? undefined : metadata[occurrenceKey];
+          const previous =
+            occurrenceKey === undefined
+              ? undefined
+              : existing?.metadata?.[occurrenceKey];
+          if (
+            existing &&
+            !existing.actionLease &&
+            typeof occurrence === 'string' &&
+            typeof previous === 'string' &&
+            occurrence !== previous
+          ) {
+            const { dedupeTag: _released, ...history } =
+              existing.metadata ?? {};
+            existing.metadata = history;
+            if (
+              existing.status === 'delivered' ||
+              existing.status === 'pending'
+            )
+              existing.status = 'expired';
+            existing.updatedAt = now;
+            existing.revision += 1;
+            superseded = existing;
+            existing = undefined;
           }
           if (existing) {
             // archive#1912: a dismissal is a real, terminal user decision.
@@ -1007,6 +1062,13 @@ export class NotificationService {
         };
       },
     );
+    if (superseded && created) {
+      this.clearTimer(superseded.id);
+      this.eventBus.emit(
+        SERVER_EVENTS.NOTIFICATION_UPDATED,
+        toPublicNotification(superseded),
+      );
+    }
 
     if (displaced) {
       this.clearTimer(displaced);

@@ -837,16 +837,21 @@ coordinator tools or credentials; designations are kept. `station-runtime.ts`
 binds it and hands it to the routes, the wake, Station Control caller records
 and Project supervision.
 
-The default-off coordinator-picture preview, which also needs
-`coordinator-session`, adds bounded, person-scoped conversation notes. The bound designated caller writes through Station Control;
-the person and coordinator reads recheck each conversation's access. Finished
-notes expire after seven days. Deleting a conversation removes every person's
-note about it (`forgetConversation`). An unreadable note is hidden and kept,
-but a full picture drops the oldest note its person can no longer read to
-admit a new one (the route passes the person's read check, not the narrower
-coordinator scope).
-The preview and normal caller scope both gate the
-operation; the picture is authored context, not an authoritative live status.
+The coordinator also keeps bounded, person-scoped conversation notes (the
+working picture), part of Coordinator chat since the `coordinator-picture`
+preview graduated on 2026-12-18. The bound designated caller writes through
+Station Control; the person and coordinator reads recheck each conversation's
+access. Finished notes expire after seven days. Deleting a conversation
+removes every person's note about it (`forgetConversation`). An unreadable
+note is hidden and kept, but a full picture drops the oldest note its person
+can no longer read to admit a new one (the route passes the person's read
+check, not the narrower coordinator scope). Removing a designation keeps the
+notes; the person's read returns none until the next designation. Every wake
+asks the coordinator to update them. The `coordinator-session` preview and
+normal caller scope gate the operation; the picture is authored context, not an
+authoritative live status. For older clients, the preview catalog lists
+`coordinator-picture` as on and `graduated: true` wherever the notes are kept
+(`createFeaturePreviewRoutes`' `coordinatorNotes`).
 
 For an already-running coordinator, the Claude adapter refreshes its own MCP
 server set before the next turn. Other supported engines use the normal
@@ -2100,7 +2105,7 @@ running shell, so concurrent opens of an empty binding share one. The
 report usage per Project and clear ended terminals' history. The
 [design](../../design/terminal.md#journal) owns the rules; Ghostty is separate. The
 [same-origin gateway](../../../src-server/services/terminal/terminal-gateway.ts)
-mounts on the API listener through the Station Hono provider and redeems a
+mounts on the API listener through Station's API server and redeems a
 single-use [ticket](../../../src-server/services/terminal/terminal-tickets.ts)
 before each upgrade, with per-identity fairness, reserved operator slots,
 ping/pong liveness and a maximum lifetime. Its

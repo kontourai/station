@@ -17,7 +17,7 @@
   min-block-size: 29rem;
 }
 
-.orbit-workspace:has(.orbit-chat-workspace) > nav {
+.orbit-workspace:has(.orbit-chat-workspace) > .orbit-tabs {
   flex: none;
 }
 

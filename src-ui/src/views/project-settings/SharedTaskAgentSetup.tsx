@@ -8,14 +8,19 @@ import {
   useFeaturePreviewsQuery,
   useModelConnectionsQuery,
 } from '@kontourai/station-sdk';
-import { createAgentDetailed } from '@kontourai/station-sdk/client';
+import {
+  createAgentDetailed,
+  updateAgentRaw,
+} from '@kontourai/station-sdk/client';
 import { useOwnToolAccess } from '@kontourai/station-sdk/tool-library';
 import { Field, Input, Select, Textarea } from '@kontourai/ui/react';
-import { useQueryClient } from '@tanstack/react-query';
+import { hashKey, useQueryClient } from '@tanstack/react-query';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { Checkbox } from '../../components/Checkbox';
 import { Dialog } from '../../components/Dialog';
 import { InlineLink } from '../../components/InlineLink';
+import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageRow } from '../../components/PageRow';
 import { StatusChip } from '../../components/StatusChip';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
@@ -23,8 +28,20 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { userFacingErrorMessage } from '../../utils/errorText';
 
+import './SharedTaskAgentSetup.css';
+
+/** Same rule as the Agent editor's slug. Kept local so project settings do not
+ * split the editor's helpers into a separate chunk loaded before Home paints. */
+function slugify(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
 export type SetupProject = Pick<ProjectConfig, 'id' | 'slug' | 'name'>;
 type SavedAgent = { name: string; slug: string; warnings?: string[] };
+type Review = { agent: EnrichedAgentProjection; principalId: string };
 type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 
 const audienceVersion = 'station.agent-audience/v1';
@@ -76,7 +93,7 @@ function uniqueIds(rows: { id: string }[]) {
 
 // Connections may project a cached catalog or just a configured preference.
 // A disk size distinguishes an Ollama listing from the preference alone.
-// The server still checks the live tag and local digest on every request.
+// The server checks the live local tag on each request.
 function localProviders(rows: ModelConnectionConfig[]) {
   const ids = uniqueIds(rows);
   return rows.filter(
@@ -178,6 +195,8 @@ function OperatorSetup({
   });
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState<SavedAgent>();
+  const [review, setReview] = useState<Review>();
+  const [turnedOff, setTurnedOff] = useState<string>();
   if (access.isError)
     return (
       <ErrorState
@@ -198,39 +217,83 @@ function OperatorSetup({
     );
   }
   const existing = sharedAgents(agents.data ?? [], project);
-  const rows = saved && !existing.length ? [saved] : existing;
-  if (rows.length)
+  const rows =
+    saved && !existing.length && agents.isFetching ? [saved] : existing;
+  if (rows.length || review)
     return (
       <>
         {rows.map((agent) => {
+          const justSaved = saved?.slug === agent.slug;
           const needsReview =
-            (saved?.slug === agent.slug && !!saved.warnings?.length) ||
+            (justSaved && !!saved.warnings?.length) ||
             ('execution' in agent && needsPolicyReview(agent));
           return (
             <PageRow
               key={agent.slug}
+              className="page-row--control-inline shared-model-row"
+              statusPlacement="label"
               title={agent.name}
               description="Shared Task agent"
               to={`/agents/${encodeURIComponent(agent.slug)}`}
+              control={
+                'definitionFingerprint' in agent &&
+                agent.definitionFingerprint &&
+                !agent.plugin &&
+                agent.slug !== 'station' && (
+                  <Button
+                    onClick={() => {
+                      if (justSaved && !needsReview) setSaved(undefined);
+                      setReview({
+                        agent: structuredClone(agent),
+                        principalId: access.data!.principalId,
+                      });
+                    }}
+                  >
+                    Manage models
+                  </Button>
+                )
+              }
               status={
-                <StatusChip
-                  role="status"
-                  tone={needsReview ? 'caution' : 'neutral'}
-                >
-                  {needsReview ? 'Check setup' : 'Saved'}
-                </StatusChip>
+                (justSaved || needsReview) && (
+                  <StatusChip
+                    role="status"
+                    tone={needsReview ? 'caution' : 'neutral'}
+                  >
+                    {needsReview ? 'Check setup' : 'Saved'}
+                  </StatusChip>
+                )
               }
             />
           );
         })}
-        {saved?.warnings?.map((warning) => (
-          <p key={warning} role="status">
-            {warning}
-          </p>
-        ))}
+        {review && (
+          <ManageModelsDialog
+            project={project}
+            scope={scope}
+            review={review}
+            checkProject={() => checkProject(review)}
+            onClose={() => setReview(undefined)}
+            onSaved={(off) => {
+              setReview(undefined);
+              if (off) setTurnedOff(review.agent.slug);
+              setSaved(
+                off
+                  ? undefined
+                  : { name: review.agent.name, slug: review.agent.slug },
+              );
+            }}
+          />
+        )}
+        {saved &&
+          rows.some((agent) => agent.slug === saved.slug) &&
+          saved.warnings?.map((warning) => (
+            <p key={warning} role="status">
+              {warning}
+            </p>
+          ))}
       </>
     );
-  async function checkProject() {
+  async function checkProject(snapshot?: Review) {
     const [preview, current, catalog] = await Promise.all([
       checkPreview(),
       access.refetch(),
@@ -239,40 +302,364 @@ function OperatorSetup({
     return (
       preview &&
       current.isSuccess &&
-      current.data.principalId === access.data?.principalId &&
+      current.data.principalId ===
+        (snapshot?.principalId ?? access.data?.principalId) &&
       canSetUp(current.data, project) &&
       catalog.isSuccess &&
       !catalog.data.catalogState &&
-      sharedAgents(catalog.data.agents, project).length === 0
+      (snapshot
+        ? sharedAgents(catalog.data.agents, project).some(
+            (row) =>
+              !row.plugin &&
+              row.slug === snapshot.agent.slug &&
+              row.definitionFingerprint ===
+                snapshot.agent.definitionFingerprint &&
+              hashKey([row.execution]) === hashKey([snapshot.agent.execution]),
+          )
+        : sharedAgents(catalog.data.agents, project).length === 0)
     );
   }
+  // A missing policy alone cannot distinguish a former helper from any
+  // other Project agent. Only label a confirmed turn-off in this session.
+  const retained = agents.data?.find(
+    (agent) => agent.slug === turnedOff && agent.project === project.slug,
+  );
   return (
     <>
       <PageRow
-        title="Shared Task agent"
-        description="Contributors can ask this agent and read its answers on shared Tasks."
+        title={retained?.name ?? 'Shared Task agent'}
+        to={retained && `/agents/${encodeURIComponent(retained.slug)}`}
+        statusPlacement="label"
+        status={
+          retained && <StatusChip role="status">Shared requests off</StatusChip>
+        }
+        className="page-row--control-inline shared-model-row"
+        description={
+          retained
+            ? 'Set up a new agent. Past answers stay available.'
+            : 'Contributors can ask this agent and read its answers on shared Tasks.'
+        }
         control={<Button onClick={() => setOpen(true)}>Set up</Button>}
       />
       {open && (
         <SetupDialog
+          agents={agents.data ?? []}
           project={project}
           scope={scope}
           checkProject={checkProject}
           onClose={() => setOpen(false)}
-          onSaved={setSaved}
+          onSaved={(agent) => {
+            setOpen(false);
+            setSaved(agent);
+          }}
         />
       )}
     </>
   );
 }
 
+function ManageModelsDialog({
+  project,
+  scope,
+  review,
+  checkProject,
+  onClose,
+  onSaved,
+}: {
+  project: SetupProject;
+  scope: Scope;
+  review: Review;
+  checkProject: () => Promise<boolean>;
+  onClose: () => void;
+  onSaved: (off: boolean) => void;
+}) {
+  const client = useQueryClient();
+  const choiceId = useId();
+  const { agent, principalId } = review;
+  const execution = agent.execution!;
+  const original = execution.sharedTurns!.allowedModelIds;
+  const models = useModelConnectionsQuery({
+    readTarget: { targetApiBase: scope.apiBase, requestScope: scope },
+    refetchOnMount: 'always',
+  });
+  const unsupported =
+    execution.agentConnectionId !== undefined ||
+    execution.credentialProfileRef != null ||
+    !!execution.runtimeOptions ||
+    !!execution.modelOptions;
+  const connection = (rows: ModelConnectionConfig[]) =>
+    unsupported
+      ? undefined
+      : localProviders(rows).find(
+          (row) => row.id === execution.modelConnectionId,
+        );
+  const provider = models.isSuccess ? connection(models.data ?? []) : undefined;
+  const tags = localTags(provider);
+  const [selected, setSelected] = useState(() => new Set(original));
+  const choices = [...new Set([...original, ...selected, ...tags])];
+  const dirty =
+    selected.size !== original.length ||
+    original.some((id) => !selected.has(id));
+  const [confirm, setConfirm] = useState(false);
+  const [error, setError] = useState<string>();
+  const [pending, setPending] = useState(false);
+  const submitting = useRef(false);
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const { guard, DiscardModal } = useUnsavedGuard(dirty);
+  const close = () => {
+    if (!submitting.current) guard(onClose);
+  };
+  const valid =
+    dirty &&
+    selected.size > 0 &&
+    selected.size <= 160 &&
+    !models.isFetching &&
+    [...selected].every((id) => tags.includes(id));
+  async function save(off: boolean) {
+    if ((!off && !valid) || submitting.current || !scope.isCurrent()) return;
+    submitting.current = true;
+    setPending(true);
+    setError(undefined);
+    try {
+      const [allowed, fresh] = await Promise.all([
+        checkProject(),
+        off ? undefined : models.refetch(),
+      ]);
+      if (!mounted.current || !scope.isCurrent()) return;
+      if (!allowed) {
+        setError('Access or agent settings changed. Reopen shared models.');
+        return;
+      }
+      const allowedModelIds = off
+        ? null
+        : choices.filter((id) => selected.has(id));
+      if (allowedModelIds) {
+        const available = fresh?.isSuccess
+          ? localTags(connection(fresh.data ?? []))
+          : [];
+        if (!allowedModelIds.every((id) => available.includes(id))) {
+          setError('Model choices changed. Check your selection.');
+          return;
+        }
+      }
+      const result = (await updateAgentRaw(
+        scope.apiBase,
+        agent.slug,
+        {
+          editorSave: {
+            sharedTaskModels: {
+              projectId: project.id,
+              project: project.slug,
+              principalId,
+              definitionFingerprint: agent.definitionFingerprint,
+              expectedExecution: execution,
+              allowedModelIds,
+            },
+          },
+        },
+        { requestScope: scope },
+      ).finally(() => {
+        void client.invalidateQueries({ queryKey: ['agents'] });
+      })) as Partial<AgentSpec>;
+      if (!mounted.current || !scope.isCurrent()) return;
+      const { sharedTurns, ...personal } = execution;
+      const expected = allowedModelIds
+        ? { ...personal, sharedTurns: { ...sharedTurns, allowedModelIds } }
+        : personal;
+      if (
+        result?.project !== project.slug ||
+        hashKey([result.execution]) !== hashKey([expected])
+      ) {
+        setError('Reopen shared models to check what was saved.');
+        return;
+      }
+      onSaved(off);
+    } catch (cause) {
+      setError(userFacingErrorMessage(cause));
+    } finally {
+      submitting.current = false;
+      setPending(false);
+    }
+  }
+
+  return (
+    <>
+      <Dialog
+        title="Shared Task models"
+        subtitle={`${agent.name}. Changes cancel queued requests. Active requests may finish.`}
+        closeLabel={pending ? undefined : 'Close shared models'}
+        onClose={close}
+        dismissible={!pending}
+        footer={
+          <>
+            <Button variant="ghost" disabled={pending} onClick={close}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              disabled={!valid || pending}
+              pending={pending && !confirm}
+              pendingLabel="Saving…"
+              onClick={() => void save(false)}
+            >
+              Save
+            </Button>
+          </>
+        }
+      >
+        <div className="content-stack">
+          <PageRow
+            className="page-row--control-inline shared-model-row"
+            title={provider?.name ?? 'Local models'}
+            description={
+              unsupported ? (
+                'This agent needs a local model without extra options.'
+              ) : provider &&
+                tags.length &&
+                provider.config.defaultModel === undefined ? undefined : (
+                <>
+                  {provider?.config.defaultModel !== undefined
+                    ? 'Change the default in '
+                    : 'Check Ollama in '}
+                  <InlineLink to="/customize/providers">Connections</InlineLink>
+                  .
+                </>
+              )
+            }
+            control={
+              <Button
+                variant="ghost"
+                disabled={pending || models.isFetching}
+                onClick={() => void models.refetch()}
+              >
+                Refresh
+              </Button>
+            }
+          />
+          {models.isLoading ? (
+            <SkeletonBlock />
+          ) : (
+            models.isError && (
+              <ErrorState
+                variant="compact"
+                title="Couldn’t check local models"
+                onRetry={() => void models.refetch()}
+              />
+            )
+          )}
+          <div>
+            {choices.map((id, index) => {
+              const inputId = `${choiceId}-${index}`;
+              const available = tags.includes(id);
+              const checked = selected.has(id);
+              return (
+                <PageRow
+                  key={id}
+                  className="page-row--control-inline shared-model-row shared-model-row--choice"
+                  title={
+                    <label htmlFor={inputId}>
+                      <bdi>{id}</bdi>
+                    </label>
+                  }
+                  description={
+                    !available && !models.isLoading ? 'Unavailable' : undefined
+                  }
+                  control={
+                    <Checkbox
+                      id={inputId}
+                      checked={checked}
+                      disabled={
+                        pending ||
+                        (!checked && (!available || selected.size >= 160))
+                      }
+                      onChange={(include) => {
+                        const next = new Set(selected);
+                        if (include) next.add(id);
+                        else next.delete(id);
+                        setSelected(next);
+                        setError(undefined);
+                      }}
+                    />
+                  }
+                />
+              );
+            })}
+          </div>
+          {error && !confirm && (
+            <ErrorState
+              variant="compact"
+              title="Couldn’t confirm changes"
+              description={error}
+            />
+          )}
+          <PageRow
+            className="page-row--control-inline"
+            title="Shared requests"
+            description="Your personal model stays the same."
+            control={
+              <Button
+                variant="danger"
+                disabled={pending}
+                onClick={() => {
+                  setConfirm(true);
+                  setError(undefined);
+                }}
+              >
+                Turn off…
+              </Button>
+            }
+          />
+        </div>
+      </Dialog>
+      <ConfirmModal
+        isOpen={confirm}
+        variant="danger"
+        title="Turn off shared requests?"
+        message={`New and waiting requests for ${agent.name} will stop. Work in progress may continue.`}
+        details="The agent, its audience and past answers stay in place."
+        confirmLabel="Turn off"
+        onCancel={() => {
+          if (!submitting.current) {
+            setConfirm(false);
+            setError(undefined);
+          }
+        }}
+        onConfirm={() => void save(true)}
+        pending={pending}
+        error={error}
+      />
+      <DiscardModal />
+    </>
+  );
+}
+
+function suggestedName(project: SetupProject, occupied: Set<string>) {
+  for (let number = 1; ; number++) {
+    const suffix = number === 1 ? '' : ` ${number}`;
+    const base = `Task helper for ${project.name}`
+      .slice(0, 100 - suffix.length)
+      .replace(/[\uD800-\uDBFF]$/, '')
+      .trimEnd();
+    const name = base + suffix;
+    if (!occupied.has(slugify(name))) return name;
+  }
+}
+
 function SetupDialog({
+  agents,
   project,
   scope,
   checkProject,
   onClose,
   onSaved,
 }: {
+  agents: EnrichedAgentProjection[];
   project: SetupProject;
   scope: Scope;
   checkProject: () => Promise<boolean>;
@@ -290,10 +677,18 @@ function SetupDialog({
   const [model, setModel] = useState('');
   const provider = providers.find((row) => row.id === connection);
   const tags = localTags(provider);
-  const initialName = `Task helper for ${project.name}`
-    .slice(0, 100)
-    .replace(/[\uD800-\uDBFF]$/, '');
+  const occupied = new Set(
+    agents.flatMap((agent) => [agent.slug, slugify(agent.name)]),
+  );
+  const [initialName] = useState(() => suggestedName(project, occupied));
   const [name, setName] = useState(initialName);
+  const slug = slugify(name);
+  const nameError =
+    !slug && name.trim()
+      ? 'Include a letter from A to Z or a number.'
+      : occupied.has(slug)
+        ? 'Choose a different agent name.'
+        : undefined;
   const [prompt, setPrompt] = useState(defaultPrompt);
   const [error, setError] = useState<string>();
   const [pending, setPending] = useState(false);
@@ -319,6 +714,7 @@ function SetupDialog({
     !!provider &&
     tags.includes(model) &&
     !!name.trim() &&
+    !nameError &&
     !!prompt.trim() &&
     !tooLong &&
     // Reject unpaired surrogates before UTF-8 encoding can replace them.
@@ -413,7 +809,7 @@ function SetupDialog({
       onClick={() => void models.refetch()}
       disabled={models.isFetching || pending}
     >
-      Refresh models
+      Refresh
     </Button>
   );
   return (
@@ -514,7 +910,11 @@ function SetupDialog({
                   </Select>
                 </Field>
               )}
-              <Field label="Agent name" htmlFor={`${id}-name`}>
+              <Field
+                label="Agent name"
+                error={nameError}
+                htmlFor={`${id}-name`}
+              >
                 <Input
                   id={`${id}-name`}
                   value={name}

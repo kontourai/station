@@ -570,6 +570,20 @@ export const APP_SETTINGS_REGISTRY = [
       'A second model screens tool calls that would otherwise pause and ask for your approval, and clears the safe ones so they run without interrupting you. Off by default: each screening is an extra model call and needs a model configured.',
   }),
   defineSetting({
+    key: 'chatServerLogApproval',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Log requests in chat',
+    help: 'Agents can ask in their chat to read the server logs, and you approve each request.',
+    // Read at each request and again when the owner answers
+    // (runtime-routes.ts `requestChatLogRead`). Turning it off ends every
+    // session approval and cancels open cards. The unattended
+    // `diagnostics-session` grant is a separate path it does not gate.
+    description:
+      'Let agents ask in chat to read the server logs. Off by default. Log access you grant a chat yourself is separate and unaffected.',
+    defaultValue: false,
+  }),
+  defineSetting({
     key: 'mcpUiHost',
     scope: 'station',
     descriptor: { kind: 'boolean' },
@@ -659,6 +673,20 @@ export const APP_SETTINGS_REGISTRY = [
     description:
       'Turn on the Artifact tool for new Claude Code sessions. It publishes pages to claude.ai and needs a claude.ai subscription login; API-key, Bedrock and Vertex logins do not get it.',
     defaultValue: false,
+  }),
+  defineSetting({
+    key: 'chatHostImages',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Chat images from the host',
+    help: 'Replies show images an agent saves on this Station, on every device.',
+    // Graduated from the `chat-host-images` preview. Read at each engine
+    // start (session TMPDIR) and each settled turn (capture) through
+    // `ChatHostImagesSetting` (chat-host-images-setting.ts), which reads an
+    // absent key as the home's saved preview choice, else on.
+    description:
+      'When a reply finishes, Station copies the images it names (PNG, JPEG, GIF or WebP, up to 5 of 512 KiB each, from the chat’s folder or its own temporary folder) into the chat. Turning it off stops new copies and the per-chat temporary folders; copies already made stay.',
+    defaultValue: true,
   }),
   defineSetting({
     key: 'distributionProfile',

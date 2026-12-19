@@ -150,7 +150,21 @@
 
     "src-server/services/identity/__tests__/local-account-oidc.test.ts",
 
-    "src-ui/src/views/project-page/TaskAudienceDialog.tsx"
+    "src-ui/src/views/project-page/TaskAudienceDialog.tsx",
+
+    "src-server/routes/projects/shared-task-presence.ts",
+
+    "src-server/services/projects/shared-task-presence.ts",
+
+    "src-ui/src/views/account/guest-task-presence.ts",
+
+    "src-ui/src/views/account/GuestTaskPresence.tsx",
+
+    "src-ui/src/views/account/GuestReviewLink.tsx",
+
+    "src-ui/src/views/account/guest-review-link.ts",
+
+    "src-ui/src/views/account/GuestNavigationActions.tsx"
   ],
 
   "checks": [

@@ -964,7 +964,7 @@ test.each([
         </QueryClientProvider>,
       );
       await waitFor(() => {
-        const trigger = screen.getByTestId('run-setup-trigger');
+        const trigger = screen.getByRole('button', { name: /^Agent & model/ });
         const marks = trigger.querySelectorAll('[data-brand-key]');
         expect(
           Array.from(marks, (mark) => mark.getAttribute('data-brand-key')),

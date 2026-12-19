@@ -1,0 +1,7 @@
+{
+  "revision": "1ca8bd42512a5b4d144d21f017b4e5684dca6781",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"First-paint approval paragraph adds the head-bound first-paint-approved <SHA> maintainer comment, matching ui-first-paint-approval.mjs and its tests","inputs":["docs/guides/development.md","scripts/__tests__/ui-first-paint.test.ts","scripts/lib/ui-first-paint-approval.mjs"]}
+  ]
+}

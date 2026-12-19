@@ -12,7 +12,6 @@ import {
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { formatDuration } from '../utils/relativeTime';
 
 /** Rows revealed per step when reading back through loaded history. */
 const HISTORY_WINDOW = 50;
@@ -27,6 +26,7 @@ import {
 } from '../components/conversation/SharedTaskHistoryList';
 import { createTaskConversationActions } from '../components/conversation/task-conversation-actions';
 import { taskHistoryReadDenied } from '../components/conversation/task-history-policy';
+import { ElapsedDuration } from '../components/ElapsedDuration';
 import { IconButton } from '../components/IconButton';
 import { CloseGlyph, MessageGlyph } from '../components/icons/Glyph';
 import { RoomAgentProfile } from '../components/room/RoomAgentProfile';
@@ -43,7 +43,6 @@ import { SplitPaneCompanion } from '../components/SplitPaneCompanion';
 import { Empty, SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { openChatsStore } from '../contexts/open-chats-store';
-import { useElapsedClock } from '../hooks/useElapsedClock';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
@@ -105,6 +104,26 @@ function RoomAnswer({
         </Button>
       )}
     </div>
+  );
+}
+
+/**
+ * A running Agent's work name and elapsed time. The time ticks here, in a
+ * leaf, so a running Agent does not re-render the whole room every second.
+ */
+function TaskRoomRunningMeta({
+  work,
+}: {
+  work: { workName?: string; startedAt?: number };
+}) {
+  const workName =
+    work.workName && work.workName !== 'Project task work' ? work.workName : '';
+  return (
+    <span className="task-room-running__meta">
+      {workName}
+      {workName && work.startedAt ? ' · ' : null}
+      {work.startedAt ? <ElapsedDuration since={work.startedAt} /> : null}
+    </span>
   );
 }
 
@@ -239,7 +258,6 @@ export function ProjectTaskRoomConversation({
         participant.work.workState !== 'blocked',
     )?.actor.label;
   const [historyWindow, setHistoryWindow] = useState(HISTORY_WINDOW);
-  const now = useElapsedClock(running.length > 0);
   // The history contract pages forward through a fixed checkpoint. Read to that
   // checkpoint before presenting its newest messages; reveal older rows locally.
   useEffect(() => {
@@ -660,19 +678,7 @@ export function ProjectTaskRoomConversation({
                     <span />
                   </span>
                 </span>
-                <span className="task-room-running__meta">
-                  {[
-                    participant.work.workName &&
-                    participant.work.workName !== 'Project task work'
-                      ? participant.work.workName
-                      : '',
-                    participant.work.startedAt
-                      ? formatDuration(now - participant.work.startedAt)
-                      : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
+                <TaskRoomRunningMeta work={participant.work} />
               </span>
             )}
             <span className="task-room-running__actions">

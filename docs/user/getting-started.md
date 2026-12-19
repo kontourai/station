@@ -34,6 +34,20 @@ To change **Local setup preview on this device**, open setup from Settings
 or the tray. You can also choose **Manage Station → Stations you can open**
 from the Station menu and select **Set up on this computer**.
 
+If Station already runs on this computer as a background service, for
+example one you installed with the CLI, the app can use it instead. This
+needs the **Private connection for the Station app** preview turned on in
+that Station (see [Feature Previews](settings.md)). The first screen then
+offers **Use the Station already running on this computer** in place of
+**Set up on this computer**. Choosing it connects without an address or code,
+and the app appears under that Station's devices, where you can remove it.
+**Manage Stations → Connect a Station** offers the same choice later. The
+app offers a running Station only when it can confirm that the Station's
+process is the one that registered and that it holds this Station's identity
+key. Otherwise it shows why, such as a Station that stopped or is too old,
+and connects to nothing. While this preview runs, terminals, voice and file
+uploads do not work over this connection.
+
 ### 2. Connect an agent
 
 On Home, Station lists the coding engines it found on this computer. Choose
@@ -624,6 +638,16 @@ Choose the simplest path for what you want to do:
 | Use an existing agent engine | A supported Engine and its External agent |
 | Use a hosted model through Station | A hosted provider and a Station agent |
 
+## Change the agent or model in a reply
+
+Open **Agent & model** in a reply to browse agents, their provider sections,
+and each model's available options. **Favorites** includes recent and saved
+models from other agents. A pick on the current route applies from your next
+message. A pick on a different route asks you to confirm before switching.
+The switch sends your draft, or a short catch-up request if your draft is empty.
+Select **Details** to see what carries over. To check or change approvals,
+use the control at the bottom of the picker.
+
 ## Start Your First Chat
 
 Home and the chat dock use the same start composer. On Home it sits under
@@ -644,14 +668,6 @@ show what **Start** will use:
   **Effort** shows the levels the selected model reports. **Speed** appears
   when the model offers more than one speed. Changing a setting keeps the
   picker open. The reset names what it restores, such as **Use project default**.
-  To use a different engine in a chat, switch to an Agent that uses it. The
-  handoff uses your draft or a catch-up request as the first message.
-  If the Agent’s default engine has changed, **Default differs** identifies
-  the change. The panel names the session engine and the Agent default. When the session has ended, **Next turn starts on …** names the next
-  engine above the message box.
-  Chats with an existing engine override can return to their Agent’s defaults
-  when the chat is ready for a handoff. A busy or read-only chat can limit when
-  you can apply a change.
 - The **project** control in the start heading shows its name, or **Without a project**.
   Open it to choose a project. Each project shows its Git repository, or without one
   the folder its chats run in. For a linked checkout, that is its resolved
@@ -1702,6 +1718,20 @@ workspace changes, or you reconnect or re-pair with different access, Station
 refuses to send the stale reference until you remove it or return to its
 original scope.
 
+#### Reference a pull request
+
+With the **Pull request references** preview on (Settings → Advanced →
+Feature previews), type `#` in a project chat's reply to pick a pull request.
+The pull requests linked to this chat come first, then the repository's
+recent ones. Type words to search titles (on GitLab, only the recent list), or a number such as `#4242` to find
+an older pull request. Arrow keys move through the list; Enter or Tab
+chooses. The draft shows a chip, and the sent message links to the pull
+request's page. When the chat is not linked to that pull request yet, Station
+offers **Link** so it appears in the chat's pull requests; **Not now** leaves
+it unlinked. The menu says so when the project has no repository remote or
+no supported forge. Each search reads the repository through the host's
+`gh` or `glab` login. With the preview off, `#` is ordinary text.
+
 The composer's **+** menu groups what you can do from the message box: add to
 the message (**Reference chat…**, **Commands**), work in the chat's project
 (**Open terminal** opens a shell in the bottom dock; **Open in Coding** moves
@@ -2202,9 +2232,13 @@ ones inside a Project, but no account can open them there.
 
 ### Browse older third-party conversations
 
-Enable **Third-party history** in **Settings → Advanced → Feature previews**.
+Turn on **Browse other tools’ history** in **Settings → Advanced → Host
+options → Third-party history**, then turn on each engine Station may read
+([details](settings.md#third-party-history)).
 Open global **History** and choose **Third-party history**. Choose an engine to
-browse older pages, or search the recent results by engine or folder. Open a conversation to read its text from the provider's local
+browse older pages, or search the recent results by engine or folder. Every
+engine is listed; one you have not turned on says where to turn it on, and
+**All engines** reads only the engines that are on. Open a conversation to read its text from the provider's local
 store. Browsing leaves its transcript with the provider. ACP entries from the
 optional external session list show metadata only.
 
@@ -2331,9 +2365,16 @@ a refusal does not mean delivery is uncertain. Unknown technical errors use a
 short recovery message, with diagnostics in Details where available.
 
 The session reader and coding tabs use the same reply controls as the dock.
-Shared Task history keeps the records already loaded when an earlier page fails;
-use **Retry** to read that page again. Chats search, snooze, Mark done and Undo
-work across its desktop and mobile layouts.
+Chats search, snooze, Mark done and Undo work across desktop and mobile layouts.
+
+When you open a shared Task as a guest, a dot on **Chat** signals a new
+message while you read the Brief. Choose **New messages** or press **End**
+with the message list focused to reach the last loaded message. It stays
+in view as formatting finishes. Scroll up to keep reading earlier messages.
+In a long Chat, use **Load more messages** at
+the bottom. Messages on later pages can only signal activity once loaded.
+If a page fails to load, choose **Retry**. The messages you already loaded
+stay visible.
 
 Each prompt under **Ask Station** in the help menu, such as **Check my
 Station**, starts a new chat with the built-in **Station Assistant**. When the
@@ -2499,7 +2540,7 @@ device. **Important only** keeps requests and failures. **Quiet** keeps
 approvals and Undo. Sound settings are separate. Choose **Try an alert** to
 see the default animation. Use **Change motion settings** to reduce motion
 throughout Station or choose **Expressive** for a more playful success
-checkmark. Your device’s reduced-motion setting always takes priority.
+checkmark; Expressive also animates page changes, dialogs and menus. Your device’s reduced-motion setting always takes priority.
 
 Select an alert to open its destination or details. Use its button for actions
 such as **Retry**. Choose **Review** to see a burst of updates together. Swipe

@@ -740,10 +740,8 @@ test('delayed working chat selection restores composer focus after resizing to 3
           requestAnimationFrame(tick);
         }),
     );
-    await expect(composer).toHaveAttribute(
-      'placeholder',
-      /^Start typing\. You can send once this chat opens/,
-    );
+    // At 390px the phone bar keeps its opening hint to one line.
+    await expect(composer).toHaveAttribute('placeholder', 'Start typing…');
     await finishDelayedOpen(page, composer, release);
     await expect(composer).toBeFocused();
   } finally {

@@ -1,0 +1,7 @@
+{
+  "revision": "2ca96ed23541259ccdd4f3ddaa8856514449ce8a",
+
+  "notes": [
+    {"path":"packages/sdk/README.md","note":"Checked after the SDK root exported sharedAnswerReviewQueryKey. The README's install, entry point and plugin authoring overview names no Task review query export and stays accurate.","inputs":["packages/sdk/README.md","packages/sdk/src/index.ts"]}
+  ]
+}

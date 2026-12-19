@@ -38,6 +38,10 @@ of telling the user what happened.
    that name in `title`.
    - Bad: `<button title="Save">Save</button>`
    - Good: `<button>Save</button>`
+   - Use a short verb when the surrounding UI names the object. Keep scope
+     and consequences visible near the action. In a dialog or editor, group
+     actions at the trailing edge with Cancel first and the primary action
+     last. Check wrapping and tap targets on a phone in both themes.
 5. **Sentence case** throughout Station, including buttons, headings, toast
    eyebrows and labels. Write "Chat settings" and preserve the spelling of
    proper names such as GitHub and Claude Code. Keep the capitalization of
@@ -148,8 +152,12 @@ Layout, Basis, Settle) are not listed, because they keep legitimate uses the
 gate cannot tell apart. The shell is the exception for three of them: the
 destination registry, the Customize frame and every file of the sidebar and the
 Customize page may not name a destination, row, tab or button Connections,
-Registry or Plugins (a capitalised label, title, name, `aria-label` or text
-node; ids and routes are not read).
+Registry or Plugins. The check reads the syntax tree and compares a whole,
+whitespace-normalised, capitalised value: a `label`, `title`,
+`accessibleLabel` or `aria-label` property, getter or attribute, or a variable
+named like `label` or `pageTitle`, written as a literal, a conditional or a
+label factory, and JSX text or a literal JSX child. Paragraph prose outside a
+control, a data object's `name`, ids, routes and comments are not read.
 
 The gate reads only `.tsx` files under `src-ui/src` and
 `packages/sdk/src/components`, plus the two settings registries in

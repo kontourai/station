@@ -41,3 +41,48 @@ export function labelRuntimeRoutePath(
     )
     .join('/');
 }
+
+function routePatternMatches(pattern: string, path: string): boolean {
+  const expected = routeSegments(pattern);
+  const actual = routeSegments(path);
+  for (let index = 0; index < expected.length; index += 1) {
+    const segment = expected[index] as string;
+    const last = index === expected.length - 1;
+    if (segment === '*' && last) return true;
+    if (segment.startsWith(':') && segment.endsWith('?') && last)
+      return actual.length === index || actual.length === index + 1;
+    if (index >= actual.length) return false;
+    if (segment === '*' || segment.startsWith(':')) continue;
+    if (segment !== actual[index]) return false;
+  }
+  return expected.length === actual.length;
+}
+
+/**
+ * #2396: whether any route handler is mounted for `method` and `path`, so an
+ * unmapped-route audit can tell a real pairing-scope gap (a mounted route
+ * the table does not name) from a request for a path nothing serves (a
+ * probe, a typo, a stale client). A wildcard registered for every method is
+ * middleware (`app.use`), not a handler, and does not count; a wildcard
+ * handler registered through `app.all` is therefore read as absent, which
+ * only lowers that request's log level and never changes its refusal.
+ */
+export function isRuntimeRouteMounted(
+  routes: readonly RuntimeHttpRouteRegistration[],
+  method: string,
+  path: string,
+): boolean {
+  const requested = method.toUpperCase();
+  return routes.some((route) => {
+    const routeMethod = route.method.toUpperCase();
+    if (routeMethod === 'ALL') {
+      if (route.path.endsWith('*')) return false;
+    } else if (
+      routeMethod !== requested &&
+      !(requested === 'HEAD' && routeMethod === 'GET')
+    ) {
+      return false;
+    }
+    return routePatternMatches(route.path, path);
+  });
+}

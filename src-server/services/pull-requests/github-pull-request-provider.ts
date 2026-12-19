@@ -202,6 +202,9 @@ const githubMergeability = (value: unknown): PullRequest['mergeability'] =>
 const GITHUB_PULL_REQUEST_LIST_LIMIT = 30;
 const GITHUB_PULL_REQUEST_LIST_FIELDS =
   'number,url,title,state,author,headRefName,baseRefName,headRefOid,isDraft,reviewDecision,mergeable,statusCheckRollup,updatedAt,additions,deletions,changedFiles';
+/** What a reference menu reads: identity, title and state, no checks. */
+const GITHUB_PULL_REQUEST_REFERENCE_FIELDS =
+  'number,url,title,state,author,headRefName,baseRefName,isDraft';
 const GITHUB_PULL_REQUEST_PAGE_QUERY = `query(
   $owner: String!, $name: String!, $first: Int!, $states: [PullRequestState!], $after: String
 ) {
@@ -788,6 +791,30 @@ export class GitHubPullRequestProvider implements IPullRequestProvider {
         ...(q.state ? ['--state', q.state.toLowerCase()] : []),
         '--limit',
         String(q.limit ?? GITHUB_PULL_REQUEST_LIST_LIMIT),
+      ],
+      { shared: true },
+    );
+  }
+  listPullRequestReferences(
+    c: PullRequestRepositoryContext,
+    query: { search?: string; limit: number },
+  ) {
+    const host = this.getHost(c);
+    return this.call(
+      c,
+      [
+        'pr',
+        'list',
+        '--repo',
+        `${host}/${c.repository.owner}/${c.repository.name}`,
+        '--json',
+        GITHUB_PULL_REQUEST_REFERENCE_FIELDS,
+        '--state',
+        'all',
+        // One argument, so a search that begins with `-` is never a flag.
+        ...(query.search ? [`--search=${query.search}`] : []),
+        '--limit',
+        String(query.limit),
       ],
       { shared: true },
     );

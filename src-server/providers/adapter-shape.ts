@@ -543,6 +543,18 @@ export type BuiltinProviderAdapterMetadata = ProviderAdapterMetadata & {
   approvalDecisions: EngineApprovalDecisions;
 };
 
+export type SessionEngineModeResult =
+  | { state: 'applied'; modeId: string }
+  | {
+      state: 'refused';
+      reason:
+        | 'busy'
+        | 'unsupported-mode'
+        | 'permission-required'
+        | 'session-not-live';
+    }
+  | { state: 'indeterminate' };
+
 export interface ProviderAdapterShape {
   /** This adapter can add coordinator tools to this Session without a successor. */
   readonly coordinatorToolsRefresh?: true;
@@ -571,6 +583,11 @@ export interface ProviderAdapterShape {
     threadId: string,
   ): ProviderPreparedTurnBinding | undefined;
 
+  setLiveEngineMode?(
+    threadId: string,
+    modeId: string,
+    access: { current(): boolean; mayGrantFullAccess(): boolean },
+  ): Promise<SessionEngineModeResult>;
   startSession(input: ProviderSessionStartInput): Promise<ProviderSession>;
   /** Optional independent-continuation capability for attached sessions. */
   adoptSession?(

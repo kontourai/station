@@ -69,7 +69,10 @@ export function ProjectKnowledgeRulesEditor({
             <ErrorState
               variant="compact"
               title="Couldn't save project rules"
-              description={describeReadFailure(rulesSaveFailure)}
+              description={describeWriteFailure(
+                rulesSaveFailure,
+                'save the project rules',
+              )}
             />
           )}
         </>
@@ -81,6 +84,7 @@ export function ProjectKnowledgeRulesEditor({
 import { EngineGlyph } from '../../components/icons/Glyph';
 import {
   describeReadFailure,
+  describeWriteFailure,
   ErrorState,
   SkeletonBlock,
 } from '../../components/state';

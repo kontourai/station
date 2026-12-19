@@ -1,0 +1,13 @@
+{
+  "revision": "024e57254102473426d61d20e6cc0d39bedab28d",
+
+  "notes": [
+    {"path":"docs/user/concepts.md","note":"Added that Home and the Chats inbox word and file a Task with the Tasks board's derivation (deriveTaskLane via buildHomeWorkItems) without pull request facts; checked the board paragraph against task-lane.ts and work-status.ts.","inputs":["docs/user/concepts.md","src-ui/src/views/home/work-status.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Added the offline Settings behaviour: device-stored sections stay usable and Station-owned sections show Unable to load settings with Retry; checked against SettingsView.tsx stationSettingsUnavailable gating and settings-catalog-completeness tests.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Added the widened-projection notice and its Review and grant action, which opens the same isolated Home role review via useWorkspaceHomeRoleGrantRequest; the grant still changes only through that review. Checked HomeRolePane.tsx and HomeRolePane.test.tsx.","inputs":["docs/guides/work-board-security.md","src-ui/src/views/home/HomeRolePane.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Failure translation examples now say a refused chat send keeps its sentence, describeReadFailure says '<Station> refused this device access.' and describeWriteFailure says '<Station> refused to <action>.'; checked stationFailure.ts refusalPredicate and its tests. Registry entry moved to useWorkspaceHomeRoleGrantRequest; no other claim changed.","inputs":["docs/design/station-connection.md","scripts/conversation-surfaces.json","src-ui/src/components/conversation/ConversationStopControl.tsx","src-ui/src/utils/stationFailure.ts"]}
+  ]
+}

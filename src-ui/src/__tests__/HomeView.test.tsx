@@ -34,6 +34,7 @@ import {
 } from '../hooks/useStartSelection';
 import { writeSnooze } from '../utils/activity-snooze-store';
 import { TERMINAL_LINGER_MS } from '../views/home/home-lane-model';
+import { loadHomeTaskStatus } from '../views/home/home-task-status-loader';
 import * as homeLanes from '../views/home/useHomeWorkLanes';
 import { peerRecordSummary } from './fixtures/peer-delegation-record';
 
@@ -99,6 +100,8 @@ vi.mock('../contexts/useShowSurface', () => ({
   useShowSurfacePage: () => showSurfacePage,
 }));
 
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { HomeView } from '../views/HomeView';
 
 // #2312: Draft rows carry "Discard draft", a server mutation, so Home renders
@@ -367,6 +370,10 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   StationHttpError: (
     await importOriginal<typeof import('@kontourai/station-sdk/client')>()
   ).StationHttpError,
+  // The failure translator a failed read's warning is keyed through.
+  envelopeReasons: (
+    await importOriginal<typeof import('@kontourai/station-sdk/client')>()
+  ).envelopeReasons,
   // U1: the layouts read Home makes before routing a row to its Coding layout.
   listProjectLayouts: (_apiBase: string, slug: string) => {
     return (
@@ -537,6 +544,13 @@ function continueRow(): HTMLElement {
   if (!row) throw new Error('The Continue card has no work row');
   return row;
 }
+
+// Durable Tasks are worded by a derivation Home loads once Tasks arrive
+// (`home-task-status-loader.test.tsx` covers that wait); these tests read
+// the loaded wording.
+beforeAll(async () => {
+  await loadHomeTaskStatus();
+});
 
 describe('HomeView', () => {
   test.each(['ready', 'closed'] as const)(
@@ -2336,6 +2350,50 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
       ).toHaveLength(hasLocalWork ? 0 : 1);
     },
   );
+
+  test('a temporary remote-inventory failure can be hidden until it changes; a refusal cannot', () => {
+    fixtures.projects = [];
+    fixtures.remoteSessionsError = new StationHttpError(503);
+    const hide = { name: 'Hide until it changes' };
+    const ui = () => (
+      <QueryClientProvider client={new QueryClient()}>
+        <HiddenWarningsPreviewContext.Provider value={true}>
+          <AuthorityPersistenceContext.Provider
+            value={{
+              status: 'verified',
+              namespace: 'home-remote-test',
+              observation: null,
+            }}
+          >
+            <HomeView continuation={null} onNavigate={vi.fn()} />
+          </AuthorityPersistenceContext.Provider>
+        </HiddenWarningsPreviewContext.Provider>
+      </QueryClientProvider>
+    );
+    try {
+      const { rerender, unmount } = render(ui());
+      fireEvent.click(screen.getByRole('button', hide));
+      expect(
+        screen.queryByRole('button', { name: 'Retry remote work' }),
+      ).toBeNull();
+      rerender(ui());
+      expect(
+        screen.queryByRole('button', { name: 'Retry remote work' }),
+      ).toBeNull();
+      unmount();
+
+      fixtures.remoteSessionsError = new StationHttpError(403, undefined, {
+        code: 'insufficient_scope',
+      });
+      render(ui());
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Ask the Station operator for access to remote work.',
+      );
+      expect(screen.queryByRole('button', hide)).toBeNull();
+    } finally {
+      localStorage.clear();
+    }
+  });
 
   test('can retry a temporary remote-inventory failure on a fresh Station', () => {
     fixtures.projects = [];

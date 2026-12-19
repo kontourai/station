@@ -26,6 +26,7 @@ import {
 } from '../../lib/queryDefaults';
 import { withConversationInventory } from './conversation-inventory-facts';
 import { partitionHomeWorkItems } from './home-lane-model';
+import { useHomeTaskStatus } from './home-task-status-loader';
 import { type HomeWorkItem, isTerminalLifecycle } from './home-view-model';
 import { useInboxWorkItems } from './useInboxWorkItems';
 import { useWorkFacts } from './useWorkFacts';
@@ -104,9 +105,11 @@ export function usePluginWorkLanes(): (
         error instanceof StationRequestAuthorityError ||
         (isStationReadAccessRefusal(error) && error.status === 401),
     );
-  const loading = sources.some(
-    ({ isPending, isPaused }) => isPending && !isPaused,
-  );
+  // Tasks are held back until their wording has loaded (#5057).
+  const taskStatus = useHomeTaskStatus(taskRows);
+  const loading =
+    taskStatus.pending ||
+    sources.some(({ isPending, isPaused }) => isPending && !isPaused);
   const lastKnown =
     sources.some(({ isError, isPaused }) => isError || isPaused) ||
     !!remoteInventory?.unavailable.length ||

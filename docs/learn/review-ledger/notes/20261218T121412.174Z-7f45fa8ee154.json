@@ -1,0 +1,9 @@
+{
+  "revision": "ffb1401cb8dc64d2247f18fae3cbeb9452a3a604",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"Handoff now opens from Agent & model instead of the run setup panel; Station connection behaviour unchanged","inputs":["src-ui/src/components/chat-dock/ConversationStationHandoff.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Handoff now opens from Agent & model instead of the run setup panel; Station connection behaviour unchanged","inputs":["src-ui/src/components/chat-dock/ConversationStationHandoff.tsx"]}
+  ]
+}

@@ -119,9 +119,13 @@ Those counts describe this capture, not a fixed application limit or the latest
 repository. The record identifies the snapshot and attributes its purpose text
 to the module map. No model, embedding service or vector index was used.
 
-Follow the [repository graph guide](../guides/repository-knowledge-graph.md) to
-create a fresh snapshot, or the [Knowledge Library example](../../examples/knowledge-library/README.md)
-to understand the UI and its read-only permissions.
+To create a fresh snapshot, follow the [repository graph example](../../examples/repository-knowledge-graph/README.md#export-without-changing-a-store):
+export the graph, then import it into a separate Station. A first import of
+this repository makes about 4,600 paced writes, so expect it to take around
+20 minutes; a run stopped at its deadline resumes when you repeat the command.
+The [repository graph guide](../guides/repository-knowledge-graph.md) explains
+what the records and links mean, and the [Knowledge Library example](../../examples/knowledge-library/README.md)
+explains the UI and its read-only permissions.
 
 ## Follow the implementation
 

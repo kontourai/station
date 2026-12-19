@@ -1,0 +1,67 @@
+{
+  "revision": "ffb1401cb8dc64d2247f18fae3cbeb9452a3a604",
+
+  "notes": [
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Applies an advertised engine mode to a live ACP session; the pages' orchestration claims are unaffected","inputs":["src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

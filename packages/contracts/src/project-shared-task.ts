@@ -96,3 +96,38 @@ export type ProjectSharedTaskDocument =
       text: string;
     }
   | { kind: 'not-found' | 'unavailable' | 'too-large' };
+
+export const PROJECT_SHARED_TASK_PRESENCE_VERSION =
+  'station.shared-task-presence/v1' as const;
+
+/** Live, opt-in people other than this reader. Aliases belong to one publication. */
+export interface ProjectSharedTaskPresence {
+  version: typeof PROJECT_SHARED_TASK_PRESENCE_VERSION;
+  shareId: string;
+  generation: string;
+  canPublish: boolean;
+  selfLabel?: string;
+  /** Available only to a participating browser with discussion permission. */
+  canType?: true;
+  people: readonly { key: string; label: string; typing?: true }[];
+  /** Returned only on the matching visit's successful show, renewal or typing signal. */
+  leaseId?: string;
+}
+
+export type ProjectSharedTaskPresenceCommand =
+  | { command: 'show'; generation: string; visitId: string }
+  | {
+      command: 'typing';
+      generation: string;
+      visitId: string;
+      leaseId: string;
+      /** Increases per visit. Late activity must never undo a later stop. */
+      sequence: number;
+      typing: boolean;
+    }
+  | {
+      command: 'renew' | 'hide';
+      generation: string;
+      visitId: string;
+      leaseId: string;
+    };

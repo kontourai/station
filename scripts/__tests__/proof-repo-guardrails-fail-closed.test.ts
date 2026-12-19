@@ -329,6 +329,22 @@ describe('proof:repo-guardrails fails closed on a missing source', () => {
     expect(output).toContain(
       'usePushNotifications must call syncBrowserPushSubscription from ./web-push-browser-registration.',
     );
+    expect(status).toBe(1);
+  });
+
+  test('the sync path must still confirm through its own helper', () => {
+    const { status, output } = runProofCopy(undefined, {
+      path: 'src-ui/src/hooks/web-push-browser-registration.ts',
+      mutate: (source) => {
+        const call =
+          'await confirmBrowserPushRegistration(owner, subscription)';
+        expect(source).toContain(call);
+        return source.replace(call, 'await Promise.resolve()');
+      },
+    });
+    expect(output).toContain(
+      'Web Push browser registration must define and call confirmBrowserPushRegistration.',
+    );
     expect(output).toContain('Repo guardrail proof failed');
     expect(status).toBe(1);
   });

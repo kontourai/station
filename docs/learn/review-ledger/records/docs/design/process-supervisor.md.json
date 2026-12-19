@@ -42,9 +42,9 @@
 
     "packages/supervisor/src/__tests__/generation-manager.test.ts",
 
-    "src-server/runtime/frameworks/voltagent-hono-runtime.ts",
+    "src-server/services/terminal/terminal-gateway.ts",
 
-    "src-server/services/terminal/terminal-gateway.ts"
+    "src-server/runtime/bootstrap/station-http-server.ts"
   ],
 
   "checks": []

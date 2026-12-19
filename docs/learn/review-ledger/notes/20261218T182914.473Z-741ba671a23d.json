@@ -1,0 +1,7 @@
+{
+  "revision": "0d29c54ba44e1c170be39fdd8ec41b8681fde946",
+
+  "notes": [
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked after task-room-work.ts gained its own SHARED_REVIEW_SELECTION_LIMITS (200 events per thread, 4000-character bodies, asserted equal to TASK_REVIEW_LIMITS by a contract test) and the guest comment query moved to sharedAnswerReviewQueryKey. Selection behavior is unchanged: up to eight numbered JSON-quoted bodies, picker refresh and stale clearing, one mismatch blocking the set, and the restart test claims.","inputs":["docs/design/task-room-agent-requests.md","packages/contracts/src/task-room-work.ts","src-ui/src/views/account/GuestAnswerReview.tsx","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]}
+  ]
+}

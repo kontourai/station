@@ -1,0 +1,19 @@
+{
+  "revision": "253c057a5f8f1e5a55d54168e6e5bf295be814d1",
+
+  "notes": [
+    {"path":"docs/design/native-capabilities.md","note":"Rechecked desktop activation after the unsupported-origin wording change. The same authenticated asset guard still runs before loading a bundle.","inputs":["docs/design/native-capabilities.md","src-ui/src/core/desktopPluginActivation.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Board tabs now consume the current route parameter. Placement, region identity and docked pane ownership are unchanged.","inputs":["docs/design/placement.md","src-ui/src/views/PersonalBoardView.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The Board host still chooses only tabs from the owned record. Unknown tab ids fall back to its first declared tab without changing dashboard authoring or Project scope.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/views/PersonalBoardView.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The SDK reference now names the existing navigate parameter for Board tabs. External integration still uses the public navigation context.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added the tab navigation example and checked the mounted Board, stale targets and the adapter error path. A Project layout keeps its existing distinct route.","inputs":["docs/reference/sdk.md","src-ui/src/core/desktopPluginActivation.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed personal Board editing and retained layout tabs. Selecting an existing tab updates the route and does not save, rename, publish or promote a Board.","inputs":["docs/user/personal-boards.md","src-ui/src/views/PersonalBoardView.tsx"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The public SDK tutorial remains the owner of the navigation contract. This Board route change requires no new import or package subpath.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

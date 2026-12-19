@@ -1,0 +1,29 @@
+{
+  "revision": "e045bf4d6b0932920c86d3f623aed912d35d3ed4",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Verified the agent-switch confirmation loads only on selection, with pending-switch recovery still checked before offering a new switch. Mobile navigation, shortcut actions and placement stay with ChatDock.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Verified the agent-switch confirmation loads only on selection, with pending-switch recovery still checked before offering a new switch. Mobile navigation, shortcut actions and placement stay with ChatDock.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Verified the agent-switch confirmation loads only on selection, with pending-switch recovery still checked before offering a new switch. Mobile navigation, shortcut actions and placement stay with ChatDock.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Verified the agent-switch confirmation loads only on selection, with pending-switch recovery still checked before offering a new switch. Mobile navigation, shortcut actions and placement stay with ChatDock.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Verified the agent-switch confirmation loads only on selection, with pending-switch recovery still checked before offering a new switch. Mobile navigation, shortcut actions and placement stay with ChatDock.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Verified the agent-switch confirmation loads only on selection, with pending-switch recovery still checked before offering a new switch. Mobile navigation, shortcut actions and placement stay with ChatDock.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Verified the agent-switch confirmation loads only on selection, with pending-switch recovery still checked before offering a new switch. Mobile navigation, shortcut actions and placement stay with ChatDock.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the agent-switch confirmation loads only on selection, with pending-switch recovery still checked before offering a new switch. Mobile navigation, shortcut actions and placement stay with ChatDock.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Verified the agent-switch confirmation loads only on selection, with pending-switch recovery still checked before offering a new switch. Mobile navigation, shortcut actions and placement stay with ChatDock.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Verified the agent-switch confirmation loads only on selection, with pending-switch recovery still checked before offering a new switch. Mobile navigation, shortcut actions and placement stay with ChatDock.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the agent-switch confirmation loads only on selection, with pending-switch recovery still checked before offering a new switch. Mobile navigation, shortcut actions and placement stay with ChatDock.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Verified the agent-switch confirmation loads only on selection, with pending-switch recovery still checked before offering a new switch. Mobile navigation, shortcut actions and placement stay with ChatDock.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "79f0921247259052e7c56164a6d04f77d2d1819f",
+
+  "notes": [
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"#4807 follow-up: bubblewrap's readable list keeps only resolved paths, so a Seatbelt-only named installs path through a linked root is never bound. Checked the design's bubblewrap section: installs re-opened read-only still holds.","inputs":["src-server/security/confinement/bubblewrap.ts"]}
+  ]
+}

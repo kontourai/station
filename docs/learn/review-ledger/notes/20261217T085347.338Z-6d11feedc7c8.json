@@ -1,0 +1,27 @@
+{
+  "revision": "477764745d9511035a2198d0a9e09f52446e370e",
+
+  "notes": [
+    {"path":".changeset/README.md","note":"Re-checked the citing pages after the #3372 follow-up: the real launcher now refuses a missing early ratchet script as infrastructure (CiFastInfrastructureError, owner exit 80) before launching it. Step order, the changesets/code-health/readiness/typecheck steps, the selector's reserve, deadline and deferral are unchanged, so the cited claims stay accurate.","inputs":["scripts/run-ci-fast.mjs"]},
+
+    {"path":".veritas/README.md","note":"Re-checked the citing pages after the #3372 follow-up: the real launcher now refuses a missing early ratchet script as infrastructure (CiFastInfrastructureError, owner exit 80) before launching it. Step order, the changesets/code-health/readiness/typecheck steps, the selector's reserve, deadline and deferral are unchanged, so the cited claims stay accurate.","inputs":["scripts/run-ci-fast.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Re-checked the citing pages after the #3372 follow-up: the real launcher now refuses a missing early ratchet script as infrastructure (CiFastInfrastructureError, owner exit 80) before launching it. Step order, the changesets/code-health/readiness/typecheck steps, the selector's reserve, deadline and deferral are unchanged, so the cited claims stay accurate.","inputs":["scripts/run-ci-fast.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Re-checked the citing pages after the #3372 follow-up: the real launcher now refuses a missing early ratchet script as infrastructure (CiFastInfrastructureError, owner exit 80) before launching it. Step order, the changesets/code-health/readiness/typecheck steps, the selector's reserve, deadline and deferral are unchanged, so the cited claims stay accurate.","inputs":["scripts/run-ci-fast.mjs"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Re-checked the citing pages after the #3372 follow-up: the real launcher now refuses a missing early ratchet script as infrastructure (CiFastInfrastructureError, owner exit 80) before launching it. Step order, the changesets/code-health/readiness/typecheck steps, the selector's reserve, deadline and deferral are unchanged, so the cited claims stay accurate.","inputs":["scripts/run-ci-fast.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Re-checked the citing pages after the #3372 follow-up: the real launcher now refuses a missing early ratchet script as infrastructure (CiFastInfrastructureError, owner exit 80) before launching it. Step order, the changesets/code-health/readiness/typecheck steps, the selector's reserve, deadline and deferral are unchanged, so the cited claims stay accurate.","inputs":["scripts/run-ci-fast.mjs"]},
+
+    {"path":".veritas/README.md","note":"Re-checked the citing pages after the #3372 follow-up: the real-launcher test now asserts that a missing early ratchet yields exit 80 with the owner infrastructure line and no later step, beside the unchanged refusing-ratchet case. No cited claim about these tests changed meaning.","inputs":["scripts/__tests__/run-ci-fast.test.ts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Re-checked the citing pages after the #3372 follow-up: the real-launcher test now asserts that a missing early ratchet yields exit 80 with the owner infrastructure line and no later step, beside the unchanged refusing-ratchet case. No cited claim about these tests changed meaning.","inputs":["scripts/__tests__/run-ci-fast.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Re-checked the citing pages after the #3372 follow-up: the real-launcher test now asserts that a missing early ratchet yields exit 80 with the owner infrastructure line and no later step, beside the unchanged refusing-ratchet case. No cited claim about these tests changed meaning.","inputs":["scripts/__tests__/run-ci-fast.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Re-checked the citing pages after the #3372 follow-up: the real-launcher test now asserts that a missing early ratchet yields exit 80 with the owner infrastructure line and no later step, beside the unchanged refusing-ratchet case. No cited claim about these tests changed meaning.","inputs":["scripts/__tests__/run-ci-fast.test.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Re-checked the citing pages after the #3372 follow-up: the real-launcher test now asserts that a missing early ratchet yields exit 80 with the owner infrastructure line and no later step, beside the unchanged refusing-ratchet case. No cited claim about these tests changed meaning.","inputs":["scripts/__tests__/run-ci-fast.test.ts"]}
+  ]
+}

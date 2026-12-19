@@ -1856,7 +1856,13 @@
 
     "packages/connect/src/core/pairingRequests.ts",
 
-    "patches/modelcontextprotocol-client-2.5.0.patch"
+    "src-server/routes/orchestration/task-room-shared-http.ts",
+
+    "src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts",
+
+    "patches/modelcontextprotocol-client-2.5.0.patch",
+
+    "tests/helpers/layout-shift-summary.ts"
   ],
 
   "checks": [

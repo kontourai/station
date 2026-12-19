@@ -1052,6 +1052,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   // import edge to this suite.
   'src-ui/src/__tests__/dialog-eyebrow-ratchet.test.ts',
   'src-ui/src/__tests__/dock-bottom-clearance.test.ts',
+  // Walks src-ui/src and packages/ for every stylesheet's :has() subjects; a
+  // new stylesheet has no import edge to this suite.
+  'src-ui/src/__tests__/has-invalidation-scope.test.ts',
   'src-ui/src/__tests__/home-surface-single-mounter.test.ts',
   'src-ui/src/__tests__/keepPreviousDataConsumers.test.ts',
   // Walks src-ui/src for every dialog `panelClassName` and checks its computed
@@ -1072,6 +1075,9 @@ export const REPO_SCAN_SUITES = Object.freeze([
   'src-ui/src/__tests__/undefined-css-custom-properties.test.ts',
   'src-ui/src/app-shell/__tests__/RoutePendingSkeleton.test.tsx',
   'src-ui/src/components/__tests__/PageCallout.test.tsx',
+  // #5899: walks src-ui/src for raw <kbd> elements and keycap height overrides;
+  // a new keyboard hint has no import edge to this suite.
+  'src-ui/src/components/__tests__/Keycap.test.tsx',
 ]);
 
 export const SPAWNED_SCRIPT_EDGES = Object.freeze([

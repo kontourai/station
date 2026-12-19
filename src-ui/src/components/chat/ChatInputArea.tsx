@@ -17,18 +17,25 @@ import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview'
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { setShortcutContext } from '../../contexts/KeyboardShortcutsContext';
+import type { AgentModelEntry } from '../../hooks/useAgentModelCatalog';
 import {
   AGENT_MODEL_LABEL,
   useAgentModelLabel,
 } from '../../hooks/useAgentModelLabel';
+import { useApprovalModeControl } from '../../hooks/useApprovalModeControl';
 import { hasUploadsInFlight } from '../../hooks/useComposerAttachments';
 import { useDockSlotDevice, useIsMobile } from '../../hooks/useIsMobile';
 import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import type { SlashCommand } from '../../hooks/useSlashCommands';
 import { DEFAULT_CHAT_SEND_MODE } from '../../lib/account-preference-values';
-import { commandQueryAt, mentionQueryAt } from '../../lib/composerTrigger';
+import {
+  commandQueryAt,
+  mentionQueryAt,
+  pullRequestQueryAt,
+} from '../../lib/composerTrigger';
 import { scaledPx } from '../../lib/font-preferences';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
+import { modelChoiceKey } from '../../settings/modelPickerSelection';
 import type {
   ComposerAttachmentStageSnapshot,
   FileAttachment,
@@ -57,32 +64,24 @@ import type {
   AutocompleteKey,
   AutocompleteKeyboardController,
 } from '../AutocompleteSelector';
+import { AgentModelChip } from '../agent-model/AgentModelChip';
+import type { AgentModelChoice } from '../agent-model/AgentModelPicker';
+import { PickerApprovals } from '../agent-model/PickerApprovals';
 import { Button } from '../Button';
-import { ApprovalModeChip } from '../badges/ApprovalModeChip';
-import { EngineApprovalDisclosureChip } from '../badges/EngineApprovalDisclosureChip';
-import { ComposerChoice } from '../ComposerChoice';
 import {
   ComposerAutopilotStatus,
   type ComposerAutopilotSummary,
 } from '../ComposerChoiceSummary';
-import { ComposerRunControl } from '../ComposerRunControl';
 import {
   ComposerActionsMenu,
   type ComposerActionsMenuProps,
 } from '../chat-dock/ComposerActionsMenu';
 import type { StartComposerVoice } from '../chat-start/StartComposer';
 import { PENDING_START_DRAFT_REASON } from '../chat-start/startChatSelection';
+import { ConversationManagedPolicyProvider } from '../conversation/ConversationConnectionContext';
 import { ConversationStopControl } from '../conversation/ConversationStopControl';
 import { AgentIcon } from '../icons/AgentIcon';
-import { BrandIcon } from '../icons/BrandIcon';
-import {
-  AgentGlyph,
-  EngineGlyph,
-  SendGlyph,
-  SendModeGlyph,
-  TrashGlyph,
-} from '../icons/Glyph';
-import { ModelIcon } from '../icons/ModelIcon';
+import { SendGlyph, SendModeGlyph, TrashGlyph } from '../icons/Glyph';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import { VoiceOrb } from '../voice/VoiceOrb';
 import type { ChildReplyRun } from './ChildWorkInstructionPanel';
@@ -93,6 +92,7 @@ import {
   composerDisplayValue,
   composerMentionWireLength,
   insertComposerMention,
+  insertComposerPullRequestReference,
   parseComposerTokens,
   reconcileComposerDisplay,
   sessionReferenceBlockReason,
@@ -102,6 +102,10 @@ import {
   draggedConversationReference,
   endConversationReferenceDrag,
 } from './conversationReferenceDrag';
+import type {
+  PullRequestReferenceChoice,
+  PullRequestReferenceTarget,
+} from './PullRequestReferenceMenu';
 import {
   UnconfirmedDiscardConfirm,
   useUnconfirmedDiscardDisclosure,
@@ -110,11 +114,9 @@ import './chat.css';
 import '../control-surfaces.css';
 import { SkeletonBlock, SkeletonList } from '../state';
 
-import '../session/ChatModelPopover.css';
-
-const SessionModelPicker = React.lazy(() =>
-  import('../session/SessionModelPicker').then((module) => ({
-    default: module.SessionModelPicker,
+const AgentModelPicker = React.lazy(() =>
+  import('../agent-model/AgentModelPicker').then((module) => ({
+    default: module.AgentModelPicker,
   })),
 );
 
@@ -124,15 +126,25 @@ const PortableDraftsMenu = React.lazy(() =>
   })),
 );
 
-const AcpSessionModeChip = React.lazy(() =>
-  import('../badges/AcpSessionModeChip').then((module) => ({
-    default: module.AcpSessionModeChip,
+const AcpSessionModeFields = React.lazy(() =>
+  import('../badges/AcpSessionModeSheet').then((module) => ({
+    default: module.AcpSessionModeFields,
   })),
 );
 
 const FileMentionAutocomplete = React.lazy(() =>
   import('./FileMentionAutocomplete').then((module) => ({
     default: module.FileMentionAutocomplete,
+  })),
+);
+const PullRequestReferenceMenu = React.lazy(() =>
+  import('./PullRequestReferenceMenu').then((module) => ({
+    default: module.PullRequestReferenceMenu,
+  })),
+);
+const PullRequestLinkOffer = React.lazy(() =>
+  import('./PullRequestLinkOffer').then((module) => ({
+    default: module.PullRequestLinkOffer,
   })),
 );
 const SessionReferencePicker = React.lazy(() =>
@@ -220,6 +232,12 @@ interface ChatInputAreaProps {
     isCurrent: () => boolean;
   };
   mentionAuthority?: string | null;
+  /**
+   * The conversation a `#` pull request menu lists for, in the Project
+   * `mentionProjectSlug` names. Present only when the Pull request references
+   * preview is on for this Station; absent, `#` is text.
+   */
+  pullRequestConversationId?: string;
   attachments: FileAttachment[];
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   onEnabledChange?: (element: HTMLTextAreaElement | null) => void;
@@ -398,13 +416,14 @@ interface ChatInputAreaProps {
   onReplaceAttachmentFile?: (id: string, files: File[]) => void | Promise<void>;
   onRemoveAttachment: (id: string) => void;
   onClearAttachments: () => void;
-  modelAgentChoices?: NonNullable<
-    React.ComponentProps<typeof SessionModelPicker>['agentPicker']
-  >['choices'];
   modelAgentSlug?: string;
-  modelFavoriteCatalog?: readonly SelectableModel[];
+  modelAgents?: () => readonly AgentModelEntry[];
+  defaultModelAgentSlug?: string;
+  renderModelConfirmation?: (
+    choice: AgentModelChoice | undefined,
+    actions: { cancel: () => void; close: () => void },
+  ) => React.ReactNode;
   newChatDefaultModel?: string;
-  onModelOpenEngines?: () => void;
   onModelSelect: (model: SelectableModel, keepPickerOpen?: boolean) => void;
   onModelReset: () => void;
   /**
@@ -426,7 +445,10 @@ interface ChatInputAreaProps {
     value: string | number | boolean | null | undefined,
   ) => void;
   onApprovalModeChange: (mode: ApprovalMode) => void;
-  onAcpSessionModeChange?: (modeId: string) => void;
+  acpModeDisabledReason?: string;
+  onAcpSessionModeChange?: (
+    modeId: string,
+  ) => void | string | Promise<void | string>;
   onCommandSelect: (command: SlashCommand) => Promise<void>;
   onCommandClose: () => void;
   onHistoryUp: () => void;
@@ -460,6 +482,7 @@ interface ChatInputAreaProps {
   /** The visible, context-preserving Agent handoff entry point. */
   agentLabel?: string;
   agentIcon?: React.ReactNode;
+  agentIconEngine?: string;
   /**
    * How the Agent is reached ("via model-proxy (home-server)"), when it is
    * not direct. Kept apart from the name so a narrow composer drops it first
@@ -573,6 +596,167 @@ const draftRowSizes = new WeakMap<
 >();
 
 /**
+ * Everything about the draft's box and text that decides where its lines
+ * wrap and how tall they stand. The mirror below copies these from the
+ * draft's computed style, because no stylesheet reaches inside its shadow
+ * root.
+ */
+const DRAFT_TEXT_METRICS = [
+  'box-sizing',
+  'padding-top',
+  'padding-right',
+  'padding-bottom',
+  'padding-left',
+  'border-top-style',
+  'border-right-style',
+  'border-bottom-style',
+  'border-left-style',
+  'border-top-width',
+  'border-right-width',
+  'border-bottom-width',
+  'border-left-width',
+  'overflow-x',
+  'overflow-y',
+  'scrollbar-gutter',
+  'scrollbar-width',
+  'font-family',
+  'font-size',
+  'font-size-adjust',
+  'font-style',
+  'font-weight',
+  'font-stretch',
+  'font-kerning',
+  'font-optical-sizing',
+  'font-feature-settings',
+  'font-variation-settings',
+  'font-variant-caps',
+  'font-variant-ligatures',
+  'font-variant-numeric',
+  'font-variant-east-asian',
+  'font-variant-alternates',
+  'font-variant-position',
+  'font-synthesis',
+  'line-height',
+  'letter-spacing',
+  'word-spacing',
+  'text-transform',
+  'text-indent',
+  'text-rendering',
+  'tab-size',
+  'white-space',
+  'white-space-collapse',
+  'text-wrap-mode',
+  'text-wrap-style',
+  'overflow-wrap',
+  'word-break',
+  'line-break',
+  'hyphens',
+  'direction',
+  'unicode-bidi',
+  'writing-mode',
+  'text-orientation',
+] as const;
+
+/**
+ * The draft's measuring twin: a textarea of the same width and text metrics,
+ * kept beside the draft for the draft's lifetime and given each new value.
+ *
+ * It lives in a closed shadow root and stays put. Inserting and removing a
+ * fresh clone on every key (what this did first) is a DOM insertion and a
+ * removal per key, and in this app every insertion schedules a `:has()`
+ * invalidation on each affected ancestor up to the root, two document-wide
+ * style passes per keystroke. Setting a textarea's value is not an insertion.
+ * The shadow root keeps the twin out of document selectors, so no stylesheet
+ * or `.chat-input textarea` query ever finds a second draft.
+ */
+interface DraftMirror {
+  mirror: HTMLTextAreaElement;
+  metrics: string;
+}
+const draftMirrors = new WeakMap<Element, DraftMirror>();
+
+function draftMirror(textarea: HTMLTextAreaElement): DraftMirror | null {
+  const parent = textarea.parentElement;
+  if (!parent) return null;
+  const existing = draftMirrors.get(parent);
+  if (existing?.mirror.isConnected) return existing;
+  const host = textarea.ownerDocument.createElement('span');
+  draftMeasurementMirrors.add(host);
+  host.setAttribute('aria-hidden', 'true');
+  // The fieldset is positioned and has no padding. The twin takes its full
+  // width, as the draft does, so it can join the draft's first layout instead
+  // of forcing an earlier one to read the draft's pixel width.
+  Object.assign(host.style, {
+    position: 'absolute',
+    top: '0',
+    left: '0',
+    width: '100%',
+    height: '0',
+    overflow: 'hidden',
+    visibility: 'hidden',
+    pointerEvents: 'none',
+    // The twin's own layout and paint stay inside this box: a new value
+    // invalidates nothing around it and never paints.
+    contain: 'strict',
+  });
+  const mirror = textarea.ownerDocument.createElement('textarea');
+  mirror.tabIndex = -1;
+  // Nothing reads the twin's words, so the browser need not check them.
+  mirror.spellcheck = false;
+  mirror.autocomplete = 'off';
+  Object.assign(mirror.style, {
+    display: 'block',
+    margin: '0',
+    width: '100%',
+    height: 'auto',
+    minHeight: '0',
+    maxHeight: 'none',
+    resize: 'none',
+  });
+  host.attachShadow({ mode: 'closed' }).append(mirror);
+  parent.appendChild(host);
+  const created = { mirror, metrics: '' };
+  draftMirrors.set(parent, created);
+  return created;
+}
+
+/**
+ * Stops React rewriting the draft's text node on every keystroke.
+ *
+ * For a controlled textarea React also sets `defaultValue` to each new value,
+ * and a textarea's default value is its text content: every key removed the
+ * draft's text node and inserted a new one. In this app any insertion or
+ * removal schedules a `:has()` invalidation on each affected ancestor up to
+ * the root, so each key paid for a document-wide style pass. Nothing reads
+ * the draft's default value (it is in no form to reset), so report the live
+ * value as the default: React then finds them equal and leaves the node be.
+ */
+function keepDraftTextNode(textarea: HTMLTextAreaElement): () => void {
+  const native = Object.getOwnPropertyDescriptor(
+    HTMLTextAreaElement.prototype,
+    'defaultValue',
+  );
+  const setNative = native?.set;
+  if (!setNative) return () => {};
+  // The draft it mounted with is still its text content, and would stay so
+  // after a send cleared the value. Empty it once, keeping the value (and
+  // with it the caret, at the end, as mounting left it).
+  if (textarea.textContent) {
+    const { value } = textarea;
+    setNative.call(textarea, '');
+    textarea.value = value;
+  }
+  Object.defineProperty(textarea, 'defaultValue', {
+    configurable: true,
+    get: () => textarea.value,
+    set: (value: string) => setNative.call(textarea, value),
+  });
+  return () => {
+    Reflect.deleteProperty(textarea, 'defaultValue');
+  };
+}
+
+/**
  * The textarea's auto-height, clamped to the viewport, and the draft's floor:
  * two lines (or its whole content, when shorter). In a short dock the draft
  * may shrink to the floor and scroll, never below it.
@@ -588,33 +772,15 @@ function sizeDraft(
 ): number | null {
   // Measure out of flow: collapsing the live draft lets the browser clamp
   // the pinned transcript while the composer is temporarily shorter (#3661).
-  const mirror = textarea.cloneNode(false) as HTMLTextAreaElement;
-  draftMeasurementMirrors.add(mirror);
-  mirror.removeAttribute('id');
-  mirror.removeAttribute('name');
-  mirror.setAttribute('aria-hidden', 'true');
-  mirror.tabIndex = -1;
-  mirror.value = textarea.value;
-  // The fieldset is positioned and has no padding. Both textareas can use
-  // its full width, so the mirror can join the draft's first layout instead
-  // of forcing an earlier one to read the draft's pixel width.
-  Object.assign(mirror.style, {
-    position: 'absolute',
-    top: '0',
-    left: '0',
-    visibility: 'hidden',
-    pointerEvents: 'none',
-    width: '100%',
-    height: 'auto',
-    minHeight: '0',
-    maxHeight: 'none',
-  });
-  const known = draftRowSizes.get(textarea);
-  if (known) mirror.rows = 1;
-  textarea.parentElement?.appendChild(mirror);
-  // Computed style is live. Read all of it before removing the mirror so
-  // a later read does not force another style pass on every key.
+  const twin = draftMirror(textarea);
+  if (!twin) return null;
+  const { mirror } = twin;
+  // Computed style is live. Read all of it before writing the twin so the
+  // reads cost one style pass on every key, not one per property.
   const style = getComputedStyle(textarea);
+  const textMetrics = DRAFT_TEXT_METRICS.map((name) =>
+    style.getPropertyValue(name),
+  );
   const fontSize = Number.parseFloat(style.fontSize) || 16;
   const line = Number.parseFloat(style.lineHeight) || fontSize * 1.2;
   const chrome =
@@ -622,9 +788,20 @@ function sizeDraft(
     (Number.parseFloat(style.paddingBottom) || 0) +
     (Number.parseFloat(style.borderTopWidth) || 0) +
     (Number.parseFloat(style.borderBottomWidth) || 0);
+  const signature = textMetrics.join('|');
+  if (twin.metrics !== signature) {
+    twin.metrics = signature;
+    DRAFT_TEXT_METRICS.forEach((name, index) =>
+      mirror.style.setProperty(name, textMetrics[index] ?? ''),
+    );
+  }
+  if (mirror.placeholder !== textarea.placeholder)
+    mirror.placeholder = textarea.placeholder;
+  mirror.value = textarea.value;
   // Only the intrinsic two-row minimum is independent of the draft and
   // wrapping width. Measure text at one row on every key, including deletes
   // and IME edits, without a second layout to rediscover the same minimum.
+  const known = draftRowSizes.get(textarea);
   const metrics = [
     style.fontFamily,
     style.fontSize,
@@ -635,7 +812,7 @@ function sizeDraft(
     textarea.rows,
   ].join('|');
   const minimum = known?.metrics === metrics ? known.height : 0;
-  if (known && !minimum) mirror.rows = textarea.rows;
+  mirror.rows = known && minimum ? 1 : textarea.rows;
   const measured = mirror.scrollHeight;
   const draftHeight = measured && Math.max(minimum, measured);
   let contentHeight = measured;
@@ -647,7 +824,6 @@ function sizeDraft(
       contentHeight = mirror.scrollHeight;
     }
   }
-  mirror.remove();
   // Not laid out (the composer mounted hidden, e.g. behind a phone's inbox):
   // a measurement of 0 would pin the draft at zero height until the next
   // keystroke. Leave it alone and let the caller measure again once shown.
@@ -715,6 +891,7 @@ type ChildReplyProps = Pick<
   | 'currentModel'
   | 'executionEngineId'
   | 'agentIcon'
+  | 'agentIconEngine'
 > &
   Partial<ChildImageControls> & { childReply: true };
 
@@ -727,7 +904,42 @@ type ComposerProps =
 
 export function ChatInputArea(props: ChildReplyProps): React.ReactElement;
 export function ChatInputArea(props: ChatInputAreaProps): React.ReactElement;
-export function ChatInputArea({
+export function ChatInputArea(props: ComposerProps): React.ReactElement {
+  // The managed approval ceiling matters only where approvals are shown; a
+  // composer without them reads no policy (from a peer, say).
+  return approvalModeShown(props as ApprovalModeInputs) ? (
+    <ConversationManagedPolicyProvider>
+      <ChatInputAreaContent {...props} />
+    </ConversationManagedPolicyProvider>
+  ) : (
+    <ChatInputAreaContent {...props} />
+  );
+}
+
+type ApprovalModeInputs = Pick<
+  ChatInputAreaProps,
+  'executionMode' | 'acpApproval' | 'agentConnectionId'
+> & { childReply?: unknown };
+
+/** Whether this composer offers an approval mode at all. */
+function approvalModeShown({
+  childReply,
+  executionMode,
+  acpApproval,
+  agentConnectionId,
+}: ApprovalModeInputs): boolean {
+  const engineId = acpApproval
+    ? acpApproval.engineId
+    : nonAcpApprovalEngine(agentConnectionId);
+  return (
+    !childReply &&
+    executionMode === EXECUTION_MODE.EXTERNAL &&
+    acpApproval?.control !== 'engine' &&
+    approvalModeKnobSupported(engineId, acpApproval?.control)
+  );
+}
+
+function ChatInputAreaContent({
   childReply,
   activity,
   activityRef,
@@ -741,6 +953,7 @@ export function ChatInputArea({
   mentionProjectSlug,
   mentionRequestScope,
   mentionAuthority,
+  pullRequestConversationId,
   hasQuotedContext = false,
   draftText,
   editingQueue = false,
@@ -780,7 +993,6 @@ export function ChatInputArea({
   defaultModelSource,
   availableModels = [],
   pickerModels,
-  modelProviders,
   currentProviderId,
   currentExecutionAgentId,
   modelQuery = null,
@@ -826,11 +1038,11 @@ export function ChatInputArea({
   onReplaceAttachmentFile,
   onRemoveAttachment,
   onClearAttachments,
-  modelAgentChoices,
   modelAgentSlug,
-  modelFavoriteCatalog,
+  modelAgents,
+  defaultModelAgentSlug,
+  renderModelConfirmation,
   newChatDefaultModel,
-  onModelOpenEngines,
   onModelSelect,
   onModelReset,
   modelResetDisabledReason,
@@ -839,6 +1051,7 @@ export function ChatInputArea({
   onModelOpen,
   onModelRuntimeOptionChange,
   onApprovalModeChange,
+  acpModeDisabledReason,
   onAcpSessionModeChange,
   onCommandSelect,
   onCommandClose,
@@ -857,11 +1070,8 @@ export function ChatInputArea({
   secondaryActions,
   agentLabel,
   agentIcon,
+  agentIconEngine,
   agentRoute,
-  onOpenAgentHandoff,
-  agentHandoffTriggerRef,
-  agentHandoffDisabled = false,
-  agentHandoffDisabledReason,
   workspaceRefused = false,
   sendRefused = false,
   submitAction,
@@ -879,33 +1089,50 @@ export function ChatInputArea({
   const [autopilotSummary, setAutopilotSummary] =
     useState<ComposerAutopilotSummary | null>(null);
   const attachPickerOpen = useRef<(() => void) | null>(null);
-  // On a phone an engine switch opens the handoff picker, which replaces Run
-  // setup rather than stacking over it (as choosing another Agent does).
-  const runSetupClose = useRef<(() => void) | null>(null);
-  const runSetupTrigger = useRef<HTMLButtonElement>(null);
+  const phoneActionsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const modelReturnDraft = useRef<HTMLTextAreaElement | null>(null);
-  const restoreModelDraft = () => {
-    modelReturnDraft.current?.focus({ preventScroll: true });
-    modelReturnDraft.current = null;
-  };
+  const [pendingModel, setPendingModel] = useState<AgentModelChoice>();
+  const [requestedEngineMode, setRequestedEngineMode] = useState<{
+    sessionId?: string;
+    mode: string;
+  }>();
+  const [engineModeError, setEngineModeError] = useState<string>();
+  const modelSession = useRef(sessionId);
+  modelSession.current = sessionId;
+  const pendingMode =
+    requestedEngineMode?.sessionId === sessionId
+      ? requestedEngineMode?.mode
+      : undefined;
+  const [initialModelFocus, setInitialModelFocus] = useState<
+    'search' | 'approvals'
+  >('search');
   const closeModel = () => {
-    restoreModelDraft();
+    setPendingModel(undefined);
+    setEngineModeError(undefined);
+    setInitialModelFocus('search');
+    modelReturnDraft.current = null;
     onModelClose?.();
   };
-  const selectModel = (model: SelectableModel) => {
-    const switchesEngine = model.executionAgentId !== currentExecutionAgentId;
-    if (!chatWorkspace || switchesEngine) {
-      if (switchesEngine && isMobile) runSetupClose.current?.();
-      restoreModelDraft();
-      onModelSelect?.(model);
-    } else {
-      onModelSelect?.(model, true);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: The picker state belongs to the active session.
+  useEffect(() => {
+    setPendingModel(undefined);
+    setEngineModeError(undefined);
+    setInitialModelFocus('search');
+    modelReturnDraft.current = null;
+  }, [sessionId]);
+  const currentAgentSlug = modelAgentSlug ?? agentLabel ?? '';
+  const selectModel = (choice: AgentModelChoice, keepOpen: boolean) => {
+    if (
+      choice.agentSlug !== currentAgentSlug ||
+      choice.model.executionAgentId !== currentExecutionAgentId
+    ) {
+      setPendingModel(choice);
+      if (input.startsWith('/model ')) onModelOpen?.();
+      return;
     }
-  };
-  const resetModel = () => {
-    if (isMobile && currentExecutionAgentId) runSetupClose.current?.();
-    restoreModelDraft();
-    onModelReset?.();
+    setPendingModel(undefined);
+    onModelSelect?.(choice.model, keepOpen);
+    if (!keepOpen) closeModel();
   };
   const hasSendableDraft = Boolean(
     input.trim() || hasQuotedContext || attachments.length,
@@ -931,11 +1158,13 @@ export function ChatInputArea({
     Boolean(onCancel) &&
     !stopInActivity;
   const startPending = sendQueuedForUploads === 'start';
+  // The phone bar's `+` always holds Attach and the draft actions. While a
+  // chat opens or resolves, the conversation withholds its own actions
+  // (handoff, delegation); `+` then offers only the message ones instead of
+  // falling back to separate Attach and overflow buttons, which reflowed
+  // the bar on every send.
   const phoneAttachInMenu =
-    phoneCompact &&
-    !startPending &&
-    Boolean(secondaryActions) &&
-    (!childReply || modelSupportsAttachments);
+    phoneCompact && !startPending && (!childReply || modelSupportsAttachments);
   const attachDisabled =
     disabled ||
     startPending ||
@@ -956,11 +1185,12 @@ export function ChatInputArea({
   const approvalEngineId = acpApproval
     ? acpApproval.engineId
     : nonAcpApprovalEngine(agentConnectionId);
-  const showApprovalMode =
-    !childReply &&
-    executionMode === EXECUTION_MODE.EXTERNAL &&
-    acpApproval?.control !== 'engine' &&
-    approvalModeKnobSupported(approvalEngineId, acpApproval?.control);
+  const showApprovalMode = approvalModeShown({
+    childReply,
+    executionMode,
+    acpApproval,
+    agentConnectionId,
+  });
   // Steering takes text only (`steerTurn` carries an input string). A host
   // with `followUpAttachments` queues a draft's files with it; on any other
   // the mid-turn queue holds text only, so a draft with files cannot join a
@@ -1004,7 +1234,7 @@ export function ChatInputArea({
     setSendAfterUploads(false);
   }, [sessionId]);
   const { chatReturnBehavior } = useDeviceSettings();
-  const { coarsePointer, viewportWidth } = useDockSlotDevice();
+  const { coarsePointer } = useDockSlotDevice();
   const returnSends =
     chatReturnBehavior === 'send' ||
     (chatReturnBehavior === 'auto' && !coarsePointer);
@@ -1110,9 +1340,29 @@ export function ChatInputArea({
   const mentionKeyboardController = useRef<
     ((key: 'ArrowDown' | 'ArrowUp' | 'Enter') => boolean) | null
   >(null);
+  // Fences a menu choice's queued caret restore: a chat switch or any typing
+  // after the choice supersedes it.
   const mentionGeneration = useRef(0);
+  const [pullRequestQuery, setPullRequestQuery] = useState<{
+    start: number;
+    end: number;
+    query: string;
+  } | null>(null);
+  const [pullRequestLinkOffer, setPullRequestLinkOffer] = useState<
+    PullRequestReferenceChoice['reference'] | null
+  >(null);
   // The command and `/model` lists take their keys from this textarea, which
   // names the highlighted row through aria-activedescendant.
+  // Built here, not by the conversation that loads at Home's first paint.
+  const pullRequestReferences: PullRequestReferenceTarget | undefined =
+    pullRequestConversationId && mentionProjectSlug && mentionRequestScope
+      ? {
+          projectSlug: mentionProjectSlug,
+          sessionId,
+          conversationId: pullRequestConversationId,
+          requestScope: mentionRequestScope,
+        }
+      : undefined;
   const menuListboxId = React.useId();
   const [menuActiveDescendant, setMenuActiveDescendant] = useState<
     string | undefined
@@ -1135,6 +1385,8 @@ export function ChatInputArea({
   useEffect(() => {
     mentionGeneration.current += 1;
     setMentionQuery(null);
+    setPullRequestQuery(null);
+    setPullRequestLinkOffer(null);
     draggedSessionReference.current = null;
     setSessionReferencesOpen(false);
   }, [
@@ -1143,6 +1395,8 @@ export function ChatInputArea({
     mentionAuthority,
     mentionRequestScope?.apiBase,
     mentionRequestScope?.authorityKey,
+    pullRequestReferences?.conversationId,
+    pullRequestReferences?.requestScope.authorityKey,
   ]);
   const engineId = parseEngineId(acpApproval?.engineId ?? executionEngineId);
   const sessionEngineId =
@@ -1154,10 +1408,8 @@ export function ChatInputArea({
       ? agentLabel.slice(0, -routeSuffix.length)
       : agentLabel;
   const {
-    label: agentModelLabel,
     accessibleName: modelAccessibleLabel,
     model,
-    option: effectiveModelInfo,
     effort: effortLabel,
     modelIdentity,
   } = useAgentModelLabel({
@@ -1170,9 +1422,8 @@ export function ChatInputArea({
     models: availableModels,
     providerId: currentProviderId,
     runtimeOptions: modelRuntimeOptions,
-    fallback: 'Run settings',
   });
-  const modelLabel = model ?? (childReply ? 'Model not reported' : 'Model');
+  const modelLabel = model ?? setupAgentLabel ?? 'Model not reported';
   const modelSource =
     currentModelSource ??
     defaultModelSource ??
@@ -1184,8 +1435,12 @@ export function ChatInputArea({
     : undefined;
   const modelDescription = [
     executionEngineLabel !== setupAgentLabel && executionEngineLabel,
+    // The label drops the route; the description keeps it.
+    agentRoute && `Connection: ${agentRoute}.`,
     agentEngineMoveSentence,
-    currentExecutionAgentId ? 'Conversation override.' : undefined,
+    currentExecutionAgentId || isOverride
+      ? 'Changed for this conversation.'
+      : undefined,
     modelIdentity !== modelLabel && modelIdentity,
     modelSource !== 'unknown'
       ? `(${modelSourceLabel(modelSource)})`
@@ -1196,12 +1451,6 @@ export function ChatInputArea({
   ]
     .filter(Boolean)
     .join(' ');
-  const agentName = setupAgentLabel ?? 'Not reported';
-  const agentAccessibleLabel = `Agent: ${agentName}.${agentRoute ? ` Connection: ${agentRoute}.` : ''} ${
-    agentHandoffDisabled
-      ? `Can’t change Agent yet.${agentHandoffDisabledReason ? ` ${agentHandoffDisabledReason}` : ''}`
-      : 'Change Agent'
-  }`;
   // A turn is in flight. Steer is the default on engines that can take
   // mid-turn input; otherwise Enter queues until this turn finishes.
   const mentionLocation =
@@ -1209,7 +1458,11 @@ export function ChatInputArea({
       ? { projectSlug: mentionProjectSlug, workingDir: workingDirectory }
       : null;
   // A composer whose sending the server refused invites no typing: its
-  // reason, under the draft, says why.
+  // reason, under the draft, says why. The phone bar's draft is about half
+  // the screen wide, so its hints stay to one line: a wrapped placeholder
+  // grows the empty bar by a line each time the hint changes (an opening
+  // chat flips between hints while its first turn starts). Send's disabled
+  // state still says a draft waits; `/` still opens commands.
   const placeholder =
     (childReply ? 'Type a message…' : undefined) ??
     submitAction?.placeholder ??
@@ -1219,11 +1472,15 @@ export function ChatInputArea({
         ? 'This conversation continues from its original workspace — start a new chat to work here'
         : loadingConversation
           ? allowDraftWhileDisabled
-            ? 'Start typing. You can send once this chat opens…'
+            ? phoneCompact
+              ? 'Start typing…'
+              : 'Start typing. You can send once this chat opens…'
             : 'Loading chat…'
           : allowDraftWhileDisabled
             ? turnInFlight
-              ? 'Draft a follow-up while this turn finishes…'
+              ? phoneCompact
+                ? 'Draft a follow-up…'
+                : 'Draft a follow-up while this turn finishes…'
               : 'Waiting on this chat — check again above to send…'
             : turnInFlight
               ? followUpPresentation
@@ -1233,10 +1490,14 @@ export function ChatInputArea({
                     ? 'Steer this turn…'
                     : 'Send at a safe boundary…'
                   : 'Queue a follow-up…'
-              : mentionLocation && mentionRequestScope
-                ? 'Type a message — @ files, / for commands…'
-                : 'Type a message — / for commands…');
-  const modelPickerOpen = modelQuery !== null && !input.startsWith('/model ');
+              : phoneCompact
+                ? 'Type a message…'
+                : mentionLocation && mentionRequestScope
+                  ? 'Type a message — @ files, / for commands…'
+                  : 'Type a message — / for commands…');
+  const modelPickerOpen =
+    modelQuery !== null &&
+    (Boolean(pendingModel) || !input.startsWith('/model '));
   const composerTokens = childReply ? [] : parseComposerTokens(input);
   const displayInput = childReply
     ? input
@@ -1274,16 +1535,58 @@ export function ChatInputArea({
   const mentionAutocompleteOpen = Boolean(
     mentionQuery && mentionAutocompleteAvailable,
   );
+  const pullRequestTarget = childReply ? undefined : pullRequestReferences;
+  const syncPullRequestQuery = (value: string, cursor: number) => {
+    const trigger = pullRequestTarget
+      ? pullRequestQueryAt(value, cursor)
+      : null;
+    setPullRequestQuery(trigger ? { ...trigger, end: cursor } : null);
+  };
+  const pullRequestMenuOpen = Boolean(
+    !startPending && pullRequestQuery && pullRequestTarget,
+  );
+  const selectPullRequest = (choice: PullRequestReferenceChoice) => {
+    if (!pullRequestQuery) return;
+    const generation = mentionGeneration.current;
+    const { reference } = choice;
+    const next = insertComposerPullRequestReference(
+      input,
+      pullRequestQuery.start,
+      pullRequestQuery.end,
+      {
+        ref: reference.ref,
+        provider: reference.provider,
+        host: reference.host,
+        repository: reference.repository,
+        url: reference.url,
+        title: reference.title,
+      },
+    );
+    onInputChange(next);
+    updateFromInput?.(next, commandQueryAt(next));
+    setPullRequestQuery(null);
+    setPullRequestLinkOffer(choice.linked ? null : reference);
+    requestAnimationFrame(() => {
+      if (mentionGeneration.current !== generation) return;
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+      textarea.focus();
+      const cursor = pullRequestQuery.start + reference.ref.length + 2;
+      textarea.setSelectionRange(cursor, cursor);
+    });
+  };
   const modelArgumentMenuOpen =
     !startPending &&
     !childReply &&
     modelQuery !== null &&
+    !modelPickerOpen &&
     input.startsWith('/model ');
   // A command runs on select, so a draft-only composer (busy wait,
   // conversation still opening) opens no selector.
   const commandMenuOpen =
     !startPending && !childReply && commandQuery !== null && !disabled;
-  const menuListboxOpen = modelArgumentMenuOpen || commandMenuOpen;
+  const menuListboxOpen =
+    modelArgumentMenuOpen || commandMenuOpen || pullRequestMenuOpen;
   const activeListboxId = mentionAutocompleteOpen
     ? mentionListboxId
     : menuListboxOpen
@@ -1300,6 +1603,7 @@ export function ChatInputArea({
     if (!modelPickerOpen)
       updateFromInput?.(value, commandQueryAt(value, caret));
     syncMentionQuery(value, caret);
+    syncPullRequestQuery(value, caret);
   };
   const selectCommand = (command: SlashCommand) => {
     // The menu opens only for the message's first word. With more text after
@@ -1327,8 +1631,6 @@ export function ChatInputArea({
   const queuedDiscard = useUnconfirmedDiscardDisclosure();
   if (!queuedRetryText && queuedDiscard.open) queuedDiscard.close();
   const queuedRetryDescriptionId = React.useId();
-  const modelResetReasonId = React.useId();
-  const modelPickerTitleId = React.useId();
   const composerRootRef = useRef<HTMLDivElement | null>(null);
   // The draft's two-line floor, written by the per-keystroke sizing below and
   // read by the reservation.
@@ -1348,6 +1650,9 @@ export function ChatInputArea({
     void layoutReservationRef;
     // Value changes are a resize trigger even though the measurement reads DOM.
     void input;
+    // An empty draft is as tall as its hint: a long opening hint that wraps
+    // must not leave its height behind once the resting hint replaces it.
+    void placeholder;
     // So are the rows around the draft: they change what the composer needs.
     void attachments.length;
     void attachmentStages.length;
@@ -1384,12 +1689,21 @@ export function ChatInputArea({
     dockHeight,
     input,
     layoutReservationRef,
+    placeholder,
     sendBlockedReason,
     sendFailureNotice,
     queuedRetryText,
     textareaRef,
     visualViewport.height,
   ]);
+
+  // React keeps a controlled textarea's default value (its text content) in
+  // step with its value; see keepDraftTextNode.
+  useLayoutEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    return keepDraftTextNode(textarea);
+  }, [textareaRef]);
 
   // Owns the observers and the dock-level reservation. It must not depend on
   // `input`: a keystroke would otherwise rebuild both observers and re-run
@@ -1410,11 +1724,21 @@ export function ChatInputArea({
     };
     let draftWidth = textarea.clientWidth;
     const body = root.parentElement;
+    // Not rendered (a phone's Inbox covers the reader with `hidden`): every
+    // reading below would be zero, and acting on them leaves the composer
+    // squeezed, its actions unstacked and the transcript without its padding
+    // (data-composer-priority), shifting the reader's place when it returns.
+    // Keep the last reservation instead and redo it as soon as a resize
+    // shows the composer, before that frame paints.
+    const rendered = () => root.getClientRects().length > 0;
+    let reserveWhenShown = false;
     // The composer reserves room for that floor plus every row that does not
     // shrink (chips, messages, controls). Without this the dock squeezed the
     // composer itself and the controls row painted over the draft; with it,
     // the banner and the transcript give way instead.
     const reserve = () => {
+      reserveWhenShown = !rendered();
+      if (reserveWhenShown) return;
       // A sideways cover leaves little room beside Send. Stack actions when
       // the visible chat body can fit the draft, controls and a few lines
       // of transcript. The body already excludes the keyboard and header.
@@ -1549,10 +1873,19 @@ export function ChatInputArea({
       const available = body.clientHeight - others;
       const transcriptSpace = available - (needed + closedFailure + yielding);
       const priority = transcriptSpace < -0.5;
+      // A dock held at its minimum height above a tall keyboard extends past
+      // the top of what the person can see; the transcript's own Discard can
+      // sit in that hidden part, so only the visible transcript counts.
+      const hiddenAbove = Math.max(
+        0,
+        (window.visualViewport?.offsetTop ?? 0) -
+          body.getBoundingClientRect().top,
+      );
       body.toggleAttribute(
         'data-composer-retry-action',
         !priority &&
-          transcriptSpace < RETRY_ACTION_MIN_TRANSCRIPT_CONTENT_PX &&
+          transcriptSpace - hiddenAbove <
+            RETRY_ACTION_MIN_TRANSCRIPT_CONTENT_PX &&
           root.querySelector('.chat-input__queued-retry-actions') !== null,
       );
       if (priority) {
@@ -1584,7 +1917,7 @@ export function ChatInputArea({
     let frame = 0;
     let disposed = false;
     const placeNow = () => {
-      if (body?.classList.contains('chat-dock__body'))
+      if (body?.classList.contains('chat-dock__body') && rendered())
         placeStatusRow(body, root);
     };
     const flushReserve = () => {
@@ -1630,8 +1963,12 @@ export function ChatInputArea({
     // the status row back into the composer before that frame paints (the
     // reservation waits a frame).
     const observer = new ResizeObserver(() => {
-      placeNow();
-      scheduleReserve();
+      // Shown again: a frame's wait would paint the reservation it skipped.
+      if (reserveWhenShown && rendered()) flushReserve();
+      else {
+        placeNow();
+        scheduleReserve();
+      }
     });
     const observeRows = () => {
       observer.disconnect();
@@ -1724,89 +2061,201 @@ export function ChatInputArea({
       target instanceof Element &&
       event.currentTarget.contains(target) &&
       target.closest(
-        '.chat-input__send-btn, .chat-input__send-mode, .chat-input__clear, .chat-input__blocked-action, .composer-attachments button, .composer-run-control',
+        '.chat-input__send-btn, .chat-input__send-mode, .chat-input__clear, .chat-input__blocked-action, .composer-attachments button, .agent-model-trigger',
       )
     )
       event.preventDefault();
   };
 
-  const modelPickerAnchor = chatWorkspace ? runSetupTrigger : modelButtonRef;
-  const modelPicker = !childReply && modelPickerOpen && (
-    <ResponsiveDialogSurface
-      layer="popover"
-      ariaLabel={AGENT_MODEL_LABEL}
-      ariaLabelledBy={modelPickerTitleId}
-      onClose={closeModel}
-      historyMode="entry"
-      returnFocusTarget={modelReturnDraft.current ?? modelPickerAnchor.current}
-      anchorRef={modelPickerAnchor}
-      overlayClassName="composer-popover-overlay composer-popover-overlay--start"
-      panelClassName={`composer-popover-panel chat-input__model-popover-panel${chatWorkspace ? ' chat-model-popover' : ''}`}
-    >
+  const approval = useApprovalModeControl({
+    paletteChatId: showApprovalMode ? sessionId : undefined,
+    engineConnectionId: approvalEngineId,
+    acpControl: acpApproval?.control,
+    toolPolicyDelivery,
+    sessionOverride: approvalModeOverride?.mode,
+    sessionOverrideState: approvalModeOverride?.state,
+    isNewSession: approvalModeIsNewSession,
+    agentDefault: approvalModeAgentDefault,
+    projectDefault: approvalModeProjectDefault,
+    projectDefaultUnavailable: approvalModeProjectDefaultUnavailable,
+    stationDefault: approvalModeStationDefault,
+    lastAppliedApprovalMode,
+    reportedApprovalReviewer,
+    openPermissions: React.useCallback(() => {
+      setInitialModelFocus('approvals');
+      onModelOpen?.();
+    }, [onModelOpen]),
+  });
+  const baseModels =
+    pickerModels ??
+    (canModelSelect
+      ? availableModels
+      : availableModels.map((route) => ({
+          ...route,
+          available: false,
+          unavailableReason:
+            modelSelectionReason ??
+            'This engine can’t change the model for this chat.',
+        })));
+  const entries: readonly AgentModelEntry[] = (modelQuery !== null
+    ? modelAgents?.()
+    : undefined) ?? [
+    {
+      slug: currentAgentSlug,
+      name: setupAgentLabel ?? executionEngineLabel ?? 'Current agent',
+      engineId: sessionEngineId,
+      models: baseModels,
+    },
+  ];
+  const selectedModel = baseModels.find(
+    (entry) =>
+      entry.id === (currentModel || agentDefaultModel) &&
+      entry.executionAgentId === currentExecutionAgentId &&
+      (!currentProviderId || entry.providerId === currentProviderId),
+  );
+  const confirmation =
+    modelPickerOpen &&
+    (renderModelConfirmation?.(pendingModel, {
+      cancel: () => setPendingModel(undefined),
+      close: closeModel,
+    }) ??
+      (pendingModel ? (
+        <span role="status">
+          {pendingModel.model.unavailableReason ??
+            'This chat can’t switch agents right now.'}
+        </span>
+      ) : null));
+  const modelPicker = !childReply &&
+    modelPickerOpen &&
+    onModelRuntimeOptionChange && (
       <React.Suspense
         fallback={
-          <div className="session-model-picker__loading">
-            <span id={modelPickerTitleId} className="sr-only">
-              {AGENT_MODEL_LABEL}
-            </span>
-            <SkeletonList count={3} withIcon={false} label="Loading models" />
-          </div>
+          // Only the first open of a page load waits for the picker's code;
+          // it waits on a surface of its own, never bare over the page.
+          <ResponsiveDialogSurface
+            layer="popover"
+            ariaLabel={AGENT_MODEL_LABEL}
+            onClose={closeModel}
+            anchorRef={modelButtonRef}
+            // As the picker it stands in for: a phone keeps the draft focused.
+            composerTextareaRef={phoneCompact ? textareaRef : undefined}
+            preserveComposerFocus={
+              phoneCompact && initialModelFocus !== 'approvals'
+            }
+            initialFocusPolicy="desktop"
+            overlayClassName="composer-popover-overlay composer-popover-overlay--start"
+            panelClassName="composer-popover-panel chat-input__model-popover-panel"
+          >
+            <div className="session-model-picker__loading">
+              <SkeletonList count={3} withIcon={false} label="Loading models" />
+            </div>
+          </ResponsiveDialogSurface>
         }
       >
-        <SessionModelPicker
-          hostTitleId={modelPickerTitleId}
-          agentPicker={
-            chatWorkspace && agentLabel
+        <AgentModelPicker
+          key={sessionId}
+          entries={entries}
+          agentSlug={currentAgentSlug}
+          defaultAgentSlug={defaultModelAgentSlug}
+          modelKey={selectedModel ? modelChoiceKey(selectedModel) : undefined}
+          executionAgentId={currentExecutionAgentId}
+          anchorRef={modelButtonRef}
+          returnFocusTarget={modelReturnDraft.current}
+          composerTextareaRef={phoneCompact ? textareaRef : undefined}
+          initialFocus={initialModelFocus}
+          loading={modelsLoading}
+          stale={modelsStale}
+          runtimeOptions={modelRuntimeOptions}
+          defaultForNewChats={newChatDefaultModel}
+          engineNote={{
+            engine: executionEngineLabel
+              ? `${agentEngineMove?.nextTurn ? 'Previous engine' : 'Current engine'}: ${executionEngineLabel}`
+              : undefined,
+            connection: agentRoute ? `Connection: ${agentRoute}` : undefined,
+            move: agentEngineMove
+              ? agentEngineMove.nextTurn
+                ? `Next turn on ${agentEngineMove.to}`
+                : `Agent default: ${agentEngineMove.to}`
+              : undefined,
+          }}
+          // As before the shared picker: outside the Chat workspace preview
+          // the reset is always offered, so an override the source does not
+          // flag (the same model on another provider) can still be undone.
+          reset={
+            modelResetOffered &&
+            (!chatWorkspace || (isOverride && !currentExecutionAgentId)) &&
+            onModelReset
               ? {
-                  choices: modelAgentChoices,
-                  slug: modelAgentSlug,
-                  name: agentLabel,
+                  label: `Use ${modelResetSourceLabel(defaultModelSource)}`,
+                  onReset: onModelReset,
+                  disabledReason: modelResetDisabledReason,
                 }
               : undefined
           }
-          favoriteCatalog={modelFavoriteCatalog}
-          agentEngineScoped={chatWorkspace && Boolean(agentLabel)}
-          models={pickerModels ?? availableModels}
-          loading={modelsLoading}
-          stale={modelsStale}
-          providers={modelProviders}
-          currentProviderId={currentProviderId}
-          currentExecutionAgentId={currentExecutionAgentId}
-          connectionLabel={
-            agentEngineMove?.nextTurn
-              ? agentEngineMove.to
-              : executionEngineLabel
+          autopilot={phoneCompact ? autopilot : undefined}
+          approvals={
+            executionMode === EXECUTION_MODE.EXTERNAL &&
+            acpApproval?.control === 'engine' ? (
+              <span>
+                {acpApproval.engineName?.trim() || 'This engine'} decides which
+                of its actions ask before they run.
+              </span>
+            ) : showApprovalMode && onApprovalModeChange ? (
+              <PickerApprovals
+                key={sessionId}
+                control={approval}
+                engineConnectionId={approvalEngineId}
+                isNewSession={approvalModeIsNewSession}
+                onChange={onApprovalModeChange}
+              />
+            ) : undefined
           }
-          bindingLabel={
-            chatWorkspace
-              ? undefined
-              : currentExecutionAgentId
-                ? 'Conversation override'
-                : 'Agent default'
+          engineModes={
+            modeChoices.length > 0 && onAcpSessionModeChange ? (
+              <React.Suspense fallback={null}>
+                <AcpSessionModeFields
+                  key={sessionId}
+                  modes={modeChoices}
+                  currentModeId={acpRequestedModeId ?? acpCurrentModeId}
+                  disabledReason={
+                    acpModeDisabledReason ??
+                    (turnInFlight
+                      ? 'Wait for the current turn to finish.'
+                      : undefined)
+                  }
+                  feedback={engineModeError}
+                  pendingName={
+                    pendingMode && pendingMode !== acpCurrentModeId
+                      ? modeChoices.find((mode) => mode.id === pendingMode)
+                          ?.name
+                      : undefined
+                  }
+                  onSelect={async (mode) => {
+                    if (pendingMode) return;
+                    const request = { sessionId, mode };
+                    setRequestedEngineMode(request);
+                    setEngineModeError(undefined);
+                    try {
+                      const feedback = await onAcpSessionModeChange(mode);
+                      if (feedback && modelSession.current === sessionId)
+                        setEngineModeError(feedback);
+                    } finally {
+                      setRequestedEngineMode((current) =>
+                        current === request ? undefined : current,
+                      );
+                    }
+                  }}
+                />
+              </React.Suspense>
+            ) : undefined
           }
-          currentModel={currentModel}
-          defaultModel={agentDefaultModel}
-          defaultSourceLabel={modelResetSourceLabel(defaultModelSource)}
-          runtimeOptions={modelRuntimeOptions}
-          onSelect={selectModel}
-          onReset={
-            modelResetOffered &&
-            (!chatWorkspace || (isOverride && !currentExecutionAgentId))
-              ? resetModel
-              : undefined
-          }
-          resetDisabledReason={modelResetDisabledReason}
-          onRuntimeOptionChange={onModelRuntimeOptionChange}
+          confirmation={confirmation}
           onClose={closeModel}
-          conversationFooter={
-            chatWorkspace
-              ? { newChatDefaultModel, onOpenEngines: onModelOpenEngines }
-              : undefined
-          }
+          onSelect={(choice, options) => selectModel(choice, options.keepOpen)}
+          onRuntimeOptionChange={onModelRuntimeOptionChange}
         />
       </React.Suspense>
-    </ResponsiveDialogSurface>
-  );
+    );
 
   const sendModeButton = showSendMode ? (
     <button
@@ -1863,6 +2312,11 @@ export function ChatInputArea({
       onPointerDown={keepDraftFocus}
     >
       {modelPicker}
+      {phoneCompact && autopilot && !modelPickerOpen && (
+        <ComposerAutopilotStatus.Provider value={setAutopilotSummary}>
+          <div hidden>{autopilot}</div>
+        </ComposerAutopilotStatus.Provider>
+      )}
 
       {/* Destination notices and conversation status stay above the draft. */}
       <div className="chat-input__meta">
@@ -1892,6 +2346,16 @@ export function ChatInputArea({
         )}
         {composerNotice && (
           <p className="chat-input__composer-notice">{composerNotice}</p>
+        )}
+        {pullRequestLinkOffer && pullRequestTarget && (
+          <React.Suspense fallback={null}>
+            <PullRequestLinkOffer
+              key={`${pullRequestLinkOffer.repository.owner}/${pullRequestLinkOffer.repository.name}#${pullRequestLinkOffer.ref}`}
+              target={pullRequestTarget}
+              reference={pullRequestLinkOffer}
+              onDone={() => setPullRequestLinkOffer(null)}
+            />
+          </React.Suspense>
         )}
         <div className="chat-input__activity" ref={activityRef}>
           {activity}
@@ -1944,9 +2408,16 @@ export function ChatInputArea({
                 />
               </React.Suspense>
             )}
-            {!startPending && secondaryActions && (
+            {!startPending && (
               <ComposerActionsMenu
-                {...secondaryActions}
+                {...(secondaryActions ?? {
+                  triggerRef: phoneActionsTriggerRef,
+                  commandLauncherDisabled: true,
+                  commandLauncherShortcut: '',
+                  onOpenDelegation: () => {},
+                  onOpenCommandLauncher: () => {},
+                  projectActionsAvailable: false,
+                })}
                 onOpenCodingLayout={undefined}
                 attachAction={
                   phoneAttachInMenu
@@ -2135,6 +2606,19 @@ export function ChatInputArea({
                 />
               </React.Suspense>
             )}
+          {pullRequestMenuOpen && pullRequestQuery && pullRequestTarget && (
+            <React.Suspense fallback={null}>
+              <PullRequestReferenceMenu
+                target={pullRequestTarget}
+                query={pullRequestQuery.query}
+                listboxId={menuListboxId}
+                keyboardController={menuKeyboardController}
+                onActiveDescendantChange={setMenuActiveDescendant}
+                anchorRef={textareaRef}
+                onSelect={selectPullRequest}
+              />
+            </React.Suspense>
+          )}
           {modelArgumentMenuOpen && modelQuery !== null && (
             <React.Suspense fallback={null}>
               <ModelSelectorAutocomplete
@@ -2142,20 +2626,26 @@ export function ChatInputArea({
                 listboxId={menuListboxId}
                 keyboardController={menuKeyboardController}
                 onActiveDescendantChange={setMenuActiveDescendant}
-                models={(pickerModels ?? availableModels)
-                  .filter(
-                    (model) =>
-                      (!chatWorkspace && !agentLabel) ||
-                      model.executionAgentId === currentExecutionAgentId,
-                  )
-                  .map((m) => ({
-                    ...m,
-                    originalId: m.originalId || m.id,
-                  }))}
+                models={entries.flatMap((entry) =>
+                  entry.models.map((route) => ({
+                    ...route,
+                    agentSlug: entry.slug,
+                    originalId: route.originalId || route.id,
+                  })),
+                )}
                 currentModel={currentModel}
                 agentDefaultModel={agentDefaultModel}
                 anchorRef={textareaRef}
-                onSelect={onModelSelect}
+                onSelect={(route) => {
+                  const owner = route.agentSlug ?? currentAgentSlug;
+                  if (
+                    owner !== currentAgentSlug ||
+                    route.executionAgentId !== currentExecutionAgentId
+                  ) {
+                    onInputChange?.('');
+                  }
+                  selectModel({ agentSlug: owner, model: route }, false);
+                }}
                 onClose={onModelClose}
               />
             </React.Suspense>
@@ -2243,9 +2733,12 @@ export function ChatInputArea({
               // The file picker is portaled out of the composer, so it no
               // longer hides with it; close it like the other pickers.
               setMentionQuery(null);
+              setPullRequestQuery(null);
             }}
             onChange={(e) => {
               if (startPending) return;
+              // Typing supersedes a caret restore a menu choice queued.
+              mentionGeneration.current += 1;
               const next = childReply
                 ? e.target.value
                 : reconcileComposerDisplay(input, e.target.value);
@@ -2254,6 +2747,7 @@ export function ChatInputArea({
               lastSyncedCaret.current = { value: next, caret };
               updateFromInput?.(next, commandQueryAt(next, caret));
               syncMentionQuery(next, caret);
+              syncPullRequestQuery(next, caret);
             }}
             onSelect={(e) => {
               // Moving the caret (arrows, a click, a tap) re-reads the triggers,
@@ -2449,11 +2943,18 @@ export function ChatInputArea({
                 e.key === 'Escape' &&
                 (commandQuery !== null ||
                   modelQuery !== null ||
-                  mentionQuery !== null)
+                  mentionQuery !== null ||
+                  pullRequestQuery !== null)
               ) {
+                // The composer consumed this Escape by closing its menu; an
+                // outer handler (a dock that closes on Escape) must not also
+                // act on it. The menu's own listener does the same once it is
+                // attached, which can be after the first render (#6692).
                 e.preventDefault();
+                e.stopPropagation();
                 closeAll?.();
                 setMentionQuery(null);
+                setPullRequestQuery(null);
                 return;
               }
 
@@ -2588,29 +3089,27 @@ export function ChatInputArea({
               />
             </React.Suspense>
           )}
-          {!startPending &&
-            (isMobile || coarsePointer) &&
-            !(phoneCompact && secondaryActions) && (
-              <ActionOverflowMenu
-                label="More draft options"
-                actions={[
-                  {
-                    key: 'drafts',
-                    label: 'Saved drafts',
-                    onSelect: () => setPortableDraftsOpen(true),
-                  },
-                  ...(input
-                    ? [
-                        {
-                          key: 'clear',
-                          label: 'Clear message',
-                          onSelect: onClearInput,
-                        },
-                      ]
-                    : []),
-                ]}
-              />
-            )}
+          {!startPending && (isMobile || coarsePointer) && !phoneCompact && (
+            <ActionOverflowMenu
+              label="More draft options"
+              actions={[
+                {
+                  key: 'drafts',
+                  label: 'Saved drafts',
+                  onSelect: () => setPortableDraftsOpen(true),
+                },
+                ...(input
+                  ? [
+                      {
+                        key: 'clear',
+                        label: 'Clear message',
+                        onSelect: onClearInput,
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          )}
           {!startPending && input && !isMobile && !coarsePointer && (
             <ComposerIconAction
               label="Clear message"
@@ -2648,297 +3147,43 @@ export function ChatInputArea({
           {contextMeter}
           {!phoneCompact && autopilot}
           <div className="composer-choices chat-input__settings">
-            <ComposerAutopilotStatus.Provider value={setAutopilotSummary}>
-              <ComposerRunControl
-                closeHandle={runSetupClose}
-                triggerRef={runSetupTrigger}
-                textareaRef={textareaRef}
-                label={agentModelLabel}
-                effort={effortLabel}
-                icon={agentIcon}
-                engineId={engineId}
-                autopilotActive={Boolean(autopilotSummary?.active)}
-                // The move shows on the closed trigger at every width; a
-                // next-turn move has its own notice above the draft instead.
-                notice={
-                  agentEngineMove && !agentEngineMove.nextTurn
-                    ? 'Default differs'
-                    : undefined
-                }
-                description={agentEngineMoveSentence}
-              >
-                {(onOpenAgentHandoff ||
-                  executionEngineLabel ||
-                  agentEngineMove) && (
-                  <div className="composer-run-panel__agent">
-                    <ComposerChoice
-                      ref={agentHandoffTriggerRef}
-                      // On a phone the handoff dialog replaces the composer settings rather
-                      // than stacking over it.
-                      closesRunSetup={isMobile}
-                      className="chat-input__agent-btn"
-                      onClick={
-                        agentHandoffDisabled ? undefined : onOpenAgentHandoff
-                      }
-                      aria-disabled={
-                        !onOpenAgentHandoff || agentHandoffDisabled
-                      }
-                      aria-haspopup={onOpenAgentHandoff ? 'dialog' : undefined}
-                      aria-label={
-                        onOpenAgentHandoff
-                          ? agentAccessibleLabel
-                          : `Agent: ${agentName}`
-                      }
-                      title={
-                        onOpenAgentHandoff ? agentAccessibleLabel : undefined
-                      }
-                      caption="Agent"
-                      icon={
-                        executionEngineLabel || agentEngineMove
-                          ? undefined
-                          : agentIcon || <AgentGlyph />
-                      }
-                      valueClassName="chat-input__agent-name"
-                      value={
-                        <>
-                          <span className="composer-run-panel__identity-name">
-                            {agentName}
-                          </span>
-                          {viewportWidth > 360 &&
-                            agentEngineMove &&
-                            !agentEngineMove.nextTurn && (
-                              <span className="composer-run-panel__engine-status">
-                                Engine differs
-                              </span>
-                            )}
-                          {agentRoute &&
-                            !executionEngineLabel &&
-                            !agentEngineMove && (
-                              <span className="chat-input__agent-route">
-                                {' · Connection: '}
-                                {agentRoute}
-                              </span>
-                            )}
-                        </>
-                      }
-                    />
-                    {(executionEngineLabel || agentEngineMove) && (
-                      <details className="composer-run-panel__engine-details">
-                        <summary
-                          aria-label={
-                            agentEngineMove && !agentEngineMove.nextTurn
-                              ? 'Engine details. Engine differs from Agent default'
-                              : 'Engine details'
-                          }
-                        >
-                          <span
-                            className="composer-run-panel__engine-agent"
-                            aria-hidden="true"
-                          >
-                            {agentIcon || <AgentGlyph />}
-                          </span>
-                          <span
-                            className="composer-run-panel__engine-mark"
-                            aria-hidden="true"
-                          >
-                            <BrandIcon
-                              name=""
-                              engineId={sessionEngineId ?? undefined}
-                              size={16}
-                              fallback={<EngineGlyph />}
-                            />
-                          </span>
-                          {agentEngineMove && !agentEngineMove.nextTurn && (
-                            <span
-                              className="composer-run-panel__engine-dot"
-                              aria-hidden="true"
-                            />
-                          )}
-                        </summary>
-                        <div className="composer-run-panel__routing">
-                          {executionEngineLabel && (
-                            <span className="chat-input__chip-caption-engine">
-                              {agentEngineMove?.nextTurn
-                                ? 'Previous engine: '
-                                : 'Current engine: '}
-                              {executionEngineLabel}
-                            </span>
-                          )}
-                          {agentRoute && <span>Connection: {agentRoute}</span>}
-                          {agentEngineMove && (
-                            <span className="chat-input__engine-moved">
-                              {agentEngineMove.nextTurn
-                                ? `Next turn on ${agentEngineMove.to}`
-                                : `Agent default: ${agentEngineMove.to}`}
-                            </span>
-                          )}
-                        </div>
-                      </details>
-                    )}
-                  </div>
-                )}
-                <ComposerChoice
-                  ref={modelButtonRef}
-                  closesRunSetup={chatWorkspace}
-                  icon={
-                    effectiveModelInfo ? (
-                      <ModelIcon model={effectiveModelInfo} />
-                    ) : (
-                      <BrandIcon
-                        name="Model"
-                        engineId={sessionEngineId ?? undefined}
-                        fallback={<EngineGlyph />}
-                      />
-                    )
-                  }
-                  changedForConversation={Boolean(
-                    currentExecutionAgentId || isOverride,
-                  )}
-                  onClick={
-                    !childReply && (chatWorkspace || canModelSelect)
-                      ? (event) => {
-                          const textarea = textareaRef.current;
-                          modelReturnDraft.current =
-                            event.detail > 0 &&
-                            textarea === document.activeElement
-                              ? textarea
-                              : null;
-                          onModelOpen();
-                        }
-                      : undefined
-                  }
-                  aria-disabled={
-                    childReply || (!chatWorkspace && !canModelSelect)
-                  }
-                  className={`chat-input__model-btn ${isOverride ? 'chat-input__model-btn--override' : 'chat-input__model-btn--default'}`}
-                  aria-haspopup="dialog"
-                  aria-expanded={modelPickerOpen}
-                  aria-label={modelAccessibleLabel}
-                  aria-description={modelDescription || undefined}
-                  title={
-                    modelDescription
-                      ? `${modelAccessibleLabel}. ${modelDescription}`
-                      : modelAccessibleLabel
-                  }
-                  caption={
-                    <>
-                      Model
-                      {!agentEngineMove && executionEngineLabel && (
-                        <>
-                          {' · '}
-                          <span className="chat-input__chip-caption-engine">
-                            {executionEngineLabel}
-                          </span>
-                        </>
-                      )}
-                    </>
-                  }
-                  value={
-                    <>
-                      <span className="composer-run-panel__identity-name">
-                        {modelLabel}
-                      </span>
-                      {effortLabel && (
-                        <span className="composer-run-panel__effort">{` · ${effortLabel}`}</span>
-                      )}
-                    </>
-                  }
-                  valueClassName="chat-input__model-name"
-                />
-                {/* A reset the conversation cannot take at all is not offered. While
-              the reset is only temporarily blocked (any shared handoff reason:
-              a turn running, queued or offline messages unresolved, or their
-              state still being checked or unavailable) it stays in place,
-              disabled, so the row does not shift every turn, and carries the
-              reason as its description: the composer row has no room for the
-              sentence, and the picker states the same reason as text. */}
-                {isOverride && modelResetOffered && (
-                  <>
-                    <button
-                      type="button"
-                      className="chat-input__model-reset"
-                      aria-disabled={
-                        modelResetDisabledReason ? true : undefined
-                      }
-                      aria-describedby={
-                        modelResetDisabledReason
-                          ? modelResetReasonId
-                          : undefined
-                      }
-                      onClick={
-                        modelResetDisabledReason ? undefined : resetModel
-                      }
-                      title={
-                        modelResetDisabledReason ??
-                        'Reset this chat to its default model'
-                      }
-                    >
-                      Use {modelResetSourceLabel(defaultModelSource)}
-                    </button>
-                    {modelResetDisabledReason && (
-                      <span id={modelResetReasonId} className="sr-only">
-                        {modelResetDisabledReason}
-                      </span>
-                    )}
-                  </>
-                )}
-                {modeChoices.length > 0 && onAcpSessionModeChange ? (
-                  <React.Suspense fallback={null}>
-                    <AcpSessionModeChip
-                      key={sessionId}
-                      modes={modeChoices}
-                      currentModeId={acpCurrentModeId}
-                      requestedModeId={acpRequestedModeId}
-                      onChange={onAcpSessionModeChange}
-                    />
-                  </React.Suspense>
-                ) : null}
-                {/* #3290: an ACP engine's Mode (OpenCode's build or plan agent) is a
-              choice beside the approval control, not a second one: an engine
-              Station governs gets Station's modes, and one that decides for
-              itself says so instead of offering a mode nothing applies. */}
-                {executionMode === EXECUTION_MODE.EXTERNAL &&
-                acpApproval?.control === 'engine' ? (
-                  <EngineApprovalDisclosureChip
-                    key={sessionId}
-                    engineName={acpApproval.engineName}
-                    engineHasModes={acpSessionModes.length > 0}
-                  />
-                ) : (
-                  showApprovalMode && (
-                    <ApprovalModeChip
-                      // Structural reset (not blur-dependent) for the chip's local
-                      // confirm state when the active session changes — this
-                      // subtree persists across session switches with no natural
-                      // remount otherwise (archive#727 3).
-                      key={sessionId}
-                      paletteChatId={chatWorkspace ? sessionId : undefined}
-                      engineConnectionId={approvalEngineId}
-                      acpControl={acpApproval?.control}
-                      toolPolicyDelivery={toolPolicyDelivery}
-                      sessionOverride={approvalModeOverride?.mode}
-                      sessionOverrideState={approvalModeOverride?.state}
-                      isNewSession={approvalModeIsNewSession}
-                      agentDefault={approvalModeAgentDefault}
-                      projectDefault={
-                        approvalModeIsNewSession
-                          ? approvalModeProjectDefault
-                          : undefined
-                      }
-                      projectDefaultUnavailable={
-                        approvalModeIsNewSession &&
-                        approvalModeProjectDefaultUnavailable
-                      }
-                      stationDefault={approvalModeStationDefault}
-                      lastAppliedApprovalMode={lastAppliedApprovalMode}
-                      reportedApprovalReviewer={reportedApprovalReviewer}
-                      onChange={onApprovalModeChange}
-                    />
-                  )
-                )}
-                {phoneCompact && autopilot}
-              </ComposerRunControl>
-            </ComposerAutopilotStatus.Provider>
+            <AgentModelChip
+              buttonRef={modelButtonRef}
+              agentMark={agentIcon}
+              engineId={
+                agentIcon && agentIconEngine === sessionEngineId
+                  ? undefined
+                  : sessionEngineId
+              }
+              model={modelLabel}
+              effort={effortLabel}
+              label={modelAccessibleLabel}
+              description={modelDescription}
+              // The move shows on the closed trigger; a next-turn move has
+              // its own notice above the draft instead.
+              notice={
+                agentEngineMove && !agentEngineMove.nextTurn
+                  ? 'Default differs'
+                  : undefined
+              }
+              safety={
+                showApprovalMode &&
+                (approval.displayedMode === 'never' ||
+                  approval.hasPendingState ||
+                  approvalModeOverride?.state === 'requested')
+                  ? approval.approvalLabel
+                  : undefined
+              }
+              open={modelPickerOpen}
+              disabled={childReply}
+              onOpen={() => {
+                modelReturnDraft.current =
+                  textareaRef.current === document.activeElement
+                    ? textareaRef.current
+                    : null;
+                onModelOpen?.();
+              }}
+            />
           </div>
           {/* On a phone Send and the mode picker take no room until there is
               something to send, so Stop sits after them, at the row's edge,

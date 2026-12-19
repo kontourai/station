@@ -13,7 +13,11 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useElapsedClock } from '../../hooks/useElapsedClock';
-import { motionTokenMs, prefersReducedMotion } from '../../lib/reduced-motion';
+import {
+  motionDurationMs,
+  motionTokenMs,
+  prefersReducedMotion,
+} from '../../lib/reduced-motion';
 import { formatDuration } from '../../utils/relativeTime';
 import { ComposerAnchoredPopup } from '../ComposerAnchoredPopup';
 import { useIsChildChatCovered } from '../chat-dock/ChildChatNavigationContext';
@@ -31,8 +35,8 @@ import type { ScheduledCheckBackContext } from './ScheduledCheckBackContext';
 
 /** How long a one-shot confirmation ("Resumed") stays before the pill moves on. */
 export const CHAT_STATUS_CELEBRATE_MS = 1_100;
-/** The float-out (`--motion-fast`); the pill unmounts after it. */
-const LEAVE_MS = 150;
+/** The float-out's token; the pill unmounts once it has played. */
+const LEAVE = '--motion-fast' as const;
 
 /**
  * The turn clock, the pill's only ticking part: it re-renders this one text
@@ -210,10 +214,13 @@ export function ChatStatusPill({
       return;
     }
     setLeaving(true);
-    const timer = setTimeout(() => {
-      lastShown.current = undefined;
-      setLeaving(false);
-    }, LEAVE_MS);
+    const timer = setTimeout(
+      () => {
+        lastShown.current = undefined;
+        setLeaving(false);
+      },
+      motionDurationMs(LEAVE, 120),
+    );
     return () => clearTimeout(timer);
   }, [isShown]);
 

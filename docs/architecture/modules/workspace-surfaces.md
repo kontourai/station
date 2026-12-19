@@ -113,6 +113,43 @@ arrays, route-to-sidebar switch statements, hard-coded badge copy outside the re
 mutable post-construction registration, or treating a contributed renderer declaration
 as navigation authority.
 
+**Route warming.** [`route-preload.ts`](../../../src-ui/src/app-shell/route-preload.ts)
+starts the Automations, Customize and Settings code before the press that opens
+them: once per page in idle time after the first view paints (on Home, after the
+composer), and for one row when a pointer or focus reaches it. Only the sidebar
+imports it, and only at those moments, so it adds nothing before Home's first
+paint. `ROUTE_PRELOADS` in `AppViewContent.tsx` lists the loaders the route
+outlet itself renders, made with
+[`preloadableLazy`](../../../src-ui/src/app-shell/preloadable-lazy.ts), so a
+resolved warm lets the first render commit the page instead of the route
+placeholder. Idle warming is skipped offline and under Save-Data. A failed warm
+is dropped; the route's own boundary owns a failure when the person navigates.
+`route-preload.test.tsx`, `preloadable-lazy.test.tsx` and
+`QuietSidebar.routeWarming.test.tsx` cover the first commit and warm timing.
+
+**Expressive page transitions.** [`route-view-transition.ts`](../../../src-ui/src/app-shell/route-view-transition.ts)
+is the one seam every committed route change passes through:
+`navigationStore` sends its listener notification (and, for a push, the
+`popstate` App derives `currentView` from) through `commitRouteChange`, and
+App's own `popstate` handler does the same. Unless Appearance's Motion is
+Expressive and the device allows motion (`prefersExpressiveMotion()`), it
+applies them at once, as before. Under Expressive, a hop to a
+different `routeSurfaceIdentity` starts `document.startViewTransition` and
+holds those notifications until the browser has captured the outgoing page,
+then applies them in one `flushSync`. The URL and the store's own state still
+change synchronously, and `renderedLocationPathname()` keeps App rendering the
+departing pathname until then. A replaced entry passes no hop, so a redirect
+never animates. The seam itself is small and on the startup path; the held
+state and the transition are
+[`route-view-transition-start.ts`](../../../src-ui/src/app-shell/route-view-transition-start.ts),
+part of the Expressive chunk. `loadComponentMotion`
+([component-motion.ts](../../../src-ui/src/lib/component-motion.ts)) installs
+it in the seam once that chunk has loaded, which `applyMotion` requests when
+Expressive applies (on start for a person who chose it earlier). Until then
+every change applies at once and nothing is held. [Motion](../../design/motion.md#expressive-page-transitions) owns
+the visual contract and the reasons for not using React's `<ViewTransition>`;
+`tests/route-view-transitions.spec.ts` covers it in Chromium only.
+
 ## Keyboard shortcuts
 
 **Interface and owner.** [KeyboardShortcutsContext](../../../src-ui/src/contexts/KeyboardShortcutsContext.tsx)
@@ -775,7 +812,7 @@ requires current transport and account authority, the exact Task/share and
 Project incarnation, and the member action. `view` admits reads and presence,
 `discuss` admits messages, and `edit` admits edit planning. The account-bound
 allowlist does not admit document batch settlement, attachments, review, memory
-or agent-request leaves in this slice. Discovery reports message and document
+or personal agent requests. Discovery reports message and document
 write availability. A captured membership revision fences delayed effects and
 stream delivery; post-commit membership notifications close stale streams, with
 the 15-second idle check retained. The `task-collaboration` preview reveals
@@ -842,12 +879,29 @@ origin requires a server-recorded admission in the private request journal;
 a client turn prefix alone is insufficient. Abandoned publication holds expire
 after 30 seconds. Each answer pass opens history once and truncates oversized
 text precisely at a code-point boundary within both string and body byte limits.
-The Project shared-work projection continues to publish human messages and the
-document; it excludes agent answers and private execution metadata. The direct
-personal Task room's admitted members can read its published history, including
-room-published agent answers; private Session access remains separate.
-Invited/public agent execution and actual-provider acceptance remain separate
-qualification scopes.
+Shared-work history includes human messages. The Brief has its own document
+read. Shared agent answers require [separate execute checks](../../reference/api.md#shared-task-agent-requests)
+and stay out of general member history. Private Sessions remain separate.
+
+The guest header uses an independent, default-off
+[shared Task presence service](../../../src-server/services/projects/shared-task-presence.ts).
+The [history watch](../../../src-server/routes/projects/shared-task-change-stream.ts)
+sends empty hints. The [guest client](../../../src-ui/src/views/account/guest-task-presence.ts)
+reads a fresh roster, checks the current account and renews only a confirmed
+visit. The [dialog](../../../src-ui/src/views/account/GuestTaskPresence.tsx)
+shows publication-specific labels. The service retains visits in memory and
+rechecks both the observer and each visible person. Ordinary Task room joins,
+past message authors and Project membership never populate this roster.
+
+Only the [human reply box](../../../src-ui/src/views/account/GuestTaskReply.tsx)
+signals typing. After a separate opt-in for a visible visit, the client sends
+a boolean on focused edits, at most once every 2.5 seconds while typing
+continues. It stops on blur, send, empty text or 2.5 seconds of inactivity.
+Restored drafts, Agent prompts and answer comments do not signal. The
+server expires activity after five seconds independently of the 30-second
+visit. The [account check](../../../src-ui/src/views/account/guest-account-authority.ts)
+can group simultaneous checks for the same host and person only before
+dispatch. A check after a response always needs a fresh read.
 
 Immutable output review uses the same room history, rather than a second
 feedback journal. [TaskOutputModule](../../../src-server/services/projects/task-output-module.ts)

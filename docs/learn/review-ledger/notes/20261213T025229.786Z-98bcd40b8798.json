@@ -1,0 +1,15 @@
+{
+  "revision": "ac4df1b01ca40e0a4663c4fbd52e1d377fe954d5",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Checked the reply-composer gallery scene against the direct reply chip, its visible model label, touch dimensions and draft layout. All four selected 390px and 1440px scenes captured in the isolated gallery. The motion, usage and other gallery fixture scenarios retain their existing assertions.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the reply-composer gallery scene against the direct reply chip, its visible model label, touch dimensions and draft layout. All four selected 390px and 1440px scenes captured in the isolated gallery. The motion, usage and other gallery fixture scenarios retain their existing assertions.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the reply-composer gallery scene against the direct reply chip, its visible model label, touch dimensions and draft layout. All four selected 390px and 1440px scenes captured in the isolated gallery. The motion, usage and other gallery fixture scenarios retain their existing assertions.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the reply-composer gallery scene against the direct reply chip, its visible model label, touch dimensions and draft layout. All four selected 390px and 1440px scenes captured in the isolated gallery. The motion, usage and other gallery fixture scenarios retain their existing assertions.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the fixture’s approval and model selection through the direct reply picker. The old Start control remains used by Start fixtures. The new selectors do not change the coverage inventory’s suite ownership.","inputs":["tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

@@ -3381,11 +3381,15 @@ describe an earlier install. On Windows the command comes from the manifest
 beside the task's wrapper. A service that runs an installer-owned archive is
 reinstalled through that install's channel launcher (`station` or
 `station-nightly`); the launcher sets `STATION_ROOT`
-itself, so when the unit records another root no command is given. Otherwise
-the command is prefixed with `STATION_ROOT=…` when the unit's recorded root
-differs from the one a shell without `STATION_ROOT` would derive. When no
-command can be given, the explanation names the installed unit file to
-inspect.
+itself, so when the unit records another root no command is given. A service
+that runs a source checkout is reinstalled through that checkout's own
+`./station`, and one that runs an archive copy no installer owns through that
+copy's own `bin/station`, never a `station` found on `PATH`, which is usually
+another install's launcher. A unit that runs anything else gets no command.
+Otherwise the command is prefixed with `STATION_ROOT=…` when the unit's
+recorded root differs from the one a shell without `STATION_ROOT` would
+derive. When no command can be given, the explanation names the installed unit
+file to inspect.
 
 If the installed unit's `--base` is another home than the one `status` read,
 this home's manifest is left over from an earlier install. Two spellings of
@@ -3413,8 +3417,11 @@ exit 1, and name the `--base` that addresses the installed service. When the
 unit's home has no readable manifest, `start` and `stop` there cannot converge
 either, so the refusal instead names the two commands that resolve it:
 `service install --instance=<id>` from this home, which rewrites the unit to
-run from it, or `service uninstall --instance=<id> --base=<unit home>`, which
-removes the installed unit and reports it as uninstalled.
+run from it on this home's ports and host with no allowed origins (the refusal
+names the installed unit's `--port`, `--ui-port`, `--host` and
+`--allowed-origin` values to pass to keep them), or `service uninstall
+--instance=<id> --base=<unit home>`, which removes the installed unit and
+reports it as uninstalled.
 
 `service start` and `service stop` require the private service manifest that
 `service install` creates; they never infer a service registration from a
@@ -3518,7 +3525,7 @@ station start [--port=<n>] [--ui-port=<n>] [--host=<address>] [--clean] [--force
 | `--watch` | — | Development mode: server under `tsx watch`, UI as the Vite dev server proxying to it; loopback only, builds nothing. See [Development](../guides/development.md#running-a-second-station-in-development-mode) |
 | `--home=<dir>` | current `STATION_HOME` or `<STATION_ROOT>/instances/<channel>` | Runtime home for this instance — isolated **and** persistent. It never changes shared profiles; cannot be combined with `--temp-home` or `--base` |
 | `--base=<dir>` | current `STATION_HOME` or `<STATION_ROOT>/instances/<channel>` | The same runtime-only setting as `--home` |
-| `--temp-home` | — | Create and use a temporary home under the system temp directory (`TMPDIR`). If that candidate is under the `tmp/` tree of `STATION_HOME` or the resolved Station root (an agent Station spawns has its `TMPDIR` there: `<home>/tmp/engine-spawn`, which Station reaps by age, or with the `chat-host-images` preview a per-session directory removed when the session exits), or is inside such a per-session directory in Station's short root (`<system temp>/stn-<uid>/<pid>-<digest>`, used instead of `<home>/tmp/session-tmp` when the home is too long to leave room for Unix socket paths), or is refused as a runtime home, it is removed and the home is created under `/tmp/station` instead; a refused retry is reported with the original refusal. On Windows the refusal stands |
+| `--temp-home` | — | Create and use a temporary home under the system temp directory (`TMPDIR`). If that candidate is under the `tmp/` tree of `STATION_HOME` or the resolved Station root (an agent Station spawns has its `TMPDIR` there: `<home>/tmp/engine-spawn`, which Station reaps by age, or with the Chat images from the host setting on a per-session directory removed when the session exits), or is inside such a per-session directory in Station's short root (`<system temp>/stn-<uid>/<pid>-<digest>`, used instead of `<home>/tmp/session-tmp` when the home is too long to leave room for Unix socket paths), or is refused as a runtime home, it is removed and the home is created under `/tmp/station` instead; a refused retry is reported with the original refusal. On Windows the refusal stands |
 | `--instance=<name>` | derived from `{cwd, base, ports}` | Stable instance name for targeted stop/restart flows |
 | `--log[=<path>]` | `/tmp/station-server.log` | Redirect server stdout/stderr to a log file |
 
@@ -3603,7 +3610,7 @@ the mistake is visible.
 The UI server's own origin is a genuine reverse proxy for backend HTTP + SSE
 calls (`/api/*` and the bare backend mounts — `/agents`, `/acp`, `/events`,
 `/integrations`, `/config`, `/bedrock`, `/monitoring`, `/scheduler`,
-`/notifications`, `/tools`, `/observability`), and by default the UI client
+`/notifications`), and by default the UI client
 talks to **its own origin** (`window.location.origin`) — no configuration is
 required to reach Station from:
 
@@ -4799,7 +4806,7 @@ Unified catalog and plugin registry behavior behind Apps › Discover and the ca
 ```bash
 station registry
 station registry <url>
-station registry install <plugin-id>
+station registry install <plugin-id> [--yes] [--api-base=<url>]
 
 station registry agents list [--api-base=<url>]
 station registry agents installed [--api-base=<url>]
@@ -4852,11 +4859,19 @@ station registry
 station registry install demo-layout
 ```
 
-The install command currently submits the ID without a preview decision.
-Executable or lifecycle-bearing entries are refused by the canonical installer;
-[#2809](https://github.com/kontourai/station/issues/2809) tracks the missing CLI
-consent flow. Use Apps › Discover or `station plugin install <source>` to review
-and submit consent. A successful catalog read does not prove installation.
+`station registry install <plugin-id>` previews before it installs, like
+`station plugin install <source>` and Apps › Discover
+([#2809](https://github.com/kontourai/station/issues/2809)). Station resolves
+and stages the entry's source, and the CLI prints what Station derived from
+it: the content digest, the permissions it requires and any it would approve,
+the dependencies it installs alongside it, and code contributions no
+permission names (an in-page bundle, a layout, workspace panes, Agents). The
+install is sent only after an approval: `--yes` typed in the same command, or
+an interactive yes. A run with no terminal and no `--yes`, or a declined
+prompt, sends nothing. The approval is bound to the previewed content digest
+and permission revisions, so an entry whose bytes or grants changed since the
+preview is refused rather than installed. A successful catalog read does not
+prove installation.
 
 `examples/registry/manifest.json` is the reproducible local fixture used by
 `npm run proof:registry-manifest`. It is not a hosted registry proof by itself:

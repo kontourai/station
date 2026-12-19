@@ -390,7 +390,6 @@ import {
   ContinuationWorkspaceError,
   legacyWorktreeContinuationRefusal,
 } from '../execution-target/continuation-workspace-error.js';
-import type { FeaturePreviewSelector } from '../feature-previews/feature-preview-registry.js';
 import type {
   AttachFlowEvidenceOptions,
   FlowRunService,
@@ -860,6 +859,8 @@ interface OrchestrationDispatchInternalOptions {
    * `startSessionInternal` can forward it structurally.
    */
   ephemeralSessionVisibility?: boolean;
+  /** #6583: see `SessionCommandInternalOptions.omitProjectSessionContext`. */
+  omitProjectSessionContext?: true;
   conversationIdentity?: {
     conversationId: string;
     environmentId: string;
@@ -1330,11 +1331,12 @@ interface OrchestrationServiceOptions {
    */
   finishedSessionParkAfterMs?: number;
   /**
-   * The `chat-host-images` Feature Preview: host images a settled reply
+   * Chat images from the host (`AppConfig.chatHostImages`, read through
+   * `ChatHostImagesSetting`): while it reads on, host images a settled reply
    * names are copied into the attachment store, and agents are told how to
    * name them. Absent means off.
    */
-  hostImagesPreview?: FeaturePreviewSelector;
+  hostImagesEnabled?: () => boolean;
   /** How often idle sessions are checked. Default {@link IDLE_SESSION_SWEEP_MS}. */
   idleSessionSweepMs?: number;
   /**
@@ -3897,7 +3899,7 @@ export class OrchestrationService {
       },
     );
     this.hostImages = new HostImageTurnCapture({
-      preview: options.hostImagesPreview,
+      enabled: options.hostImagesEnabled,
       eventStore: options.eventStore,
       sessionCwd: (threadId) =>
         this.sessionReadModel.get(threadId)?.cwd ??
@@ -9275,6 +9277,33 @@ export class OrchestrationService {
     return this.sessionAuthz.canReadSession(conversationId, authority);
   }
 
+  async setLiveEngineMode(
+    threadId: string,
+    modeId: string,
+    access: { current(): boolean; mayGrantFullAccess(): boolean },
+  ) {
+    this.initialize();
+    const conversationId =
+      this.conversationActivity?.conversationIdForThread(threadId);
+    const current = () =>
+      access.current() &&
+      (!conversationId ||
+        this.conversationActivity?.currentSessionId(conversationId) ===
+          threadId);
+    const adapter = this.sessionAdapters.get(threadId);
+    if (
+      !current() ||
+      !adapter?.setLiveEngineMode ||
+      !this.isAdapterCurrent(adapter) ||
+      this.isReadOnlyAttachedSession(threadId)
+    )
+      return { state: 'refused', reason: 'session-not-live' } as const;
+    return await adapter.setLiveEngineMode(threadId, modeId, {
+      ...access,
+      current,
+    });
+  }
+
   liveSessionGoalAdapter(
     threadId: string,
   ): Pick<ProviderAdapterShape, 'goals'> | undefined {
@@ -10442,10 +10471,13 @@ export class OrchestrationService {
           // reaches new Sessions, never a running one. A successor in the
           // same conversation carries its predecessor's record instead, so
           // a running conversation keeps what it started with.
-          const projectContext = await this.projectSessionContextForStart(
-            startInput,
-            lineage?.predecessorSessionId,
-          );
+          // #6583: a benchmark arm's chat starts from its prompt alone.
+          const projectContext = internal?.omitProjectSessionContext
+            ? undefined
+            : await this.projectSessionContextForStart(
+                startInput,
+                lineage?.predecessorSessionId,
+              );
           if (projectContext) {
             startInput = {
               ...startInput,
@@ -11738,7 +11770,7 @@ export class OrchestrationService {
               : undefined,
             recoveryNote,
           ].filter((part): part is string => part !== undefined);
-          // The chat-host-images preview's one line, on the same first turn.
+          // The Chat images from the host line, on the same first turn.
           const pendingHostImageGuide =
             current && engineContextFirstTurn && !resumedNativeConversation
               ? await this.hostImages.instructionFor(submittedInput.threadId)
@@ -18102,8 +18134,8 @@ export class OrchestrationService {
 
   /**
    * Ends every session's server log grant and cancels every open log
-   * approval, as when the chat approval preview is turned off: turning it
-   * back on asks the owner again.
+   * approval, as when the `chatServerLogApproval` setting is turned off:
+   * turning it back on asks the owner again.
    */
   revokeServerLogReads(): void {
     this.serverLogReadGrants.clear();

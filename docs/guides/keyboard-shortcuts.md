@@ -23,6 +23,14 @@ shortcuts are included in Settings export/import; they do not automatically
 synchronize across Devices. The editor is read-only in the mobile layout,
 including narrow desktop windows.
 
+## Agent and model
+
+In the reply composer’s **Agent & model** picker, use the arrow keys to move
+through models and Enter to select. Mod+1 through Mod+9 select a model by its
+position in the displayed list. Closing the picker returns those keys to chat
+switching. **Change this chat’s permission mode** in the command palette opens
+the picker at its approval control.
+
 ## Command palette
 
 Press **⌘K** on macOS or **Ctrl+K** on Windows and Linux to open the command

@@ -7,7 +7,9 @@ import {
 } from '@kontourai/station-contracts/task-room-work';
 import {
   fetchPendingSharedTaskRoomRequests,
+  fetchSharedTaskRoomRequests,
   type PendingSharedTaskRoomRequest,
+  submitSharedTaskRoomAgentRequest,
   TaskRoomWorkProtocolError,
   taskRoomModelOptionsDigest,
   withdrawPendingSharedTaskRoomRequest,
@@ -35,13 +37,6 @@ const command = {
   operationId: 'one/two',
   inputDigest: 'c'.repeat(64),
 } as const;
-const waiting: PendingSharedTaskRoomRequest = {
-  ...command,
-  shareId,
-  agentId: 'agent',
-  modelId: 'model',
-  state: 'waiting',
-};
 const thread = {
   ...task,
   conversationId: 'conversation',
@@ -75,6 +70,14 @@ const context = {
     },
   ],
 } as const;
+const waiting: PendingSharedTaskRoomRequest = {
+  ...command,
+  shareId,
+  agentId: 'agent',
+  modelId: 'model',
+  state: 'waiting',
+  target: context.results[0].reference,
+};
 const record: SharedWorkRecord = {
   ...command,
   requesterId: actor,
@@ -150,6 +153,7 @@ test('reopening a guest Task returns only incomplete statuses without the Brief,
   await expect(read()).resolves.toEqual(
     ['waiting', 'placing', 'unconfirmed'].map((state) => ({
       ...waiting,
+      target: 'new-thread',
       state,
       operationId: state,
     })),
@@ -159,6 +163,46 @@ test('reopening a guest Task returns only incomplete statuses without the Brief,
     `${base}/api/tasks/task/room/agent-requests/shared?share=${shareId}`,
   );
   expect(fetcher.mock.calls[0][1]?.redirect).toBe('error');
+});
+
+test('only one verified source in the target thread identifies a follow-up', async () => {
+  const other = { ...thread, conversationId: 'other' };
+  const { version, brief, results } = context;
+  const multiple = {
+    version,
+    brief,
+    results: [
+      results[0],
+      {
+        ...results[0],
+        reference: { ...results[0].reference, turnId: 'second', sequence: 2 },
+      },
+    ],
+  };
+  fetcher.mockResolvedValueOnce(
+    list(
+      record,
+      {
+        ...record,
+        operationId: 'elsewhere',
+        thread: other,
+        target: { kind: 'thread', thread: other },
+      },
+      {
+        ...record,
+        operationId: 'many',
+        context: {
+          ...multiple,
+          digest: await taskRoomModelOptionsDigest(multiple),
+        },
+      },
+    ),
+  );
+  await expect(read()).resolves.toStrictEqual([
+    waiting,
+    { ...waiting, operationId: 'elsewhere', target: 'thread' },
+    { ...waiting, operationId: 'many', target: 'thread' },
+  ]);
 });
 
 test.each([
@@ -304,6 +348,7 @@ test('only a waiting selection for this actor, publication and Task can start a 
 test.each([
   { state: 'placing' },
   { state: 'placed' },
+  { target: { kind: 'new-thread' } },
   { inputDigest: 'e'.repeat(64) },
   { modelId: 'other' },
   { operationId: 'other' },
@@ -367,3 +412,81 @@ test.each(['lost', 'abort', 'malformed', 'changed', 'waiting'])(
     );
   },
 );
+
+test('the request digest binds exact comments through acceptance, recovery and withdrawal', async () => {
+  const comment = {
+    threadId: '9e890e28-2768-47ae-b2b2-232f66168142',
+    ordinal: 4,
+    body: 'Tuesday, not Monday',
+  };
+  const intent = {
+    version: command.version,
+    operationId: command.operationId,
+    taskCreatedAt: task.taskCreatedAt,
+    expectedActorId: actor,
+    agentId: record.agentId,
+    modelId: record.modelId,
+    target: record.target,
+    expectedDefinitionFingerprint: `sha256:${'a'.repeat(64)}`,
+    prompt: 'Update the plan.',
+    context: {
+      version: context.version,
+      brief: {
+        digest: context.brief.digest,
+        documentRevision: context.brief.documentRevision,
+      },
+      results: [context.results[0].reference],
+    },
+    review: [comment],
+  };
+  const inputDigest = await taskRoomModelOptionsDigest(intent);
+  const accepted = { ...record, inputDigest };
+  const capability = {
+    version: command.version,
+    kind: 'available',
+    contextVersion: context.version,
+    resultVersion: TASK_ROOM_SHARED_RESULT_VERSION,
+    mode: 'model-only',
+    nextTurn: 'durable',
+    definitionBinding: 'required',
+    agents: [
+      {
+        agentId: record.agentId,
+        definitionFingerprint: `sha256:${'a'.repeat(64)}`,
+        modelIds: [record.modelId],
+      },
+    ],
+    context: context.brief,
+  };
+  fetcher
+    .mockResolvedValueOnce(response(capability))
+    .mockResolvedValueOnce(response({ ...ack, record: accepted }))
+    .mockResolvedValueOnce(list(accepted))
+    .mockResolvedValueOnce(list(accepted))
+    .mockResolvedValueOnce(list(accepted))
+    .mockResolvedValueOnce(
+      response({ ...ack, record: { ...accepted, state: 'withdrawn' } }),
+    );
+  await expect(
+    submitSharedTaskRoomAgentRequest(base, task, intent, guest),
+  ).resolves.toEqual({ ...ack, record: accepted });
+  expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body))).toEqual(intent);
+  await expect(
+    fetchSharedTaskRoomRequests(
+      base,
+      task,
+      { ...intent, review: [{ ...comment, ordinal: 2 }] },
+      guest,
+    ),
+  ).rejects.toThrow(TaskRoomWorkProtocolError);
+  const [status] = await read();
+  expect(status).toEqual({ ...waiting, inputDigest });
+  await expect(withdraw(status)).resolves.toEqual({ kind: 'withdrawn' });
+  expect(JSON.parse(String(fetcher.mock.calls[5][1]?.body))).toEqual({
+    ...command,
+    inputDigest,
+  });
+  expect(
+    fetcher.mock.calls.filter(([, init]) => init?.method === 'POST'),
+  ).toHaveLength(1);
+});
