@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { glyph } from '../icons/Glyph';
+import { StatusSpinner } from '../StatusChip';
 import { ErrorState } from '../state';
-import { StatusSpinner } from '../status/LiveStatusGlyph';
 import '../status/StatusGlyph.css';
 
 const WaitingGlyph = /* @__PURE__ */ glyph(

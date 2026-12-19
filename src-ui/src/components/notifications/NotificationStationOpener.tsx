@@ -1,8 +1,8 @@
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
+import { StatusSpinner } from '../StatusChip';
 import { ErrorState } from '../state';
-import { StatusSpinner } from '../status/LiveStatusGlyph';
 import './NotificationStationOpener.css';
 
 import { useConnections } from '@kontourai/station-connect';

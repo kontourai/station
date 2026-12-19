@@ -21,7 +21,6 @@ import {
   useContextMenuGesture,
 } from '../../hooks/useContextMenuGesture';
 import { useDocumentFocused } from '../../hooks/useDocumentFocused';
-import { UnconfirmedDeliveryFlag } from '../../hooks/useMessageDeliveryState';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useSwipeActions } from '../../hooks/useSwipeActions';
 import { agentMark, workIdentityMarks } from '../../utils/identity-marks';
@@ -49,6 +48,7 @@ import {
   type ContextMenuAction,
   contextMenuAnchor,
 } from '../ContextMenu';
+import { LAST_MESSAGE_UNCONFIRMED_LABEL } from '../chat/deliveryLabels';
 import {
   comparisonModelEffort,
   comparisonModelLabel,
@@ -295,6 +295,8 @@ function useInboxRowHoverCard() {
 }
 
 const loadInboxRowApproval = () => import('./InboxRowApproval');
+const loadUnconfirmedDeliveryFlag = () =>
+  import('../inbox-row/UnconfirmedDeliveryFlag');
 
 const loadChatInboxHoverCard = () =>
   import('./ChatInboxHoverCard').then((module) => ({
@@ -1543,11 +1545,20 @@ export function InboxRow({
         </div>
       )}
       {!chatList && facts?.unconfirmedDelivery && (
-        <UnconfirmedDeliveryFlag
-          turns={facts.unconfirmedDelivery}
-          checkable={!remoteProject && facts.hostDetails !== false}
-          title={item.title}
-          id={flagId}
+        <LazyBoundary
+          load={loadUnconfirmedDeliveryFlag}
+          shareAcrossMounts
+          pending={
+            <span className="inbox-row__flag-text" id={flagId}>
+              {LAST_MESSAGE_UNCONFIRMED_LABEL}
+            </span>
+          }
+          componentProps={{
+            turns: facts.unconfirmedDelivery,
+            checkable: !remoteProject && facts.hostDetails !== false,
+            title: item.title,
+            id: flagId,
+          }}
         />
       )}
       {inlineApproval &&

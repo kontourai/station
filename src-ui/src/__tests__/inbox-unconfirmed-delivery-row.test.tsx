@@ -157,10 +157,10 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
         ?.getAttribute('data-lane'),
     ).toBe('finished');
     expect(
-      screen.getByTestId('inbox-row-unconfirmed-flag').textContent,
+      (await screen.findByTestId('inbox-row-unconfirmed-flag')).textContent,
     ).toContain('Last message may not have arrived');
     expect(screen.queryByText('Delivery unconfirmed')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: CHECK }));
+    fireEvent.click(await screen.findByRole('button', { name: CHECK }));
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
         'The agent started this message.',
@@ -202,7 +202,7 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
         ],
       }),
     });
-    fireEvent.click(screen.getByRole('button', { name: CHECK }));
+    fireEvent.click(await screen.findByRole('button', { name: CHECK }));
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
         'Station still can’t confirm 1 of 2 messages. Open the chat to discard it.',
@@ -217,7 +217,7 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
   it('a Check that cannot reach Station says so in words, not the raw error', async () => {
     recheck.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     renderRow({ [CONVERSATION]: chatState(UNCONFIRMED) });
-    fireEvent.click(screen.getByRole('button', { name: CHECK }));
+    fireEvent.click(await screen.findByRole('button', { name: CHECK }));
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
         'Could not reach Station. Check the connection, then try again.',
@@ -230,7 +230,7 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
     const { rerender, view, facts } = renderRow({
       [CONVERSATION]: chatState(UNCONFIRMED),
     });
-    fireEvent.click(screen.getByRole('button', { name: CHECK }));
+    fireEvent.click(await screen.findByRole('button', { name: CHECK }));
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toContain(
         'Station did not receive it.',
@@ -256,7 +256,7 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
         clientTurnId === 'turn-newer' ? answers[1] : answers[0],
       );
       renderRow(TWO_CHATS);
-      fireEvent.click(screen.getByRole('button', { name: CHECK }));
+      fireEvent.click(await screen.findByRole('button', { name: CHECK }));
       await waitFor(() =>
         expect(screen.getByRole('status').textContent).toBe(
           'Station did not receive 1 of 2 messages. Open the chat to retry it.',
@@ -278,7 +278,7 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
         })),
       }),
     });
-    fireEvent.click(screen.getByRole('button', { name: CHECK }));
+    fireEvent.click(await screen.findByRole('button', { name: CHECK }));
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
         'Station still can’t confirm 5 messages. Open the chat to discard them and check 1 more.',
@@ -316,7 +316,7 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
       recheck.mockResolvedValue(outcome);
       renderRow({ [CONVERSATION]: chatState(UNCONFIRMED) });
       for (let press = 0; press < 2; press++) {
-        fireEvent.click(screen.getByRole('button', { name: CHECK }));
+        fireEvent.click(await screen.findByRole('button', { name: CHECK }));
         await waitFor(() =>
           expect(screen.getByRole('status').textContent).toBe(sentence),
         );
@@ -338,7 +338,7 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
       () => new Promise((resolve) => pending.push(resolve)),
     );
     renderRow({ [CONVERSATION]: chatState(UNCONFIRMED) });
-    const check = screen.getByRole<HTMLButtonElement>('button', {
+    const check = await screen.findByRole<HTMLButtonElement>('button', {
       name: CHECK,
     });
     check.focus();
@@ -371,7 +371,7 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
     const { rerender, view, facts, container } = renderRow({
       [CONVERSATION]: chatState(UNCONFIRMED),
     });
-    const check = screen.getByRole('button', { name: CHECK });
+    const check = await screen.findByRole('button', { name: CHECK });
     check.focus();
     fireEvent.click(check);
     await waitFor(() =>
@@ -392,7 +392,7 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
       clientTurnId === 'turn-newer' ? 'started' : undefined,
     );
     renderRow(TWO_CHATS);
-    fireEvent.click(screen.getByRole('button', { name: CHECK }));
+    fireEvent.click(await screen.findByRole('button', { name: CHECK }));
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
         'The agent started this message.',
@@ -403,7 +403,7 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
   it('when no answer says anything new, the line says so', async () => {
     recheck.mockResolvedValue(undefined);
     renderRow(TWO_CHATS);
-    fireEvent.click(screen.getByRole('button', { name: CHECK }));
+    fireEvent.click(await screen.findByRole('button', { name: CHECK }));
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
         'Nothing new to check right now.',
@@ -416,7 +416,7 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
     const { rerender, item, facts } = renderRow({
       [CONVERSATION]: chatState(UNCONFIRMED),
     });
-    fireEvent.click(screen.getByRole('button', { name: CHECK }));
+    fireEvent.click(await screen.findByRole('button', { name: CHECK }));
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
         'The agent started this message.',
@@ -438,7 +438,7 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
   it('leaving the screen after an answer that settles nothing raises no notice', async () => {
     recheck.mockResolvedValueOnce('indeterminate');
     const { unmount } = renderRow({ [CONVERSATION]: chatState(UNCONFIRMED) });
-    fireEvent.click(screen.getByRole('button', { name: CHECK }));
+    fireEvent.click(await screen.findByRole('button', { name: CHECK }));
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toContain(
         'Station still can’t confirm it.',
@@ -467,7 +467,9 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
       </>
     );
     const { rerender } = render(both(facts));
-    fireEvent.click(screen.getAllByRole('button', { name: CHECK })[0]!);
+    fireEvent.click(
+      (await screen.findAllByRole('button', { name: CHECK }))[0]!,
+    );
     await waitFor(() =>
       expect(screen.getAllByRole('status')[0]!.textContent).toBe(
         'The agent started this message.',
@@ -480,7 +482,7 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
     ]);
   });
 
-  it('a row on another Station shows the flag with where to act, and no Check', () => {
+  it('a row on another Station shows the flag with where to act, and no Check', async () => {
     // A chat bound to a paired Station: its row is that Station's, and the
     // Check it offers lives in the opened chat, which reaches that Station.
     const { item, facts } = rowFor(
@@ -513,10 +515,10 @@ describe('the inbox row flag for an unconfirmed delivery (#5398)', () => {
         onActivate={vi.fn()}
       />,
     );
+    expect(
+      (await screen.findByTestId('inbox-row-unconfirmed-flag')).textContent,
+    ).toBe('Last message may not have arrived. Open the chat to check it.');
     expect(screen.queryByRole('button', { name: CHECK })).toBeNull();
-    expect(screen.getByTestId('inbox-row-unconfirmed-flag').textContent).toBe(
-      'Last message may not have arrived. Open the chat to check it.',
-    );
   });
 
   it('a row with nothing unconfirmed has no flag', () => {
