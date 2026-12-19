@@ -146,7 +146,8 @@
     "src-ui/src/components/chat/chat.css": {
       "uppercase": 3,
       "letter-spacing": 3,
-      "literal-spacing": 30
+      "literal-spacing": 41,
+      "font-size-small-em": 5
     },
     "src-ui/src/components/coding-layout/CodingLayout.css": {
       "uppercase": 3,
@@ -272,9 +273,9 @@
       "letter-spacing": 10,
       "uppercase": 6,
       "font-size-scaled-down": 1,
-      "font-size-small-em": 14,
+      "font-size-small-em": 9,
       "owner-type-override": 2,
-      "literal-spacing": 228
+      "literal-spacing": 217
     },
     "src-ui/src/pages/ProfilePage.css": {
       "letter-spacing": 4,

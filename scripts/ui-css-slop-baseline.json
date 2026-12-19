@@ -140,11 +140,12 @@
       "radius-literal": 3
     },
     "src-ui/src/components/chat/chat.css": {
-      "radius-literal": 7,
-      "font-size-relative": 1,
+      "radius-literal": 12,
+      "font-size-relative": 12,
       "heavy-weight": 1,
       "gradient": 1,
-      "infinite-animation": 1
+      "infinite-animation": 1,
+      "numeric-z-index": 1
     },
     "src-ui/src/components/chat/share-target-picker.css": {
       "radius-literal": 3
@@ -307,9 +308,9 @@
       "radius-literal": 1
     },
     "src-ui/src/index.css": {
-      "radius-literal": 67,
-      "numeric-z-index": 10,
-      "font-size-relative": 34,
+      "radius-literal": 62,
+      "numeric-z-index": 9,
+      "font-size-relative": 23,
       "heavy-weight": 6,
       "shadow-literal": 5,
       "infinite-animation": 6,
