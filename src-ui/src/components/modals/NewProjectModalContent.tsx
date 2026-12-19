@@ -334,7 +334,7 @@ function NewProjectForm({
         ? 'Station works in this folder. Nothing is moved or copied.'
         : selectForDraft
           ? ''
-          : "Opens the project's Overview");
+          : 'Opens ready to chat, with a Tasks board');
 
   return (
     <form

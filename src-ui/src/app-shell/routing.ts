@@ -88,10 +88,11 @@ export function getLegacyPathRedirect(path: string): string | null {
     return `${target}${target.includes('?') ? '&' : '?'}${query}`;
   };
   if (projectSlug) {
+    if (projectSlug === '.' || projectSlug === '..') return '/projects/';
     const selector = ['receipt', 'change', 'review'].find((key) =>
       legacyParams.get(key)?.trim(),
     );
-    return withParams(
+    const reviewPath = withParams(
       projectReviewLayoutHref(
         projectSlug,
         selector
@@ -100,6 +101,7 @@ export function getLegacyPathRedirect(path: string): string | null {
       ),
       keepParams(alertKeys),
     );
+    return getLegacyPathRedirect(reviewPath) ?? reviewPath;
   }
 
   const retiredInbox = RETIRED_INBOX_PATHS.has(pathname);
