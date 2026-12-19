@@ -6647,7 +6647,11 @@ function childChatScreens(): Screen[] {
               name: 'Chat actions',
               exact: true,
             });
-            for (const control of [back, extent, actions]) {
+            const newChat = header.getByRole('button', {
+              name: 'New chat',
+              exact: true,
+            });
+            for (const control of [back, actions, newChat, extent]) {
               await control.click({ trial: true });
               const box = (await control.boundingBox())!;
               expect(box.width).toBeGreaterThanOrEqual(44);
@@ -6659,26 +6663,23 @@ function childChatScreens(): Screen[] {
             const backBox = (await back.boundingBox())!;
             const extentBox = (await extent.boundingBox())!;
             const actionsBox = (await actions.boundingBox())!;
+            const newChatBox = (await newChat.boundingBox())!;
             expect(backBox.x + backBox.width).toBeLessThanOrEqual(
               titleBox.x + 0.5,
             );
             expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(
-              extentBox.x + 0.5,
-            );
-            expect(extentBox.x + extentBox.width).toBeLessThanOrEqual(
               actionsBox.x + 0.5,
+            );
+            expect(actionsBox.x + actionsBox.width).toBeLessThanOrEqual(
+              newChatBox.x + 0.5,
+            );
+            expect(newChatBox.x + newChatBox.width).toBeLessThanOrEqual(
+              extentBox.x + 0.5,
             );
 
             await actions.click();
             const sheet = page.getByRole('dialog', { name: 'Chat actions' });
-            const newChat = sheet.getByRole('menuitem', {
-              name: 'New chat',
-              exact: true,
-            });
-            await newChat.click({ trial: true });
-            const newChatBox = (await newChat.boundingBox())!;
-            expect(newChatBox.width).toBeGreaterThanOrEqual(44);
-            expect(newChatBox.height).toBeGreaterThanOrEqual(44);
+            await expect(sheet).toBeVisible();
             await sheet
               .getByRole('button', { name: 'Close actions menu' })
               .click();

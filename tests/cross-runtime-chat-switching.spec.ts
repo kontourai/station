@@ -1429,6 +1429,9 @@ test.describe('P1-G5 cross-runtime chat switching proof', () => {
         .getByRole('region', { name: 'Continue', exact: true })
         .getByText(LONG_HOME_TITLE),
     ).toBeVisible();
+    await expect(
+      page.locator('.home-view__recent [data-testid="inbox-row"]').first(),
+    ).toBeVisible();
     const bounds = await page.evaluate(() => ({
       innerWidth: window.innerWidth,
       documentWidth: document.documentElement.scrollWidth,

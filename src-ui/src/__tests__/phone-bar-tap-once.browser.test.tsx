@@ -15,9 +15,10 @@ import {
  * and then opened the Open chat dialog over it. The bar's drag gesture
  * (`useChatDockVerticalDrag`) answers a tap by clicking the control itself,
  * and that click swapped the open chat's bar for the list. Chromium then
- * dispatched the tap's own click at whatever was under the finger by then:
- * Search chats, which the list draws in its own toolbar until the list's bar
- * has loaded.
+ * dispatched the tap's own click at whatever was under the finger by then.
+ * While the list's bar is still loading, its tools stand in the list below
+ * the pending bar, so that click lands on the pending bar rather than Search
+ * chats.
  *
  * Real: the gesture hook with the options `useDockShellChrome` gives a
  * phone's bar, `ChatWorkspaceHeader`, `ChatDockMobileHeader` behind
@@ -245,21 +246,21 @@ test('at 390px a tap on Back to chats shows the Chats list and opens nothing ove
     const { point, click } = await tap(page, button(page, 'Back to chats'));
 
     await expect.poll(() => list.isVisible()).toBe(true);
-    // What makes this the reported case: the list's bar is still loading, so
-    // its tools stand in the list, and Search chats is under the finger when
-    // Chromium sends the tap's click there. Without both, a pass proves
-    // nothing about the click.
+    await expect
+      .poll(() => button(page, 'Search chats').isVisible())
+      .toBe(true);
+    // The pending list bar holds its height, so the tap's click lands there
+    // rather than on Search chats in the toolbar below.
     expect(
       await page.evaluate(
         ({ x, y }) =>
           document
             .elementFromPoint(x, y)
-            ?.closest('button')
-            ?.getAttribute('aria-label'),
+            ?.closest('.chat-dock__mobile-header') !== null,
         point,
       ),
-    ).toBe('Search chats');
-    expect(click.control).toBe('Search chats');
+    ).toBe(true);
+    expect(click.control).toBeNull();
     expect(await counts(page)).toEqual({
       searches: 0,
       opens: 0,
