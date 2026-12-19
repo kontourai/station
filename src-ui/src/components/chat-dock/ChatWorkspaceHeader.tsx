@@ -37,6 +37,7 @@ import {
   TerminalGlyph,
   TimeGlyph,
 } from '../icons/Glyph';
+import { StationRunLabel } from '../StationRunLabel';
 import { AutomationChatChip } from './ChatDockActiveIdentity';
 import { useChildChatTrail } from './ChildChatNavigationContext';
 import type { ChatWorkspaceAction } from './chatHeaderActions';
@@ -48,6 +49,7 @@ interface ChatWorkspaceHeaderProps {
   chrome: DockShellChrome;
   title: string;
   meta?: string;
+  stationName?: string;
   showMeta?: boolean;
   parentChat?: SideChatParentLink;
   /** #5869: an automation chat; shows the "Automation chat" chip. */
@@ -255,6 +257,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
             inbox.unread,
           ));
   const title = compactInboxOpen ? 'Chats' : props.title;
+  const meta = (isMobile || props.showMeta) && props.meta;
   const header = (
     <div
       ref={model.header}
@@ -312,9 +315,15 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         ) : (
           <div className="chat-workspace-header__title">
             <span title={title}>{title}</span>
-            {!compactInboxOpen &&
-              (isMobile || props.showMeta) &&
-              props.meta && <small>{props.meta}</small>}
+            {!compactInboxOpen && (props.stationName || meta) && (
+              <small>
+                {props.stationName && (
+                  <StationRunLabel label={props.stationName} />
+                )}
+                {props.stationName && meta && ' · '}
+                {meta}
+              </small>
+            )}
           </div>
         )}
         {props.automationHeld && <AutomationChatChip />}

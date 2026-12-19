@@ -600,11 +600,15 @@ preview was off, or never chosen, starts with everything off.
 ## Feature previews
 
 **Paired Station chats** lets New Chat use another paired Station. Choose its
-Project; the chat header says **Via <Station>**. Full access, folder selection,
+Project. The header shows the Station name. Full access, folder selection,
 mentions, offline copies and local integrations are unavailable over relay.
 Turning it off keeps text and drafts visible and stops remote chat operations.
 Older held chats require confirmed **Reconnect chat** before continuing. See
 [starting a chat](getting-started.md#start-your-first-chat).
+
+With **Station Fleet** enabled, **Inbox → Updates** shows the outcome of
+standalone tasks sent to another Station. **Monitoring → Usage → Delegated runs**
+compares work by Station, outcome or day.
 
 Feature previews are features that are still being evaluated. Each one has a
 switch, a name and a description of what turning it on does. A preview is listed

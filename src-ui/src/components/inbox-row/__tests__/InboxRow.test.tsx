@@ -27,6 +27,7 @@ import {
   FOLD_FIXTURES,
   FOLD_SESSION_CREATED_AT,
 } from '../../../../../tests/helpers/session-summary-fold-fixtures';
+import { peerRecordSummary } from '../../../__tests__/fixtures/peer-delegation-record';
 import { chatDraftsStore } from '../../../contexts/chat-drafts-store';
 import {
   buildOrchestrationItems,
@@ -606,6 +607,58 @@ describe('a reason is readable in full on every surface', () => {
   });
 });
 
+describe('paired Station runs', () => {
+  function pairedRun(
+    lifecycleState: 'running' | 'completed',
+    environmentName = 'Studio',
+  ) {
+    const peer = peerRecordSummary();
+    return rowFor({
+      ...peer,
+      delegation: { ...peer.delegation, environmentName },
+      displayTitle: 'Prepare release notes',
+      projectSlug: undefined,
+      lifecycleState,
+      // The turn belongs to the paired Station. Only its lifecycle is projected here.
+      hasActiveTurn: false,
+    });
+  }
+
+  it('marks a completed remote task Done and uses the empty project slot for its Station', () => {
+    renderRow(pairedRun('completed'), { compact: true });
+    expect(statusText()).toBe('Done');
+    expect(
+      screen
+        .getByTestId('inbox-row-status')
+        .querySelector('[data-kind="done"]'),
+    ).not.toBeNull();
+    const context = document.querySelector('.inbox-row__project-line')!;
+    expect(context.querySelector('bdi')?.textContent).toBe('Studio');
+    expect(context.querySelector('.station-run-label svg')).not.toBeNull();
+    expect(context.textContent).not.toContain('No project');
+    expect(
+      screen.getByRole('button', { name: /Station: Studio/ }),
+    ).toBeTruthy();
+    expect(document.querySelector('[data-chip="remote"]')).toBeNull();
+  });
+
+  it('keeps the Station visible in a one-line chat list while work runs', () => {
+    renderRow(pairedRun('running'), { size: 'slim', chatList: {} });
+    expect(screen.getByTestId('inbox-row-status').textContent).toBe('Working');
+    expect(
+      document.querySelector('.inbox-row__slim-remote bdi')?.textContent,
+    ).toBe('Studio');
+  });
+
+  it('keeps an unnamed destination distinct from local work without exposing its ID', () => {
+    renderRow(pairedRun('completed', '  '), { compact: true });
+    expect(screen.getByText('Paired Station')).toBeTruthy();
+    expect(screen.getByTestId('inbox-row').textContent).not.toContain(
+      'environment-peer',
+    );
+  });
+});
+
 describe('the chip line exists only when a chip does', () => {
   it('a finished row another agent messaged names the sender until it is read', () => {
     const base = rowFor();
@@ -826,9 +879,9 @@ describe('two sizes and two chromes', () => {
       { ...base, item: { ...base.item, environmentLabel: 'home-media' } },
       { size: 'slim' },
     );
-    expect(document.querySelector('.inbox-row__slim-remote')?.textContent).toBe(
-      'home-media',
-    );
+    expect(
+      document.querySelector('.inbox-row__slim-remote bdi')?.textContent,
+    ).toBe('home-media');
   });
 
   it.each(['hover', 'touch'] as const)(

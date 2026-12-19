@@ -1,11 +1,13 @@
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
 import { Fragment } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
+import { pairedStationName } from '../../utils/pairedStationName';
 import { orchestrationLifecycleLabel } from '../../utils/session-state';
 import { sessionKindLabel } from '../../utils/sessionDisplay';
 import { sessionWorkStatus } from '../../views/sessions/sessions-lane-model';
 import { Button } from '../Button';
 import { sessionStateTone } from '../kontour/station-tones';
+import { StationRunLabel } from '../StationRunLabel';
 import { StatusChip } from '../StatusChip';
 import {
   type SessionDetailMenuAction,
@@ -73,6 +75,11 @@ export function SessionDetailHeader({
           >
             {statusWord}
           </StatusChip>
+          {session.delegation?.environmentKind === 'peer' && (
+            <StationRunLabel
+              label={pairedStationName(session.delegation.environmentName)}
+            />
+          )}
           {!isStopped && (
             <span className="sessions-detail__live-indicator" role="status">
               {connectionLabel ?? (connected ? 'Live' : 'Connecting…')}

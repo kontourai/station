@@ -805,6 +805,10 @@ export function configureRuntimeSupportServices(
     {
       resolveProjectId: resolveSessionProjectId,
       resolveChatTitle,
+      peerTasks: {
+        store: context.orchestrationEventStore,
+        preview: context.featurePreviews.stationFleet,
+      },
       readFinishedAlertHold,
       onReplayedDelivery: (notification) =>
         options.coordinatorWakes?.()?.observeNotification(notification),

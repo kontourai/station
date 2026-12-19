@@ -89,6 +89,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
+import { StationRunLabel } from '../StationRunLabel';
 import { InboxLinkedPullRequest } from './InboxLinkedPullRequest';
 import { discardUnsentDraft } from './inbox-dismissals';
 import './ChatDockInboxPanel.css';
@@ -739,12 +740,11 @@ export function InboxRowProjectLine({
       {folder && (
         <FolderGlyph className="inbox-row__folder-glyph" aria-hidden="true" />
       )}
-      <span className="inbox-row__project">{contextLabel}</span>
+      {(!stationLabel || item.projectSlug || contextLabel !== 'No project') && (
+        <span className="inbox-row__project">{contextLabel}</span>
+      )}
       {stationLabel && (
-        <span className="inbox-row__station">
-          {' · '}
-          <span className="sr-only">Station:</span> {stationLabel}
-        </span>
+        <StationRunLabel className="inbox-row__station" label={stationLabel} />
       )}
       {hasUnsentDraft && <DraftMarker />} {children}
     </span>
@@ -777,7 +777,7 @@ export function InboxRowSummary({
           data-tone={status.tone}
           data-testid="inbox-row-status"
         >
-          <InboxRowStatusGlyph rung={status.rung} />
+          <InboxRowStatusGlyph status={status} />
           <span className="inbox-row__word">
             {item.kind === 'task'
               ? status.word.replace(/^Task · /, '')
@@ -1373,7 +1373,7 @@ export function InboxRow({
               {chatList && status.rung === 'running' ? (
                 <span className="button__spinner" aria-hidden="true" />
               ) : (
-                <InboxRowStatusGlyph rung={status.rung} />
+                <InboxRowStatusGlyph status={status} />
               )}
             </span>
             {!chatList && (
@@ -1392,10 +1392,11 @@ export function InboxRow({
             {hasUnsentDraft && <DraftMarker />}
             {/* Provenance survives the one-line size: a remote row must
                 never read as local work. */}
-            {stationLabel && !chatList && (
-              <span className="inbox-row__slim-remote">
-                <bdi>{stationLabel}</bdi>
-              </span>
+            {stationLabel && (
+              <StationRunLabel
+                className="inbox-row__slim-remote"
+                label={stationLabel}
+              />
             )}{' '}
             <span
               id={statusId}

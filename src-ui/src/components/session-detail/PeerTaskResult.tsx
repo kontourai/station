@@ -9,9 +9,11 @@ import {
   observeDelegatedTaskEvents,
 } from '@kontourai/station-sdk/client';
 import { useQuery } from '@tanstack/react-query';
-import { useContext, useId } from 'react';
+import { type ReactNode, useContext, useId } from 'react';
+import { pairedStationName } from '../../utils/pairedStationName';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
+import { StationRunLabel } from '../StationRunLabel';
 import { StatusSummary } from '../StatusSummary';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 
@@ -99,6 +101,33 @@ function appendPage(
   };
 }
 
+/** Keep the destination visible while output loads or a read needs a retry. */
+export function PeerTaskFrame({
+  session,
+  status,
+  children,
+}: {
+  session: OrchestrationSessionSummary;
+  status?: Result['status'];
+  children: ReactNode;
+}) {
+  const heading = useId();
+  return (
+    <section className="sessions-detail" aria-labelledby={heading}>
+      <StatusSummary
+        title={
+          <StationRunLabel
+            label={pairedStationName(session.delegation?.environmentName)}
+          />
+        }
+        headingId={heading}
+        badge={status && badges[status]}
+      />
+      <div className="sessions-detail__scroll">{children}</div>
+    </section>
+  );
+}
+
 /** A sender's task grant can read projected output without opening a peer chat. */
 export function PeerTaskResult({
   apiBase,
@@ -107,9 +136,8 @@ export function PeerTaskResult({
   apiBase: string;
   session: OrchestrationSessionSummary;
 }) {
-  const heading = useId();
   const scope = useContext(OrchestrationSessionsContext)?.scope;
-  const { environmentId, environmentName, taskId } = session.delegation ?? {};
+  const { environmentId, taskId } = session.delegation ?? {};
   const current = () =>
     scope?.isCurrent?.() === true &&
     isApiRequestScope(scope) &&
@@ -190,50 +218,48 @@ export function PeerTaskResult({
         description="Reconnect to the Station that sent this task."
       />
     );
-  if (result.isError)
+  if (!result.isSuccess)
     return (
-      <ErrorState
-        title="Couldn't load task output"
-        description={describeStationFailure(result.error).body}
-        onRetry={() => void result.refetch()}
-        retrying={result.isFetching}
-      />
+      <PeerTaskFrame session={session}>
+        {result.isError ? (
+          <ErrorState
+            title="Couldn't load task output"
+            description={describeStationFailure(result.error).body}
+            onRetry={() => void result.refetch()}
+            retrying={result.isFetching}
+          />
+        ) : (
+          <SkeletonBlock label="Reading task output" />
+        )}
+      </PeerTaskFrame>
     );
-  if (result.isPending) return <SkeletonBlock label="Reading task output" />;
   const { status, replies, failure, omitted, hasMore } = result.data;
   return (
-    <section className="sessions-detail" aria-labelledby={heading}>
-      <StatusSummary
-        title={`Task on ${environmentName || environmentId}`}
-        headingId={heading}
-        badge={badges[status]}
-      />
-      <div className="sessions-detail__scroll">
-        {omitted && <small>Showing the latest {MAX_REPLIES} replies.</small>}
-        {replies.map(({ turn, text, truncated }) => (
-          <div className="content-stack" key={turn}>
-            <div className="sessions-detail__event-body">{text}</div>
-            {truncated && <small>Showing part of this reply.</small>}
-          </div>
-        ))}
-        {status === 'failed' && failure ? (
-          <p className="sessions-detail__error">{failure}</p>
-        ) : !replies.length && !hasMore ? (
-          <Empty
-            label={
-              isTerminal(status) ? 'No output returned' : 'Waiting for output'
-            }
-          />
-        ) : null}
-        {hasMore && (
-          <Button
-            disabled={result.isFetching}
-            onClick={() => void result.refetch()}
-          >
-            Load more output
-          </Button>
-        )}
-      </div>
-    </section>
+    <PeerTaskFrame session={session} status={status}>
+      {omitted && <small>Showing the latest {MAX_REPLIES} replies.</small>}
+      {replies.map(({ turn, text, truncated }) => (
+        <div className="content-stack" key={turn}>
+          <div className="sessions-detail__event-body">{text}</div>
+          {truncated && <small>Showing part of this reply.</small>}
+        </div>
+      ))}
+      {status === 'failed' && failure ? (
+        <p className="sessions-detail__error">{failure}</p>
+      ) : !replies.length && !hasMore ? (
+        <Empty
+          label={
+            isTerminal(status) ? 'No output returned' : 'Waiting for output'
+          }
+        />
+      ) : null}
+      {hasMore && (
+        <Button
+          disabled={result.isFetching}
+          onClick={() => void result.refetch()}
+        >
+          Load more output
+        </Button>
+      )}
+    </PeerTaskFrame>
   );
 }

@@ -726,7 +726,7 @@ cannot take work right now is greyed out with its reason, such as
 chats** enabled in Settings → Advanced → Feature previews, choose a Project
 from that Station’s own list, or **start without a project**. **Start** opens a
 chat tab that reads and replies to the conversation on the chosen Station.
-It looks like any chat, with **Via <Station>** in the header. Replies, files,
+A monitor icon and the Station name appear in the header. Replies, files,
 Stop and approval answers use that Station. A refused message offers **Retry**
 and **Edit**. If delivery is uncertain, use **Check** before sending a
 changed copy. Station keeps the original pending message.
@@ -1276,7 +1276,17 @@ a column beside the conversation or a full-height list in narrow spaces. Drag
 the column divider to resize it. On phones, **Back to Chats** opens the grouped
 list with the saved status filter.
 
-In **Chats**, delegated work folds under its recorded parent.
+In **Chats**, look for the monitor icon and Station name to see where remote
+work runs. A completed task on a paired Station shows a checkmark. Open the
+row to read its result. The sender keeps the original task outcome. Open
+the conversation for later replies.
+
+With **Station Fleet** enabled, open **Monitoring → Usage → Delegated runs**.
+Choose **Runs on** to filter by Station or **Group by** to compare Stations,
+outcomes or days. A task counts once even if you continue it. Check the Station
+that ran it for token and cost details.
+
+Delegated work folds under its recorded parent.
 Expand the subtask count to read the children; children that need you stay
 visible. Authorized work chats appear under their Task, including independent
 Agent requests and linked conversations. A chat associated with several Tasks
@@ -2568,6 +2578,10 @@ while a general automation notice keeps its own **Open Automations** action.
 On a phone, the bell opens a sheet. Use the × to close it. With the Swipe
 actions preview, swipe an update row to reveal its available actions. Use
 **Snooze** with the Attention snooze preview to set work aside until later.
+
+With **Station Fleet** enabled, look in **Updates** for the outcome of a
+standalone task sent to a paired Station. Open the update to see the result.
+A subtask that reports back to its parent stays with that conversation.
 
 For a task that runs on a paired Station, the card shows **Allow** and **Deny**
 for that Station's approval when your access here permits it. The paired Station

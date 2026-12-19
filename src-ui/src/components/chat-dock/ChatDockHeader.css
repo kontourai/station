@@ -8,6 +8,12 @@
   padding-block: 0;
 }
 
+.chat-dock__active-identity > .station-run-label {
+  flex: none;
+  max-inline-size: 40%;
+  font-size: var(--k-text-sm);
+}
+
 .chat-dock__mobile-identity {
   cursor: default;
 }

@@ -220,7 +220,7 @@ credits. Replies, Stop and request answers go to that receiver. The bridge uses
 its saved credential server-side and refuses agent-originated onward hops.
 
 The dock uses the ordinary conversation body and live receiver events. Its header
-says **Via <Station>**. New chats prefer a separately paired direct route.
+shows a monitor icon and the Station name. New chats prefer a separately paired direct route.
 **Continue elsewhere** uses the connection between Stations to list Projects,
 import history and send replies, even if this device also has a direct
 sign-in. Existing relay chats keep their identity and pending delivery keys.

@@ -8970,6 +8970,7 @@ export class OrchestrationService {
             ...(provider ? { provider } : {}),
             ...(summary.displayTitle ? { title: summary.displayTitle } : {}),
             pairedStation: summary.delegation?.environmentKind === 'peer',
+            stationName: summary.delegation?.environmentName?.trim(),
           };
         },
         describeConversation: (threadIds) => {

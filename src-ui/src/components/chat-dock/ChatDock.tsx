@@ -19,6 +19,7 @@ import { readPendingHandoffIntent } from '../../hooks/pendingHandoffIntent';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import type { ContinuedConversation } from '../../lib/continue-in-project';
 import { approvalModeLabel } from '../../utils/approvalMode';
+import { pairedStationName } from '../../utils/pairedStationName';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
 import {
@@ -4474,6 +4475,18 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     !showNewChatModal &&
     !importedSessionId;
   const openingLabel = openingConversationLabel(requestedChat);
+  const binding = activeSession?.stationBinding;
+  const chatStationName =
+    showNewChatModal ||
+    coveringStaleChat ||
+    importedSessionId ||
+    !binding ||
+    activeSession?.stationBindingInvalid ||
+    binding.affinity.kind === 'host'
+      ? undefined
+      : pairedStationName(
+          conversationConnection?.stationName ?? binding.stationName,
+        );
   const showChatContent =
     workspaceShown && !conversationOpenRecovery && !importedSessionId;
   // #5592: an open chat pane with no chat in it shows the New chat draft,
@@ -6825,6 +6838,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               ? activeOrchestrationSession.displayTitle
                               : (activeSession?.title ?? 'Chat')
                     }
+                    stationName={chatStationName}
                     showMeta={activeComparison !== undefined}
                     automationHeld={
                       automationChatHeld &&
@@ -6911,14 +6925,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     // While a draft is open the header names the draft only: the
                     // covered chat's route and the dock's destination controls would
                     // disagree with the draft's own project chip (the one destination).
-                    stationName={
-                      showNewChatModal || showOpeningIdentity
-                        ? undefined
-                        : activeSession?.stationBinding?.affinity.kind !==
-                            'host'
-                          ? activeSession?.stationBinding?.stationName
-                          : undefined
-                    }
+                    stationName={chatStationName}
                     routeLabel={
                       showNewChatModal || showOpeningIdentity
                         ? undefined
@@ -7200,12 +7207,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           acpConnections={acpConnections}
                           executionAgent={activeExecutionAgent}
                           modelLabel={visibleModelLabel}
-                          stationName={
-                            activeSession.stationBinding?.affinity.kind !==
-                            'host'
-                              ? activeSession.stationBinding?.stationName
-                              : undefined
-                          }
+                          stationName={chatStationName}
                           routeLabel={
                             activeOrchestrationSession?.modelRoute?.label
                           }

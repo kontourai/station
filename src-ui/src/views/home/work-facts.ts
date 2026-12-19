@@ -15,6 +15,7 @@ import {
 } from '../../connections/station-state';
 import type { ChatUIState } from '../../contexts/active-chats-state';
 import { serverWorkLive } from '../../utils/conversation-activity';
+import { pairedStationName } from '../../utils/pairedStationName';
 import {
   orchestrationLifecycleLabel,
   sessionAttentionKind,
@@ -339,9 +340,7 @@ export function buildWorkFacts({
     ) {
       entry.station = {
         id: session.delegation.environmentId,
-        label:
-          session.delegation.environmentName ??
-          session.delegation.environmentId,
+        label: pairedStationName(session.delegation.environmentName),
       };
     }
     if (
