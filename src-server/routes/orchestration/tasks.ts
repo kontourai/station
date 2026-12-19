@@ -455,7 +455,7 @@ const taskBasisAppRevokeSchema = z
   .strict();
 
 /** The refusal of an agent's request to change a Task's status. */
-export const TASK_STATUS_PERSON_ONLY_CODE = 'task_status_person_only';
+const TASK_STATUS_PERSON_ONLY_CODE = 'task_status_person_only';
 
 export function createTaskRoutes(
   taskGraphService: TaskGraphService,

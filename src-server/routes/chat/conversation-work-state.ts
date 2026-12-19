@@ -37,7 +37,7 @@ const change = z.union([
 const hiding = z.object({ hidden: z.boolean() }).strict();
 
 /** The refusal code for a settle of a conversation that waits on the person. */
-export const CONVERSATION_NEEDS_YOU_CODE = 'conversation_needs_you';
+const CONVERSATION_NEEDS_YOU_CODE = 'conversation_needs_you';
 
 /**
  * #6677: the two questions a settle asks of the orchestration service, kept

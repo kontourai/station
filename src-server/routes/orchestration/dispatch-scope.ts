@@ -400,7 +400,7 @@ interface NewTargetFacts {
 }
 
 /** The Agent slugs a dispatch target names: the Agent and any override. */
-export function namedTargetAgents(agent: unknown): string[] {
+function namedTargetAgents(agent: unknown): string[] {
   const named =
     typeof agent === 'string'
       ? [agent]
@@ -436,7 +436,7 @@ const TARGET_TITLE_MAX = 100;
  * by its title. Another Station is named only as that: the route has no
  * saved Environment's name to show.
  */
-export function defaultToolsTargetTitle(
+function defaultToolsTargetTitle(
   toolName: DefaultToolsTargetAsk['toolName'],
   agentName: string,
   where: {
@@ -963,7 +963,7 @@ export async function refuseUnavailableTargetAgent(
 }
 
 /** What a chat's default tools are told about targets that ask first. */
-export const DEFAULT_TOOLS_APPROVAL_NOTE =
+const DEFAULT_TOOLS_APPROVAL_NOTE =
   "Starting work with a target marked needsApproval needs the person's approval. Station asks them in this chat when you call delegate_task.";
 
 /**

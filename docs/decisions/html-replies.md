@@ -968,4 +968,3 @@ default set against digests of the base commit's own output, and
 unchanged. `codex-adapter.test.ts` covers a mint that does not confirm the
 list, and the runtime's real mint that does. Each new guard was removed in
 turn and its tests failed.
-

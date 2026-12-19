@@ -239,7 +239,7 @@ export function acceptSubmittedStationTools(tools: Partial<AgentTools>): void {
 }
 
 /** What the refusal of {@link stationToolsWriteNotByPerson} says. */
-export const STATION_TOOLS_PERSON_REQUIRED_CODE =
+const STATION_TOOLS_PERSON_REQUIRED_CODE =
   'AGENT_STATION_TOOLS_PERSON_REQUIRED';
 export const STATION_TOOLS_PERSON_REQUIRED_MESSAGE = `Only a person can add ${STATION_ORCHESTRATION_SERVER_LABEL} to an agent or give it more of them. Ask the person to do it in Station.`;
 

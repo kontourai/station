@@ -1,5 +1,3 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
@@ -9,6 +7,7 @@ import {
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   conversationSettleAdmission,
   createConversationWorkStateRoutes,
@@ -31,13 +30,15 @@ const OWNER = 'owner';
 const OTHER = 'someone-else';
 const AT = '2026-11-01T00:00:00Z';
 
+// Registered before the shutdown hook, so it runs after it (hooks unwind).
+const makeTempDir = trackTempDirs();
 const cleanup: Array<() => Promise<void>> = [];
 afterEach(async () => {
   for (const stop of cleanup.splice(0).reverse()) await stop();
 });
 
 async function station() {
-  const home = mkdtempSync(join(tmpdir(), 'station-settle-admission-'));
+  const home = makeTempDir('station-settle-admission-');
   const events = new EventStore(join(home, 'events.sqlite'));
   // The registered engine is `claude`; any other provider has no adapter.
   const service = new OrchestrationService({
@@ -50,7 +51,6 @@ async function station() {
   cleanup.push(async () => {
     await service.shutdown();
     events.close();
-    rmSync(home, { recursive: true, force: true });
   });
   service.initialize();
   // Before this settles, attachment is unknown and every request reads as

@@ -210,7 +210,7 @@ export function interruptionMarker(reason: string | undefined): {
  * text whoever pressed Continue, so it is never drawn as a typed message.
  * This device's own send is known by its key before the turn is recorded.
  */
-export function interruptedContinuationNote(
+function interruptedContinuationNote(
   msg: Pick<
     ChatMessage,
     | 'role'
