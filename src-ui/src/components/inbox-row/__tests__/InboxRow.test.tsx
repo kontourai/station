@@ -326,9 +326,7 @@ describe('the row says exactly what the ladder says', () => {
       .querySelector('[data-kind]');
     expect(mark?.getAttribute('data-kind')).toBe(kind);
     // Only the Working orbit moves; a settled mark must not replay its settle.
-    expect(mark?.getAttribute('data-animate')).toBe(
-      String(kind === 'working'),
-    );
+    expect(mark?.getAttribute('data-animate')).toBe(String(kind === 'working'));
     expect(mark?.querySelector(shape)).toBeTruthy();
   });
 
