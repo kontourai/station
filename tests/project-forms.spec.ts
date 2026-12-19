@@ -1,5 +1,8 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
+import {
+  fulfillStationShellRead,
+  mockShellRecoveryStatus,
+} from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import { installVisualViewportFixture } from './helpers/visual-viewport';
 
@@ -166,6 +169,8 @@ async function seedProjectFormRoutes(page: Page) {
       return;
     }
 
+    if (path === '/api/attention' && (await fulfillStationShellRead(route)))
+      return;
     await route.fulfill(json({ success: true, data: [] }));
   });
   await mockShellRecoveryStatus(page);

@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import {
   enableChatWorkspacePreview,
+  fulfillStationShellRead,
   mockShellRecoveryStatus,
 } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
@@ -363,6 +364,8 @@ async function seedProjectRoutes(page: Page) {
       return;
     }
 
+    if (path === '/api/attention' && (await fulfillStationShellRead(route)))
+      return;
     await route.fulfill(json({ success: true, data: [] }));
   });
   await mockShellRecoveryStatus(page);

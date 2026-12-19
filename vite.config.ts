@@ -495,6 +495,10 @@ export default defineConfig(({ command, mode }) => {
       outDir: `../${process.env.STATION_BUILD_UI_DIR || 'dist-ui'}`,
       emptyOutDir: true,
       rollupOptions: {
+        output: {
+          // Let Rollup merge small shared modules whose import graphs already overlap.
+          experimentalMinChunkSize: 10_000,
+        },
         onwarn(warning, warn) {
           if (warning.message.includes('will end up in different chunks')) {
             throw new Error(
