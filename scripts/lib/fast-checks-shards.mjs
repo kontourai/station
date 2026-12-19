@@ -14,8 +14,9 @@ import { createHash } from 'node:crypto';
 
 /**
  * The four-way split: what older candidates and old base workflows retain, and
- * the most shards a plan of up to 1,600 files takes. Larger adaptive plans take
- * more, up to FAST_CHECKS_MAX_SHARD_COUNT.
+ * the most shards a plan of up to 1,600 files takes unless it holds more than
+ * 140 process-heavy files. Larger adaptive plans take more, up to
+ * FAST_CHECKS_MAX_SHARD_COUNT.
  */
 export const FAST_CHECKS_SHARD_COUNT = 4;
 /** The most shards any plan or receipt may name (the workflow matrix bound). */
@@ -41,19 +42,61 @@ export const FAST_CHECKS_SHARD_BUDGET_MS = 20 * 60_000;
 // not the code. Above 1,600 files each shard therefore takes at most 400
 // files (FAST_CHECKS_LARGE_PLAN_FILES_PER_SHARD), the 1,571-file density that
 // finished, up to FAST_CHECKS_MAX_SHARD_COUNT (so 2,758 files take seven).
+// #6693, 2026-12-19: 1,539- and 1,545-file plans on four shards (~386 a
+// shard) overran with 0 failed tests in a PR run and a merge group. Both
+// overrunning shards held the same 44 process-heavy files, which took 9-10
+// min there against 3-7 min on their siblings; process-exclusive was cut
+// off 1.5-2 min after it started. Of 923 hosted attempts on four or more
+// shards from 2026-12-05 to 2026-12-19, all six overruns had more than 40
+// process-heavy files a shard (28 such attempts); none of the 895 at 40 or
+// fewer overran, including those at 325-398 files a shard. Round-robin
+// already deals every group evenly, so only more shards lower that density.
+// Each shard therefore also takes at most 35 process-heavy files
+// (FAST_CHECKS_PROCESS_HEAVY_FILES_PER_SHARD), up to
+// FAST_CHECKS_MAX_SHARD_COUNT, so the 1,545-file plan (177 process-heavy)
+// takes six. On that sample this adds 92 legs to 4,153; a 300-file
+// large-plan target would add 584 and still leave a 1,334-file plan at 49
+// process-heavy files a shard, which overran twice.
 const FAST_CHECKS_FILES_PER_SHARD = 100;
 const FAST_CHECKS_LARGE_PLAN_FILES_PER_SHARD = 400;
-export function fastChecksShardCount(fileCount) {
+const FAST_CHECKS_PROCESS_HEAVY_FILES_PER_SHARD = 35;
+export function fastChecksShardCount(fileCount, { processHeavy = 0 } = {}) {
   if (!Number.isInteger(fileCount) || fileCount < 0)
     throw new Error('fast-checks file count must be a non-negative integer');
+  if (
+    !Number.isInteger(processHeavy) ||
+    processHeavy < 0 ||
+    processHeavy > fileCount
+  )
+    throw new Error(
+      'fast-checks process-heavy count must be an integer from 0 to the file count',
+    );
   // The ordinary term is capped at four exactly as before; the large-plan
-  // term is at most four through 1,600 files, so those plans are unchanged.
+  // term is at most four through 1,600 files. The process-heavy term only
+  // applies once a plan has four shards (above 300 files): the 626 sampled
+  // attempts on fewer took at most 13.6 min a job. It exceeds four only for
+  // more than 140 process-heavy files.
   const ordinary = Math.min(
     FAST_CHECKS_SHARD_COUNT,
     Math.max(1, Math.ceil(fileCount / FAST_CHECKS_FILES_PER_SHARD)),
   );
   const large = Math.ceil(fileCount / FAST_CHECKS_LARGE_PLAN_FILES_PER_SHARD);
-  return Math.min(FAST_CHECKS_MAX_SHARD_COUNT, Math.max(ordinary, large));
+  const heavy =
+    ordinary < FAST_CHECKS_SHARD_COUNT
+      ? 0
+      : Math.ceil(processHeavy / FAST_CHECKS_PROCESS_HEAVY_FILES_PER_SHARD);
+  return Math.min(
+    FAST_CHECKS_MAX_SHARD_COUNT,
+    Math.max(ordinary, large, heavy),
+  );
+}
+/** The plan's shard count: its file count and its process-heavy group. */
+export function fastChecksPlanShardCount({ fileCount, groups }) {
+  return fastChecksShardCount(fileCount, {
+    processHeavy:
+      groups.find((group) => group.resourceGroup === 'process-heavy')?.files
+        .length ?? 0,
+  });
 }
 /** The required status context; ruleset 21782867 names it exactly. */
 export const MERGE_QUEUE_REGRESSION_CHECK = 'Merge-queue regression';

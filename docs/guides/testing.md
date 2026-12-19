@@ -4018,10 +4018,12 @@ verification policy` context reconciles it, and the ruleset lists required
 contexts. `fast-checks-plan`
 computes the affected-test selection once; `fast-checks-shard` runs it as one
 to four deterministic round-robin slices, or up to sixteen for a plan above
-1,600 files (#5829, see below). `FAST_CHECKS_FILES_PER_SHARD` in
+1,600 files or with more than 140 process-heavy files (#5829, #6693, see
+below). `FAST_CHECKS_FILES_PER_SHARD` in
 `scripts/lib/fast-checks-shards.mjs` sets the threshold at 100 files:
 1–100 use one job, 101–200 two, 201–300 three, and 301–1,600 four; above 1,600
-files the adaptive range of 5 to 16 slices applies. It was 40
+files, or above 140 process-heavy files in a plan of more than 300, the
+adaptive range of 5 to 16 slices applies. It was 40
 until hosted runs showed medium plans over-split: a 145-file plan used four
 runners for two to three minutes of tests each behind ~two minutes of setup. With
 `STATION_FAST_CHECKS_SKIP_EMPTY_SHARDS=true`, an empty plan allocates no shard
@@ -4033,12 +4035,25 @@ This is a tunable proxy, first justified by #3101's 2026-10-01 sample (1.4
 minutes of setup for 0.2 minutes of tests per shard while the 20-job pool was
 saturated) and raised from hosted runs of 2026-11-12/13, where shards of
 70–100 files took 4.4–9 minutes, inside the merge-group statics job's
-11.5–17. Plans of 301–1,600 files keep four shards. Above 1,600 files each
+11.5–17. Plans of 301–1,600 files keep four shards unless their process-heavy
+group needs more (below). Above 1,600 files each
 shard takes at most 400 files, up to sixteen shards (#5829): a 2,758-file plan
 on four shards (about 689 files each) overran the twenty-minute shard budget
 five times with no failed test, while the 1,571-file plan on four shards
 (about 393 each) peaked at 15.6 minutes. The 400-file target holds from 1,601
 to 6,400 files; above that the sixteen-shard cap wins and slices grow past 400.
+A plan above 300 files also gives each shard at most 35 process-heavy files
+(#6693), up to the same cap. Round-robin already deals every resource group
+evenly across shards, so only more shards lower that density. A 1,539-file and
+a 1,545-file plan on four shards (about 386 files and 44 process-heavy files
+each) overran the budget in a PR run and a merge group with no failed test.
+The overrunning shard held the same process-heavy files both times, and that
+group took 9 to 10 minutes there against 3 to 7 on the other shards. Of 923
+hosted attempts on four or more shards between 2026-12-05 and 2026-12-19, all
+six overruns had more than 40 process-heavy files a shard, and none of the 895
+at 40 or fewer overran. That plan now takes six shards; on that sample the term
+adds 92 legs to 4,153, where a 300-file large-plan target would add 584 and
+still leave one overrunning plan at 49 process-heavy files a shard.
 Every shard of an ordinary PR still takes one of the five shared PR slots, and
 one run has at most four shard legs in flight (`max-parallel: 4`) on every
 event, so a larger plan runs in waves: sixteen legs are four waves, each a
