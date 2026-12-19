@@ -4191,6 +4191,7 @@ function projectOverviewScreens(): Screen[] {
         [
           'setup',
           'overview-groups',
+          'overview-settings',
           'row-actions',
           'pane-picker',
           'delete-confirm',
@@ -4239,6 +4240,7 @@ function projectOverviewScreens(): Screen[] {
           'unknown-settings': '/projects/unknown-fixture/settings',
           'legacy-files': `${path}?section=sources`,
           'legacy-settings': `${path}/edit?section=workspace`,
+          'overview-settings': `${path}/edit?section=overview`,
           'legacy-tasks': `${path}?section=tasks&tasksView=list`,
           'legacy-review-pending': `${path}/layouts/review?change=fixture-change`,
           'legacy-review': `${path}/layouts/review?receipt=fixture-review`,
@@ -4705,8 +4707,15 @@ function projectOverviewScreens(): Screen[] {
               ).toBeVisible();
               return;
             }
-            if (surface === 'legacy-settings') {
-              await expect(page).toHaveURL(/\/settings\?section=workspace$/);
+            if (
+              surface === 'legacy-settings' ||
+              surface === 'overview-settings'
+            ) {
+              await expect(page).toHaveURL(
+                surface === 'overview-settings'
+                  ? /\/settings$/
+                  : /\/settings\?section=workspace$/,
+              );
               await expect(
                 page.getByRole('heading', { name: 'Workspace', exact: true }),
               ).toBeVisible();
