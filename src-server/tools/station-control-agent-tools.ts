@@ -115,20 +115,27 @@ export function registerAgentTools(server: StationControlToolRegistry) {
       const agent = listing.data.find(
         (entry) => (entry as { slug?: unknown } | null)?.slug === slug,
       ) as
-        | { toolsConfig?: Parameters<typeof stationOrchestrationAttachment>[0] }
+        | {
+            kind?: unknown;
+            toolsConfig?: Parameters<typeof stationOrchestrationAttachment>[0];
+          }
         | undefined;
       if (agent === undefined)
         return jsonToolResult({
           success: false,
           error: `Agent '${slug}' not found`,
         });
+      // A Project member's listing is the member view: identity and
+      // presentation only. Station tools are operator configuration.
+      if (slug === 'station' || agent.kind === 'member-agent')
+        return jsonToolResult({ success: true, data: agent });
       // #6067: the effective Station tools server, Station's default
       // included, so what the stored tools leave unsaid is still shown.
       const { everyTool: _everyTool, ...stationTools } =
         stationOrchestrationAttachment(agent.toolsConfig);
       return jsonToolResult({
         success: true,
-        data: slug === 'station' ? agent : { ...agent, stationTools },
+        data: { ...agent, stationTools },
       });
     },
   );
