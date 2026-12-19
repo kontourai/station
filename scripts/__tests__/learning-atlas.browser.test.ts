@@ -357,7 +357,7 @@ test.each([390, 1440])(
     // The walkthrough recordings have distinct lengths documented in media.json.
     const clips = [
       ['connections-tour.webm', 5.8],
-      ['inspect-request.webm', 9.92],
+      ['inspect-request.webm', 8.68],
     ] as const;
     await browserExpect(page.locator('article video')).toHaveCount(
       clips.length,

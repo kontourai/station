@@ -49,12 +49,12 @@
     {
       "path": "docs/learn/media/inspect-request.png",
       "kind": "image",
-      "digest": "f30a8263d3898f2dfe5bb41129f64f79e16ce1d96ec52373892863e7825d6e79",
-      "alt": "A request inspector shows the tool scope and Approve once and Deny controls.",
-      "caption": "Inspect a request before answering it.",
-      "scenario": "Notifications \u2192 Inspect request",
-      "evidence": "Isolated built Station UI with real Hono, OrchestrationService and SQLite behind a controlled fixture. Opened the fixture request through Notifications and checked Deny, Approve once and Close. Used a synthetic Station name and substituted the account display name in the browser status response. The capture stops before any decision.",
-      "capturedRevision": "1ccb28c8e27632b52a3a98fc0be8fd6e06916c93",
+      "digest": "c84c44ad06766b3ed08f392eb5eada40dab73d7115e9553e17534ea574e454b2",
+      "alt": "An Inbox row shows a pending fixture_read approval with its full arguments, who asked and when, and Deny, Allow once and the Allow for this session menu.",
+      "caption": "Read an exact approval in the Inbox before answering it.",
+      "scenario": "Inbox \u2192 Needs you \u2192 exact approval \u2192 Details",
+      "evidence": "Isolated built Station UI with real Hono, OrchestrationService and SQLite behind the exact-request fixture, at 1440 \u00d7 900 in dark theme. Opened the Inbox, expanded Details and checked Deny, Allow once and the Allow for this session menu. Used a synthetic Station name and account alias in the browser status responses. The capture stops before any decision; the fixture recorded zero effects.",
+      "capturedRevision": "f8f89667e8dc4f7273416f5d6a3bc974ca15de6e",
       "documents": [
         "docs/guides/starter-work.md",
         "docs/learn/walkthroughs.md",
@@ -64,12 +64,12 @@
     {
       "path": "docs/learn/media/inspect-request.webm",
       "kind": "video",
-      "digest": "bdf4dbecd307362832a96034579945b6577cf8bf5140051c5ae45384bf76815b",
-      "alt": "Open the request inspector, expand Request identity and close it without deciding.",
-      "caption": "Open Inspect request, expand Request identity, then Close. No decision is made.",
-      "scenario": "Notifications \u2192 Inspect request",
-      "evidence": "9.92-second silent Chromium recording from an isolated built Station UI and the exact-request fixture. The clip opens Notifications, inspects the fixture request, expands its identity and closes it. The fixture recorded zero effects. Used a synthetic Station name and substituted the account display name in the browser status response.",
-      "capturedRevision": "1ccb28c8e27632b52a3a98fc0be8fd6e06916c93",
+      "digest": "f6a8fde1aba288655c7dce27c70ce5661ab5d1700b879f709c0b73c3dde62027",
+      "alt": "Open an exact approval in the Inbox, expand its Details, point at the session choices and hide Details without deciding.",
+      "caption": "Read the request in the Inbox, open Details, then hide them. No decision is made.",
+      "scenario": "Inbox \u2192 Needs you \u2192 exact approval",
+      "evidence": "8.68-second silent Chromium recording from an isolated built Station UI and the exact-request fixture. The clip shows the Inbox row, expands Details, points at the Allow for this session menu and hides Details. The fixture recorded zero effects. Used a synthetic Station name and account alias in the browser status responses.",
+      "capturedRevision": "f8f89667e8dc4f7273416f5d6a3bc974ca15de6e",
       "documents": [
         "docs/user/getting-started.md",
         "docs/guides/starter-work.md"
