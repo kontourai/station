@@ -328,7 +328,7 @@ function RevealedText({ text }: { text: string }) {
  * N'Ko, …), with their combining marks. Nothing else: no spaces, digits,
  * punctuation or Latin. */
 const RIGHT_TO_LEFT_RUN =
-  /([֐-ࣿיִ-﷿ﹰ-ﻼ\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]+)/u;
+  /([\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]+)/u;
 
 /**
  * #3382: each run of right-to-left letters in its own `<bdi>`, inside a
