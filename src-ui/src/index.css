@@ -5337,17 +5337,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   }
 }
 
-@keyframes slideDown {
-  from {
-    opacity: 0;
-    transform: translateY(-10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 /* Meeting body content - strip all colors and use theme */
 .meeting-body-content {
   color: var(--color-text) !important;
@@ -5920,8 +5909,7 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     background: var(--k-bg);
   }
 
-  .responsive-dialog-header strong,
-  .background-tasks-sheet__header h2 {
+  .responsive-dialog-header strong {
     font-size: var(--k-text-lg);
     line-height: var(--k-leading-normal);
   }

@@ -11,7 +11,13 @@
 Station motion communicates state and spatial relationships. It is not a
 decoration layer. Components consume the semantic tokens in `tokens.css`; new
 hard-coded durations/easings and `transition: all` are rejected by
-`motion-contract:ratchet`.
+`motion-contract:ratchet`. Keyframe names share one document-wide namespace,
+so the ratchet also rejects an animation that plays a name no stylesheet
+declares (it never runs) and a name declared in two stylesheets (the last one
+loaded wins everywhere). The kit's stylesheets count as declarations.
+Feature keyframes carry a feature prefix (`agent-status-pulse`, not
+`pulse`). The host's generic `spin` stays in `index.css` because plugin
+stylesheets use it.
 
 The three duration steps read the shared kit's tokens: `--motion-fast`,
 `--motion-base` and `--motion-slow` are `--k-dur-fast`, `--k-dur` and
