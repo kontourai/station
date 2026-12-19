@@ -192,22 +192,26 @@ or on the page body.
 
 ## Starting and resuming work
 
-The phone-width captures compare the baseline and redesigned controls in the
-same isolated sample home and light theme. They show appearance, not task
+The phone-width captures compare the baseline and redesigned controls in an
+isolated sample home and light theme. They show appearance, not task
 execution or native-shell qualification. Capture revisions and limits are in
 [the media manifest](../learn/media.json).
-These historical comparisons predate the paperclip and mic added to the start
-composer; they are not current references for its attachment controls.
+The Before frames and the Project page's After frame are historical: they
+predate the paperclip and mic added to the start composer and are not current
+references for its attachment controls. The New chat After frame is the
+current phone screen, with its paperclip, mic, Agent & model picker and
+**Start** in one control row.
 
 | Surface | Before | After |
 | --- | --- | --- |
 | New chat | ![Baseline new chat](../learn/media/new-chat-start-before.png) | ![Redesigned new chat](../learn/media/new-chat-start-after.png) |
 | Project page | ![Baseline Project page](../learn/media/project-start-before.png) | ![Project start composer](../learn/media/project-start-after.png) |
 
-These frozen comparisons record #3490's redesign at the revisions in the media
-manifest. Later Project identity marks, server run-location updates, Agent
-grouping and Agent & model overrides are not pictured; the images are not captures or visual qualification of the current
-composer.
+The three historical frames record #3490's redesign at the revisions in the
+media manifest. Later Project identity marks, server run-location updates, Agent
+grouping and Agent & model overrides are not pictured in them; they are not captures or visual qualification of the current
+composer. The Project page no longer mounts a start composer, so its After
+frame has no current counterpart.
 The **⋯** they show held only **Use a visual skill**. Home still offers it;
 New Chat offers it once a visual skill is installed. **Copy link to this draft** appears there only while
 `prompt-links` is on.

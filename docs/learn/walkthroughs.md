@@ -20,11 +20,11 @@ matters: work can exist before an engine is ready to execute it.
 
 ![A Project Tasks view with one saved Task in Backlog.](media/project-with-task.png)
 
-The historical **Plan** tab below shows the **Brief** after a single user
-saved it through autosave and reopened it. The old “shared plan” hint did
-not indicate whether the operator had published the Task. Check **Share**
-on the Task to see its audience. In the current editor, the autosave hint
-appears when editing a writable Brief.
+The **Plan** tab below shows the **Brief** after a single user saved it
+through autosave and reopened it, above the Task's memory. The Brief does
+not indicate whether the operator has published the Task. Check **Share**
+on the Task to see its audience. The autosave hint appears when editing a
+writable Brief.
 
 ![The Plan tab showing a saved Brief with a goal, checklist, decisions and blockers.](media/shared-task-document.png)
 
@@ -56,16 +56,18 @@ or a key or local model Station keeps. Engine connections reach an agent app
 that owns its own loop. Customize lists Providers and Engines separately.
 
 The example provider's detail page shows its address, last check and **Retry
-check** action. The sample API reports **Ready** while the last check says
-**Not checked**. The browser fixture makes no requests to a live provider. This frame shows the
+check** action. The provider is a scripted local server on the capture host,
+so **Ready** and the last check time come from Station's own check of that
+address; no model ran and no live provider was contacted. This frame shows the
 resting page. The earlier selected-row hover finding is recorded in
 [#2843](https://github.com/kontourai/station/issues/2843).
 
 ![Provider details for an example local connection.](media/connections-models.png)
 
 The silent walkthrough shows the Providers list, opens the example provider,
-and switches to the Engines overview. The fixture has no connected engines
-and the walkthrough ends before any check, sign-in or setup action.
+and switches to the Engines overview. The capture answers the engine list
+empty, so no engine is connected, and the walkthrough ends before any check,
+sign-in or setup action.
 
 ![Browse Providers, inspect an example provider and open Engines.](media/connections-tour.webm)
 
@@ -85,8 +87,7 @@ opening the panel does not approve the action.
 
 ![A request inspector with Deny and Approve once actions.](media/inspect-request.png)
 
-The picture predates the shared dialog layout: the link under the buttons now
-reads **Open chat**, and it sits in a footer beside **Close**.
+**Open chat** sits in the dialog's footer beside **Close**.
 
 This example uses a controlled provider behind real request routes and an event
 store. It inspects a synthetic file-read request without deciding it or contacting
@@ -101,8 +102,6 @@ The silent clip follows those steps: open **Inspect request**, expand
 **Request identity**, then close the inspector. Neither decision button is used.
 
 ![Inspect a pending request without approving or denying it.](media/inspect-request.webm)
-
-The clip predates the shared dialog layout too: its footer link and type are the earlier ones.
 
 ## Explore repository knowledge
 
