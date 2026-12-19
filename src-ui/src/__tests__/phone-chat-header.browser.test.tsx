@@ -181,7 +181,7 @@ function Shell() {
 // A stack of notices, each its own: more than fit above a dock dragged high.
 window.raiseMany = (count) => {
   for (let index = 0; index < count; index += 1) {
-    const id = toastStore.show('Notice ' + (index + 1) + ': the export finished and its file is ready to open.', undefined, 0);
+    const id = toastStore.show('Notice ' + (index + 1) + ': the export finished, its file is ready to open, and the three reports it names were saved beside it in the project folder.', undefined, 0);
     toastStore.pause(id, 'focus', true);
   }
 };
