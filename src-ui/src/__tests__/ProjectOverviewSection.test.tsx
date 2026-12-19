@@ -17,6 +17,7 @@ const fixture = vi.hoisted(() => ({
 }));
 vi.mock('@kontourai/station-sdk', async (load) => ({
   ...(await load<typeof import('@kontourai/station-sdk')>()),
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   useTasksQuery: () => ({ data: fixture.tasks, isSuccess: true }),
   useOrchestrationSessionsQuery: () => ({
     data: fixture.sessions,

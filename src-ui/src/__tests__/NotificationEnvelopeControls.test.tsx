@@ -178,7 +178,9 @@ describe('inbox rows for enveloped notifications (#2587)', () => {
       await screen.findByRole('button', { name: 'More actions' }),
     );
     fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'Mute this project' }),
+      await screen.findByRole('menuitem', {
+        name: 'Mute agent notifications from this project',
+      }),
     );
     await screen.findByText('off');
     await screen.findByText('Muted');

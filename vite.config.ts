@@ -327,6 +327,22 @@ export function stationDevIdentity(
   };
 }
 
+// Home, Inbox and Project Overview use these shared work and composer modules.
+const homeWorkImports = new Set([
+  'packages/contracts/src/task-memory.ts',
+  'src-ui/src/components/chat-start/startChatSelection.ts',
+  'src-ui/src/components/engine-install/InstalledButNotFound.tsx',
+  'src-ui/src/components/home/HomeStartComposer.tsx',
+  'src-ui/src/components/inbox-row/useInboxRowIdentityActions.ts',
+  'src-ui/src/components/inbox-row/work-group-label.ts',
+  'src-ui/src/utils/sessionDisplay.ts',
+  'src-ui/src/views/home/draft-lane.ts',
+  'src-ui/src/views/home/home-lane-model.ts',
+  'src-ui/src/views/home/home-view-model.ts',
+  'src-ui/src/views/home/work-facts.ts',
+  'src-ui/src/views/home/work-status.ts',
+]);
+
 export default defineConfig(({ command, mode }) => {
   const devNonce =
     command === 'serve' ? randomBytes(16).toString('base64') : undefined;
@@ -495,6 +511,13 @@ export default defineConfig(({ command, mode }) => {
       outDir: `../${process.env.STATION_BUILD_UI_DIR || 'dist-ui'}`,
       emptyOutDir: true,
       rollupOptions: {
+        output: {
+          onlyExplicitManualChunks: true,
+          manualChunks(id) {
+            if (homeWorkImports.has(path.relative(__dirname, id)))
+              return 'home-work';
+          },
+        },
         onwarn(warning, warn) {
           if (warning.message.includes('will end up in different chunks')) {
             throw new Error(

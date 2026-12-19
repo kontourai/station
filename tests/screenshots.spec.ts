@@ -6500,7 +6500,7 @@ function channelNavigationScreens(): Screen[] {
                 ).toBeVisible();
                 await expect(
                   sidebar.getByTitle('Open Kontour site', { exact: true }),
-                ).not.toHaveAccessibleName(/Needs attention/);
+                ).not.toHaveAccessibleName(/Needs you/);
               }
               await page.mouse.move(0, 0);
               return;
