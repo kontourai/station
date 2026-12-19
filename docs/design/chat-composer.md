@@ -299,9 +299,11 @@ and, at rest, the same bare ground, on its own round shape. The field reads at
 the prose size (`--st-prose`; a reply follows the chat text size, and a phone
 keeps the 16px floor). A notice about the draft (a refused file, where the
 next turn runs, why Start waits, a room message that cannot send) is one type
-size and line in the muted ink, with one error tone. In or under the frame
-it starts on the field's own text edge; the reply's line above its frame sits
-in the status row. Each composer keeps its own spacing around a notice. The
+size and line in the muted ink, with one error tone. Above, in or under the
+frame it starts on the field's own text edge. The reply's line above its frame
+("Next turn starts on …") sits in the status row, whose own inset
+(`--chat-input-meta-inset`, the transcript's gutter on a phone) it takes back
+off its padding. Each composer keeps its own spacing around a notice. The
 reply and start
 composers use the same Agent & model control (`ComposerRunControl`) and the
 same order: tools at the leading edge, Agent & model and then the primary

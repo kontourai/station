@@ -456,7 +456,9 @@ At the shared mobile breakpoint, `responsive-surface-panel` raises the small
 Station type roles to the published Kontour UI tokens: inside the sheet
 `--st-label` reads `--k-text-sm`, `--st-meta` and `--st-body` read `--k-text-md`
 (14px), action-menu labels use `--k-text-lg` (18px), and shared sheet headings,
-the shared `Dialog`'s title included, use `--k-text-xl` (22px). A sheet's menu
+the shared `Dialog`'s title included, use `--k-text-xl` (22px). That includes
+the Chat settings and Agent & model sheet titles, which their own rules would
+otherwise set at a body size. A sheet's menu
 rows are at least 44px tall and their labels start on the heading's left edge,
 in the composer's menus as in the chat menu. Those kit tokens follow the
 person's Text size like the roles do. Desktop density remains owned by each surface; the

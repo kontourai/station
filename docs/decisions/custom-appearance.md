@@ -368,6 +368,23 @@ workspace layer, so a decision suspends it synchronously. Older parsers
 reject this field. To exchange a theme with an older Station, choose Plain
 or an embedded image before exporting.
 
+A scene is pinned to the window, so text in a column can scroll over any
+part of it. The chrome it shows through (the folded sidebar, a dock's bar
+and the composer's frame) keeps 72% of the panel, the share at which a bar's
+title, subtitle and icons keep their contrast over every scene at full
+strength in both themes. The dock's chat list and phone inbox take the same
+share; its details card and inline inspector, which hold muted labels and
+links, stand on the whole panel. Replies stay on the transcript's own dimmed
+strip. On a phone, where the scene is drawn taller, a page's content stands
+on a veil of the page color whose share is `1 − 0.2 / strength`: 69% at
+River valley's stock 65%, lighter for a fainter scene and none below 20%.
+The veil ends with the content, and a route that paints its own background
+keeps it; a wider window has none. The typed visual sheet
+([`visual-css.ts`](../../src-ui/src/lib/custom-appearance/visual-css.ts)) owns
+these shares, and
+[a browser test](../../src-ui/src/__tests__/dock-chrome-landscape.browser.test.tsx)
+measures the contrast they give.
+
 An uploaded picture can have a bright or dark patch under any line of text.
 Reply rows, inbox items, the composer and inline details use the theme’s
 opaque reading surfaces over photos. The spaces between rows retain the

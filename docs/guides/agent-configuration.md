@@ -200,11 +200,13 @@ every other engine works only in the chat's own Project or folder. It has no
 other tools to choose. **Details** says
 how the tools reach this Agent's engine and shows the exact guidance Station
 adds for the tools chosen, which changes as you choose. When a new chat on
-this Agent would not get the tools, the row stays and gives the one reason:
-**Station tools in chats** is off for this Station (with a link to Feature
-previews), the engine cannot take them, the engine needs an update, the
-Station is hosted, or no tool is chosen. Station Assistant's row says it
-already has every Station tool. A chat another agent starts or delegates
+this Agent would not get the tools, the row stays, and its status and one line
+give the reason: **Off** when **Station tools in chats** is off for this
+Station (with a link to Feature previews), **Needs update** when the engine
+needs an update, **No tools** when no tool is chosen, and **Unavailable** when
+the engine cannot take them or the Station is hosted. Station Assistant's row
+reads **Already included**: it already has every Station tool. A chat another
+agent starts or delegates
 never gets the set, and tools that manage Agents, Connections, Projects and
 plugins are not part of it.
 
