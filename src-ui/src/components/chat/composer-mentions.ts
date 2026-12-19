@@ -101,7 +101,7 @@ export function isCitationAnchorToken(
 export const CITATION_GLYPH = '“';
 
 /** The anchor for a citation saved with the draft under `citationId`. */
-export function citationAnchorToken(input: {
+function citationAnchorToken(input: {
   label: string;
   citationId: string;
 }): string {

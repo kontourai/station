@@ -4,10 +4,9 @@
  * (`citations.ts`) because the draft store reads it at startup.
  */
 
-export const CITATION_VERSION = 2;
+const CITATION_VERSION = 2;
 export const MAX_CITATION_TEXT_CHARS = 4096;
 export const MAX_CITATION_COMMENT_CHARS = 2000;
-export const MAX_DRAFT_CITATIONS = 16;
 export const CITATION_CONTEXT_CHARS = 32;
 const MAX_ID_CHARS = 1024;
 const MAX_LABEL_CHARS = 40;

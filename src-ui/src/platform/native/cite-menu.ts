@@ -20,7 +20,7 @@ import { invokeTauri } from './tauriInvoke';
 /** Mirrors `SelectionCite.EVENT` (Android) and `SelectionCite.event` (iOS). */
 export const NATIVE_CITE_EVENT = 'station:native-cite';
 /** Defined by `src-desktop/plugins/media-intake/src/lib.rs`. */
-export const NATIVE_CITE_MENU_MARKER = '__STATION_NATIVE_CITE_MENU__';
+const NATIVE_CITE_MENU_MARKER = '__STATION_NATIVE_CITE_MENU__';
 const SET_CITE_AVAILABLE = 'plugin:station-media-intake|set_cite_available';
 
 /** The last value the shell accepted; `null` until one succeeds or after a failure. */

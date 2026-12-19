@@ -70,7 +70,7 @@ interface NormalizedText {
 }
 
 /** Collapse each whitespace run to one space, keeping a map back to raw offsets. */
-export function normalizeCitationText(raw: string): NormalizedText {
+function normalizeCitationText(raw: string): NormalizedText {
   let text = '';
   const map: number[] = [];
   let inSpace = false;

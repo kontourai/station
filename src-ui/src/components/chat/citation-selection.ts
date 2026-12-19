@@ -15,7 +15,7 @@ import { createTextQuoteSelector, findTextQuote } from '../../utils/citations';
  * decorative elements are skipped, and a nested citable region (a tool's
  * output inside an answer) belongs to itself, not to its parent.
  */
-export const CITATION_SOURCE_SELECTOR = '[data-citation-source]';
+const CITATION_SOURCE_SELECTOR = '[data-citation-source]';
 
 const SKIPPED =
   'button,input,textarea,select,svg,[contenteditable=""],[contenteditable="true"],[hidden],[aria-hidden="true"],[data-citation-skip]';
@@ -33,7 +33,7 @@ export interface CitableText {
 }
 
 /** A region's visible text, with each text node's offset in it. */
-export function readCitableText(root: Element): CitableText {
+function readCitableText(root: Element): CitableText {
   let text = '';
   const chunks: TextChunk[] = [];
   const breakLine = () => {
@@ -84,9 +84,7 @@ function regionOf(node: Node | null): HTMLElement | null {
   return element?.closest<HTMLElement>(CITATION_SOURCE_SELECTOR) ?? null;
 }
 
-export function describeCitableRegion(
-  element: HTMLElement,
-): CitableRegion | null {
+function describeCitableRegion(element: HTMLElement): CitableRegion | null {
   const source = element.dataset.citationSource;
   if (source !== 'answer' && source !== 'message' && source !== 'tool')
     return null;

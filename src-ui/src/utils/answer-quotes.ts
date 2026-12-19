@@ -8,7 +8,7 @@ import {
 
 /** Terminal output and patch comments a draft can hold; citations count apart. */
 export const MAX_DRAFT_QUOTES = 3;
-export const MAX_QUOTE_CHARS = 4096;
+const MAX_QUOTE_CHARS = 4096;
 /** Terminal output is longer than an answer excerpt; it is sent as a literal block. */
 export const MAX_TERMINAL_QUOTE_CHARS = 32 * 1024;
 const PREFIX = '#station-quote=';
@@ -67,9 +67,7 @@ export function isAttachedQuote(
  * A quote saved before citations (#station-quote, v1) as a citation. It has
  * no context: it is found again only while its text is unique.
  */
-export function citationFromLegacyQuote(
-  quote: SavedAnswerQuote,
-): SavedCitation {
+function citationFromLegacyQuote(quote: SavedAnswerQuote): SavedCitation {
   return {
     version: 2,
     kind: 'citation',
