@@ -1,0 +1,7 @@
+{
+  "revision": "c46a59d9ea21c3c63aff660e5e52414bd374be95",
+
+  "notes": [
+    {"path":"packages/monument/README.md","note":"#6469 only adds invitation-route wiring to runtime-routes.ts: an invitation-routes resolver for operators in person on built-in accounts, the endpoint check's mayCheckInvitation gate, and an expected-actor check in device-session account resolution. Monument depends only on Station Control session wiring, which this change does not touch.","inputs":["packages/monument/README.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

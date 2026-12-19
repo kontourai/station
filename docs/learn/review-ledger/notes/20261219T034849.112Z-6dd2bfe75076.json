@@ -1,0 +1,7 @@
+{
+  "revision": "c46a59d9ea21c3c63aff660e5e52414bd374be95",
+
+  "notes": [
+    {"path":"docs/design/ended-task-resume.md","note":"#6469 only adds invitation-route wiring to runtime-routes.ts: an invitation-routes resolver for operators in person on built-in accounts, the endpoint check's mayCheckInvitation gate, and an expected-actor check in device-session account resolution. Task status and resume route scopes and the resume authority composition this page cites are untouched.","inputs":["docs/design/ended-task-resume.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

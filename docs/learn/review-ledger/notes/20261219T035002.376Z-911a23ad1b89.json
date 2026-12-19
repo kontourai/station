@@ -1,0 +1,7 @@
+{
+  "revision": "c46a59d9ea21c3c63aff660e5e52414bd374be95",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine.md","note":"system-status-routes.ts gains the purpose=invitation branch on GET /routes (no-store, optional invitation object), which shifts the cited /capabilities and /runtime voltagent defaults to lines 1483 and 1545; the page now cites those lines and its strands/ai-sdk branching claims are unchanged.","inputs":["docs/design/ai-sdk-engine.md","src-server/routes/system/system-status-routes.ts"]}
+  ]
+}
