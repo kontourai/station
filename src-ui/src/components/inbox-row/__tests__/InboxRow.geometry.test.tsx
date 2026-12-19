@@ -556,6 +556,57 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
     }
   });
 
+  test('a phone inbox with the chat workspace preview sets chat and Task row titles at one size', async () => {
+    const work: RowFixture = {
+      items: [
+        item({ id: 'chat', title: 'Review the rollout checklist' }),
+        item({
+          id: 'task',
+          kind: 'task',
+          kindLabel: 'Task',
+          chatSessionId: undefined,
+          title: 'Check the status page draft',
+        }),
+      ],
+      facts: new Map(),
+      preview: true,
+    };
+    const pg = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    try {
+      await pg.setContent(page(sheetMarkup(undefined, undefined, work)));
+      await settle(pg);
+      const type = (title: string) =>
+        pg
+          .getByTestId('inbox-row')
+          .filter({ hasText: title })
+          .evaluate((row) => {
+            const size = (selector: string) => {
+              const found = row.querySelector(selector);
+              return found ? getComputedStyle(found).fontSize : null;
+            };
+            return {
+              phoneChatRow: row.classList.contains('chat-row--phone'),
+              title: size('.inbox-row__title-text'),
+              project: size('.inbox-row__project'),
+            };
+          });
+      const chat = await type('Review the rollout checklist');
+      const task = await type('Check the status page draft');
+      // The fixture holds what it compares: a phone chat row beside a Task.
+      expect(chat.phoneChatRow).toBe(true);
+      expect(task.phoneChatRow).toBe(false);
+      expect(task.title).toBe('14px');
+      expect(chat.title).toBe(task.title);
+      expect(chat.project).toBe(task.project);
+    } finally {
+      await pg.close();
+    }
+  });
+
   test('the shared search control and hover actions align without custom input chrome', async () => {
     const artifacts = resolve(REPO_ROOT, '.surface/inbox-chat-polish');
     await mkdir(artifacts, { recursive: true });

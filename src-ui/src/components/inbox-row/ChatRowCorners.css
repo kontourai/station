@@ -133,11 +133,13 @@
   color: var(--k-negative);
 }
 
+/* A phone chat row takes the title and meta sizes the Task rows beside it
+   use (`.mobile-inbox .inbox-row`, the touch card's title floor); only its
+   glyphs grow. */
 .inbox-row.chat-row.chat-row--phone {
   display: grid;
-  --chat-row-meta-size: var(--k-text-md);
+  --chat-row-meta-size: var(--k-text-sm);
   --chat-row-glyph-size: var(--k-space-5);
-  --inbox-row-title-size: var(--k-text-lg);
 }
 
 .inbox-row.chat-row .inbox-row__title[data-title] > .inbox-row__title-text,
