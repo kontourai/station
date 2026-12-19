@@ -127,7 +127,7 @@
   border-radius: 50%;
   background: var(--st-accent);
   color: var(--st-on-accent);
-  font-size: var(--k-text-xs);
+  font-size: var(--k-text-sm);
   font-weight: var(--st-w-strong);
   line-height: 1;
 }
@@ -138,7 +138,7 @@
   overflow: hidden;
   color: var(--k-text-muted);
   font-family: var(--k-font-mono);
-  font-size: var(--k-text-xs);
+  font-size: var(--k-text-sm);
   white-space: pre;
   text-overflow: ellipsis;
 }
