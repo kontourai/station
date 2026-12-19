@@ -253,6 +253,12 @@ describe('proof:repo-guardrails fails closed on a missing source', () => {
       `<Button size="sm" onClick={() => void fetch('/api/connections')}>`,
     ],
     [
+      'KnowledgeConnectionView',
+      'src-ui/src/views/KnowledgeConnectionView.tsx',
+      'void connectionsQuery.refetch();',
+      "void globalThis.fetch ('/api/knowledge');",
+    ],
+    [
       'InsightsDashboard',
       'src-ui/src/components/monitoring/InsightsDashboard.tsx',
       'onClick={() => void refetch()}',
@@ -342,6 +348,39 @@ describe('proof:repo-guardrails fails closed on a missing source', () => {
     expect(output).toContain('Repo guardrail proof failed');
     expect(status).toBe(1);
   });
+
+  test.each([
+    [
+      'confirmBrowserPushRegistration',
+      'await confirmBrowserPushRegistration(owner, subscription);',
+      `{
+        const confirmBrowserPushRegistration = async () => {};
+        await confirmBrowserPushRegistration(owner, subscription);
+      }`,
+    ],
+    [
+      'removeBrowserPushSubscription',
+      'await removeBrowserPushSubscription(subscription, owner, owners);',
+      '// await removeBrowserPushSubscription(subscription, owner, owners);',
+    ],
+  ])(
+    'Web Push sync must await the local %s',
+    (helper, call, replacement) => {
+      const { status, output } = runProofCopy(undefined, {
+        path: 'src-ui/src/hooks/web-push-browser-registration.ts',
+        mutate: (source) => {
+          expect(source).toContain(call);
+          return source.replace(call, replacement);
+        },
+      });
+      expect(output).toContain(
+        `syncBrowserPushSubscription must await its local ${helper}.`,
+      );
+      expect(output).toContain('Repo guardrail proof failed');
+      expect(status).toBe(1);
+    },
+    scaleLivenessMs(30_000),
+  );
 
   test('a same-named helper cannot replace the SDK Web Push binding', () => {
     const { status, output } = runProofCopy(undefined, {

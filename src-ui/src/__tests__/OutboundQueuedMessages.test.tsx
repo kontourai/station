@@ -952,3 +952,33 @@ describe('OutboundQueuedMessages (station#2522)', () => {
     );
   });
 });
+
+it('a provider refusal uses the Outbox delivery-note slot and has no retry action', async () => {
+  render(
+    <OutboundQueuedMessages
+      sessionId="fixture-chat"
+      turns={[
+        {
+          clientTurnId: 'refused-key',
+          content: 'Keep this draft visible',
+          status: 'failed',
+          refusalCode: 'model_provider_ambiguous',
+        },
+      ]}
+      onError={vi.fn()}
+      onRetry={vi.fn()}
+    />,
+  );
+  expect(
+    screen
+      .getAllByRole('status')
+      .some((status) => status.textContent === 'Not sent'),
+  ).toBe(true);
+  const guidance = await screen.findByText(
+    'Ask the Station owner to turn one off.',
+  );
+  const note = guidance.closest('.queued-message__delivery-note');
+  expect(note).not.toBeNull();
+  expect(note?.textContent).toContain('Couldn’t start: more than one provider');
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+});

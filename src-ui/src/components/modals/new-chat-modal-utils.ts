@@ -8,6 +8,10 @@ function repositoryLabel(remote: string): string {
 import type { AgentId } from '@kontourai/station-contracts/agent-identity';
 import { isStationAgentIdentity } from '@kontourai/station-contracts/agent-identity';
 import type { NoProjectChatFolder } from '@kontourai/station-contracts/config';
+import {
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+  MODEL_PROVIDER_AMBIGUOUS_SENTENCE,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { ProjectRunLocations } from '@kontourai/station-contracts/project';
 import {
   type ProjectChatDefaultsView,
@@ -195,11 +199,16 @@ type NewChatAgentUnavailability =
   | { kind: 'reason'; description: string };
 
 export function resolveNewChatAgentUnavailability(
-  agent: Pick<AgentData, 'available' | 'enable' | 'unavailableReason'>,
+  agent: Pick<
+    AgentData,
+    'available' | 'enable' | 'unavailableReason' | 'unavailableFix'
+  >,
 ): NewChatAgentUnavailability | undefined {
   if (agent.available !== false) return undefined;
   const description =
-    agent.unavailableReason ?? NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK;
+    agent.unavailableFix?.code === MODEL_PROVIDER_AMBIGUOUS_CODE
+      ? MODEL_PROVIDER_AMBIGUOUS_SENTENCE
+      : (agent.unavailableReason ?? NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK);
   return resolveNewChatAgentEnable(agent)
     ? {
         kind: 'state',

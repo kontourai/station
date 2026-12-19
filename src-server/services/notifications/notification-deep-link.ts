@@ -6,6 +6,7 @@ import {
   notificationSessionHref,
   OPENED_NOTIFICATION_QUERY_PARAM,
 } from '@kontourai/station-contracts/notification';
+import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import {
   isRelativeStationPath,
   readNotificationEnvelope,
@@ -14,7 +15,7 @@ import { notificationOpenSession } from './notification-session.js';
 
 const LINK_BASE = 'https://station.invalid';
 /** Where an alert opens when its own link cannot be kept on Station. */
-const SAFE_OPEN_PATH = '/notifications';
+const SAFE_OPEN_PATH = INBOX_PATH;
 
 /**
  * An OS alert's open link (Web Push, the desktop feed) with the opened

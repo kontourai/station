@@ -1,0 +1,17 @@
+{
+  "revision": "67120b13984ecb797da6060fe941ed28f7864282",
+
+  "notes": [
+    {"path":"docs/decisions/first-release-ui.md","note":"Compared plan slices 4.16 and 4.17 with the release decision. They refine provider refusal copy and how an unsent relay is recorded without changing the accepted release scope.","inputs":["docs/decisions/first-release-ui.md","docs/plans/first-release-ui.md"]},
+
+    {"path":"docs/design/first-release-automations-inbox.md","note":"Checked the decision-only badge, exact approval controls and versioned update completion against NotificationsPage and its tests. Corrected the approval label and separated Mark done from decisions.","inputs":["docs/design/first-release-automations-inbox.md"]},
+
+    {"path":"docs/design/first-release-projects.md","note":"Checked Project search titles and scope against ProjectSearch, WorkspaceSearchPalette and GlobalFind. Closing restores focus to the trigger. The search and clone notes preserve Project boundaries.","inputs":["docs/design/first-release-projects.md"]},
+
+    {"path":"docs/design/first-release.md","note":"Checked the linked Projects and Automations and inbox design records. The search, approval, count and refusal updates refine existing screens without adding another screen to the index.","inputs":["docs/design/first-release.md","docs/design/first-release-automations-inbox.md","docs/design/first-release-projects.md"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed legacy navigation and app-routing cases. Inbox redirects preserve explicit Project review and session targets. The change does not alter related-pane placement or the shared open path.","inputs":["docs/design/pane-relationships.md","src-ui/src/app-shell/routing.ts","src-ui/src/__tests__/app-routing.test.ts"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"Compared the 4.16 and 4.17 follow-ups with the provider diagnosis and pre-effect refusal records. Project search and Inbox controls stay in their existing slices.","inputs":["docs/plans/first-release-ui.md","docs/design/first-release-automations-inbox.md","docs/design/first-release-projects.md"]}
+  ]
+}

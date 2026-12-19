@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { expect as expectBrowser } from '@playwright/test';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
@@ -34,7 +35,7 @@ const fixture = `
     useScrollIntoViewWhenSettled(created ? 'row-' + created : undefined);
     const create = () => {
       const add = () => { setNames((all) => [...all, 'made']); setCreated('made'); };
-      if (mode === 'before-close') { add(); setTimeout(() => setOpen(false), 400); }
+      if (mode === 'before-close') { add(); }
       else if (mode === 'same-tick') { add(); setOpen(false); }
       else { setOpen(false); setTimeout(add, 300); }
     };
@@ -68,6 +69,7 @@ for (const order of ['before-close', 'same-tick', 'after-close']) {
     });
     page.setDefaultTimeout(8000);
     try {
+      if (order === 'before-close') await page.clock.install();
       const stylesheet = resolveCssImports(resolve('src-ui/src/index.css'));
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(`http://station.test/?order=${order}`);
@@ -85,49 +87,44 @@ for (const order of ['before-close', 'same-tick', 'after-close']) {
         ),
       ).toBeGreaterThan(844);
       await dialog.getByRole('button', { name: 'Create' }).tap();
-      await dialog.waitFor({ state: 'detached' });
       const made = page.locator('#row-made');
+      if (order === 'before-close') {
+        await made.waitFor({ state: 'attached' });
+        // Keep the sheet open through the former 300-frame limit.
+        await page.clock.runFor(5200);
+        await expectBrowser(dialog).toBeVisible();
+        expect(
+          await page
+            .locator('.content-view')
+            .evaluate((view) => view.scrollTop),
+        ).toBe(0);
+        await dialog.getByRole('button', { name: 'Close', exact: true }).tap();
+      }
+      await dialog.waitFor({ state: 'detached' });
       await made.waitFor();
-      await page.waitForFunction(
-        () => {
+      // The viewport and returned focus must agree in the same sample.
+      await expectBrowser(async () => {
+        const settled = await page.evaluate(() => {
           const row = document
             .getElementById('row-made')!
             .getBoundingClientRect();
-          return row.top >= 0 && row.bottom <= innerHeight + 1;
-        },
-        undefined,
-        { timeout: 4000 },
-      );
-      // And it stays there once focus has had every frame it needs to return.
-      await page.evaluate(
-        () =>
-          new Promise((done) =>
-            setTimeout(
-              () => requestAnimationFrame(() => requestAnimationFrame(done)),
-              400,
-            ),
-          ),
-      );
-      const settled = await page.evaluate(() => {
-        const row = document
-          .getElementById('row-made')!
-          .getBoundingClientRect();
-        const active = document.activeElement;
-        return {
-          top: row.top,
-          bottom: row.bottom,
-          innerHeight,
-          scrolled: document.querySelector('.content-view')!.scrollTop,
-          focused: `${active?.tagName}:${active?.textContent}`,
-        };
-      });
-      expect(settled.top, JSON.stringify(settled)).toBeGreaterThanOrEqual(0);
-      // Flush with the bottom edge, give or take a sub-pixel border.
-      expect(settled.bottom, JSON.stringify(settled)).toBeLessThanOrEqual(
-        settled.innerHeight + 1,
-      );
-      expect(settled.scrolled).toBeGreaterThan(0);
-      expect(settled.focused).toBe('BUTTON:New automation');
+          const active = document.activeElement;
+          return {
+            top: row.top,
+            bottom: row.bottom,
+            innerHeight,
+            scrolled: document.querySelector('.content-view')!.scrollTop,
+            focused: `${active?.tagName}:${active?.textContent}`,
+          };
+        });
+        expect(settled.top, JSON.stringify(settled)).toBeGreaterThanOrEqual(0);
+        // Flush with the bottom edge, give or take a sub-pixel border.
+        expect(settled.bottom, JSON.stringify(settled)).toBeLessThanOrEqual(
+          settled.innerHeight + 1,
+        );
+        expect(settled.scrolled).toBeGreaterThan(0);
+        expect(settled.focused).toBe('BUTTON:New automation');
+      }).toPass({ timeout: 8000 });
       expect(errors).toEqual([]);
     } finally {
       await browser.close();

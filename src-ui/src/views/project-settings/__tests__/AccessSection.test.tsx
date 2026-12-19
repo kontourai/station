@@ -572,7 +572,7 @@ test.each([true, false])(
         : { view: 'feature-previews', highlight: 'feature-previews' },
     );
     fireEvent.click(screen.getByRole('button', { name: 'Browser requests' }));
-    expect(navigation.navigate).toHaveBeenLastCalledWith('/notifications');
+    expect(navigation.navigate).toHaveBeenLastCalledWith('/inbox');
   },
 );
 

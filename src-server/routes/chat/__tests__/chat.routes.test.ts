@@ -820,6 +820,7 @@ describe('Chat Routes', () => {
       success: false,
       error:
         'Multiple enabled LLM provider connections require an explicit default.',
+      code: 'model_provider_ambiguous',
     });
   });
 

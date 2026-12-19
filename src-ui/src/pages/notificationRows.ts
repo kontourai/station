@@ -1,3 +1,4 @@
+import { requestInstanceKey } from '@kontourai/station-contracts/attention-request-instance';
 import type { Notification } from '@kontourai/station-contracts/notification';
 import type { AttentionItem } from '@kontourai/station-sdk';
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
@@ -38,7 +39,7 @@ export function notificationRows(
     }));
   return [
     ...attention.map((item) => ({
-      key: `attention:${item.id}`,
+      key: `attention:${requestInstanceKey(item)}`,
       kind: 'attention' as const,
       item,
       context: context.forAttention(item),

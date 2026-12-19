@@ -499,7 +499,7 @@
     "src-ui/src/components/notifications/ConnectionBannerSource.tsx": {
       "title-case": 1
     },
-    "src-ui/src/components/notifications/NotificationStationOpener.tsx": {
+    "src-ui/src/components/notifications/NotificationOpenFailure.tsx": {
       "title-case": 2
     },
     "src-ui/src/components/notifications/StationConditions.tsx": {
