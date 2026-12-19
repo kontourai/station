@@ -361,24 +361,20 @@ export function JobDetail({
                       every column stays in reach; Output stays pinned. Only
                       one of the two is ever displayed (JobDetail.css). */}
                     <span className="schedule__log-stacked">
-                      <span>
-                        <span className="schedule__log-stacked-label">
-                          Duration
-                        </span>{' '}
-                        {duration}
-                      </span>
-                      <span>
-                        <span className="schedule__log-stacked-label">
-                          Missed
-                        </span>{' '}
-                        {missed}
-                      </span>
-                      <span>
-                        <span className="schedule__log-stacked-label">
-                          Type
-                        </span>{' '}
-                        {kind}
-                      </span>
+                      {(
+                        [
+                          ['Duration', duration],
+                          ['Missed', missed],
+                          ['Type', kind],
+                        ] as const
+                      ).map(([label, value]) => (
+                        <span key={label}>
+                          <span className="schedule__log-stacked-label">
+                            {label}
+                          </span>{' '}
+                          {value}
+                        </span>
+                      ))}
                     </span>
                   </td>
                   {/* No aria-label/title here: the status word is now visible
