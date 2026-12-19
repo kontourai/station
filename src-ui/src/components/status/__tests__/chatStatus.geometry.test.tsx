@@ -166,7 +166,7 @@ test('request and background pills fit desktop and phone in both themes', async 
             await page.getByText('Needs you', { exact: true }).count(),
           ).toBe(8);
           expect(
-            await page.getByText('Approval needed', { exact: true }).count(),
+            await page.getByText('Needs approval', { exact: true }).count(),
           ).toBe(2);
           expect(
             await page

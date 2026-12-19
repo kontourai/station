@@ -395,7 +395,7 @@ describe('ChatDockBody composer status pill', () => {
     await waitFor(() =>
       expect(pill()?.getAttribute('data-chat-status-pill')).toBe('approval'),
     );
-    expect(pill()?.textContent).toBe('Approval needed·Review');
+    expect(pill()?.textContent).toBe('Needs approval·Review');
     // The mounted pill owns this chat's approval, so the app-wide pill does
     // not float a duplicate over the pane.
     await waitFor(() =>
@@ -691,7 +691,7 @@ test('mixed-request pill routes to permission first even when the question arriv
       pendingRequestKinds: { question: 'input', permission: 'approval' },
     }),
   );
-  await waitFor(() => expect(pill()?.textContent).toContain('Approval needed'));
+  await waitFor(() => expect(pill()?.textContent).toContain('Needs approval'));
   fireEvent.click(pill()!);
   expect(revealRequest).toHaveBeenCalledWith(
     expect.objectContaining({ requestId: 'permission' }),

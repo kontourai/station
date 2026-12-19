@@ -936,7 +936,7 @@ test.describe('Built-in runtime chat workflows', () => {
 
     // In the chat, the composer pill presents the approval, so the app-wide
     // queue does not float a second copy over it.
-    const pill = page.getByRole('button', { name: 'Approval needed · Review' });
+    const pill = page.getByRole('button', { name: 'Needs approval · Review' });
     await expect(pill).toBeVisible({ timeout: 10_000 });
     const queue = page.locator('.notification-approval-queue__trigger');
     await expect(queue).toHaveCount(0);
@@ -1034,7 +1034,7 @@ test.describe('Built-in runtime chat workflows', () => {
       page.getByRole('log', { name: 'Conversation transcript' }),
     ).toContainText('secret.txt');
     const approvalQueue = page.getByRole('button', {
-      name: 'Approval needed · Review',
+      name: 'Needs approval · Review',
     });
     await expect(approvalQueue).toBeVisible({ timeout: 10_000 });
     const approvalPanel = page.getByTestId('approval-queue-panel');

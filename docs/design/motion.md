@@ -44,7 +44,7 @@ an arriving turn enters. Revealed action icons have one bounded arrival. These e
 communicate placement, not command success. No stagger delays or repeated motion
 are added, and reduced motion keeps the final row and action states visible.
 Needs you stays still in Home, Inbox and the chat pill, including the pill's
-**Approval needed · Review**. Working uses the same
+**Needs approval · Review**. Working uses the same
 orbit mark across surfaces, and the orbit moves wherever it is drawn: the live
 chat pill, Task board, Workflow plan, Inbox and Home rows, status chips,
 delegated work cards and Automation runs. A still ring with a dot reads as a

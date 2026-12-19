@@ -933,7 +933,7 @@ export function NotificationContainer({
               className="notification-approval-queue__pulse"
               aria-hidden="true"
             />
-            <span>Approval needed</span>
+            <span>Needs approval</span>
             <span className="notification-approval-queue__count">
               {approvals.length}
             </span>

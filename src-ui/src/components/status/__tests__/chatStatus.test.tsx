@@ -360,10 +360,10 @@ describe('ChatStatusPill', () => {
     );
     expect(
       document.querySelector('.chat-status-pill__label')?.textContent,
-    ).toBe('Approval needed');
-    expect(screen.getByRole('status').textContent).toBe('Approval needed (3)');
+    ).toBe('Needs approval');
+    expect(screen.getByRole('status').textContent).toBe('Needs approval (3)');
     expect(
-      screen.getByRole('button', { name: 'Approval needed (3) · Review' }),
+      screen.getByRole('button', { name: 'Needs approval (3) · Review' }),
     ).toBeTruthy();
     view.rerender(
       <ChatStatusPill
@@ -371,9 +371,9 @@ describe('ChatStatusPill', () => {
         onRevealApproval={() => {}}
       />,
     );
-    expect(screen.getByRole('status').textContent).toBe('Approval needed (4)');
+    expect(screen.getByRole('status').textContent).toBe('Needs approval (4)');
     expect(
-      screen.getByRole('button', { name: 'Approval needed (4) · Review' }),
+      screen.getByRole('button', { name: 'Needs approval (4) · Review' }),
     ).toBeTruthy();
   });
 
@@ -386,9 +386,9 @@ describe('ChatStatusPill', () => {
       />,
     );
     const pill = screen.getByRole('button', {
-      name: 'Approval needed · Review',
+      name: 'Needs approval · Review',
     });
-    expect(pill.textContent).toBe('Approval needed·Review');
+    expect(pill.textContent).toBe('Needs approval·Review');
     expect(pill.textContent).not.toContain('Needs you');
     fireEvent.click(pill);
     expect(reveal).toHaveBeenCalledTimes(1);
@@ -452,7 +452,7 @@ describe('ChatStatusPill', () => {
 
 test.each([
   [{ inputCount: 1 }, 'Needs you'],
-  [{ inputCount: 2, approvalCount: 1 }, 'Approval needed'],
+  [{ inputCount: 2, approvalCount: 1 }, 'Needs approval'],
   [
     {
       activity: {

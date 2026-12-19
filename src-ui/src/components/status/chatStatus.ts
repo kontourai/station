@@ -82,7 +82,7 @@ export interface ChatStatusInput {
 }
 
 /** What the pill says for a pending approval; the app-wide pill says the same. */
-const CHAT_APPROVAL_LABEL = 'Approval needed';
+const CHAT_APPROVAL_LABEL = 'Needs approval';
 
 const STREAM_DETAIL =
   'Live updates are paused; the remote request may still be running.';
