@@ -144,6 +144,26 @@ export type BuiltinStationControlDelivery =
        * `VerificationPolicy.requiredEvidence` does in the spec.
        */
       observation: 'acp-mcp-http';
+    }
+  | {
+      mechanism: 'http-header-token';
+      basis: 'runtime_observation';
+      /**
+       * #6067. `muse-session-mcp`: this `muse serve` host's `initialize`
+       * granted `sessionMcp`. `copilot-session-mcp`: the Copilot runtime
+       * listed the server as configured for the session it just created.
+       */
+      observation: 'muse-session-mcp' | 'copilot-session-mcp';
+      /**
+       * The adapter delivers one thing: a session's default orchestration
+       * tools (`STATION_DEFAULT_ORCHESTRATION_TOOLS`), on a credential held
+       * to that list. It delivers no authored tool server and never the
+       * whole Station Control server, so the engine cannot run the built-in
+       * assistant or a coordinator ({@link engineControlPlaneCapability} is
+       * `chat-only`) and an Agent's own tool servers stay undeliverable
+       * ({@link deliversAuthoredToolServers}).
+       */
+      scope: 'default-tools';
     };
 
 export type CapabilityDelivery =
@@ -1258,7 +1278,26 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
     // prompt into that same first-turn text; muse sees one longer prompt,
     // nothing resembling a system-prompt field.
     instructionsInFirstTurn: { state: 'session', channel: 'first-turn' },
-    toolServers: { state: 'unsupported' },
+    // #6067: a `muse serve` session takes MCP servers at `session/start` and
+    // `session/resume` (`config.mcpServers`, a `streamableHttp` entry with
+    // `headers`) from a host whose `initialize` granted `sessionMcp`, which
+    // it grants only when asked (`requestedCapabilities`; stable schema
+    // 1.4.20, and live against 1.5.1). Station passes one server there: the
+    // session's default orchestration tools, on a header credential held to
+    // that list (`station-default-tools-mcp.ts`). The grant is read per host
+    // by `muse-serve-session.ts`; a host without it, and every `muse exec`
+    // session, gets nothing and an `engine-capability-absent` receipt. An
+    // Agent's own tool servers are not delivered (`scope`).
+    toolServers: {
+      state: 'session',
+      channel: 'wire',
+      builtinStationControlDelivery: {
+        mechanism: 'http-header-token',
+        basis: 'runtime_observation',
+        observation: 'muse-session-mcp',
+        scope: 'default-tools',
+      },
+    },
     // These two cells are about delivering Station-authored skills and
     // commands, which muse has no channel for. Muse's OWN commands are a
     // separate surface: `getCommands` lists `/compact` on serve as an
@@ -1391,9 +1430,24 @@ export const ENGINE_CAPABILITY_MATRICES: Record<
     // The SDK's `systemMessage` option is not bound yet.
     systemPrompt: { state: 'unsupported' },
     instructionsInFirstTurn: { state: 'session', channel: 'first-turn' },
-    // Station Control MCP passthrough is not bound yet; the engine's own MCP
-    // servers report through `engine-mcp.status`.
-    toolServers: { state: 'unsupported' },
+    // #6067: `SessionConfig.mcpServers` takes an HTTP server with `headers`
+    // at create and resume (SDK 1.0.34 types, `MCPHTTPServerConfig`). Station
+    // passes one server there: the session's default orchestration tools, on
+    // a header credential held to that list, and keeps it only when the
+    // runtime then lists it as configured (`session.mcp.listConfigured`). A
+    // runtime that does not gets nothing and an `engine-capability-absent`
+    // receipt. An Agent's own tool servers are not delivered (`scope`); the
+    // engine's own MCP servers report through `engine-mcp.status`.
+    toolServers: {
+      state: 'session',
+      channel: 'wire',
+      builtinStationControlDelivery: {
+        mechanism: 'http-header-token',
+        basis: 'runtime_observation',
+        observation: 'copilot-session-mcp',
+        scope: 'default-tools',
+      },
+    },
     skills: { state: 'unsupported' },
     commands: { state: 'unsupported' },
     // `SessionConfig.model` at create and resume, over the SDK's JSON-RPC.
@@ -1925,6 +1979,9 @@ export function engineControlPlaneCapability(
   if (toolServers.state !== 'session') return 'chat-only';
   const delivery = toolServers.builtinStationControlDelivery;
   if (delivery === undefined) return 'chat-only';
+  // #6067: a bounded default set is not the control plane. No observation
+  // makes such an engine able to host the whole server.
+  if ('scope' in delivery) return 'chat-only';
   if (delivery.basis === 'declared') return 'full';
   // `basis: 'runtime_observation'` — the cell declares a policy, not an
   // outcome. No evidence yet is NOT a no (that would be a lie about a
@@ -1932,6 +1989,23 @@ export function engineControlPlaneCapability(
   // offer a capability Station cannot know it has).
   if (!observation) return 'observation-required';
   return observation.mcpHttp ? 'full' : 'chat-only';
+}
+
+/**
+ * Whether Station delivers tool servers to this engine beyond a chat's
+ * default orchestration tools: the ones an Agent, a Project or a connection
+ * names, and the ones Station adds for a coordinator. A `session` cell
+ * usually means yes; one whose only delivery is the default set (#6067,
+ * `scope: 'default-tools'`) means no, exactly as `unsupported` does. Read
+ * this, not `toolServers.state`, wherever that is the question.
+ */
+export function deliversAuthoredToolServers(
+  matrix: Pick<EngineCapabilityMatrix, 'toolServers'>,
+): boolean {
+  const cell = matrix.toolServers;
+  if (cell.state !== 'session') return cell.state === 'native';
+  const delivery = cell.builtinStationControlDelivery;
+  return delivery === undefined || !('scope' in delivery);
 }
 
 /**

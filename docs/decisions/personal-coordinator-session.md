@@ -141,8 +141,10 @@ still held (for example, if a terminal lacks its invocation id). It
 does not use `hasActiveTurn`, which reads that same boundary and so cannot
 tell a stuck one from a running turn; a long turn, an approval wait, or a
 Codex retry in progress reads `ready`. `toolsPending` holds while the live Session
-started without the Station tools; an engine declaring tool servers unsupported
-instead reports that tools are unavailable. These states follow declared
+started without the Station tools; an engine that cannot carry a coordinator's
+tool server (its matrix declares tool servers unsupported, or delivers only a
+chat's default Station tools, as Muse and the Copilot SDK do) instead reports
+that tools are unavailable. These states follow declared
 capabilities and Session events, not an engine-name exception.
 
 ## Working picture
@@ -188,8 +190,8 @@ included. A running Claude Session refreshes its own server set before its next
 turn. A supported engine without per-Session refresh starts a successor using
 the existing continuity path; the restart reason is recorded with the
 reservation and shown in the chat after the successor starts. Codex never uses
-a host-wide reload. If the engine declares tool servers unsupported, the
-designation remains valid and the card and chat explain the limitation. No
+a host-wide reload. If the engine cannot carry a coordinator's tool server
+(above), the designation remains valid and the card and chat explain the limitation. No
 other restriction or grant is added.
 
 Station Control and Knowledge servers added solely by designation carry

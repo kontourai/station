@@ -211,6 +211,44 @@ export function modelIdentityLabel(
   return modelDisplayLabel(id, catalog);
 }
 
+/** The model part of `provider-or-route/model`; any other name unchanged. */
+function modelPartOfRoute(name: string): string {
+  const parts = name.split('/');
+  // Every part is a name with no space against a slash: a URL (an empty
+  // part) and "read / write" are not routes.
+  return parts.length > 1 && parts.every((part) => /^\S(.*\S)?$/.test(part))
+    ? parts[parts.length - 1]
+    : name;
+}
+
+/**
+ * The name a compact identity control (the composer's Agent & model, a phone
+ * chat's identity line) shows for a model. A name of the form
+ * `provider-or-route/model` reads as its model ("zai-coding-plan/GLM-5.4" is
+ * "GLM-5.4"): the route is the connection, which the control's accessible
+ * name, tooltip and picker keep whole. A name of any other form is returned
+ * as it is, and so is whatever qualifies it after " · " (an engine, an
+ * effort).
+ *
+ * `offered` is every model label the current list offers. When another of
+ * them has the same model part, the route is what tells the two apart, so the
+ * name stays whole.
+ */
+export function shortModelLabel(
+  label: string,
+  offered: readonly string[] = [],
+): string {
+  const [name, ...qualifiers] = label.split(' · ');
+  const short = modelPartOfRoute(name);
+  if (short === name) return label;
+  const key = short.toLowerCase();
+  return offered.some(
+    (other) => other !== name && modelPartOfRoute(other).toLowerCase() === key,
+  )
+    ? label
+    : [short, ...qualifiers].join(' · ');
+}
+
 export type NewChatModelChoice = {
   modelId?: string;
   executionAgentId?: string;
@@ -411,6 +449,8 @@ export function resolveModelChoice(
         : effective.source,
     engineName: selected?.engineName,
     executionAgentId: choice?.executionAgentId,
+    /** The list this choice was made from, for `shortModelLabel`. */
+    offered: models,
     effortLabel: requestedEffortLabel(
       (selected ?? effectiveOption)?.capabilities,
       choice?.providerOptions,

@@ -1,5 +1,6 @@
 import {
   type BuiltInToolCategory,
+  deliversAuthoredToolServers,
   type EngineCapabilityMatrix,
   toolPolicyDeliveryExplanation,
   UNKNOWN_ENGINE_DURABILITY,
@@ -64,7 +65,12 @@ export function deriveFeatures(
     ...FEATURES.map(({ key, chip, phrase }) => ({
       chip,
       phrase,
-      supported: matrix[key].state !== 'unsupported',
+      // The tool servers a person configures: an engine that takes only a
+      // chat's default Station tools (#6067) does not receive those.
+      supported:
+        key === 'toolServers'
+          ? deliversAuthoredToolServers(matrix)
+          : matrix[key].state !== 'unsupported',
     })),
     {
       chip: 'Mid-turn steering',
@@ -123,7 +129,7 @@ export function deriveToolsOwnership(
         // Station cannot establish that any built-ins EXIST — only that it
         // has no inventory of whatever the engine may provide.
         `Station cannot enumerate any built-in tools ${connectionName} may provide.`;
-  return matrix.toolServers.state !== 'unsupported'
+  return deliversAuthoredToolServers(matrix)
     ? `${base} Station can additionally supply the tool servers configured here.`
     : base;
 }

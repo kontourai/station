@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { StationConnection } from '../../connections/station-connection';
 import { StationUiError } from '../StationUiError';
 import {
+  describeFailedAction,
   describeStationFailure,
   describeWriteFailure,
 } from '../stationFailure';
@@ -141,6 +142,31 @@ describe('Station authority failure translation', () => {
     expect(result.body).toContain(copy);
     expect(result.body).not.toContain('raw_credential_machine_diagnostic');
     expect(result.delivery).toBe('uncertain');
+  });
+  it('a standalone notice names what failed, with the cause only when Station gave one', () => {
+    // Station named no cause: the outcome alone, never the bare retry line
+    // a toast used to show with nothing said to have failed.
+    expect(
+      describeFailedAction(
+        "Couldn't add Station tools.",
+        describeStationFailure(new Error('raw')),
+      ),
+    ).toBe("Couldn't add Station tools.");
+    // A cause Station can say follows the outcome.
+    expect(
+      describeFailedAction(
+        'Message not sent.',
+        describeStationFailure(new StationUiError('Choose a Project first.')),
+      ),
+    ).toBe('Message not sent. Choose a Project first.');
+    expect(
+      describeFailedAction(
+        "Couldn't open this chat.",
+        describeStationFailure(new TypeError('Failed to fetch')),
+      ),
+    ).toBe(
+      "Couldn't open this chat. Could not reach Station. Check the connection, then try again.",
+    );
   });
   it('does not mistake a credential-management read failure for model authentication', () => {
     expect(

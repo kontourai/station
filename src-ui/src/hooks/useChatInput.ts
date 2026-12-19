@@ -51,7 +51,10 @@ import {
 } from '../utils/modelCapabilities';
 import { StationUiError } from '../utils/StationUiError';
 import { sanitizeChatInput } from '../utils/sanitizeChatInput';
-import { describeStationFailure } from '../utils/stationFailure';
+import {
+  describeFailedAction,
+  describeStationFailure,
+} from '../utils/stationFailure';
 import { clearLastChosenModel } from './lastChosenModel';
 import { readPendingEngineStart } from './orchestration/engineStartWaits';
 import { describeStopTurnOutcome } from './useActiveChatSessionMessaging';
@@ -354,7 +357,13 @@ export function useChatInput({
       // visible.
       const noticeHasVisibleSurface = hasSessionContext && isChatVisible;
       if (showSendFailureToast && !noticeHasVisibleSurface) {
-        showToast(describeStationFailure(error).body, 'error');
+        showToast(
+          describeFailedAction(
+            'Message not sent.',
+            describeStationFailure(error),
+          ),
+          'error',
+        );
       }
     },
     slashCommandHandler,
@@ -826,6 +835,45 @@ export function useChatInput({
         undefined,
         clientTurnId,
         { preserveComposer: true, connection },
+      );
+    },
+    [sessionId, agentSlug, conversationId, sendMessageAction, connection],
+  );
+
+  /**
+   * Send words spoken in a call while the composer holds something. Like a
+   * composed message, the composer is not part of it: its draft, quotes and
+   * files are neither sent nor cleared, a refusal puts nothing back in it,
+   * and nothing is sent while a turn is running.
+   */
+  const sendSpokenMessage = useCallback(
+    async (
+      spoken: string,
+      options: {
+        ambientContext?: string;
+        onAccepted?: NonNullable<
+          Parameters<typeof sendMessageAction>[7]
+        >['onAccepted'];
+        startSignal?: AbortSignal;
+      } = {},
+    ) => {
+      if (!sessionId || !agentSlug || options.startSignal?.aborted)
+        return false;
+      const text = sanitizeChatInput(spoken).trim();
+      if (!text || text.length > CHAT_INPUT_MAX_CHARS) return false;
+      return sendMessageAction(
+        sessionId,
+        agentSlug,
+        conversationId,
+        text,
+        [],
+        options.ambientContext,
+        undefined,
+        {
+          preserveComposer: true,
+          connection,
+          ...(options.onAccepted ? { onAccepted: options.onAccepted } : {}),
+        },
       );
     },
     [sessionId, agentSlug, conversationId, sendMessageAction, connection],
@@ -1453,6 +1501,7 @@ export function useChatInput({
       handleSend,
       prepareOutgoingText,
       sendComposedMessage,
+      sendSpokenMessage,
       handleCancel,
       handleClearInput,
       handleAddAttachments,
@@ -1507,6 +1556,7 @@ export function useChatInput({
       handleSend,
       prepareOutgoingText,
       sendComposedMessage,
+      sendSpokenMessage,
       handleCancel,
       handleClearInput,
       handleAddAttachments,

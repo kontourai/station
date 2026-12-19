@@ -397,7 +397,7 @@ test('dictation retries a denied microphone and appends once without sending', a
   await checkDictationRetry(
     page,
     form.getByRole('textbox', { name: 'What would you like done?' }),
-    form.getByRole('button', { name: 'Speak message' }),
+    form.getByRole('button', { name: 'Dictate message' }),
   );
 });
 
@@ -509,7 +509,18 @@ test.describe('Voice Providers — Station Voice calls', () => {
           sends.push(request.url());
       });
       await page.goto('/?dock=open&maximize=true&chat=conv-1');
-      await page.getByRole('button', { name: 'Talk', exact: true }).click();
+      if (width === 390) {
+        // A phone row carries one voice control; Talk is listed under it.
+        await expect(
+          page.getByRole('button', { name: 'Talk with Dev Agent' }),
+        ).toHaveCount(0);
+        await page.getByRole('button', { name: 'Voice', exact: true }).click();
+        await page
+          .getByRole('menuitem', { name: 'Talk with Dev Agent', exact: true })
+          .click();
+      } else {
+        await page.getByRole('button', { name: 'Talk with Dev Agent' }).click();
+      }
       const call = page.getByRole('dialog', { name: /Voice with/ });
       await expect(call.getByRole('checkbox')).not.toBeChecked();
       await expect(page.locator('html')).not.toHaveAttribute(

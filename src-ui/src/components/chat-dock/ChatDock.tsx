@@ -18,7 +18,10 @@ import { readPendingHandoffIntent } from '../../hooks/pendingHandoffIntent';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import type { ContinuedConversation } from '../../lib/continue-in-project';
 import { approvalModeLabel } from '../../utils/approvalMode';
-import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  describeFailedAction,
+  describeStationFailure,
+} from '../../utils/stationFailure';
 import { RequiredSlotHost } from '../../workspace-panes/RequiredSlotHost';
 import {
   projectAgentScopeAllows,
@@ -320,6 +323,7 @@ import type { ComposerActionsMenuProps } from './ComposerActionsMenu';
 import { ConversationPickerRecovery } from './ConversationPickerRecovery';
 import type { ContinuedOnStation } from './ConversationStationHandoff';
 import {
+  chatIdentityLine,
   chatModelLabel,
   effectiveChatModelId,
   inboxPanelMounts,
@@ -364,11 +368,6 @@ import {
   SIDE_CHAT_NOT_HERE,
   sideChatMenuRow,
 } from './sideChat';
-import {
-  addStationToolsToAgent,
-  CHAT_STATION_TOOLS_PREVIEW,
-  offersStationTools,
-} from './station-tools-action';
 import { submitCommandLauncherIntent } from './submitCommandLauncherIntent';
 import { useAcknowledgeVisibleConversation } from './useAcknowledgeVisibleConversation';
 import { useBoundSendOwnership } from './useBoundSendOwnership';
@@ -385,7 +384,11 @@ import { useConversationWorkState } from './useConversationWorkState';
 import { useCoordinatorDockActions } from './useCoordinatorDockActions';
 import { useDockCopyActions } from './useDockCopyActions';
 import { useFirstRunDockNudge } from './useFirstRunDockNudge';
-import { useInboxNeedsYouCount, useInboxWorkingCount } from './useInboxGroups';
+import {
+  inboxWorkingKey,
+  useInboxNeedsYouCount,
+  useInboxWorking,
+} from './useInboxGroups';
 import { useSessionWorktreeFacts } from './useSessionWorktree';
 import {
   useConversationPointRead,
@@ -1768,7 +1771,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         }),
       )
       .catch((error: unknown) => {
-        showToast(describeStationFailure(error).body);
+        showToast(
+          describeFailedAction(
+            "Couldn't open the event replay.",
+            describeStationFailure(error),
+          ),
+        );
       });
   }, [activeSession, apiBase, showToast]);
   // The occurrence store's key for THIS dock's inventory. Owned here because
@@ -2611,7 +2619,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       showWorkspaceControls || Boolean(activeSession || onInboxNeedsYouChange),
   });
   const inboxNeedsYou = useInboxNeedsYouCount(taskItems, inboxClock, workFacts);
-  const inboxWorking = useInboxWorkingCount(taskItems, inboxClock, workFacts);
+  const inboxWorkingChats = useInboxWorking(taskItems, inboxClock, workFacts);
+  const inboxWorking = inboxWorkingChats.size;
   useEffect(() => {
     onInboxNeedsYouChange?.(inboxNeedsYou);
   }, [inboxNeedsYou, onInboxNeedsYouChange]);
@@ -4479,6 +4488,27 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     !showNewChatModal &&
     !importedSessionId;
   const openingLabel = openingConversationLabel(requestedChat);
+  // What the pane holds, for the bar's New chat, size control and menu
+  // (`dockChromeActions`). The phone's Chats list is the bar's own to know.
+  const dockShowing = showNewChatModal
+    ? ('start' as const)
+    : activeSession || importedSessionId || isChildReaderOpen
+      ? ('chat' as const)
+      : ('none' as const);
+  // The chat in front of the person, for a phone bar's Back mark: it speaks
+  // for the working chats behind that one. A draft or an imported chat in
+  // front is none of the working chats, so every one of them is behind it.
+  const frontChat =
+    showNewChatModal || importedSessionId ? undefined : activeSession;
+  // One line for the open chat's bar and the phone's minimised bar.
+  const activeChatIdentityLine =
+    !showNewChatModal && !showOpeningIdentity && activeSession
+      ? chatIdentityLine(
+          activeChatAgent?.name ?? activeSession.agentName,
+          visibleModelLabel,
+          effectiveModels,
+        )
+      : undefined;
   const showChatContent =
     workspaceShown && !conversationOpenRecovery && !importedSessionId;
   // #5592: an open chat pane with no chat in it shows the New chat draft,
@@ -5013,43 +5043,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const sessionInventoryOpen = Boolean(
     useSessionInventoryOccurrence(sessionInventoryHostId),
   );
-  // Station tools from chat: attach Station tools to this chat's Agent. A
-  // running Claude chat gains them before its next message (the server's
-  // live add); other engines and new chats start with them.
-  const [stationToolsPending, setStationToolsPending] = useState(false);
-  const stationToolsAgent =
-    previewFlags.has(CHAT_STATION_TOOLS_PREVIEW) &&
-    conversationCanMutate &&
-    hostConversation &&
-    !showNewChatModal &&
-    !showOpeningIdentity &&
-    !importedSessionId &&
-    offersStationTools(activeChatAgent)
-      ? activeChatAgent
-      : undefined;
-  const addStationTools = stationToolsAgent
-    ? () => {
-        if (stationToolsPending) return;
-        setStationToolsPending(true);
-        void addStationToolsToAgent(
-          apiBase,
-          stationToolsAgent.slug,
-          requestAuthority ?? undefined,
-        )
-          .then(async () => {
-            await queryClient.invalidateQueries({ queryKey: ['agents'] });
-            showToast(
-              activeSession?.provider === 'claude'
-                ? `Station tools added to ${stationToolsAgent.name}. This chat loads them on demand from your next message.`
-                : `Station tools added to ${stationToolsAgent.name}. New chats with this Agent start with them.`,
-            );
-          })
-          .catch((error: unknown) => {
-            showToast(describeStationFailure(error).body);
-          })
-          .finally(() => setStationToolsPending(false));
-      }
-    : undefined;
   const visibleSessionGit =
     sessionContextAvailable && !readerCovered && !showOpeningIdentity
       ? gitStatus
@@ -5274,9 +5267,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 },
               }
             : {}),
-          stationTools: addStationTools
-            ? { pending: stationToolsPending, onSelect: addStationTools }
-            : undefined,
           inventory: canOpenWork
             ? {
                 work: true,
@@ -5324,7 +5314,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
         : undefined,
     phone: isMobile
       ? {
-          onNewChat: openNewChatDirect,
           sessionContext: sessionContextAvailable
             ? {
                 status: sessionContextStatus?.text,
@@ -5399,7 +5388,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   });
   const previewActions: ChatWorkspaceAction[] = [
     ...actionsForSurface(chatActions, isMobile ? 'phone' : 'desktop'),
-    ...(!isMobile
+    // New chat is on the bar wherever it is useful. The Chats page is the
+    // exception: its list beside the chat has New chat and can be hidden.
+    ...(!isMobile && inChatsRoute
       ? [
           {
             key: 'new-chat',
@@ -5496,9 +5487,15 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       onSelect: () =>
         setContextResetSource({ id: workspaceConversation.conversationId }),
     });
-    if (workState.supported) {
-      const { conversationId } = workspaceConversation;
-      const settled = Boolean(workState.settled[conversationId]);
+    const { conversationId } = workspaceConversation;
+    const settled = Boolean(workState.settled[conversationId]);
+    // Settlement refuses work that is running or waiting on the person, as
+    // the inbox row's Mark done does: marked done mid-turn, the reply would
+    // arrive already put away. Reopen stays, so a settled chat can come back.
+    if (
+      workState.supported &&
+      (settled || !isSessionWorkActive(activeSession))
+    ) {
       previewActions.push({
         key: 'mark-done',
         label: settled ? 'Reopen' : 'Mark done',
@@ -6078,7 +6075,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     } catch (error) {
       if (intent && intent.generation !== forkGenerationRef.current) return;
       if (intent) cancelFork();
-      showToast(userFacingErrorMessage(error), 'error');
+      showToast(
+        describeFailedAction(
+          "Couldn't read this message's files.",
+          describeStationFailure(error),
+        ),
+        'error',
+      );
       return;
     }
     const followUp: ForkFollowUp = {
@@ -6835,16 +6838,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       !showNewChatModal &&
                       !showOpeningIdentity
                     }
-                    meta={
-                      !showNewChatModal && !showOpeningIdentity && activeSession
-                        ? [
-                            activeChatAgent?.name ?? activeSession.agentName,
-                            visibleModelLabel,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')
-                        : undefined
-                    }
+                    meta={activeChatIdentityLine}
                     paletteAnchor={paletteAnchorRef}
                     inbox={
                       !isMobile && inChatsRoute
@@ -6856,6 +6850,13 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                               : mobileInboxShown,
                             needsYou: inboxNeedsYou,
                             working: inboxWorking,
+                            workingHere: Boolean(
+                              frontChat &&
+                                activeTaskItem &&
+                                inboxWorkingChats.has(
+                                  inboxWorkingKey(activeTaskItem),
+                                ),
+                            ),
                             unread: unreadCount,
                             trigger: inboxTriggerRef,
                             onToggle: previewInboxColumn
@@ -6895,6 +6896,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         ? codingLayoutAction
                         : undefined
                     }
+                    showing={dockShowing}
+                    inboxBeside={!isMobile && inChatsRoute}
+                    onNewChat={openNewChatDirect}
                     actions={previewActions}
                     notice={workspaceShown ? <WorkspaceStationState /> : null}
                   />
@@ -6902,13 +6906,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   <ChatDockMobileHeader
                     inboxActive={mobileInboxShown}
                     isCollapsedDragPreview={isCollapsedDragPreview}
-                    codingLayout={
-                      !showNewChatModal &&
-                      !showOpeningIdentity &&
-                      !readerCovered
-                        ? codingLayoutAction
-                        : undefined
-                    }
+                    draftOpen={showNewChatModal}
                     hasConversation={Boolean(
                       activeChat || importedSessionId || showNewChatModal,
                     )}
@@ -6923,11 +6921,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           ? activeSession?.stationBinding?.stationName
                           : undefined
                     }
-                    routeLabel={
-                      showNewChatModal || showOpeningIdentity
-                        ? undefined
-                        : activeOrchestrationSession?.modelRoute?.label
-                    }
+                    identityLine={activeChatIdentityLine}
                     sentFromApp={
                       showNewChatModal || showOpeningIdentity
                         ? undefined
@@ -6992,6 +6986,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         : visibleSessionProjectMismatchLabel
                     }
                     activeCount={activeSessionCount}
+                    activeChatWorking={isSessionWorkActive(frontChat)}
                     unreadCount={unreadCount}
                     inboxTriggerRef={inboxTriggerRef}
                     onToggleInbox={toggleMobileInbox}
@@ -7048,6 +7043,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                           ? openInboxHistory
                           : undefined,
                       onOpenChatSettings: openChatSettings,
+                      openInCoding:
+                        !showNewChatModal &&
+                        !showOpeningIdentity &&
+                        !readerCovered
+                          ? codingLayoutAction
+                          : undefined,
                       onOpenConversationHistory:
                         activeSession?.conversationId && !activeSession.replay
                           ? openConversationHistory
@@ -7233,6 +7234,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       unreadCount,
                       focusSession: selectWorkingChat,
                       onNewChat: () => requestNewChat(),
+                      showing: dockShowing,
                       setShowChatSettings,
                     }}
                     // The region's own controls — placement, maximize, visibility,
@@ -7775,7 +7777,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                         variant="ghost"
                                         onClick={backToChats}
                                       >
-                                        Back to Chats
+                                        Back to chats
                                       </Button>
                                     </>
                                   }

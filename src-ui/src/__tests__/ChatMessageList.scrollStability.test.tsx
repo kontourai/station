@@ -222,6 +222,13 @@ function advanceFrames(ms: number) {
 const scrollToBottomButton = () =>
   screen.queryByRole('button', { name: 'Scroll to bottom' });
 
+/**
+ * The list's own mark that the reader has left the end. Scroll to bottom
+ * waits until the end is far below them, so near the end it cannot say so.
+ */
+const readerAway = (scroller: HTMLElement) =>
+  scroller.hasAttribute('data-reader-away');
+
 beforeEach(() => {
   observers.length = 0;
   vi.stubGlobal('ResizeObserver', RecordingResizeObserver);
@@ -648,6 +655,11 @@ describe('Scroll to bottom', () => {
       // its reveal holds the transcript on that message, "scrolled up".
       window.location.hash = '#station-message=abc';
       const { scroller, geometry, base, rerender } = renderList();
+      expect(readerAway(scroller)).toBe(true);
+      // Where a browser's centreing leaves the linked message: far above the
+      // end, as the next observation of the transcript finds it.
+      scroller.scrollTop = 400;
+      deliverResize(scroller);
       expect(scrollToBottomButton()).not.toBeNull();
       if (command === 'End') fireEvent.keyDown(scroller, { key: 'End' });
       else fireEvent.click(scrollToBottomButton()!);
@@ -758,7 +770,7 @@ describe('a pinned transcript clamped by layout', () => {
         },
       });
       expect(scroller.scrollTop).toBe(1_598.8);
-      expect(scrollToBottomButton()).not.toBeNull();
+      expect(readerAway(scroller)).toBe(true);
     },
   );
 
@@ -943,7 +955,7 @@ describe('a finger on the transcript', () => {
       },
     });
     expect(scroller.scrollTop).toBe(1_597);
-    expect(scrollToBottomButton()).not.toBeNull();
+    expect(readerAway(scroller)).toBe(true);
   });
 
   const withDisclosure = {

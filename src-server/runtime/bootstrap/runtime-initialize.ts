@@ -297,8 +297,8 @@ export interface InitializeRuntimeDeps {
   hostImagesEnabled?: () => boolean;
   /** #3628: absent on a hosted Station, where no chat is a coordinator. */
   coordinatorSessionPreview?: FeaturePreviewSelector;
-  /** Station tools from chat: a running Session gains its Agent's Station Control. */
-  chatStationToolsPreview?: FeaturePreviewSelector;
+  /** #6067: default orchestration tools; absent on a hosted Station. */
+  stationDefaultToolsPreview?: FeaturePreviewSelector;
   stationAgentPromptPolicy?: ConstructorParameters<
     typeof VoltAgentFramework
   >[0];
@@ -557,6 +557,7 @@ export async function initializeRuntime(
       threadId,
       tenantExecutionContext,
       generation,
+      allowedTools,
     ) => {
       const conversationId =
         orchestrationEventStore.conversationForSession(threadId)
@@ -570,6 +571,8 @@ export async function initializeRuntime(
         generation === undefined
           ? undefined
           : () => coordinatorGeneration(conversationId) === generation,
+        // #6067: the default orchestration set's bound.
+        allowedTools,
       );
     },
     mintStationKnowledgeMcpAuth: (
@@ -708,7 +711,14 @@ export async function initializeRuntime(
   // session-start failure.
   const loadSessionAgentSpec = (slug: string) =>
     configLoader.loadAgent(slug).catch(() => null);
+  // #6067: read at each start and each resolution, never cached.
+  const stationDefaultToolsEnabled = () =>
+    deps.stationDefaultToolsPreview?.select({
+      enabled: () => true,
+      disabled: () => false,
+    }) === true;
   const resolveSessionAgent = createSessionAgentResolver({
+    stationDefaultToolsEnabled,
     validateProjectTools: deps.validateProjectTools,
     resolveProjectToolServers: deps.resolveProjectToolServers,
     pluginGatewaySource: deps.pluginGatewaySource,
@@ -960,11 +970,7 @@ export async function initializeRuntime(
     workflowSidecarService: new WorkflowSidecarService({ logger }),
     resolveSessionAgent,
     coordinatorEnabled,
-    chatStationToolsEnabled: () =>
-      deps.chatStationToolsPreview?.select({
-        enabled: () => true,
-        disabled: () => false,
-      }) === true,
+    stationDefaultToolsEnabled,
     coordinatorGenerationForSession: (threadId) =>
       coordinatorGeneration(
         orchestrationEventStore.conversationForSession(threadId)

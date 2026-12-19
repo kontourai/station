@@ -16,14 +16,22 @@ import {
 } from '@kontourai/station-contracts/project-reference-integrity';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
+import { isStationFlagsOnlyToolsUpdate } from '../../domain/config-loader-agents.js';
 import { isExternalEngineBoundAgent } from '../../runtime/agents/agent-engine-classification.js';
 import type { AgentConfigurationMutationRunner } from '../../runtime/types.js';
 import { managedCeilingRefuses } from '../../security/managed-approval-ceiling.js';
+import { agentAttributableRequest } from '../../security/person-authorship.js';
 import {
   type AgentService,
   StationEngineIsAppSettingError,
 } from '../../services/agents/agent-service.js';
 import type { SkillService } from '../../services/agents/skill-service.js';
+import {
+  acceptSubmittedStationTools,
+  STATION_TOOLS_PERSON_REQUIRED_MESSAGE,
+  StationToolsPersonRequired,
+  stationToolsWriteNotByPerson,
+} from '../../services/agents/station-tools-server.js';
 import { effectiveDefaultPosture } from '../../services/orchestration/approval-posture.js';
 import {
   type AgentToolSourceIntent,
@@ -489,9 +497,22 @@ export function createAgentRoutes(
       (project !== previous.project ||
         nextExecution?.agentConnectionId !==
           previous.execution?.agentConnectionId);
-    const supplied =
-      updates.tools ??
-      (revalidate ? (previous?.tools ?? { mcpServers: [] }) : undefined);
+    // #6067 second review, finding 6: a body that names only the Agent's
+    // Station flags is a switch, not a tool list. It names no source, so
+    // nothing is reviewed and no server list is written for it: the stored
+    // tools keep their servers, selection and rules (the merge is
+    // `mergeAgentConfigUpdate`'s). Where the Project or the engine changes in
+    // the same request, the stored sources are reviewed with the flags on.
+    const flagsOnly = isStationFlagsOnlyToolsUpdate(updates.tools);
+    if (flagsOnly && !revalidate) {
+      const flags = { ...(updates.tools as object) } as AgentTools;
+      acceptSubmittedStationTools(flags);
+      return flags;
+    }
+    const supplied = flagsOnly
+      ? { ...previous?.tools, ...(updates.tools as object) }
+      : (updates.tools ??
+        (revalidate ? (previous?.tools ?? { mcpServers: [] }) : undefined));
     if (!supplied || typeof supplied !== 'object' || Array.isArray(supplied))
       return undefined;
     const { mcpServerInstances: _untrusted, ...tools } = supplied as AgentTools;
@@ -512,6 +533,10 @@ export function createAgentRoutes(
         'forbidden',
         'Station Control is provided by Station.',
       );
+    // #6067: the Station tools server is the Agent's own setting. Its id in
+    // the list means "attach" and is never stored there or reviewed as an
+    // installed source, and its tool selection is held to the set.
+    if (updates.tools) acceptSubmittedStationTools(tools);
     if (!reviewAgentTools) return updates.tools ? tools : undefined;
     const unchangedToolAgent =
       revalidate &&
@@ -866,13 +891,30 @@ export function createAgentRoutes(
                   );
                 }
               }
-              const tools = await reviewedTools(
+              const reviewed = await reviewedTools(
                 c,
                 updates,
                 previous,
                 editorSave,
                 slug,
               );
+              // #6067 second review, finding 6: only a person adds the
+              // Station tools to an Agent or widens them. A request Station
+              // can attribute to an agent (a Station Control tool call,
+              // whoever the agent is, or a peer Station's delegation) may
+              // remove or narrow them. This refuses what is positively an
+              // agent's rather than requiring a named person credential:
+              // the editor is reached with several kinds of person
+              // credential (the desktop app's local grant, a native device
+              // proof, an account session) and must keep serving them.
+              const tools =
+                reviewed && agentAttributableRequest(c.req.raw)
+                  ? stationToolsWriteNotByPerson(
+                      previous?.tools,
+                      reviewed,
+                      isStationFlagsOnlyToolsUpdate(reviewed),
+                    )
+                  : reviewed;
               beginMutation();
               const reviewedUpdate = { ...updates, ...(tools && { tools }) };
               const options = {
@@ -889,6 +931,16 @@ export function createAgentRoutes(
           );
         } catch (error) {
           if (error instanceof AgentWriteRefused) return error.response;
+          if (error instanceof StationToolsPersonRequired)
+            return c.json(
+              {
+                success: false,
+                persisted: false,
+                code: error.code,
+                error: STATION_TOOLS_PERSON_REQUIRED_MESSAGE,
+              },
+              403,
+            );
           if (error instanceof ToolLibraryRefusal)
             return reviewError(
               c,

@@ -50,6 +50,11 @@
  * - A separate shrink-only baseline covers nonzero literal padding and gaps,
  *   uppercase transforms, letter spacing, em text sizes below 11px at
  *   the default Compact body size and shrinking a text size with CSS math.
+ * - `owner-type-override`, in that same baseline: a rule outside a shared
+ *   owner's stylesheet that sets the size, weight, leading or face of the
+ *   owner's element (`.settings__section .page-section__title { font-size }`).
+ *   The token is a legal one, so no other kind sees it; the result is one role
+ *   at two sizes. `TYPE_OWNERS` lists the owners.
  *
  * For these rules a literal in the fallback of a `var()` call counts too
  * (`var(--st-body, 17px)`): a fallback is still a value the role layer does
@@ -116,6 +121,7 @@ const DETAIL_KINDS = new Set([
   'letter-spacing',
   'font-size-small-em',
   'font-size-scaled-down',
+  'owner-type-override',
 ]);
 const EXCLUDED_FILE =
   /(?:^|\/)(?:__tests__|__fixtures__|__mocks__|node_modules|dist)\/|(?:^|\/)(?:tokens|fonts)\.css$|\.generated\.css$|\.(?:test|spec)\.[jt]sx?$/;
@@ -490,6 +496,8 @@ const REMEDIES = Object.freeze({
   'font-size-small-em': 'use a readable Station type role such as --st-meta.',
   'font-size-scaled-down':
     'use a Station type role or a text calculation with a proven 11px floor.',
+  'owner-type-override':
+    "change the type in the owner's stylesheet (TYPE_OWNERS in scripts/ui-css-slop.mjs), or give the owner a variant; a caller's own size, weight, leading or face makes one role two.",
   'letter-spacing': 'inherit tracking from the shared typography role.',
   uppercase: 'keep sentence case outside the live-list label rule.',
   capitalize: 'write the label in sentence case.',
@@ -616,6 +624,101 @@ export function declarationKinds(
   return kinds;
 }
 
+/**
+ * The elements whose type one stylesheet owns: a page's title, a section's
+ * title, a row's label, a button, a chip, a menu row. `files` are the sheets
+ * that may set the type of an element carrying one of `classes`; the kit owns
+ * `.button`, and Station's icon button is its one variant.
+ */
+export const TYPE_OWNERS = [
+  {
+    files: ['src-ui/src/components/page-frame/page-frame.css'],
+    classes: ['page__title', 'page__subtitle', 'page__eyebrow'],
+  },
+  {
+    files: ['src-ui/src/views/page-layout.css'],
+    classes: [
+      'page-section__title',
+      'page-section__description',
+      'page-row__label',
+      'page-row__description',
+    ],
+  },
+  { files: ['src-ui/src/components/IconButton.css'], classes: ['button'] },
+  { files: ['src-ui/src/components/Tag.css'], classes: ['tag'] },
+  { files: ['src-ui/src/components/StatusChip.css'], classes: ['status-chip'] },
+  { files: ['src-ui/src/components/Count.css'], classes: ['count-pill'] },
+  {
+    files: ['src-ui/src/components/Segmented.css'],
+    classes: ['segmented__option'],
+  },
+  {
+    files: ['src-ui/src/index.css'],
+    classes: [
+      'station-dialog__title',
+      'station-dialog__subtitle',
+      'menu-row',
+      'choice-trigger',
+    ],
+  },
+  {
+    files: ['src-ui/src/components/notifications/NotificationContainer.css'],
+    classes: ['toast-card__message'],
+  },
+];
+const TYPE_PROPERTY =
+  /^(?:font|font-size|font-weight|font-family|line-height)$/;
+
+/** A selector without its `:not(…)` and `:has(…)` arguments, which name other elements. */
+function withoutNegations(selector) {
+  let out = '';
+  for (let i = 0; i < selector.length; i++) {
+    const open = /^:(?:not|has)\(/.exec(selector.slice(i));
+    if (!open) {
+      out += selector[i];
+      continue;
+    }
+    let depth = 0;
+    for (i += open[0].length - 1; i < selector.length; i++) {
+      if (selector[i] === '(') depth++;
+      if (selector[i] === ')' && --depth === 0) break;
+    }
+  }
+  return out;
+}
+
+/** The compound a selector styles: what follows its last combinator. */
+function selectorSubject(selector) {
+  const plain = withoutNegations(selector).trim();
+  let depth = 0;
+  let start = 0;
+  for (let i = 0; i < plain.length; i++) {
+    if (plain[i] === '(' || plain[i] === '[') depth++;
+    else if (plain[i] === ')' || plain[i] === ']') depth--;
+    else if (depth === 0 && /[\s>+~]/.test(plain[i])) start = i + 1;
+  }
+  return plain.slice(start);
+}
+
+/** Split a selector list on its top-level commas. */
+function selectorList(selector) {
+  return splitMathArguments(selector) ?? [selector];
+}
+
+/** Whether a rule in `file` sets the type of an element another sheet owns. */
+function overridesOwnedType(selector, file) {
+  return selectorList(selector).some((item) => {
+    const subject = selectorSubject(item);
+    return TYPE_OWNERS.some(
+      ({ files, classes }) =>
+        !files.includes(file) &&
+        classes.some((name) =>
+          new RegExp(`\\.${name}(?![\\w]|-(?!-))`).test(subject),
+        ),
+    );
+  });
+}
+
 /** Every slop finding in one stylesheet: `{ kind, declaration }`. */
 export function inspectCssSlop(source, file, tokens = new Map()) {
   const findings = [];
@@ -642,6 +745,17 @@ export function inspectCssSlop(source, file, tokens = new Map()) {
         declaration: `${declaration.property}: ${declaration.value}`,
       });
     }
+    if (
+      file?.startsWith('src-ui/src/') &&
+      declaration.rule &&
+      TYPE_PROPERTY.test(declaration.property) &&
+      !CSS_WIDE_KEYWORD.test(declaration.value) &&
+      overridesOwnedType(declaration.rule.selector, file)
+    )
+      findings.push({
+        kind: 'owner-type-override',
+        declaration: `${declaration.rule.selector.replace(/\s+/g, ' ')} { ${declaration.property}: ${declaration.value} }`,
+      });
   }
   return findings;
 }

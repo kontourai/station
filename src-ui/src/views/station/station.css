@@ -431,10 +431,6 @@
   overflow-wrap: anywhere;
 }
 
-.station-peer-setup .page-row__label {
-  font-weight: 600;
-}
-
 .station-peer-setup .page-row__label > svg {
   color: var(--st-accent);
 }

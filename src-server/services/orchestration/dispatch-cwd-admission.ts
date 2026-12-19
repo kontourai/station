@@ -51,6 +51,14 @@ export interface DispatchCwdAdmission {
     directory: string | undefined,
     origin: DispatchCwdOrigin,
   ): string | undefined;
+  /**
+   * #6067: whatever else the route decided about this start, decided again
+   * where the engine is spawned (a chat's default tools: the start decision
+   * and the target Agent's availability). Throws
+   * {@link DispatchCwdRefusedError} when the start is no longer the one the
+   * route admitted. Absent for a caller with nothing more to decide.
+   */
+  confirmStart?(): Promise<void>;
 }
 
 /** A start refused where it would spawn; `code` is a station-control code. */

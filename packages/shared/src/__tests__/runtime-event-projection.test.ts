@@ -3808,6 +3808,25 @@ describe("#4512: Station's continuation after a restart", () => {
       })?.metadata?.stationRestartContinuation,
     ).toBeUndefined();
   });
+
+  it('marks every turn Continue started, whoever pressed it, and keeps its prompt', () => {
+    for (const kind of ['internal', 'operator']) {
+      const row = userRow({ clientTurnId: KEY, clientOrigin: origin(kind) });
+      expect(row?.metadata?.turnInterruptedContinuation).toBe(true);
+      // The stored prompt is untouched: only how the row is presented changes.
+      expect(row?.parts).toEqual([
+        { type: 'text', text: 'Station restarted while you were working.' },
+      ]);
+    }
+    expect(
+      userRow({ clientTurnId: 'send-key-1', clientOrigin: origin('operator') })
+        ?.metadata?.turnInterruptedContinuation,
+    ).toBeUndefined();
+    expect(
+      userRow({ clientOrigin: origin('operator') })?.metadata
+        ?.turnInterruptedContinuation,
+    ).toBeUndefined();
+  });
 });
 
 describe("Station's continuation after a memory kill", () => {

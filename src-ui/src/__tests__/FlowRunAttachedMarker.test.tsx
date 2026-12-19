@@ -9,7 +9,7 @@ import { FlowRunAttachedMarker } from '../components/flow/FlowRunAttachedMarker'
 
 describe('FlowRunAttachedMarker', () => {
   test('hides the retired station-delivery implementation identifier', () => {
-    render(
+    const { container } = render(
       <FlowRunAttachedMarker
         binding={{
           runId: 'session-thread-1',
@@ -17,13 +17,19 @@ describe('FlowRunAttachedMarker', () => {
           cwd: '/tmp/project',
           resumed: false,
         }}
+        anchorKey="row-7"
       />,
     );
 
-    expect(
-      screen.getByRole('region', { name: 'Flow run attached' }),
-    ).toBeTruthy();
-    expect(screen.getByText(/Flow-gated session/)).toBeTruthy();
+    // One of Station's own marker rows, on the shared owner: its pill carries
+    // the label and the row is the transcript's scroll anchor. It is text in
+    // reading order, so it is not a landmark of its own.
+    const marker = container.querySelector('.transcript-change--event');
+    expect(marker?.getAttribute('data-chat-message-key')).toBe('row-7');
+    expect(marker?.querySelector('.transcript-change__pill')?.textContent).toBe(
+      'Flow-gated session',
+    );
+    expect(screen.queryByRole('region')).toBeNull();
     expect(screen.getByText('Legacy delivery checks')).toBeTruthy();
     expect(screen.queryByText(/station-delivery/)).toBeNull();
     expect(screen.queryByText(/session-thread-1/)).toBeNull();
@@ -67,9 +73,11 @@ describe('FlowRunAttachedMarker', () => {
       />,
     );
 
+    // One line under the pill: the run, then what it has evaluated, as a
+    // sentence with no dash aside.
     expect(
-      screen.getByText(/never evaluated — no gate on step plan/),
-    ).toBeTruthy();
+      document.querySelector('.transcript-change__note')?.textContent,
+    ).toBe('Legacy delivery checks. Never evaluated, no gate on step plan.');
     expect(screen.queryByText(/Flow-gated session/)).toBeNull();
     expect(screen.getByText(/Flow-attached session/)).toBeTruthy();
   });
@@ -91,7 +99,7 @@ describe('FlowRunAttachedMarker', () => {
       />,
     );
 
-    expect(screen.getByText(/last evaluated/)).toBeTruthy();
+    expect(screen.getByText(/Last evaluated/)).toBeTruthy();
     expect(screen.getByText(/Flow-gated session/)).toBeTruthy();
   });
 
@@ -119,7 +127,7 @@ describe('FlowRunAttachedMarker', () => {
 
     expect(screen.getByText(/2 gate outcomes, time unrecorded/)).toBeTruthy();
     expect(screen.queryByText(/evaluated 2/)).toBeNull();
-    expect(screen.queryByText(/never evaluated/)).toBeNull();
+    expect(screen.queryByText(/never evaluated/i)).toBeNull();
   });
 });
 
@@ -223,7 +231,7 @@ describe('FlowGatedChip', () => {
 
     const chip = screen.getByText('Flow-attached, ungated');
     expect(chip.closest('[title]')?.getAttribute('title')).toContain(
-      'never evaluated — no gate on step plan',
+      'never evaluated, no gate on step plan',
     );
   });
 });

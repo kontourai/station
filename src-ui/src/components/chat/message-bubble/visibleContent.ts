@@ -1,8 +1,12 @@
 import { isSupportedTurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-provenance';
+import { EXTENSION_TRANSCRIPT_MARKER_PART_TYPE } from '@kontourai/station-shared/extension-transcript-markers';
 import {
   FORCED_STOP_REASON,
   STALL_FORCED_STOP_REASON,
+  TURN_ENGINE_ENDED_CONTINUE_PROMPT,
+  TURN_ENGINE_ENDED_MESSAGE,
   TURN_INTERRUPTED_MESSAGE,
+  turnInterruptedContinueBoundaryId,
 } from '@kontourai/station-shared/runtime-event-projection';
 import type { ChatMessage } from '../../../types';
 import { WORK_STATUS_WORDS } from '../../../utils/work-status-words';
@@ -176,6 +180,145 @@ export function interruptionNoticeReason(
 }
 
 /**
+ * What the transcript's marker says for an interruption notice, from the
+ * reason recovery stored. The two reasons Station writes each get a short
+ * label for what happened: its own restart (boot recovery settles a turn
+ * whose Station process ended), or the engine ending under a Station that
+ * kept running. Any other stored reason is not restated as either: the
+ * marker says only that the work was interrupted and keeps the stored text
+ * as its folded detail.
+ */
+export function interruptionMarker(reason: string | undefined): {
+  label: string;
+  note?: string;
+  detail?: string;
+} {
+  const stored = reason?.trim();
+  if (!stored || stored === TURN_INTERRUPTED_MESSAGE)
+    return { label: 'Interrupted when Station restarted' };
+  if (stored === TURN_ENGINE_ENDED_MESSAGE)
+    return {
+      label: 'Interrupted when the agent exited',
+      note: 'Nothing is running now.',
+    };
+  return { label: 'Interrupted', detail: stored };
+}
+
+/**
+ * What the transcript says in place of the prompt Continue sent after an
+ * interruption, or undefined for any other row. The prompt is Station's fixed
+ * text whoever pressed Continue, so it is never drawn as a typed message.
+ * This device's own send is known by its key before the turn is recorded.
+ */
+function interruptedContinuationNote(
+  msg: Pick<
+    ChatMessage,
+    | 'role'
+    | 'content'
+    | 'clientId'
+    | 'turnInterruptedContinuation'
+    | 'stationRestartContinuation'
+  >,
+): { label: string; summary: string } | undefined {
+  if (msg.role !== 'user') return;
+  if (
+    !msg.turnInterruptedContinuation &&
+    !msg.stationRestartContinuation &&
+    turnInterruptedContinueBoundaryId(msg.clientId) === undefined
+  )
+    return;
+  return {
+    // The engine-ended prompt is sent when Station kept running.
+    label:
+      msg.content?.trim() === TURN_ENGINE_ENDED_CONTINUE_PROMPT
+        ? 'Continued after the agent exited'
+        : 'Continued after restart',
+    // Station wrote the prompt either way. It says so, and says when it
+    // also pressed Continue itself (#4512).
+    summary: msg.stationRestartContinuation
+      ? 'Station continued this work and asked the agent to check it first'
+      : 'Station asked the agent to check its work first',
+  };
+}
+
+/**
+ * The marker for a message Station sent into the chat itself, or undefined
+ * for any other row: the prompt Continue sends, a check-back the agent
+ * scheduled, or the continuation after the engine ran out of memory. Each is
+ * sent as the person and written by nobody, so none is drawn as a message
+ * the person typed: the pill names it and the line under it says what
+ * Station sent, with the text itself folded behind that line.
+ */
+export function stationSentNote(
+  msg: Pick<
+    ChatMessage,
+    | 'role'
+    | 'content'
+    | 'clientId'
+    | 'turnInterruptedContinuation'
+    | 'stationRestartContinuation'
+    | 'stationCheckBack'
+    | 'stationMemoryContinuation'
+  >,
+): { kind: 'continued' | 'note'; label: string; summary: string } | undefined {
+  const continued = interruptedContinuationNote(msg);
+  if (continued) return { kind: 'continued', ...continued };
+  if (msg.role !== 'user') return;
+  if (msg.stationMemoryContinuation)
+    return {
+      kind: 'continued',
+      label: 'Continued after running out of memory',
+      summary: 'Station asked the agent to pick up where it stopped',
+    };
+  if (msg.stationCheckBack)
+    return {
+      kind: 'note',
+      label: 'Scheduled check-back',
+      summary: 'Station sent the agent the note it scheduled',
+    };
+  return;
+}
+
+/**
+ * Whether the transcript draws this row as one of Station's own marker lines
+ * rather than a message: an engine fact (compacted, rewound), an
+ * interruption notice, or a message Station sent itself. The row after one
+ * does not open with a rule of its own (`transcriptChangeFacts`).
+ */
+export function isStationMarkerRow(
+  msg: Pick<
+    ChatMessage,
+    | 'role'
+    | 'content'
+    | 'contentParts'
+    | 'clientId'
+    | 'turnId'
+    | 'interruptedTurnBoundaryId'
+    | 'turnInterruptedContinuation'
+    | 'stationRestartContinuation'
+    | 'stationCheckBack'
+    | 'stationMemoryContinuation'
+  >,
+): boolean {
+  if (
+    msg.contentParts?.some(
+      (part) => part.type === EXTENSION_TRANSCRIPT_MARKER_PART_TYPE,
+    )
+  )
+    return true;
+  if (msg.role !== 'user') return false;
+  if (stationSentNote(msg) !== undefined) return true;
+  // An interruption notice, decided from what the row records before its
+  // text is read: this runs over every row whenever the list changes, and a
+  // long prompt's text must not be read to learn it is a prompt. A notice
+  // names its interruption; a row that belongs to a turn is that turn's
+  // prompt, never a notice. Only a row with neither is read.
+  if (msg.interruptedTurnBoundaryId !== undefined) return true;
+  if (msg.turnId !== undefined) return false;
+  return interruptionNoticeReason(msg.content) !== undefined;
+}
+
+/**
  * Drops the restart notice recovery writes after a turn Station's restart
  * cut off (`[SYSTEM_EVENT] [TURN_INTERRUPTED] …`) when the row just above it
  * already says so: an empty row reads "Stopped / Station restarted mid-turn",
@@ -183,6 +326,12 @@ export function interruptionNoticeReason(
  * separate notice without appending recovery text to the answer. A dropped
  * notice's interrupted-turn boundary moves to the row that now says it, so
  * that row can offer Continue.
+ *
+ * The notice is also dropped when the recorded turn right after it is its
+ * own continuation: that row's marker ("Continued after restart") states
+ * both facts, so the transcript shows one marker, not two. Only a notice
+ * with one of Station's two known reasons folds this way; any other stored
+ * reason keeps its own row.
  */
 export function withoutRepeatedRestartNotice<
   M extends Pick<
@@ -194,6 +343,8 @@ export function withoutRepeatedRestartNotice<
     | 'turnEndedReason'
     | 'turnStoppedBy'
     | 'interruptedTurnBoundaryId'
+    | 'turnInterruptedContinuation'
+    | 'stationRestartContinuation'
   >,
 >(messages: readonly M[]): M[] {
   const kept: M[] = [];
@@ -202,6 +353,14 @@ export function withoutRepeatedRestartNotice<
       message.role === 'user'
         ? interruptionNoticeReason(message.content)
         : undefined;
+    const next = messages[index + 1];
+    if (
+      notice !== undefined &&
+      interruptionMarker(notice).detail === undefined &&
+      next?.role === 'user' &&
+      (next.turnInterruptedContinuation || next.stationRestartContinuation)
+    )
+      return;
     const previous = messages[index - 1];
     const repeated =
       notice !== undefined &&

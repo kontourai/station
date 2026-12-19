@@ -1632,6 +1632,118 @@ describe('Task routes', () => {
       expect(res.status).toBe(400);
     });
 
+    // #6067 second review: the route had no person check of its own. A
+    // Task's status is a person's to change, so a request Station can
+    // attribute to an agent is refused here, whatever the central guard did
+    // with it. Each principal is bound as the auth boundary binds it.
+    describe('only a person changes a Task’s status', () => {
+      const PRINCIPALS = {
+        'the operator (the app, and the CLI under the local grant)': {
+          principal: {
+            kind: 'credential',
+            credential: 'operator',
+            authority: 'operator-credential',
+            source: 'bearer',
+          },
+        },
+        'a person’s paired device': {
+          principal: {
+            kind: 'credential',
+            credential: 'phone',
+            authority: 'device-credential',
+            deviceId: 'device-1',
+            deviceKind: 'device',
+            source: 'bearer',
+          },
+        },
+        'Station’s internal principal (every Station Control tool call)': {
+          principal: {
+            kind: 'internal',
+            credential: 'internal',
+            authority: undefined,
+            source: 'bearer',
+          },
+        },
+        'the operator’s credential carrying the agent-tool marker': {
+          principal: {
+            kind: 'credential',
+            credential: 'operator',
+            authority: 'operator-credential',
+            source: 'bearer',
+          },
+          headers: { 'x-station-control-origin': 'agent-tool' },
+        },
+        'another Station’s delegation device': {
+          principal: {
+            kind: 'credential',
+            credential: 'peer',
+            authority: 'device-credential',
+            deviceId: 'device-2',
+            deviceKind: 'delegation',
+            source: 'bearer',
+          },
+        },
+      } as const;
+      const patch = async (who: keyof typeof PRINCIPALS) => {
+        const routes = createTaskRoutes(createRouteService());
+        const app = new Hono();
+        app.use('*', async (c, next) => {
+          setRuntimeAuthenticatedRequestPrincipal(
+            c.req.raw,
+            PRINCIPALS[who].principal as never,
+          );
+          await next();
+        });
+        app.route('/', routes);
+        const taskId = await createTask(routes);
+        const res = await app.request(`/${taskId}/status`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            ...('headers' in PRINCIPALS[who]
+              ? (PRINCIPALS[who] as { headers: Record<string, string> }).headers
+              : {}),
+          },
+          body: JSON.stringify({ status: 'in_progress' }),
+        });
+        // What a person's read shows afterwards.
+        const read = await readJson(await routes.request(`/${taskId}`));
+        return {
+          status: res.status,
+          code: (await readJson(res)).code,
+          stored: read.data?.status as string | undefined,
+        };
+      };
+
+      test.each([
+        'the operator (the app, and the CLI under the local grant)',
+        'a person’s paired device',
+      ] as const)('%s changes it', async (who) => {
+        expect(await patch(who)).toMatchObject({
+          status: 200,
+          stored: 'in_progress',
+        });
+      });
+
+      test.each([
+        'Station’s internal principal (every Station Control tool call)',
+        'the operator’s credential carrying the agent-tool marker',
+        'another Station’s delegation device',
+      ] as const)(
+        '%s is refused and the Task keeps its status',
+        async (who) => {
+          const refused = await patch(who);
+          expect(refused).toMatchObject({
+            status: 403,
+            code: 'task_status_person_only',
+          });
+          // Read back, and still what it was created as.
+          expect(refused.stored).toBeTruthy();
+          expect(refused.stored).not.toBe('in_progress');
+        },
+      );
+    });
+
     // archive#593 finding 2: review/verification can now transition directly to
     // blocked (and resume directly back) without an in_progress detour.
     test('a task in review can transition directly to blocked and resume to review', async () => {

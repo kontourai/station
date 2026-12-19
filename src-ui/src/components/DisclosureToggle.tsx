@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { ArrowDownGlyph } from './icons/Glyph';
 import './DisclosureToggle.css';
 
@@ -20,19 +20,23 @@ export function DisclosureToggle({
   id,
   className,
   controls,
+  role,
 }: {
   expanded: boolean;
-  onToggle: () => void;
+  onToggle: (event: MouseEvent<HTMLButtonElement>) => void;
   /** The label: the section's name, with its count where the host shows one. */
   children: ReactNode;
   id?: string;
   className?: string;
   /** The id of the region this toggles, when the host renders one. */
   controls?: string;
+  /** Inside a `menu`, where every child is a menu item. */
+  role?: 'menuitem';
 }) {
   return (
     <button
       type="button"
+      role={role}
       id={id}
       className={
         className ? `disclosure-toggle ${className}` : 'disclosure-toggle'

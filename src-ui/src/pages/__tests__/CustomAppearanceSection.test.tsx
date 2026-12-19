@@ -253,6 +253,38 @@ describe('Appearance studio', () => {
     );
   });
 
+  test('a background picked over a custom theme is previewed under the background’s own name', () => {
+    query.data = doc({
+      active: {
+        ...appearance('Observatory'),
+        palette: { dark: { accent: '#d98a4e' } },
+      },
+    });
+    render(<CustomAppearanceSection />);
+    fireEvent.click(screen.getByRole('button', { name: 'River valley' }));
+    // The saved document keeps the theme's name; the bar names what was tapped.
+    expect(preview).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Observatory',
+        visual: { landscape: 0.65 },
+      }),
+      expect.objectContaining({ fromAgent: false, label: 'River valley' }),
+    );
+  });
+
+  test('tapping the background already in use starts no preview', () => {
+    query.data = doc({
+      active: { ...appearance('River valley'), visual: { landscape: 0.65 } },
+    });
+    render(<CustomAppearanceSection />);
+    const inUse = screen.getByRole('button', { name: 'River valley' });
+    expect(inUse.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(inUse);
+    expect(preview).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Beacon coast' }));
+    expect(preview).toHaveBeenCalledTimes(1);
+  });
+
   test('the picker waits for Keep to save before accepting a second background', async () => {
     query.data = doc();
     let finish!: (value: CustomAppearanceDocument) => void;

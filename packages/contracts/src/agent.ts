@@ -78,6 +78,142 @@ export const BUILTIN_STATION_AGENT_MCP_SERVER_IDS = [
   'station-docs',
 ] as const;
 
+/**
+ * #6067: the Station Control tools a person's own chat is given by default,
+ * on any Agent and engine, so it can find, read, fork, settle and delegate
+ * work without anyone attaching a server. A bounded list, never the whole
+ * server: nothing here creates or changes Agents, Connections, Projects,
+ * plugins, schedules or credentials, and none needs the operator role. Each
+ * acts with the chat owner's access (`docs/decisions/html-replies.md` records
+ * why each is in the set). The session's Station tools record
+ * (`STATION_SESSION_TOOLS_METADATA_KEY`) decides whether a session gets them.
+ */
+export const STATION_DEFAULT_ORCHESTRATION_TOOLS = [
+  'list_conversations',
+  'read_conversation',
+  'search_conversations',
+  'list_active_work',
+  'get_session_digest',
+  'fork_conversation',
+  'settle_conversation',
+  'list_delegation_targets',
+  'delegate_task',
+  'get_task',
+  'list_delegated_tasks',
+] as const;
+
+/**
+ * #6067: the built-in tool server an Agent's editor shows for that bounded
+ * set. It is a reserved identity, not an installed integration: it is never
+ * stored in `tools.mcpServers`, never reviewed as an installed source, and
+ * never the whole `station-control` server. Whether an Agent has it is
+ * `tools.stationDefaults`; which of its tools the Agent takes is
+ * `station-orchestration_<tool>` entries in `tools.available`, as for any
+ * server.
+ */
+export const STATION_ORCHESTRATION_SERVER_ID = 'station-orchestration';
+export const STATION_ORCHESTRATION_SERVER_LABEL = 'Station tools';
+
+/**
+ * How an Agent holds the Station tools server: Station added it and the
+ * person left it (`default`), the person added it back (`attached`), or the
+ * person removed it (`removed`).
+ */
+export type StationToolsAttachment = 'default' | 'attached' | 'removed';
+
+/**
+ * An Agent's effective Station tools, from its stored configuration alone:
+ * the default included, so a reader sees what a stored Agent leaves unsaid.
+ * It does not say whether a chat receives them; `AgentStationToolsView` does.
+ */
+export interface AgentStationToolsConfig {
+  serverId: typeof STATION_ORCHESTRATION_SERVER_ID;
+  attachment: StationToolsAttachment;
+  /** The tools the Agent takes, in the set's order. Empty when removed. */
+  tools: string[];
+}
+
+/** The one reason an Agent's chats get no Station tools. */
+export type StationToolsUnavailableReason =
+  | 'station-agent'
+  | 'removed'
+  | 'hosted'
+  | 'switch-off'
+  | 'engine-unsupported'
+  | 'engine-outdated'
+  | 'no-tools'
+  | 'unavailable';
+
+export interface AgentStationToolsTool {
+  name: string;
+  /** One line, in the reader's words. */
+  description: string;
+  access: 'read' | 'write';
+  /** Whether the Agent takes this tool. */
+  selected: boolean;
+  /**
+   * `outside-project`: a tool that starts work somewhere. Aimed outside the
+   * chat's own Project and folder it waits for the person, whatever the
+   * chat's approval setting, on an engine whose chats can be asked (Claude
+   * Code), and is refused on every other engine. `chat` when only the
+   * chat's approval setting decides.
+   */
+  asksFirst: 'outside-project' | 'chat';
+  /** What this tool does on this Agent's engine, as a sentence. */
+  approval: string;
+}
+
+/**
+ * #6067: what a new chat on an Agent gets from the Station tools server, as
+ * the server decides it. A client renders it and derives nothing.
+ */
+export interface AgentStationToolsView extends AgentStationToolsConfig {
+  label: string;
+  /** Whether a chat the person starts on this Agent gets the tools. */
+  applies: boolean;
+  /** The row's status, as a word or two and its tone. */
+  status: { label: string; tone: 'positive' | 'neutral' | 'caution' };
+  /** Present exactly when `applies` is false. */
+  unavailable?: {
+    reason: StationToolsUnavailableReason;
+    message: string;
+    /** The next step, when there is one. */
+    action?: {
+      kind: 'feature-previews' | 'add' | 'choose-tools';
+      label: string;
+    };
+  };
+  /** Every tool in the set, selected or not, in the set's order. */
+  catalog: AgentStationToolsTool[];
+  /** The Agent takes every tool, now and as the set grows. */
+  everyTool: boolean;
+  /** How the tools reach this Agent's engine, in plain words. */
+  delivery?: string;
+  /** What Station adds to the chat's instructions for these tools. */
+  guidance?: { text: string; bytes: number; delivery: string };
+  /** Why there is no guidance, when the tools apply but none is sent. */
+  guidanceOff?: string;
+}
+
+/**
+ * The editor's unsaved choices, sent with the Station tools read so the
+ * answer follows them before a save. A field that is present replaces the
+ * stored one (`null` clears it); an absent field leaves it. `connection` is
+ * the engine connection the Agent would run on (`null`: Station's own
+ * engine), and `prompt` says only whether the Agent has instructions of its
+ * own. The same limits as a save apply.
+ */
+export interface AgentStationToolsDraft {
+  connection?: string | null;
+  stationDefaults?: boolean | null;
+  available?: string[] | null;
+  mcpServers?: string[];
+  mcpLoading?: 'on-demand' | 'always' | null;
+  stationInstructions?: boolean | null;
+  browser?: boolean | null;
+  prompt?: boolean;
+}
+
 /** Where an agent comes from: a local Station agent or an ACP-connected one. */
 export type AgentSource = 'local' | 'acp';
 
@@ -91,6 +227,15 @@ export interface AgentTools {
   mcpLoading?: 'on-demand' | 'always';
   /** Include Station's tool guidance when available. Defaults to true. */
   stationInstructions?: boolean;
+  /**
+   * #6067: whether this Agent has the Station tools server
+   * (`STATION_ORCHESTRATION_SERVER_ID`), the bounded set a person's own chat
+   * gets (`STATION_DEFAULT_ORCHESTRATION_TOOLS`). Absent means Station's
+   * default, which is attached; `false` is the person removing it; `true` is
+   * the person adding it back. It never grants anything beyond that set, and
+   * a save that omits it keeps the stored value.
+   */
+  stationDefaults?: boolean;
   available?: string[];
   /**
    * Tools that run without asking in ATTENDED chat. Patterns may name the

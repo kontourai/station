@@ -280,3 +280,58 @@ test('effort follows the model and is dropped when no model is named', () => {
     screen.getByTestId('run-setup-trigger').getAttribute('aria-label'),
   ).toBe('Writer');
 });
+
+test('a route/model label shows its model; the name, the tooltip and the panel keep the route', () => {
+  const view = (offeredModels?: string[]) => (
+    <ComposerRunControl
+      label="OpenCode · zai-coding-plan/GLM-5.4"
+      agentLabel="OpenCode"
+      modelLabel="zai-coding-plan/GLM-5.4"
+      offeredModels={offeredModels}
+      effort="High"
+      icon={<AgentIcon agent={{ name: 'OpenCode', slug: 'opencode' }} />}
+    >
+      <ComposerChoice
+        caption="Model"
+        value="zai-coding-plan/GLM-5.4"
+        aria-label="Model: zai-coding-plan/GLM-5.4"
+      />
+    </ComposerRunControl>
+  );
+  const result = render(view(['zai-coding-plan/GLM-5.4', 'Opus 5']));
+  const trigger = screen.getByTestId('run-setup-trigger');
+  const shown = () =>
+    trigger.querySelector('.composer-run-control__model')?.textContent;
+  expect(shown()).toBe('GLM-5.4');
+  expect(trigger.getAttribute('aria-label')).toBe(
+    'OpenCode · zai-coding-plan/GLM-5.4 · High',
+  );
+  expect(trigger.getAttribute('title')).toBe(
+    'OpenCode · zai-coding-plan/GLM-5.4 · High',
+  );
+  fireEvent.click(trigger);
+  expect(
+    screen.getByRole('button', { name: 'Model: zai-coding-plan/GLM-5.4' }),
+  ).toBeTruthy();
+  // Two offered models with that name: the route tells them apart.
+  result.rerender(view(['zai-coding-plan/GLM-5.4', 'opencode/GLM-5.4']));
+  expect(shown()).toBe('zai-coding-plan/GLM-5.4');
+});
+
+test('a reply label with no model prop shortens the model it derives', () => {
+  render(
+    <ComposerRunControl
+      label="OpenCode · zai-coding-plan/GLM-5.4"
+      icon={<span>marks</span>}
+    >
+      <span />
+    </ComposerRunControl>,
+  );
+  const trigger = screen.getByTestId('run-setup-trigger');
+  expect(
+    trigger.querySelector('.composer-run-control__model')?.textContent,
+  ).toBe('GLM-5.4');
+  expect(trigger.getAttribute('aria-label')).toBe(
+    'OpenCode · zai-coding-plan/GLM-5.4',
+  );
+});

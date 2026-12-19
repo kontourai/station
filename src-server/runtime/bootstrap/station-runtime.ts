@@ -199,6 +199,7 @@ import { MuseAdapter } from '../../providers/adapters/muse-adapter.js';
 import { runMuseMcpList } from '../../providers/adapters/muse-mcp-status.js';
 import { runMuseSchemaCommand } from '../../providers/adapters/muse-serve-schema.js';
 import { OllamaAdapter } from '../../providers/adapters/ollama-adapter.js';
+import type { StationDefaultToolsMcpOptions } from '../../providers/adapters/station-default-tools-mcp.js';
 import {
   assertSettingsCredentialExpectation,
   type ConnectionLaunchGuard,
@@ -583,6 +584,7 @@ import {
 import {
   coordinatorGeneration,
   mintCodexStationMcpHeaderAuth,
+  mintStationControlMcpHeaderAuth,
   revokeStationControlMcpToken,
 } from '../mcp/station-control-mcp-token.js';
 import {
@@ -1028,8 +1030,6 @@ export class StationRuntime {
       this.isClaudeCoordinatorSession(threadId),
     resolveCoordinatorStationControl: async (threadId) =>
       this.orchestrationService?.resolveCoordinatorStationControl(threadId),
-    resolveAgentStationControl: async (threadId) =>
-      this.orchestrationService?.resolveAgentStationControl(threadId),
     coordinatorGenerationForSession: (threadId) =>
       coordinatorGeneration(
         this.orchestrationEventStore.conversationForSession(threadId)
@@ -1308,7 +1308,27 @@ export class StationRuntime {
     selectCredential: (settings) =>
       selectCredentialFromSettings('muse', settings),
   };
+  // #6067: the credential for a chat's default Station tools on the engines
+  // that take only that set (Muse, the Copilot SDK). The ACP header mint,
+  // always with the tool list: it answers with the list the credential is
+  // held to, and the adapter delivers nothing unless that is the list it
+  // asked for. `this.port` is read at session start, as the Codex mint's is.
+  private readonly stationDefaultToolsMcp: StationDefaultToolsMcpOptions = {
+    mintStationControlMcpAuth: (threadId, allowedTools) =>
+      mintStationControlMcpHeaderAuth(
+        this.port,
+        threadId,
+        undefined,
+        'station-control',
+        false,
+        undefined,
+        allowedTools,
+      ),
+    revokeStationControlMcpAuth: (threadId) =>
+      revokeStationControlMcpToken(threadId),
+  };
   private museAdapter = new MuseAdapter({
+    ...this.stationDefaultToolsMcp,
     getConnectionLaunch: async () => ({
       binaryPath: (await this.configLoader.loadAppConfig()).agentConnections
         ?.muse?.config?.binaryPath,
@@ -1345,6 +1365,7 @@ export class StationRuntime {
   // every selection takes the disabled branch.
   private copilotSdkPreview: FeaturePreviewSelector | undefined;
   private copilotSdkAdapter = new CopilotSdkAdapter({
+    ...this.stationDefaultToolsMcp,
     getConnectionLaunch: async () => ({
       binaryPath: (await this.configLoader.loadAppConfig()).agentConnections?.[
         'copilot-sdk'
@@ -1579,7 +1600,8 @@ export class StationRuntime {
     );
   }
   private coordinatorSessionPreview?: FeaturePreviewSelector;
-  private chatStationToolsPreview?: FeaturePreviewSelector;
+  /** #6067: default orchestration tools; never bound on a hosted Station. */
+  private stationDefaultToolsPreview?: FeaturePreviewSelector;
   /** #5062/#5065/#5068: the `project-coordination` preview's composition. */
   /**
    * Composed with the services; absent until then, so every reader below
@@ -2420,12 +2442,24 @@ export class StationRuntime {
       this.bindMemberPasskeysPreview();
       this.bindAccountSharingSettingPreview();
       this.bindCoordinatorSessionPreview();
-      this.chatStationToolsPreview = this.featurePreviews.bind({
-        id: 'chat-station-tools',
-        label: 'Station tools from chat',
-        description:
-          "Add Station tools to a chat's Agent from the chat menu. A running Claude chat gains them before its next message; they load on demand.",
-      });
+      // #6067: not offered on a hosted Station, where no session is given
+      // the default tools; an unbound selector reads as off everywhere.
+      if (
+        !isHostedTenantExecutionRequired() &&
+        !loadHostedTenantRegistryFromEnvironment()
+      ) {
+        this.stationDefaultToolsPreview = this.featurePreviews.bind({
+          id: 'station-default-tools',
+          label: 'Station tools in chats',
+          // #6067 DEFAULT SWITCH. Off until the security review's blockers
+          // (docs/decisions/html-replies.md, "Review findings and the
+          // default") are closed and re-reviewed. Turning the default on is
+          // this one line: `defaultEnabled: true`.
+          defaultEnabled: false,
+          description:
+            'Give each new chat you start a small set of Station tools, on any Agent and engine: find, read, fork and settle chats, and delegate work to another Agent. Each acts with your access.',
+        });
+      }
       this.openCodeNativeEnginePreview = this.featurePreviews.bind({
         id: 'opencode-native-engine',
         label: 'OpenCode native engine',
@@ -5307,7 +5341,7 @@ export class StationRuntime {
           orchestrationEventStore: this.orchestrationEventStore,
           hostImagesEnabled: () => this.chatHostImages.enabled(),
           coordinatorSessionPreview: this.coordinatorSessionPreview,
-          chatStationToolsPreview: this.chatStationToolsPreview,
+          stationDefaultToolsPreview: this.stationDefaultToolsPreview,
           projectSessionContext: this.projectCoordination?.sessionContext,
           projectCoordinatorEffort: (projectSlug) => {
             if (this.projectCoordination?.enabled() !== true) return undefined;
@@ -6458,6 +6492,7 @@ export class StationRuntime {
       stationAgentPromptPolicy: this.stationAgentPromptPolicy,
       timers: this.timers,
       coordinatorSessionPreview: this.coordinatorSessionPreview,
+      stationDefaultToolsPreview: this.stationDefaultToolsPreview,
       projectCoordination: this.projectCoordination,
       projectWorkingConfiguration: this.projectWorkingConfiguration,
       learningReview: this.learningReview,

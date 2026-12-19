@@ -567,6 +567,27 @@ export async function createAgentConfig(
  *   schema does accept `execution: null`, but a persisted `null` would be a
  *   second spelling of "unbound", so the key is deleted just as `project`'s is.
  */
+/**
+ * Whether a submitted `tools` object names only the Agent's Station flags
+ * (`stationInstructions`, `stationDefaults`), each as a boolean. Such an
+ * update is a switch, not a tool list: it is merged onto the stored tools,
+ * so the Agent's servers, selection and approval rules stay as they were
+ * (`update_agent({stationInstructions})` and `update_agent({stationTools})`
+ * send exactly this). Any other key makes the object a replacement.
+ */
+export function isStationFlagsOnlyToolsUpdate(tools: unknown): boolean {
+  if (!tools || typeof tools !== 'object' || Array.isArray(tools)) return false;
+  const entries = Object.entries(tools);
+  return (
+    entries.length > 0 &&
+    entries.every(
+      ([key, value]) =>
+        (key === 'stationInstructions' || key === 'stationDefaults') &&
+        typeof value === 'boolean',
+    )
+  );
+}
+
 function mergeAgentConfigUpdate(
   existing: AgentSpec,
   updates: Partial<AgentSpec>,
@@ -603,10 +624,7 @@ function mergeAgentConfigUpdate(
   const updated: AgentSpec = { ...existing, ...filteredUpdates };
   const submittedTools = cleanUpdates.tools;
   if (submittedTools) {
-    if (
-      typeof submittedTools.stationInstructions === 'boolean' &&
-      Object.keys(submittedTools).length === 1
-    ) {
+    if (isStationFlagsOnlyToolsUpdate(submittedTools)) {
       updated.tools = { ...existing.tools, ...submittedTools };
     } else if (
       submittedTools.stationInstructions === undefined &&
@@ -615,6 +633,19 @@ function mergeAgentConfigUpdate(
       updated.tools = {
         ...submittedTools,
         stationInstructions: existing.tools.stationInstructions,
+      };
+    }
+    // #6067: an edit that does not mention the default-tools opt-out keeps
+    // it, so saving an Agent's tools from a client that predates the field
+    // cannot switch the default tools back on.
+    if (
+      submittedTools.stationDefaults === undefined &&
+      existing.tools?.stationDefaults !== undefined &&
+      updated.tools
+    ) {
+      updated.tools = {
+        ...updated.tools,
+        stationDefaults: existing.tools.stationDefaults,
       };
     }
   }

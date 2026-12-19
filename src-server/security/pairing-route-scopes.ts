@@ -4881,6 +4881,9 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'POST', path: '/agents/:slug/mcp-prompts/run' },
     { method: 'POST', path: '/agents/:slug/invoke' },
     { method: 'POST', path: '/agents/:slug/invoke/stream' },
+    // #6067: what a new chat on this Agent gets from the Station tools
+    // server. It reads the Agent's own configuration, like the tools read.
+    { method: 'GET', path: '/agents/:slug/station-tools' },
     { method: 'GET', path: '/agents/:slug/tools' },
     { method: 'POST', path: '/agents/:slug/tools' },
     { method: 'DELETE', path: '/agents/:slug/tools/:toolId' },

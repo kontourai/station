@@ -46,6 +46,12 @@ export interface StationInstructionCapabilities {
   toolSearch: boolean;
   /** HTTP progressive disclosure is on. */
   progressiveFamilies: boolean;
+  /**
+   * #6067: the session's Station Control is the bounded default set. Text
+   * written for that set alone is composed only then, so a session that
+   * holds Station Control some other way reads what it read before.
+   */
+  defaultSet?: boolean;
 }
 
 /**
@@ -56,8 +62,14 @@ export interface StationInstructionCapabilities {
  * is `delegated-custody`. A Codex session whose station-control travels on
  * the bound channel (`codexBoundCatalog`, #2376 slice 2) gets no header token
  * and is `bound` too. `bearer-exposed` (a query-string URL token) is a
- * legacy channel no current engine uses. An engine with no Station-control
- * delivery (Muse, command engines) has none.
+ * legacy channel no current engine uses. OpenCode takes the same header-only
+ * bearer on both its transports (`opencode-native-mcp.ts` and the ACP
+ * fallback mint through the one closure), so it is `delegated-custody` too.
+ * Muse (a `muse serve` session's `config.mcpServers`) and the Copilot SDK
+ * (`SessionConfig.mcpServers`) take the same header-only bearer for the
+ * default orchestration tools (#6067, `station-default-tools-mcp.ts`), so
+ * they are `delegated-custody` as well. An engine with no Station-control
+ * delivery (command engines, remote Task engines) has none.
  */
 export function stationControlAssuranceFor(
   provider: EngineId,
@@ -69,6 +81,9 @@ export function stationControlAssuranceFor(
     case 'codex':
       return codexBoundCatalog ? 'bound' : 'delegated-custody';
     case 'acp':
+    case 'opencode':
+    case 'muse':
+    case 'copilot-sdk':
       return 'delegated-custody';
     default:
       return undefined;
@@ -109,6 +124,7 @@ type Section = { id: StationInstructionSectionId; text: string };
 
 function orchestrationSection(
   has: (...n: string[]) => boolean,
+  defaultSet: boolean,
 ): Section | undefined {
   if (!has('delegate_task')) return undefined;
   const lines: string[] = [
@@ -145,6 +161,17 @@ function orchestrationSection(
     );
   }
   if (follow.length > 0) lines.push(follow.join(' '));
+  // Station hands a settled task's result to the chat that delegated it
+  // (#3158), on every caller channel (`delegation-result-delivery.ts`). A
+  // session that can wait on a Session is told how below; the default set
+  // cannot and would otherwise poll `get_task`. Said to the default set
+  // only: any other session without `wait_session` reads what it read
+  // before the default set existed.
+  if (defaultSet && !has('wait_session')) {
+    lines.push(
+      'A task’s result arrives here when it settles. End your turn; do not poll.',
+    );
+  }
   if (has('wait_session')) {
     lines.push(
       'Repeat `wait_session` on timeout. Report the result or blocker.',
@@ -337,7 +364,7 @@ export function composeStationInstructions(
   };
   if (c.delegated && c.controlTools.has('delegate_task'))
     push(delegatedChildSection(has('delegate_task')));
-  push(orchestrationSection(has));
+  push(orchestrationSection(has, c.defaultSet === true));
   if (has('list_engine_setup')) {
     const lines = [
       'For engine setup, call `list_engine_setup`; reuse its id/setupPath and saved connection. Only the operator starts installs; relay setup state.',

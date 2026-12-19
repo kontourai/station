@@ -7,6 +7,8 @@ const SESSION_CONTINUITY_PATH =
 const AUTOMATION_HOLD_PATH =
   /^\/api\/orchestration\/sessions\/[^/]+\/automation-hold$/;
 
+const AGENT_STATION_TOOLS_PATH = /^\/agents\/[^/]+\/station-tools$/;
+
 const unexpected = new WeakMap<Page, Set<string>>();
 
 /** An omitted fixture response is a test defect, never an authoritative empty inventory. */
@@ -68,6 +70,22 @@ export async function rejectUnexpectedFixtureRequest(
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({ success: true, data: { held: false } }),
+    });
+    return;
+  }
+  // Every Agent editor Tools tab asks what a chat on the Agent gets from its
+  // Station tools server (#6067). A fixture models no session resolver, so
+  // the route's answer is the one a Station without the read gives: a 404,
+  // which the tab reads as "cannot answer" and shows no row for. Journeys
+  // that show the row route it themselves.
+  if (
+    route.request().method() === 'GET' &&
+    AGENT_STATION_TOOLS_PATH.test(url.pathname)
+  ) {
+    await route.fulfill({
+      status: 404,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: false, error: 'Not found' }),
     });
     return;
   }

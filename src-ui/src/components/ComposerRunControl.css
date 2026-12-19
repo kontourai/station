@@ -269,6 +269,52 @@
     var(--k-space-2)
   );
 }
+/* The control's own widths, for a host whose container is the room left for
+   this control alone (the start bar). `--composer-run-marks-min` is the
+   marks and caret with the control's padding, lines and one gap.
+   `--composer-run-label-min` adds the label's gaps and the least of a
+   model's name worth showing: seven digit widths (the width of "GLM-5.4",
+   about eight letters), or the whole of a shorter name, whose length the
+   trigger sets as `--composer-run-name`. A host sets that second width as
+   the trigger's `--composer-label-collapse`, so the label ends in an
+   ellipsis down to it and is dropped where less would show. */
+.composer-choices {
+  --composer-run-marks: calc(
+    var(--k-space-5) +
+    var(--composer-run-engine-mark, 0px) +
+    var(--composer-run-changed, 0px)
+  );
+  --composer-run-marks-min: calc(
+    var(--composer-run-marks) +
+    var(--st-icon-sm) +
+    var(--k-space-3) +
+    2px
+  );
+}
+.composer-run-control {
+  --composer-run-label-min: calc(
+    var(--composer-run-marks-min) +
+    var(--k-space-3) +
+    var(--composer-run-name, 7) *
+    1ch
+  );
+}
+/* The engine's mark overlaps the Agent's; the changed dot follows them. */
+.composer-choices:has(.composer-run-control__engine-mark) {
+  --composer-run-engine-mark: 10px;
+}
+.composer-choices:has(.composer-run-control__changed) {
+  --composer-run-changed: 7px;
+}
+/* Without its label the control keeps one gap between marks and caret, not
+   the two that were either side of the label. */
+.composer-run-control .chat-input__chip-stack {
+  margin-inline-end: clamp(
+    calc(var(--composer-run-collapsed-pull, 0px) * -1),
+    calc((100cqw - var(--composer-label-collapse, 380px)) * 1000),
+    0px
+  );
+}
 
 /* A fact the closed trigger states (the Agent moved) stays whole; the label
    beside it gives way, and it outlasts the label's narrow-composer collapse. */
