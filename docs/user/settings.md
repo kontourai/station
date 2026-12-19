@@ -98,7 +98,7 @@ command, review the command and its arguments in the approval request.
 
 **Log requests in chat**, also under **Settings → Permissions and safety**,
 lets agents on a personal Station ask in their active chat to read the server
-logs. It is off by default, and only the Station Owner in person can change it.
+logs. Hosted Stations don't show it, since they never offer that request. It is off by default, and only the Station Owner in person can change it.
 The card shows the severity, time bounds and maximum number of entries. Choose
 **Allow** for one query or **Allow all read_logs calls for this session** for
 the queries after it. The card expires after one minute. A session approval
@@ -115,6 +115,12 @@ preview on starts with the setting on.
 page, next to Density. They are saved on this device only, so a font you have
 installed here is not assumed on another device. See
 [Text size and fonts](appearance.md#text-size-and-fonts).
+
+Page and component transitions come with **Motion: Expressive** on the
+**Appearance** page under **Layout and motion**. Motion starts at **System**,
+and Expressive adds nothing while your device reduces motion. Search Settings
+for **transitions** or **motion** to reach **Open Appearance**. See
+[Layout and motion](appearance.md#layout-and-motion).
 
 **Default send mode** in Your account preferences sets how follow-ups are
 sent during a running turn on this Station. Queue is the default. Steer

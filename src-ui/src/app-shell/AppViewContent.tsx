@@ -1,4 +1,4 @@
-import { lazy } from 'react';
+import { lazy, type ReactNode, useState } from 'react';
 // Deep import, not the barrel: this file is in the eager shell chunk, and
 // the barrel also reaches `PageEyebrowTrail`, which only lazy route views use.
 import { LazyBoundary } from '../components/LazyBoundary';
@@ -12,12 +12,15 @@ import { routeIdentity, routeSurfaceIdentity } from './route-identity';
 import { isCataloguePageTab } from './routing';
 import './route-transition.css';
 import { loadBuiltinHome } from './builtinViewLoaders';
-import { CustomizeShell } from './CustomizeShell';
+import { CustomizeShell, loadCustomizeNav } from './CustomizeShell';
 import {
   APP_DESTINATION_REGISTRY,
   customizeItemForView,
 } from './destination-registry';
+import { preloadableLazy } from './preloadable-lazy';
 import { RouteViewBoundary } from './RouteViewBoundary';
+import { isApplyingRouteTransition } from './route-view-transition';
+import './view-transitions.css';
 
 // A pinned item's page carries "Unpin from sidebar" in its header. The chunk
 // loads on a Customize item's own page and draws nothing unless the item is
@@ -46,7 +49,7 @@ const AgentsView = lazy(() =>
     default: module.AgentsView,
   })),
 );
-const CustomizeLanding = lazy(() =>
+const CustomizeLanding = preloadableLazy(() =>
   import('../views/customize/CustomizeLanding').then((module) => ({
     default: module.CustomizeLanding,
   })),
@@ -146,7 +149,7 @@ const StandingAgentsView = lazy(() =>
     default: module.StandingAgentsView,
   })),
 );
-const ScheduleView = lazy(() =>
+const ScheduleView = preloadableLazy(() =>
   import('../views/ScheduleView').then((module) => ({
     default: module.ScheduleView,
   })),
@@ -161,7 +164,7 @@ const ConsoleBoardView = lazy(() =>
     default: module.ConsoleBoardView,
   })),
 );
-const SettingsView = lazy(() =>
+const SettingsView = preloadableLazy(() =>
   import('../views/SettingsView').then((module) => ({
     default: module.SettingsView,
   })),
@@ -184,6 +187,19 @@ const PersonalBoardView = lazy(() =>
     default: module.PersonalBoardView,
   })),
 );
+
+/**
+ * What `route-preload` warms for each sidebar destination, by view type: the
+ * lazies the outlet renders (so a warmed page's first render does not
+ * suspend), and for Customize the list the shell loads beside its landing.
+ */
+export const ROUTE_PRELOADS: Partial<
+  Record<NavigationView['type'], (() => Promise<unknown>)[]>
+> = {
+  schedule: [ScheduleView.preload],
+  customize: [CustomizeLanding.preload, loadCustomizeNav],
+  settings: [SettingsView.preload],
+};
 
 interface AppViewContentProps {
   currentView: NavigationView;
@@ -282,12 +298,16 @@ export function AppViewContent(props: AppViewContentProps) {
             entrance remount TOGETHER here — `route-enter` already IS the
             item-4 fade for every route this seam covers. Removed; do not
             re-add without re-deriving the actual composed opacity curve. */}
-        <div
-          className={`route-transition${props.currentView.type === 'layout' || props.currentView.type === 'workspace-pane' || props.currentView.type === 'chats' ? ' route-transition--fill' : ''}`}
+        <RouteSurface
+          fill={
+            props.currentView.type === 'layout' ||
+            props.currentView.type === 'workspace-pane' ||
+            props.currentView.type === 'chats'
+          }
           key={surfaceKey}
         >
           <AppViewContentBody {...props} />
-        </div>
+        </RouteSurface>
       </RouteViewBoundary>
     </PageFrame>
   );
@@ -306,6 +326,33 @@ export function AppViewContent(props: AppViewContentProps) {
     >
       {page}
     </CustomizeShell>
+  );
+}
+
+/**
+ * The route entrance's element. A page that mounts inside an Expressive page
+ * transition (`route-view-transition.ts`) is already animated by it, so it
+ * skips `route-enter`; that is decided once, at mount, because removing the
+ * modifier later would start the entrance after the transition. A page that
+ * was still loading when the transition ran mounts afterwards, from its
+ * skeleton, and enters as it always has.
+ */
+function RouteSurface({
+  fill,
+  children,
+}: {
+  fill: boolean;
+  children: ReactNode;
+}) {
+  const [inViewTransition] = useState(isApplyingRouteTransition);
+  return (
+    <div
+      className={`route-transition${fill ? ' route-transition--fill' : ''}${
+        inViewTransition ? ' route-transition--view-transition' : ''
+      }`}
+    >
+      {children}
+    </div>
   );
 }
 

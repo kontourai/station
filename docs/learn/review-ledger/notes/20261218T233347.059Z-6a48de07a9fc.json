@@ -1,0 +1,7 @@
+{
+  "revision": "e17822220a254eb0208c860c6e906781fe6b1261",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"web-push-notifications.md gained one sentence on when a document starts reporting focus (after its first view). This page links the guide only as the current Web Push reference beside the subscription-ownership finding, which the edit does not touch.","inputs":["docs/architecture/abstraction-review.md","docs/guides/web-push-notifications.md"]}
+  ]
+}

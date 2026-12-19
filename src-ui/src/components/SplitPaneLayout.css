@@ -327,6 +327,13 @@
   }
 }
 
+/* The person's own Reduced choice (tokens.css) is the same contract. */
+:root[data-motion="reduce"] .entrance-stagger > * {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+
 .split-pane__item {
   position: relative;
   display: flex;

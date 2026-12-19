@@ -2536,7 +2536,7 @@ device. **Important only** keeps requests and failures. **Quiet** keeps
 approvals and Undo. Sound settings are separate. Choose **Try an alert** to
 see the default animation. Use **Change motion settings** to reduce motion
 throughout Station or choose **Expressive** for a more playful success
-checkmark. Your device’s reduced-motion setting always takes priority.
+checkmark; Expressive also animates page changes, dialogs and menus. Your device’s reduced-motion setting always takes priority.
 
 Select an alert to open its destination or details. Use its button for actions
 such as **Retry**. Choose **Review** to see a burst of updates together. Swipe

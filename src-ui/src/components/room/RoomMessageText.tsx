@@ -110,7 +110,10 @@ export function RoomMessageText({
     };
   }, [text, legacyLength, mentions, nameOf, selfId]);
   return (
-    <div className="room-message-text task-room-message-text">
+    <div
+      className="room-message-text task-room-message-text"
+      data-leading-mention={legacy ? '' : undefined}
+    >
       {legacy && <span className="task-room-mention">@{legacy[1]}</span>}
       <LazyMarkdown
         skipHtml

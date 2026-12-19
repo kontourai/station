@@ -915,9 +915,9 @@ export function useActiveChatTranscript(
           : undefined;
         return {
           ...row,
-          ...(!replay && row.role !== 'system' && !isArrival
-            ? { historyEntry: true }
-            : {}),
+          // A system row (a restart notice, a turn's failure) is history
+          // like any other unless its turn just started or ended here.
+          ...(!replay && !isArrival ? { historyEntry: true } : {}),
           agentSlug: row.sessionId
             ? agentBySessionId.get(row.sessionId)
             : undefined,

@@ -345,6 +345,8 @@ export const PR_BROWSER_SMOKE_CONTRACT = {
 export const PRODUCT_E2E_EXECUTION_PROFILE = {
   parallelWorkers: 2,
   parallelSafetyExceptions: {
+    'tests/boot-stability.spec.ts':
+      'browser-local page.route fixtures and staged read and chunk delays installed per page; the only filesystem write is each test’s boot report at its own testInfo.outputPath',
     'tests/chat-dock-row-menu.spec.ts':
       'Every API read is a page.route installed per page by mockChatShell and the shared stored-conversation fixture; Mark done and snooze write only this browser context’s storage.',
     'tests/new-project-choices.spec.ts':
@@ -376,7 +378,9 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
   },
   parallelSafe: [
     'tests/new-project-choices.spec.ts',
+    'tests/first-run-boot-presentation.spec.ts',
     'tests/branding-theme-boot.spec.ts',
+    'tests/boot-stability.spec.ts',
     'tests/buffered-answer-delivery.spec.ts',
     'tests/agents-pane.spec.ts',
     'tests/subagent-transcript-cards.spec.ts',
@@ -882,6 +886,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       "#2836: the white-label branding theme's first paint. Both server answers are held — GET /api/branding, and the branding section of GET /api/boot, answered as an error section so its seed cannot stand in. The built app must carry the cached, re-validated theme inline on <html> from before the first render (main.tsx pre-render path), keep it until the live answer is released, then apply that answer (BrandingThemeBridge); a hostile cached copy must never write anything. An in-page MutationObserver records every inline value, so an early clear is an observed failure rather than a timing window. Unit tests cover the helpers; only the built app proves main.tsx calls them.",
+    exceptions: [],
+  },
+  {
+    path: 'tests/boot-stability.spec.ts',
+    bucket: 'product',
+    surface: 'Shell',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'An established person reopening Station: a first visit fills the persisted query cache, then a new document loads the same address with reads, and named app chunks, answering late. Layout Instability then bounds what moved: the collapsed dock at its bar while Chat loads, a phone Project page as its lists answer, and an open chat while its side panels load. STATION_BOOT_SURVEY=1 adds a 16-capture measurement set for comparing builds.',
     exceptions: [],
   },
   {
@@ -2414,6 +2428,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/first-run-boot-presentation.spec.ts',
+    bucket: 'product',
+    surface: 'First Run',
+    tierTarget: 'partial',
+    primary: false,
+    rationale:
+      'The first launch of an unconfigured Station, recorded frame by frame against a production build with fixture reads (one case with every read held 400ms): the launch splash hands over to the app once with no second startup surface, Home shows the engine choice with no ordinary Home before it, the page keeps one colour, and layout shift after reveal stays under 0.05. Chromium only; the native shells and their splash are not covered.',
+    exceptions: [],
+  },
+  {
     path: 'tests/first-run-live.spec.ts',
     bucket: 'first-run',
     surface: 'First Run',
@@ -2481,6 +2505,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       "#223: the root route (`/`) restore-flash fix (`resolveHomeSurface`) — a restorable `lastProject`/`lastProjectLayout` pair, the no-persisted-restore-target/projects-exist priority-2 fallthrough, and a stale/deleted `lastProject` all resolve without ever mounting `.new-project-modal__overlay` under a simulated slow `/api/projects`/`/api/projects/:slug/layouts` load, and without pushing an intermediate `/projects/new` history entry. The zero-project cold start (the modal's legitimate mount) is covered by `tests/onboarding-setup-banner.spec.ts`, not duplicated here.",
+    exceptions: [],
+  },
+  {
+    path: 'tests/route-view-transitions.spec.ts',
+    bucket: 'extended',
+    surface: 'Shell',
+    tierTarget: 'partial',
+    primary: false,
+    rationale:
+      'Expressive motion page transitions in Chromium: none under System, Reduced or device reduced motion; under Expressive only the route outlet animates while the sidebar and dock hold still, the captured frame is the departing page (including a hop to Home), Back is mirrored, a press mid-transition starts the next hop, a cold chunk cross-fades to its skeleton, and the 390px drawer swaps directly. WebKit and the native shells are not covered.',
     exceptions: [],
   },
   {

@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { StatusSummary } from '../components/StatusSummary';
 
 afterEach(cleanup);
@@ -34,3 +34,25 @@ test.each([
     expect(screen.getByText(current)).toBeTruthy();
   },
 );
+
+test('only a compact summary that says when it was checked keeps a clock', () => {
+  vi.useFakeTimers();
+  try {
+    const view = render(
+      <StatusSummary compact title="Server" current="0.2.0" />,
+    );
+    expect(vi.getTimerCount()).toBe(0);
+    view.rerender(
+      <StatusSummary
+        compact
+        title="Server"
+        current="0.2.0"
+        checkedAt={Date.now() - 120_000}
+      />,
+    );
+    expect(screen.getByText(/Checked/)).toBeTruthy();
+    expect(vi.getTimerCount()).toBe(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});

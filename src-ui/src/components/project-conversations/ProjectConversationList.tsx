@@ -4,7 +4,7 @@ import { type KeyboardEvent, useRef, useState } from 'react';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { Button } from '../Button';
 import { PlusGlyph } from '../icons/Glyph';
-import { Empty, ErrorState, SkeletonBlock } from '../state';
+import { Empty, ErrorState, SkeletonList } from '../state';
 import {
   type ConversationEntry,
   type ConversationUnread,
@@ -226,8 +226,10 @@ export function ProjectConversationList({
             </button>
           )}
         </div>
+        {/* One row at a row's height: every Project has its default
+            channel, so the list keeps its place when the rows arrive. */}
         {index.channels.isPending ? (
-          <SkeletonBlock count={2} label="Loading channels" />
+          <SkeletonList count={1} compact label="Loading channels" />
         ) : index.channels.projectMissing ? (
           <Empty
             variant="compact"
@@ -285,7 +287,7 @@ export function ProjectConversationList({
             <Heading id={headingId('tasks')}>Tasks</Heading>
           </div>
           {index.tasks.isPending ? (
-            <SkeletonBlock count={2} label="Loading Task rooms" />
+            <SkeletonList count={1} compact label="Loading Task rooms" />
           ) : index.tasks.isError ? (
             <ErrorState
               variant="compact"
