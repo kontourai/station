@@ -330,14 +330,14 @@ describe.skipIf(!chromiumAvailable)('the Runs card, measured', () => {
             ) as HTMLElement;
             const wrapBox = wrap.getBoundingClientRect();
             const secondaryShown = [
-              ...document.querySelectorAll('.schedule__log-secondary'),
+              ...document.querySelectorAll('.page-table__secondary'),
             ].filter(
               (cell) => getComputedStyle(cell).display !== 'none',
             ).length;
             const rows = [...document.querySelectorAll('tr[data-run-id]')].map(
               (row) => {
                 const stacked = row.querySelector(
-                  '.schedule__log-stacked',
+                  '.page-table__stacked',
                 ) as HTMLElement;
                 const stackedBox = stacked.getBoundingClientRect();
                 const started = row
@@ -435,7 +435,7 @@ describe.skipIf(!chromiumAvailable)('the Runs card, measured', () => {
           headers: [...document.querySelectorAll('.schedule__logs th')]
             .filter((th) => getComputedStyle(th).display !== 'none')
             .map((th) => th.textContent),
-          stacked: [...document.querySelectorAll('.schedule__log-stacked')].map(
+          stacked: [...document.querySelectorAll('.page-table__stacked')].map(
             (span) => getComputedStyle(span).display,
           ),
         }));

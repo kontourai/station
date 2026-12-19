@@ -304,7 +304,7 @@ export function JobDetail({
     );
 
   return (
-    <div className="schedule__detail-logs-wrap">
+    <div className="schedule__detail-logs-wrap page-table-wrap">
       {monitorDetail}
       {notice}
       <table className="schedule__logs">
@@ -312,9 +312,9 @@ export function JobDetail({
           <tr>
             <th>Started at</th>
             <th>Status</th>
-            <th className="schedule__log-secondary">Duration</th>
-            <th className="schedule__log-secondary">Missed</th>
-            <th className="schedule__log-secondary">Type</th>
+            <th className="page-table__secondary">Duration</th>
+            <th className="page-table__secondary">Missed</th>
+            <th className="page-table__secondary">Type</th>
             <th></th>
           </tr>
         </thead>
@@ -359,8 +359,9 @@ export function JobDetail({
                     {/* In a narrow table (a phone) Duration, Missed and Type
                       leave their columns and stand here, under the start, so
                       every column stays in reach; Output stays pinned. Only
-                      one of the two is ever displayed (JobDetail.css). */}
-                    <span className="schedule__log-stacked">
+                      one of the two is ever displayed (the stacking table in
+                      page-layout.css). */}
+                    <span className="page-table__stacked">
                       {(
                         [
                           ['Duration', duration],
@@ -369,7 +370,7 @@ export function JobDetail({
                         ] as const
                       ).map(([label, value]) => (
                         <span key={label}>
-                          <span className="schedule__log-stacked-label">
+                          <span className="page-table__stacked-label">
                             {label}
                           </span>{' '}
                           {value}
@@ -394,9 +395,9 @@ export function JobDetail({
                       {visual.label}
                     </StatusChip>
                   </td>
-                  <td className="schedule__log-secondary">{duration}</td>
-                  <td className="schedule__log-secondary">{missed}</td>
-                  <td className="schedule__log-secondary">{kind}</td>
+                  <td className="page-table__secondary">{duration}</td>
+                  <td className="page-table__secondary">{missed}</td>
+                  <td className="page-table__secondary">{kind}</td>
                   <td>
                     <Button
                       size="sm"
