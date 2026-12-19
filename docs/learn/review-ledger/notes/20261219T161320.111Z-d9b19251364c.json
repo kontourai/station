@@ -1,0 +1,11 @@
+{
+  "revision": "d66dccac0ac7f85d8cbba4a29f4a09c3c6389123",
+
+  "notes": [
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Cited input docs/guides/connections.md changed only by one added paragraph in 'Start a Project from a repository' (overview/Sources show 'Repositories not recorded yet' for a not-prepared portable identity, not retried). Re-read this page's MCP subregistry, curation and untrusted-content claims: none relies on the repository overview section, so it stays accurate.","inputs":["docs/design/mcp-subregistry-curation.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Cited input docs/guides/connections.md changed only by one added paragraph on the Project overview's repositories section for not-prepared Projects. Re-read the guide's links into Connections (ownership routing, #saved-station-addresses, setup steps): the anchors and routed claims are unchanged, and no claim here concerns the repositories section.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Cited input docs/guides/e2e-coverage-matrix.md changed only by two added boot-stability bounds in the Reopening Station row. Re-read this plan's use of the matrix (it routes to representative assertions and claims no complete coverage): still true; no plan claim changes.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}
