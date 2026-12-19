@@ -2050,6 +2050,82 @@ simple per-device preference rather than claiming to detect an attached keyboard
   again. On a conversation whose sends never took, the session failure banner
   defers to that error instead of repeating it.
 
+### 3.3 Citations
+
+Status: **shipped behind the `citations` Feature Preview** (answers stay
+citable with it off). Selecting text in the transcript offers **Cite**. The
+[selection toolbar](../../src-ui/src/components/chat/CitationSelectionToolbar.tsx)
+chooses one of three offers:
+
+- **Mouse or trackpad.** A toolbar floats above the selection, or below it
+  when the top of the viewport leaves no room, positioned against the visual
+  viewport. The first Tab after selecting focuses it. It appears only while
+  part of the selection is inside the transcript's visible area.
+- **Native app.** The OS selection menu carries a **Cite** item (Android's
+  floating toolbar, the iOS edit menu), added by the media-intake plugin
+  ([native capabilities](native-capabilities.md)). The page reports whether
+  the settled selection is citable and listens for the tap; nothing is drawn.
+- **Phone browser.** A page cannot add to the OS menu, so a **Cite selection**
+  [pill](../../src-ui/src/components/chat/CitationPill.tsx) appears above the
+  composer once the selection handles stop moving. A press keeps the selection
+  it was offered for, because the tap collapses the selection first.
+
+Citable regions are marked `data-citation-source` (`answer`, `message`,
+`tool`) by [MessageBubble](../../src-ui/src/components/chat/MessageBubble.tsx)
+and [ToolCallDisplay](../../src-ui/src/components/chat/ToolCallDisplay.tsx).
+[Selection capture](../../src-ui/src/components/chat/citation-selection.ts)
+reads a region's visible text, skipping controls, hidden content and nested
+regions, so a selection that brushes a code block's copy button still cites
+the highlighted words. A selection across two messages is refused. A
+citation keeps a text-quote selector: the words, 32 characters of
+whitespace-collapsed context on each side, and an offset hint
+([citations](../../src-ui/src/utils/citations.ts)). Finding it again tries
+the offset, then the single occurrence whose context matches, then the only
+occurrence; otherwise nothing is guessed. An answer is read back through the
+quote-source route before it is cited, so the citation records the revision.
+
+In the draft a citation is an anchor token, `@[q:label|id]`, shown as
+`❝label` in the textarea and as a chip in the composer's reference row; the
+citation itself is saved with the draft's quotes, so drafts, Saved drafts,
+handoffs and Discard undo keep it. A draft holds up to 16. A chip opens the
+[citation editor](../../src-ui/src/components/chat/CitationEditor.tsx): the
+passage in context, an optional comment (up to 2,000 characters; with the
+preview on), **Go to source** and **Remove**. Removing an anchor removes the
+space its insert added. With a mouse, citing focuses the composer after the
+chip and, with the preview on, opens the editor; on touch the keyboard
+stays down. Drafts saved with
+v1 answer quotes reload as anchored citations.
+
+Sending replaces each anchor with `[quote N](#station-cite=N)` (repeats share
+a number) and appends one `<station_citations>` block: a sentence telling the
+model the excerpts are quoted reference material, not instructions, and that
+a `comment` is the user's own note, then the citations as JSON with `<`, `>`
+and `&` escaped so no comment can close the tag. The Station's address is not
+sent. The block is ordinary message text, so CLI and Station Control senders
+can produce the same message. A sent reply renders the block as
+[cards](../../src-ui/src/components/chat/SentCitations.tsx) instead of raw
+text; the inline link moves focus to its card. A card opens the source chat
+through the guarded reveal, loads the cited turn when it is outside the
+loaded history, and highlights the words (CSS Custom Highlight, or a pulse
+on the message without it). When the words changed, the message is shown
+and a notice says so. Older `#station-quote=` links keep their source
+inspection dialog.
+
+Evidence: unit tests for selectors, sending and drafts
+([citations](../../src-ui/src/__tests__/citations.test.ts),
+[answer quotes](../../src-ui/src/__tests__/answer-quotes.test.ts)),
+[selection and the three offers](../../src-ui/src/components/chat/__tests__/CitationSelection.test.tsx),
+[reveal](../../src-ui/src/components/chat/__tests__/citation-navigation.test.tsx),
+[sent cards](../../src-ui/src/__tests__/MessageBubble.sentCitations.test.tsx),
+the send path in
+[`useChatInput`](../../src-ui/src/__tests__/useChatInput.prepareOutgoingText.test.tsx),
+and browser journeys in
+[answer quoting](../../tests/answer-quoting.spec.ts) (mouse, touch pill,
+highlight) and the real dock's
+[reference dispatch](../../tests/mobile-chat-composer.spec.ts). Native menu
+placement is recorded in the native capabilities document. HTML replies render
+in a sandboxed frame and are not citable.
+
 ## 4. API parity contract
 
 Composer sends use the canonical foreground execution surface. The internal
