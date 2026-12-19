@@ -167,6 +167,19 @@ state machine, or an independently useful component. Keep loading and failure
 behavior visible after the split. Lazy UI must use the owning pending/error
 boundary rather than disappearing while a chunk loads.
 
+A section whose settled height depends on its data (an unopened Project room
+is one line, an open one its latest messages) cannot size a placeholder for
+every outcome. [settled-height.ts](../../src-ui/src/lib/settled-height.ts)
+remembers, per device, the height each such section last settled at:
+`useSettledHeightRef(id)` records the settled element's border-box height, and
+the loading state reads `settledHeight(id)` and holds that height with
+overflow hidden. With no remembered height it keeps its ordinary placeholder.
+Put the width class in the id when the layout differs by width. The memory is
+one `localStorage` entry, `station.settled-heights.v1`: the 48 most recently
+settled ids mapped to whole pixels, written at most once a second and on
+`pagehide`, ignoring changes under 2px. It holds no content and is never sent.
+The Project room and the Project repositories section use it.
+
 Navigation and editable drafts have dedicated owners. Project layout changes
 flow through canonical navigation/layout actions. A feature with unsaved state
 registers `useUnsavedGuard`; ordinary `navigate` already enters that guard, so

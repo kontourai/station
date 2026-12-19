@@ -1,0 +1,19 @@
+{
+  "revision": "3c4223430e26063338465ecd9a9422b25c94a75c",
+
+  "notes": [
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"The guide gained one subsection on the manual native-local-service lane (how to run it, what it proves, its limits); nothing earlier on the page changed. Checked each citing page for claims that depend on that guide's lane lists, sweep membership or verification statements; none is affected.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/design/connection-broker.md","note":"The guide gained one subsection on the manual native-local-service lane (how to run it, what it proves, its limits); nothing earlier on the page changed. Checked each citing page for claims that depend on that guide's lane lists, sweep membership or verification statements; none is affected.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The guide gained one subsection on the manual native-local-service lane (how to run it, what it proves, its limits); nothing earlier on the page changed. Checked each citing page for claims that depend on that guide's lane lists, sweep membership or verification statements; none is affected.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"The guide gained one subsection on the manual native-local-service lane (how to run it, what it proves, its limits); nothing earlier on the page changed. Checked each citing page for claims that depend on that guide's lane lists, sweep membership or verification statements; none is affected.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/testing.md","note":"The guide gained one subsection on the manual native-local-service lane (how to run it, what it proves, its limits); nothing earlier on the page changed. Checked each citing page for claims that depend on that guide's lane lists, sweep membership or verification statements; none is affected.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"The guide gained one subsection on the manual native-local-service lane (how to run it, what it proves, its limits); nothing earlier on the page changed. Checked each citing page for claims that depend on that guide's lane lists, sweep membership or verification statements; none is affected.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/glossary.md","note":"The reference gained one paragraph: the desktop app's shell reads a pinned Station's public handshake and carries its requests, sockets and uploads. Checked each citing page for handshake, credential-recovery and header-policy claims; they describe the same behavior as before.","inputs":["docs/reference/connect.md"]}
+  ]
+}

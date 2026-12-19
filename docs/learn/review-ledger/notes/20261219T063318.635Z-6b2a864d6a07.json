@@ -1,0 +1,7 @@
+{
+  "revision": "d70f407bbab6df203c5d75e1db42542f2c56555d",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Edited: adds the pinned listener's credential-free voice socket beside the dedicated voice port description; the rest of the voice section is unchanged.","inputs":["docs/architecture.md","src-server/runtime/bootstrap/runtime-initialize.ts","src-ui/src/providers/voice/NovaVoiceSessionAdapter.ts"]}
+  ]
+}

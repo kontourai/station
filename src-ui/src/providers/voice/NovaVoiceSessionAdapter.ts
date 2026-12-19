@@ -55,12 +55,24 @@ interface VoiceWireMessage {
 
 type AuthGate = Pick<BrowserWebSocketAuthGate, 'open' | 'consume'>;
 
+/** What the adapter uses of a WebSocket; the desktop shell's relayed socket has the same. */
+export type VoiceSocket = Pick<
+  WebSocket,
+  | 'readyState'
+  | 'send'
+  | 'close'
+  | 'onopen'
+  | 'onmessage'
+  | 'onerror'
+  | 'onclose'
+>;
+
 export interface NovaVoiceSessionAdapterDependencies {
   readonly apiBase: string;
   readonly connectionId?: string;
   readonly credentialProvider: WebSocketCredentialResolver;
   readonly pageHref: () => string;
-  readonly createSocket: (url: string) => WebSocket;
+  readonly createSocket: (url: string) => VoiceSocket;
   readonly createAudioContext: () => AudioContext;
   readonly getUserMedia: () => Promise<MediaStream>;
   readonly fetchVoicePort: (apiBase?: string) => Promise<number>;
@@ -96,11 +108,39 @@ export function withVoiceAuthenticateFlag(url: string): string {
   return parsed.toString();
 }
 
+/** The voice socket the pinned local listener serves (#6019). */
+const PINNED_VOICE_SOCKET_PATH = '/api/voice/socket';
+
 export function createNovaVoiceSessionAdapterDependencies(
   apiBase: string,
   credentialProvider: WebSocketCredentialResolver,
   connectionId?: string,
+  /**
+   * Opens a socket through the desktop shell for a Station connected over
+   * the pinned local listener, which the webview cannot reach itself.
+   */
+  pinnedSocket?: (url: string) => VoiceSocket,
 ): NovaVoiceSessionAdapterDependencies {
+  if (pinnedSocket) {
+    // Voice is served on the pinned listener itself, credential-free as a
+    // desktop voice session is on the dedicated port. The shell sends it to
+    // the port the Station home publishes now.
+    return {
+      ...createNovaVoiceSessionAdapterDependencies(
+        apiBase,
+        credentialProvider,
+        connectionId,
+      ),
+      createSocket: pinnedSocket,
+      fetchVoicePort: async () => 0,
+      deriveVoiceWsUrl: (base) => {
+        const url = new URL(PINNED_VOICE_SOCKET_PATH, base);
+        url.protocol = 'wss:';
+        url.searchParams.set('agent', 'station-voice');
+        return url.toString();
+      },
+    };
+  }
   return {
     apiBase,
     connectionId,
@@ -148,7 +188,7 @@ export class NovaVoiceSessionAdapter
     muted: false,
     inputAudioLevel: 0,
   });
-  private socket: WebSocket | null = null;
+  private socket: VoiceSocket | null = null;
   private audioContext: AudioContext | null = null;
   private stream: MediaStream | null = null;
   private microphoneSource: MediaStreamAudioSourceNode | null = null;

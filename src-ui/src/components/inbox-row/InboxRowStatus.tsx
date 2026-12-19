@@ -61,7 +61,7 @@ export function InboxRowStatusGlyph({ rung }: { rung: WorkStatusRung }) {
     kind && (
       <LiveStatusGlyph
         kind={kind}
-        animate={false}
+        animate={kind === 'working'}
         className="inbox-row__status-glyph"
       />
     )
