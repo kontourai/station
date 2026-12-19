@@ -1066,7 +1066,13 @@ button:hover:where(:not(:disabled)) {
     .station-dialog__subtitle
   )
   .station-dialog__heading
-  > :first-child {
+  > .station-dialog__eyebrow,
+.station-dialog__header:has(> .responsive-dialog-close):has(
+    .station-dialog__eyebrow,
+    .station-dialog__subtitle
+  )
+  .station-dialog__heading
+  > .station-dialog__title:first-child {
   margin-block-start: max(
     0px,
     calc((max(var(--st-control-h), var(--touch-target-min, 0px)) - 1lh) / 2)
