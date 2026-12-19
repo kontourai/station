@@ -76,6 +76,8 @@ mod native_station_key_custody;
 mod pairing_deep_link_channels_generated;
 mod panic_log;
 #[cfg(not(mobile))]
+mod pinned_host;
+#[cfg(not(mobile))]
 mod plugin_bundle_protocol;
 #[cfg(all(
     not(mobile),

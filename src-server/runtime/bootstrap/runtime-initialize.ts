@@ -84,6 +84,7 @@ import { createGuardianConversationReader } from '../../services/approvals/guard
 import { TurnPatchComments } from '../../services/checkpoints/turn-patch-comments.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import { lanListenersFor } from '../../services/connections/lan-listener.js';
+import { pinnedHostListenerFor } from '../../services/connections/pinned-host-listener.js';
 import { ConsoleBridgeService } from '../../services/evidence/console-bridge-service.js';
 import { configurePlatformMutationGate } from '../../services/evidence/platform-mutation-gate.js';
 import { VeritasReadinessService } from '../../services/evidence/veritas-readiness-service.js';
@@ -1359,6 +1360,7 @@ export async function initializeRuntime(
     undefined,
     discovery,
     lanListeners,
+    pinnedHostListenerFor(configLoader),
   );
 
   const voltAgent = withStationShutdownOwnership(

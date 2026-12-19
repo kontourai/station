@@ -64,6 +64,7 @@ import {
   requiredExternalSurfaceCapability,
   setGrantedPairingScope,
 } from '../../security/pairing-route-scopes.js';
+import { isHostEnrolledMintKind } from '../../security/pinned-host-scope.js';
 import {
   attestedProxyPeerAddress,
   bindRuntimeLocalOperator,
@@ -1619,6 +1620,12 @@ function configureRuntimeSecurity(
       const pairingSource = security.resolvePairingSource?.(credential!);
       const locality = security.resolveCredentialLocality?.(credential!);
       const mintKind = security.resolveCredentialMintKind?.(credential!);
+      // #6019: a host-enrolled credential lives in the native client's
+      // keychain and travels only as a bearer. One presented as a browser
+      // session did not come from there.
+      if (cookieCredential !== undefined && isHostEnrolledMintKind(mintKind)) {
+        return c.json({ error: { code: 'authentication_required' } }, 401);
+      }
       // The pairing store owns which devices qualify; see
       // `DevicePairingService.credentialHasOwnerStanding`.
       const ownerStanding =

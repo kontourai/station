@@ -10897,6 +10897,39 @@ either offer mode, final request approval, or newly added Device permissions.
 Existing operator request-time approval and explicitly promoted Device
 administrators keep their separate authority.
 
+## Enroll a local client (preview)
+
+With the `pinned-local-host` Feature Preview on, the Station app or CLI on
+the same computer obtains its credential through two public routes. Both
+are served only on the pinned TLS listener, whose port the Station writes to
+`<STATION_HOME>/runtime/host-tls.json`. The
+[trust design](../design/local-host-trust.md#host-enrollment-the-one-mint)
+gives the protocol, and
+[`pinned-host-client.ts`](../../packages/shared/src/pinned-host-client.ts) is
+the Node client.
+
+- `POST /.well-known/station/v1/host-enrollment/requests` with
+  `{ id, clientId, environmentId, purpose, deviceKey, deviceName, mac }`.
+  `id` names a request file the caller created under
+  `<STATION_HOME>/runtime/host-enrollment/requests`; `purpose` is `desktop`
+  or `cli`; `mac` proves the file's nonce over the other fields and the
+  identity pin. The Station takes the file, whatever the outcome, and
+  answers `{ challenge, expiresAt }`.
+- `POST /.well-known/station/v1/host-enrollment/requests/:id/complete` with
+  `{ mac, signature }`: the same proof bound to the challenge, and the
+  device key's signature of it. Success answers
+  `{ environmentId, device, credential }`. The Device carries the
+  `desktop-host` or `cli-host` mint kind and appears under paired Devices.
+
+Refusals are `{ error }` with one of `invalid_request` (400),
+`enrollment_refused` (403), `home_unsafe` (409), `enrollment_expired` (410)
+or `enrollment_limited` (429, at most five proven reservations a minute and
+three pending; a request that proves nothing is not counted). `pinned_listener_required` (403) answers the plain listener,
+`credential_not_allowed` (403) a request that carries `Authorization`,
+`Cookie` or `Origin`, and `404` with `feature_preview_disabled` a Station
+whose preview is off. The issued credential is accepted only on the pinned
+listener; elsewhere it fails as an unknown credential.
+
 ## Decide a pending paired-device request
 
 A current operator, qualifying local-grant credential, host-issued browser
