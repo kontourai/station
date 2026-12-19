@@ -57,3 +57,9 @@
 .tool-call__server {
   flex-shrink: 0;
 }
+
+/* The command after an engine's own description of it ("Show system
+   information · uname -a"): still shown, one step quieter. */
+.tool-call__command {
+  color: var(--k-text-muted);
+}

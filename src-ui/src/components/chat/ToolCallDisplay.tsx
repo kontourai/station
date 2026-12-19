@@ -71,6 +71,7 @@ import { TranscriptAppTools } from './TranscriptAppTools';
 import {
   callLabel,
   classifyToolCall,
+  describedCommandParts,
   engineToolActivityOf,
   isToolCallActive,
   isToolCallAwaitingApproval,
@@ -109,6 +110,9 @@ export interface ToolCallData {
   toolName?: string;
   /** The engine's own category (ACP `ToolKind`), when it reported one. */
   toolKind?: string;
+  /** The engine's own display names for the tool and its server. */
+  toolTitle?: string;
+  toolServerTitle?: string;
   server?: string;
   originalName?: string;
   purpose?: string;
@@ -354,11 +358,22 @@ function ToolCallRow({
   // The flags beside the label (Failed, Cancelled, No result recorded, User
   // denied, Blocked by Station) come from `toolCallOutcomes`: one derivation.
   const outcomes = toolCallOutcomes({ ...toolCall, outputTruncated });
+  const toolTitle = toolCall.toolTitle;
   const label = useMemo(
-    () => callLabel(kind, toolName, args, phase, { server, sessionTitle }),
-    [kind, toolName, args, phase, server, sessionTitle],
+    () =>
+      callLabel(kind, toolName, args, phase, {
+        server,
+        sessionTitle,
+        title: toolTitle,
+      }),
+    [kind, toolName, args, phase, server, sessionTitle, toolTitle],
   );
-  const serverLabel = toolCallServerLabel(toolName, server);
+  const describedCommand = describedCommandParts(kind, args, label);
+  const serverLabel = toolCallServerLabel(
+    toolName,
+    server,
+    toolCall.toolServerTitle,
+  );
   const activity = engineToolActivityOf(toolName, server);
 
   const hasArgs =
@@ -403,7 +418,17 @@ function ToolCallRow({
             : 'tool-call__label'
         }
       >
-        {isolateRightToLeft(label, 0)}
+        {describedCommand ? (
+          <>
+            {isolateRightToLeft(describedCommand.description, 0)}
+            <span className="tool-call__command">
+              {' · '}
+              {isolateRightToLeft(describedCommand.command, 1)}
+            </span>
+          </>
+        ) : (
+          isolateRightToLeft(label, 0)
+        )}
       </span>
       {purpose && <span className="tool-call__purpose">Why: {purpose}</span>}
       {outcomes.map((outcome) => (

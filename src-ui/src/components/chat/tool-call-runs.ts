@@ -1,3 +1,4 @@
+import { engineToolPhrase } from '@kontourai/station-contracts/engine-tool-phrases';
 import {
   HTML_REPLY_PUBLICATION_ID_PREFIX,
   type HtmlReplyReference,
@@ -45,6 +46,9 @@ export interface ToolCallLike {
   name?: string;
   toolName?: string;
   toolKind?: string;
+  /** See `MessagePart.toolTitle` and `toolServerTitle`. */
+  toolTitle?: string;
+  toolServerTitle?: string;
   args?: any;
   input?: any;
   result?: any;
@@ -95,6 +99,24 @@ export function isToolCallPart(
 ): boolean {
   if (!part?.type) return false;
   return part.type === 'tool-invocation' || part.type.startsWith('tool-');
+}
+
+/**
+ * An engine's own housekeeping call: Claude Code's ToolSearch loading the
+ * definitions of tools it is about to use. It does nothing the reader asked
+ * for, so it takes no row and no place in a batch summary. One that failed or
+ * waits on a person is still shown.
+ */
+export function isHousekeepingToolCall(part: ToolCallLike): boolean {
+  if (!isToolCallPart(part)) return false;
+  if (part.needsApproval === true) return false;
+  if (part.error || part.errorText || part.state === 'error') return false;
+  const name = part.toolName ?? part.name;
+  return (
+    engineToolPhrase(typeof name === 'string' ? name : undefined, 'done', {
+      server: part.server,
+    })?.activity === 'tool-load'
+  );
 }
 
 function buildRun<P extends ToolCallLike>(
@@ -165,6 +187,7 @@ export function splitToolCallRuns<P extends ToolCallLike>(
       }
       return;
     }
+    if (isHousekeepingToolCall(part)) return;
     // #3419: a message sent to another Session is its own row, never one line
     // of a collapsed "used 3 tools" summary; so is a published artifact,
     // whose link is the call's deliverable.

@@ -98,6 +98,27 @@ describe('engineToolPhrase', () => {
     );
   });
 
+  test("Claude Code's to-do tools read as to-dos, never as Station Tasks", () => {
+    expect(
+      engineToolPhrase('TaskCreate', 'done', {
+        args: { subject: 'Write the tests', description: 'd' },
+      }),
+    ).toEqual({ text: 'Added “Write the tests”', activity: 'plan' });
+    expect(
+      engineToolPhrase('TaskUpdate', 'done', {
+        args: { taskId: '3', status: 'completed', subject: 'Ship' },
+      })?.text,
+    ).toBe('Completed “Ship”');
+    expect(
+      engineToolPhrase('TaskUpdate', 'running', {
+        args: { taskId: '3', status: 'in_progress' },
+      })?.text,
+    ).toBe('Starting a to-do');
+    expect(engineToolPhrase('TaskList', 'done')?.text).toBe(
+      'Checked the to-do list',
+    );
+  });
+
   test('cleans untrusted argument text before it is shown', () => {
     const text = engineToolPhrase('Skill', 'done', {
       args: { skill: '\u202Eevil\u202C\nsecond line' },
@@ -208,6 +229,23 @@ describe('externalToolPhrase', () => {
         'done',
       ),
     ).toBe('Used browser snapshot');
+  });
+
+  test("an unknown verb uses the engine's own display name when it sent one", () => {
+    const tool = { server: 'claude_ai_Firecrawl', tool: 'firecrawl_map' };
+    expect(externalToolPhrase(tool, 'done')).toBe('Used firecrawl map');
+    expect(
+      externalToolPhrase(tool, 'done', {}, { title: 'Firecrawl site map' }),
+    ).toBe('Used Firecrawl site map');
+    // A known verb keeps its own sentence.
+    expect(
+      externalToolPhrase(
+        { server: 'github', tool: 'create_issue' },
+        'done',
+        {},
+        { title: 'GitHub create issue' },
+      ),
+    ).toBe('Created issue');
   });
 
   test('names an issue by number and a search by its query', () => {

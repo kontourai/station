@@ -260,9 +260,13 @@ function classifyCall<P extends ToolCallLike>(
     (Boolean(toolDisplayView(part).error) || part.state === 'error') && !denied;
   const label = callLabel(kind, toolName, args, phase, {
     server: part.server,
+    title: part.toolTitle,
     ...naming,
   });
-  const activity = kind === 'other' ? otherActivity(toolName, part.server) : '';
+  const activity =
+    kind === 'other'
+      ? otherActivity(toolName, part.server, part.toolServerTitle)
+      : '';
   return {
     part,
     index,
@@ -281,10 +285,14 @@ function classifyCall<P extends ToolCallLike>(
 
 const SERVER_ACTIVITY = 'server:';
 
-function otherActivity(toolName: string, server: unknown): string {
+function otherActivity(
+  toolName: string,
+  server: unknown,
+  serverTitle: unknown,
+): string {
   const builtin = engineToolActivityOf(toolName, server);
   if (builtin) return builtin;
-  const label = toolCallServerLabel(toolName, server);
+  const label = toolCallServerLabel(toolName, server, serverTitle);
   return label ? `${SERVER_ACTIVITY}${label}` : '';
 }
 

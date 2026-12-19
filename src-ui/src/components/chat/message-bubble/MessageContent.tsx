@@ -326,6 +326,10 @@ export function TranscriptParts({
             return [
               <ToolCallBatchBoundary
                 key={block.key}
+                // The streaming row's runs belong to the turn in progress:
+                // their collapsed batch keeps the latest thought on screen
+                // between calls, not only while a call runs.
+                live={Boolean(streaming)}
                 run={run}
                 renderCall={renderToolCall}
                 renderInterlude={renderInterlude}

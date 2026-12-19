@@ -46,6 +46,7 @@ vi.mock('../components/icons/UserIcon', () => ({
 
 import { ChatMessageList } from '../components/chat/ChatMessageList';
 import { __resetReasoningDisclosureIntents } from '../components/chat/ReasoningSection';
+import { preloadToolCallBatch } from '../components/chat/ToolCallBatchBoundary';
 import { activeChatsStore } from '../contexts/active-chats-store';
 
 const SESSION = 'reasoning-streaming';
@@ -165,5 +166,32 @@ describe('the streaming row renders reasoning through ReasoningSection', () => {
 
     expect(screen.queryByRole('button', { name: /Reasoning/ })).toBeNull();
     expect(screen.queryByText(REASONING)).toBeNull();
+  });
+
+  test('between calls, the live batch keeps the latest thought on screen', async () => {
+    await preloadToolCallBatch();
+    const call = (id: string): ChatContentPart =>
+      ({
+        type: 'tool-invocation',
+        toolCallId: id,
+        toolName: 'Bash',
+        args: { command: `step ${id}` },
+        state: 'completed',
+        result: 'ok',
+      }) as ChatContentPart;
+    // Every call has finished; the agent is thinking about what to do next.
+    renderStreamingRow({
+      parts: [
+        call('a'),
+        { type: 'reasoning', content: 'Checking the output. Then more.' },
+        call('b'),
+      ] as ChatContentPart[],
+      showReasoning: true,
+    });
+    await waitFor(() =>
+      expect(
+        document.querySelector('.tool-call-batch__thought')?.textContent,
+      ).toBe('Checking the output.'),
+    );
   });
 });

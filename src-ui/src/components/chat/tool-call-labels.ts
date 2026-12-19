@@ -1048,6 +1048,25 @@ function extractTarget(
  * (no target, or a label that names the tool too). A live row whose pulse
  * already says it is running can show the target alone.
  */
+/**
+ * A command label led by the engine's own description ("Show system
+ * information · uname -a"), split so a row can show the command quieter than
+ * the description. `undefined` for any other label. The text is unchanged:
+ * the description and the command still both show (#4266).
+ */
+export function describedCommandParts(
+  kind: ToolCallKind,
+  args: unknown,
+  label: string,
+): { description: string; command: string } | undefined {
+  if (kind !== 'exec') return undefined;
+  const description = commandDescription(args);
+  const lead = description ? `${description} · ` : '';
+  return description && label.startsWith(lead) && label.length > lead.length
+    ? { description, command: label.slice(lead.length) }
+    : undefined;
+}
+
 export function runningCallLabelParts(
   kind: ToolCallKind,
   args: unknown,
@@ -1064,6 +1083,9 @@ export function runningCallLabelParts(
 export interface StationCallNaming {
   /** The MCP server, when the engine reports it apart from a bare name. */
   server?: unknown;
+  /** The engine's own display name for the tool (`MessagePart.toolTitle`),
+   * used for another server's tool whose name has no known verb. */
+  title?: unknown;
   /** A Session's title by its id, when the reader knows it. */
   sessionTitle?: (sessionId: string) => string | undefined;
 }
@@ -1125,7 +1147,10 @@ export function callLabel(
     const builtin = engineToolPhrase(toolName, phrasePhase, { args, server });
     if (builtin) return builtin.text;
     const external = externalToolOf(toolName, server);
-    if (external) return externalToolPhrase(external, phrasePhase, args);
+    if (external)
+      return externalToolPhrase(external, phrasePhase, args, {
+        title: station?.title,
+      });
   }
   // What a user is asked to allow is shown whole (see `commandTarget`).
   const trimEnv = resolved !== 'proposed';
@@ -1175,9 +1200,15 @@ export function callLabel(
 export function toolCallServerLabel(
   toolName: string | undefined,
   server?: unknown,
+  /** The engine's own name for the server (`MessagePart.toolServerTitle`). */
+  serverTitle?: unknown,
 ): string | undefined {
   const external = externalToolOf(toolName, server);
-  return external ? externalServerLabel(external.server) : undefined;
+  if (!external) return undefined;
+  const title = typeof serverTitle === 'string' ? displayText(serverTitle) : '';
+  return title
+    ? truncateDisplay(title, 32)
+    : externalServerLabel(external.server);
 }
 
 /** What an engine built-in call does ("plan", "web-fetch"), if it is one. */

@@ -55,4 +55,45 @@ describe('ToolCallDisplay — another server’s tool', () => {
     expect(serverTag()).toBeNull();
     expect(label()).toBe('Updated the plan · 1 of 1 done');
   });
+
+  test("the engine's own server name wins over one read from the tool name", () => {
+    render(
+      <ToolCallDisplay
+        toolCall={{
+          type: 'tool-invocation',
+          toolCallId: 'fc',
+          toolName: 'mcp__claude_ai_gdrive__search_files',
+          toolServerTitle: 'Google Drive',
+          args: { query: 'roadmap' },
+          state: 'completed',
+          result: '[]',
+        }}
+      />,
+    );
+    expect(serverTag()).toBe('Google Drive');
+    // A search keeps the search wording; the tag names the server.
+    expect(label()).toBe('Searched roadmap');
+  });
+});
+
+describe('ToolCallDisplay — a described command', () => {
+  test('shows the command after its description, one step quieter', () => {
+    render(
+      <ToolCallDisplay
+        toolCall={{
+          type: 'tool-invocation',
+          toolCallId: 'sh',
+          toolName: 'Bash',
+          args: { command: 'uname -a', description: 'Show system information' },
+          state: 'completed',
+          result: 'Darwin',
+        }}
+      />,
+    );
+    expect(label()).toBe('Show system information · uname -a');
+    expect(
+      document.querySelector('.tool-call__label .tool-call__command')
+        ?.textContent,
+    ).toBe(' · uname -a');
+  });
 });

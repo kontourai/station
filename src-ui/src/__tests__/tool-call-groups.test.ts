@@ -1760,13 +1760,15 @@ describe('engine built-ins and other servers read the same on every engine', () 
         }),
       ]).calls[0]?.label,
     ).toBe('Fetched docs.anthropic.com');
+    // ToolSearch takes no row (see below); its label is still a sentence
+    // wherever one is shown, such as a failed load.
     expect(
-      classifyFirstRun([
-        call('a', {
-          toolName: 'ToolSearch',
-          args: { query: 'select:WebFetch,Monitor' },
-        }),
-      ]).calls[0]?.label,
+      callLabel(
+        'other',
+        'ToolSearch',
+        { query: 'select:WebFetch,Monitor' },
+        'done',
+      ),
     ).toBe('Loaded tools WebFetch, Monitor');
     expect(
       classifyFirstRun([
@@ -1838,6 +1840,49 @@ describe('engine built-ins and other servers read the same on every engine', () 
     expect(group.aggregateSummary).toBe(
       'Ran 1 command, updated the plan, fetched 2 pages, used GitHub, used Linear, used 1 tool',
     );
+  });
+
+  test("an engine's tool loading takes no row and no place in the summary", () => {
+    const group = classifyFirstRun([
+      call('a', { toolName: 'Bash', args: { command: 'ls' } }),
+      call('b', {
+        toolName: 'ToolSearch',
+        args: { query: 'select:WebFetch' },
+      }),
+      call('c', { toolName: 'WebFetch', args: { url: 'https://a.dev' } }),
+    ]);
+    expect(group.calls.map((entry) => entry.part.toolCallId)).toEqual([
+      'a',
+      'c',
+    ]);
+    expect(group.aggregateSummary).toBe('Ran 1 command, fetched 1 page');
+    // One that failed is still shown.
+    const failed = classifyFirstRun([
+      call('a', { toolName: 'Bash', args: { command: 'ls' } }),
+      call('b', {
+        toolName: 'ToolSearch',
+        args: { query: 'select:Nope' },
+        state: 'error',
+        error: 'No such tool',
+      }),
+    ]);
+    expect(failed.calls.map((entry) => entry.part.toolCallId)).toEqual([
+      'a',
+      'b',
+    ]);
+  });
+
+  test("another server's tool uses the engine's own names when it sent them", () => {
+    const group = classifyFirstRun([
+      call('a', {
+        toolName: 'mcp__claude_ai_Firecrawl__firecrawl_map',
+        toolTitle: 'Firecrawl site map',
+        toolServerTitle: 'Firecrawl Web',
+        args: {},
+      }),
+    ]);
+    expect(group.calls[0]?.label).toBe('Used Firecrawl site map');
+    expect(group.calls[0]?.activity).toBe('server:Firecrawl Web');
   });
 
   test('repeated calls to one server keep their count', () => {

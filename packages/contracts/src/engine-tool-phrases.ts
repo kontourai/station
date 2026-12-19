@@ -219,6 +219,31 @@ const entry = (
   object: string,
 ): EngineEntry => ({ activity, phrase: fixed(verbs, object) });
 
+/** "a to-do" or the to-do's own subject, quoted. Station's "Task" is a
+ * product noun, so these never say "task". */
+const todo = (args: Args) => quoted(slot(args.subject)) ?? 'a to-do';
+
+/** Claude Code's to-do list tools (TaskCreate/TaskUpdate/TaskList/TaskGet). */
+const TODO_CREATE: EngineEntry = {
+  activity: 'plan',
+  phrase: (phase, args) =>
+    `${verbForm(['Added', 'Adding', 'Add'], phase)} ${todo(args)}`,
+};
+const TODO_UPDATE: EngineEntry = {
+  activity: 'plan',
+  phrase: (phase, args) => {
+    const verbs: Verbs =
+      args.status === 'completed'
+        ? ['Completed', 'Completing', 'Complete']
+        : args.status === 'deleted'
+          ? ['Removed', 'Removing', 'Remove']
+          : args.status === 'in_progress'
+            ? ['Started', 'Starting', 'Start']
+            : ['Updated', 'Updating', 'Update'];
+    return `${verbForm(verbs, phase)} ${todo(args)}`;
+  },
+};
+
 const BACKGROUND_OUTPUT = entry(
   'background',
   ['Checked', 'Checking', 'Check'],
@@ -241,6 +266,10 @@ const ENGINE_TOOLS: Readonly<Record<string, EngineEntry>> = {
   todowrite: PLAN,
   updateplan: PLAN,
   todoread: entry('plan', ['Checked', 'Checking', 'Check'], 'the plan'),
+  taskcreate: TODO_CREATE,
+  taskupdate: TODO_UPDATE,
+  tasklist: entry('plan', ['Checked', 'Checking', 'Check'], 'the to-do list'),
+  taskget: entry('plan', ['Read', 'Reading', 'Read'], 'a to-do'),
   webfetch: WEB_FETCH,
   httprequest: WEB_FETCH,
   websearch: WEB_SEARCH,
@@ -649,6 +678,9 @@ export function externalToolPhrase(
   tool: ExternalTool,
   phase: ToolPhrasePhase,
   args?: unknown,
+  /** The engine's own display name for the tool (Claude connectors send
+   * one), used when the name has no verb this module knows. */
+  options: { title?: unknown } = {},
 ): string {
   let parts = words(tool.tool);
   // `browser_navigate`, `linear_create_issue`: a leading noun before the verb.
@@ -666,7 +698,7 @@ export function externalToolPhrase(
       : verbForm(verbs, phase);
   const base = verbs
     ? `${verbForm(verbs, phase)} ${object}`
-    : `${verbForm(USED, phase)} ${object || 'a tool'}`;
+    : `${verbForm(USED, phase)} ${slot(options.title) ?? (object || 'a tool')}`;
   return target ? `${base} · ${target}` : base;
 }
 
