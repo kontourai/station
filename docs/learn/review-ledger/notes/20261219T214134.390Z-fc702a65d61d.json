@@ -1,0 +1,7 @@
+{
+  "revision": "e9628c076561c52b24210a4c04bd5b97f9373b81",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Edited for #3047: the rail's active label, the terminal strip (icon-only inactive tabs, no strip for one terminal), and the empty side panel past the fold (closeSelection='clear' in the pane host, the launcher listing exactly the layout's tools, pointer and keyboard picks, Close and Escape, no single-key shortcuts). Checked against CodingWorkbench, CodingTerminalPanel, workspacePaneHostController and ProjectLayoutRenderer; the missing-pane link rule and the stack below the fold are unchanged.","inputs":["docs/design/placement.md","src-ui/src/app-shell/ProjectLayoutRenderer.tsx","src-ui/src/workspace-panes/workspacePaneHostController.ts"]}
+  ]
+}
