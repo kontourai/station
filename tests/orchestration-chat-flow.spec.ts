@@ -90,6 +90,7 @@ test.describe('Orchestration Chat Flow', () => {
         sessionId: 'session-1',
         conversationId: 'conv-1',
         agentSlug: 'dev-agent',
+        projectSlug: 'dev',
         model: 'claude-sonnet',
         provider: 'codex',
         providerOptions: {
@@ -350,27 +351,6 @@ test.describe('Orchestration Chat Flow', () => {
     await enableChatWorkspacePreview(page);
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
     await expect(page).toHaveURL(isDevConversationRoute);
-    await page.evaluate(() => {
-      sessionStorage.setItem(
-        'activeChats',
-        JSON.stringify([
-          {
-            sessionId: 'session-1',
-            conversationId: 'conv-1',
-            agentSlug: 'dev-agent',
-            model: 'claude-sonnet',
-            provider: 'codex',
-            providerOptions: {
-              reasoningEffort: 'high',
-              fastMode: false,
-            },
-            orchestrationSessionStarted: true,
-            ephemeralMessages: [],
-            inputHistory: [],
-          },
-        ]),
-      );
-    });
     await page.reload();
     await expect(page.locator('#chat-workspace-pane')).toBeVisible();
     await expect(page.locator('#chat-dock')).toHaveCount(0);
@@ -778,34 +758,18 @@ test.describe('Orchestration Chat Flow', () => {
         },
       ],
     });
-    // J-4.3 keeps the saved Coding link through the standalone Chats route.
-    await enableChatWorkspacePreview(page);
+    // J-4.3 sends the saved Coding link to the Project dock when the preview
+    // is off. This journey exercises that placement's phone request sheet.
     await page.goto('/projects/dev/layouts/code?chat=conv-1');
-    await expect(page).toHaveURL(isDevConversationRoute);
-    await page.evaluate(() => {
-      sessionStorage.setItem(
-        'activeChats',
-        JSON.stringify([
-          {
-            sessionId: 'session-1',
-            conversationId: 'conv-1',
-            agentSlug: 'dev-agent',
-            model: 'claude-sonnet',
-            provider: 'codex',
-            providerOptions: {
-              reasoningEffort: 'high',
-              fastMode: false,
-            },
-            orchestrationSessionStarted: true,
-            ephemeralMessages: [],
-            inputHistory: [],
-          },
-        ]),
-      );
-    });
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === '/projects/dev' &&
+        url.searchParams.get('chat') === 'conv-1' &&
+        url.searchParams.get('dock') === 'open',
+    );
     await page.reload();
-    await expect(page.locator('#chat-workspace-pane')).toBeVisible();
-    await expect(page.locator('#chat-dock')).toHaveCount(0);
+    await expect(page.locator('#chat-dock')).toBeVisible();
+    await expect(page.locator('#chat-workspace-pane')).toHaveCount(0);
     await waitForMockOrchestrationSse(page);
     await expect(page.getByText('Ready.', { exact: true })).toBeVisible();
     await page.addStyleTag({
@@ -943,8 +907,7 @@ test.describe('Orchestration Chat Flow', () => {
     };
 
     await page.setViewportSize({ width: 360, height: 800 });
-    await expect(page.locator('#chat-workspace-pane')).toBeVisible();
-    await expect(page.locator('#chat-dock')).toHaveCount(0);
+    await expect(page.locator('#chat-dock')).toBeVisible();
     const sheet = page.getByRole('dialog', { name: 'Needs approval' });
     await expect(sheet).toBeVisible();
     await sheet.getByRole('button', { name: 'Close and answer later' }).click();
@@ -1043,7 +1006,6 @@ test.describe('Orchestration Chat Flow', () => {
       { sequence: 5 },
     );
     await page.setViewportSize({ width: 1280, height: 800 });
-    await openDevConversationInDock(page);
     const rightChooser = await openChooserFromToggle(page, 'Right');
     await rightChooser.getByRole('menuitem', { name: /^Chat( |$)/ }).click();
     await expect(rightChooser).toBeHidden();
