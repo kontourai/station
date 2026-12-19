@@ -984,6 +984,7 @@ function coveredBarControls(page: Page) {
       // What of it shows: the stack scrolls what it cannot hold.
       const box = notice.getBoundingClientRect();
       return {
+        whole: box.top >= stack.top - 0.5 && box.bottom <= stack.bottom + 0.5,
         left: Math.max(box.left, stack.left),
         right: Math.min(box.right, stack.right),
         top: Math.max(box.top, stack.top),
@@ -1010,6 +1011,8 @@ function coveredBarControls(page: Page) {
     return {
       covered,
       notices: notices.length,
+      // A notice that shows whole: the stack is not squeezed to nothing.
+      whole: notices.filter((notice) => notice.whole).length,
       stackBottom: Math.round(stack.bottom),
       barTop: Math.round(bar.getBoundingClientRect().top),
     };
@@ -1043,6 +1046,10 @@ test.each([
         await scene(page, { showing: 'chat', ...next });
         const found = await coveredBarControls(page);
         expect(found.notices, name).toBeGreaterThan(1);
+        expect(
+          found.whole,
+          `${name}: ${JSON.stringify(found)}`,
+        ).toBeGreaterThan(0);
         expect(found.covered, `${name}: ${JSON.stringify(found)}`).toEqual([]);
         await page.screenshot({
           path: resolve(out, `notices-${name.replace(/ /g, '-')}-${width}.png`),
