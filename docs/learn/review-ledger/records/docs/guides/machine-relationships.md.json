@@ -164,7 +164,9 @@
 
     "src-ui/src/views/account/guest-task-presence.ts",
 
-    "src-ui/src/components/ConnectionGraph.tsx"
+    "src-ui/src/components/ConnectionGraph.tsx",
+
+    "src-ui/src/views/station/station-health.ts"
   ],
 
   "checks": [
