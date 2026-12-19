@@ -28,8 +28,11 @@ const host = vi.hoisted(() => ({
   authorityKey: 'device-one',
 }));
 const preview = vi.hoisted(() => ({ stationRoutes: false }));
-vi.mock('../../../components/connections/useStationRoutes', () => ({
-  useStationRoutesPreview: () => preview.stationRoutes,
+vi.mock('../../../hooks/useDeveloperFeatures', () => ({
+  useDeveloperFeatures: () => ({ stationRoutes: preview.stationRoutes }),
+}));
+vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => new Set<string>(),
 }));
 vi.mock('@kontourai/station-connect', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-connect')>()),

@@ -16,7 +16,6 @@ import {
   isAccountIdentityConflict,
 } from '../../components/AccountIdentityConflict';
 import { Button } from '../../components/Button';
-import { useStationRoutesPreview } from '../../components/connections/useStationRoutes';
 import { MonitorGlyph, ShieldGlyph } from '../../components/icons/Glyph';
 import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
@@ -28,6 +27,8 @@ import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurfa
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
+import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import {
   guestOrigin,
   sharingAddressIssue,
@@ -63,7 +64,12 @@ export function AccessSection({
   onSharingEnabled?: () => void;
 }) {
   const authority = useHostRequestAuthorityScope();
-  const stationRoutes = useStationRoutesPreview();
+  // Same rule as useStationRoutesPreview, read here so Project and Task pages
+  // do not depend on the route learning module before Home paints.
+  const devicePreview = useDeveloperFeatures().stationRoutes;
+  const flags = useSurfaceVisibilityFlags();
+  const stationRoutes =
+    devicePreview || flags.has('dynamic-route-publications');
   return (
     <AccessPanel
       key={`${slug}:${authority?.apiBase}:${authority?.authorityKey}`}

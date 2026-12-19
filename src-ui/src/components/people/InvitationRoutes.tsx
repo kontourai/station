@@ -1,12 +1,5 @@
 import { useConnections } from '@kontourai/station-connect';
 import {
-  isSharingOrigin,
-  parseStationEndpointCheck,
-  parseStationRoutesResponse,
-  STATION_ENDPOINT_CHECK_PATH,
-  STATION_ROUTES_PATH,
-} from '@kontourai/station-contracts/station-routes';
-import {
   type ApiRequestScope,
   authenticatedFetch,
   getJson,
@@ -15,6 +8,11 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useLayoutEffect, useRef } from 'react';
 import { useRetainedReadFailure } from '../state';
+
+// Loaded on demand so Project and Task pages do not list the routes contract
+// among their dependencies before Home paints.
+const routesContract = () =>
+  import('@kontourai/station-contracts/station-routes');
 
 export interface InvitationRoutes {
   failure: ReturnType<typeof useRetainedReadFailure>;
@@ -51,6 +49,12 @@ export function InvitationRouteOptions({
       saved,
     ],
     queryFn: async ({ signal }) => {
+      const {
+        isSharingOrigin,
+        parseStationRoutesResponse,
+        STATION_ROUTES_PATH,
+      } = await routesContract();
+      signal.throwIfAborted();
       const response = await getJson(
         `${authority.apiBase}${STATION_ROUTES_PATH}?purpose=invitation`,
         { signal, requestScope: authority, maxResponseBytes: 64 * 1024 },
@@ -103,6 +107,8 @@ export function InvitationRouteOptions({
       !fresh.data.includes(origin)
     )
       return false;
+    const { parseStationEndpointCheck, STATION_ENDPOINT_CHECK_PATH } =
+      await routesContract();
     const response = await authenticatedFetch(
       `${authority.apiBase}${STATION_ENDPOINT_CHECK_PATH}`,
       {
