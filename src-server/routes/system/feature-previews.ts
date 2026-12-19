@@ -72,6 +72,7 @@ export function createFeaturePreviewRoutes(
     hostSettings = false,
     coordinatorNotes = false,
     externalSessionHistory,
+    chatLogRequests,
   }: {
     hostSettings?: boolean;
     /** This Station keeps coordinator notes (not hosted, durable store). */
@@ -86,6 +87,12 @@ export function createFeaturePreviewRoutes(
       ExternalSessionHistorySettingsStore,
       'enabled'
     >;
+    /**
+     * Reads the saved `chatServerLogApproval` setting. Present only where
+     * agents can ask in chat to read the server logs, which hosted Stations
+     * never offer; Settings shows the setting only beside this entry.
+     */
+    chatLogRequests?: () => Promise<boolean>;
   } = {},
 ) {
   const app = new Hono();
@@ -102,6 +109,27 @@ export function createFeaturePreviewRoutes(
           },
         ]
       : [];
+  const chatLogRequestsEntry = async () => {
+    if (!chatLogRequests) return [];
+    let enabled = false;
+    try {
+      enabled = await chatLogRequests();
+    } catch (error) {
+      // The entry says the setting exists here; an unreadable config must
+      // not take the rest of the catalog down with it.
+      logger.warn('Failed to read the log requests setting', { error });
+    }
+    return [
+      {
+        id: 'chat-server-log-approval',
+        label: 'Log requests in chat',
+        description:
+          'Now a setting in Permissions and safety. This switch can no longer be changed.',
+        enabled,
+        graduated: true,
+      },
+    ];
+  };
   // Clients that already filter "transitional" still need these entries to
   // open the feature. Hosted Stations have no workload settings routes and no
   // coordinator.
@@ -167,7 +195,7 @@ export function createFeaturePreviewRoutes(
     }
   });
 
-  app.get('/', (c) => {
+  app.get('/', async (c) => {
     try {
       // `previews.graduated()`: entries composition keeps for a preview
       // whose setting can still be off (Chat images from the host), read
@@ -179,6 +207,7 @@ export function createFeaturePreviewRoutes(
           ...compatibilityEntries,
           ...previews.graduated(),
           ...externalHistoryEntry(),
+          ...(await chatLogRequestsEntry()),
         ],
       });
     } catch (error) {
