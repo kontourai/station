@@ -459,9 +459,11 @@ the Chats toolbar. On phones, find the same choices under **Actions for
 Chats**. These choices control the indicators at the lower right and are
 saved on this device. Issues and browser tabs are optional reads and start
 off. Approvals and swipe actions remain in the phone list. With the preview
-on or off, a Chats row's approval folds to one line, the request's summary and
-a **Review** toggle at least 44px tall, below the row's primary action;
-**Review** unfolds the request and its decisions.
+on or off, a Chats row's approval that can be answered there folds to one
+line, the request's summary and a **Review** toggle at least 44px tall, below
+the row's primary action; **Review** unfolds the request and its decisions. A
+read-only row, or one without displayable request content, shows no decision
+controls; the row opens the chat.
 
 A task opens from its row. Its work-chat disclosure stays separate. A desktop row's ⋯ menu
 appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. **New chat** floats over the Chats list. This list replaces the title-triggered Chats and tasks sheet
