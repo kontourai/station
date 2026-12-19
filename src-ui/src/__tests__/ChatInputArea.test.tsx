@@ -2886,6 +2886,21 @@ describe('ChatInputArea dock reservation', () => {
     expect(records).toEqual([]);
   });
 
+  test('a draft it mounted with does not linger as text after a send clears it', () => {
+    // The text node is kept across keys, so the draft the textarea mounted
+    // with must not stay its content once the value moves on.
+    const props = chatInputAreaProps();
+    const view = render(<ChatInputArea {...props} input="then summarize" />);
+    const field = screen.getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Message',
+    });
+    expect(field.value).toBe('then summarize');
+    view.rerender(<ChatInputArea {...props} input="" />);
+    expect(field.value).toBe('');
+    expect(field.textContent).toBe('');
+    expect(screen.queryByText('then summarize')).toBeNull();
+  });
+
   test('measures each edit once after learning the native two-row height', () => {
     const reads: number[] = [];
     const styleReads: Element[] = [];

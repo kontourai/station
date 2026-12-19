@@ -713,6 +713,14 @@ function keepDraftTextNode(textarea: HTMLTextAreaElement): () => void {
   );
   const setNative = native?.set;
   if (!setNative) return () => {};
+  // The draft it mounted with is still its text content, and would stay so
+  // after a send cleared the value. Empty it once, keeping the value (and
+  // with it the caret, at the end, as mounting left it).
+  if (textarea.textContent) {
+    const { value } = textarea;
+    setNative.call(textarea, '');
+    textarea.value = value;
+  }
   Object.defineProperty(textarea, 'defaultValue', {
     configurable: true,
     get: () => textarea.value,
