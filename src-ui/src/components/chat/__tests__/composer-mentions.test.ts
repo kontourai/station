@@ -17,6 +17,7 @@ import {
   durableMentionAuthority,
   insertComposerMention,
   insertComposerPullRequestReference,
+  insertComposerSessionReference,
   MAX_PULL_REQUEST_REFERENCES,
   mentionToken,
   parseComposerMentions,
@@ -238,7 +239,7 @@ describe('composer file mentions', () => {
     });
 
     expect(composerDisplayValue(canonical)).toBe(
-      'compare @Roadmap ](https://evil.test) notes ',
+      'compare ↗Roadmap ](https://evil.test) notes ',
     );
     expect(parseComposerSessionReferences(canonical)[0]).toEqual(
       expect.objectContaining({
@@ -364,7 +365,7 @@ describe('composer file mentions', () => {
       authority: 'authority-1',
     })} ${file}`;
     expect(composerDisplayValue(referenceFirst)).toBe(
-      '@First reference @file.ts ',
+      '↗First reference @file.ts ',
     );
     expect(parseComposerMentions(referenceFirst)[0]).toEqual(
       expect.objectContaining({ displayStart: 17, displayEnd: 25 }),
@@ -377,7 +378,7 @@ describe('composer file mentions', () => {
     });
     const withoutFirst = reconcileComposerDisplay(
       twoReferences,
-      composerDisplayValue(twoReferences).replace('@First reference ', ''),
+      composerDisplayValue(twoReferences).replace('↗First reference ', ''),
     );
     expect(parseComposerSessionReferences(withoutFirst)).toEqual([
       expect.objectContaining({ conversationId: 'second' }),
@@ -412,6 +413,88 @@ describe('composer file mentions', () => {
       composerDisplayValue(both).replace('@index.ts ', ''),
     );
     expect(parseComposerMentions(edited)).toEqual([]);
+  });
+
+  test('#6606: a chat chosen from the @ menu replaces the query at the caret with the same token a drop writes', () => {
+    const reference = {
+      label: 'Release plan',
+      conversationId: 'conversation-7',
+      projectSlug: 'station',
+      authority: 'authority-1',
+    };
+    const typed = 'compare @rel with today';
+    const query = mentionQueryAt(typed, 'compare @rel'.length)!;
+    expect(query).toEqual({ start: 8, query: 'rel' });
+
+    const next = insertComposerSessionReference(
+      typed,
+      query.start,
+      'compare @rel'.length,
+      reference,
+    );
+    // The wire format is unchanged: byte for byte the token a drop or the
+    // retired picker wrote.
+    expect(next).toBe(
+      `compare ${sessionReferenceToken(reference)}  with today`,
+    );
+    expect(sessionReferenceToken(reference)).toBe(
+      '@[r:Release%20plan|conversation-7|station|authority-1]',
+    );
+    // The draft shows a chat with its own glyph, not a file's `@`.
+    expect(composerDisplayValue(next)).toBe(
+      'compare ↗Release plan  with today',
+    );
+    expect(
+      expandComposerMentions(next, undefined, 'authority-1').text,
+    ).toContain('[Release plan](/?surface=chat&session=conversation-7)');
+  });
+
+  test('#6606: inserting at the caret keeps earlier tokens and stops at the reference limit', () => {
+    let value = '';
+    for (let index = 0; index < 8; index += 1)
+      value = appendComposerSessionReference(value, {
+        label: `Chat ${index}`,
+        conversationId: `c-${index}`,
+        authority: 'authority-1',
+      });
+    const typed = `${value}@ninth`;
+    const display = composerDisplayValue(typed);
+    const full = insertComposerSessionReference(
+      typed,
+      display.length - '@ninth'.length,
+      display.length,
+      { label: 'Ninth', conversationId: 'c-8', authority: 'authority-1' },
+    );
+    expect(full).toBe(typed);
+
+    const file = insertComposerMention('@a', 0, 2, {
+      label: 'a.ts',
+      path: 'a.ts',
+      workspace: '/repo',
+      authority: 'authority-1',
+      type: 'file',
+    });
+    const typedAfterFile = `${file}@b`;
+    const fileDisplay = composerDisplayValue(typedAfterFile);
+    const mixed = insertComposerSessionReference(
+      typedAfterFile,
+      fileDisplay.length - 2,
+      fileDisplay.length,
+      { label: 'a.ts', conversationId: 'c-a', authority: 'authority-1' },
+    );
+    expect(composerDisplayValue(mixed)).toBe('@a.ts ↗a.ts ');
+    // A file and a chat with the same name read differently, so an edit
+    // elsewhere keeps both identities instead of dropping them as ambiguous.
+    const edited = reconcileComposerDisplay(
+      mixed,
+      `${composerDisplayValue(mixed)}done`,
+    );
+    expect(parseComposerMentions(edited)).toEqual([
+      expect.objectContaining({ path: 'a.ts' }),
+    ]);
+    expect(parseComposerSessionReferences(edited)).toEqual([
+      expect.objectContaining({ conversationId: 'c-a' }),
+    ]);
   });
 });
 

@@ -1,0 +1,7 @@
+{
+  "revision": "69589bbc404c1664a0c2e6cf15349694c3328c2b",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked: chatMentionCandidates.ts only reformatted one function signature; behaviour is unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/chatMentionCandidates.ts"]}
+  ]
+}

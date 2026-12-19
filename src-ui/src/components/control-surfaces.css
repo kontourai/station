@@ -885,16 +885,6 @@
   color: var(--k-text-muted);
 }
 
-.session-reference-picker__list .file-mention-picker__option {
-  min-height: 44px;
-}
-
-/* Keep the native drag source mounted while allowing its payload to cross the
-   full-screen popover layer into the composer beneath it. */
-.composer-popover-overlay.session-reference-picker__drag-passthrough {
-  pointer-events: none;
-}
-
 .composer-attachments__thumb {
   flex: 0 0 28px;
   width: 28px;

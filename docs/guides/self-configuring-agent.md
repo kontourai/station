@@ -444,8 +444,8 @@ repeats the folder decision; tool approval does not bypass them.
 
 ### Reading a referenced conversation
 
-When a person references another conversation in a message (the composer's
-conversation picker, or a conversation dragged in from the inbox),
+When a person references another conversation in a message (a chat chosen
+from the composer's `@` menu, or a conversation dragged in from the inbox),
 the message carries a link to it, its id, and a line telling the receiving
 Agent to read it with `read_conversation`. The link is
 `[title](/?surface=chat&session=<id>)`, spelled as `conversationReferenceUrl` in
