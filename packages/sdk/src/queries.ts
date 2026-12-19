@@ -468,6 +468,7 @@ export {
   actOnNotification,
   clearNotificationActivity,
   clearNotifications,
+  completeInboxUpdate,
   dismissNotification,
   fetchNotifications,
   LIVE_NOTIFICATION_STATUSES,

@@ -5,6 +5,7 @@ import { evaluateRepoStandards, loadRepoStandards } from '@kontourai/veritas';
 import { collectCiWorkflowGovernanceFindings } from './ci-workflow-governance.mjs';
 import { gitLsFiles } from './lib/ratchet-utils.mjs';
 import {
+  collectAwaitedLocalCalls,
   collectCalledModuleImports,
   collectPaneHostCompositionFindings,
   createRequiredSourceReader,
@@ -1449,6 +1450,18 @@ for (const helper of [
     errors.push(
       `Web Push browser registration must define and call ${helper}.`,
     );
+}
+
+const awaitedPushSyncCalls = collectAwaitedLocalCalls(
+  browserPushRegistration,
+  'syncBrowserPushSubscription',
+);
+for (const helper of [
+  'confirmBrowserPushRegistration',
+  'removeBrowserPushSubscription',
+]) {
+  if (!awaitedPushSyncCalls.has(helper))
+    errors.push(`syncBrowserPushSubscription must await its local ${helper}.`);
 }
 
 const voiceSession = readRequiredSource(

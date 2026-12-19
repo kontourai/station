@@ -4,7 +4,10 @@ import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { fixtures } from './project-settings-fixtures';
-import { scrollBrowserFixture } from './scroll-browser-fixture';
+import {
+  captureSettledScreenshot,
+  scrollBrowserFixture,
+} from './scroll-browser-fixture';
 
 const fixture = `
 import React from 'react';
@@ -219,11 +222,7 @@ test('project settings remain usable above the dock at phone and desktop widths 
             parent.scrollTop = 0;
         });
         await page.mouse.move(0, 0);
-        await page.evaluate(() =>
-          Promise.all(
-            document.getAnimations().map((animation) => animation.finished),
-          ),
-        );
+        await captureSettledScreenshot(page, `${out}/${width}-${theme}.png`);
         const nav = page.getByRole('navigation', {
           name: 'Project settings sections',
           includeHidden: true,
@@ -257,7 +256,6 @@ test('project settings remain usable above the dock at phone and desktop widths 
               .size;
           });
         expect(leafLines).toBe(1);
-        await page.screenshot({ path: `${out}/${width}-${theme}.png` });
         expect(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth,
@@ -755,7 +753,7 @@ test('invitation setup and its created link remain usable at both widths and the
     await page
       .getByRole('button', { name: 'Browser requests', exact: true })
       .click();
-    expect(new URL(page.url()).pathname).toBe('/notifications');
+    expect(new URL(page.url()).pathname).toBe('/inbox');
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
@@ -777,15 +775,17 @@ test('Layouts settings: closing Add layout puts focus back on the Add layout but
     await baseStyles.evaluate((element) => document.head.prepend(element));
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
-      if (width <= 768)
-        await page
-          .getByLabel('Project settings section', { exact: true })
-          .selectOption('layouts');
-      else
+      if (width > 768) {
         await page.getByRole('link', { name: 'Layouts', exact: true }).click();
-      await page.waitForFunction(
-        () => document.activeElement?.id === 'section-layouts',
-      );
+        await page.waitForFunction(
+          () => document.activeElement?.id === 'section-layouts',
+        );
+      } else {
+        const sectionPicker = page.getByLabel('Project settings section', {
+          exact: true,
+        });
+        expect(await sectionPicker.inputValue()).toBe('layouts');
+      }
       const opener = page.getByRole('button', { name: 'Add layout' });
       await opener.focus();
       await page.keyboard.press('Enter');

@@ -3,7 +3,7 @@ import type { AgentNotificationLevel } from '@kontourai/station-contracts/notifi
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import type { useNotificationHistory } from '../../contexts/ToastContext';
-import { notificationOpenTarget } from '../../lib/notificationOpen';
+import { notificationOpenTarget } from '../../lib/notificationStationOpen';
 import { selectToastStackItems } from './toast-stack-layout';
 
 export type Notice = ReturnType<typeof useNotificationHistory>[number];

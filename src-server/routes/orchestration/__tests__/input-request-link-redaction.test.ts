@@ -274,6 +274,21 @@ test.each([
   },
 );
 
+test('exact approval inspection directs a sign-in request to its chat card', async () => {
+  const f = await fixture();
+  const path = `${session}/requests/sign-in?eventId=${opened.eventId}`;
+  for (const grant of [f.reader, f.owner]) {
+    const value = await body(await f.call(path, grant.credential));
+    expect(value).not.toContain(signInUrl);
+    const inspection: unknown = JSON.parse(value);
+    expect(inspection).toMatchObject({
+      success: true,
+      data: { state: 'open', requiresAnswers: true },
+    });
+    expect(inspection).not.toHaveProperty('data.decisionBody');
+  }
+});
+
 test('a URL-mode input request cannot be fetched as a spilled content body', async () => {
   const f = await fixture();
   const contentPath = (value: string) => {
