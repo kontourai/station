@@ -14,6 +14,7 @@ import type {
   ConnectionRecoveryProjection,
 } from '@kontourai/station-contracts/connection-recovery';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   enableFixtureSqliteSynchronousOffForTest,
   resetFixtureSqliteSynchronousForTest,
@@ -603,15 +604,12 @@ describe('RecoveryLedger', () => {
  * relaxation (every later append would fsync), nor a real store off FULL.
  */
 describe('the event store connection keeps its durability mode once recovery storage is built', () => {
-  const directories: string[] = [];
+  const makeTempDir = trackTempDirs();
   afterEach(() => {
     enableFixtureSqliteSynchronousOffForTest();
-    for (const directory of directories.splice(0))
-      rmSync(directory, { recursive: true, force: true });
   });
   const synchronousAfterRecoveryStorage = () => {
-    const directory = mkdtempSync(join(tmpdir(), 'recovery-synchronous-'));
-    directories.push(directory);
+    const directory = makeTempDir('recovery-synchronous-');
     const eventStore = new EventStore(join(directory, 'orchestration.sqlite'));
     try {
       eventStore.createRecoveryLedger();
