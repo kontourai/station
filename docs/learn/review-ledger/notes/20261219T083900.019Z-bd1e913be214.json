@@ -1,0 +1,9 @@
+{
+  "revision": "ae712876b29224171e66592994f8a153cc3d352e",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The offline settling test now expects the failed history refresh to show \"Couldn't refresh messages\" with Retry over the kept transcript, as the branch already renders (it still asserted the old generic \"Try again in a moment.\" line). The documented claims about offline settling and the failed-read notice match; nothing else changed.","inputs":["src-ui/src/__tests__/ChatDockBody.offlineSettling.test.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"The offline settling test now expects the failed history refresh to show \"Couldn't refresh messages\" with Retry over the kept transcript, as the branch already renders (it still asserted the old generic \"Try again in a moment.\" line). The documented claims about offline settling and the failed-read notice match; nothing else changed.","inputs":["src-ui/src/__tests__/ChatDockBody.offlineSettling.test.tsx"]}
+  ]
+}
