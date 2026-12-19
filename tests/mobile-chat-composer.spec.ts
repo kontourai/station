@@ -57,6 +57,10 @@ import { STATION_CHIP_NAME } from './helpers/station-chrome';
 import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
 import { storeConversation } from './helpers/stored-conversation-fixture';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
+import {
+  recordPaintedRowTops,
+  transcriptRowKey,
+} from './helpers/transcript-frame-sampler';
 import { setVisualViewport } from './helpers/visual-viewport';
 
 const json = (body: unknown) => ({
@@ -6528,6 +6532,12 @@ for (const history of [
         await expect(reading).toBeInViewport();
       }
       const readsBeforeExit = olderReads.length;
+      const readingRowTop = await reading.evaluate(
+        (node) =>
+          node
+            .closest('.chat-message-anchor[data-chat-message-key]')
+            ?.getBoundingClientRect().top,
+      );
       if (exitBehindInbox) {
         await openChatSwitcher();
         await expect(transcript).toBeHidden();
@@ -6543,8 +6553,41 @@ for (const history of [
       });
       await expect(earlier).toHaveCount(0);
       if (exitBehindInbox) {
+        // The Inbox hides the transcript, so the reload is awaited there.
+        const covered = page.getByRole('log', {
+          name: 'Conversation transcript',
+          includeHidden: true,
+        });
+        await expect(
+          covered.getByRole('button', {
+            name: 'Earlier messages',
+            includeHidden: true,
+          }),
+        ).toHaveCount(0);
+        // Every frame that shows the reader again has the reading row where
+        // it was, not only the frame a settled read lands on. The reload
+        // gave it a new row, so its key is read from the reloaded rows.
+        const painted = exitWithoutSavedRow
+          ? undefined
+          : await recordPaintedRowTops(
+              page,
+              await transcriptRowKey(
+                covered.getByText(
+                  new RegExp(`^Running answer ${turnCount - 2}\\.`),
+                ),
+              ),
+            );
         await page.getByRole('button', { name: 'Actions for Chats' }).click();
         await page.getByRole('menuitem', { name: 'Back to chat' }).click();
+        if (painted) {
+          const shown = (await painted.stop()).filter(
+            (top): top is number => top !== null,
+          );
+          expect(
+            Math.max(...shown.map((top) => Math.abs(top - readingRowTop!))),
+            `reading row top per frame: ${shown.join(', ')}; before ${readingRowTop}`,
+          ).toBeLessThanOrEqual(2);
+        }
       }
       await expect(lastAnswer('Running')).toBeAttached();
       expect(olderReads).toHaveLength(readsBeforeExit);

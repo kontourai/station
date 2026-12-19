@@ -1809,6 +1809,19 @@ function ChatMessageListComponent({
     };
     if (coveredBookmarkRef.current)
       coveredBookmarkRef.current = currentAnchor(coveredBookmarkRef.current);
+    // The reopened row is the reader's place until they move (it is what
+    // currentReaderBookmark saves), so it follows that row into the new rows
+    // as the cover's bookmark does. Left on a row that is gone, a cover taken
+    // after this reload saves no bookmark, and the reader comes back to the
+    // end of the transcript instead of their row.
+    const reopened = reopenedAnchorRef.current;
+    if (reopened) {
+      const current = currentAnchor(reopened);
+      if (current !== reopened) {
+        reopenedAnchorRef.current = current;
+        setReopenedAnchor(current);
+      }
+    }
     // The virtualizer owns keyed row+offset preservation for long transcripts.
     // A DOM anchor here can point at a recycled node and fight that correction.
     if (transcriptRows.length > VIRTUALIZE_AFTER_MESSAGE_COUNT) return;
