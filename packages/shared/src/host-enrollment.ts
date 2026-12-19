@@ -35,7 +35,7 @@ export const HOST_ENROLLMENT_COMPLETE_DOMAIN =
  * which may approve on the person's behalf; `cli` is the CLI's, which may
  * not. `browser` asks for no credential at all: it is how `station open`
  * gets a single-use browser sign-in link, the pinned replacement for the
- * local-grant secret's `pairing/mint-ui-bootstrap` exchange.
+ * per-boot secret's `pairing/mint-ui-bootstrap` exchange.
  */
 export type HostEnrollmentPurpose = 'desktop' | 'cli' | 'browser';
 

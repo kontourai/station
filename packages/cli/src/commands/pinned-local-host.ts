@@ -26,7 +26,7 @@ type ClientAuthenticatedTransport = NonNullable<ClientCredential['transport']>;
  * Whether the Station home has a host identity, which it has once a Station
  * serving it ran with the preview on. Anything at the path counts, so a link
  * or an unreadable file sends the CLI to the pinned path, which refuses it,
- * and never back to the local-grant exchange.
+ * and never back to the per-boot secret exchange.
  */
 export function homeHasHostIdentity(home: string): boolean {
   try {

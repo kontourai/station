@@ -17,7 +17,7 @@
  *
  * The `browser` purpose issues no credential. It mints the single-use
  * browser sign-in link `station open` prints, into the same slots the
- * local-grant secret's `pairing/mint-ui-bootstrap` exchange uses, so the
+ * per-boot secret's `pairing/mint-ui-bootstrap` exchange uses, so the
  * browser redeems it on the ordinary `pairing/ui-bootstrap` route and never
  * holds a host-enrolled bearer.
  */
@@ -222,7 +222,7 @@ export function configureHostEnrollmentRoutes(
           return refuse(c, 'enrollment_refused', { purpose: 'browser' });
         }
         // A fresh link replaces any unspent launcher link, as the
-        // local-grant mint does.
+        // per-boot secret's mint does.
         const token = options.uiBootstrap.mint('launcher');
         options.audit?.({
           event: 'station.host_enrollment.issued',

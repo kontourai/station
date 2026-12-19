@@ -2,7 +2,7 @@
  * The single-use capabilities a browser on this computer redeems for a
  * sign-in (`#station-ui-bootstrap=<token>`).
  *
- * Two exchanges mint them: the local-grant secret's
+ * Two exchanges mint them: the per-boot secret's
  * `pairing/mint-ui-bootstrap` route and, for a Station with the pinned local
  * listener (#6019), host enrollment's `browser` purpose. Both write here, so
  * a link from either is redeemed by the one `pairing/ui-bootstrap` route and

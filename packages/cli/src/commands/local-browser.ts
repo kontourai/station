@@ -48,7 +48,7 @@ export async function mintLocalBrowserToken(
 /**
  * #6019: a home with a host identity gets its link only from the pinned
  * listener, through host enrollment's `browser` purpose, never from the
- * local-grant secret over plain HTTP. A refusal there throws with its
+ * per-boot secret over plain HTTP. A refusal there throws with its
  * reason and is not retried another way.
  */
 async function mintBrowserToken(

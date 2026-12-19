@@ -63,7 +63,7 @@ import {
  * refuses the exchange outright.
  *
  * #6019: a home with a host identity key (its Station has had the
- * `pinned-local-host` Feature Preview on) never takes the local-grant path.
+ * `pinned-local-host` Feature Preview on) never takes the per-boot secret path.
  * The CLI enrolls over the pinned TLS listener instead, with purpose `cli`,
  * and keeps the credential with its identity pin under a
  * `host-enrolled:cli:` reference; `pinned-local-host.ts` sends every later
@@ -380,7 +380,7 @@ function commitSelfAuthorization(
  * Enrolls over the pinned listener with purpose `cli`, so the Station
  * issues a `cli-host` credential that works only on that listener, and
  * stores it with the identity pin and home beside it in the keychain. Any
- * failure is reported; none falls back to the local-grant exchange.
+ * failure is reported; none falls back to the per-boot secret exchange.
  *
  * The device key of an earlier enrollment of this profile, under the same
  * home and identity, is reused with the profile's `clientInstanceId`, so
