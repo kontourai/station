@@ -1,0 +1,7 @@
+{
+  "revision": "143ffc61b98c8dbb2a960be96f0c3f90b8e5e9ce",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Edited the Scroll to bottom paragraph: while a code block's Copy, a reply's actions or a link lies under its corner it now rises just above that control (data-lifted, translate by --chat-scroll-to-bottom-lift in chat.css) and settles once the control scrolls clear; it steps aside only when rising would cover another control or exceed two of its heights. Matches ScrollToBottomButton.tsx useControlUnder and the overlay and touch-scroll browser tests.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/chat.css"]}
+  ]
+}
