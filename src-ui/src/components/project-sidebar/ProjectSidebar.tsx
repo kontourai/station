@@ -64,7 +64,6 @@ import {
 import { ChatSidebarSlot } from './chat-sidebar-slots';
 import { ProjectSidebarHeader } from './ProjectSidebarHeader';
 import { ProjectSidebarNav } from './ProjectSidebarNav';
-import { ProjectSidebarRow } from './ProjectSidebarRow';
 import { PinAnnouncer } from './pinAnnouncer';
 import { useProjectListReorder } from './useProjectListReorder';
 import { useProjectSidebarState } from './useProjectSidebarState';
@@ -82,6 +81,10 @@ const sidebarMaxWidth = () => Math.min(480, window.innerWidth * 0.4);
 // The quiet sidebar's rows (New chat, Automations, Apps and the footer) load
 // in their own chunk, after the frame, the Home row and the Projects list.
 const loadQuietSidebar = () => import('./QuietSidebar');
+const loadProjectRow = () =>
+  import('./ProjectSidebarRow').then(({ ProjectSidebarRow }) => ({
+    default: ProjectSidebarRow,
+  }));
 
 // The Customize items a person pinned load only once they have one.
 const loadPinnedRows = () => import('./PinnedRows');
@@ -498,22 +501,30 @@ function ProjectSidebarImpl() {
         )
           return null;
         return (
-          <ProjectSidebarRow
+          <LazyBoundary
             key={`${durableAuthorityNamespace ?? ''}:${isMobile}:${project.slug}`}
-            reorder={rowReorderProps(index)}
-            project={project}
-            isActive={isActive}
-            activeLayout={
-              isActive
-                ? ((selectedProjectLayout as string | null) ?? null)
-                : null
+            load={loadProjectRow}
+            pending={
+              <SkeletonList
+                withIcon
+                count={1}
+                label={`Loading ${project.name}`}
+              />
             }
-            collapsed={effectiveCollapsed}
-            showProjectChats={showProjectChats}
-            onNavigate={isMobile ? () => setMobileOpen(false) : undefined}
-            accent={accentBySlug.get(project.slug)}
-            attentionCount={attentionByProject.get(project.slug) ?? 0}
-            waitingOnYou={waitingOnYouBySlug.get(project.slug) ?? 0}
+            surface={{ id: 'sidebar-project-row', label: project.name }}
+            shareAcrossMounts
+            componentProps={{
+              reorder: rowReorderProps(index),
+              project,
+              isActive,
+              activeLayout: isActive ? (selectedProjectLayout ?? null) : null,
+              collapsed: effectiveCollapsed,
+              showProjectChats,
+              onNavigate: isMobile ? () => setMobileOpen(false) : undefined,
+              accent: accentBySlug.get(project.slug),
+              attentionCount: attentionByProject.get(project.slug) ?? 0,
+              waitingOnYou: waitingOnYouBySlug.get(project.slug) ?? 0,
+            }}
           />
         );
       })}

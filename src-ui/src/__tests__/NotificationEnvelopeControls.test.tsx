@@ -140,7 +140,7 @@ describe('inbox rows for enveloped notifications (#2587)', () => {
     fireEvent.click(
       await screen.findByRole('menuitem', { name: 'Mute this agent' }),
     );
-    await screen.findByText('Agent notifications from this project muted');
+    await screen.findByText('Muted');
     expect(patchPreferences).toHaveBeenCalledWith(
       { perAgent: { builder: 'off' } },
       'http://station.test',
@@ -183,7 +183,7 @@ describe('inbox rows for enveloped notifications (#2587)', () => {
       }),
     );
     await screen.findByText('off');
-    await screen.findByText('Muted');
+    await screen.findByText('Agent notifications from this project muted');
     expect(fetchPreferences).toHaveBeenCalledTimes(2);
     expect(patchPreferences).toHaveBeenCalledWith(
       { perProject: { 'proj-1': 'off' } },
