@@ -15,7 +15,6 @@
  * behavior byte-for-byte.
  */
 
-import { PROJECT_IDENTITY_NOT_PREPARED_CODE } from '@kontourai/station-contracts/project-identity';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -250,60 +249,5 @@ describe('useProjectIdentityQuery incarnation binding (#480 review)', () => {
     // No expected incarnation: the response is delivered as-is, exactly the
     // prior contract.
     expect(result.current.data?.association.localProjectId).toBe('proj-A');
-  });
-});
-
-describe('useProjectIdentityQuery retries (#6662 follow-up)', () => {
-  function answering(status: number, body: unknown) {
-    const fetchMock = vi.fn<typeof fetch>(async () =>
-      Response.json(body, { status }),
-    );
-    vi.stubGlobal('fetch', fetchMock);
-    return fetchMock;
-  }
-  function retryingClient() {
-    // The app's own default shape: one retry after the first failure.
-    return new QueryClient({
-      defaultOptions: {
-        queries: {
-          retry: (failureCount: number) => failureCount < 1,
-          retryDelay: 0,
-        },
-      },
-    });
-  }
-
-  test('a verified not-prepared answer is asked once, whatever retry the client or caller would allow', async () => {
-    for (const callerRetry of [undefined, 3]) {
-      const fetchMock = answering(404, {
-        success: false,
-        error: 'This Project has no prepared portable identity.',
-        code: PROJECT_IDENTITY_NOT_PREPARED_CODE,
-      });
-      const { result } = renderHook(
-        () =>
-          useProjectIdentityQuery('x', {
-            requestScope: SCOPE,
-            retry: callerRetry,
-          }),
-        { wrapper: wrapperFor(retryingClient()) },
-      );
-      await waitFor(() => expect(result.current.isError).toBe(true));
-      expect(fetchMock).toHaveBeenCalledOnce();
-      vi.unstubAllGlobals();
-    }
-  });
-
-  test('any other failure keeps the client default retry', async () => {
-    const fetchMock = answering(503, {
-      success: false,
-      error: 'Station unavailable',
-    });
-    const { result } = renderHook(
-      () => useProjectIdentityQuery('x', { requestScope: SCOPE }),
-      { wrapper: wrapperFor(retryingClient()) },
-    );
-    await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

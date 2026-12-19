@@ -18,6 +18,7 @@ import { StationPath } from '../../components/StationPath';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { Tag } from '../../components/Tag';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { stationViewReadQueryOptions } from '../../lib/queryDefaults';
 import { settledHeight, useSettledHeightRef } from '../../lib/settled-height';
 import { errorText } from '../../utils/errorText';
 import { ProjectRepositoryAccess } from './ProjectRepositoryAccess';
@@ -38,6 +39,27 @@ const CHECKOUT_PROBLEMS: Record<
     'This folder is available only on the Station that registered it.',
 };
 
+/**
+ * The retry every Project-settings reader of one Project's portable identity
+ * passes. They share one query, and whichever reader fetched decides its
+ * retries, so all of them must agree.
+ *
+ * A Project created before portable identity has no record, and the server
+ * answers that verified compatibility state with a not-prepared 404. Asking
+ * again cannot change it: a retry only kept the overview's repositories
+ * placeholder up a second longer, to replace it with a failure it was not.
+ * Anything else retries as Station's view reads do.
+ */
+export function projectIdentityReadRetry(
+  failureCount: number,
+  error: Error,
+): boolean {
+  return (
+    !isProjectIdentityNotPrepared(error) &&
+    stationViewReadQueryOptions.retry(failureCount, error)
+  );
+}
+
 export function ProjectRepositorySources({
   slug,
   projectId,
@@ -57,10 +79,11 @@ export function ProjectRepositorySources({
     requestScope: authority,
     requireRequestScope: true,
     expectedProjectId: projectId,
+    retry: projectIdentityReadRetry,
   });
-  // A Project created before portable identity has no record: the server
-  // answers a verified not-prepared 404, the defined compatibility state,
-  // which the identity query never retries. It is not a failure.
+  // A Project created before portable identity has no record: a verified
+  // not-prepared 404, the defined compatibility state, never retried
+  // (projectIdentityReadRetry). It is not a failure.
   const notPrepared =
     identity.isError && isProjectIdentityNotPrepared(identity.error);
   const resolution = useProjectResolutionQuery(slug, {

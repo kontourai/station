@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import type { DockSlotGeometry } from '../../hooks/dock-slot-geometry';
@@ -17,7 +17,6 @@ import { ArrowLeftGlyph, ArrowRightGlyph } from '../icons/Glyph';
 import { RegionSurfaceGlyph } from '../icons/RegionSurfaceGlyph';
 import { ResizeEdge } from '../ResizeEdge';
 import { ChatDockResizeHandle } from './ChatDockResizeHandle';
-import { holdDockTransition } from './hold-dock-transition';
 import './DockShell.css';
 
 /**
@@ -115,13 +114,6 @@ export function DockShell({
     shellRef.current?.focus();
     chrome.toggleDockMaximize();
   };
-  // A shell mounts at the height it was given, and its first layout pass
-  // corrects that to the level it rests on (a phone's Half, measured against
-  // the viewport). That correction is where the shell starts, not a resize:
-  // animated, a phone dock reopening a chat grew 60px in front of the reader.
-  useLayoutEffect(() => {
-    if (shellRef.current) holdDockTransition(shellRef.current);
-  }, []);
   const keyboardTarget = useSoftKeyboardTarget();
   const hiddenForKeyboard =
     chrome.isMobile &&
