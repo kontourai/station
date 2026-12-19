@@ -2,7 +2,7 @@
  * @vitest-environment jsdom
  */
 import { StationHttpError } from '@kontourai/station-sdk/client';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
@@ -63,18 +63,26 @@ describe('ExternalSessionHistory', () => {
     ]);
   });
 
-  test('an engine that is off shows where to turn it on, not a connection error', () => {
-    state.error = consentRefusal(
-      'Turn on Codex under Third-party history in Settings → Advanced → Host options.',
-    );
+  test('an engine that is off says where to turn it on, not a connection error', () => {
+    // The host's own wording is not shown: the client names the engine.
+    state.error = consentRefusal('host wording');
     render(
       <ExternalSessionHistory onClose={() => {}} onOpenSaved={() => {}} />,
     );
     expect(
       screen.getByText(
+        'Turn on an engine under Third-party history in Settings → Advanced → Host options.',
+      ),
+    ).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Engine'), {
+      target: { value: 'codex' },
+    });
+    expect(
+      screen.getByText(
         'Turn on Codex under Third-party history in Settings → Advanced → Host options.',
       ),
     ).toBeTruthy();
+    expect(screen.queryByText('host wording')).toBeNull();
     expect(screen.queryByText("Couldn't load third-party history")).toBeNull();
   });
 
