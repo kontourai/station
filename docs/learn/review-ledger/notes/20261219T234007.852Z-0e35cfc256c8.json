@@ -1,0 +1,7 @@
+{
+  "revision": "f6289441dda3ba6ac6502f5ca996f17074365766",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Updated the Gallery horizontal-overflow claim: a full-width clip still contains decorative overflow the user cannot reach (aria-hidden with pointer-events none), while interactive content cut off at the viewport edge remains a finding. Checked against tests/helpers/gallery-ui-audit.ts and the new Chromium fixtures for clipped scenery, unclipped scenery, and a cut-off control.","inputs":["docs/guides/testing.md","scripts/__tests__/gallery-ui-audit.browser.test.ts"]}
+  ]
+}

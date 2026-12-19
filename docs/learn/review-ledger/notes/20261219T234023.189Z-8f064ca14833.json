@@ -1,0 +1,7 @@
+{
+  "revision": "f6289441dda3ba6ac6502f5ca996f17074365766",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the new overflow fixtures against the Gallery product-assertion claims: clipped aria-hidden scenery is not reported, unclipped scenery still is, and a control cut off at a full-width clip remains a finding. Citing pages that only route to the testing guide do not restate the overflow rule.","inputs":["scripts/__tests__/gallery-ui-audit.browser.test.ts"]}
+  ]
+}
