@@ -1126,7 +1126,14 @@ replaces that retained content, and switching conversations clears it. Its Resyn
 reconnects the Station's orchestration stream and re-runs the failed history or
 conversation-open read. Resync is disabled and announces “Resyncing conversation”
 until those reads settle. History reads abort after 120 seconds and show a
-retryable error; the JSON reader exposes no progress signal. This bound allows
+retryable error; the JSON reader exposes no progress signal. A failed history
+read is read again before it is reported: when the stream delivers again, and,
+for a request that could not reach the Station at all, after 1 and then 3
+seconds (`HISTORY_TRANSPORT_RETRY_DELAYS_MS`). Until those are spent the
+stream's own status (Reconnecting, Catching up) is the only signal. The
+failure then shows through the shared error state as **Couldn't load
+messages**, or **Couldn't refresh messages** over rows already held, with
+**Retry**. This bound allows
 slow remote reads beyond 30 seconds. Successful recovery announces “Conversation
 resynced” once, including after reconnecting or catching up. It moves focus to
 the composer (textarea when writable, otherwise its labelled composer group)
