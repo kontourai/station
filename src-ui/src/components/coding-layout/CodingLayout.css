@@ -155,6 +155,16 @@
   opacity: 0.6;
 }
 
+/* The one terminal's name, as its tab would show it. */
+.coding-layout__terminal-single-name {
+  max-width: 160px;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: var(--st-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .coding-layout__terminal-tab-close {
   background: none;
   border: none;

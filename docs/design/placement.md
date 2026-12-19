@@ -2084,8 +2084,11 @@ per conversation.** The Chat workspace Book exception is described above.
   "+" into the head's trailing slot and no title row; the Terminal renders
   its tab strip and "+" into the leading slot and no bar of its own. A pane
   on its own (a drill-in page, a region) keeps its own rows. One terminal
-  draws no strip (#3047): only its own controls, named for it (its run's
-  status, its mode toggle and its close). With more, an inactive tab is its
+  draws no strip (#3047): a header naming it, with its own controls named for
+  it (its run's status, its mode toggle and its close). It renames as a tab
+  does, by a double-click on its name, or by its Rename button from the
+  keyboard; the edit takes focus, Enter or leaving it saves, Escape cancels,
+  and focus returns to Rename. With more, an inactive tab is its
   icon, named and tipped with its label, and the active one shows its label.
 - **Rail names (#3047).** A File Preview item is named by its file; its
   tooltip, and the panel head's title, carry the full path

@@ -3,8 +3,8 @@
  *
  * #3047, the terminal strip in a real engine: an inactive tab is its icon
  * (its name is its tip and its accessible name) and the active one shows its
- * label; one terminal draws no strip at all, only its own controls, shown at
- * rest. Rendered by the component (jsdom), laid out by Chromium with the
+ * label; one terminal draws no strip, only a header naming it with its own
+ * controls (Rename among them), shown at rest. Rendered by the component (jsdom), laid out by Chromium with the
  * cascade-resolved stylesheets at phone and desktop widths in both themes.
  */
 import { resolve } from 'node:path';
@@ -114,6 +114,13 @@ describe.skipIf(!chromiumAvailable)('the terminal strip, measured', () => {
               '.coding-layout__terminal-tab-close',
             )!;
             const closeBox = close.getBoundingClientRect();
+            const name = single.querySelector<HTMLElement>(
+              '.coding-layout__terminal-single-name',
+            )!;
+            const rename = single.querySelector<HTMLElement>(
+              '[aria-label="Rename lint"]',
+            )!;
+            const renameBox = rename.getBoundingClientRect();
             return {
               activeLabel: label(tab('Shell 1')).getBoundingClientRect().width,
               inactiveLabel: getComputedStyle(label(tab('Shell 2'))).display,
@@ -125,6 +132,10 @@ describe.skipIf(!chromiumAvailable)('the terminal strip, measured', () => {
               ).length,
               singleStatus: single.textContent,
               closeShown: Number(getComputedStyle(close).opacity) > 0,
+              name: name.textContent,
+              nameWidth: name.getBoundingClientRect().width,
+              renameOnScreen:
+                renameBox.width > 0 && renameBox.right <= window.innerWidth,
               closeOnScreen:
                 closeBox.width > 0 && closeBox.right <= window.innerWidth,
             };
@@ -136,6 +147,10 @@ describe.skipIf(!chromiumAvailable)('the terminal strip, measured', () => {
           expect(m.singleTabs).toBe(0);
           expect(m.singleStatus).toContain('Exit 0');
           expect(m.closeShown).toBe(true);
+          // The header names the one terminal, and offers its Rename.
+          expect(m.name).toBe('lint');
+          expect(m.nameWidth).toBeGreaterThan(0);
+          expect(m.renameOnScreen).toBe(true);
           expect(m.closeOnScreen).toBe(true);
         } finally {
           await page.close();

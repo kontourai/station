@@ -870,3 +870,66 @@ test("a script's earlier ended runs do not pile up: only its newest run has a ta
   expect(await findTerminal('check, Exit 0')).toBeTruthy();
   expect(queryTerminal('check, Exit 3')).toBeNull();
 });
+
+test('a lone terminal renames from its header: a double-click on its name, as on a tab', async () => {
+  server.records = [running(SHELL_ONE)];
+  renderPane([]);
+  await findTerminal('Shell 1');
+  expect(queryTerminal()).not.toBeNull();
+  fireEvent.doubleClick(screen.getByText('Shell 1'));
+  const input = screen.getByRole('textbox', { name: 'Rename Shell 1' });
+  expect(document.activeElement).toBe(input);
+  fireEvent.change(input, { target: { value: 'Build' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await findTerminal('Build');
+  expect(screen.queryByRole('tab')).toBeNull();
+  expect(screen.getByText('Build')).toBeTruthy();
+});
+
+test('a lone terminal renames from the keyboard: its Rename button opens the name, Enter saves and Escape cancels, focus back on Rename', async () => {
+  server.records = [running(SHELL_ONE)];
+  renderPane([]);
+  await findTerminal('Shell 1');
+  const rename = screen.getByRole('button', { name: 'Rename Shell 1' });
+  rename.focus();
+  // A keyboard activation is a click with detail 0.
+  fireEvent.click(rename, { detail: 0 });
+  let input = screen.getByRole('textbox', { name: 'Rename Shell 1' });
+  expect(document.activeElement).toBe(input);
+  fireEvent.change(input, { target: { value: 'Ignored' } });
+  fireEvent.keyDown(input, { key: 'Escape' });
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Rename Shell 1' }),
+    ),
+  );
+  expect(queryTerminal('Ignored')).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Rename Shell 1' }), {
+    detail: 0,
+  });
+  input = screen.getByRole('textbox', { name: 'Rename Shell 1' });
+  fireEvent.change(input, { target: { value: 'Deploy' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  await findTerminal('Deploy');
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Rename Deploy' }),
+    ),
+  );
+});
+
+test('with several terminals a tab still renames by its double-click', async () => {
+  server.records = [
+    running(SHELL_ONE, { ordinal: 1 }),
+    running('33333333-3333-4333-8333-333333333333', { ordinal: 2 }),
+  ];
+  renderPane([]);
+  await findTerminal('Shell 2');
+  fireEvent.doubleClick(screen.getByRole('tab', { name: 'Shell 2' }));
+  const input = screen.getByRole('textbox', { name: 'Rename Shell 2' });
+  fireEvent.change(input, { target: { value: 'Logs' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(await screen.findByRole('tab', { name: 'Logs' })).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'Shell 1' })).toBeTruthy();
+});

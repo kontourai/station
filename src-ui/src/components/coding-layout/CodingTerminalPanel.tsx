@@ -10,6 +10,7 @@ import {
   AgentGlyph,
   ArrowDownGlyph,
   ArrowUpGlyph,
+  EditGlyph,
   MessageGlyph,
   PlayGlyph,
 } from '../icons/Glyph';
@@ -133,6 +134,13 @@ export function CodingTerminalPanel({
   const headSlots = usePaneHeadSlots();
   const single = tabs.length === 1 ? tabs[0]! : null;
   const tabsRef = useRef<HTMLDivElement>(null);
+  const renameButtonRef = useRef<HTMLButtonElement>(null);
+  const renameFocusReturn = useRef(false);
+  useEffect(() => {
+    if (editingTabId !== null || !renameFocusReturn.current) return;
+    renameFocusReturn.current = false;
+    renameButtonRef.current?.focus();
+  }, [editingTabId]);
   useEffect(() => {
     tabsRef.current
       ?.querySelector(`[data-terminal-tab-id="${activeTabId}"]`)
@@ -176,12 +184,68 @@ export function CodingTerminalPanel({
     );
   };
   const singleStatus = single?.type === 'script' ? scriptStatus(single) : null;
+  /**
+   * A tab's name being edited: Enter or leaving it saves, Escape cancels.
+   * Opened from a lone terminal's Rename button it takes focus, and focus
+   * goes back to that button when the edit ends from the keyboard.
+   */
+  const renameInput = (tab: TerminalTab, takeFocus = false) => (
+    <input
+      ref={
+        takeFocus
+          ? (input) => {
+              input?.focus();
+              input?.select();
+            }
+          : undefined
+      }
+      aria-label={`Rename ${tab.label}`}
+      className="coding-layout__terminal-tab-rename"
+      defaultValue={tab.label}
+      onBlur={(event) => onFinishRename(tab.id, event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' && !isComposingKeyEvent(event)) {
+          if (takeFocus) renameFocusReturn.current = true;
+          onFinishRename(tab.id, event.currentTarget.value);
+        }
+        if (event.key === 'Escape') {
+          if (takeFocus) renameFocusReturn.current = true;
+          onCancelRename();
+        }
+      }}
+    />
+  );
   const bar = (
     <div
       className={`coding-layout__terminal-bar${headSlots ? ' coding-layout__terminal-bar--head' : ''}`}
     >
       {single ? (
         <div className="coding-layout__terminal-tab-item coding-layout__terminal-single">
+          {/* The header names the one terminal and renames it as a tab does:
+              a double-click on the name, or its Rename button. */}
+          {editingTabId === single.id ? (
+            renameInput(single, true)
+          ) : (
+            <>
+              {/* biome-ignore lint/a11y/noStaticElementInteractions: the double-click is the tab's own pointer shortcut; the Rename button beside it is the control. */}
+              <span
+                className="coding-layout__terminal-single-name"
+                onDoubleClick={() => onStartRename(single.id)}
+              >
+                {single.label}
+              </span>
+              <button
+                ref={renameButtonRef}
+                type="button"
+                className="coding-layout__terminal-tab-toggle coding-layout__terminal-single-rename"
+                title="Rename"
+                aria-label={`Rename ${single.label}`}
+                onClick={() => onStartRename(single.id)}
+              >
+                <EditGlyph />
+              </button>
+            </>
+          )}
           {singleStatus && (
             <StatusChip
               tone={singleStatus.tone}
@@ -208,23 +272,7 @@ export function CodingTerminalPanel({
             return (
               <div className="coding-layout__terminal-tab-item" key={tab.id}>
                 {editingTabId === tab.id ? (
-                  <input
-                    aria-label={`Rename ${tab.label}`}
-                    className="coding-layout__terminal-tab-rename"
-                    defaultValue={tab.label}
-                    onBlur={(event) =>
-                      onFinishRename(tab.id, event.target.value)
-                    }
-                    onKeyDown={(event) => {
-                      if (
-                        event.key === 'Enter' &&
-                        !isComposingKeyEvent(event)
-                      ) {
-                        onFinishRename(tab.id, event.currentTarget.value);
-                      }
-                      if (event.key === 'Escape') onCancelRename();
-                    }}
-                  />
+                  renameInput(tab)
                 ) : (
                   <button
                     id={tabId}
