@@ -87,6 +87,10 @@ import {
 } from '../../utils/modelCapabilities';
 import { sanitizeChatInput } from '../../utils/sanitizeChatInput';
 import {
+  STATION_FLEET_PATH,
+  STATION_PATH,
+} from '../../views/station/station-sections';
+import {
   type AgentFixRoute,
   AgentReadinessCell,
   agentFixRoute,
@@ -692,7 +696,7 @@ export function NewChatModal({
       ),
     onCancel: onClose,
     onLeave,
-    allowedPaths: ['/apps', '/registry', '/customize', '/agents'],
+    allowedPaths: ['/apps', '/registry', '/customize', '/agents', STATION_PATH],
     revalidate: async () => {
       // Visual skills can show in the composer (opened there, or handed
       // over from Home with a message), so a Registry round trip refetches
@@ -1738,9 +1742,7 @@ export function NewChatModal({
   const runHandoffRepair = useEffectEvent(
     (agent: AgentData, route: AgentFixRoute) => repairAgent(agent, route),
   );
-  const runHandoffSetup = useEffectEvent(() =>
-    beginSetup('/customize/engines'),
-  );
+  const runHandoffSetup = useEffectEvent(beginSetup);
   useEffect(() => {
     if (!handoff || handoffRan.current || !showStart) return;
     if (handoff.kind === 'memory') {
@@ -1753,9 +1755,11 @@ export function NewChatModal({
       setSkillsOpen(true);
       return;
     }
-    if (handoff.kind === 'connections') {
+    if (handoff.kind === 'connections' || handoff.kind === 'fleet') {
       handoffRan.current = true;
-      runHandoffSetup();
+      runHandoffSetup(
+        handoff.kind === 'fleet' ? STATION_FLEET_PATH : '/customize/engines',
+      );
       return;
     }
     if (runtimeLoading || modelsLoading || contextPending) return;
@@ -2021,7 +2025,9 @@ export function NewChatModal({
           search={agentSearch}
           onSearch={setAgentSearch}
           onFeedbackClear={() => setSelectFeedback(null)}
-          onSetup={() => beginSetup('/customize')}
+          onSetup={(kind) =>
+            beginSetup(kind === 'fleet' ? STATION_FLEET_PATH : '/customize')
+          }
           onRepair={repairAgent}
           enablePending={enableInFlight}
           interactionDisabled={checkingSetup || setupReturn.pending}
@@ -2721,11 +2727,7 @@ export function NewChatModal({
             startLabel={startSeveral ? `Start ${modelCount} chats` : undefined}
             stationControl={
               <StartStationControl
-                environmentId={
-                  draftAgent
-                    ? start.modelChoiceFor(draftAgent)?.environmentId
-                    : undefined
-                }
+                environmentId={startEnvironmentId}
                 defaultEnvironment={
                   viewModel.selectedProject?.defaultEnvironment
                 }

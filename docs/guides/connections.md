@@ -519,13 +519,19 @@ Station and shows its new number. If an exchange outcome is unknown, inspect or
 revoke the receiver's grant before starting again. Cancelling a local pending
 request does not revoke an already approved receiver grant. After confirmed
 cancellation, **Choose another Station** returns to destination selection.
-A saved peer
-credential establishes permission, not observed reachability or Project readiness.
-Reachability is observed separately: this Station keeps each paired
-Station's last public-handshake answer (probed with no credential, refreshed
-in the background while its list is being read, every few seconds while the
-**Runs on** list is open), so that list greys out one that is recovering, unreachable or answering as a
-different Station, and delegation to it fails at once with that reason.
+
+Open **Runs on** to check the route from the current Station. **Online**
+means the expected Station answered a recent public check. The check sends
+no credential. The receiving Station still verifies access and Project
+readiness when you send work. The list refreshes every five seconds while
+open. **Not checked** means there is no recent result. **Unreachable**
+means this route failed. If you see **Identity changed**, confirm the
+address with the owner before reconnecting.
+
+With **Station Fleet** enabled, choose **Manage fleet** from this list or
+the Station menu. [Add a Station](machine-relationships.md) for this device
+or for sending work, then choose **Return to New Chat** to resume a draft
+you brought from **Runs on**.
 
 Open the Station menu from the Station chip (a bordered button: its dot, the
 Station's name and a chevron on a desktop; the dot and chevron on a phone), or

@@ -577,7 +577,7 @@ describe('Connect Station grant composition', () => {
   test('Connect for tasks goes through approval without adding this device or switching Stations', async () => {
     const setup = render(
       <NavigationProvider>
-        <StationPeerSetup />
+        <StationPeerSetup canEnroll />
       </NavigationProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Connect for tasks' }));

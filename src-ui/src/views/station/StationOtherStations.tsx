@@ -20,12 +20,11 @@ import { copyToClipboard } from '../../lib/clipboard';
 import { peerStationLabel } from '../../utils/peerEnvironmentOptions';
 import { PEER_CREDENTIAL_COMMAND } from '../connections-hub/peer-credential-command';
 import {
-  peerHealth,
   peerTaskAccess,
   StationHostIcon,
   StationPeerSetup,
-  stationHealthBadges,
 } from './StationPeerSetup';
+import { peerHealth, stationHealthBadges } from './station-health';
 import { useStationPeers } from './useStationData';
 
 function RemoveTaskConnection({
@@ -138,7 +137,7 @@ export function StationOtherStations() {
   return (
     <div className="station-section">
       {canEnroll ? (
-        <StationPeerSetup />
+        <StationPeerSetup canEnroll />
       ) : (
         <p>
           You can view task connections. To add one, ask the operator to open

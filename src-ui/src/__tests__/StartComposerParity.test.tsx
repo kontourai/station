@@ -1335,6 +1335,10 @@ describe('Home and the dock start the same way', () => {
   test.each(['home', 'dock'] as const)(
     'on %s, tapping Runs on opens the Station choice with another Station to run on',
     async (surface) => {
+      state.featurePreviews.push({
+        id: 'station-fleet-dashboard',
+        enabled: true,
+      });
       state.peers = [
         {
           environmentId: 'env-brian-media',
@@ -1345,6 +1349,12 @@ describe('Home and the dock start the same way', () => {
       ];
       const ui = renderBoth();
       const root = surface === 'home' ? screen.getByTestId('home') : ui.dock();
+      fireEvent.change(
+        within(formOf(root)).getByRole('textbox', {
+          name: 'What would you like done?',
+        }),
+        { target: { value: 'Keep my draft' } },
+      );
       fireEvent.click(
         await within(formOf(root)).findByRole('button', {
           name: 'Runs on This Station. Choose where this work runs',
@@ -1356,6 +1366,15 @@ describe('Home and the dock start the same way', () => {
       expect(
         within(menu).getByRole('button', { name: /brian-media/ }),
       ).toBeTruthy();
+      const manage = within(menu).getByRole('button', { name: 'Manage fleet' });
+      if (surface === 'home') {
+        fireEvent.click(manage);
+        expect(ui.starts.at(-1)?.detail).toMatchObject({
+          initialPrompt: 'Keep my draft',
+          handoff: { kind: 'fleet' },
+        });
+        expect(ui.starts.at(-1)?.detail.startWithDefault).not.toBe(true);
+      }
       ui.cleanupListener();
     },
   );

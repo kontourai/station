@@ -177,6 +177,7 @@ export type NewChatHandoff =
   | { kind: 'repair'; agentSlug: string; route: NewChatHandoffRoute }
   /** Set up a connection when there is no Agent yet to repair. */
   | { kind: 'connections' }
+  | { kind: 'fleet' }
   | { kind: 'memory' }
   | { kind: 'skills' };
 
@@ -442,9 +443,14 @@ function readBinding(value: unknown): NewChatStartBinding | undefined {
 
 function readHandoff(value: unknown): NewChatHandoff | undefined {
   if (!isRecord(value)) return undefined;
-  if (value.kind === 'memory') return { kind: 'memory' };
-  if (value.kind === 'skills') return { kind: 'skills' };
-  if (value.kind === 'connections') return { kind: 'connections' };
+  const { kind } = value;
+  if (
+    kind === 'memory' ||
+    kind === 'skills' ||
+    kind === 'connections' ||
+    kind === 'fleet'
+  )
+    return { kind };
   const route = NEW_CHAT_HANDOFF_ROUTES.find((entry) => entry === value.route);
   if (
     value.kind === 'repair' &&

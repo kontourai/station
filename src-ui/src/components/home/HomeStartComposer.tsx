@@ -54,7 +54,7 @@ import {
 } from '../chat-start/StartComposer';
 import type { StartPickerMenu } from '../chat-start/StartPickerMenus';
 import {
-  StartStationControl,
+  StationChoiceTrigger,
   useStartStationChoice,
 } from '../chat-start/StartStationControl';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
@@ -676,7 +676,7 @@ export function HomeStartComposer({
     (Boolean(signInTarget) ||
       (agent ? agentRunnability(agent).runnable : canHandOffSetup));
 
-  const { choosable: stationChoosable } = useStartStationChoice({
+  const stationChoice = useStartStationChoice({
     environmentId: agent
       ? start.modelChoiceFor(agent)?.environmentId
       : undefined,
@@ -924,7 +924,7 @@ export function HomeStartComposer({
         }
         lede={firstSession ? lede : undefined}
         firstRun={firstSession}
-        hideLocation={firstSession && !stationChoosable}
+        hideLocation={firstSession && !stationChoice.choosable}
         textareaRef={textareaRef}
         prompt={prompt}
         onPromptChange={(value) => {
@@ -937,14 +937,8 @@ export function HomeStartComposer({
           setMenu({ kind: 'model', trigger, agentSlug: agent?.slug })
         }
         stationControl={
-          <StartStationControl
-            environmentId={
-              agent ? start.modelChoiceFor(agent)?.environmentId : undefined
-            }
-            defaultEnvironment={viewModel.selectedProject?.defaultEnvironment}
-            canChoose={Boolean(agent)}
-            projectSelected={Boolean(viewModel.selectedProject)}
-            hideWhenFixed={firstSession}
+          <StationChoiceTrigger
+            {...stationChoice}
             disabled={
               pending ||
               contextPending ||
@@ -1114,7 +1108,7 @@ export function HomeStartComposer({
             search={agentSearch}
             onSearch={setAgentSearch}
             onFeedbackClear={() => setFeedback(null)}
-            onSetup={() => handOff({ kind: 'connections' })}
+            onSetup={(kind) => handOff({ kind })}
             onRepair={repair}
             enablePending={enabler.inFlight}
             onChooseProject={chooseProject}

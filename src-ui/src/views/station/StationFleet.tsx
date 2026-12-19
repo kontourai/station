@@ -59,13 +59,15 @@ import { peerStationLabel } from '../../utils/peerEnvironmentOptions';
 import { type FleetHost, FleetMap } from './FleetMap';
 import { RunnerCapacityControls } from './RunnerCapacityControls';
 import {
-  type StationHealth as Health,
-  peerHealth,
   peerTaskAccess,
   StationHostIcon,
   StationPeerSetup,
-  stationHealthBadges,
 } from './StationPeerSetup';
+import {
+  type StationHealth as Health,
+  peerHealth,
+  stationHealthBadges,
+} from './station-health';
 import { useStationPeers } from './useStationData';
 
 const NOT_REPORTED = 'Not reported';
@@ -231,7 +233,7 @@ function peerGuidance(peer: PeerCredentialSummary, health: Health) {
   if (health === 'unknown') return 'Station could not confirm this connection.';
   if (peer.readiness?.reason === 'identity-mismatch')
     return 'A different Station answered. Check the address with its owner before connecting again.';
-  if (health === 'offline')
+  if (health === 'offline' || health === 'unreachable')
     return 'Check that Station is running and reachable from this network.';
   if (health === 'recovering' || health === 'reconnecting')
     return 'Wait for the Station to reconnect before sending work.';
@@ -818,9 +820,11 @@ export default function StationFleet() {
   });
   return (
     <section className="station-section" aria-label="Execution hosts">
-      {canRead && canEnroll && peers.isSuccess && health === 'connected' && (
-        <StationPeerSetup />
-      )}
+      <StationPeerSetup
+        canEnroll={
+          canRead && canEnroll && peers.isSuccess && health === 'connected'
+        }
+      />
       {(!canRead || peersForbidden) && (
         <p>This sign-in can’t list saved task connections.</p>
       )}
