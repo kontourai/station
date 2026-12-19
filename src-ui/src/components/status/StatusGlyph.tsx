@@ -61,7 +61,7 @@ export function StatusGlyph({ state }: { state: SessionStateLabel }) {
       aria-label={presentation.ariaLabel}
     >
       {kind ? (
-        <LiveStatusGlyph kind={kind} animate={false} />
+        <LiveStatusGlyph kind={kind} animate={kind === 'working'} />
       ) : (
         presentation.glyph
       )}

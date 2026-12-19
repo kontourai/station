@@ -53,7 +53,9 @@ export function StatusChip({
     <StatusChipFrame
       tone={resolved}
       running={running}
-      glyph={kind && <LiveStatusGlyph kind={kind} animate={false} />}
+      glyph={
+        kind && <LiveStatusGlyph kind={kind} animate={kind === 'working'} />
+      }
       role={role}
       className={className}
     >
