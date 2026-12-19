@@ -214,6 +214,8 @@ export function CommandPalettePanel({
 
 /** `dock.session1` … `dock.session9` — the ⌘1–⌘9 chat-switch bindings. */
 const SESSION_SWITCH_SHORTCUT = /^dock\.session[1-9]$/;
+const NO_MESSAGE_MATCHES: never[] = [];
+const NO_COMMANDS: PaletteCommand[] = [];
 /**
  * The shortcut-backed commands that lead the Actions (`navigation-22` 4): New
  * chat and New project. They keep their live chord; every other shortcut
@@ -233,6 +235,7 @@ export function WorkspaceSearchBoundary({
   onClose: () => void;
   onCommands?: () => void;
   find?: import('./search/WorkspaceSearchPalette').GlobalFindShell;
+  projects?: import('./search/work-search-row').WorkSearchProject[];
   projectId?: string;
   initialFilter?: 'Messages';
 }) {
@@ -623,7 +626,7 @@ export function CommandPalette() {
     return () => window.clearTimeout(timer);
   }, [query]);
   const messageSearch = legacySearch?.data;
-  const messageMatches = messageSearch?.matches ?? [];
+  const messageMatches = messageSearch?.matches ?? NO_MESSAGE_MATCHES;
   const remoteSearchStates =
     messageSearch?.instances.filter(
       (instance) => instance.instanceId !== 'local',
@@ -761,7 +764,9 @@ export function CommandPalette() {
     copyLink,
   ]);
 
-  const commands = useMemo<PaletteCommand[]>(() => {
+  // The registry does not depend on the query, so a key reuses it (and the
+  // ranking's per-command text cache); only the Messages group follows it.
+  const registryCommands = useMemo<PaletteCommand[]>(() => {
     const list: PaletteCommand[] = [];
 
     // The shortcut editor and command palette consume the same live command
@@ -1144,34 +1149,6 @@ export function CommandPalette() {
       });
     }
 
-    // Transcript content is deliberately its own result group. Excerpts are
-    // plain React text children below; no HTML string or innerHTML path exists
-    // for model output, including when it contains markup-looking characters.
-    if (query.trim().length >= 2) {
-      for (const match of messageMatches) {
-        if (!match.agentSlug) continue;
-        const remote = chatFocusSource(match);
-        if (remote === null) continue;
-        list.push({
-          id: `message:${match.sourceInstanceId ?? 'local'}:${match.conversationId}:${match.messageId}`,
-          label: match.excerpt,
-          group: 'Messages',
-          detail: remote
-            ? `${match.role === 'user' ? 'You' : 'Agent'} · On ${remote.sourceInstanceName} · Remote opening is not available here; review its connection.`
-            : `${match.role === 'user' ? 'You' : 'Agent'} · Project: ${match.projectSlug ?? 'No project'} · Engine: ${match.engine ?? 'Unknown'}`,
-          closeOnRun: !remote,
-          run: () =>
-            openChatsStore.focus({
-              conversationId: match.conversationId,
-              agentSlug: match.agentSlug,
-              projectSlug: match.projectSlug,
-              messageId: match.messageId,
-              ...remote,
-            }),
-        });
-      }
-    }
-
     return list;
   }, [
     agents,
@@ -1189,9 +1166,7 @@ export function CommandPalette() {
     paneCatalog.entries,
     selectedProject,
     selectedProjectLayout,
-    messageMatches,
     openChats,
-    query,
     surfaceVisibilityFlags,
     settingsCommands,
     pluginPaletteCommands,
@@ -1203,6 +1178,46 @@ export function CommandPalette() {
     approvalCount,
     waitingChatCount,
   ]);
+
+  const searchesMessages = query.trim().length >= 2;
+  const messageCommands = useMemo<PaletteCommand[]>(() => {
+    if (!searchesMessages) return NO_COMMANDS;
+    // Transcript content is deliberately its own result group. Excerpts are
+    // plain React text children below; no HTML string or innerHTML path exists
+    // for model output, including when it contains markup-looking characters.
+    const list: PaletteCommand[] = [];
+    for (const match of messageMatches) {
+      if (!match.agentSlug) continue;
+      const remote = chatFocusSource(match);
+      if (remote === null) continue;
+      list.push({
+        id: `message:${match.sourceInstanceId ?? 'local'}:${match.conversationId}:${match.messageId}`,
+        label: match.excerpt,
+        group: 'Messages',
+        detail: remote
+          ? `${match.role === 'user' ? 'You' : 'Agent'} · On ${remote.sourceInstanceName} · Remote opening is not available here; review its connection.`
+          : `${match.role === 'user' ? 'You' : 'Agent'} · Project: ${match.projectSlug ?? 'No project'} · Engine: ${match.engine ?? 'Unknown'}`,
+        closeOnRun: !remote,
+        run: () =>
+          openChatsStore.focus({
+            conversationId: match.conversationId,
+            agentSlug: match.agentSlug,
+            projectSlug: match.projectSlug,
+            messageId: match.messageId,
+            ...remote,
+          }),
+      });
+    }
+
+    return list;
+  }, [searchesMessages, messageMatches]);
+  const commands = useMemo(
+    () =>
+      messageCommands.length > 0
+        ? [...registryCommands, ...messageCommands]
+        : registryCommands,
+    [registryCommands, messageCommands],
+  );
 
   // A leading `>` narrows the search to the Actions.
   const searched = useMemo(
@@ -1390,6 +1405,7 @@ export function CommandPalette() {
         onClose={close}
         onCommands={messagesOnly ? undefined : () => setWorkspaceSearch(false)}
         initialFilter={messagesOnly ? 'Messages' : undefined}
+        projects={projects}
       />
     );
 

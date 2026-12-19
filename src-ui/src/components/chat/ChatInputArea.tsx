@@ -28,7 +28,11 @@ import { useDockSlotDevice, useIsMobile } from '../../hooks/useIsMobile';
 import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import type { SlashCommand } from '../../hooks/useSlashCommands';
 import { DEFAULT_CHAT_SEND_MODE } from '../../lib/account-preference-values';
-import { commandQueryAt, mentionQueryAt } from '../../lib/composerTrigger';
+import {
+  commandQueryAt,
+  mentionQueryAt,
+  pullRequestQueryAt,
+} from '../../lib/composerTrigger';
 import { scaledPx } from '../../lib/font-preferences';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { modelChoiceKey } from '../../settings/modelPickerSelection';
@@ -88,6 +92,7 @@ import {
   composerDisplayValue,
   composerMentionWireLength,
   insertComposerMention,
+  insertComposerPullRequestReference,
   parseComposerTokens,
   reconcileComposerDisplay,
   sessionReferenceBlockReason,
@@ -97,6 +102,10 @@ import {
   draggedConversationReference,
   endConversationReferenceDrag,
 } from './conversationReferenceDrag';
+import type {
+  PullRequestReferenceChoice,
+  PullRequestReferenceTarget,
+} from './PullRequestReferenceMenu';
 import {
   UnconfirmedDiscardConfirm,
   useUnconfirmedDiscardDisclosure,
@@ -126,6 +135,16 @@ const AcpSessionModeFields = React.lazy(() =>
 const FileMentionAutocomplete = React.lazy(() =>
   import('./FileMentionAutocomplete').then((module) => ({
     default: module.FileMentionAutocomplete,
+  })),
+);
+const PullRequestReferenceMenu = React.lazy(() =>
+  import('./PullRequestReferenceMenu').then((module) => ({
+    default: module.PullRequestReferenceMenu,
+  })),
+);
+const PullRequestLinkOffer = React.lazy(() =>
+  import('./PullRequestLinkOffer').then((module) => ({
+    default: module.PullRequestLinkOffer,
   })),
 );
 const SessionReferencePicker = React.lazy(() =>
@@ -213,6 +232,12 @@ interface ChatInputAreaProps {
     isCurrent: () => boolean;
   };
   mentionAuthority?: string | null;
+  /**
+   * The conversation a `#` pull request menu lists for, in the Project
+   * `mentionProjectSlug` names. Present only when the Pull request references
+   * preview is on for this Station; absent, `#` is text.
+   */
+  pullRequestConversationId?: string;
   attachments: FileAttachment[];
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   onEnabledChange?: (element: HTMLTextAreaElement | null) => void;
@@ -571,6 +596,167 @@ const draftRowSizes = new WeakMap<
 >();
 
 /**
+ * Everything about the draft's box and text that decides where its lines
+ * wrap and how tall they stand. The mirror below copies these from the
+ * draft's computed style, because no stylesheet reaches inside its shadow
+ * root.
+ */
+const DRAFT_TEXT_METRICS = [
+  'box-sizing',
+  'padding-top',
+  'padding-right',
+  'padding-bottom',
+  'padding-left',
+  'border-top-style',
+  'border-right-style',
+  'border-bottom-style',
+  'border-left-style',
+  'border-top-width',
+  'border-right-width',
+  'border-bottom-width',
+  'border-left-width',
+  'overflow-x',
+  'overflow-y',
+  'scrollbar-gutter',
+  'scrollbar-width',
+  'font-family',
+  'font-size',
+  'font-size-adjust',
+  'font-style',
+  'font-weight',
+  'font-stretch',
+  'font-kerning',
+  'font-optical-sizing',
+  'font-feature-settings',
+  'font-variation-settings',
+  'font-variant-caps',
+  'font-variant-ligatures',
+  'font-variant-numeric',
+  'font-variant-east-asian',
+  'font-variant-alternates',
+  'font-variant-position',
+  'font-synthesis',
+  'line-height',
+  'letter-spacing',
+  'word-spacing',
+  'text-transform',
+  'text-indent',
+  'text-rendering',
+  'tab-size',
+  'white-space',
+  'white-space-collapse',
+  'text-wrap-mode',
+  'text-wrap-style',
+  'overflow-wrap',
+  'word-break',
+  'line-break',
+  'hyphens',
+  'direction',
+  'unicode-bidi',
+  'writing-mode',
+  'text-orientation',
+] as const;
+
+/**
+ * The draft's measuring twin: a textarea of the same width and text metrics,
+ * kept beside the draft for the draft's lifetime and given each new value.
+ *
+ * It lives in a closed shadow root and stays put. Inserting and removing a
+ * fresh clone on every key (what this did first) is a DOM insertion and a
+ * removal per key, and in this app every insertion schedules a `:has()`
+ * invalidation on each affected ancestor up to the root, two document-wide
+ * style passes per keystroke. Setting a textarea's value is not an insertion.
+ * The shadow root keeps the twin out of document selectors, so no stylesheet
+ * or `.chat-input textarea` query ever finds a second draft.
+ */
+interface DraftMirror {
+  mirror: HTMLTextAreaElement;
+  metrics: string;
+}
+const draftMirrors = new WeakMap<Element, DraftMirror>();
+
+function draftMirror(textarea: HTMLTextAreaElement): DraftMirror | null {
+  const parent = textarea.parentElement;
+  if (!parent) return null;
+  const existing = draftMirrors.get(parent);
+  if (existing?.mirror.isConnected) return existing;
+  const host = textarea.ownerDocument.createElement('span');
+  draftMeasurementMirrors.add(host);
+  host.setAttribute('aria-hidden', 'true');
+  // The fieldset is positioned and has no padding. The twin takes its full
+  // width, as the draft does, so it can join the draft's first layout instead
+  // of forcing an earlier one to read the draft's pixel width.
+  Object.assign(host.style, {
+    position: 'absolute',
+    top: '0',
+    left: '0',
+    width: '100%',
+    height: '0',
+    overflow: 'hidden',
+    visibility: 'hidden',
+    pointerEvents: 'none',
+    // The twin's own layout and paint stay inside this box: a new value
+    // invalidates nothing around it and never paints.
+    contain: 'strict',
+  });
+  const mirror = textarea.ownerDocument.createElement('textarea');
+  mirror.tabIndex = -1;
+  // Nothing reads the twin's words, so the browser need not check them.
+  mirror.spellcheck = false;
+  mirror.autocomplete = 'off';
+  Object.assign(mirror.style, {
+    display: 'block',
+    margin: '0',
+    width: '100%',
+    height: 'auto',
+    minHeight: '0',
+    maxHeight: 'none',
+    resize: 'none',
+  });
+  host.attachShadow({ mode: 'closed' }).append(mirror);
+  parent.appendChild(host);
+  const created = { mirror, metrics: '' };
+  draftMirrors.set(parent, created);
+  return created;
+}
+
+/**
+ * Stops React rewriting the draft's text node on every keystroke.
+ *
+ * For a controlled textarea React also sets `defaultValue` to each new value,
+ * and a textarea's default value is its text content: every key removed the
+ * draft's text node and inserted a new one. In this app any insertion or
+ * removal schedules a `:has()` invalidation on each affected ancestor up to
+ * the root, so each key paid for a document-wide style pass. Nothing reads
+ * the draft's default value (it is in no form to reset), so report the live
+ * value as the default: React then finds them equal and leaves the node be.
+ */
+function keepDraftTextNode(textarea: HTMLTextAreaElement): () => void {
+  const native = Object.getOwnPropertyDescriptor(
+    HTMLTextAreaElement.prototype,
+    'defaultValue',
+  );
+  const setNative = native?.set;
+  if (!setNative) return () => {};
+  // The draft it mounted with is still its text content, and would stay so
+  // after a send cleared the value. Empty it once, keeping the value (and
+  // with it the caret, at the end, as mounting left it).
+  if (textarea.textContent) {
+    const { value } = textarea;
+    setNative.call(textarea, '');
+    textarea.value = value;
+  }
+  Object.defineProperty(textarea, 'defaultValue', {
+    configurable: true,
+    get: () => textarea.value,
+    set: (value: string) => setNative.call(textarea, value),
+  });
+  return () => {
+    Reflect.deleteProperty(textarea, 'defaultValue');
+  };
+}
+
+/**
  * The textarea's auto-height, clamped to the viewport, and the draft's floor:
  * two lines (or its whole content, when shorter). In a short dock the draft
  * may shrink to the floor and scroll, never below it.
@@ -586,33 +772,15 @@ function sizeDraft(
 ): number | null {
   // Measure out of flow: collapsing the live draft lets the browser clamp
   // the pinned transcript while the composer is temporarily shorter (#3661).
-  const mirror = textarea.cloneNode(false) as HTMLTextAreaElement;
-  draftMeasurementMirrors.add(mirror);
-  mirror.removeAttribute('id');
-  mirror.removeAttribute('name');
-  mirror.setAttribute('aria-hidden', 'true');
-  mirror.tabIndex = -1;
-  mirror.value = textarea.value;
-  // The fieldset is positioned and has no padding. Both textareas can use
-  // its full width, so the mirror can join the draft's first layout instead
-  // of forcing an earlier one to read the draft's pixel width.
-  Object.assign(mirror.style, {
-    position: 'absolute',
-    top: '0',
-    left: '0',
-    visibility: 'hidden',
-    pointerEvents: 'none',
-    width: '100%',
-    height: 'auto',
-    minHeight: '0',
-    maxHeight: 'none',
-  });
-  const known = draftRowSizes.get(textarea);
-  if (known) mirror.rows = 1;
-  textarea.parentElement?.appendChild(mirror);
-  // Computed style is live. Read all of it before removing the mirror so
-  // a later read does not force another style pass on every key.
+  const twin = draftMirror(textarea);
+  if (!twin) return null;
+  const { mirror } = twin;
+  // Computed style is live. Read all of it before writing the twin so the
+  // reads cost one style pass on every key, not one per property.
   const style = getComputedStyle(textarea);
+  const textMetrics = DRAFT_TEXT_METRICS.map((name) =>
+    style.getPropertyValue(name),
+  );
   const fontSize = Number.parseFloat(style.fontSize) || 16;
   const line = Number.parseFloat(style.lineHeight) || fontSize * 1.2;
   const chrome =
@@ -620,9 +788,20 @@ function sizeDraft(
     (Number.parseFloat(style.paddingBottom) || 0) +
     (Number.parseFloat(style.borderTopWidth) || 0) +
     (Number.parseFloat(style.borderBottomWidth) || 0);
+  const signature = textMetrics.join('|');
+  if (twin.metrics !== signature) {
+    twin.metrics = signature;
+    DRAFT_TEXT_METRICS.forEach((name, index) =>
+      mirror.style.setProperty(name, textMetrics[index] ?? ''),
+    );
+  }
+  if (mirror.placeholder !== textarea.placeholder)
+    mirror.placeholder = textarea.placeholder;
+  mirror.value = textarea.value;
   // Only the intrinsic two-row minimum is independent of the draft and
   // wrapping width. Measure text at one row on every key, including deletes
   // and IME edits, without a second layout to rediscover the same minimum.
+  const known = draftRowSizes.get(textarea);
   const metrics = [
     style.fontFamily,
     style.fontSize,
@@ -633,7 +812,7 @@ function sizeDraft(
     textarea.rows,
   ].join('|');
   const minimum = known?.metrics === metrics ? known.height : 0;
-  if (known && !minimum) mirror.rows = textarea.rows;
+  mirror.rows = known && minimum ? 1 : textarea.rows;
   const measured = mirror.scrollHeight;
   const draftHeight = measured && Math.max(minimum, measured);
   let contentHeight = measured;
@@ -645,7 +824,6 @@ function sizeDraft(
       contentHeight = mirror.scrollHeight;
     }
   }
-  mirror.remove();
   // Not laid out (the composer mounted hidden, e.g. behind a phone's inbox):
   // a measurement of 0 would pin the draft at zero height until the next
   // keystroke. Leave it alone and let the caller measure again once shown.
@@ -775,6 +953,7 @@ function ChatInputAreaContent({
   mentionProjectSlug,
   mentionRequestScope,
   mentionAuthority,
+  pullRequestConversationId,
   hasQuotedContext = false,
   draftText,
   editingQueue = false,
@@ -1161,9 +1340,29 @@ function ChatInputAreaContent({
   const mentionKeyboardController = useRef<
     ((key: 'ArrowDown' | 'ArrowUp' | 'Enter') => boolean) | null
   >(null);
+  // Fences a menu choice's queued caret restore: a chat switch or any typing
+  // after the choice supersedes it.
   const mentionGeneration = useRef(0);
+  const [pullRequestQuery, setPullRequestQuery] = useState<{
+    start: number;
+    end: number;
+    query: string;
+  } | null>(null);
+  const [pullRequestLinkOffer, setPullRequestLinkOffer] = useState<
+    PullRequestReferenceChoice['reference'] | null
+  >(null);
   // The command and `/model` lists take their keys from this textarea, which
   // names the highlighted row through aria-activedescendant.
+  // Built here, not by the conversation that loads at Home's first paint.
+  const pullRequestReferences: PullRequestReferenceTarget | undefined =
+    pullRequestConversationId && mentionProjectSlug && mentionRequestScope
+      ? {
+          projectSlug: mentionProjectSlug,
+          sessionId,
+          conversationId: pullRequestConversationId,
+          requestScope: mentionRequestScope,
+        }
+      : undefined;
   const menuListboxId = React.useId();
   const [menuActiveDescendant, setMenuActiveDescendant] = useState<
     string | undefined
@@ -1186,6 +1385,8 @@ function ChatInputAreaContent({
   useEffect(() => {
     mentionGeneration.current += 1;
     setMentionQuery(null);
+    setPullRequestQuery(null);
+    setPullRequestLinkOffer(null);
     draggedSessionReference.current = null;
     setSessionReferencesOpen(false);
   }, [
@@ -1194,6 +1395,8 @@ function ChatInputAreaContent({
     mentionAuthority,
     mentionRequestScope?.apiBase,
     mentionRequestScope?.authorityKey,
+    pullRequestReferences?.conversationId,
+    pullRequestReferences?.requestScope.authorityKey,
   ]);
   const engineId = parseEngineId(acpApproval?.engineId ?? executionEngineId);
   const sessionEngineId =
@@ -1332,6 +1535,46 @@ function ChatInputAreaContent({
   const mentionAutocompleteOpen = Boolean(
     mentionQuery && mentionAutocompleteAvailable,
   );
+  const pullRequestTarget = childReply ? undefined : pullRequestReferences;
+  const syncPullRequestQuery = (value: string, cursor: number) => {
+    const trigger = pullRequestTarget
+      ? pullRequestQueryAt(value, cursor)
+      : null;
+    setPullRequestQuery(trigger ? { ...trigger, end: cursor } : null);
+  };
+  const pullRequestMenuOpen = Boolean(
+    !startPending && pullRequestQuery && pullRequestTarget,
+  );
+  const selectPullRequest = (choice: PullRequestReferenceChoice) => {
+    if (!pullRequestQuery) return;
+    const generation = mentionGeneration.current;
+    const { reference } = choice;
+    const next = insertComposerPullRequestReference(
+      input,
+      pullRequestQuery.start,
+      pullRequestQuery.end,
+      {
+        ref: reference.ref,
+        provider: reference.provider,
+        host: reference.host,
+        repository: reference.repository,
+        url: reference.url,
+        title: reference.title,
+      },
+    );
+    onInputChange(next);
+    updateFromInput?.(next, commandQueryAt(next));
+    setPullRequestQuery(null);
+    setPullRequestLinkOffer(choice.linked ? null : reference);
+    requestAnimationFrame(() => {
+      if (mentionGeneration.current !== generation) return;
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+      textarea.focus();
+      const cursor = pullRequestQuery.start + reference.ref.length + 2;
+      textarea.setSelectionRange(cursor, cursor);
+    });
+  };
   const modelArgumentMenuOpen =
     !startPending &&
     !childReply &&
@@ -1342,7 +1585,8 @@ function ChatInputAreaContent({
   // conversation still opening) opens no selector.
   const commandMenuOpen =
     !startPending && !childReply && commandQuery !== null && !disabled;
-  const menuListboxOpen = modelArgumentMenuOpen || commandMenuOpen;
+  const menuListboxOpen =
+    modelArgumentMenuOpen || commandMenuOpen || pullRequestMenuOpen;
   const activeListboxId = mentionAutocompleteOpen
     ? mentionListboxId
     : menuListboxOpen
@@ -1359,6 +1603,7 @@ function ChatInputAreaContent({
     if (!modelPickerOpen)
       updateFromInput?.(value, commandQueryAt(value, caret));
     syncMentionQuery(value, caret);
+    syncPullRequestQuery(value, caret);
   };
   const selectCommand = (command: SlashCommand) => {
     // The menu opens only for the message's first word. With more text after
@@ -1452,6 +1697,14 @@ function ChatInputAreaContent({
     visualViewport.height,
   ]);
 
+  // React keeps a controlled textarea's default value (its text content) in
+  // step with its value; see keepDraftTextNode.
+  useLayoutEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    return keepDraftTextNode(textarea);
+  }, [textareaRef]);
+
   // Owns the observers and the dock-level reservation. It must not depend on
   // `input`: a keystroke would otherwise rebuild both observers and re-run
   // the forced-reflow measurement for every character.
@@ -1471,11 +1724,21 @@ function ChatInputAreaContent({
     };
     let draftWidth = textarea.clientWidth;
     const body = root.parentElement;
+    // Not rendered (a phone's Inbox covers the reader with `hidden`): every
+    // reading below would be zero, and acting on them leaves the composer
+    // squeezed, its actions unstacked and the transcript without its padding
+    // (data-composer-priority), shifting the reader's place when it returns.
+    // Keep the last reservation instead and redo it as soon as a resize
+    // shows the composer, before that frame paints.
+    const rendered = () => root.getClientRects().length > 0;
+    let reserveWhenShown = false;
     // The composer reserves room for that floor plus every row that does not
     // shrink (chips, messages, controls). Without this the dock squeezed the
     // composer itself and the controls row painted over the draft; with it,
     // the banner and the transcript give way instead.
     const reserve = () => {
+      reserveWhenShown = !rendered();
+      if (reserveWhenShown) return;
       // A sideways cover leaves little room beside Send. Stack actions when
       // the visible chat body can fit the draft, controls and a few lines
       // of transcript. The body already excludes the keyboard and header.
@@ -1654,7 +1917,7 @@ function ChatInputAreaContent({
     let frame = 0;
     let disposed = false;
     const placeNow = () => {
-      if (body?.classList.contains('chat-dock__body'))
+      if (body?.classList.contains('chat-dock__body') && rendered())
         placeStatusRow(body, root);
     };
     const flushReserve = () => {
@@ -1700,8 +1963,12 @@ function ChatInputAreaContent({
     // the status row back into the composer before that frame paints (the
     // reservation waits a frame).
     const observer = new ResizeObserver(() => {
-      placeNow();
-      scheduleReserve();
+      // Shown again: a frame's wait would paint the reservation it skipped.
+      if (reserveWhenShown && rendered()) flushReserve();
+      else {
+        placeNow();
+        scheduleReserve();
+      }
     });
     const observeRows = () => {
       observer.disconnect();
@@ -2080,6 +2347,16 @@ function ChatInputAreaContent({
         {composerNotice && (
           <p className="chat-input__composer-notice">{composerNotice}</p>
         )}
+        {pullRequestLinkOffer && pullRequestTarget && (
+          <React.Suspense fallback={null}>
+            <PullRequestLinkOffer
+              key={`${pullRequestLinkOffer.repository.owner}/${pullRequestLinkOffer.repository.name}#${pullRequestLinkOffer.ref}`}
+              target={pullRequestTarget}
+              reference={pullRequestLinkOffer}
+              onDone={() => setPullRequestLinkOffer(null)}
+            />
+          </React.Suspense>
+        )}
         <div className="chat-input__activity" ref={activityRef}>
           {activity}
           {phoneCompact &&
@@ -2329,6 +2606,19 @@ function ChatInputAreaContent({
                 />
               </React.Suspense>
             )}
+          {pullRequestMenuOpen && pullRequestQuery && pullRequestTarget && (
+            <React.Suspense fallback={null}>
+              <PullRequestReferenceMenu
+                target={pullRequestTarget}
+                query={pullRequestQuery.query}
+                listboxId={menuListboxId}
+                keyboardController={menuKeyboardController}
+                onActiveDescendantChange={setMenuActiveDescendant}
+                anchorRef={textareaRef}
+                onSelect={selectPullRequest}
+              />
+            </React.Suspense>
+          )}
           {modelArgumentMenuOpen && modelQuery !== null && (
             <React.Suspense fallback={null}>
               <ModelSelectorAutocomplete
@@ -2443,9 +2733,12 @@ function ChatInputAreaContent({
               // The file picker is portaled out of the composer, so it no
               // longer hides with it; close it like the other pickers.
               setMentionQuery(null);
+              setPullRequestQuery(null);
             }}
             onChange={(e) => {
               if (startPending) return;
+              // Typing supersedes a caret restore a menu choice queued.
+              mentionGeneration.current += 1;
               const next = childReply
                 ? e.target.value
                 : reconcileComposerDisplay(input, e.target.value);
@@ -2454,6 +2747,7 @@ function ChatInputAreaContent({
               lastSyncedCaret.current = { value: next, caret };
               updateFromInput?.(next, commandQueryAt(next, caret));
               syncMentionQuery(next, caret);
+              syncPullRequestQuery(next, caret);
             }}
             onSelect={(e) => {
               // Moving the caret (arrows, a click, a tap) re-reads the triggers,
@@ -2649,11 +2943,18 @@ function ChatInputAreaContent({
                 e.key === 'Escape' &&
                 (commandQuery !== null ||
                   modelQuery !== null ||
-                  mentionQuery !== null)
+                  mentionQuery !== null ||
+                  pullRequestQuery !== null)
               ) {
+                // The composer consumed this Escape by closing its menu; an
+                // outer handler (a dock that closes on Escape) must not also
+                // act on it. The menu's own listener does the same once it is
+                // attached, which can be after the first render (#6692).
                 e.preventDefault();
+                e.stopPropagation();
                 closeAll?.();
                 setMentionQuery(null);
+                setPullRequestQuery(null);
                 return;
               }
 

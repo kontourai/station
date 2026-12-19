@@ -8,17 +8,20 @@ import {
   usePendingPairingApproval,
 } from '@kontourai/station-connect';
 import { pendingMatchNumberDescription } from '@kontourai/station-contracts/match-number-display';
-import { telemetry, useAttentionQuery } from '@kontourai/station-sdk';
+import { telemetry } from '@kontourai/station-sdk';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { afterHomeStartPaint } from '../../app-shell/after-home-paint';
+import { idleAfterHomeStartPaint } from '../../app-shell/after-home-paint';
 import { APP_DESTINATION_REGISTRY } from '../../app-shell/destination-registry';
-import { useApiBase } from '../../contexts/ApiBaseContext';
+import {
+  useApiBase,
+  useHostRequestAuthorityScope,
+} from '../../contexts/ApiBaseContext';
 import { useAccountPreview } from '../../hooks/useAccountPreview';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
-import { useAttentionPendingTotal } from '../../hooks/useAttentionPendingTotal';
 import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
 import { useMenuTriggerToggle } from '../../hooks/useMenuTriggerToggle';
+import { useScopedAttention } from '../../hooks/useScopedAttention';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { recordStationUse } from '../../lib/recentStations';
 import { retryableUiChunk } from '../../lib/retryableUiChunk';
@@ -30,6 +33,7 @@ import {
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
+import { needsYouAttentionTotal } from '../../utils/attention';
 import { resolveAgentExecution } from '../../utils/execution';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { selectHelpPromptTarget } from '../agent-selection-policy';
@@ -214,15 +218,6 @@ function StationSwitchShortcut({ onToggle }: { onToggle: () => void }) {
   return null;
 }
 
-function warmHelpOnIdle(preload: () => void): () => void {
-  if (typeof globalThis.requestIdleCallback === 'function') {
-    const handle = globalThis.requestIdleCallback(preload, { timeout: 2_000 });
-    return () => globalThis.cancelIdleCallback?.(handle);
-  }
-  const timer = setTimeout(preload, 0);
-  return () => clearTimeout(timer);
-}
-
 export function HeaderActions({
   currentView,
   showHelp,
@@ -262,16 +257,7 @@ export function HeaderActions({
       setKeepHelpMounted(true);
       return;
     }
-    const preload = () => setKeepHelpMounted(true);
-    if (!onHome) return warmHelpOnIdle(preload);
-    let cancelIdle: (() => void) | undefined;
-    const stopWatching = afterHomeStartPaint(() => {
-      cancelIdle = warmHelpOnIdle(preload);
-    });
-    return () => {
-      stopWatching();
-      cancelIdle?.();
-    };
+    return idleAfterHomeStartPaint(onHome, () => setKeepHelpMounted(true));
   }, [keepHelpMounted, onHome, showHelp]);
   const profile = usePlatformProfile();
   const stationConditions = useStationConditions();
@@ -312,17 +298,15 @@ export function HeaderActions({
     pendingApproval: pendingApproval !== null,
     failureStreak: connFailureStreak,
   });
-  const { data: attention } = useAttentionQuery(apiBase);
-  // The same count the bell's list and the Inbox page's heading read: a row
-  // marked done and waiting behind its Undo is already gone from all three.
-  const attentionPending = useAttentionPendingTotal(attention);
+  const authority = useHostRequestAuthorityScope();
+  const { attention } = useScopedAttention(authority);
   const notificationDestination = APP_DESTINATION_REGISTRY.get('notifications');
   if (!notificationDestination) {
     throw new Error('Notifications destination is not registered');
   }
   const notificationLabel = notificationDestination.label();
   const notificationBadge = notificationDestination.badge?.({
-    attentionCount: attentionPending,
+    attentionCount: needsYouAttentionTotal(attention),
   });
   // Sticky: once the panel has been opened it stays mounted for the rest of the
   // session, so closing it never runs its pending-dismiss unmount flush.

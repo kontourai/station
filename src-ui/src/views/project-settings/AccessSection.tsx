@@ -1,3 +1,4 @@
+import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import './project-access.css';
 import { useAttentionQuery } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
@@ -127,9 +128,7 @@ function StationSharingActions({
       {showSetup && <SharingSetupButton />}
       {refresh ??
         (!reviewing && (
-          <Button onClick={() => navigate('/notifications')}>
-            Browser requests
-          </Button>
+          <Button onClick={() => navigate(INBOX_PATH)}>Browser requests</Button>
         ))}
     </ResponsiveSurfaceActions>
   );
@@ -493,7 +492,7 @@ function AccessPanel({
                       mode: 'pair-host',
                       focusRequestId: requests[0],
                     });
-                  else navigate('/notifications');
+                  else navigate(INBOX_PATH);
                 }}
               >
                 Review

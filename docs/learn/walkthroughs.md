@@ -77,16 +77,15 @@ owns runtime observations.
 
 ## Inspect an approval
 
-An attention item can point to an exact pending request. An approval answers
-on its row: **Details** shows the request, and **Approve once** or **Deny**
-answers that exact version. A review request opens **Inspect request**,
-pictured below; **Request identity** exposes the underlying identifiers, and
-opening the panel does not approve the action.
+The Inbox can show an exact pending approval. Read the full command or tool
+arguments before choosing **Approve once** or **Deny**. Expand a clipped command
+with **Show all**. **Details** shows who asked and when. When the row needs
+more information, **Open chat** takes you to the request's review path.
 
-![A request inspector with Deny and Approve once actions.](media/inspect-request.png)
+The capture shows the request inspector from an earlier version. **Open chat** now sits beside **Close**.
+**Request identity** still shows the inspected identifiers.
 
-The picture predates the shared dialog layout: the link under the buttons now
-reads **Open chat**, and it sits in a footer beside **Close**.
+![An archived capture of the exact-request inspector.](media/inspect-request.png)
 
 This example uses a controlled provider behind real request routes and an event
 store. It inspects a synthetic file-read request without deciding it or contacting
@@ -120,9 +119,13 @@ Those counts describe this capture, not a fixed application limit or the latest
 repository. The record identifies the snapshot and attributes its purpose text
 to the module map. No model, embedding service or vector index was used.
 
-Follow the [repository graph guide](../guides/repository-knowledge-graph.md) to
-create a fresh snapshot, or the [Knowledge Library example](../../examples/knowledge-library/README.md)
-to understand the UI and its read-only permissions.
+To create a fresh snapshot, follow the [repository graph example](../../examples/repository-knowledge-graph/README.md#export-without-changing-a-store):
+export the graph, then import it into a separate Station. A first import of
+this repository makes about 4,600 paced writes, so expect it to take around
+20 minutes; a run stopped at its deadline resumes when you repeat the command.
+The [repository graph guide](../guides/repository-knowledge-graph.md) explains
+what the records and links mean, and the [Knowledge Library example](../../examples/knowledge-library/README.md)
+explains the UI and its read-only permissions.
 
 ## Follow the implementation
 

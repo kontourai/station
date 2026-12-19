@@ -905,16 +905,13 @@ unavailable and is never recreated through the old receipt. Existing catalog
 visibility, namespace convergence and Project revision checks still apply.
 Recovery metadata does not install a layout or change its execution grants.
 
-The New Project UI retains operator creation intent and its selected starter in
-browser local storage, partitioned by Station/account. It reads the server
-receipt after reload and only continues on an explicit action. A lost create or
-starter response does not choose a different starter or create another Project.
-Corrupt browser state must be explicitly set aside; failed browser storage
-prevents dispatch. Setting aside only clears browser recovery selection and
-preserves Projects, checkouts and server receipts. For callers whose capability
-is false, or a Station predates the capability endpoint and returns 404, creation
-uses the existing path without this durable-recovery claim. Other capability
-errors block dispatch until checked again.
+The New Project UI retains the operator's creation intent in browser storage,
+partitioned by Station and account. **Finish setup** checks the exact server
+receipt when creation could not be confirmed. Earlier browser records with a
+starter can open an existing Project directly. A lost create response keeps
+the same Project reservation. **Set this aside** clears the browser selection
+and keeps Projects, checkouts and server receipts. A Station that predates the
+availability endpoint uses the ordinary creation path.
 
 ## Repository acquisition
 
@@ -932,11 +929,12 @@ provider calls and at response-body release.
 `POST /api/projects/repository-acquisitions` accepts
 `{requestId, sourceUrl, sourceRef?, subdirectory?}`. Retain the UUID `requestId` across uncertain
 responses. This host-local operation uses the operator's Git configuration;
-operator authority is required for every read and write. Agent-originated
-internal requests and delegated or paired-device credentials are refused, even
-when the device can run commands. That refusal is 403 with
-`code: "repository_operator_required"`; other 403s on these paths come from
-request admission (origin, device scope, sign-in) and carry their own codes.
+operator authority is required for every read and write. The operator can start,
+cancel, or retry from their own paired device or tailnet browser. Project route
+admission returns 404 to members. Agent-originated internal requests that reach
+the acquisition routes receive 403 with `code: "repository_operator_required"`.
+Other request admission refusals, including origin, device scope and sign-in,
+carry their own codes.
 
 The response is `{success:true,data}` where `data.phase` is `acquiring`, `ready`,
 `failed` or `cancelled`. A ready receipt includes `checkoutPath`, `canonicalRemote` and
@@ -988,11 +986,19 @@ release. Reusing a default-branch receipt retains its pinned commit even if the
 remote default has since moved.
 
 `POST /api/projects/repository-acquisitions/:id/cancel` records durable
-cancellation for an acquiring or failed operation (404 if absent; 409 if already
-ready). Cancellation is idempotent, preserves files and prevents later success
-publication or reuse of that request ID, including after restart. It does not
-terminate an in-flight Git subprocess; that command retains its existing bounded
-deadline. Cancellation and terminal publication share a cross-process lock.
+cancellation for an acquiring or failed operation (404 if absent, 409 if already
+ready). Cancel and retry require current in-person operator authority. Cancel
+stops the clone child owned by this process and waits up to five seconds for
+the operation to settle. It then removes the partial checkout when the owned
+path is safe and no Project uses it. The receipt remains cancelled across
+restart. `cleanup: 'pending'` records work for the next startup sweep.
+Cancellation and terminal publication share a cross-process lock.
+
+At startup an abandoned `acquiring` receipt becomes `failed` with
+`interrupted: true` and a fixed restart message. The sweep tries partial
+checkout cleanup, pending cleanup, and unclaimed checkouts from older cancelled
+acquisitions. A verified checkout, a corrupt
+receipt and a record locked by a live process are kept.
 
 The request retains an explicit clone transport rather than deriving one from a
 canonical identity. Clone, remote read, commit resolution and detached checkout
@@ -1000,7 +1006,7 @@ are bounded. The shared Git runner disables hooks. Before checkout, acquisition
 refuses unsafe repository-local configuration and excludes system/global Git
 configuration so repository attributes cannot select installed filters. Clone
 transport still uses the operator's configured authentication.
-Earlier directories are retained on failure or retry. Receipt publication failure
+Ordinary failures retain their directories for diagnosis. Receipt publication failure
 preserves uncertainty; inspect the operation before retrying. These endpoints do
 not create a Project, install dependencies, authorize setup or promise that a
 previously acquired directory remains unchanged.
@@ -2879,6 +2885,25 @@ is enabled and the request names a readable thread in the Project, Station
 tries to link the returned PR to its conversation. Check `linkStatus`
 separately from creation. If the link failed, link the PR that was created.
 
+### Pull request references
+
+`GET /api/pull-requests/references` serves the composer's `#` menu while the
+`pull-request-references` Feature Preview is on; off, it answers the typed
+`feature_preview_disabled` 404. It takes `project` and optional `thread`, like
+`/context`, and at most one of `q` (1–100 characters, searched by the
+provider) or `ref` (a pull request number). With neither it lists up to 50
+recent pull requests in any state; `q` returns up to 20 matches; `ref` returns
+the one match or an empty list. Each row carries identity, title, state,
+draft, author and URL only (`PullRequestReferences` in
+[contracts](contracts.md)). `available: false` says why nothing can be listed,
+with `cause` `no-remote`, `unsupported-forge` or `no-provider` when known. A
+provider without a narrow reference read answers `q` with its recent list and
+`searchUnsupported: true`. Answers for one repository are reused for 30
+seconds (64 at most); failed reads are not kept. Every request is admitted
+first, and a caller whose access changes during the forge read gets 403. See
+the [route](../../src-server/routes/pull-requests/pull-request-routes.ts) and
+[reads](../../src-server/services/pull-requests/pull-request-reference-reads.ts).
+
 ### Pull request agent feedback
 
 Behind the `pull-request-agent-feedback` Feature Preview (every route answers
@@ -4578,7 +4603,7 @@ out, is the
 A verified Station Owner acting in person can use `PUT /config/app` to
 change `defaultApprovalMode`, `approvalGuardian`,
 `defaultWorkspaceIsolation`, `noProjectChatFolder`, `confinedNetwork`,
-`registryTrust` or `mcpUiHost`. A Member's request to change one of these
+`registryTrust`, `mcpUiHost` or `chatHostImages`. A Member's request to change one of these
 fields returns 403 `command-not-granted` with `persisted: false`. A patch
 that repeats the currently stored value can save other fields it is
 authorized to change.
@@ -8634,9 +8659,15 @@ Retrying with the same `clientTurnId` requires the original snapshot.
 Observation-bearing sends use live foreground dispatch, so a busy reply may
 need to be resent after the current turn finishes.
 
-The default-off coordinator-picture preview, which also needs
-`coordinator-session`, adds
-`GET /api/orchestration/coordinator/picture` for the person's readable notes.
+With the `coordinator-session` preview on,
+`GET /api/orchestration/coordinator/picture` returns the person's readable
+notes, or none while they have no readable designation (a removed
+coordinator's notes are kept and return with the next designation). While
+the preview is off, these reads and writes refuse with
+`feature_preview_disabled` naming `coordinator-session`. The former
+`coordinator-picture` switch graduated on 2026-12-18; for older clients,
+personal hosts list it in `GET /api/feature-previews` as enabled with
+`graduated: true`, and it has no writable switch.
 A bound designated coordinator reads and writes its own picture through
 `GET` and `POST /api/orchestration/station-control/coordinator-picture`.
 The POST accepts `conversationId`, `status` (`in-flight`, `waiting`, `finished`

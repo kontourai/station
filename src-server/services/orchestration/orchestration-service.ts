@@ -26,6 +26,7 @@ import {
   type AttentionRequestInspection,
   type AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
+import { observePeerRequestInstance } from '@kontourai/station-contracts/attention-request-instance';
 import {
   type AutopilotGrant,
   type AutopilotPosture,
@@ -263,6 +264,7 @@ import {
   ClientTurnInputConflictError,
   PersonAuthoredTurnRequiredError,
   ProviderTurnEndedError,
+  RelayedTurnRefusedError,
   SendTurnRefusedError,
   SessionStartRefusedError,
 } from '../../providers/adapter-shape.js';
@@ -388,7 +390,6 @@ import {
   ContinuationWorkspaceError,
   legacyWorktreeContinuationRefusal,
 } from '../execution-target/continuation-workspace-error.js';
-import type { FeaturePreviewSelector } from '../feature-previews/feature-preview-registry.js';
 import type {
   AttachFlowEvidenceOptions,
   FlowRunService,
@@ -1330,11 +1331,12 @@ interface OrchestrationServiceOptions {
    */
   finishedSessionParkAfterMs?: number;
   /**
-   * The `chat-host-images` Feature Preview: host images a settled reply
+   * Chat images from the host (`AppConfig.chatHostImages`, read through
+   * `ChatHostImagesSetting`): while it reads on, host images a settled reply
    * names are copied into the attachment store, and agents are told how to
    * name them. Absent means off.
    */
-  hostImagesPreview?: FeaturePreviewSelector;
+  hostImagesEnabled?: () => boolean;
   /** How often idle sessions are checked. Default {@link IDLE_SESSION_SWEEP_MS}. */
   idleSessionSweepMs?: number;
   /**
@@ -1701,6 +1703,8 @@ function samePeerPendingRequest(
 ): boolean {
   return (
     a.id === b.id &&
+    a.instanceId === b.instanceId &&
+    a.instanceEventId === b.instanceEventId &&
     a.type === b.type &&
     a.title === b.title &&
     a.eventId === b.eventId &&
@@ -3895,7 +3899,7 @@ export class OrchestrationService {
       },
     );
     this.hostImages = new HostImageTurnCapture({
-      preview: options.hostImagesPreview,
+      enabled: options.hostImagesEnabled,
       eventStore: options.eventStore,
       sessionCwd: (threadId) =>
         this.sessionReadModel.get(threadId)?.cwd ??
@@ -6174,9 +6178,18 @@ export class OrchestrationService {
       Array.from(reported.threadId).length <= ATTENTION_REQUEST_ID_MAX_CHARS
         ? { eventId: reported.eventId, threadId: reported.threadId }
         : undefined;
+    const observationId = `peer-pending-request:${threadId}:${crypto.randomUUID()}`;
     const next = id
       ? {
           id,
+          ...observePeerRequestInstance(
+            input.environmentId,
+            input.taskId,
+            id,
+            observationId,
+            binding?.eventId,
+            current,
+          ),
           ...(isPeerRequestType(reported?.type) ? { type: reported.type } : {}),
           ...(title ? { title: boundedPeerRequestTitle(title) } : {}),
           ...(binding ?? {}),
@@ -6207,7 +6220,7 @@ export class OrchestrationService {
     )
       return false;
     this.projectAndPublishEvent({
-      eventId: `peer-pending-request:${threadId}:${crypto.randomUUID()}`,
+      eventId: observationId,
       provider: session.provider,
       threadId,
       createdAt: new Date().toISOString(),
@@ -11757,7 +11770,7 @@ export class OrchestrationService {
               : undefined,
             recoveryNote,
           ].filter((part): part is string => part !== undefined);
-          // The chat-host-images preview's one line, on the same first turn.
+          // The Chat images from the host line, on the same first turn.
           const pendingHostImageGuide =
             current && engineContextFirstTurn && !resumedNativeConversation
               ? await this.hostImages.instructionFor(submittedInput.threadId)
@@ -12891,6 +12904,10 @@ export class OrchestrationService {
                             const settled = boundary.recordDefinitiveRefusal(
                               new Date().toISOString(),
                             );
+                            if (error instanceof RelayedTurnRefusedError)
+                              error.finishAfterSettlement(
+                                settled.kind === 'applied',
+                              );
                             if (settled.kind !== 'applied')
                               throw new SessionTurnStartIndeterminateError();
                             if (turnInput.invocationId)
@@ -12929,6 +12946,10 @@ export class OrchestrationService {
                               turnInput.clientTurnId ??
                               turnInput.threadId,
                           );
+                          if (error instanceof RelayedTurnRefusedError)
+                            error.finishAfterSettlement(
+                              retired.kind === 'applied',
+                            );
                           if (retired.kind !== 'applied') {
                             claimOutcome = 'retain';
                             boundary.indeterminate(new Date().toISOString());
@@ -18113,8 +18134,8 @@ export class OrchestrationService {
 
   /**
    * Ends every session's server log grant and cancels every open log
-   * approval, as when the chat approval preview is turned off: turning it
-   * back on asks the owner again.
+   * approval, as when the `chatServerLogApproval` setting is turned off:
+   * turning it back on asks the owner again.
    */
   revokeServerLogReads(): void {
     this.serverLogReadGrants.clear();

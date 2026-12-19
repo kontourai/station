@@ -440,6 +440,9 @@ export function MutableSessionDetail({
             {headerScrollsWithCleanup && detailHeader}
             <SessionDetailErrors
               failureText={failureText}
+              failureCode={
+                failureText ? session.terminalAttribution?.code : undefined
+              }
               failureNote={failureNote}
               onDismissFailure={acknowledgeFailure}
               dismissFailurePending={acknowledgeFailurePending}

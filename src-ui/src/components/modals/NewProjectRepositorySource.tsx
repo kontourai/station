@@ -1,3 +1,4 @@
+import type { RepositoryAcquisition } from '@kontourai/station-contracts/project';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
@@ -64,7 +65,7 @@ function RepositorySourceControls({
     cancel,
     clear,
     operation,
-    record,
+    record: currentRecord,
     requestId,
     reusable,
     reuse,
@@ -74,6 +75,7 @@ function RepositorySourceControls({
     sourceFailure,
     storageError,
   } = useRepositoryAcquisition({ scope, onRestoreSource: restoreSource });
+  const record: RepositoryAcquisition | undefined = currentRecord;
   const search = new URLSearchParams({ sourceUrl: sourceUrl.trim() });
   if (sourceRef.trim()) search.set('sourceRef', sourceRef.trim());
   if (subdirectory.trim()) search.set('subdirectory', subdirectory.trim());

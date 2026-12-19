@@ -3,7 +3,7 @@ import { ANSWER_SHARE_PERMALINK_PATH } from '@kontourai/station-contracts/answer
 import { setClientOriginResolver } from '@kontourai/station-sdk/client-origin';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { afterHomeStartPaint } from './app-shell/after-home-paint';
+import { afterFirstView } from './app-shell/after-home-paint';
 import { buildInfo } from './build-info';
 import { BrandingThemeBridge } from './components/BrandingThemeBridge';
 import { LazyBoundary } from './components/LazyBoundary';
@@ -79,6 +79,7 @@ import { ConversationWorkStateProvider } from './components/chat-dock/useConvers
 import { DeferredCapabilityBoundary } from './components/DeferredCapabilityBoundary';
 import { LazyNotificationContainer } from './components/notifications/LazyNotificationContainer';
 import { StartupHandoff } from './components/StartupHandoff';
+import { StartupScreen } from './components/StartupScreen';
 import { UndoableActionShortcut } from './components/undo/UndoableActionShortcut';
 import { ActiveChatsProvider } from './contexts/ActiveChatsContext';
 import { AnalyticsProvider } from './contexts/AnalyticsContext';
@@ -169,22 +170,7 @@ const loadMobileConnectionStartup = async () => {
 
 // Only defer for the Home composer. A chat link can open over Home
 // without painting that composer, so it needs its providers on arrival.
-const registerVoice = () => void import('./providers/voice/index');
-const entryQuery = new URLSearchParams(window.location.search);
-if (
-  ['/', '/home'].includes(window.location.pathname) &&
-  !entryQuery.has('chat') &&
-  entryQuery.get('dock') !== 'open'
-) {
-  const timer = window.setTimeout(() => {
-    unsubscribe();
-    registerVoice();
-  }, 30000);
-  const unsubscribe = afterHomeStartPaint(() => {
-    window.clearTimeout(timer);
-    registerVoice();
-  });
-} else registerVoice();
+afterFirstView(() => void import('./providers/voice/index'));
 
 // The recovery boundary mounts this bootstrap under the authority query
 // client only after plugin admission. Keep its client bundle off first paint.
@@ -217,7 +203,8 @@ function ShellRecovery({ children }: { children: React.ReactNode }) {
           />
         ),
       }}
-      pending={<SkeletonBlock label="Loading Station" />}
+      // A step of opening Station: at launch the splash covers it.
+      pending={<StartupScreen message="Loading Station" />}
     />
   );
 }
@@ -369,8 +356,8 @@ function renderApp(): void {
     );
     return;
   }
-  // A notification link loaded cold names its Station: hold its conversation
-  // back from the URL until the opener knows which Station that is. A
+  // Hold cold alert targets back from the URL until the opener verifies
+  // their Station. A
   // navigation before then supersedes it.
   if (!isAccountPath && !isSharedAnswerPath) {
     installNavigationPosition(() => navigationStore.getHistoryIndex());

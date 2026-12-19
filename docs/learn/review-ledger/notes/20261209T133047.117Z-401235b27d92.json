@@ -1,0 +1,7 @@
+{
+  "revision": "4db77b9fe476dd8b663cc3b418e1804a401e81d0",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Reviewed the updated Attention contract text with sparse peer replay, the bound answer route and receipt retirement through the scoped query cache.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

@@ -162,7 +162,9 @@ test('#4692: Comfortable is the 13px default; Compact is 12.5px body and keeps t
     }
     await page.setViewportSize({ width: 390, height: 844 });
 
-    expect((await measure('compact')).motion).toBe('0.2s');
+    // Station's base step is the kit's --k-dur, resolved through the real
+    // cascade (tokens.css reads it with var()).
+    expect((await measure('compact')).motion).toBe('0.16s');
     expect((await measure('compact', 'reduce')).motion).toBe('0.01ms');
 
     // The startup script stamps the saved choices before first paint.

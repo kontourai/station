@@ -2,10 +2,15 @@
    Import this file first in index.css.
    Color tokens stay in the themed :root blocks in index.css. */
 
-/* The kit loads after Station and declares defaults on :root. Keep one
-   family per role even before startup. Inline font choices still win. */
-html:root {
-  --k-font-ui: var(
+:root {
+  /* Font families. The person's interface and code fonts (Settings →
+     Appearance) arrive as inline `--st-font-ui` and `--st-font-mono` on the
+     root, with the kit's `--k-font-ui` and `--k-font-mono` set to the same
+     stack (lib/font-preferences.ts, public/startup-theme.js); the stacks after
+     the comma are Station's own, used when none is chosen, and the kit keeps
+     its own faces then. Read a family token (--k-font-* in new CSS), never a
+     literal: a font setting changes them in one place. */
+  --font-sans: var(
     --st-font-ui,
     "DM Sans",
     "DM Sans Fallback",
@@ -13,9 +18,10 @@ html:root {
     system-ui,
     sans-serif
   );
-  --k-font-mono: var(
+  --font-mono: var(
     --st-font-mono,
     "JetBrains Mono",
+    "JetBrains Mono Fallback",
     "SF Mono",
     "Fira Code",
     "Cascadia Code",
@@ -23,11 +29,21 @@ html:root {
   );
 }
 
-:root {
-  /* Older Station components follow the same roles as new kit controls. */
-  --font-sans: var(--k-font-ui);
-  --font-mono: var(--k-font-mono);
+/* The kit's family tokens with the metric-matched fallbacks from fonts.css
+   second, so the kit faces swap in without moving anything. Otherwise the
+   kit's own stacks, restated: `html:root` outranks the kit's later `:root`
+   declaration, and a person's font choice (inline on the root) outranks
+   both. */
+html:root {
+  --k-font-ui:
+    "Hanken Grotesk", "Hanken Grotesk Fallback", ui-sans-serif, system-ui,
+    -apple-system, "Segoe UI", sans-serif;
+  --k-font-mono:
+    "IBM Plex Mono", "IBM Plex Mono Fallback", ui-monospace, SFMono-Regular,
+    Menlo, monospace;
+}
 
+:root {
   /* Type sizes are the --st-* roles below (set per density and text size
      further down), so a size changes in one place. The old --text-* names
      are retired: read the role. Controls and labels are at least 12px at
@@ -111,11 +127,15 @@ html:root {
   --layer-system: 20000;
 
   /* Motion grammar — see docs/design/motion.md. Direct manipulation remains
-     1:1; never use `transition: all` or animate layout per frame. */
+     1:1; never use `transition: all` or animate layout per frame. The three
+     steps are the kit's (@kontourai/ui tokens: --k-dur-fast 0.12s, --k-dur
+     0.16s, --k-dur-slow 0.24s), so a retune there reaches every Station
+     surface; script reads them through `motionDurationMs`
+     (lib/reduced-motion.ts) rather than restating a number. */
   --motion-instant: 0ms;
-  --motion-fast: 0.15s;
-  --motion-base: 0.2s;
-  --motion-slow: 0.3s;
+  --motion-fast: var(--k-dur-fast);
+  --motion-base: var(--k-dur);
+  --motion-slow: var(--k-dur-slow);
   /* Repeating status motion is slower than interaction feedback. These are
      shared so equivalent spinners and pulses feel related; the global reduce
      contract still limits them to one near-instant iteration. */
@@ -123,8 +143,9 @@ html:root {
   --motion-status-pulse: 1.6s;
   --motion-status-breathe: 2s;
   --ease-linear: linear;
-  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
-  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  /* The kit's easing roles, the same curves. */
+  --ease-standard: var(--k-ease-in-out);
+  --ease-emphasized: var(--k-ease-emphasized);
   /* A small overshoot for a status that lands (the chat status pill, a
      lifecycle chip changing state): arrival reads as settling, not sliding. */
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);

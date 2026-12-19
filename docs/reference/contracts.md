@@ -142,6 +142,17 @@ The portable fields reuse the Project, Layout, Agent, Skill Markdown and
 scheduler contracts. The server checks resource names and credential shapes and
 resolves named references against the destination Station.
 
+The [Attention request instance contract](../../packages/contracts/src/attention-request-instance.ts)
+identifies one opening of a request. Stations that publish it include the
+opaque `requestInstanceId` on request rows in `GET /api/attention`. It stays
+the same when a paired Station adds its exact Session and event identifiers,
+and a new opening receives a different ID. The recorder keeps the last exact
+event through sparse observations so it can recognize a different opening.
+Older Stations can omit the instance field. Clients use the instance ID to
+associate a same-tab decision receipt with a row. The scoped Attention
+projection determines which request rows are present. A completed read that
+covers the request kind and omits its instance retires the receipt.
+
 ## Ownership rules
 
 - This package owns stable cross-package types and constants. Existing domain
@@ -488,7 +499,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | Module | Owns |
 | `@kontourai/station-contracts/walkthrough` | Versioned recording manifest, strict hand-written parser, limits, typed import outcomes and bounded list pages |
 |---|---|
-| `@kontourai/station-contracts/chat-host-images` | The `chat-host-images` preview ID, the closed refusal vocabulary, a turn's path-to-attachment map, and pure helpers: `hostImagePathFromDestination` (the one path key both the server scan and the client lookup use), `chatHostImageMapFromEvent` and `chatHostImageRefusalText`. The `content.host-images` runtime event carries it; Station emits that event, engines cannot (`ProviderRuntimeEvent` excludes it). It grants no file or attachment access. See [images saved on the host](../user/html-replies.md#images-saved-on-the-host). |
+| `@kontourai/station-contracts/chat-host-images` | The `chat-host-images` ID (the retired preview's, still listed in the catalog as a `graduated` entry carrying the `chatHostImages` setting), the closed refusal vocabulary, a turn's path-to-attachment map, and pure helpers: `hostImagePathFromDestination` (the one path key both the server scan and the client lookup use), `chatHostImageMapFromEvent` and `chatHostImageRefusalText`. The `content.host-images` runtime event carries it; Station emits that event, engines cannot (`ProviderRuntimeEvent` excludes it). It grants no file or attachment access. See [images saved on the host](../user/html-replies.md#images-saved-on-the-host). |
 | `@kontourai/station-contracts/station-control-external-client` | Explicit initial tool selection, bounded lease request and secret-bearing client configuration response; a pure response parser grants no authority. Local operator setup, Session/Project validation and revocation remain server-owned. See [external client setup](session-api.md#external-clients-using-station-tools). |
 | `@kontourai/station-contracts/engine-accounts` | Secret-free engine account, quota, optional identity/credit/model/spending/breakdown metadata and bounded capture-audit projections, plus provider-owned login and, for the default account, whether the engine's own command signs it in and (optional `allowed.signIn`, and `signInAllowed` on each account) whether this caller may sign in, and an opaque credential `namespace` for the default account; runtime validation stays in SDK consumers |
 | `@kontourai/station-contracts/engine-sign-in` | Sign-in for engines run as commands: status with its source (`station-vault` when Station's engine host-auth vault answers), offered methods (id, name, kind, terms note), key names (never values), the running attempt and what the caller may do, and `hostAuth` for an engine Station signs in or installs itself (vault status, the identities offered to this caller, with `social` only when the caller's browser is on the Station's computer and `socialSignIn: 'needs-browser-on-host'` otherwise, managed-policy state, the install state as `ManagedInstallStateView`, with no host paths) |
@@ -1310,6 +1321,11 @@ third-party plugins can predate these additive fields; missing means unknown.
 requires a mapped code. Their inherited getters compute eligibility from the
 same constants; subclasses cannot omit the required constructor input.
 
+`@kontourai/station-contracts/model-provider-ambiguous` owns the
+`model_provider_ambiguous` diagnosis and the local relay's closed pre-effect
+allowlist. The diagnosis maps to non-retryable `model_unavailable`. A
+diagnosis without an acknowledged refusal does not settle turn delivery.
+
 `failurePhase: refused` promises no provider-visible effect. `failed` means
 work may already have run and spent resources. `indeterminate` means invocation
 may have happened and its outcome is unknown. A new send blocked by custody of a
@@ -1856,9 +1872,9 @@ code `provider_session_starting`, and the client queues the message and
 re-sends it. A retry of the same submitted input whose idempotency key an earlier attempt still holds
 waits for that attempt's turn (up to five minutes). If none arrives, or the
 attempt released the key without sending, the retry is refused with the
-retryable code `client_turn_in_flight` and re-sent with the same key; that
-holds however long the attempt has held the key, because its turn may still
-be delivered. A retry whose earlier attempt may already have reached the
+retryable code `client_turn_in_flight`. Its earlier turn may still deliver.
+A foreground sender receiving this Station-marked 409 preserves the key and
+uses delivery inspection before another send. A retry whose earlier attempt may already have reached the
 engine and will never resolve is refused with the non-retryable
 `foreground_message_indeterminate` instead, and nothing is sent again. That
 happens at once when the attempt's owner died after it began invoking. When
@@ -2695,6 +2711,17 @@ a longer list as unavailable rather than serving part of it. The optional
 `IPullRequestProvider.listOpenPullRequestMergeability` answers it for a
 repository; the route refuses a provider without it rather than falling back
 to the full list. See the [GitHub adapter](../../src-server/services/pull-requests/github-pull-request-provider.ts).
+
+`PullRequestReference` on `pull-request-provider` is one row of a composer
+`#` menu: the exact `PullRequestLinkIdentity` plus title, state, an
+`http(s)` URL and optional draft and author, and nothing a review needs.
+`PullRequestReferences` is the read's answer: the provider, host and
+repository with `pullRequests`, or `available: false` with a reason and an
+optional cause (`no-remote`, `unsupported-forge` or `no-provider`). The
+optional `IPullRequestProvider.listPullRequestReferences` reads that narrow
+list (any state, newest first, optionally a title or body search); the
+[GitHub adapter](../../src-server/services/pull-requests/github-pull-request-provider.ts)
+implements it. Without it the route falls back to `listPullRequests`.
 
 `PullRequestClientContext.pushTargetOwner` optionally reports the local branch's
 configured push repository owner. The resolver chooses `branch.<b>.pushRemote`,

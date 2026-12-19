@@ -25,6 +25,7 @@ import type {
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import {
   type InfiniteData,
+  type UseQueryResult,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -1886,8 +1887,27 @@ export function useOrchestrationProvidersQuery(
   );
 }
 
+/**
+ * `select` narrows what an observer re-renders for. The session list is read
+ * again on every turn-progress tick while any session runs, so a reader that
+ * needs a count or a lookup should select it: the selection is deep-shared,
+ * and the observer is notified only when it changes. Keep `select` stable
+ * (module scope or `useCallback`); a new function runs again on every render.
+ */
+export function useOrchestrationSessionsQuery<TSelected>(
+  config: QueryConfig<OrchestrationSessionSummary[]> & {
+    select: (sessions: OrchestrationSessionSummary[]) => TSelected;
+  },
+  requestScope?: ApiRequestScope | null,
+): UseQueryResult<TSelected, Error>;
 export function useOrchestrationSessionsQuery(
   config?: QueryConfig<OrchestrationSessionSummary[]>,
+  requestScope?: ApiRequestScope | null,
+): UseQueryResult<OrchestrationSessionSummary[], Error>;
+export function useOrchestrationSessionsQuery(
+  config?: QueryConfig<OrchestrationSessionSummary[]> & {
+    select?: (sessions: OrchestrationSessionSummary[]) => unknown;
+  },
   requestScope?: ApiRequestScope | null,
 ) {
   const host = useContext(OrchestrationSessionsContext);
@@ -1926,6 +1946,7 @@ export function useOrchestrationSessionsQuery(
       refetchOnMount: config?.refetchOnMount ?? true,
       // Peer reconciliation is still read-driven; SSE cannot replace this safety poll.
       refetchInterval: config?.refetchInterval ?? 60_000,
+      select: config?.select,
     },
   );
 }

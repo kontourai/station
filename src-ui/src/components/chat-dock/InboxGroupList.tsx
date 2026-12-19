@@ -3,7 +3,7 @@ import {
   type InboxSectionId,
 } from '@kontourai/station-contracts/device-settings';
 import type { GitReadLocation } from '@kontourai/station-sdk';
-import { type ComponentProps, useEffect, useState } from 'react';
+import { type ComponentProps, memo, useEffect, useState } from 'react';
 import { isCurrentInboxItem } from '../../views/home/conversation-read-state';
 import { workAttentionCount } from '../../views/home/home-lane-model';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
@@ -13,6 +13,7 @@ import { ActionOverflowMenu } from '../ActionOverflowMenu';
 import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { useChatRowDetails } from '../inbox-row/ChatRowDetails';
+import { RowArrivalScope } from '../inbox-row/RowArrival';
 import { rowProjectMarks } from '../inbox-row/row-project-marks';
 import { WorkGroupLabel } from '../inbox-row/WorkGroupLabel';
 import { WorkItemFamily } from '../inbox-row/WorkItemFamily';
@@ -165,7 +166,12 @@ const SLIM_GROUPS: ReadonlySet<MobileActivityGroup['id']> = new Set([
   'earlier',
 ]);
 
-export function InboxGroupList({
+/**
+ * Memoized: its host re-renders for the search field on every key, while the
+ * rows follow the deferred query, so a render with the same groups and stable
+ * row actions skips the whole list.
+ */
+export const InboxGroupList = memo(function InboxGroupList({
   groups,
   idPrefix,
   activeChatSessionId,
@@ -508,7 +514,7 @@ export function InboxGroupList({
     ? visibleGroups.find((group) => !isGroupExpanded(group))
     : undefined;
   return (
-    <>
+    <RowArrivalScope>
       {resolutionState.taskInboxScope &&
         workFacts &&
         Array.from(workFacts.values()).some(
@@ -673,6 +679,6 @@ export function InboxGroupList({
           </section>
         );
       })}
-    </>
+    </RowArrivalScope>
   );
-}
+});

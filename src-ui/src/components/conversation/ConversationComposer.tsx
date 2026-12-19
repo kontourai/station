@@ -32,8 +32,10 @@ export function ConversationComposer(
       load={loadChatInputArea}
       componentProps={props}
       pending={
+        // One row, about the height of an empty composer's field, so the
+        // transcript above keeps its place when the composer arrives.
         <div className="chat-input">
-          <SkeletonList count={2} label="Loading composer" />
+          <SkeletonList count={1} label="Loading composer" />
           {pendingControls}
         </div>
       }

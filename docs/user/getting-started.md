@@ -34,6 +34,20 @@ To change **Local setup preview on this device**, open setup from Settings
 or the tray. You can also choose **Manage Station → Stations you can open**
 from the Station menu and select **Set up on this computer**.
 
+If Station already runs on this computer as a background service, for
+example one you installed with the CLI, the app can use it instead. This
+needs the **Private connection for the Station app** preview turned on in
+that Station (see [Feature Previews](settings.md)). The first screen then
+offers **Use the Station already running on this computer** in place of
+**Set up on this computer**. Choosing it connects without an address or code,
+and the app appears under that Station's devices, where you can remove it.
+**Manage Stations → Connect a Station** offers the same choice later. The
+app offers a running Station only when it can confirm that the Station's
+process is the one that registered and that it holds this Station's identity
+key. Otherwise it shows why, such as a Station that stopped or is too old,
+and connects to nothing. While this preview runs, terminals, voice and file
+uploads do not work over this connection.
+
 ### 2. Connect an agent
 
 On Home, Station lists the coding engines it found on this computer. Choose
@@ -123,12 +137,12 @@ without adding a model API key:
    many changes are uncommitted. Choose **Clone from Git** to clone a repository:
    pick **URL** to paste an HTTPS or SSH URL, or **GitHub** or **GitLab** to
    browse with a signed-in account on the Station host. Station suggests a name
-   until you edit it. Choose **Create project**: a clone runs first, and if it
-   fails the form stays open with the reason and **Try again**. Creation
-   rechecks the clone and retains its source and exact commit. Then add
-   documents or connected tools in **Files & connections**.
-   Operator setup is saved across reloads. Reopen **New Project** to continue
-   the same creation. See [repository setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#start-a-project-from-a-repository)
+   until you edit it. Choose **Create project** and watch the clone progress.
+   **Cancel clone** stops the clone and cleans up the partial checkout. If setup
+   is interrupted, reopen **New project** and choose **Finish setup**. Station
+   rechecks the clone before creation and retains its source and exact commit.
+   Then add documents or connected tools in **Files & connections**. See
+   [repository setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#start-a-project-from-a-repository)
    and [document import](https://github.com/kontourai/station/blob/main/docs/guides/knowledge.md#import-documents-from-your-computer).
    From a chat draft, open its Project picker and choose **Create project**.
    Enter a name for a blank Project or choose what to start with. Station
@@ -814,7 +828,7 @@ so they can include delivery delays.
   Station first. You can also choose **Add follow-up** in the map. Review
   the next action before saving. The owner and resume text are private
   notes. Saving them does not assign work or send a message.
-- In **Notifications**, open **Work map** for **Needs attention** across
+- In the **Inbox**, open **Work map** for **Needs attention** across
   Projects. Choose **Notifications** inside the map to opt into alerts or a
   daily summary. Completed reminders remain in activity. Open the item under
   **All work** to edit or reopen one.
@@ -1506,8 +1520,7 @@ The app's download policy is in the panel; server policies remain in Settings.
 Toasts report short outcomes. Hovering, focusing, or opening their details pauses
 the reading time, as does leaving the app. A desktop shows two at a time and a phone
 one; the rest wait behind one row, **{n} more · View all**, with **Dismiss all**.
-**Notifications** includes recent local messages and a clear action, separately
-from the server-backed attention inbox. Only messages explicitly approved for safe
+**Inbox** includes recent app messages below the Station’s work updates. Only messages explicitly approved for safe
 recall survive a reload, on this device and for the selected Station. Actions and
 raw error details are never saved in that recall. Approvals keep their existing
 durable request flow.
@@ -1704,6 +1717,20 @@ expands the selection to a quoted full path within the selected workspace. Saved
 workspace changes, or you reconnect or re-pair with different access, Station
 refuses to send the stale reference until you remove it or return to its
 original scope.
+
+#### Reference a pull request
+
+With the **Pull request references** preview on (Settings → Advanced →
+Feature previews), type `#` in a project chat's reply to pick a pull request.
+The pull requests linked to this chat come first, then the repository's
+recent ones. Type words to search titles (on GitLab, only the recent list), or a number such as `#4242` to find
+an older pull request. Arrow keys move through the list; Enter or Tab
+chooses. The draft shows a chip, and the sent message links to the pull
+request's page. When the chat is not linked to that pull request yet, Station
+offers **Link** so it appears in the chat's pull requests; **Not now** leaves
+it unlinked. The menu says so when the project has no repository remote or
+no supported forge. Each search reads the repository through the host's
+`gh` or `glab` login. With the preview off, `#` is ordinary text.
 
 The composer's **+** menu groups what you can do from the message box: add to
 the message (**Reference chat…**, **Commands**), work in the chat's project
@@ -2205,9 +2232,13 @@ ones inside a Project, but no account can open them there.
 
 ### Browse older third-party conversations
 
-Enable **Third-party history** in **Settings → Advanced → Feature previews**.
+Turn on **Browse other tools’ history** in **Settings → Advanced → Host
+options → Third-party history**, then turn on each engine Station may read
+([details](settings.md#third-party-history)).
 Open global **History** and choose **Third-party history**. Choose an engine to
-browse older pages, or search the recent results by engine or folder. Open a conversation to read its text from the provider's local
+browse older pages, or search the recent results by engine or folder. Every
+engine is listed; one you have not turned on says where to turn it on, and
+**All engines** reads only the engines that are on. Open a conversation to read its text from the provider's local
 store. Browsing leaves its transcript with the provider. ACP entries from the
 optional external session list show metadata only.
 
@@ -2301,7 +2332,7 @@ the meaning of linked-work states.
 
 ## Inspect Approval And Review Evidence
 
-Open approval requests in **Notifications** and independent-review receipts
+Open approval requests in **Inbox** and independent-review receipts
 in the Project's **Review** layout. Inspecting a request does not approve or deny
 it. Home no longer offers starter inspection cards.
 
@@ -2485,15 +2516,21 @@ promotion or retirement action.
 
 ## Return to a decision
 
-Open Notifications, or the bell, to find work that needs your attention. Each
-row names the Station, Project and chat it belongs to when known. When an approval or
-permission has recorded request evidence, its row offers **Approve once** and
-**Deny**; **Details** shows the full request first. Both answer that exact
-request version, once. A review request with recorded evidence offers
-**Inspect request** instead, where **Request identity** shows its exact record.
+Open the bell to see the work that needs you and the latest updates. The badge
+counts pending decisions you can see on this Station. Choose **Open inbox** for
+the full list. Filter by Project or search, and switch between **All**,
+**Needs you** and **Snoozed**. The Snoozed tab appears when the Attention
+snooze preview is on.
+
+For an approval that Station can verify, the row shows the command before
+**Approve once**. Expand a clipped command with **Show all** before allowing it.
+**Deny** remains available for a verified request that can be declined.
+**Open chat** takes you to requests requiring fuller review and to any
+session permission choices. A confirmed answer stays in place in the list
+until it refreshes. Answer a local question by writing in its row.
 
 With **Notification inbox** enabled in **Settings → Advanced → Feature previews**,
-Notifications opens on **Needs attention**. Select a row to review it beside
+Inbox opens on **Needs attention**. Select a row to review it beside
 the list. On a phone, use **Back to list** to return. **All** includes your
 mentions and activity. Choose **Group by Project** to keep related rows
 together. Opening a mention in its room marks it read.
@@ -2503,39 +2540,29 @@ device. **Important only** keeps requests and failures. **Quiet** keeps
 approvals and Undo. Sound settings are separate. Choose **Try an alert** to
 see the default animation. Use **Change motion settings** to reduce motion
 throughout Station or choose **Expressive** for a more playful success
-checkmark. Your device’s reduced-motion setting always takes priority.
+checkmark; Expressive also animates page changes, dialogs and menus. Your device’s reduced-motion setting always takes priority.
 
 Select an alert to open its destination or details. Use its button for actions
 such as **Retry**. Choose **Review** to see a burst of updates together. Swipe
 sideways or choose **×** to hide an alert. This minimizes Undo for the time
-left. Find quiet and grouped updates under **Recent app messages** in
-Notifications while the Station is open.
-
-On the Notifications page, use **Mark done** for attention items and
-**Dismiss** for Activity notifications. **Undo** (or **⌘Z**) cancels the write
-while the notice is open. Reloading, closing the tab or switching Stations
-during that window also cancels it.
+left. Find quiet and grouped updates under **Recent app messages** in the
+Inbox while the Station is open.
 
 If a chat fails again in a new Session, its row shows the latest cause and
 how many times the chat failed. For a usage or rate limit, it shows the reset
 time when the provider reports one. **Mark done** clears the related failure
 notifications together.
 
-In the bell panel, tap a notification to open its destination. Find **Mark done**
-in **⋯** on failed sessions and approvals. The panel stays open. The
-row collapses in place to "Marked done" with an **Undo** button, and the same
-notice as the page appears. Either **Undo** (or **⌘Z**) cancels the write. Use
-**⋯** to find **Snooze** and **Dismiss** where available. Snooze uses the same time choices as Chats and is available
-with the Attention snooze preview. On phones, drag the handle to resize the panel.
-Use the × in the top corner to close it. With the Swipe actions preview, swipe a
-row to reveal its available actions.
-Snoozing or dismissing a notification keeps the panel open. A dismissal
-offers **Undo** in the list.
+Use **Mark all done** on the Inbox’s Updates group or **Mark updates done** on
+the bell’s visible updates. You can also mark a single update done from its
+row menu. **Undo** or **⌘Z** cancels a completion while its notice is open.
+Reloading, closing the tab, or changing Stations or accounts during the hold
+cancels the write. A failed chat and its matching failed turn share a row,
+while a general automation notice keeps its own **Open Automations** action.
 
-A conversation’s Chats row also shows the request and **Approve once** or
-**Deny** when Station can inspect one exact request and you can answer it.
-Open the chat from its row to review an approval when those controls are
-unavailable.
+On a phone, the bell opens a sheet. Use the × to close it. With the Swipe
+actions preview, swipe an update row to reveal its available actions. Use
+**Snooze** with the Attention snooze preview to set work aside until later.
 
 For a task that runs on a paired Station, the card shows **Allow** and **Deny**
 for that Station's approval when your access here permits it. The paired Station
@@ -2550,5 +2577,4 @@ When the approval guardian asks you to review a call after repeated denials,
 A resolved or changed request must be inspected again from refreshed attention.
 A request that cannot currently be answered remains visible without decision
 buttons. If the decision cannot be confirmed, **Check request again** refreshes
-its state before another attempt. Other notifications retain their existing
-Session and action controls.
+its state before another attempt.

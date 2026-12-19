@@ -11,8 +11,9 @@
  *   components follow the choice.
  * - `--st-font-mono` and `--k-font-mono`: the code family, the same way.
  *
- * The defaults live in tokens.css. Reset removes the inline choices so
- * Station and shared controls fall back to the same families.
+ * Nothing is set for the default: Station's own stacks (and the kit's faces)
+ * stay as they are, so a person who never opens this setting has no inline
+ * style at all.
  *
  * Mirrored, without imports, in `public/startup-theme.js`, which applies the
  * same values before first paint from the device envelope.

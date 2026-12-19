@@ -22,8 +22,7 @@ export function createRequiredSourceReader({
   };
 }
 
-/** Calls through named bindings from one module, excluding type-only imports. */
-export function collectCalledModuleImports(source, moduleName) {
+function bindSource(source) {
   const tree = ts.createSourceFile(
     'guardrail-source.ts',
     source,
@@ -38,6 +37,12 @@ export function collectCalledModuleImports(source, moduleName) {
   const symbols = ts
     .createProgram([tree.fileName], options, host)
     .getTypeChecker();
+  return { tree, symbols };
+}
+
+/** Calls through named bindings from one module, excluding type-only imports. */
+export function collectCalledModuleImports(source, moduleName) {
+  const { tree, symbols } = bindSource(source);
   const imported = new Map();
   const called = new Set();
   const register = ({ name, propertyName }) => {
@@ -86,6 +91,45 @@ export function collectCalledModuleImports(source, moduleName) {
       .filter(([local]) => called.has(local))
       .map(([, name]) => name),
   );
+}
+
+/** Awaited calls to module-local functions in the named function's own body. */
+export function collectAwaitedLocalCalls(source, functionName) {
+  const { tree, symbols } = bindSource(source);
+  const declared = new Map();
+  let body;
+  for (const statement of tree.statements) {
+    if (
+      !ts.isFunctionDeclaration(statement) ||
+      !statement.name ||
+      !statement.body
+    )
+      continue;
+    const name = statement.name.text;
+    const binding = symbols.getSymbolAtLocation(statement.name);
+    if (binding) declared.set(binding, name);
+    if (name === functionName) body = statement.body;
+  }
+
+  const called = new Set();
+  const visit = (node) => {
+    if (ts.isFunctionLike(node)) return;
+    if (ts.isAwaitExpression(node)) {
+      const { expression } = node;
+      if (
+        ts.isCallExpression(expression) &&
+        ts.isIdentifier(expression.expression)
+      ) {
+        const name = declared.get(
+          symbols.getSymbolAtLocation(expression.expression),
+        );
+        if (name) called.add(name);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  if (body) visit(body);
+  return called;
 }
 
 const PANE_HOST_COMPOSITION_REQUIREMENTS = [

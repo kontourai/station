@@ -1,0 +1,15 @@
+{
+  "revision": "af08d9d6322841b6622a1979f8827d9a6d0304be",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the Start Composer Agent picker against the design. The existing plain refusal now renders through the shared compact ErrorState with the same live announcement. Picker choices, readiness, recovery actions and write boundaries retain their behavior.","inputs":["src-ui/src/components/chat-start/StartMenus.tsx"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Reviewed the New Project clone and saved setup paths against the Project identity design and contributor and user guides. The same source and saved setup errors render through the shared compact ErrorState. Create, cancel, retry, and recovery retain the same Station, inputs and authority.","inputs":["src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the New Project clone and saved setup paths against the Project identity design and contributor and user guides. The same source and saved setup errors render through the shared compact ErrorState. Create, cancel, retry, and recovery retain the same Station, inputs and authority.","inputs":["src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the New Project clone and saved setup paths against the Project identity design and contributor and user guides. The same source and saved setup errors render through the shared compact ErrorState. Create, cancel, retry, and recovery retain the same Station, inputs and authority.","inputs":["src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the New Project clone and saved setup paths against the Project identity design and contributor and user guides. The same source and saved setup errors render through the shared compact ErrorState. Create, cancel, retry, and recovery retain the same Station, inputs and authority.","inputs":["src-ui/src/components/modals/NewProjectModalContent.tsx"]}
+  ]
+}

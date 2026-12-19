@@ -574,7 +574,7 @@ test('sharing setup opens Accounts and sign-in without a separate preview lookup
   });
   expect(paths).not.toContain('/api/feature-previews');
   fireEvent.click(screen.getByRole('button', { name: 'Browser requests' }));
-  expect(navigation.navigate).toHaveBeenLastCalledWith('/notifications');
+  expect(navigation.navigate).toHaveBeenLastCalledWith('/inbox');
 });
 
 test('unconfigured sharing keeps Accounts and sign-in and refresh reachable', async () => {
@@ -1109,7 +1109,7 @@ test('only actionable account-bound browser requests interrupt the invitation fl
   await refresh();
   await screen.findByText('2 browser requests');
   fireEvent.click(screen.getByRole('button', { name: 'Review' }));
-  expect(navigation.navigate).toHaveBeenCalledWith('/notifications');
+  expect(navigation.navigate).toHaveBeenCalledWith('/inbox');
   items.length = 0;
   await refresh();
   await screen.findByRole('button', { name: 'Browser requests' });

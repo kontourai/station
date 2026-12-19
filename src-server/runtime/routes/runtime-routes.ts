@@ -308,6 +308,7 @@ import {
 } from '../../services/projects/task-room-attachments.js';
 import { createTaskRoomContext } from '../../services/projects/task-room-context.js';
 import { TaskRoomConversationModule } from '../../services/projects/task-room-conversation-module.js';
+import { PullRequestReferenceReads } from '../../services/pull-requests/pull-request-reference-reads.js';
 import { PullRequestReviewGuideService } from '../../services/pull-requests/pull-request-review-guide.js';
 import { ReviewGuideError } from '../../services/pull-requests/pull-request-review-guide-errors.js';
 import {
@@ -1126,6 +1127,7 @@ import type { ProjectService } from '../../services/projects/project-service.js'
 import { resolveProjectWorkspacePath } from '../../services/projects/project-workspace-path.js';
 import { createProjectWorktreeSizer } from '../../services/projects/project-worktree-sizes.js';
 import type { ProposedChangeService } from '../../services/projects/proposed-change-service.js';
+import type { RepositoryAcquisitionService } from '../../services/projects/repository-acquisition-service.js';
 import { orchestrationSessionWorkspaceDirectory } from '../../services/projects/session-workspace-directory.js';
 import { createSharedTaskPresence } from '../../services/projects/shared-task-presence.js';
 import { createTaskBasisAppReadModule } from '../../services/projects/task-basis-app-read-module.js';
@@ -1364,6 +1366,7 @@ import {
 } from '../mcp/station-control-caller.js';
 import { createStationControlDispatchScope } from '../mcp/station-control-dispatch-scope.js';
 import {
+  createStationEngineAvailabilityDiagnosisReader,
   createStationEngineAvailabilityReader,
   resolveBedrockConnectionAuth,
 } from '../plugins/runtime-provider-resolution.js';
@@ -1638,6 +1641,7 @@ export interface ConfigureRuntimeRoutesContext {
   providerService: ProviderService;
   proposedChangeService: ProposedChangeService;
   projectService: ProjectService;
+  repositoryAcquisitions?: RepositoryAcquisitionService;
   agentService: AgentService;
   connectionService: ConnectionService;
   sshEnvironmentService: SshEnvironmentService;
@@ -4167,6 +4171,17 @@ export function configureRuntimeRoutes(
     '/api/feature-previews',
     createFeaturePreviewRoutes(context.featurePreviews, context.logger, {
       hostSettings,
+      coordinatorNotes:
+        servesCoordinatorSession({
+          hosted: hostedTenantRegistry !== undefined,
+        }) && context.orchestrationEventStore !== undefined,
+      externalSessionHistory: context.externalSessionHistory?.settings,
+      // The same condition as `chatLogApproval` below, which offers the card.
+      chatLogRequests: isHostedTenantExecutionRequired()
+        ? undefined
+        : async () =>
+            (await context.configLoader.loadAppConfig())
+              .chatServerLogApproval === true,
     }),
   );
   // #2144 slice 5: the agent-facing settings deep-link registry. Its own
@@ -4899,50 +4914,61 @@ export function configureRuntimeRoutes(
       context.environmentSecurityService,
     ),
   );
+  // `chatServerLogApproval` lets an agent ask in its chat to read the server
+  // logs. Hosted Stations never offer it. The revision counts observed
+  // changes of the setting: an answer to a card opened before a change
+  // admits nothing. Turning it off ends every session grant and cancels open
+  // cards, so turning it back on asks the owner again. Settings writes report
+  // through `observe`; each request also reads the saved value, which
+  // catches an edit made outside Station. The unattended
+  // `diagnostics-session` grant (`agentGrant` below) does not read this.
+  // The feature preview catalog lists a graduated `chat-server-log-approval`
+  // entry under the same condition, and Settings shows the setting only then.
   const chatLogApproval = isHostedTenantExecutionRequired()
     ? undefined
-    : context.featurePreviews.bind({
-        id: 'chat-server-log-approval',
-        label: 'Server log approvals in chat',
-        description:
-          'Let the Station owner approve redacted agent log reads from its chat.',
-      });
-  // Turning the preview off ends every session grant and cancels open cards,
-  // so turning it back on asks the owner again.
-  if (chatLogApproval) {
-    const stopLogApprovalRevocation = context.featurePreviews.subscribe(
-      (id, enabled) => {
-        if (id === 'chat-server-log-approval' && !enabled)
-          context.orchestrationService.revokeServerLogReads();
-      },
-    );
-    context.orchestrationEventStore?.onClosing(stopLogApprovalRevocation);
-  }
+    : (() => {
+        let known: boolean | undefined;
+        let revision = 0;
+        const observe = (enabled: boolean) => {
+          if (enabled === known) return;
+          known = enabled;
+          revision += 1;
+          if (!enabled) context.orchestrationService.revokeServerLogReads();
+        };
+        return {
+          observe,
+          revision: () => revision,
+          async current() {
+            const startedAt = revision;
+            const saved =
+              (await context.configLoader.loadAppConfig())
+                .chatServerLogApproval === true;
+            // A change observed while this read was in flight is newer
+            // than what the read returned.
+            if (revision === startedAt) observe(saved);
+            return { enabled: known === true, revision };
+          },
+        };
+      })();
   const requestChatLogRead = async (
     sessionId: string,
     description: string,
     signal: AbortSignal,
   ): Promise<boolean> => {
     if (!chatLogApproval) return false;
-    const generation = context.featurePreviews.generation(
-      'chat-server-log-approval',
+    const opened = await chatLogApproval.current();
+    // Checked with no await before the card opens, so a change after this
+    // point cancels the card it opened.
+    if (!opened.enabled || chatLogApproval.revision() !== opened.revision)
+      return false;
+    const approved = await context.orchestrationService.requestServerLogRead(
+      sessionId,
+      description,
+      signal,
     );
-    const approved = await chatLogApproval.select({
-      enabled: () =>
-        context.orchestrationService.requestServerLogRead(
-          sessionId,
-          description,
-          signal,
-        ),
-      disabled: () => Promise.resolve(false),
-    });
-    // An answer to a card opened before the preview changed admits nothing.
-    return (
-      approved &&
-      context.featurePreviews.generation('chat-server-log-approval') ===
-        generation &&
-      chatLogApproval.select({ enabled: () => true, disabled: () => false })
-    );
+    if (!approved) return false;
+    const answered = await chatLogApproval.current();
+    return answered.enabled && answered.revision === opened.revision;
   };
   const storagePreview = isHostedTenantExecutionRequired()
     ? undefined
@@ -6413,9 +6439,12 @@ export function configureRuntimeRoutes(
       }),
     );
   }
+  context.app.use('/api/search', primeRoomRequestPrincipal);
+  context.app.use('/api/search/*', primeRoomRequestPrincipal);
   context.app.route(
     '/api/search',
     createSearchRoutes(context.runtimeSearch, {
+      listProjects: () => context.projectService.listProjects(),
       linkedPullRequests: () => {
         const feedback = pullRequestFeedback;
         const history = context.orchestrationEventStore;
@@ -6428,7 +6457,27 @@ export function configureRuntimeRoutes(
       },
       readAuthorityForRequest: conversationReadAuthorityForRequest,
       isRequestPrincipalCurrent,
-      projects: context.projectService,
+      usesOperatorProjectRules: async (request) =>
+        !(await memberCallerForRequest(request)),
+      async readableProjects(request) {
+        try {
+          const admissions = await readableProjectAdmissions(request);
+          const projects = context.projectService.listProjects();
+          if (!admissions) return projects;
+          const admittedSlugs = new Map(
+            admissions.map(({ scope }) => [
+              scope.localProjectId,
+              scope.localProjectSlug,
+            ]),
+          );
+          return projects.filter(
+            ({ id, slug }) => admittedSlugs.get(id) === slug,
+          );
+        } catch (error) {
+          if (error instanceof ProjectMembershipRefusal) return [];
+          throw error;
+        }
+      },
       ...(automationChatHold ? { automationChatHold } : {}),
     }),
   );
@@ -9561,14 +9610,6 @@ export function configureRuntimeRoutes(
   })
     ? context.orchestrationEventStore?.coordinatorStore()
     : undefined;
-  const picturePreview = coordinatorStore
-    ? context.featurePreviews.bind({
-        id: 'coordinator-picture',
-        label: 'Coordinator working picture',
-        description:
-          'Keep a bounded coordinator-maintained picture of readable work across sessions. Needs Coordinator chat.',
-      })
-    : undefined;
   const coordinatorWakes =
     coordinatorStore && threadInbox && context.orchestrationEventStore
       ? wireCoordinatorWakes({
@@ -9579,11 +9620,6 @@ export function configureRuntimeRoutes(
           handlesApprovalWake: (parent, session, itemKey) =>
             delegationResults?.handlesApprovalWake(parent, session, itemKey) ===
             true,
-          pictureEnabled: () =>
-            picturePreview?.select({
-              enabled: () => true,
-              disabled: () => false,
-            }) === true,
           threadInbox,
           mayRead: (userId, sessionId) =>
             context.orchestrationService.canUserReadSession(
@@ -9633,7 +9669,6 @@ export function configureRuntimeRoutes(
           sessions.map((entry) => entry.sessionId),
         );
       },
-      picturePreview,
       isInternalRequest: isStationInternalRequest,
       resolvePictureCaller: (request) =>
         resolveStationControlCallerForRequest(
@@ -10525,7 +10560,8 @@ export function configureRuntimeRoutes(
     getAgentConfigurationRevision: context.getAgentConfigurationRevision,
     logger: context.logger,
     // Home's recommendation and the Agents list read this reason.
-    resolveAvailability: createStationEngineAvailabilityReader(context),
+    resolveAvailability:
+      createStationEngineAvailabilityDiagnosisReader(context),
     // §3.3 orphan visibility (station#1004, unification slice 7): known
     // project slugs, used to mark a persisted agent's `project` as an
     // orphan finding when it names a project that no longer exists.
@@ -11866,6 +11902,12 @@ export function configureRuntimeRoutes(
       throw new ProjectMembershipRefusal('forbidden');
     return projectMembershipAuthority(request);
   };
+  const readableProjectAdmissions = async (request: Request) => {
+    const authority = await authenticatedProjectMember(request);
+    return authority
+      ? context.projectMembership!.readableProjectAdmissions(authority)
+      : undefined;
+  };
   // #5065: Project memory, the owner's until multiplayer Projects decide
   // its audience. Every leaf requires the Station operator.
   if (context.projectCoordination) {
@@ -12950,11 +12992,8 @@ export function configureRuntimeRoutes(
         c.req.raw,
         resolveOrchestrationRequestPrincipal(c),
       );
-      const authority = await authenticatedProjectMember(c.req.raw);
-      if (!authority) return undefined;
-      return (
-        await context.projectMembership!.readableProjectAdmissions(authority)
-      ).map(({ scope, member }) => ({
+      const admissions = await readableProjectAdmissions(c.req.raw);
+      return admissions?.map(({ scope, member }) => ({
         scope,
         actions: member.actions.filter((action) => action === 'view'),
       }));
@@ -13345,6 +13384,7 @@ export function configureRuntimeRoutes(
       context.storageAdapter,
       context.configLoader.getProjectHomeDir(),
       {
+        repositoryAcquisitions: context.repositoryAcquisitions,
         checkoutFreshness: {
           preview: checkoutFreshnessPreview,
           read: async (project) =>
@@ -14059,6 +14099,15 @@ export function configureRuntimeRoutes(
       {
         guides: reviewGuides,
         workspaceEnabled: pullRequestWorkspaceEnabled,
+        references: {
+          preview: context.featurePreviews.bind({
+            id: 'pull-request-references',
+            label: 'Pull request references',
+            description:
+              "Type # in a chat reply to find a pull request, add a link to it and link it to the chat. Each search reads the repository's forge.",
+          }),
+          reads: new PullRequestReferenceReads(),
+        },
         linkOpened: async (request, thread, identity, actor) => {
           const conversationId = conversationIdForResolution(thread) ?? thread;
           await conversationPullRequestLinks.link(
@@ -15920,6 +15969,7 @@ export function configureRuntimeRoutes(
       (request) =>
         isBoundRuntimeOwner(request) && isRequestPrincipalCurrent(request),
       async (config, telemetryConfirmationVia) => {
+        chatLogApproval?.observe(config.chatServerLogApproval === true);
         const telemetry = context.getUsageTelemetry?.();
         telemetry?.reconfigure(config, true);
         reconfigureOtelTelemetryDelivery(config);

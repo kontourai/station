@@ -1,5 +1,8 @@
-import { useOrchestrationSessionsQuery } from '@kontourai/station-sdk';
-import { memo, useMemo } from 'react';
+import {
+  type OrchestrationSessionSummary,
+  useOrchestrationSessionsQuery,
+} from '@kontourai/station-sdk';
+import { memo, useCallback, useMemo } from 'react';
 import { useChatWorkspacePreview } from '../../../app-shell/chat-workspace-preview';
 import { sessionTitle } from '../../../utils/sessionDisplay';
 import { useOptionalConversationConnection } from '../../conversation/ConversationConnectionContext';
@@ -50,15 +53,27 @@ export const OutgoingSessionMessage = memo(function OutgoingSessionMessage({
     [toolCall],
   ) as SendToSessionCall;
   const connection = useOptionalConversationConnection();
-  const { data: sessions } = useOrchestrationSessionsQuery(
-    connection?.station ? { readTarget: connection.station } : undefined,
+  // Only the target's title: every message selects its own, so a list read
+  // that renames nothing re-renders no message.
+  const targetId = call.targetSessionId;
+  const selectTargetTitle = useCallback(
+    (sessions: OrchestrationSessionSummary[]) => {
+      const target = targetId
+        ? sessions.find((session) => session.threadId === targetId)
+        : undefined;
+      return target ? sessionTitle(target) : null;
+    },
+    [targetId],
+  );
+  const { data: targetTitle } = useOrchestrationSessionsQuery(
+    {
+      ...(connection?.station ? { readTarget: connection.station } : {}),
+      select: selectTargetTitle,
+    },
     connection?.requestScope,
   );
-  const target = call.targetSessionId
-    ? sessions?.find((session) => session.threadId === call.targetSessionId)
-    : undefined;
-  const title = target
-    ? sessionTitle(target)
+  const title = targetTitle
+    ? targetTitle
     : call.targetSessionId
       ? `Session ${call.targetSessionId.slice(0, 8)}`
       : 'another Session';

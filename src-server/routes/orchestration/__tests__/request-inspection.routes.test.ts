@@ -541,6 +541,7 @@ describe('exact attention request route and immediate response guard', () => {
       requestType: 'permission',
     });
     expect(JSON.stringify(body)).not.toContain('secret-value-must-not-appear');
+    expect(body.data).not.toHaveProperty('decisionBody');
     const decision = await respondRequest(f.app);
     expect(decision.status).toBe(200);
     const result = (await decision.json()) as any;
@@ -549,6 +550,35 @@ describe('exact attention request route and immediate response guard', () => {
       'accepted',
     );
   });
+  test('an inspected exact request publishes complete tool scope when it can be displayed', async () => {
+    const f = await fixture();
+    f.store.appendEvent({
+      eventId: 'resolved-a',
+      provider: 'claude',
+      threadId: 'session-a',
+      requestId: 'request-a',
+      method: 'request.resolved',
+      status: 'approved',
+      createdAt: NOW,
+    });
+    const replacement = {
+      ...opened('opened-b'),
+      payload: { toolName: 'fixture', toolInput: { query: 'Read the report' } },
+    };
+    f.store.appendEvent(replacement);
+    const response = await f.app.request(READ.replace('opened-a', 'opened-b'));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body).toMatchObject({
+      data: {
+        state: 'open',
+        decisionBody: 'fixture\n{\n  "query": "Read the report"\n}',
+      },
+    });
+    expect((await respondRequest(f.app)).status).toBe(409);
+    expect(f.respond).not.toHaveBeenCalled();
+  });
+
   test('denies a different user and an expired request principal without revealing content', async () => {
     const f = await fixture();
     f.setUser('other');

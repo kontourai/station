@@ -1,8 +1,26 @@
 import {
   type GitReadLocation,
+  type OrchestrationSessionSummary,
   useOrchestrationSessionsQuery,
 } from '@kontourai/station-sdk';
 import { useMemo } from 'react';
+
+type GitLocationEntry = [threadId: string, location: GitReadLocation];
+
+/** Plain tuples, so the session query deep-shares an unchanged selection. */
+function selectGitLocations(
+  sessions: OrchestrationSessionSummary[],
+): GitLocationEntry[] {
+  return sessions
+    .filter((session) => !!session.cwd && !!session.projectSlug)
+    .map((session) => [
+      session.threadId,
+      {
+        projectSlug: session.projectSlug as string,
+        workingDir: session.cwd as string,
+      },
+    ]);
+}
 
 /**
  * Where an inbox row's hover card reads its git facts: the local session's
@@ -16,27 +34,16 @@ import { useMemo } from 'react';
  * Project, so only a session bound to one gets a git section; an unbound
  * chat's folder is not read.
  *
- * Referentially stable while the query's data is, which the dock panel's
- * `memo()` wrap relies on.
+ * Referentially stable while every session's thread, Project and folder are,
+ * which the dock panel's `memo()` wrap relies on: the session list is read
+ * again on every turn-progress tick, and those reads rarely move a folder.
  */
 export function useGitLocationByThreadId(): ReadonlyMap<
   string,
   GitReadLocation
 > {
-  const { data: sessions } = useOrchestrationSessionsQuery();
-  return useMemo(
-    () =>
-      new Map(
-        (sessions ?? [])
-          .filter((session) => !!session.cwd && !!session.projectSlug)
-          .map((session) => [
-            session.threadId,
-            {
-              projectSlug: session.projectSlug as string,
-              workingDir: session.cwd as string,
-            },
-          ]),
-      ),
-    [sessions],
-  );
+  const { data: entries } = useOrchestrationSessionsQuery({
+    select: selectGitLocations,
+  });
+  return useMemo(() => new Map(entries), [entries]);
 }

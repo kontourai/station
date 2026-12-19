@@ -200,6 +200,10 @@ describe.each(['in-process', 'supervisor'])(
 );
 
 describe('terminals as supervisor workloads (real PTYs)', () => {
+  // The lifetime must outlast open, the first read and the disconnect on a
+  // slow runner: if it ends first, the read has no pid and the test no longer
+  // shows the host ending the command after the core has gone (#6701).
+  const BOUNDED_LIFETIME_MS = 5_000;
   it('ends a bounded setup command while no core is attached and keeps that outcome after restart', async () => {
     const home = makeTempDir('bounded-workload-');
     const root = await realpath(makeTempDir('bounded-root-'));
@@ -210,14 +214,16 @@ describe('terminals as supervisor workloads (real PTYs)', () => {
       cwd: root,
       cols: 80,
       rows: 24,
-      maxRuntimeMs: 1000,
+      maxRuntimeMs: BOUNDED_LIFETIME_MS,
       operationId: 'bounded-setup',
       launch: {
         file: process.execPath,
         args: ['-e', 'setInterval(()=>{},1000)'],
       },
     });
-    const pid = (await before.read('operator', scope, opened.terminalId)).pid;
+    const running = await before.read('operator', scope, opened.terminalId);
+    expect(running).toMatchObject({ status: 'running' });
+    const pid = running.pid;
     expect(pid).toEqual(expect.any(Number));
     await before.dispose();
     first.close();
@@ -226,7 +232,7 @@ describe('terminals as supervisor workloads (real PTYs)', () => {
         expect(
           await host.handle({ op: 'attach', workloadId: opened.terminalId }),
         ).toMatchObject({ state: 'exited' }),
-      { timeout: 5_000, interval: 50 },
+      { timeout: BOUNDED_LIFETIME_MS + 10_000, interval: 50 },
     );
     expect(pidAlive(pid!)).toBe(false);
     const next = connect(host, routes);
@@ -237,7 +243,7 @@ describe('terminals as supervisor workloads (real PTYs)', () => {
     expect(await host.handle({ op: 'list' })).toHaveLength(1);
     await after.dispose();
     next.close();
-  });
+  }, 30_000);
 
   it('refuses a bounded launch before spawn when the workload host cannot enforce its lifetime', async () => {
     const calls: WorkloadRequest[] = [];

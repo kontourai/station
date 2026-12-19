@@ -106,6 +106,7 @@ import {
 import type { CredentialProfileRecoveryAdapter } from '../../services/orchestration/credential-recovery-module.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
+import type { ExternalSessionHistorySettingsStore } from '../../services/orchestration/external-session-history-settings.js';
 import type { MCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
 import {
   type InterruptedTurnMemoryAdapter,
@@ -193,6 +194,10 @@ import { installManagedVoltAgentObservability } from './voltagent-observability.
 type RuntimeFramework = VoltAgentFramework | StrandsFramework;
 
 export interface InitializeRuntimeDeps {
+  repositoryAcquisitions?: Pick<
+    import('../../services/projects/repository-acquisition-service.js').RepositoryAcquisitionService,
+    'reconcileInterrupted'
+  >;
   getReviewedTariffConfiguration?: () =>
     | ReviewedTariffConfigurationService
     | undefined;
@@ -227,7 +232,8 @@ export interface InitializeRuntimeDeps {
     | import('../mcp/station-control-caller.js').StationControlCallerRecordResolver
     | undefined;
   attachedSessionSources?: AttachedSessionSource[];
-  externalSessionHistoryPreview?: FeaturePreviewSelector;
+  /** Absent on hosted Stations, which serve no third-party history. */
+  externalSessionHistorySettings?: ExternalSessionHistorySettingsStore;
   port: number;
   host?: string;
   logger: Logger;
@@ -291,8 +297,8 @@ export interface InitializeRuntimeDeps {
   /** Reconcile the built-in role after background ACP readiness settles. */
   onACPConnectionsReady?: () => void | Promise<void>;
   orchestrationEventStore: EventStore;
-  /** The `chat-host-images` Feature Preview selector, passed to orchestration. */
-  hostImagesPreview?: FeaturePreviewSelector;
+  /** Chat images from the host, read at each consuming branch by orchestration. */
+  hostImagesEnabled?: () => boolean;
   /** #3628: absent on a hosted Station, where no chat is a coordinator. */
   coordinatorSessionPreview?: FeaturePreviewSelector;
   /** Station tools from chat: a running Session gains its Agent's Station Control. */
@@ -613,7 +619,7 @@ export async function initializeRuntime(
   const durableOwner = stationAgentRuntimeOwner(
     configLoader.getProjectHomeDir(),
   );
-  const stationAgentAdapter = new StationAgentAdapter({
+  const stationAgentAdapter = StationAgentAdapter.forLocalRuntime(port, {
     durable: {
       enabled: durableOwner.enabled,
       owns: durableOwner.owns,
@@ -644,7 +650,6 @@ export async function initializeRuntime(
           .list()
           .some((value) => value.spec.key.conversationId === threadId),
     },
-    apiBase: `http://127.0.0.1:${port}`,
     // archive#1049: the active set alone under-recognizes agents the real
     // chat route can still report on (a persisted agent whose model failed
     // to resolve at registration is "known" to /chat, which returns a
@@ -795,8 +800,8 @@ export async function initializeRuntime(
       ? { preToolPolicyReplaced: deps.preToolPolicyReplaced }
       : {}),
     nativeForkStoredReadVerifier: nativeForkStoredReadDomain.verifyForService,
-    ...(deps.hostImagesPreview
-      ? { hostImagesPreview: deps.hostImagesPreview }
+    ...(deps.hostImagesEnabled
+      ? { hostImagesEnabled: deps.hostImagesEnabled }
       : {}),
     ...(deps.projectSessionContext
       ? { projectSessionContext: deps.projectSessionContext }
@@ -1039,7 +1044,7 @@ export async function initializeRuntime(
   const attachedProjectResourceResolver = new ProjectResourceResolver({
     homeDir: configLoader.getProjectHomeDir(),
   });
-  const archivePreview = deps.externalSessionHistoryPreview;
+  const archiveSettings = deps.externalSessionHistorySettings;
   const attachedSessionFollowService = new AttachedSessionFollowService({
     sources: deps.attachedSessionSources ?? [],
     adapterRegistry: publicAdapterRegistry,
@@ -1193,6 +1198,7 @@ export async function initializeRuntime(
     createUsageAggregator: usageAggregator ? () => usageAggregator : undefined,
     orchestrationUsageRef,
     runStartupMigrations,
+    repositoryAcquisitions: deps.repositoryAcquisitions,
     checkBedrockCredentials:
       process.env.STATION_E2E_FIRST_RUN === '1'
         ? async () => false
@@ -1348,10 +1354,10 @@ export async function initializeRuntime(
         composeStationHttpApp(app, (routes) =>
           configureRoutes(
             routes,
-            archivePreview
+            archiveSettings
               ? {
                   follow: attachedSessionFollowService,
-                  preview: archivePreview,
+                  settings: archiveSettings,
                 }
               : undefined,
           ),

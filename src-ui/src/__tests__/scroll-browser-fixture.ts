@@ -16,6 +16,11 @@ export async function serveInterfaceFonts(page: Page) {
   }
 }
 
+/** Let Playwright finish finite animations and suspend infinite ones during capture. */
+export function captureSettledScreenshot(page: Page, path: string) {
+  return page.screenshot({ path, animations: 'disabled' });
+}
+
 export const fixtureRequestScope: Plugin = {
   name: 'fixture-request-scope',
   setup(builder) {
@@ -52,6 +57,7 @@ export async function scrollBrowserFixture(
     jsx: 'automatic',
     write: false,
     outdir: '/virtual',
+    loader: { '.png': 'dataurl', '.svg': 'dataurl' },
     alias: {
       '@shared': resolve(ROOT, 'src-shared'),
       '@': resolve(ROOT, 'src-ui/src'),
@@ -61,6 +67,20 @@ export async function scrollBrowserFixture(
       'import.meta.env': '{"MODE":"test"}',
     },
     plugins: [
+      {
+        name: 'public-icons',
+        setup(builder) {
+          builder.onResolve(
+            {
+              filter:
+                /^\/(?:favicon(?:-dev|-nightly)?\.png|provider-icons\/[a-zA-Z0-9_-]+\.svg)$/,
+            },
+            ({ path }) => ({
+              path: resolve(ROOT, 'src-ui/public', path.slice(1)),
+            }),
+          );
+        },
+      },
       {
         name: 'workspace-connect-source',
         setup(builder) {

@@ -28,7 +28,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { type ComponentProps, Suspense } from 'react';
+import { type ComponentProps, Profiler, Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   ChatWorkspacePreviewContext,
@@ -49,6 +49,32 @@ import {
 import { RESETTABLE_STATION_SETTING_KEYS } from '../views/settings/station-reset';
 import { visibleCatalogIds } from './helpers/settings-catalog-visibility';
 
+vi.mock(
+  '@kontourai/station-sdk/external-session-history-settings-query',
+  () => ({
+    useExternalSessionHistorySettingsQuery: () => ({
+      isLoading: false,
+      error: null,
+      data: {
+        enabled: false,
+        providers: {
+          claude: false,
+          codex: false,
+          opencode: false,
+          grok: false,
+          acp: false,
+        },
+        acpListing: false,
+      },
+      refetch: vi.fn(),
+    }),
+    useUpdateExternalSessionHistorySettings: () => ({
+      mutate: vi.fn(),
+      isPending: false,
+      error: null,
+    }),
+  }),
+);
 // The memory review panel has its own tests; this catalog test does not render it.
 vi.mock('../views/settings/MemoryReview', () => ({ MemoryReview: () => null }));
 vi.mock('../views/settings/DeviceHostsPanel', () => ({
@@ -395,6 +421,23 @@ vi.mock('@kontourai/station-sdk', async () => {
           label: 'Settings overview',
           description: 'Show the overview',
           enabled: overviewPreviewEnabled,
+        },
+        // A host that serves Third-party history as a setting.
+        // A personal Station lists Log requests in chat as graduated, which
+        // shows its setting in Permissions and safety.
+        {
+          id: 'chat-server-log-approval',
+          label: 'Log requests in chat',
+          description: '',
+          enabled: false,
+          graduated: true,
+        },
+        {
+          id: 'external-session-history',
+          label: 'Third-party history',
+          description: 'Now a setting in Host options.',
+          enabled: false,
+          graduated: true,
         },
         ...(legacyBudgetDisabled
           ? [
@@ -758,8 +801,15 @@ vi.mock('../components/ModelSelector', async (importOriginal) => {
       ),
   };
 });
+// The order the page renders and commits in, for the search-echo test: the
+// Appearance section's theme control logs each render, the harness's
+// Profiler each commit.
+const renderLog = vi.hoisted(() => ({ events: [] as string[] }));
 vi.mock('../components/header/ThemeToggle', () => ({
-  ThemeToggle: () => <button type="button">theme</button>,
+  ThemeToggle: () => {
+    renderLog.events.push('page');
+    return <button type="button">theme</button>;
+  },
 }));
 vi.mock('../views/settings/CoreUpdateCheck', () => ({
   CoreUpdateCheck: ({
@@ -863,14 +913,19 @@ describe('settings catalog completeness', () => {
           <Suspense
             fallback={<div role="status" aria-label="Loading Settings page" />}
           >
-            <ChatWorkspacePreviewContext.Provider
-              value={{
-                ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
-                enabled: chatWorkspaceEnabled,
-              }}
+            <Profiler
+              id="settings"
+              onRender={() => renderLog.events.push('commit')}
             >
-              <SettingsView onBack={vi.fn()} />
-            </ChatWorkspacePreviewContext.Provider>
+              <ChatWorkspacePreviewContext.Provider
+                value={{
+                  ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
+                  enabled: chatWorkspaceEnabled,
+                }}
+              >
+                <SettingsView onBack={vi.fn()} />
+              </ChatWorkspacePreviewContext.Provider>
+            </Profiler>
           </Suspense>
         </AuthorityPersistenceContext.Provider>
       </QueryClientProvider>
@@ -2939,6 +2994,32 @@ describe('settings catalog completeness', () => {
     ).toBeTruthy();
     fireEvent.change(filter(), { target: { value: '' } });
     expect(document.activeElement).toBe(filter());
+  });
+
+  test('commits each Settings filter key before the page renders its results', async () => {
+    window.history.replaceState({}, '', '/settings?view=appearance');
+    await renderSettings();
+    const filter = screen.getByRole('searchbox', { name: 'Filter settings' });
+    // Opening a view moves focus to its section on the next frame; type
+    // after it.
+    await waitFor(() =>
+      expect(document.activeElement?.id).toBe('section-appearance'),
+    );
+    filter.focus();
+    for (const value of ['t', 'th', 'the', 'them', 'theme', 'them', '']) {
+      renderLog.events = [];
+      fireEvent.change(filter, { target: { value } });
+      await act(async () => {});
+      // The key's own commit comes first; the page follows it, so mounting
+      // the matching sections never holds the typed character back.
+      expect(renderLog.events.slice(0, 2), `after "${value}"`).toEqual([
+        'commit',
+        'page',
+      ]);
+      expect(filter).toHaveProperty('value', value);
+      expect(document.activeElement, `focus after "${value}"`).toBe(filter);
+    }
+    expect(screen.getByRole('button', { name: 'theme' })).toBeTruthy();
   });
 
   test('searches across topics and restores the selected topic when cleared', async () => {

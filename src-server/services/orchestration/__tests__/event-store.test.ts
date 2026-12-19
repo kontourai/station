@@ -2971,6 +2971,7 @@ describe('EventStore', () => {
     ).toEqual({
       kind: 'runtime_error',
       detail: 'The engine reported an error: The current turn failed.',
+      turnId: 'turn-4',
     });
   });
 

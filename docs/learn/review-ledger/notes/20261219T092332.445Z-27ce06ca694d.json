@@ -1,0 +1,7 @@
+{
+  "revision": "c35c286858791cb8fbd44b4dd1d95f90bc520ed1",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked after ChatInputArea's menu-closing Escape stopped propagating (#6692): this guide's composer and command menu steps are unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "ac629204a9f53e5b91eed2f35ed9663a257c8515",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Traced the repository guardrail to usePushNotifications and its lazy Web Push registration owner. The proof now checks that the hook calls the imported sync function and that sync awaits the original confirmation and removal helpers. The fail-closed suite checks the unmodified proof and rejects mutations of all three calls. The testing guide still describes the same focused guardrail tier and receipt scope. Review covers source ownership and fixture behavior.","inputs":["docs/guides/testing.md","scripts/__tests__/proof-repo-guardrails-fail-closed.test.ts","scripts/proof-repo-guardrails.mjs"]}
+  ]
+}

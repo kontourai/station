@@ -259,7 +259,7 @@ When Station resolves a new execution for an ACP-bound Agent, the adapter:
    first turn delivered. Orchestration therefore treats the notice as a new
    start of the engine's context: the next turn carries the Agent's authored
    prompt, Station's instructions, any Task brief, the workload budget and
-   the chat-host-images line again, once
+   the Chat images from the host line again, once
    (`turnStartedSinceEngineContextBegan`). The notice says the instructions
    follow only when the start carries any. The note about work a previous
    engine left running keeps its own rule, since it describes a predecessor

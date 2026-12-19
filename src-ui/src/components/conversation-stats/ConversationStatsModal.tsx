@@ -32,6 +32,7 @@ import {
   EngineMcpStatusPanel,
 } from './EngineMcpStatusPanel';
 import { ThreadUsageBreakdown } from './ThreadUsageBreakdown';
+import './ConversationStatsModal.css';
 import type { ConversationStatsSnapshot } from './types';
 import {
   formatAverageTokens,
@@ -383,13 +384,12 @@ export function ConversationStatsModal({
                   }}
                 >
                   <div
+                    className="conversation-stats__context-fill"
                     style={{
-                      width: `${Math.min(stats.contextWindowPercentage, 100)}%`,
-                      height: '100%',
+                      transform: `scaleX(${Math.min(stats.contextWindowPercentage, 100) / 100})`,
                       background: getContextWindowColor(
                         stats.contextWindowPercentage,
                       ),
-                      transition: 'width 0.3s',
                     }}
                   />
                 </div>

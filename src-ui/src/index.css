@@ -1186,7 +1186,9 @@ button:hover:where(:not(:disabled)) {
    that is already gone. Adding an unmount-delay just to play a fast
    opacity-out would be exactly the "state machinery" the design pass chose
    to avoid — see docs/design/motion.md and the design decision recorded in
-   station#753's report. */
+   station#753's report. With the opt-in transitions on, the close plays on
+   an inert copy instead (lib/component-motion.ts); the surface itself still
+   unmounts at once. */
 .responsive-surface-panel {
   animation: responsive-surface-panel-enter var(--motion-base)
     var(--ease-emphasized);
@@ -1441,18 +1443,45 @@ button:hover:where(:not(:disabled)) {
   padding-right: calc(var(--fold-split-end) + var(--fold-split-gap));
 }
 
-/* Root-route (`/`) restore placeholder (archive#223) — holds the content pane's
-   shape (header line + main panel) while `resolveHomeSurface` is pending,
-   instead of a blank flash or a spinner. */
+/* Root-route (`/`) restore placeholder (archive#223) — holds Home's shape
+   while `resolveHomeSurface` is pending, instead of a blank flash or a
+   spinner. Its box is `.home-view`'s (views/HomeView.css, which loads with
+   Home): the same centered column and gutters, then the compact composer's
+   three rows at their measured heights (title and project, the input box,
+   the location line: 146/126/44px at 1440, 98/178/44px at 390), so the
+   composer and the work under it land where the placeholder stood. */
 .home-route-skeleton {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 24px;
+  gap: var(--k-space-2);
+  width: min(960px, 100%);
+  margin: 0 auto;
+  padding: clamp(24px, 5vw, 64px);
+  padding-top: max(
+    var(--k-space-3),
+    calc(clamp(24px, 5vw, 64px) - var(--dock-bottom-clearance, 0px))
+  );
+}
+
+.home-route-skeleton__start {
+  display: grid;
+  grid-template-rows: 146px 126px 44px;
+  row-gap: var(--k-space-3);
+  align-items: center;
+  justify-items: center;
 }
 
 .home-route-skeleton__title {
-  max-width: 240px;
+  max-width: 360px;
+}
+
+.home-route-skeleton__composer {
+  justify-self: stretch;
+  height: 100%;
+}
+
+.home-route-skeleton > .skeleton-list {
+  padding-inline: 0;
 }
 
 /* Legacy class names for backward compatibility */
@@ -2039,8 +2068,23 @@ button:hover:where(:not(:disabled)) {
 .menu-row[aria-pressed="true"],
 .menu-row[aria-current="page"],
 .menu-row--active {
+  position: relative;
   background: var(--st-selected);
   color: var(--st-text);
+}
+
+.menu-row:is(
+  [aria-checked="true"],
+  [aria-pressed="true"],
+  [aria-current="page"],
+  .menu-row--active
+)::after {
+  position: absolute;
+  inset-block: var(--k-space-1);
+  inset-inline-start: 0;
+  border-inline-start: 2px solid var(--st-text);
+  content: "";
+  pointer-events: none;
 }
 
 /* A destructive row is in danger ink, whichever menu draws it. */
@@ -2420,6 +2464,12 @@ button:hover:where(:not(:disabled)) {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+}
+
+/* The This chat card's column while its chunk loads (the card sets the
+   same width), so the transcript takes its final width once. */
+.session-context-card-slot {
+  flex: 0 0 auto;
 }
 
 /* A collapsed dock that holds a New chat draft keeps it mounted, hidden. */
@@ -5703,6 +5753,16 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 }
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  /* Home's restore placeholder follows `.home-view`'s phone gutters and the
+     compact composer's phone row heights (see `.home-route-skeleton`). */
+  .home-route-skeleton {
+    padding: var(--k-space-2) var(--k-space-4) var(--k-space-6);
+  }
+
+  .home-route-skeleton__start {
+    grid-template-rows: 98px 178px 44px;
+  }
+
   /* Where a header stacks, an action's outcome chip takes its own line under
      the buttons, start-aligned with the title. */
   .action-row:has(> .action-row__status) {

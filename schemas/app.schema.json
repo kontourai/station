@@ -411,6 +411,11 @@
       "type": "boolean",
       "description": "Stop Station from loading its built-in skill registries."
     },
+    "chatServerLogApproval": {
+      "type": "boolean",
+      "default": false,
+      "description": "Let agents on a personal Station ask in their active chat to read the server logs; the owner approves each request. Default off. A standing diagnostics-session grant is separate and unaffected."
+    },
     "mcpUiHost": {
       "type": "boolean",
       "description": "Render resolved MCP tool UIs in a sandboxed iframe (MCP Apps host). Default on."
@@ -439,6 +444,11 @@
       "type": "boolean",
       "default": false,
       "description": "Turn on Claude Code's Artifact tool (publishes pages to claude.ai; needs a claude.ai subscription login) for Claude sessions started afterwards. Default off."
+    },
+    "chatHostImages": {
+      "type": "boolean",
+      "default": true,
+      "description": "Copy images an agent saves on this Station and names in a finished reply into the chat's attachment storage, and give engines started while it is on a per-session temporary folder. Default on; while absent, a saved choice for the retired chat-host-images Feature Preview decides."
     },
     "agentConnections": {
       "type": "object",

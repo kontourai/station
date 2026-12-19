@@ -36,7 +36,7 @@ export type AnswerabilityView =
   /** A session was named but not found in the summaries this surface holds. */
   | { status: 'unknown'; notice: string };
 
-export const NOT_APPLICABLE: AnswerabilityView = { status: 'not-applicable' };
+const NOT_APPLICABLE: AnswerabilityView = { status: 'not-applicable' };
 
 /**
  * Turn a decorated summary into the view. `provider` is threaded through so

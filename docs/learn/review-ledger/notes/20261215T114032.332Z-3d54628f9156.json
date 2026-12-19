@@ -1,0 +1,7 @@
+{
+  "revision": "cffcb93ad55b8a9ec4175883a8fde0742e8f95d2",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the Project Tasks issue import steps against the merged ProjectTasksSection suite. The navigation mock keeps the original exports and the import workflow is unchanged. All 71 tests passed with fixtures, without live GitHub access.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/ProjectTasksSection.test.tsx"]}
+  ]
+}

@@ -17,7 +17,8 @@ claim that post-hoc configuration, quality, or uniform-stop gates are absent.
 
 Station owns the chat approval for diagnostics log reads. The owner must answer
 the current request in its active turn. A session answer authorizes later
-`read_logs` calls in that same session while the preview is enabled. Both
+`read_logs` calls in that same session while the **Log requests in chat**
+setting (`chatServerLogApproval`) is on. Both
 approval choices force redaction. Session teardown, reset, and server restart
 clear the in-memory chat grant. Form elicitation has no session grant.
 

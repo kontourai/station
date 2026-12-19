@@ -23,7 +23,10 @@ import type {
   ProviderSessionStartInput,
   SessionControlMode,
 } from './provider.js';
-import type { SessionFailureClassification } from './provider-failure.js';
+import type {
+  ProviderFailureCode,
+  SessionFailureClassification,
+} from './provider-failure.js';
 import type { RunFailureKind, RunStatus } from './runs.js';
 import type { CanonicalRuntimeEvent } from './runtime-events.js';
 import type {
@@ -133,7 +136,57 @@ export interface AttachedSourceActivity {
 /** How recent a transcript write keeps an open turn `active`. */
 export const ATTACHED_SOURCE_ACTIVE_WINDOW_MS = 5 * 60_000;
 
+/**
+ * The retired Feature Preview ID for third-party history. It is now the
+ * {@link ExternalSessionHistorySettings} setting. Personal hosts still list
+ * this ID in `GET /api/feature-previews` with `graduated: true` and
+ * `enabled` set to the setting's master switch, for clients that gate on it.
+ * Refusals keep `code: 'feature_preview_disabled'` with this `previewId`.
+ */
 export const EXTERNAL_SESSION_HISTORY_PREVIEW = 'external-session-history';
+
+/** Local conversation stores third-party history can read, one consent each. */
+export const EXTERNAL_SESSION_HISTORY_PROVIDERS = [
+  'claude',
+  'codex',
+  'opencode',
+  'grok',
+  'acp',
+] as const;
+
+export type ExternalSessionHistoryProvider =
+  (typeof EXTERNAL_SESSION_HISTORY_PROVIDERS)[number];
+
+/**
+ * The third-party history setting (`GET|PUT
+ * /api/orchestration/external-history/settings`). Station reads a
+ * provider's local history only while `enabled` and that provider are both
+ * on. Everything is off by default.
+ */
+export interface ExternalSessionHistorySettings {
+  enabled: boolean;
+  providers: Record<ExternalSessionHistoryProvider, boolean>;
+  /**
+   * Whether this Station was started with `STATION_EXTERNAL_ACP_SESSIONS=1`.
+   * ACP sessions are listed only with it, whatever their consent says.
+   */
+  acpListing: boolean;
+}
+
+/** A partial change. Omitted fields keep their saved values. */
+export interface ExternalSessionHistorySettingsUpdate {
+  enabled?: boolean;
+  providers?: Partial<Record<ExternalSessionHistoryProvider, boolean>>;
+}
+
+/**
+ * Why a third-party history request was refused, beside
+ * `code: 'feature_preview_disabled'`: the setting is off, or the request
+ * named (or would read) a provider without consent.
+ */
+export type ExternalSessionHistoryRefusalReason =
+  | 'history_off'
+  | 'provider_not_consented';
 
 /** The Feature Preview that offers side chats (`relation: 'side-chat'` forks). */
 export const SIDE_CHATS_PREVIEW = 'side-chats';
@@ -900,6 +953,13 @@ export interface OrchestrationDelegationContext {
 /** See `OrchestrationDelegationContext.peerPendingRequest`. */
 export interface OrchestrationPeerPendingRequest {
   id: string;
+  /** Opening identity minted by the local delegation recorder. */
+  instanceId?: string;
+  /**
+   * Last exact event observed for identity, even when a later read is sparse.
+   * Null means no exact event has been observed. Older records omit this field.
+   */
+  instanceEventId?: string | null;
   /** The paired Station's `requestType`, when it reported a known one. */
   type?: CanonicalRequestType;
   /** The paired Station's request title, bounded. */
@@ -1319,6 +1379,8 @@ export interface TurnSupervisionFacts {
  * not reconstruct a cause from lifecycle state, transport status, or logs.
  */
 export interface TerminalAttribution {
+  code?: ProviderFailureCode;
+  turnId?: string;
   kind:
     | 'requested_stop'
     | 'stall_stop'
@@ -1539,6 +1601,7 @@ export interface OrchestrationSessionSummary extends ProviderSession {
   transitionSource?: SessionTransitionSource;
   pendingReview?: boolean;
   blockedReason?: string;
+  failureCode?: string;
   /**
    * The engine's classification of the `runtime.error` that supplied
    * `blockedReason`, when it carried one. Absent for unclassified errors,

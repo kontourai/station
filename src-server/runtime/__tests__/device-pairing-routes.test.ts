@@ -25,10 +25,16 @@ import {
   PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH,
 } from '@kontourai/station-contracts';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
+import {
+  ensureWindowsDirectoriesTrusted,
+  runWindowsTrustCommand,
+  WINDOWS_TRUST_COMMAND_TIMEOUT_MS,
+} from '@kontourai/station-shared/windows-path-trust';
 import { Hono } from 'hono';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { openOutsideHostChannel } from '../../../packages/cli/src/commands/outside-host-channel.js';
 import type { ProfileCredentialStore } from '../../../packages/cli/src/commands/profile-credentials.js';
+import { trackTempDirs } from '../../__test-utils__/temp-dirs';
 import { PairingFailureLimiter } from '../../security/pairing-failure-limiter.js';
 import {
   getRuntimeAuthenticatedRequestPrincipal,
@@ -3650,50 +3656,76 @@ describe('local self-authorization grant exchange (station#1715)', () => {
     expect(malformed.status).toBe(400);
   });
 
-  test('writes the secret file 0600 and mints a different value on every configure (boot)', async () => {
-    const started = performance.now();
-    const phase = (name: string) => {
-      windowsTrust.phase = name;
-      if (process.platform === 'win32')
-        console.info(
-          `[local-grant-boot] ${JSON.stringify({ phase: name, elapsedMs: Math.round(performance.now() - started) })}`,
-        );
-    };
-    windowsTrust.real = true;
-    windowsTrust.hardened = 0;
-    let first: ReturnType<typeof createHarness>;
-    let second: ReturnType<typeof createHarness>;
-    try {
-      phase('configure-first');
-      first = createHarness({ localGrant: true });
-      phase('first-configured');
-      phase('configure-second');
-      second = createHarness({ localGrant: true });
-      phase('second-configured');
-    } finally {
-      windowsTrust.real = false;
-    }
-    // Directory and temporary file, per configure: the real boundary ran.
-    expect(windowsTrust.hardened).toBe(4);
-    const firstSecret = first.readLocalGrantSecret();
-    if (process.platform !== 'win32') {
-      const mode = statSync(first.localGrantSecretPath).mode & 0o777;
-      expect(mode).toBe(0o600);
-    }
+  describe('real local-grant file boundary', () => {
+    // #2315: the first powershell.exe on a hosted Windows runner is a cold
+    // start that has taken 30-48s, while every later one takes ~0.5s (each
+    // trust call is its own process, so one warm start warms the next). The
+    // product allows WINDOWS_TRUST_COMMAND_TIMEOUT_MS per call; the test
+    // below runs four calls inside Vitest's 30s deadline. Pay the one-time
+    // start here, through the same real ensure program on a scratch
+    // directory, under a hook budget above the product's own. The test still
+    // runs and counts all four real calls itself.
+    const warmUpTempDir = trackTempDirs({ lifetime: 'file' });
+    beforeAll(() => {
+      if (process.platform !== 'win32') return;
+      const warmUpHome = warmUpTempDir('station-local-grant-warm-up-');
+      windowsTrust.real = true;
+      windowsTrust.phase = 'warm-up';
+      try {
+        ensureWindowsDirectoriesTrusted(runWindowsTrustCommand, [
+          join(warmUpHome, 'trusted'),
+        ]);
+      } finally {
+        windowsTrust.real = false;
+        windowsTrust.phase = 'idle';
+      }
+    }, WINDOWS_TRUST_COMMAND_TIMEOUT_MS + 30_000);
 
-    const secondSecret = second.readLocalGrantSecret();
-    expect(secondSecret).not.toBe(firstSecret);
+    test('writes the secret file 0600 and mints a different value on every configure (boot)', async () => {
+      const started = performance.now();
+      const phase = (name: string) => {
+        windowsTrust.phase = name;
+        if (process.platform === 'win32')
+          console.info(
+            `[local-grant-boot] ${JSON.stringify({ phase: name, elapsedMs: Math.round(performance.now() - started) })}`,
+          );
+      };
+      windowsTrust.real = true;
+      windowsTrust.hardened = 0;
+      let first: ReturnType<typeof createHarness>;
+      let second: ReturnType<typeof createHarness>;
+      try {
+        phase('configure-first');
+        first = createHarness({ localGrant: true });
+        phase('first-configured');
+        phase('configure-second');
+        second = createHarness({ localGrant: true });
+        phase('second-configured');
+      } finally {
+        windowsTrust.real = false;
+      }
+      // Directory and temporary file, per configure: the real boundary ran.
+      expect(windowsTrust.hardened).toBe(4);
+      const firstSecret = first.readLocalGrantSecret();
+      if (process.platform !== 'win32') {
+        const mode = statSync(first.localGrantSecretPath).mode & 0o777;
+        expect(mode).toBe(0o600);
+      }
 
-    // The first harness's own secret keeps working against its own instance;
-    // rotation is per-process/per-configure, not a global invalidation.
-    phase('request-started');
-    const response = await first.request(
-      PUBLIC_DEVICE_PAIRING_LOCAL_GRANT_PATH,
-      first.json({ secret: firstSecret, deviceName: 'This Mac' }),
-      LOOPBACK_PEER,
-    );
-    phase('request-returned');
-    expect(response.status).toBe(200);
+      const secondSecret = second.readLocalGrantSecret();
+      expect(secondSecret).not.toBe(firstSecret);
+
+      // The first harness's own secret keeps working against its own instance;
+      // rotation is per-process/per-configure, not a global invalidation.
+      phase('request-started');
+      const response = await first.request(
+        PUBLIC_DEVICE_PAIRING_LOCAL_GRANT_PATH,
+        first.json({ secret: firstSecret, deviceName: 'This Mac' }),
+        LOOPBACK_PEER,
+      );
+      phase('request-returned');
+      expect(response.status).toBe(200);
+    });
   });
 });
 

@@ -542,7 +542,7 @@ provider session and operator credential after reading the CLI confirmation body
 For the browser transaction, Station rechecks the pending request, candidate,
 provider session and operator session at commit. A browser without an operator
 session must [enroll and sign in with an owner passkey](operator-passkeys.md).
-Notifications hand account-bound requests to pairing management without
+The Inbox hands account-bound requests to pairing management without
 projecting the account identity into the attention item.
 
 An account-bound access request starts with `orchestration:read`, even if the
@@ -889,9 +889,9 @@ It leaves the first invitation active. The recipient signs in
 and explicitly accepts, then requests browser access.
 
 In **People and access**, **Review** opens the one pending browser request
-you can decide. If there are several, it opens Notifications. The count
+you can decide. If there are several, it opens the Inbox. The count
 covers the entire Station. Check which guest is waiting before approving.
-You can also open Notifications through **Browser requests** when the
+You can also open the Inbox through **Browser requests** when the
 shortcut is absent.
 Select **Use …’s Project access** for the intended account. Browser
 approval requires an [owner passkey](operator-passkeys.md). Enter the number

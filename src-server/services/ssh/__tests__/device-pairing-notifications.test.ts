@@ -62,10 +62,10 @@ describe('device pairing notifications', () => {
       updatedAt: now,
     });
     expect(composed?.payload.url).toBe(
-      '/notifications?pairing=request-1&openedNotification=notification-1',
+      '/inbox?pairing=request-1&openedNotification=notification-1',
     );
     expect(pending.metadata?.navigateTo).toEqual({
-      path: '/notifications?pairing=request-1',
+      path: '/inbox?pairing=request-1',
     });
     expect(pending.actions ?? []).toEqual([]);
   });

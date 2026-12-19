@@ -345,6 +345,8 @@ export const PR_BROWSER_SMOKE_CONTRACT = {
 export const PRODUCT_E2E_EXECUTION_PROFILE = {
   parallelWorkers: 2,
   parallelSafetyExceptions: {
+    'tests/boot-stability.spec.ts':
+      'browser-local page.route fixtures and staged read and chunk delays installed per page; the only filesystem write is each test’s boot report at its own testInfo.outputPath',
     'tests/chat-dock-row-menu.spec.ts':
       'Every API read is a page.route installed per page by mockChatShell and the shared stored-conversation fixture; Mark done and snooze write only this browser context’s storage.',
     'tests/new-project-choices.spec.ts':
@@ -371,18 +373,23 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
       'read-only Connections UI against the runner-owned temporary Station; trust refusal occurs before server enrollment, with only this browser context’s request observation and local page state',
     'tests/buffered-answer-delivery.spec.ts':
       'browser-local orchestration SSE and API fixtures installed before navigation; the only write is this browser context’s device-local Answer delivery preference',
+    'tests/lane-q-provider-refusal.spec.ts':
+      'Builds the fixture in memory. Browser actions and screenshots use only the page and the test-owned output directory.',
     'tests/task-first-home.spec.ts':
       'browser-local API fixtures installed before navigation; filesystem writes retain diagnostic JSON only at unique testInfo.outputPath locations owned by each test invocation',
   },
   parallelSafe: [
     'tests/new-project-choices.spec.ts',
+    'tests/first-run-boot-presentation.spec.ts',
     'tests/branding-theme-boot.spec.ts',
+    'tests/boot-stability.spec.ts',
     'tests/buffered-answer-delivery.spec.ts',
     'tests/agents-pane.spec.ts',
     'tests/subagent-transcript-cards.spec.ts',
     'tests/toolbar-reachability.spec.ts',
     'tests/command-palette.spec.ts',
     'tests/composer-file-mentions.spec.ts',
+    'tests/composer-pull-request-references.spec.ts',
     'tests/attention-file-replies.spec.ts',
     'tests/dialog-return-focus.spec.ts',
     'tests/component-style.spec.ts',
@@ -451,6 +458,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/orchestration-recovery.spec.ts',
     'tests/new-chat-provider-managed.spec.ts',
     'tests/new-chat-mobile-context-sheet.spec.ts',
+    'tests/lane-q-provider-refusal.spec.ts',
     'tests/chat-settings-and-task-notices.spec.ts',
     'tests/notification-deep-link-opening.spec.ts',
     'tests/cross-runtime-chat-switching.spec.ts',
@@ -884,6 +892,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/boot-stability.spec.ts',
+    bucket: 'product',
+    surface: 'Shell',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'An established person reopening Station: a first visit fills the persisted query cache, then a new document loads the same address with reads, and named app chunks, answering late. Layout Instability then bounds what moved: the collapsed dock at its bar while Chat loads, a phone Project page as its lists answer, and an open chat while its side panels load. STATION_BOOT_SURVEY=1 adds a 16-capture measurement set for comparing builds.',
+    exceptions: [],
+  },
+  {
     path: 'tests/command-palette.spec.ts',
     bucket: 'product',
     surface: 'Shell',
@@ -931,6 +949,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'Browser component harness for composer typing, keyboard file/folder selection, compact chips, draft preservation across mounted chat switches, and mobile-width layout. Real dispatch is covered separately.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/composer-pull-request-references.spec.ts',
+    bucket: 'product',
+    surface: 'Chat composer',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Browser component harness for the # pull request menu: linked and recent groups, number lookup and search through the references route, keyboard choice into a chip, the Markdown link a send expands to, and the Link offer. Station HTTP is the fixture boundary.',
     exceptions: [],
   },
   {
@@ -1945,6 +1973,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/lane-q-provider-refusal.spec.ts',
+    bucket: 'product',
+    surface: 'Chat / Orchestration',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Fixture-only phone and desktop checks for provider refusal copy, touch targets, historical Home and dock rows, session banners, Inbox, the turn toast, and automation recovery.',
+    exceptions: [],
+  },
+  {
     path: 'tests/chat-settings-and-task-notices.spec.ts',
     bucket: 'product',
     surface: 'Chat',
@@ -2403,6 +2441,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/first-run-boot-presentation.spec.ts',
+    bucket: 'product',
+    surface: 'First Run',
+    tierTarget: 'partial',
+    primary: false,
+    rationale:
+      'The first launch of an unconfigured Station, recorded frame by frame against a production build with fixture reads (one case with every read held 400ms): the launch splash hands over to the app once with no second startup surface, Home shows the engine choice with no ordinary Home before it, the page keeps one colour, and layout shift after reveal stays under 0.05. Chromium only; the native shells and their splash are not covered.',
+    exceptions: [],
+  },
+  {
     path: 'tests/first-run-live.spec.ts',
     bucket: 'first-run',
     surface: 'First Run',
@@ -2470,6 +2518,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       "#223: the root route (`/`) restore-flash fix (`resolveHomeSurface`) — a restorable `lastProject`/`lastProjectLayout` pair, the no-persisted-restore-target/projects-exist priority-2 fallthrough, and a stale/deleted `lastProject` all resolve without ever mounting `.new-project-modal__overlay` under a simulated slow `/api/projects`/`/api/projects/:slug/layouts` load, and without pushing an intermediate `/projects/new` history entry. The zero-project cold start (the modal's legitimate mount) is covered by `tests/onboarding-setup-banner.spec.ts`, not duplicated here.",
+    exceptions: [],
+  },
+  {
+    path: 'tests/route-view-transitions.spec.ts',
+    bucket: 'extended',
+    surface: 'Shell',
+    tierTarget: 'partial',
+    primary: false,
+    rationale:
+      'Expressive motion page transitions in Chromium: none under System, Reduced or device reduced motion; under Expressive only the route outlet animates while the sidebar and dock hold still, the captured frame is the departing page (including a hop to Home), Back is mirrored, a press mid-transition starts the next hop, a cold chunk cross-fades to its skeleton, and the 390px drawer swaps directly. WebKit and the native shells are not covered.',
     exceptions: [],
   },
   {

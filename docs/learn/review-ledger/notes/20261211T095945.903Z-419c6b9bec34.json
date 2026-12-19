@@ -1,0 +1,7 @@
+{
+  "revision": "db88f36e5fe4ff6da799b6e3ea9875166032b27e",
+
+  "notes": [
+    {"path":"docs/design/extensibility-audit.md","note":"Reviewed the merged Station runtime composition for operational contributions. The preview still binds installed manifests and digest-bound consent, and passes trusted host adapters to ChatAppCore through PluginOperationalContributions with the existing recovery and safe-mode gates. Repository acquisition is a separate Project service and route dependency. It adds no plugin transport or operation to the audited contract.","inputs":["docs/design/extensibility-audit.md","src-server/runtime/bootstrap/station-runtime.ts"]}
+  ]
+}

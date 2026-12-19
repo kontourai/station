@@ -144,7 +144,11 @@ function FoundEngineRow({
   return (
     <li className="home-found__row" data-step={row.step}>
       <span className="home-found__icon" aria-hidden="true">
-        <AgentIcon agent={{ name: row.name, slug: row.id }} size={24} />
+        <AgentIcon
+          agent={{ name: row.name, slug: row.id }}
+          size={24}
+          markAfterHomePaint
+        />
       </span>
       <div className="home-found__main">
         <div className="home-found__title">
