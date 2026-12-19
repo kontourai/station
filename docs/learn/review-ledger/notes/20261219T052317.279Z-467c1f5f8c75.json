@@ -1,0 +1,7 @@
+{
+  "revision": "ce6fce865638765bc1a578f2e566de9e6bc99a42",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"Checked: the @ menu's inventory and message-search reads use the composer's bound request scope (chatMentionCandidates.ts requestScope) as the connection rules require; chat.css only lost picker styles.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat/chat.css"]}
+  ]
+}

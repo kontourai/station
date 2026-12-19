@@ -1,0 +1,7 @@
+{
+  "revision": "ce6fce865638765bc1a578f2e566de9e6bc99a42",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked: the @ menu reuses ComposerAnchoredPopup and the file-mention-picker geometry; the chat chip's x is a 44px target (control-surfaces.css), exercised by composer-file-mentions and mobile-chat-composer journeys at 390px, which pass on this head.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat/chat.css","src-ui/src/components/control-surfaces.css","src-ui/src/__tests__/composer-sizing.browser.test.tsx"]}
+  ]
+}
