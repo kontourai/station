@@ -2094,7 +2094,7 @@ citation itself is saved with the draft's quotes, so drafts, Saved drafts,
 handoffs and Discard undo keep it. A draft holds up to 16. A chip opens the
 [citation editor](../../src-ui/src/components/chat/CitationEditor.tsx): the
 passage in context, an optional comment (up to 2,000 characters; with the
-preview on), **Go to source** and **Remove**. Removing an anchor removes the
+preview on) and **Go to source**; the chip's own × removes it. Removing an anchor removes the
 space its insert added. With a mouse, citing focuses the composer after the
 chip and, with the preview on, opens the editor; on touch the keyboard
 stays down. Drafts saved with

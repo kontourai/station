@@ -345,6 +345,56 @@ describe('CitationSelectionToolbar', () => {
     expect(native.available.at(-1)).toBe(false);
   });
 
+  test('on touch the floating button sits below the selection, clear of the OS menu above it', async () => {
+    const sizeOf = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      return this.closest('.source-quote-selection')
+        ? ({
+            top: 0,
+            bottom: 40,
+            left: 0,
+            right: 60,
+            width: 60,
+            height: 40,
+            x: 0,
+            y: 0,
+          } as DOMRect)
+        : sizeOf.call(this);
+    };
+    const toolbarTop = async (coarse: boolean) => {
+      pointer.coarse = coarse;
+      const list = transcript();
+      render(
+        <CitationSelectionToolbar
+          container={{ current: list }}
+          sources={['answer']}
+          onCite={vi.fn()}
+        />,
+        { container: document.body.appendChild(document.createElement('div')) },
+      );
+      const first = document.querySelector('#answer p') as HTMLElement;
+      act(() => {
+        select(
+          first.firstChild as Text,
+          0,
+          first.firstChild as Text,
+          'First'.length,
+        );
+      });
+      const cite = await screen.findByRole('button', { name: 'Cite' });
+      const panel = cite.closest('.source-quote-selection') as HTMLElement;
+      await waitFor(() => expect(panel.style.visibility).not.toBe('hidden'));
+      const top = panel.style.top;
+      cleanup();
+      window.getSelection()?.removeAllRanges();
+      document.body.innerHTML = '';
+      return top;
+    };
+    // The selection spans 200–220px; the toolbar is 40px tall with an 8px gap.
+    expect(await toolbarTop(false)).toBe('152px');
+    expect(await toolbarTop(true)).toBe('228px');
+  });
+
   test('without the preview, a phone or native app gets the floating button, not the pill or OS menu item', async () => {
     native.has = true;
     pointer.coarse = true;

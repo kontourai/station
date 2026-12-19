@@ -20,7 +20,8 @@ const SOURCE_LABEL: Record<CitationSource, string> = {
 
 /**
  * One citation in the draft: the cited words in context, an optional
- * comment for the agent, and a way back to where they came from. A bottom
+ * comment for the agent, and a way back to where they came from. The chip's
+ * own × removes it. A bottom
  * sheet on a phone, a dialog elsewhere. Closing keeps a changed comment
  * unless it is too long to save.
  */
@@ -28,13 +29,11 @@ export function CitationEditor({
   citation,
   commentsEnabled,
   onSave,
-  onRemove,
   onClose,
 }: {
   citation: SavedCitation;
   commentsEnabled: boolean;
   onSave: (citation: SavedCitation) => void;
-  onRemove: () => void;
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState(citation.comment ?? '');
@@ -80,24 +79,16 @@ export function CitationEditor({
       footer={
         <ActionRow
           overflowLabel="More quote actions"
-          primary={
-            <Button onClick={close} disabled={tooLong}>
-              {commentsEnabled && changed ? 'Save' : 'Done'}
-            </Button>
-          }
           secondary={
-            <Button variant="ghost" onClick={goToSource}>
+            <Button variant="secondary" onClick={goToSource}>
               Go to source
             </Button>
           }
-          overflow={[
-            {
-              key: 'remove',
-              label: 'Remove from reply',
-              tone: 'danger',
-              onSelect: onRemove,
-            },
-          ]}
+          primary={
+            <Button variant="primary" onClick={close} disabled={tooLong}>
+              {commentsEnabled && changed ? 'Save' : 'Done'}
+            </Button>
+          }
         />
       }
     >

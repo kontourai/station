@@ -1748,7 +1748,8 @@ chip, and you can keep typing around it. A reply can cite up to 16 passages.
 
 With the **Citations** preview on (Settings → Advanced → Feature previews),
 you can also cite your own messages and tool output, and tap a quote chip to
-add a comment for the agent, go to where the text came from, or remove it.
+add a comment for the agent or go to where the text came from. Its × removes
+it.
 The sent message shows each quote as a card with your comment. Choose a card
 to jump back to the original text, which is highlighted for a moment. If the
 text has changed since, Station shows its message and says so.

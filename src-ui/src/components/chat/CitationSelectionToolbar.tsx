@@ -64,7 +64,7 @@ function viewportBox() {
  *
  * - With a mouse or trackpad, a small toolbar floats above the selection
  *   (below it when there is no room). Tab moves focus to it; Escape there
- *   dismisses it.
+ *   dismisses it. On touch it prefers below, clear of the OS selection menu.
  * - In a native app whose OS selection menu has a "Cite" item, nothing is
  *   drawn: the menu item is enabled while the selection is citable.
  * - In a phone browser, the OS owns the menu beside the selection, so the
@@ -214,7 +214,11 @@ export function CitationSelectionToolbar({
 
   if (mode !== 'pointer' || !candidate) return null;
   return (
-    <FloatingCiteToolbar rect={candidate.rect} onDismiss={done}>
+    <FloatingCiteToolbar
+      rect={candidate.rect}
+      preferBelow={false}
+      onDismiss={done}
+    >
       <Button
         disabled={!cite.available}
         pending={cite.pending}
@@ -234,10 +238,17 @@ export function CitationSelectionToolbar({
 
 function FloatingCiteToolbar({
   rect,
+  preferBelow = false,
   onDismiss,
   children,
 }: {
   rect: DOMRect;
+  /**
+   * Touch: Android's floating toolbar and the iOS edit menu sit above the
+   * selection and cover anything Station draws there, so the first tap would
+   * land on the OS menu. Below is clear; above remains the fallback.
+   */
+  preferBelow?: boolean;
   onDismiss: () => void;
   children: React.ReactNode;
 }) {
@@ -254,18 +265,22 @@ function FloatingCiteToolbar({
     const { width, height } = element.getBoundingClientRect();
     const above = rect.top - GAP - height;
     const below = rect.bottom + GAP;
+    const aboveFits = above >= box.top + MARGIN;
+    const belowFits = below + height <= box.top + box.height - MARGIN;
     const top =
-      above >= box.top + MARGIN
-        ? above
-        : below + height <= box.top + box.height - MARGIN
-          ? below
-          : box.top + MARGIN;
+      preferBelow && belowFits
+        ? below
+        : aboveFits
+          ? above
+          : belowFits
+            ? below
+            : box.top + MARGIN;
     const left = Math.max(
       box.left + MARGIN,
       Math.min(rect.left, box.left + box.width - width - MARGIN),
     );
     setPosition({ left, top });
-  }, [rect]);
+  }, [rect, preferBelow]);
   // The first Tab after selecting moves to Cite, so the keyboard can reach it.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

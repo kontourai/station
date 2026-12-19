@@ -3,7 +3,9 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page } from '@playwright/test';
 import { build } from 'esbuild';
+import { contrastRatio } from './helpers/color-contrast';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const text = 'Alpha **selected words** omega.';
@@ -70,11 +72,11 @@ test.beforeAll(async () => {
         };
         return <main data-epoch={epoch} style={{padding:24,position:'relative',zIndex:'var(--layer-dock)'}}>
           <div ref={root} style={{maxHeight:300,overflow:'auto'}}><div className="message" data-citation-scope="answer-a" data-citation-scope-session="session-a" data-citation-scope-turn="turn-a"><div data-citation-source="answer" data-citation-message="answer-a" data-citation-session="session-a" data-citation-turn="turn-a" tabIndex={-1}><MarkdownRenderer>{messages[0].content}</MarkdownRenderer></div></div></div>
-          <CitationSelectionToolbar container={root} sources={['answer','message','tool']} onCite={cite} />
+          <CitationSelectionToolbar container={root} phoneOffers sources={['answer','message','tool']} onCite={cite} />
           <CitationPill />
           <label>Reply<textarea value={composerDisplayValue(input, tokens)} onChange={(e) => setInput(reconcileComposerDisplay(input, e.target.value))} /></label>
           {tokens.length > 0 && <ComposerMentionChips value={input} onChange={setInput} onFocusInput={() => {}} tokens={tokens} citations={citations} onOpenCitation={setEditing} />}
-          {editing && citations.get(editing) && <CitationEditor citation={citations.get(editing)} commentsEnabled onSave={(c) => chatDraftsStore.updateCitation('reply-a', c)} onRemove={() => setEditing(null)} onClose={() => setEditing(null)} />}
+          {editing && citations.get(editing) && <CitationEditor citation={citations.get(editing)} commentsEnabled onSave={(c) => chatDraftsStore.updateCitation('reply-a', c)} onClose={() => setEditing(null)} />}
           <button onClick={() => { setSent(composeQuotedReply(input,quotes)); setInput(''); chatDraftsStore.clear('reply-a'); }}>Send reply</button>
           <button onClick={() => { window.quoteAuthority=false; setEpoch(epoch+1); }}>Revoke access</button>
           <section aria-label="Sent reply" className="message"><MarkdownRenderer>{body}</MarkdownRenderer>{sentCitations.length > 0 && <SentCitations citations={sentCitations} />}</section>
@@ -275,6 +277,75 @@ test('a cited passage becomes a chip with a comment and a sent card that opens i
     .toBe(true);
   await expect(chat).toHaveCount(0);
 });
+
+for (const width of [320, 1440]) {
+  test(`at ${width}px the chip, editor and sent card fit and read in both themes`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    await mount(page, () => ({}));
+    await selectAndCite(page, false);
+    const chip = page.getByRole('button', { name: /^Quote “selected words”/u });
+    await chip.click();
+    const editor = page.getByRole('dialog');
+    await editor.getByLabel('Comment (optional)').fill('Say more about this');
+    await editor.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Send reply' }).click();
+    const card = page
+      .getByRole('region', { name: 'Sent reply' })
+      .getByRole('button', { name: /^Quote 1:/u });
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate(
+        (value) => document.documentElement.setAttribute('data-theme', value),
+        theme,
+      );
+      // No horizontal page scroll, and the card is a full touch target.
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+      expect((await card.boundingBox())!.height).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
+      expect(await contrastRatio(card.locator('mark'))).toBeGreaterThanOrEqual(
+        4.5,
+      );
+      await page.screenshot({
+        path: testInfo.outputPath(`citation-sent-${width}-${theme}.png`),
+        fullPage: true,
+        animations: 'disabled',
+      });
+    }
+    await selectAndCite(page, false);
+    await page
+      .getByRole('button', { name: /^Quote “selected words”/u })
+      .click();
+    for (const theme of ['light', 'dark'] as const) {
+      await page.evaluate(
+        (value) => document.documentElement.setAttribute('data-theme', value),
+        theme,
+      );
+      const dialog = page.getByRole('dialog');
+      const box = (await dialog.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      // Phones get 44px targets; desktop buttons keep their compact size.
+      if (width < 600)
+        for (const control of [
+          dialog.getByRole('button', { name: 'Go to source' }),
+          dialog.getByRole('button', { name: 'Done' }),
+        ])
+          expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(
+            MIN_TOUCH_TARGET_PX,
+          );
+      await page.screenshot({
+        path: testInfo.outputPath(`citation-editor-${width}-${theme}.png`),
+        animations: 'disabled',
+      });
+    }
+  });
+}
 
 test('a phone browser offers Cite selection above the composer, not beside the OS menu', async ({
   browser,

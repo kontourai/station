@@ -104,7 +104,6 @@ import {
   isCitationAnchorToken,
   parseComposerTokens,
   reconcileComposerDisplay,
-  removeComposerToken,
   sessionReferenceBlockReason,
 } from './composer-mentions';
 import {
@@ -2651,12 +2650,6 @@ function ChatInputAreaContent({
                   commentsEnabled={citationEditor.comments}
                   onSave={citationEditor.onSave}
                   onClose={citationEditor.onClose}
-                  onRemove={() => {
-                    citationEditor.onClose();
-                    const next = removeComposerToken(input, openCitationAnchor);
-                    onInputChange(next);
-                    updateFromInput?.(next, commandQueryAt(next));
-                  }}
                 />
               </React.Suspense>
             )}

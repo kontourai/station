@@ -86,7 +86,6 @@ describe('CitationEditor', () => {
   function renderEditor(commentsEnabled = true) {
     const props = {
       onSave: vi.fn(),
-      onRemove: vi.fn(),
       onClose: vi.fn(),
     };
     render(
@@ -146,14 +145,11 @@ describe('CitationEditor', () => {
     });
   });
 
-  test('without the preview there is no comment field, and Remove still works', async () => {
+  test('without the preview there is no comment field, and Done just closes', () => {
     const props = renderEditor(false);
     expect(screen.queryByLabelText('Comment (optional)')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'More quote actions' }));
-    fireEvent.click(
-      await screen.findByRole('menuitem', { name: 'Remove from reply' }),
-    );
-    expect(props.onRemove).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(props.onClose).toHaveBeenCalled();
     expect(props.onSave).not.toHaveBeenCalled();
   });
 });
