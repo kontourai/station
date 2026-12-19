@@ -119,6 +119,7 @@ function renderHeader(
     onTurnIntoTask?: () => void;
     onNewChat?: ReturnType<typeof vi.fn<() => void>>;
     onOpenInventory?: (trigger: HTMLElement) => void;
+    sessionInventory?: { sessionId: string; chatStoreId: string };
     onToggleInbox?: ReturnType<typeof vi.fn<() => void>>;
     sessionProjectMismatchLabel?: string | null;
     dockToggle?: ChatDockMobileDockToggle | null;
@@ -217,6 +218,7 @@ function renderHeader(
         overflow={{
           onTurnIntoTask: overrides.onTurnIntoTask,
           onOpenInventory: overrides.onOpenInventory,
+          sessionInventory: overrides.sessionInventory,
           onOpenConversation: vi.fn(),
           onOpenInbox: vi.fn(),
           onOpenChatSettings: overrides.onOpenChatSettings ?? vi.fn(),
@@ -570,6 +572,21 @@ describe('mobile conversation focus', () => {
     await openActions();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Open in Coding' }));
     expect(onSelect).toHaveBeenCalledOnce();
+  });
+  test('Browse turns is a row of the sheet like the one under it, not a centred button among them', async () => {
+    renderHeader({
+      sessionInventory: { sessionId: 'session-1', chatStoreId: 'chat-1' },
+      onOpenInventory: vi.fn(),
+    });
+    await openActions();
+    const turns = screen.getByRole('menuitem', { name: 'Browse turns' });
+    const inventory = screen.getByRole('menuitem', { name: 'Chat inventory' });
+    // The sheet's row class alone styles a row: the shared button's own
+    // classes centred this one and gave it the ghost button's muted ink.
+    expect(turns.className).toBe(inventory.className);
+    expect(turns.tagName).toBe('BUTTON');
+    expect(turns.getAttribute('type')).toBe('button');
+    expect(turns.getAttribute('aria-haspopup')).toBe('dialog');
   });
   test('the sheet has no Coding row for a chat with no Coding layout to open', async () => {
     renderHeader({});

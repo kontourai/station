@@ -1380,12 +1380,31 @@
 }
 
 /* The next-send destination stays visible while composer settings is closed.
-   Its type and tone are the composer notice's (index.css). */
+   Its type and tone are the composer notice's (index.css). It starts on the
+   draft's own text edge, like the notices under the draft: the capsule's
+   margin, border and padding plus the textarea's, less the inset of the row
+   it sits in (`--chat-input-meta-inset`), which follows the transcript's
+   gutter on a phone. */
+.chat-input {
+  --chat-input-text-edge: calc(1px + var(--k-space-1) + var(--k-space-4));
+}
+.chat-input[data-phone-compact] {
+  --chat-input-text-edge: calc(
+    var(--k-space-2) +
+    1px +
+    var(--k-space-1) +
+    var(--k-space-1)
+  );
+}
 .chat-input__next-turn-notice,
 .chat-input__composer-notice {
   display: block;
   flex-basis: 100%;
-  padding-inline: var(--k-space-1);
+  padding-inline: max(
+      0px,
+      calc(var(--chat-input-text-edge) - var(--chat-input-meta-inset, 0px))
+    )
+    var(--k-space-1);
 }
 
 .chat-input__next-turn-destination {
@@ -2408,7 +2427,8 @@
   /* The Agent / Model / Approval chips start where the transcript's text
      does (its --chat-message-gutter), not 4px from a phone's edge. */
   .chat-input .chat-input__meta {
-    padding-inline: clamp(12px, 4vw, 20px);
+    --chat-input-meta-inset: clamp(12px, 4vw, 20px);
+    padding-inline: var(--chat-input-meta-inset);
   }
   .chat-input__textarea-wrapper {
     flex: 0 0 auto;

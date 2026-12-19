@@ -560,7 +560,11 @@ export async function describeAgentStationTools(
         ? { label: 'Needs update', tone: 'caution' }
         : reason === 'removed'
           ? { label: 'Removed', tone: 'neutral' }
-          : { label: 'Unavailable', tone: 'neutral' };
+          : reason === 'station-agent'
+            ? { label: 'Already included', tone: 'positive' }
+            : reason === 'switch-off'
+              ? { label: 'Off', tone: 'neutral' }
+              : { label: 'Unavailable', tone: 'neutral' };
   const catalog: AgentStationToolsTool[] =
     STATION_DEFAULT_ORCHESTRATION_TOOLS.map((name) => {
       const outside = ASKS_FIRST_OUTSIDE_PROJECT.has(name);

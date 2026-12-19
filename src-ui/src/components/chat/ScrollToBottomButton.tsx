@@ -95,6 +95,91 @@ export function useEndFarBelowView(
   return far;
 }
 
+/** What a reader presses in a transcript: these keep their whole target. */
+const TRANSCRIPT_CONTROL = 'button, [role="button"], summary, a[href]';
+/** A control gives way to the button only by less than this share of its box. */
+const COVERED_SHARE = 0.2;
+
+/**
+ * Whether a control of the transcript lies under Scroll to bottom. The button
+ * floats over the transcript's trailing corner, which is also where a code
+ * block's Copy and a reply's actions end. Over words that is fine for the
+ * moment it lasts; over another control it took part of that control's
+ * target. So it steps aside while one is under it, and is back once the
+ * control has scrolled clear. A row-wide control that loses a corner of its
+ * target keeps the rest, and does not move it.
+ */
+function useControlUnder(
+  buttonRef: RefObject<HTMLButtonElement | null>,
+  shown: boolean,
+) {
+  const [under, setUnder] = useState(false);
+  const lookRef = useRef<(() => void) | null>(null);
+  useLayoutEffect(() => {
+    const button = buttonRef.current;
+    if (!shown || !button || typeof document.elementsFromPoint !== 'function') {
+      setUnder(false);
+      return;
+    }
+    let frame = 0;
+    const look = () => {
+      frame = 0;
+      const box = button.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+      const controls = new Set<Element>();
+      for (const x of [box.left + 2, (box.left + box.right) / 2, box.right - 2])
+        for (const y of [
+          box.top + 2,
+          (box.top + box.bottom) / 2,
+          box.bottom - 2,
+        ])
+          for (const element of document.elementsFromPoint(x, y)) {
+            const control = element.closest(TRANSCRIPT_CONTROL);
+            if (control && control !== button) controls.add(control);
+          }
+      setUnder(
+        [...controls].some((control) => {
+          const rect = control.getBoundingClientRect();
+          const covered =
+            Math.max(
+              0,
+              Math.min(rect.right, box.right) - Math.max(rect.left, box.left),
+            ) *
+            Math.max(
+              0,
+              Math.min(rect.bottom, box.bottom) - Math.max(rect.top, box.top),
+            );
+          return covered >= rect.width * rect.height * COVERED_SHARE;
+        }),
+      );
+    };
+    const schedule = () => {
+      frame ||= requestAnimationFrame(look);
+    };
+    look();
+    lookRef.current = schedule;
+    // Scroll events do not bubble: the transcript's own, or the page's for
+    // a record the page scrolls, are both seen from the document.
+    document.addEventListener('scroll', schedule, {
+      capture: true,
+      passive: true,
+    });
+    window.addEventListener('resize', schedule);
+    return () => {
+      lookRef.current = null;
+      document.removeEventListener('scroll', schedule, { capture: true });
+      window.removeEventListener('resize', schedule);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [buttonRef, shown]);
+  // Rows also move without a scroll (a reply growing above them): each
+  // render looks again, once a frame at most.
+  useLayoutEffect(() => {
+    lookRef.current?.();
+  });
+  return under;
+}
+
 interface ScrollToBottomButtonProps {
   /** Whether the reader needs it. It stays for its exit after this clears. */
   shown: boolean;
@@ -115,6 +200,7 @@ export function ScrollToBottomButton({
   const [present, setPresent] = useState(shown);
   if (shown && !present) setPresent(true);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const yielding = useControlUnder(buttonRef, shown && present);
   useLayoutEffect(() => {
     if (shown || !present) return;
     // The stylesheet's exit runs on `data-leaving`. With none running (a DOM
@@ -141,6 +227,7 @@ export function ScrollToBottomButton({
       type="button"
       className="chat-scroll-to-bottom"
       data-leaving={!shown || undefined}
+      data-yielding={(shown && yielding) || undefined}
       aria-hidden={!shown || undefined}
       tabIndex={shown ? undefined : -1}
       onClick={shown ? onClick : undefined}

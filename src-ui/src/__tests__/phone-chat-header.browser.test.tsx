@@ -60,6 +60,14 @@ const panes = [
 // What ChatDock lists without a chat: the region's other pane.
 const paneRows = [{ key: 'switch-pane-terminal', group: 'dock', label: 'Switch to Terminal', onSelect: noop }];
 
+// On a computer the Chat workspace bar is inside the region's own bar
+// (RegionChromeBar's root, by class); a phone's dock holds it directly.
+function RegionBar({ full, children }) {
+  return phone ? children : (
+    <div className={'chat-dock__header region-chrome' + (full ? ' is-maximized' : '')}>{children}</div>
+  );
+}
+
 function Shell() {
   const [scene, setScene] = React.useState({
     bar: 'workspace', dock: 'full', showing: 'chat', unread: 0, working: 0,
@@ -100,7 +108,7 @@ function Shell() {
             toolbarHeight={52} collapsedHeight={53} onSnap={noop} onCommitHeight={noop}
             onLiveHeight={noop} onDragStateChange={noop} />
           {bar === 'workspace' ? (
-            <ChatWorkspaceHeader chrome={chrome} title={title}
+            <RegionBar full={full}><ChatWorkspaceHeader chrome={chrome} title={title}
               meta={chat ? ${JSON.stringify(IDENTITY)} : undefined} isMobile={phone} fullscreen={false}
               paletteAnchor={paletteAnchor}
               inbox={{ column: false, open: false, needsYou: 0, working: scene.working,
@@ -110,7 +118,7 @@ function Shell() {
               codingLayout={chat ? { label: 'Open in Coding', onSelect: noop } : undefined}
               changes={chat ? { count: 2, open: false, onOpen: noop } : undefined}
               showing={scene.showing} onNewChat={noop}
-              actions={scene.bare ? [] : chat ? [{ key: 'rename', label: 'Rename', onSelect: noop }] : paneRows} />
+              actions={scene.bare ? [] : chat ? [{ key: 'rename', label: 'Rename', onSelect: noop }] : paneRows} /></RegionBar>
           ) : bar === 'classic' ? (
             <ChatDockHeader regionVisible={!collapsed}
               chatIdentity={<span className="chat-dock__active-identity-title">{title}</span>}
@@ -888,6 +896,44 @@ test('at 1440px the dock bars follow the same rule and the notice keeps its plac
       expect(noticed.card!.top - noticed.toolbar!.bottom, theme).toBe(8);
       await page.getByRole('button', { name: 'Dismiss notification' }).click();
       await page.getByTestId('toast-card').waitFor({ state: 'detached' });
+
+      // Full screen, either bar stands under the toolbar where the notice
+      // did: the notice starts under it, on none of its controls.
+      for (const bar of ['workspace', 'classic'] as const) {
+        const label = `${theme} ${bar} full screen`;
+        await scene(page, {
+          bar,
+          dock: 'full',
+          showing: 'chat',
+          bare: false,
+          unread: 0,
+        });
+        await page.evaluate(() => window.raise());
+        await page.getByTestId('toast-card').waitFor();
+        const full = await measure(page);
+        await capture(page, `desktop-notice-full-${bar}-1440-${theme}`);
+        // The bar is where the notice stood: 8px under the toolbar.
+        expect(full.bar!.top, label).toBeLessThan(full.toolbar!.bottom + 8);
+        expect(full.bar!.bottom, label).toBeGreaterThan(
+          full.toolbar!.bottom + 8,
+        );
+        expect(full.card!.top, label).toBeGreaterThanOrEqual(full.bar!.bottom);
+        expect(full.actions.length, label).toBeGreaterThan(1);
+        for (const action of full.actions)
+          expect(
+            action.bottom <= full.card!.top || action.left >= full.card!.right,
+            `${label}: ${action.name} is clear of the notice`,
+          ).toBe(true);
+        // A tap in the middle of each control still lands on it.
+        expect(
+          full.actions.every((action) => action.hit),
+          label,
+        ).toBe(true);
+        await page
+          .getByRole('button', { name: 'Dismiss notification' })
+          .click();
+        await page.getByTestId('toast-card').waitFor({ state: 'detached' });
+      }
     }
     expect(errors).toEqual([]);
   } finally {

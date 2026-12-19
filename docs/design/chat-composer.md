@@ -1051,7 +1051,12 @@ is: that is the end with a row open. Once they scroll away from it, or a
 reply grows far below it, the rule applies as for anyone. A reply arriving
 below a reader who is away raises or keeps it. It goes by how far the end is,
 not by which turn the reader is in, so a phone reader deep in a long latest
-reply has it too. A phone's status, which has no surface at the end, takes
+reply has it too. It floats over the transcript's trailing corner, which may
+cover a line's last words for the moment it shows, but not another control:
+while a code block's Copy, a reply's actions or a link lies under it, it steps
+aside, and it is back once that control has scrolled clear. A row-wide
+control that loses only a corner of its target keeps it. A phone's status,
+which has no surface at the end, takes
 one while the reader is away and it floats over messages.
 The reader’s position stays in place,
 and Station pauses following streamed text and new answers until they return to the

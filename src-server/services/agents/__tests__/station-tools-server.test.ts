@@ -488,6 +488,10 @@ describe('what the read model says beyond the tool list', () => {
     const view = await read({}, { slug: 'station' });
     expect(view?.applies).toBe(false);
     expect(view?.unavailable?.reason).toBe('station-agent');
+    expect(view?.status).toEqual({
+      label: 'Already included',
+      tone: 'positive',
+    });
   });
 
   test('each reason carries its next step, when there is one', async () => {

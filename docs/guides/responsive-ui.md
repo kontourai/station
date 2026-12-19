@@ -285,7 +285,11 @@ it opts into `composer-popover-overlay--end`. The dock's command
 launcher and mobile task context also portal to the dialog layer. A menu opened from the toolbar
 (or the sidebar's account control) sits just above notifications, because the
 toolbar's right end opens into their column; its dismiss backdrop stays below
-them. A modal dialog supersedes notification chrome.
+them. A modal dialog supersedes notification chrome. A notice starts under
+the app toolbar, and under a full-screen chat's own bar when there is one, on
+a phone or a computer, so it never stands on that bar's controls
+(`--notice-chat-bar-clearance`). A dock that is not full screen has its bar
+down the window, clear of a notice.
 Do not use feature-local large z-index values to compensate for a wrong owner
 or stacking context. A blocking system surface must explicitly choose the
 system layer. Transparent notification wrappers must let pointer events through;

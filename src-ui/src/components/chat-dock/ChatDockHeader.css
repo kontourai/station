@@ -32,6 +32,28 @@
   --notice-chat-bar-clearance: var(--chat-dock-header-height);
 }
 
+/* A full-screen dock on a computer has its bar there too, and a notice stood
+   on its settings, menu and hide controls. The same rule: a notice starts
+   under the bar. The Chat workspace bar is a 44px row where the classic bar
+   is a 28px one, inside the same padding and edge. A dock that is not full
+   screen has its bar down the window, clear of a notice. */
+:root:has(
+  .chat-dock.is-maximized .chat-dock__header:not(.chat-dock__mobile-header)
+) {
+  --notice-chat-bar-clearance: var(--chat-dock-header-height);
+}
+
+:root:has(
+  :is(.chat-dock.is-maximized, .chat-workspace-pane--fullscreen)
+    .chat-workspace-header:not([data-mobile])
+) {
+  --notice-chat-bar-clearance: calc(
+    var(--chat-dock-header-height) +
+    var(--st-touch) -
+    var(--chat-header-hit, 28px)
+  );
+}
+
 /* The phone's Back to Chats button (`ChatsBackMark`). The arrow keeps the
    44px box it has alone, so it does not move when its mark arrives; the mark
    (a working dot, an unread count, or both) follows on the arrow's centre

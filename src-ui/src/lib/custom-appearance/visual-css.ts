@@ -11,6 +11,15 @@ import {
  */
 const SCENE_CHROME_PANEL = 72;
 
+/**
+ * How much of a scene stays behind a page's content on a phone. There the
+ * scene is drawn taller, so a page's rows scroll over its subject. At this
+ * share a row's title, meta line and time keep their contrast over every
+ * part of every scene, in both themes (the same test measures it). The veil
+ * is the rest, so a fainter scene gets a lighter one.
+ */
+const SCENE_PAGE_PICTURE = 0.2;
+
 /** Validate before interpolating any values into the typed appearance sheet. */
 export function customAppearanceVisualCss(
   appearance: CustomAppearance,
@@ -45,7 +54,14 @@ export function customAppearanceVisualCss(
   if (landscape || background) {
     // Only inline columns share the image. Sheets and dialogs stay opaque.
     // Keep an opaque base under the dock even with reduced panel opacity.
-    const tint = landscape ? 30 : 65;
+    // A scene is the window's picture at the page's strength, and a column's
+    // text scrolls over any part of it. The chat list joins the chrome's
+    // share, which its row titles, meta lines and icons keep their contrast
+    // at. The details column also holds muted labels and links, which only
+    // the panel itself keeps readable, so it stands on the whole panel. A
+    // photo's text blocks get their own backing below.
+    const list = landscape ? SCENE_CHROME_PANEL : 65;
+    const details = landscape ? 100 : 65;
     rules.push(
       // A scene is drawn once behind the whole dock, bar and composer
       // included (StationLandscape.css), so there the base is the dock's.
@@ -53,10 +69,13 @@ export function customAppearanceVisualCss(
       'background-color: var(--k-bg) !important; }',
       '.chat-dock__workspace:has(> .workspace-landscape) {',
       'background-color: var(--st-decoration-surface, transparent) !important; }',
-      '.chat-dock__workspace > :is(.chat-dock-inbox, .mobile-inbox,',
-      '.session-context-card, .chat-inspector:not(.chat-inspector--overlay)) {',
+      '.chat-dock__workspace > :is(.chat-dock-inbox, .mobile-inbox) {',
       'background-color: var(--st-decoration-surface,',
-      `color-mix(in srgb, var(--k-panel) ${tint}%, transparent)) !important; }`,
+      `color-mix(in srgb, var(--k-panel) ${list}%, transparent)) !important; }`,
+      '.chat-dock__workspace > :is(.session-context-card,',
+      '.chat-inspector:not(.chat-inspector--overlay)) {',
+      'background-color: var(--st-decoration-surface,',
+      `color-mix(in srgb, var(--k-panel) ${details}%, transparent)) !important; }`,
       '.chat-dock__workspace .session-context-card__footer {',
       'background-color: color-mix(in srgb, var(--k-panel) 75%, transparent); }',
       '.chat-dock__workspace .chat-inspector__details.session-context-card,',
@@ -88,6 +107,22 @@ export function customAppearanceVisualCss(
       // the scene.
       '.app__main > .chat-dock.is-collapsed {',
       'background-color: var(--st-decoration-surface, transparent) !important; }',
+    );
+    // A page's own content, not the space under it: the veil ends with the
+    // content, fading out in its closing pad, and a route that paints its own
+    // background keeps it.
+    const veil = Math.max(
+      0,
+      Math.round((1 - SCENE_PAGE_PICTURE / landscape) * 100),
+    );
+    // Only a phone turns the share into a veil (`--station-page-veil`, with
+    // the phone's other tokens in index.css); a wide window's is clear.
+    rules.push(
+      `:root { --station-page-veil-share: ${veil}%; }`,
+      ':where(.main-content :is(.route-transition > *, .page-frame)) {',
+      'background-image: linear-gradient(to bottom, color-mix(in srgb,',
+      'var(--k-bg) var(--station-page-veil, 0%), transparent)',
+      'calc(100% - var(--k-space-6)), transparent); }',
     );
   }
   if (background) {

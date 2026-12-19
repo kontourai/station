@@ -1,5 +1,4 @@
 import './ChatDockMobileOverflowSheet.css';
-import { Button } from '../Button';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
 import { useContextPercentage } from '../conversation-stats/ContextPercentage';
 import {
@@ -122,8 +121,8 @@ export function ChatDockMobileOverflowSheet({
           </button>
         )}
         {overflow.sessionInventory && (
-          <Button
-            variant="ghost"
+          <button
+            type="button"
             role="menuitem"
             className="composer-actions-menu__item"
             aria-haspopup="dialog"
@@ -134,7 +133,7 @@ export function ChatDockMobileOverflowSheet({
             }
           >
             Browse turns
-          </Button>
+          </button>
         )}
         {overflow.onOpenInventory && (
           <button

@@ -440,7 +440,9 @@ for (const [surface, viewport, options] of SURFACES) {
         theme,
       });
       try {
-        await wheelTo(page, 600);
+        // Where the fixture has only prose under that corner: over a row's
+        // own control it steps aside, which has its own test below.
+        await wheelTo(page, 500);
         await button(page).waitFor();
         await frames(page);
         const log = await box(page, '.chat-messages');
@@ -738,7 +740,8 @@ test('(1440, classic scrollbars) it is clear of the transcript’s scrollbar', a
 test('(390 touch) a composer that paints its frame over the status band does not paint over it', async () => {
   const { browser, page, errors } = await opened(PHONE, { touch: true });
   try {
-    await wheelTo(page, 600);
+    // Only prose under the corner here; see the step-aside test below.
+    await wheelTo(page, 500);
     await button(page).waitFor();
     // What the appearance hooks let a person set on the composer surface.
     await page.addStyleTag({
@@ -806,3 +809,153 @@ test('(390 touch) a menu the composer opens over that corner covers it', async (
     await browser.close();
   }
 });
+
+/**
+ * A control in a row of the transcript, as a code block's Copy is: in the
+ * row's own flow, so it scrolls with it. Returns after the reader's wheel has
+ * brought its top edge to `top` in the window.
+ */
+async function rowControlAt(
+  page: Page,
+  top: number,
+  style: Record<string, string>,
+) {
+  const delta = await page.evaluate(
+    ([edge, css]) => {
+      const log = document.querySelector('.chat-messages')!;
+      const view = log.getBoundingClientRect();
+      document.querySelector('[data-row-control]')?.parentElement?.remove();
+      // The first row the reader can bring to the bottom corner, so that
+      // they are still far from the end with it there.
+      const row = [...log.querySelectorAll('.chat-message-anchor')].find(
+        (anchor) =>
+          anchor.getBoundingClientRect().bottom - view.top + log.scrollTop >
+          log.clientHeight,
+      );
+      if (!row) throw new Error('no row below the first screen');
+      const line = document.createElement('div');
+      Object.assign(line.style, {
+        display: 'flex',
+        justifyContent: 'flex-end',
+        height: '44px',
+      });
+      const control = document.createElement('button');
+      control.type = 'button';
+      control.textContent = 'Copy';
+      control.dataset.rowControl = 'true';
+      Object.assign(control.style, { height: '44px', padding: '0' }, css);
+      control.addEventListener('click', () => {
+        control.dataset.pressed = 'true';
+      });
+      line.append(control);
+      row.append(line);
+      return control.getBoundingClientRect().top - (edge as number);
+    },
+    [top, style] as const,
+  );
+  await wheel(page, delta);
+  // Past the wheel's input grace.
+  await page.waitForTimeout(450);
+  await frames(page);
+}
+
+// On a phone the reading column runs to the transcript's trailing gutter, so
+// a row's trailing control ends where the button hangs. A wide window's
+// column ends short of that gutter.
+test.each([
+  ['390 touch dock', PHONE, { touch: true }],
+  ['390 touch chat workspace', PHONE, { touch: true, chatWorkspace: true }],
+] as const)(
+  '(%s) it steps aside while a control of the transcript is under it, and is back once that control has scrolled clear',
+  async (_name, viewport, options) => {
+    const { browser, page, errors } = await opened(viewport, options);
+    try {
+      // Only the control this test places can be under the corner: the
+      // fixture's own row controls keep their room and take no press.
+      await page.addStyleTag({
+        content:
+          '.chat-messages :is(button, [role="button"], summary, a[href]):not([data-row-control]) { visibility: hidden !important }',
+      });
+      // From the start of the transcript, as far from the end as it goes.
+      await wheel(page, -100_000);
+      await page.waitForTimeout(450);
+      await button(page).waitFor();
+      await frames(page);
+      const place = await box(page, '.chat-scroll-to-bottom');
+      const yielding = () =>
+        page.locator('.chat-scroll-to-bottom').getAttribute('data-yielding');
+      const opacity = () =>
+        page
+          .locator('.chat-scroll-to-bottom')
+          .evaluate((element) => getComputedStyle(element).opacity);
+      expect(await yielding()).toBeNull();
+
+      // A row's trailing control comes under it: 70px wide, ending at the
+      // row's trailing edge, as a code block's Copy does.
+      await rowControlAt(page, place.y - 4, { width: '70px' });
+      const copy = await box(page, '[data-row-control]');
+      expect(overlaps(copy, place), 'the control is under the corner').toBe(
+        true,
+      );
+      await expect.poll(yielding).toBe('true');
+      await expect.poll(opacity).toBe('0');
+      // Still the reader's, by name, and in the same place.
+      expect(await button(page).count()).toBe(1);
+      expect(await box(page, '.chat-scroll-to-bottom')).toEqual(place);
+      // The whole of the control's target is its own.
+      const owned = await page.evaluate(() => {
+        const control = document.querySelector('[data-row-control]')!;
+        const rect = control.getBoundingClientRect();
+        // Inside its rounded corners.
+        const points = [
+          [rect.left + 6, rect.top + 6],
+          [rect.right - 6, rect.top + 6],
+          [rect.left + 6, rect.bottom - 6],
+          [rect.right - 6, rect.bottom - 6],
+          [(rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2],
+        ];
+        return points
+          .map(([x, y]) => document.elementFromPoint(x, y))
+          .filter((hit) => hit !== control)
+          .map((hit) => `${hit?.tagName}.${hit?.className}`);
+      });
+      expect(owned).toEqual([]);
+      // Pressed where the button stood over it: its trailing end.
+      await page
+        .locator('[data-row-control]')
+        .click({ position: { x: copy.width - 6, y: copy.height / 2 } });
+      expect(
+        await page.locator('[data-row-control]').getAttribute('data-pressed'),
+      ).toBe('true');
+      expect(await distanceFromEnd(page)).toBeGreaterThan(
+        scrollToBottomShowDistance(viewport.height),
+      );
+
+      // Scrolled clear of the corner: back, and it takes the press again.
+      await wheel(page, place.height + 60);
+      await frames(page);
+      expect(
+        overlaps(await box(page, '[data-row-control]'), place),
+        'the control has left the corner',
+      ).toBe(false);
+      await expect.poll(yielding).toBeNull();
+      await expect.poll(opacity).toBe('1');
+
+      // A control as wide as the row loses a corner of its target to the
+      // button and keeps the rest: the button stays.
+      await rowControlAt(page, place.y - 4, { width: '100%' });
+      expect(
+        overlaps(await box(page, '[data-row-control]'), place),
+        'the wide control is under the corner',
+      ).toBe(true);
+      await frames(page, 4);
+      expect(await yielding()).toBeNull();
+      expect(await opacity()).toBe('1');
+      await button(page).click();
+      await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);

@@ -31,7 +31,10 @@ import { createRoot } from 'react-dom/client';
 import '@/components/chat/chat.css';
 import '@/components/control-surfaces.css';
 import '@/components/chat-dock/ChatDockHeader.css';
+import '@/components/chat-dock/ChatDockInboxPanel.css';
 import '@/components/chat-dock/DockShell.css';
+import '@/components/chat-dock/SessionContextCard.css';
+import '@/components/inbox-row/InboxRow.css';
 import '@/views/HomeView.css';
 import { ChatDockResizeHandle } from '@/components/chat-dock/ChatDockResizeHandle';
 import { LandscapeSlot } from '@/components/CustomAppearanceBridge';
@@ -47,7 +50,7 @@ function Shell() {
   const [dock, setDock] = React.useState({
     state: 'collapsed', dragging: false, height: 380, live: null,
     composer: 76, scene: 'coast', strength: 0.65, palette: {}, region: 'bottom',
-    draft: false,
+    draft: false, columns: false,
   });
   // scene: 'none' is the plain workspace, 'photo' a picture of the person's own.
   const visual = dock.scene === 'photo'
@@ -80,16 +83,30 @@ function Shell() {
           <header className="app-toolbar" data-testid="toolbar"><span>Station</span></header>
           <main className="main-content" id="station-main" data-testid="page" {...covered}>
             <div className="content-view" data-testid="scroller">
-              <section className="home-view">
+              <div className="route-transition" data-testid="route">
+              <section className="home-view" data-testid="content">
                 <h1>Recent work</h1>
                 <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                   {Array.from({ length: 14 }, (_, index) => (
                     <li key={index} data-testid={'row-' + (index + 1)} style={{ padding: '16px 0', borderTop: '1px solid var(--k-line)' }}>
                       <button type="button" className="button">Automation {index + 1}</button>
+                      {index > 3 && (
+                        <div className="inbox-row inbox-row--card inbox-row--touch">
+                          <span className="inbox-row__open">
+                            <strong className="inbox-row__title"><span className="inbox-row__title-text" data-page-ink="title">Review the rollout checklist and say what is not ready</span></strong>
+                            <span className="inbox-row__project-line"><span className="inbox-row__project" data-page-ink="project">Release planning</span></span>
+                            <span className="inbox-row__status-column">
+                              <span className="inbox-row__status"><span className="inbox-row__word" data-page-ink="status">To do</span></span>
+                              <span className="inbox-row__time" data-page-ink="time">12m ago</span>
+                            </span>
+                          </span>
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ul>
               </section>
+              </div>
             </div>
           </main>
           <div className="detail-footer-slot" data-testid="footer-slot" {...covered} />
@@ -126,12 +143,53 @@ function Shell() {
                 <button type="button" className="app-toolbar__icon-btn chat-dock__mobile-header-icon chat-dock__mobile-overflow-trigger" aria-label="Chat actions">⋯</button>
                 <button type="button" className="app-toolbar__icon-btn chat-dock__mobile-header-icon chat-dock__mobile-extent" aria-label="Full screen chat">⛶</button>
               </div>
+              {dock.columns && (
+                <>
+                  <div className="chat-dock__active-identity-text">
+                    <span className="chat-dock__active-identity-title" data-ink="header title">Review the rollout checklist</span>
+                    <span className="chat-dock__active-identity-context">
+                      <strong className="chat-dock__active-identity-agent" data-ink="header agent">Station Assistant</strong>
+                    </span>
+                  </div>
+                  <div className="chat-dock__header-actions">
+                    <button type="button" className="chat-dock__icon-btn chat-dock__settings-btn" data-ink="header icon" data-ink-ratio="3" aria-label="Chat settings">⚙</button>
+                    <span className="chat-dock__more"><button type="button" className="chat-dock__more-btn" data-ink="header more" data-ink-ratio="3" aria-label="More dock actions">⋯</button></span>
+                  </div>
+                </>
+              )}
             </div>
             <div className="chat-dock__workspace" data-testid="workspace" hidden={collapsed}>
               {dock.draft && (
                 <div className="new-chat-modal" style={{ flex: 1, display: 'grid', placeItems: 'center' }}>
                   <h2>What would you like to do?</h2>
                 </div>
+              )}
+              {dock.columns && (
+                <aside className="chat-dock-inbox" data-testid="list" style={{ flex: 'none', width: 300 }}>
+                  <div className="chat-dock-inbox__scroll">
+                    <section className="chat-dock-inbox__group">
+                      <div className="chat-dock-inbox__section-header">
+                        <span className="work-group-label" data-ink="list section">Idle</span>
+                      </div>
+                      {Array.from({ length: 10 }, (_, index) => (
+                        <div key={index} className="chat-dock-inbox__row inbox-row inbox-row--card">
+                          <button type="button" className="chat-dock-inbox__item inbox-row__open">
+                            <strong className="chat-dock-inbox__title inbox-row__title">
+                              <span className="inbox-row__title-text" data-ink="list title">Automation: main qualification red</span>
+                            </strong>
+                            <span className="inbox-row__project-line">
+                              <span className="inbox-row__project" data-ink="list project">Release planning</span>
+                            </span>
+                            <span className="inbox-row__status-column">
+                              <span className="inbox-row__status"><span className="inbox-row__word" data-ink="list status">To do</span></span>
+                              <span className="inbox-row__time" data-ink="list time">17m ago</span>
+                            </span>
+                          </button>
+                        </div>
+                      ))}
+                    </section>
+                  </div>
+                </aside>
               )}
               <div className="chat-dock__conversation-surface" hidden={dock.draft} style={dock.draft ? { display: 'none' } : undefined}>
                 <div className="chat-dock__content-area">
@@ -150,6 +208,24 @@ function Shell() {
                   </div>
                 </div>
               </div>
+              {dock.columns && (
+                <aside className="session-context-card" data-testid="details" style={{ flex: 'none', width: 280 }}>
+                  <h2 className="session-context-card__title" data-ink="details heading">This chat</h2>
+                  <ul className="session-context-card__rows">
+                    {Array.from({ length: 3 }, (_, index) => (
+                      <li key={index} className="session-context-card__row">
+                        <div className="session-context-card__static">
+                          <span className="session-context-card__label" data-ink="details label">Workspace</span>
+                          <span className="session-context-card__value">
+                            <span className="session-context-card__primary" data-ink="details value">Chat workspace</span>
+                          </span>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <button type="button" className="session-context-card__link" data-ink="details link">Chat inventory</button>
+                </aside>
+              )}
               {!collapsed && <LandscapeSlot />}
             </div>
           </section>
@@ -711,6 +787,403 @@ test.each(
       expect(reduced.dock.alpha, 'reduced: collapsed dock').toBe(1);
       await setDock(page, open_);
       expect((await chrome(page)).frame.alpha, 'reduced: frame').toBe(1);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  180_000,
+);
+
+// What is drawn on them, without the ink: only the surfaces behind it.
+const NO_INK = '[data-ink] { color: transparent !important }';
+
+/** Every marked ink in the dock: its colour, its ratio, and where it is drawn. */
+function inks(page: Page) {
+  return page.evaluate(() => {
+    const colour = (value: string) => {
+      const parts = value.match(/[\d.]+/g)!.map(Number);
+      const scale = value.startsWith('color(') ? 255 : 1;
+      return parts.slice(0, 3).map((part) => Math.round(part * scale));
+    };
+    const dock = document.querySelector('#chat-dock')!.getBoundingClientRect();
+    return [...document.querySelectorAll<HTMLElement>('[data-ink]')].flatMap(
+      (element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const rect = range.getBoundingClientRect();
+        const box = {
+          left: Math.ceil(rect.left),
+          right: Math.floor(rect.right),
+          top: Math.max(Math.ceil(rect.top), Math.ceil(dock.top)),
+          bottom: Math.min(Math.floor(rect.bottom), Math.floor(dock.bottom)),
+        };
+        return box.bottom > box.top && box.right > box.left
+          ? [
+              {
+                name: element.dataset.ink ?? '',
+                ratio: Number(element.dataset.inkRatio ?? 4.5),
+                colour: colour(getComputedStyle(element).color),
+                ...box,
+              },
+            ]
+          : [];
+      },
+    );
+  });
+}
+
+/** A column's own fill, and a point of it that nothing is drawn on. */
+function column(page: Page, testId: string) {
+  return page.evaluate((id) => {
+    const element = document.querySelector(`[data-testid="${id}"]`)!;
+    const rect = element.getBoundingClientRect();
+    const parts = getComputedStyle(element)
+      .backgroundColor.match(/[\d.]+/g)!
+      .map(Number);
+    const scale = getComputedStyle(element).backgroundColor.startsWith('color(')
+      ? 255
+      : 1;
+    return {
+      colour: parts.slice(0, 3).map((part) => Math.round(part * scale)),
+      alpha: parts[3] ?? 1,
+      // Inside the column's left edge, in the last of its height.
+      point: { x: Math.round(rect.left) + 2, y: Math.floor(rect.bottom) - 3 },
+    };
+  }, testId);
+}
+
+test.each(THEMES)(
+  'at 1440x900 %s the dock’s chat list, details column and header keep their text readable over every scene',
+  async (theme) => {
+    const { browser, page, errors } = await open(1440, 900, theme);
+    try {
+      // Under a person's own photo the columns keep the share they had, and
+      // their text blocks carry their own backing.
+      await setDock(page, {
+        scene: 'photo',
+        state: 'half',
+        height: 380,
+        columns: true,
+      });
+      expect((await column(page, 'list')).alpha, 'photo: list').toBeCloseTo(
+        0.65,
+        2,
+      );
+      expect(
+        (await column(page, 'details')).alpha,
+        'photo: details',
+      ).toBeCloseTo(0.65, 2);
+
+      const lowest: Record<string, number> = {};
+      for (const scene of SCENES) {
+        for (const [size, next] of [
+          ['half', { state: 'half', height: 380 }],
+          ['open', { state: 'maximized' }],
+        ] as const) {
+          const label = `${scene} ${size}`;
+          // Full strength: the hardest a person can set.
+          await setDock(page, { scene, strength: 1, columns: true, ...next });
+          const panel = (await token(page, '--k-panel')) as Rgb;
+          const list = await column(page, 'list');
+          const details = await column(page, 'details');
+          // The list is the chrome's share of the panel, and the picture is
+          // really behind it; the details column is the panel itself.
+          expect(list.alpha, `${label}: list`).toBeCloseTo(SHARE, 2);
+          expect(list.colour, `${label}: list`).toEqual(panel);
+          expect(details.alpha, `${label}: details`).toBe(1);
+          expect(details.colour, `${label}: details`).toEqual(panel);
+          const picture = await pixels(page, PICTURE_ONLY);
+          const behind = await pixels(page, NO_INK);
+          const shown = over(panel, SHARE, picture(list.point.x, list.point.y));
+          for (const channel of [0, 1, 2])
+            expect(
+              Math.abs(
+                behind(list.point.x, list.point.y)[channel] - shown[channel],
+              ),
+              `${label}: the list at (${list.point.x}, ${list.point.y}) is rgb(${behind(list.point.x, list.point.y)}), expected rgb(${shown.map(Math.round)})`,
+            ).toBeLessThanOrEqual(3);
+
+          // As drawn: every pixel behind each line of text and each icon.
+          const marked = await inks(page);
+          for (const name of [
+            'header title',
+            'header agent',
+            'header icon',
+            'header more',
+            'list section',
+            'list title',
+            'list project',
+            'list status',
+            'list time',
+            'details heading',
+            'details label',
+            'details value',
+            'details link',
+          ])
+            expect(
+              marked.some((ink) => ink.name === name),
+              `${label}: ${name} is on screen`,
+            ).toBe(true);
+          for (const ink of marked) {
+            let least = Number.POSITIVE_INFINITY;
+            for (let y = ink.top; y < ink.bottom; y += 1)
+              for (let x = ink.left; x < ink.right; x += 1)
+                least = Math.min(
+                  least,
+                  contrast(ink.colour as Rgb, behind(x, y)),
+                );
+            const key = `${scene} ${ink.name}`;
+            lowest[key] = Math.min(
+              lowest[key] ?? Number.POSITIVE_INFINITY,
+              Math.round(least * 100) / 100,
+            );
+            expect(
+              least,
+              `${label}: ${ink.name} as drawn at (${ink.left}, ${ink.top})`,
+            ).toBeGreaterThanOrEqual(ink.ratio);
+          }
+
+          // Wherever a row scrolls to and however tall the dock is dragged:
+          // every colour of the scene, under the share each region stands on.
+          if (size === 'open') {
+            const colours = await pictureColours(page);
+            for (const ink of marked) {
+              const share = ink.name.startsWith('details') ? 1 : SHARE;
+              let least = Number.POSITIVE_INFINITY;
+              for (const colour of colours)
+                least = Math.min(
+                  least,
+                  contrast(ink.colour as Rgb, over(panel, share, colour)),
+                );
+              const key = `${scene} ${ink.name} anywhere`;
+              lowest[key] = Math.min(
+                lowest[key] ?? Number.POSITIVE_INFINITY,
+                Math.round(least * 100) / 100,
+              );
+              expect(
+                least,
+                `${scene}: ${ink.name} over any part of the scene`,
+              ).toBeGreaterThanOrEqual(ink.ratio);
+            }
+          }
+
+          // As a person sees it at the stock strength.
+          await setDock(page, { strength: 0.65 });
+          await shot(page, `columns-${scene}-${size}-1440-${theme}`);
+        }
+      }
+      writeFileSync(
+        resolve(artifacts, `columns-lowest-contrast-1440-${theme}.json`),
+        JSON.stringify(lowest, null, 2),
+      );
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  180_000,
+);
+
+// What visual-css.ts leaves of a scene behind a phone page's content.
+const PAGE_PICTURE = 0.2;
+const NO_PAGE_INK = '[data-page-ink] { color: transparent !important }';
+
+/** The page's veil, its content's edges, and each marked line of a row. */
+function pageContent(page: Page) {
+  return page.evaluate(() => {
+    const image = (testId: string) =>
+      getComputedStyle(document.querySelector(`[data-testid="${testId}"]`)!)
+        .backgroundImage;
+    const veil = image('content');
+    // `rgba(r, g, b, a)` or `color(srgb r g b / a)` as the gradient's start.
+    const stop = veil.match(/rgba?\([^)]*\)|color\([^)]*\)/)?.[0] ?? '';
+    const parts = stop.match(/[\d.]+/g)?.map(Number) ?? [];
+    const scroller = document
+      .querySelector('[data-testid="scroller"]')!
+      .getBoundingClientRect();
+    const dock = document.querySelector('#chat-dock')!.getBoundingClientRect();
+    const colour = (value: string) => {
+      const found = value.match(/[\d.]+/g)!.map(Number);
+      const scale = value.startsWith('color(') ? 255 : 1;
+      return found.slice(0, 3).map((part) => Math.round(part * scale));
+    };
+    // Clear of the toolbar, and of the shadow a dock casts up the page.
+    const top = Math.ceil(scroller.top) + 1;
+    const bottom = Math.floor(Math.min(scroller.bottom, dock.top)) - 48;
+    return {
+      veil,
+      share: veil === 'none' ? 0 : (parts[3] ?? 1),
+      scroller: image('scroller'),
+      route: image('route'),
+      // Inside the content's own gutter, beside its rows.
+      gutter:
+        Math.round(
+          document
+            .querySelector('[data-testid="content"]')!
+            .getBoundingClientRect().left,
+        ) + 4,
+      top,
+      bottom,
+      inks: [
+        ...document.querySelectorAll<HTMLElement>('[data-page-ink]'),
+      ].flatMap((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const rect = range.getBoundingClientRect();
+        const box = {
+          left: Math.max(Math.ceil(rect.left), 0),
+          right: Math.min(Math.floor(rect.right), window.innerWidth),
+          top: Math.max(Math.ceil(rect.top), top),
+          bottom: Math.min(Math.floor(rect.bottom), bottom),
+        };
+        return box.bottom > box.top && box.right > box.left
+          ? [
+              {
+                name: element.dataset.pageInk ?? '',
+                colour: colour(getComputedStyle(element).color),
+                ...box,
+              },
+            ]
+          : [];
+      }),
+    };
+  });
+}
+
+test.each(
+  THEMES.flatMap((theme) => [
+    [390, 844, theme] as const,
+    [360, 740, theme] as const,
+    [1440, 900, theme] as const,
+  ]),
+)(
+  'at %ix%i %s a phone page’s content stands on a veil over a scene, and its rows stay readable wherever they scroll',
+  async (width, height, theme) => {
+    const { browser, page, errors } = await open(width, height, theme);
+    try {
+      // Plain, and under a person's own photo, a page has no veil.
+      for (const scene of ['none', 'photo']) {
+        await setDock(page, { scene, state: 'collapsed' });
+        expect((await pageContent(page)).veil, scene).toBe('none');
+      }
+      if (width > 768) {
+        // A wide window shows the scene as drawn, and the page as it was:
+        // the veil there is clear, so the page is the picture's own pixels.
+        await setDock(page, { scene: 'valley', strength: 1 });
+        const wide = await pageContent(page);
+        expect(wide.share, 'wide').toBe(0);
+        const picture = await pixels(page, PICTURE_ONLY);
+        const drawn = await pixels(page, NO_PAGE_INK);
+        expect(drawn(wide.gutter, wide.bottom - 4), 'wide').toEqual(
+          picture(wide.gutter, wide.bottom - 4),
+        );
+        expect(errors).toEqual([]);
+        return;
+      }
+      const ground = (await token(page, '--k-bg')) as Rgb;
+      const lowest: Record<string, number> = {};
+      for (const scene of SCENES) {
+        // The veil is what keeps the picture's share: lighter under a
+        // fainter scene, and none once the scene is fainter than the share.
+        for (const strength of [0.65, 0.2, 1]) {
+          await setDock(page, { scene, strength, state: 'collapsed' });
+          const found = await pageContent(page);
+          expect(found.share, `${scene} at ${strength}`).toBeCloseTo(
+            Math.max(0, 1 - PAGE_PICTURE / strength),
+            2,
+          );
+          // It is the content's own: the scroller and the frame that fills
+          // it stay clear, so the space under a short page shows the scene.
+          expect(found.scroller, `${scene}: scroller`).toBe('none');
+          expect(found.route, `${scene}: route frame`).toBe('none');
+        }
+
+        // Full strength: the hardest a person can set. As drawn, at four
+        // places through the scroll, every pixel behind each marked line.
+        const share = 1 - PAGE_PICTURE;
+        const picture = await pixels(page, PICTURE_ONLY);
+        const names = new Set<string>();
+        for (const step of [0, 1, 2, 3]) {
+          await page.evaluate((part) => {
+            const scroller = document.querySelector(
+              '[data-testid="scroller"]',
+            )!;
+            scroller.scrollTop =
+              ((scroller.scrollHeight - scroller.clientHeight) * part) / 3;
+          }, step);
+          const found = await pageContent(page);
+          const behind = await pixels(page, NO_PAGE_INK);
+          // The veil is really over the picture, at that share: the gutter
+          // beside the rows, where nothing else is drawn.
+          const x = found.gutter;
+          for (const y of [found.top + 40, found.bottom - 4]) {
+            const expected = over(ground, share, picture(x, y));
+            for (const channel of [0, 1, 2])
+              expect(
+                Math.abs(behind(x, y)[channel] - expected[channel]),
+                `${scene}: (${x}, ${y}) is rgb(${behind(x, y)}), expected rgb(${expected.map(Math.round)})`,
+              ).toBeLessThanOrEqual(3);
+          }
+          for (const ink of found.inks) {
+            names.add(ink.name);
+            let least = Number.POSITIVE_INFINITY;
+            for (let y = ink.top; y < ink.bottom; y += 1)
+              for (let x = ink.left; x < ink.right; x += 1)
+                least = Math.min(
+                  least,
+                  contrast(ink.colour as Rgb, behind(x, y)),
+                );
+            lowest[`${scene} ${ink.name}`] = Math.min(
+              lowest[`${scene} ${ink.name}`] ?? Number.POSITIVE_INFINITY,
+              Math.round(least * 100) / 100,
+            );
+            expect(
+              least,
+              `${scene}: ${ink.name} as drawn at (${ink.left}, ${ink.top})`,
+            ).toBeGreaterThanOrEqual(4.5);
+          }
+        }
+        expect([...names].sort(), scene).toEqual([
+          'project',
+          'status',
+          'time',
+          'title',
+        ]);
+
+        // Wherever a row scrolls to: every colour of the scene under the veil.
+        const found = await pageContent(page);
+        const colours = await pictureColours(page);
+        for (const ink of found.inks) {
+          let [least, needed] = [Number.POSITIVE_INFINITY, 0];
+          for (const colour of colours) {
+            least = Math.min(
+              least,
+              contrast(ink.colour as Rgb, over(ground, share, colour)),
+            );
+            needed = Math.max(
+              needed,
+              shareNeeded(ink.colour as Rgb, ground, colour, 4.5),
+            );
+          }
+          lowest[`${scene} ${ink.name} anywhere`] =
+            Math.round(least * 100) / 100;
+          lowest[`${scene} ${ink.name} picture share allowed`] =
+            Math.round((1 - needed) * 100) / 100;
+          expect(
+            least,
+            `${scene}: ${ink.name} over any part of the scene allows ${Math.round((1 - needed) * 100)}% of the picture`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+
+        // As a person sees it at the stock strength.
+        await setDock(page, { strength: 0.65 });
+        await shot(page, `page-veil-${scene}-${width}x${height}-${theme}`);
+      }
+      writeFileSync(
+        resolve(artifacts, `page-veil-lowest-${width}x${height}-${theme}.json`),
+        JSON.stringify(lowest, null, 2),
+      );
       expect(errors).toEqual([]);
     } finally {
       await browser.close();

@@ -406,14 +406,13 @@ for (const theme of ['dark', 'light'] as const)
             expect([found.frameRadius, found.frameBorder].join(' '), at).toBe(
               [dock.frameRadius, dock.frameBorder].join(' '),
             );
-            // A notice in or under the frame starts on the field's own text
-            // edge, in one size. The reply's line above its frame is laid
-            // out by the status row it shares.
+            // A notice above, in or under the frame starts on the field's
+            // own text edge, in one size. That includes the reply's line
+            // above its frame ("Next turn starts on …").
             for (const notice of found.notices) {
               const which = `${notice.name} in ${at}`;
               expect(notice.fontSize, which).toBe('13px');
-              if (!notice.name.includes('composer-notice'))
-                expect(notice.left, which).toBeCloseTo(found.field.left, 0);
+              expect(notice.left, which).toBeCloseTo(found.field.left, 0);
             }
           }
           if (stateName === 'notice') {

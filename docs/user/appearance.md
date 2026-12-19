@@ -30,12 +30,17 @@ Escape on a keyboard) to restore the previous look. This changes your
 appearance on this Station without editing a saved library copy. You can
 also choose a background while editing a custom theme.
 
-The picture extends across the chat list, conversation and inline details.
+The picture extends across the chat list and conversation, and your own
+picture across inline details too.
 A scene is one picture pinned to the window: the chat shows the same picture
-as the page behind it, through its title bar and the message box, and it does
-not move when you resize the chat. Replies sit directly on a scene, which is
-dimmed behind them in dark mode. On a phone the scene is drawn taller and
-cropped around its subject, so it is not a thin strip along the bottom.
+as the page behind it, through its title bar, its chat list and the message
+box, and it does not move when you resize the chat. Chat details keep their
+own surface over a scene, so their labels stay readable. Replies sit directly
+on a scene, which is dimmed behind them in dark mode. On a phone the scene is
+drawn taller and cropped around its subject, so it is not a thin strip along
+the bottom; a page’s rows there stand on a veil of the page color, lighter
+for a fainter scene, and the scene shows clear below them and on the new chat
+screen.
 With your own picture, Station puts your theme’s colors behind replies,
 inbox rows and chat details so a bright or dark patch stays clear of the
 text. You can still see the image between rows. Menus and sheets keep

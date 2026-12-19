@@ -3477,6 +3477,14 @@ button:hover:where(:not(:disabled)) {
   pointer-events: none;
 }
 
+/* A control of the transcript is under it (ScrollToBottomButton): it steps
+   aside so that control keeps its whole target, and is back once the control
+   has scrolled clear. Keyboard focus shows it where it is. */
+.chat-scroll-to-bottom[data-yielding]:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .chat-scroll-to-bottom:hover {
   background: color-mix(in srgb, var(--k-text) 8%, var(--k-panel-raised));
 }
@@ -4714,7 +4722,8 @@ button.tool-call__line:hover {
   min-width: 0;
   /* Match the capsule's inner edge: Agent/Model/approval are composer
      controls, not a second chrome rail with a private gutter. */
-  padding-inline: var(--space-2);
+  --chat-input-meta-inset: var(--space-2);
+  padding-inline: var(--chat-input-meta-inset);
   /* Scroll rather than wrap — a second rail row is what this change exists to
      eliminate. */
   flex-wrap: nowrap;
@@ -5969,6 +5978,11 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   :root {
     --chat-dock-header-height: 53px;
     --dock-grip-band: var(--k-space-2);
+    /* An appearance's scene is drawn taller here, so a page's rows scroll
+       over its subject: the page's content stands on a veil of the page
+       colour. The appearance's own sheet sets the share (visual-css.ts);
+       with no scene there is none. */
+    --station-page-veil: var(--station-page-veil-share, 0%);
   }
 
   .app--with-sidebar {
@@ -6025,7 +6039,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      title is the one largest line. */
   .responsive-dialog-header strong,
   .background-tasks-sheet__header h2,
-  .station-dialog__title {
+  .station-dialog__title,
+  .chat-settings-panel .station-dialog__title,
+  .agent-model-picker__header > strong {
     font-size: var(--k-text-xl);
     line-height: var(--k-leading-normal);
   }
