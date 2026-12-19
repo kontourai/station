@@ -1148,7 +1148,7 @@ describe('CommandPalette', () => {
   // DeferredAppOverlays.
   test('registers Report a problem and dispatches its open event', async () => {
     const { OPEN_REPORT_PROBLEM_EVENT } = await import(
-      '../lib/reportProblemEvents'
+      '../lib/troubleshootEvents'
     );
     const listener = vi.fn();
     window.addEventListener(OPEN_REPORT_PROBLEM_EVENT, listener);

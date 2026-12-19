@@ -53,8 +53,10 @@ import { copyToClipboard } from '../lib/clipboard';
 import { openConnectionsModal } from '../lib/connectionModalEvents';
 import { isComposingKeyEvent } from '../lib/isComposingKeyEvent';
 import { openNewChatDraft } from '../lib/newChatIntent';
-import { requestReportProblem } from '../lib/reportProblemEvents';
-import { requestTroubleshoot } from '../lib/troubleshootEvents';
+import {
+  requestReportProblem,
+  requestTroubleshoot,
+} from '../lib/troubleshootEvents';
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import { isApprovalLivePending } from '../utils/attention';
