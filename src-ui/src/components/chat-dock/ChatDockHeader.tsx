@@ -189,7 +189,9 @@ export function ChatDockHeader({
 }: ChatDockHeaderProps) {
   const identity = useRef<HTMLDivElement>(null);
   useFoldSplit(identity);
-  const isDockOpen = regionVisible;
+  // A full-screen placement (a layout's centre Chat) is on screen whatever
+  // the suspended dock region reports, so it is never the collapsed bar.
+  const isDockOpen = regionVisible || fullscreen;
   const childCovered = useIsChildChatCovered();
   const slots = useRegionChromeSlots();
   // One hook for a variable number of per-session rows: `useShortcutDisplay`
