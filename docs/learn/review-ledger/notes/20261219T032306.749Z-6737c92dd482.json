@@ -1,0 +1,7 @@
+{
+  "revision": "6c83426d3d58218fd75d65025d9ad1fb44869cd8",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"ChatInputArea.tsx's keepDraftTextNode now also empties the text content the draft mounted with, once, keeping its value; ChatInputArea.test.tsx adds a test that a mounted draft does not linger as text after a send clears it. Draft sizing, reservation, Inbox and send behavior described here are unchanged. Source inspection plus passing focused runs.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}
