@@ -292,8 +292,10 @@ describe('Project room continuity with an independent witness', () => {
     f.interrupt(undefined);
     await expect(f.source.append(post('late source'))).rejects.toBeDefined();
     expect(await f.source.history()).toEqual([]);
+    const retry = f.target.mirror.tick();
     await f.target.mirror.tick();
     expect(await f.status()).toMatchObject({ phase: 'active' });
+    await retry;
     await f.target.append(post('successor'));
     expect(await f.target.history()).toEqual(['successor']);
   });
