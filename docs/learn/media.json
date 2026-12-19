@@ -497,12 +497,12 @@
     {
       "path": "docs/learn/media/session-goals-after-390-dark.png",
       "kind": "image",
-      "digest": "42d37ec4fff7cb1c38013a6688b9a552f4816dd730a2cf831c7c06e044c30dba",
+      "digest": "231323fcf86e50d7eaa895664e06860e3596d50f328c659dbe0435e29d630fda",
       "alt": "Chat settings after the Session Goal control, 390px dark theme.",
       "caption": "Session Goal component comparison: after, 390px, dark.",
       "scenario": "Session Goal component layout",
-      "evidence": "Isolated Station dev instance (start --watch, temporary home) at 61f5a2371d in Playwright Chromium on macOS (390x844, touch, reduced motion, dark theme): the real Chat settings phone sheet opened from Chat actions on a chat in the isolated home, with the session-goals preview on. The Goal read is a route fixture (an engine-owned paused goal); the conversation and session are the isolated home's own, run on a scripted local model with no live engine. The shared sheet drag handle is present; no horizontal overflow or page errors. Presentation evidence only: no native shell, hosted, activation or release qualification.",
-      "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
+      "evidence": "Isolated Station dev instance (start --watch, own temporary home, instance pcp-capture, ports 4500/4510) at 66420fc16b in Playwright Chromium on macOS, started with HOME and PATH that held no engine CLI, so no engine was detected and no Keychain credential was read (390x844, touch, reduced motion, dark theme): the real Chat settings phone sheet opened from Chat actions on a chat in the isolated home, with the session-goals preview on. The Goal read is a route fixture (an engine-owned paused goal); the conversation and session are the isolated home's own, run on the scripted local model (scripts/dev-scripted-model.mjs, scripted-showcase) through an Ollama connection, with no live engine. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. The sheet title uses the shared 22px phone title (measured), and the shared sheet drag handle is present; no horizontal overflow (document width 390) or page errors. Presentation evidence only: no native shell, hosted, activation or release qualification.",
+      "capturedRevision": "66420fc16b067c14d016aad6e1b652f99dd49bd4",
       "documents": [
         "docs/user/settings.md"
       ]
@@ -510,12 +510,12 @@
     {
       "path": "docs/learn/media/session-goals-after-390-light.png",
       "kind": "image",
-      "digest": "552c6300cf46e3141513a3b561e04fc54fbac9d986b2f3e3af80416f474ee7d6",
+      "digest": "3635d5af6d1cdb6d55b031a254041bf84ffc6e266b067d9479699cc0e76e0907",
       "alt": "Chat settings after the Session Goal control, 390px light theme.",
       "caption": "Session Goal component comparison: after, 390px, light.",
       "scenario": "Session Goal component layout",
-      "evidence": "Isolated Station dev instance (start --watch, temporary home) at 61f5a2371d in Playwright Chromium on macOS (390x844, touch, reduced motion, light theme): the real Chat settings phone sheet opened from Chat actions on a chat in the isolated home, with the session-goals preview on. The Goal read is a route fixture (an engine-owned paused goal); the conversation and session are the isolated home's own, run on a scripted local model with no live engine. The shared sheet drag handle is present; no horizontal overflow or page errors. Presentation evidence only: no native shell, hosted, activation or release qualification.",
-      "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
+      "evidence": "Isolated Station dev instance (start --watch, own temporary home, instance pcp-capture, ports 4500/4510) at 66420fc16b in Playwright Chromium on macOS, started with HOME and PATH that held no engine CLI, so no engine was detected and no Keychain credential was read (390x844, touch, reduced motion, light theme): the real Chat settings phone sheet opened from Chat actions on a chat in the isolated home, with the session-goals preview on. The Goal read is a route fixture (an engine-owned paused goal); the conversation and session are the isolated home's own, run on the scripted local model (scripts/dev-scripted-model.mjs, scripted-showcase) through an Ollama connection, with no live engine. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. The sheet title uses the shared 22px phone title (measured), and the shared sheet drag handle is present; no horizontal overflow (document width 390) or page errors. Presentation evidence only: no native shell, hosted, activation or release qualification.",
+      "capturedRevision": "66420fc16b067c14d016aad6e1b652f99dd49bd4",
       "documents": [
         "docs/user/settings.md"
       ]
@@ -523,12 +523,12 @@
     {
       "path": "docs/learn/media/session-goals-after-1440-dark.png",
       "kind": "image",
-      "digest": "0a8455f3470ca90ecf8dd3396c1a437826d9e1ebff09cd2f1f892f666d01b2b8",
+      "digest": "58c422c42912d7f4a53d81e826fe898910d0a4f83abde57f9321db1c6afde187",
       "alt": "Chat settings after the Session Goal control, 1440px dark theme.",
       "caption": "Session Goal component comparison: after, 1440px, dark.",
       "scenario": "Session Goal component layout",
-      "evidence": "Isolated Station dev instance (start --watch, temporary home) at 61f5a2371d in Playwright Chromium on macOS (1440x1000, dark theme): the real Chat settings dialog opened from the dock's Chat settings button on a chat in the isolated home, with the session-goals preview on. The Goal read is a route fixture (an engine-owned paused goal); the conversation and session are the isolated home's own, run on a scripted local model with no live engine. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. No horizontal overflow or page errors. Presentation evidence only: no native shell, hosted, activation or release qualification.",
-      "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
+      "evidence": "Isolated Station dev instance (start --watch, own temporary home, instance pcp-capture, ports 4500/4510) at 66420fc16b in Playwright Chromium on macOS, started with HOME and PATH that held no engine CLI, so no engine was detected and no Keychain credential was read (1440x1000, dark theme, default River valley scene at 65%): the real Chat settings dialog opened from the dock's Chat settings button on a full-height dock over Home, with the session-goals preview on. The Goal read is a route fixture (an engine-owned paused goal); the conversation and session are the isolated home's own, run on the scripted local model (scripts/dev-scripted-model.mjs, scripted-showcase) through an Ollama connection, with no live engine. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. Behind the dialog the dock's chat list stands on 72% of the panel over the scene and the inline details column on the whole panel. No horizontal overflow (document width 1440) or page errors. Presentation evidence only: no native shell, hosted, activation or release qualification.",
+      "capturedRevision": "66420fc16b067c14d016aad6e1b652f99dd49bd4",
       "documents": [
         "docs/user/settings.md"
       ]
@@ -536,12 +536,12 @@
     {
       "path": "docs/learn/media/session-goals-after-1440-light.png",
       "kind": "image",
-      "digest": "bc2bfce4faae20268320c171777f0147a79ba4ebd802e26ad7aa99d1e8915b90",
+      "digest": "9375b4cf099e319c3cb982801a88420e06b1fa438f08254bc83e5ad24f759247",
       "alt": "Chat settings after the Session Goal control, 1440px light theme.",
       "caption": "Session Goal component comparison: after, 1440px, light.",
       "scenario": "Session Goal component layout",
-      "evidence": "Isolated Station dev instance (start --watch, temporary home) at 61f5a2371d in Playwright Chromium on macOS (1440x1000, light theme): the real Chat settings dialog opened from the dock's Chat settings button on a chat in the isolated home, with the session-goals preview on. The Goal read is a route fixture (an engine-owned paused goal); the conversation and session are the isolated home's own, run on a scripted local model with no live engine. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. No horizontal overflow or page errors. Presentation evidence only: no native shell, hosted, activation or release qualification.",
-      "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
+      "evidence": "Isolated Station dev instance (start --watch, own temporary home, instance pcp-capture, ports 4500/4510) at 66420fc16b in Playwright Chromium on macOS, started with HOME and PATH that held no engine CLI, so no engine was detected and no Keychain credential was read (1440x1000, light theme, default River valley scene at 65%): the real Chat settings dialog opened from the dock's Chat settings button on a full-height dock over Home, with the session-goals preview on. The Goal read is a route fixture (an engine-owned paused goal); the conversation and session are the isolated home's own, run on the scripted local model (scripts/dev-scripted-model.mjs, scripted-showcase) through an Ollama connection, with no live engine. A synthetic Station name is saved in the instance; host and account names were substituted in the browser's reads. Behind the dialog the dock's chat list stands on 72% of the panel over the scene and the inline details column on the whole panel. No horizontal overflow (document width 1440) or page errors. Presentation evidence only: no native shell, hosted, activation or release qualification.",
+      "capturedRevision": "66420fc16b067c14d016aad6e1b652f99dd49bd4",
       "documents": [
         "docs/user/settings.md"
       ]
@@ -828,12 +828,12 @@
     {
       "path": "docs/learn/media/child-tool-text-after-1440-light.png",
       "kind": "image",
-      "digest": "03d2e44199aa1785b88bfc2c884149b1ca0ec1abdcba7c27e5defeee6d3ba347",
+      "digest": "a724ba6a0016dcee57a3608ccc5677ec6f7107bf750716fc4c1ead0e75c1da5d",
       "alt": "Child tool result after the missing-text fix at 1440px in light theme.",
       "caption": "After the fix: the reader labels the text unavailable.",
       "scenario": "Read a child transcript with missing tool text",
-      "evidence": "Isolated Station dev instance (start --watch, temporary home) at 61f5a2371d in Playwright Chromium on macOS, full-height dock at 1440x1000 in light theme, using tests/child-transcript-chat.spec.ts's child transcript fixture (a settled Codex subagent whose last tool result has no text) through route fixtures, from a scratch copy of that spec's seed. The turn's tool rows fold into one summary; the summary is opened in place and the empty result expanded to show its label. The call list no longer opens in a dialog. Default River valley appearance. No horizontal overflow or page errors. Fixture data only: no live provider, native shell or physical device. At this width the turn navigation button covers part of the user message's You marker; that is how the product renders at this revision.",
-      "capturedRevision": "61f5a2371d7c53e9353d2e6a91cc17fcda52bc13",
+      "evidence": "Isolated Station dev instance (start --watch, own temporary home, instance pcp-capture, ports 4500/4510) at 66420fc16b in Playwright Chromium on macOS, started with HOME and PATH that held no engine CLI, so no engine was detected and no Keychain credential was read, full-height dock at 1440x1000 in light theme, using tests/child-transcript-chat.spec.ts's child transcript fixture (a settled Codex subagent whose last tool result has no text) through route fixtures, from a scratch copy of that spec's seed outside the committed tests. The turn's tool rows fold into one summary; the summary is opened in place and the empty result expanded to show its label. The call list no longer opens in a dialog. Default River valley appearance: the dock's chat list stands on 72% of the panel over the scene. No horizontal overflow (document width 1440) or page errors. Fixture data only: no live provider, native shell or physical device.",
+      "capturedRevision": "66420fc16b067c14d016aad6e1b652f99dd49bd4",
       "documents": [
         "docs/user/getting-started.md"
       ]
