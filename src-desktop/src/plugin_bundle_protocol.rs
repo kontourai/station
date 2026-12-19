@@ -329,6 +329,8 @@ pub(super) fn handle(
         &request,
         |port| {
             let owner = binding(app, port)?;
+            // Bundles are fetched over plain loopback HTTP.
+            super::pinned_local_service::refuse_unpinned(&owner.reference).map_err(|_| ())?;
             let credential = super::credential_entry(&owner.reference)
                 .map_err(|_| ())?
                 .get_password()

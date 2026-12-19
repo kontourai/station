@@ -443,18 +443,31 @@ test('the Agent & model sheet puts even a short move on its own line', async () 
     const move = picker.locator('.agent-model-picker__engine-move');
     expect(await engine.innerText()).toBe('Current engine: Claude Code (work)');
     expect(await move.innerText()).toBe('Agent default: Codex');
-    // Its own line: below the engine name, and above the search field.
-    const [engineBox, moveBox, searchBox] = await Promise.all([
-      engine.boundingBox(),
-      move.boundingBox(),
-      picker.getByRole('searchbox', { name: 'Search models' }).boundingBox(),
-    ]);
-    expect(moveBox!.y).toBeGreaterThanOrEqual(
-      engineBox!.y + engineBox!.height - 0.5,
-    );
-    expect(searchBox!.y).toBeGreaterThanOrEqual(
-      moveBox!.y + moveBox!.height - 0.5,
-    );
+    // Its own line: the move takes the note's whole width, so it never sits
+    // beside the engine name however short both are; it starts below the
+    // engine name and ends above the search field. All are read in one frame:
+    // the sheet may still be sliding in, and separate reads would compare
+    // positions from different moments.
+    const lines = await picker.evaluate((sheet) => {
+      const box = (selector: string) => {
+        const rect = sheet.querySelector(selector)!.getBoundingClientRect();
+        return { top: rect.top, bottom: rect.bottom, width: rect.width };
+      };
+      const note = sheet.querySelector('.agent-model-picker__engine-note')!;
+      const style = getComputedStyle(note);
+      return {
+        noteContent:
+          note.getBoundingClientRect().width -
+          Number.parseFloat(style.paddingInlineStart) -
+          Number.parseFloat(style.paddingInlineEnd),
+        engine: box('.agent-model-picker__engine'),
+        move: box('.agent-model-picker__engine-move'),
+        search: box('input[type="search"]'),
+      };
+    });
+    expect(lines.move.width).toBeGreaterThanOrEqual(lines.noteContent - 0.5);
+    expect(lines.move.top).toBeGreaterThanOrEqual(lines.engine.bottom - 0.5);
+    expect(lines.search.top).toBeGreaterThanOrEqual(lines.move.bottom - 0.5);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

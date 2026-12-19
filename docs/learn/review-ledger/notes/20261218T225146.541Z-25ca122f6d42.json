@@ -1,0 +1,11 @@
+{
+  "revision": "4a0026c75d119cf44e2ce6583a7f89f02abaff90",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"native_device_custody.rs adds optional hostPin and hostHome fields that only a version 3 record carries, a with_host_binding builder and host_binding_for. Version 2 records are written and validated exactly as before; no claim on this page changes.","inputs":["src-desktop/src/native_device_custody.rs"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"native_device_custody.rs adds optional hostPin and hostHome fields that only a version 3 record carries, a with_host_binding builder and host_binding_for. Version 2 records are written and validated exactly as before; no claim on this page changes.","inputs":["src-desktop/src/native_device_custody.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"native_device_custody.rs adds optional hostPin and hostHome fields that only a version 3 record carries, a with_host_binding builder and host_binding_for. Version 2 records are written and validated exactly as before; no claim on this page changes.","inputs":["src-desktop/src/native_device_custody.rs"]}
+  ]
+}

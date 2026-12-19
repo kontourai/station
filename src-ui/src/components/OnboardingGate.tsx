@@ -146,6 +146,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   const { showToast, upsertToast, dismissToast } = useToast();
   const bootstrapRecoveryError = nativeProfileBootstrapRecoveryError();
   const [setup, setSetup] = useState<DesktopSetupState | null>(null);
+  const [localServiceOffered, setLocalServiceOffered] = useState(false);
   const [setupRequested, setSetupRequested] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [focusedPairing, setFocusedPairing] = useState<{
@@ -686,6 +687,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
               showModal || stationSetupOpen || !!effectivePendingExchange,
             onClose: () => setSetupRequested(false),
             onStatus: setSetup,
+            onLocalService: setLocalServiceOffered,
           }}
         />
       )}
@@ -853,7 +855,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           // cover desktop setup, so keep the remote form reachable there too.
           const offerLocal =
             !effectivePendingExchange &&
-            (setup === 'welcome' || setup === 'skipped');
+            (setup === 'welcome' || setup === 'skipped' || localServiceOffered);
           openConnectionsModal({
             mode: offerLocal ? 'desktop-setup' : 'connect-station',
           });

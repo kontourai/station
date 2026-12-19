@@ -220,3 +220,98 @@ test.each(
   },
   30000,
 );
+
+// The same dialog when the shell found a Station already running on this
+// computer: the running Station replaces local install, a refusal is shown
+// as a state, and a second click connects.
+const runningFixture = `
+  import { useState } from 'react';
+  import { createRoot } from 'react-dom/client';
+  import { DesktopSetup } from './src-ui/src/components/first-run/DesktopSetup';
+  const calls = [];
+  window.calls = calls;
+  function App() {
+    const [open, show] = useState(true);
+    return open ? <DesktopSetup state="welcome" firstRun={true} localSetup={false}
+      localService={{ state: 'available' }}
+      onUseLocalService={async () => {
+        calls.push('use');
+        if (calls.length === 1) throw 'The Station on this computer stopped. Run “station service start” in a terminal, then try again.';
+        show(false);
+      }}
+      onChange={() => calls.push('change')} onClose={() => { calls.push('close'); show(false); }}
+      onConnect={() => calls.push('connect')} /> : <p>Connected</p>;
+  }
+  createRoot(document.getElementById('root')).render(<App/>);
+`;
+
+// Desktop only: the shell commands behind this choice do not exist in the
+// iOS and Android apps, so the narrow case is a narrow desktop window, not a
+// phone.
+test.each([480, 1200])(
+  'the running Station is the first choice in a %i px desktop window and connects after a refusal',
+  async (width) => {
+    const { browser, page, errors } = await scrollBrowserFixture(
+      runningFixture,
+      [],
+      { viewport: { width, height: 800 } },
+    );
+    const out = process.env.STATION_SETUP_SCREENSHOTS;
+    page.setDefaultTimeout(6000);
+    try {
+      const css = resolveCssImports(
+        resolve(import.meta.dirname, '../../index.css'),
+      );
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.addStyleTag({ content: css });
+      const use = page.getByRole('button', {
+        name: 'Use the Station already running on this computer',
+        exact: true,
+      });
+      await use.waitFor();
+      expect(
+        await page
+          .getByRole('button', { name: 'Set up on this computer', exact: true })
+          .count(),
+      ).toBe(0);
+      const box = await use.boundingBox();
+      expect(box).toBeTruthy();
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+      expect(
+        await use.evaluate(
+          (el) =>
+            el.scrollWidth <= el.clientWidth &&
+            el.scrollHeight <= el.clientHeight,
+        ),
+      ).toBe(true);
+      if (out) {
+        await mkdir(out, { recursive: true });
+        await page.screenshot({
+          path: join(out, `running-window-${width}.png`),
+          animations: 'disabled',
+        });
+      }
+      await use.click();
+      await page
+        .getByText(
+          'The Station on this computer stopped. Run “station service start” in a terminal, then try again.',
+        )
+        .waitFor();
+      if (out)
+        await page.screenshot({
+          path: join(out, `running-refused-window-${width}.png`),
+          animations: 'disabled',
+        });
+      await use.click();
+      await page.getByText('Connected').waitFor();
+      expect(await page.evaluate(() => Reflect.get(window, 'calls'))).toEqual([
+        'use',
+        'use',
+      ]);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+  30000,
+);
