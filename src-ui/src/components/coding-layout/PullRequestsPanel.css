@@ -4,17 +4,24 @@
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
-  padding: 0 12px 12px;
+  padding: 0 var(--k-space-2) var(--k-space-2);
 }
 
-/* The bar: a state filter at the left, two icons at the right. */
+/* The bar: a state filter at the left, two icons at the right. The pane
+   head's row (CodingWorkbench.css): 44px, the head's type and icon size. */
 .pull-requests-panel__bar {
+  --icon-button-size: 28px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
+  gap: var(--k-space-1);
   /* 44px: the choices' and icons' hit areas fit inside the bar. */
   min-height: 44px;
+}
+
+.pull-requests-panel__bar .icon-button svg {
+  width: 16px;
+  height: 16px;
 }
 
 .pull-requests-panel__filter {
@@ -34,12 +41,12 @@
   position: relative;
   min-width: 44px;
   min-height: 28px;
-  padding: 0 var(--space-4);
+  padding: 0 var(--k-space-2);
   border: none;
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-secondary);
-  font-size: var(--st-body);
+  font-size: var(--st-prose);
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -68,12 +75,13 @@
 .pull-requests-panel__tools {
   display: flex;
   align-items: center;
-  /* 30px icons with 44px hit areas: 14px keeps the areas apart. */
-  gap: 14px;
+  /* 28px icons with 44px hit areas: 16px keeps the areas apart. The Coding
+     workbench draws them at 44px on a touch screen instead (its sheet). */
+  gap: var(--k-space-4);
   flex: none;
 }
 
-/* The 44px hit area for the 30px icons. */
+/* The 44px hit area for the 28px icons. */
 .pull-requests-panel__icon {
   position: relative;
 }
@@ -106,10 +114,16 @@
 
 .pull-requests-panel__note {
   margin: 0;
-  padding: var(--space-4) 0;
+  /* On its own (no remote, a failed read) the note is the pane's whole
+     body and keeps the head's gutter; in the list it is in the list's. */
+  padding: var(--k-space-3) var(--k-space-2);
   font-size: var(--st-body);
   color: var(--text-muted);
   overflow-wrap: anywhere;
+}
+
+.pull-requests-panel .pull-requests-panel__note {
+  padding-inline: 0;
 }
 
 .pull-requests-panel__note--error {
@@ -125,7 +139,7 @@
   min-width: 0;
   min-height: 44px;
   margin: 0;
-  padding: var(--space-2) 12px;
+  padding: var(--k-space-1) var(--k-space-2);
   border: none;
   border-bottom: 1px solid var(--border-primary);
   background: transparent;

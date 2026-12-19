@@ -1,6 +1,11 @@
 import { copyFile } from 'node:fs/promises';
 import type { GitStatusResult } from '@kontourai/station-sdk';
-import { expect, type Page, type TestInfo } from '@playwright/test';
+import {
+  expect,
+  type Locator,
+  type Page,
+  type TestInfo,
+} from '@playwright/test';
 import { selectCodingPane } from './helpers/coding-stack';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
@@ -171,39 +176,77 @@ async function seedRoutes(page: Page) {
   }
 }
 
-async function expectPhoneDiffFits(page: Page) {
-  for (const name of [
-    'Collapse all files',
-    'Expand all files',
-    'Split view',
-    'Wrap lines',
-  ]) {
-    const control = page.getByRole('button', { name, exact: true });
-    await expect(control).toBeVisible();
-    await expect
-      .poll(() =>
-        control.evaluate((node) => {
-          const bounds = node.getBoundingClientRect();
-          const hit = document.elementFromPoint(
-            bounds.left + bounds.width / 2,
-            bounds.top + bounds.height / 2,
-          );
-          return (
-            bounds.left >= 0 &&
-            bounds.right <= window.innerWidth &&
-            !!hit &&
-            node.contains(hit)
-          );
-        }),
-      )
-      .toBe(true);
+/** On screen, and the control itself is what a tap at its centre lands on. */
+async function expectReachable(control: Locator) {
+  await expect(control).toBeVisible();
+  await expect
+    .poll(() =>
+      control.evaluate((node) => {
+        const bounds = node.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          bounds.left + bounds.width / 2,
+          bounds.top + bounds.height / 2,
+        );
+        return (
+          bounds.left >= 0 &&
+          bounds.right <= window.innerWidth &&
+          !!hit &&
+          node.contains(hit)
+        );
+      }),
+    )
+    .toBe(true);
+}
+
+/**
+ * `head`: the Diff pane is the page, and a phone's pane head holds its name
+ * and one ⋯ whose rows are the four tools. `inline`: a diff inside another
+ * pane (a file's changes) draws the tools as its own row of icons.
+ */
+async function expectPhoneDiffFits(page: Page, tools: 'head' | 'inline') {
+  if (tools === 'head') {
+    const more = page.getByRole('button', {
+      name: 'More actions for Diff',
+      exact: true,
+    });
+    await expectReachable(more);
+    await more.click();
+    for (const name of ['Collapse all files', 'Expand all files'])
+      await expect(
+        page.getByRole('menuitem', { name, exact: true }),
+      ).toBeVisible();
+    for (const name of ['Split view', 'Wrap lines'])
+      await expect(
+        page.getByRole('menuitemcheckbox', { name, exact: true }),
+      ).toBeVisible();
+    const wrapRow = page.getByRole('menuitemcheckbox', {
+      name: 'Wrap lines',
+      exact: true,
+    });
+    if ((await wrapRow.getAttribute('aria-checked')) === 'false')
+      await wrapRow.click();
+    else await page.keyboard.press('Escape');
+    await expect(wrapRow).toHaveCount(0);
+    await more.click();
+    await expect(wrapRow).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
+    await expect(wrapRow).toHaveCount(0);
+  } else {
+    for (const name of [
+      'Collapse all files',
+      'Expand all files',
+      'Split view',
+      'Wrap lines',
+    ])
+      await expectReachable(page.getByRole('button', { name, exact: true }));
+    const wrap = page.getByRole('button', {
+      name: 'Wrap lines',
+      exact: true,
+    });
+    if ((await wrap.getAttribute('aria-pressed')) === 'false')
+      await wrap.click();
+    await expect(wrap).toHaveAttribute('aria-pressed', 'true');
   }
-  const wrap = page.getByRole('button', {
-    name: 'Wrap lines',
-    exact: true,
-  });
-  if ((await wrap.getAttribute('aria-pressed')) === 'false') await wrap.click();
-  await expect(wrap).toHaveAttribute('aria-pressed', 'true');
   await expect
     .poll(() =>
       page
@@ -262,9 +305,11 @@ test.describe('Diff review annotations', () => {
 
         // The pane head names the pane; the toolbar is counts and icon tools.
         await expect(page.getByText('Git Diff')).toHaveCount(0);
-        await expect(
-          page.getByRole('button', { name: 'Wrap lines' }),
-        ).toBeVisible();
+        // On a phone the tools are rows of the head's ⋯ (expectPhoneDiffFits).
+        if (width !== 390)
+          await expect(
+            page.getByRole('button', { name: 'Wrap lines' }),
+          ).toBeVisible();
         await expect(
           page.getByRole('textbox', { name: 'Commit message', exact: true }),
         ).toHaveAttribute('placeholder', 'Commit message (1)');
@@ -279,7 +324,7 @@ test.describe('Diff review annotations', () => {
           timeout: 15000,
         });
 
-        if (width === 390) await expectPhoneDiffFits(page);
+        if (width === 390) await expectPhoneDiffFits(page, 'head');
 
         // The seeded comment renders inline via the annotation slot.
         await expect(page.getByText('Needs a null guard here')).toBeVisible({
@@ -333,7 +378,7 @@ test.describe('Diff review annotations', () => {
         });
         await expect(changes).toBeVisible();
         await expect(changes.locator('diffs-container')).toBeVisible();
-        if (width === 390) await expectPhoneDiffFits(page);
+        if (width === 390) await expectPhoneDiffFits(page, 'inline');
         await captureDiff(page, testInfo, `file-changes-${width}-${theme}`);
       });
     }

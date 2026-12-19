@@ -3,7 +3,8 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 12px;
+  /* The bar is the first row, in the pane head's gutter. */
+  padding: 0 var(--k-space-2) var(--k-space-3);
   min-width: 0;
   height: 100%;
   overflow: auto;
@@ -251,13 +252,22 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
 }
 /* One row at every width: back, the title (wrapping its words), and the
    icons — nothing wraps under anything. */
+/* The pane head's row (CodingWorkbench.css): 44px, its type and its icon
+   size. 16px keeps neighbouring 44px hit areas apart: 28px icon + 16px. The
+   Coding workbench draws the icons at 44px on a touch screen instead. */
 .pull-request-review__bar {
+  --icon-button-size: 28px;
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  /* 14px keeps neighbouring 44px hit areas apart: 30px icon + 14px = 44. */
-  gap: 14px;
+  gap: var(--k-space-4);
   min-width: 0;
+  min-height: 44px;
+}
+
+.pull-request-review__bar .icon-button svg {
+  width: 16px;
+  height: 16px;
 }
 /* The title keeps at least this much line before the actions wrap under
    it as one unit (right-aligned), so a phone-width bar is not a one-word
@@ -280,10 +290,10 @@ details[open] > .pull-request-review__summary .pull-request-review__caret {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 14px;
+  gap: var(--k-space-4);
   margin-left: auto;
 }
-/* 30px icons with a 44px hit area at every width, without a page-local
+/* 28px icons with a 44px hit area at every width, without a page-local
    breakpoint (mobile-css-ratchet). */
 .pull-request-review__icon {
   position: relative;

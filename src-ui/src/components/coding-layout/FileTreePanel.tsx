@@ -12,6 +12,8 @@ import { copyToClipboard } from '../../lib/clipboard';
 import { useCodingFilesContext } from '../../providers/context/CodingFilesContextProvider';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
+import { IconButton } from '../IconButton';
+import { PlusGlyph } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { activeTerminalWriter } from './activeTerminal';
@@ -401,18 +403,15 @@ export function FileTreePanel({
   // row; the panel then draws no title row of its own (#3046 round).
   const headSlots = usePaneHeadSlots();
   const addAction = (
-    <button
-      type="button"
-      className="file-tree-panel__action"
-      title="New file or folder"
+    <IconButton
       aria-label="New file or folder"
       onClick={(e) => {
         const r = e.currentTarget.getBoundingClientRect();
         openMenu(null, { x: r.left, y: r.bottom + 2 }, e.currentTarget);
       }}
     >
-      +
-    </button>
+      <PlusGlyph />
+    </IconButton>
   );
 
   const promptTitle =

@@ -152,9 +152,15 @@
   gap: var(--space-1);
 }
 
+/* In a host's head the tools are the head's own action size. */
 .diff-panel__tools--head .diff-tool {
-  width: 32px;
-  height: 32px;
+  width: var(--icon-button-size, 28px);
+  height: var(--icon-button-size, 28px);
+}
+
+.diff-panel__tools--head .diff-tool svg {
+  width: 16px;
+  height: 16px;
 }
 
 .diff-panel__tools--head .diff-tool::after {
@@ -163,20 +169,13 @@
 
 /* Touch floors. `(hover: none)` joins the phone queries because the Coding
    side panel opens by width alone, so a wide touch tablet gets the Diff's
-   head tools (and its per-file toggles) too. In the head each tool becomes a
-   44px box of its own and the row grows to hold them. Boxes rather than the
-   bar's 44px pseudo-element: in a 40px row with 4px gaps those areas would
-   overlap each other and reach the close. This sheet is a lazy chunk that
-   lands after index.css, so the rule lives here rather than in the entry
-   sheet's shared `(hover: none)` block. */
+   per-file toggles too. The head's tools take the head's own touch size
+   (CodingWorkbench.css). This sheet is a lazy chunk that lands after
+   index.css, so the rule lives here rather than in the entry sheet's shared
+   `(hover: none)` block. */
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse),
   (hover: none) {
   .diff-file-collapse-toggle {
-    width: 44px;
-    height: 44px;
-  }
-
-  .diff-panel__tools--head .diff-tool {
     width: 44px;
     height: 44px;
   }

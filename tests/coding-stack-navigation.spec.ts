@@ -152,12 +152,14 @@ async function openChatFromPalette(page: Page, primary: string) {
 async function drillIntoDiff(page: Page) {
   await openCodingView(page, 'Diff');
   await expect(drillInPage(page)).toHaveAttribute('data-active', 'true');
-  // On its own (no panel head) the Diff draws its own quiet row.
+  // The pane is the page: its tools are in the bar, its head, and it draws
+  // no row of its own.
   await expect(
-    drillInPage(page).locator('.diff-panel__bar').getByRole('button', {
+    page.locator('.coding-workbench__bar').getByRole('button', {
       name: 'Wrap lines',
     }),
   ).toBeVisible();
+  await expect(drillInPage(page).locator('.diff-panel__bar')).toHaveCount(0);
   await expect(crumbs(page).getByRole('listitem')).toHaveText([
     'Chats',
     'Dev Agent Chat',

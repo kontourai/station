@@ -371,7 +371,7 @@ test.describe('layout contract fields: built-in Coding and a plugin layout behav
     }
     await page
       .getByRole('navigation', { name: 'Ops Cockpit navigation' })
-      .getByRole('button', { name: 'Chat', exact: true })
+      .getByRole('button', { name: 'Back to Chat', exact: true })
       .click();
     await expect(centreChat(page)).toBeVisible();
   });

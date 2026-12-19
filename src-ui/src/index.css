@@ -5646,7 +5646,8 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
      (`ActionOverflowMenu`): the kit's large text, for a finger and a glance.
      Hints, reasons and group names keep their own smaller roles. */
   .composer-popover-panel .composer-actions-menu__item,
-  .composer-popover-panel .action-overflow__sheet-rows .menu-row {
+  .composer-popover-panel .action-overflow__sheet-rows .menu-row,
+  .coding-workbench__tool-list .menu-row {
     font-size: var(--k-text-lg);
   }
 

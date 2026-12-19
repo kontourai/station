@@ -1,21 +1,23 @@
 /* BranchToolbar — the Diff pane's git rows: view switch + branch chip + push on
    the first, commit message + Commit on the second (only while there is
-   something to commit). Quiet chrome: chips and icons, one primary button. */
+   something to commit). Quiet chrome: chips and icons, one primary button.
+   The first row is the pane head's family (CodingWorkbench.css): 44px, an
+   8px gutter, 4px between controls, its type and its control size, which
+   the Coding workbench raises to 44px on a phone or touch screen. */
 
 .branch-toolbar {
+  --branch-toolbar-hit: 28px;
   display: flex;
   flex-direction: column;
-  /* 8px: the first row's 44px hit areas reach 6px past its 32px, and must
-     not reach the commit row's. */
-  gap: var(--space-4);
-  padding: var(--space-4) 12px;
+  padding: 0 var(--k-space-2);
   border-bottom: 1px solid var(--border-primary);
 }
 
 .branch-toolbar--no-repo {
   flex-direction: row;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--k-space-2);
+  min-height: 44px;
   color: var(--text-secondary);
 }
 
@@ -35,16 +37,15 @@
 .branch-toolbar__row {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
-  min-height: 32px;
+  gap: var(--k-space-1);
+  min-height: 44px;
   min-width: 0;
 }
 
 .branch-toolbar__scope {
   display: flex;
   align-items: center;
-  /* Push's 44px hit area reaches 8px past its 28px box. */
-  gap: var(--space-4);
+  gap: var(--k-space-1);
   margin-left: auto;
   min-width: 0;
 }
@@ -61,15 +62,15 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--k-space-1);
   max-width: 100%;
-  min-height: 28px;
-  padding: 0 var(--space-3) 0 var(--space-4);
+  min-height: var(--branch-toolbar-hit);
+  padding: 0 var(--k-space-2);
   border: 1px solid transparent;
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-primary);
-  font-size: var(--st-body);
+  font-size: var(--st-prose);
   font-weight: 500;
   cursor: pointer;
 }
@@ -99,12 +100,18 @@
 
 .branch-toolbar__branch-trigger .branch-toolbar__chip-name {
   font-family: var(--font-mono);
-  font-size: var(--st-body);
 }
 
 .branch-toolbar__branch-icon {
   flex: none;
   color: var(--text-secondary);
+}
+
+/* The head's glyph size. */
+.branch-toolbar__branch-icon,
+.branch-toolbar__push > svg {
+  width: 16px;
+  height: 16px;
 }
 
 .branch-toolbar__repo-pin {
@@ -122,15 +129,20 @@
   justify-content: center;
   gap: 2px;
   flex: none;
-  min-width: 28px;
-  height: 28px;
-  padding: 0 var(--space-3);
+  min-width: var(--branch-toolbar-hit);
+  height: var(--branch-toolbar-hit);
+  padding: 0;
   border: none;
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-secondary);
   font-size: var(--st-body);
   cursor: pointer;
+}
+
+/* With a count it is a pill around the glyph and the number. */
+.branch-toolbar__push:has(.branch-toolbar__sync) {
+  padding: 0 var(--k-space-2);
 }
 
 .branch-toolbar__push:hover:not(:disabled) {
@@ -296,8 +308,9 @@
 .branch-toolbar__commit {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--k-space-2);
   min-width: 0;
+  padding-bottom: var(--k-space-2);
 }
 
 .branch-toolbar__commit-input {
@@ -322,6 +335,7 @@
 }
 
 .branch-toolbar__error {
+  padding-bottom: var(--k-space-2);
   color: var(--error-text);
   font-size: var(--k-text-sm);
   overflow-wrap: anywhere;

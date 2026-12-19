@@ -19,17 +19,89 @@
   min-height: 0;
 }
 
-/* The bar is the breadcrumb and nothing else: Inbox / conversation / pane. */
-.coding-workbench__bar {
+/* One head for the whole family: the bar, the side panel's head and the
+   lower panel's are the same row, and that row is the Chat header's own
+   (ChatWorkspaceHeader.css): 44px, an 8px gutter, 4px between controls. Its
+   actions are the shared IconButton at one size, 28px with a 16px glyph, and
+   44px on a phone or any touch screen (`data-touch`, as the Chat header). A title is one type on every pane.
+   Order: the way in or back, the name, the pane's own controls, then its
+   actions with the close in the trailing corner. */
+.coding-workbench__head {
+  --icon-button-size: 28px;
   display: flex;
   align-items: center;
+  gap: var(--k-space-1);
   flex: none;
   min-width: 0;
-  /* One 40px bar: the panel heads are the same height, so their titles
-     share a baseline with the breadcrumb (design audit Q6). */
-  min-height: 40px;
-  padding: 0 var(--space-6);
+  min-height: 44px;
+  padding-inline: var(--k-space-2);
   border-bottom: 1px solid var(--border-primary);
+}
+
+.coding-workbench:is([data-mobile], [data-touch]) .coding-workbench__head {
+  --icon-button-size: 44px;
+}
+
+/* On the Chat page the bar is the breadcrumb and Chat's own toolbar: its
+   gap is the space on each side of their "/" separators. */
+.coding-workbench__bar:not([data-pane-head]) {
+  gap: var(--k-space-2);
+}
+
+/* One glyph size, the Chat header's: 16px, and on a phone that bar's own
+   (its glyphs are 1em of its 14px type). */
+.coding-workbench__head .icon-button svg,
+.coding-workbench__rail-item > svg {
+  width: 16px;
+  height: 16px;
+}
+
+.coding-workbench[data-mobile] .coding-workbench__head .icon-button svg {
+  width: var(--st-prose);
+  height: var(--st-prose);
+}
+
+/* Rows inside a pane that are this family too: the Diff pane's git row, the
+   pull request list's bar and a review's bar. Their own sheets give them the
+   row, the type and a 28px control with a 44px hit area wherever they are;
+   here, as for the head, a phone or touch screen makes the controls 44px
+   instead, so they take the head's 4px gap and no hit area past their box. */
+.coding-workbench:is([data-mobile], [data-touch]) .branch-toolbar {
+  --branch-toolbar-hit: 44px;
+}
+
+.coding-workbench:is([data-mobile], [data-touch])
+  :is(.pull-requests-panel__bar, .pull-request-review__bar) {
+  --icon-button-size: 44px;
+}
+
+.coding-workbench
+  :is(
+    .pull-requests-panel__tools,
+    .pull-request-review__bar,
+    .pull-request-review__bar-actions
+  ) {
+  gap: var(--k-space-1);
+}
+
+.coding-workbench
+  :is(.pull-requests-panel__icon, .pull-request-review__icon)::before {
+  content: none;
+}
+
+.coding-workbench[data-mobile]
+  :is(
+    .branch-toolbar__branch-icon,
+    .branch-toolbar__push > svg,
+    .pull-requests-panel__bar .icon-button svg,
+    .pull-request-review__bar .icon-button svg
+  ) {
+  width: var(--st-prose);
+  height: var(--st-prose);
+}
+
+.coding-workbench[data-mobile] .pull-request-review__title {
+  font-size: var(--st-heading);
 }
 
 /* The rail is last in the tab order; this skips to it. Off screen until
@@ -61,7 +133,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--st-body);
+  font-size: var(--st-prose);
 }
 
 .coding-workbench__crumb {
@@ -128,11 +200,6 @@
   outline-offset: 1px;
 }
 
-.coding-workbench__bar {
-  gap: var(--space-4);
-  justify-content: space-between;
-}
-
 .coding-workbench__more {
   position: relative;
   display: flex;
@@ -169,37 +236,6 @@
 
 .coding-workbench__notice .button {
   flex: none;
-}
-
-.coding-workbench__more-menu {
-  position: absolute;
-  z-index: var(--layer-popover);
-  top: calc(100% + var(--space-2));
-  right: 0;
-  display: flex;
-  flex-direction: column;
-  min-width: 12rem;
-  padding: var(--space-2);
-  border: 1px solid var(--border-primary);
-  border-radius: var(--radius-lg);
-  background: var(--bg-primary);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
-}
-
-.coding-workbench__more-item {
-  padding: var(--space-3) var(--space-4);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-primary);
-  font-size: var(--st-body);
-  text-align: left;
-  cursor: pointer;
-}
-
-.coding-workbench__more-item:hover,
-.coding-workbench__more-item:focus-visible {
-  background: var(--bg-hover);
 }
 
 /* The drill-ins: a slim icon rail on the trailing edge. Round ghost icons
@@ -434,55 +470,33 @@
   pointer-events: none;
 }
 
-/* A panel's head: its name, its ⋯ when it has one, and a close icon. One
-   40px row with 12px side padding, the title 13px semibold in sentence
-   case, ellipsised; the same row and the same close on every panel, and
-   the bar's own height (design audit Q6/C4). */
-.coding-workbench__panel-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex: none;
-  min-height: 40px;
-  padding: 0 var(--space-4) 0 var(--space-6);
-  border-bottom: 1px solid var(--border-primary);
-}
-
+/* A pane's name in its head: the Chat header's title type, in sentence
+   case, ellipsised. */
 .coding-workbench__panel-title {
-  /* The title keeps its own width (ellipsised when the room is short); the
-     leading slot after it takes the free space, so a strip there starts
-     right after the name rather than centred in the row. */
-  flex: 0 1 auto;
-  min-width: 0;
+  /* The title keeps its own width and is the first thing to give when the
+     row is short, down to a few characters and an ellipsis; the leading slot
+     after it takes the free space, so a strip there starts right after the
+     name rather than centred in the row. */
+  flex: 0 100 auto;
+  min-width: 6ch;
   margin: 0;
+  padding-inline: var(--k-space-1);
   overflow: hidden;
   color: var(--text-primary);
-  font-size: var(--st-body);
-  font-weight: var(--weight-semibold);
+  font-size: var(--st-prose);
+  font-weight: var(--st-w-strong);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.coding-workbench[data-mobile] .coding-workbench__panel-title {
+  font-size: var(--st-heading);
 }
 
 .coding-workbench__panel-title:focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
-}
-
-.coding-workbench__panel-close,
-.coding-workbench__panel-back {
-  width: 32px;
-  height: 32px;
-  font-size: var(--st-body);
-}
-
-.coding-workbench__panel-close::before,
-.coding-workbench__panel-back::before {
-  inset: 0;
-}
-
-.coding-workbench__panel-back {
-  margin-left: calc(-1 * var(--space-2));
 }
 
 /* The separator: an 8px grab strip over the panel's edge whose line brightens
@@ -638,7 +652,7 @@
 .coding-workbench__head-slot {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--k-space-1);
   min-width: 0;
 }
 
@@ -648,11 +662,20 @@
   display: none;
 }
 
-.coding-workbench__head-slot--leading {
-  /* Free space only: a long strip scrolls inside it rather than squeezing
-     the title or running under the close. */
-  flex: 1 1 0;
+/* The leading slot is the row's free space whether or not a pane puts a
+   strip in it, so the actions after it and the close keep the trailing
+   corner on every pane. A long strip scrolls inside it rather than running
+   under the actions, which keep their size. */
+.coding-workbench__head-slot {
+  flex: none;
+}
+
+.coding-workbench__head-slot.coding-workbench__head-slot--leading {
+  display: flex;
+  flex: 1 1 auto;
   justify-content: flex-start;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .coding-workbench__bar-leading {
@@ -691,38 +714,28 @@
 }
 
 /* A pane's controls in the head row: the terminal's strip loses its own dark
-   bar and takes the head's colours; the Files "+" is a 32px target. */
-.coding-workbench__panel-head .coding-layout__terminal-bar--head {
+   bar and takes the head's colours. */
+.coding-workbench__head .coding-layout__terminal-bar--head {
   flex: 1 1 auto;
   min-width: 0;
   height: auto;
+  min-height: 0;
   padding: 0;
   border-bottom: 0;
   background: transparent;
 }
 
-.coding-workbench__panel-head .coding-layout__terminal-tab {
+.coding-workbench__head .coding-layout__terminal-tab {
   color: var(--text-secondary);
 }
 
-.coding-workbench__panel-head .coding-layout__terminal-tab:hover {
+.coding-workbench__head .coding-layout__terminal-tab:hover {
   color: var(--text-primary);
 }
 
-.coding-workbench__panel-head .coding-layout__terminal-tab--active {
+.coding-workbench__head .coding-layout__terminal-tab--active {
   color: var(--accent-primary);
   border-bottom-color: var(--accent-primary);
-}
-
-.coding-workbench__panel-head .coding-layout__terminal-tab-close,
-.coding-workbench__panel-head .coding-layout__terminal-tab-add {
-  color: var(--text-secondary);
-}
-
-.coding-workbench__panel-head .file-tree-panel__action {
-  min-width: 32px;
-  height: 32px;
-  font-size: var(--st-prose);
 }
 
 /* ── The folded inbox's edge: a strip on the Chat column's left edge, a few
@@ -823,11 +836,11 @@
   margin: 0;
 }
 
-/* The dock's accent top rule has no meaning under the Coding bar: the bar
-   is the row above the transcript, and a rule that stops at the Chat
-   column read as a tab underline once a panel sat beside it. */
-.coding-workbench__page--chat > .chat-dock,
-.coding-workbench__page--chat > #chat-workspace-pane {
+/* The dock's accent top rule has no meaning in the centre: a rule that
+   stops at the Chat column read as a tab underline once a panel sat beside
+   it. Any depth: the pane sits inside the subagent root. */
+.coding-workbench__page--chat .chat-dock,
+.coding-workbench__page--chat #chat-workspace-pane {
   border-top: 0;
 }
 
@@ -869,97 +882,97 @@
   font-size: var(--st-body);
 }
 
+/* The picker, the way back and the name. The name is what gives when the
+   row is short, before the pane's own strip does. */
 .coding-workbench__mobile-nav {
   display: flex;
   align-items: center;
-  gap: var(--k-space-2);
-  flex: 1;
-  min-width: 0;
-}
-
-.coding-workbench[data-mobile] .coding-workbench__bar {
-  min-height: 44px;
-  padding-inline: var(--k-space-2);
   gap: var(--k-space-1);
+  flex: 0 100 auto;
+  /* The picker, the way back, and six characters of the name. */
+  min-width: calc(96px + 6ch + 4 * var(--k-space-1));
 }
 
-.coding-workbench__mobile-back {
-  flex: none;
-  min-height: 44px;
-}
-
+/* The phone's tool picker: the same box on every pane, in the chat's own
+   header and in this bar, holding the pane's glyph and a caret. Quiet like
+   the controls beside it: the caret says it opens, and it fills on hover and
+   while open. Every box property is said here because the two chat headers
+   each restyle the buttons inside them. */
 .coding-workbench[data-mobile] .coding-workbench__tool-trigger {
-  display: flex;
-  align-items: center;
+  box-sizing: border-box;
+  flex: none;
   justify-content: center;
-  gap: var(--k-space-2);
-  min-width: 44px;
-  min-height: 44px;
-  max-width: 100%;
-  margin-inline-start: auto;
+  gap: var(--k-space-1);
+  inline-size: 52px;
+  min-inline-size: 52px;
+  max-inline-size: 52px;
+  block-size: 44px;
+  min-block-size: 44px;
+  padding: 0 var(--k-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--st-radius-control);
+  background: transparent;
+  color: var(--st-text);
 }
 
-.coding-workbench__tool-trigger span {
+.coding-workbench[data-mobile] .coding-workbench__tool-trigger:hover,
+.coding-workbench[data-mobile]
+  .coding-workbench__tool-trigger[aria-expanded="true"] {
+  background: var(--st-hover);
+}
+
+/* Phone, Chat page: the chat's own header is this family's row too. The
+   dock's bar leaves room above its row for the grab band; the centre has no
+   band, so that room is given back, and the picker, the way back and the
+   title sit where they do on a tool. */
+.coding-workbench[data-mobile]
+  .coding-workbench__page--chat
+  :is(.chat-workspace-header[data-mobile], .chat-dock__mobile-header) {
+  box-sizing: border-box;
+  min-block-size: 45px;
+  padding-block: 0;
+  padding-inline: var(--k-space-2);
+  border-bottom: 1px solid var(--border-primary);
+}
+
+.coding-workbench[data-mobile] .coding-workbench__tool-trigger > :first-child {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--st-prose);
+  block-size: var(--st-prose);
+  flex: none;
+}
+
+/* The Tools sheet: the shared sheet rows in one column, a count at a row's
+   end, then the Browser's address field under a rule. */
+/* The rows' glyphs start on the sheet title's left edge: the list reaches
+   out by a row's own inset. */
+.coding-workbench__tool-list {
+  display: flex;
+  flex-direction: column;
+  margin-inline: calc(-1 * var(--k-space-2));
+}
+
+.coding-workbench__tool-label {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
+  text-align: start;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.coding-workbench__tool-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-2);
-}
-
-.coding-workbench__tool-list > .button {
-  display: flex;
-  align-items: center;
-  gap: var(--k-space-2);
-  min-height: 44px;
-  justify-content: flex-start;
-  white-space: normal;
-  text-align: start;
-}
-
-.coding-workbench__tool-list [aria-current="page"] {
-  background: var(--k-panel-raised);
-  color: var(--k-action);
-}
-
 .coding-workbench__tool-count {
-  margin-inline-start: auto;
+  flex: none;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
-}
-
-.coding-workbench__tool-overlay[data-sheet] {
-  align-items: flex-end;
-  padding: var(--k-space-2);
-  padding-bottom: max(var(--k-space-2), env(safe-area-inset-bottom, 0px));
-}
-
-.coding-workbench__tool-overlay[data-sheet] .coding-workbench__tool-sheet {
-  width: 100%;
-  max-height: calc(
-    var(--responsive-visual-viewport-height, 100dvh) -
-    var(--k-space-4)
-  );
-  border-radius: var(--k-radius-md);
-}
-
-.coding-workbench__tool-overlay[data-sheet] .coding-workbench__tool-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.coding-workbench[data-mobile]
-  .coding-workbench__tool-trigger
-  > svg:not(.choice-caret) {
-  inline-size: 18px;
-  block-size: 18px;
-  flex: none;
-}
-.coding-workbench__tool-count {
   font-variant-numeric: tabular-nums;
+}
+
+.coding-workbench__tool-browser {
+  margin-block-start: var(--k-space-2);
+  padding-block-start: var(--k-space-3);
+  border-top: 1px solid var(--k-line);
 }
 
 .coding-workbench__rail-initials {
@@ -1009,15 +1022,6 @@
    in the chat's own header), so it takes no row. */
 .coding-workbench__bar[hidden] {
   display: none;
-}
-
-/* The picker at the start of the chat's mobile header: glyph and caret. */
-.coding-workbench[data-mobile]
-  .coding-workbench__tool-trigger.coding-workbench__tool-trigger--compact {
-  flex: none;
-  gap: var(--k-space-1);
-  margin-inline-start: 0;
-  padding-inline: var(--k-space-2);
 }
 
 /* A pane that has both keeps its count in the corner; the ordinal drops to
@@ -1080,11 +1084,10 @@
 }
 
 /* The Chat header already names the conversation. Leave the breadcrumb
-   accessible and reclaim its row unless a tool contributes controls. */
-.coding-workbench[data-fold-aware]
-  .coding-workbench__bar:has(> nav.sr-only):not(:focus-within):not(
-    :has(button:not(.coding-workbench__skip), a)
-  ) {
+   accessible and reclaim its row unless something in it has a control. */
+.coding-workbench__bar[data-quiet]:not(:focus-within):not(
+  :has(button:not(.coding-workbench__skip), a)
+) {
   min-height: 0;
   border-bottom: 0;
 }
