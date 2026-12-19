@@ -471,7 +471,7 @@ line 333), [invoke.ts](../../src-server/routes/agents/invoke.ts) (line 193),
 tool folding ([context-efficiency-runtime.ts](../../src-server/runtime/context-efficiency-runtime.ts),
 line 1036), the durable definition digest, `/capabilities` and `/runtime`
 ([system-status-routes.ts](../../src-server/routes/system/system-status-routes.ts),
-lines 1479 and 1541), and the agent editor's disabled `maxSteps` field
+lines 1483 and 1545), and the agent editor's disabled `maxSteps` field
 ([AgentEditorModelSection.tsx](../../src-ui/src/views/agent-editor/AgentEditorModelSection.tsx),
 lines 297–319). Each needs an explicit `ai-sdk` answer. Falling into the
 VoltAgent branch by default would be wrong.
