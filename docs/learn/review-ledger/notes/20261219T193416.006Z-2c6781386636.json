@@ -1,0 +1,7 @@
+{
+  "revision": "941de1bca618b6a87da16805cfecc9b387ab2142",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Added the keyframe-namespace rule: motion-contract:ratchet now rejects an animation playing an undeclared keyframe and a keyframe name declared in two stylesheets (kit sheets count). Checked against inspectKeyframes/referencedKeyframeNames in the ratchet, its unit tests, and a fault injection on the real tree. Feature-prefix guidance matches the agent-status-pulse rename; index.css spin kept for plugin stylesheets (examples/enterprise-layout uses it).","inputs":["docs/design/motion.md","scripts/motion-contract-ratchet.mjs","src-ui/src/index.css"]}
+  ]
+}
