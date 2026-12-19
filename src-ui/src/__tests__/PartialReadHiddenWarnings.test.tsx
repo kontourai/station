@@ -145,6 +145,7 @@ describe('the shared Agent & model picker', () => {
         stale={stale}
         onClose={vi.fn()}
         onSelect={vi.fn()}
+        onRuntimeOptionChange={vi.fn()}
       />,
     );
   const notice = () => screen.queryByText('Model data could not be refreshed');
