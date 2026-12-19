@@ -1,0 +1,7 @@
+{
+  "revision": "e3eb49884b56c637ef39d33dcface64022afcd53",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Checked after the SDK gained the external-session-history-settings-query export: this page's claims about SDK subpaths and surfaces are general and name no export the change adds or removes.","inputs":["docs/architecture.md","packages/sdk/package.json#/exports"]}
+  ]
+}

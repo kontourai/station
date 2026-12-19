@@ -427,7 +427,6 @@ async function boot(options: {
       preview: { select: ({ enabled }) => enabled() },
       person: composition.person,
       dispatchActor: () => ({ userId: LOCAL_OPERATOR_PRINCIPAL_ID }),
-      picturePreview: { select: ({ enabled }) => enabled() },
       isInternalRequest: (request) =>
         getRuntimeAuthenticatedRequestPrincipal(request)?.kind === 'internal',
       resolvePictureCaller: (request) =>

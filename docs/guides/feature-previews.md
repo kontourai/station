@@ -59,6 +59,16 @@ Before promotion, verify busy and idle turns, cancellation, policy refusal, offl
 signed builds across supported desktop platforms. See the
 [managed host guide](desktop-build.md#app-only-host-download-preview).
 
+**Desktop input activity (preview)** is owned by the desktop maintainers.
+Review by 2027-03-17. It starts off. A supporting app such as Meeting Notes
+can offer **Watch for meetings** in Capture. Each session requires confirmation
+in the main Station window. The [native adapter](../design/native-capabilities.md#desktop-input-activity)
+checks input activity about every two seconds while watching, including when
+the user leaves the pane. Turning off the switch, unloading the app, changing
+Station or quitting ends the watch. No background service is installed. Before
+promotion, verify consent, revocation, missed and false reminders, notification
+delivery and resource use on signed macOS, Windows and Linux builds.
+
 ## Bind the real consumer
 
 The [registry](../../src-server/services/feature-previews/feature-preview-registry.ts)
@@ -316,7 +326,17 @@ A saved choice for a retired ID stays in `<home>/config/feature-previews.json`
 and is ignored: the registry offers and selects only bound previews. Station
 does not prune these entries, because a preview bound conditionally (for
 example, not on hosted Stations) is unbound on some builds, and pruning there
-would erase the operator's choice.
+would erase the operator's choice. A graduated preview whose choice moved
+into a setting is the exception: the registry's `forgetGraduatedChoice`
+removes the entry only after the setting holds that choice.
+
+When a preview becomes an ordinary setting, carry its saved choice into the
+setting once at startup and mark the old entry with `migratedTo: <setting>`,
+so clearing the setting later does not restore the old choice. Keep the
+entry's `enabled` value for older builds that read the same home.
+[`retired-preview-choices.ts`](../../src-server/services/feature-previews/retired-preview-choices.ts)
+does this for Server log approvals in chat, which became **Log requests in
+chat** on December 18, 2026.
 
 ## Promote or remove
 
@@ -338,6 +358,20 @@ Older Settings pages may still show a switch, so explain in its description
 that it cannot be changed. Delete the entry once supported clients no longer
 need it. If an older host can still refuse the operation, check its existing
 choice before showing a new editor.
+
+A preview that is on by default may have operators who turned it off.
+Promoting it must not turn the behavior back on for them. Chat images from
+the host graduated this way on December 18, 2026. The owner waived the rest
+of its 30-day window because the old rendering stays available. Its choice
+became the ordinary `chatHostImages` setting, which only the operator can
+change. While the key is absent, [`ChatHostImagesSetting`](../../src-server/services/orchestration/chat-host-images-setting.ts)
+reads the home's saved preview choice: saved off stays off, and no saved
+choice means on. Startup writes a saved off choice into the key once. It then
+removes the saved entry, so clearing the setting later means on. Runtime
+composition registers the compatibility entry with the registry's
+`keepGraduated`, which reads its `enabled` from the setting on every catalog
+answer. Clients read that entry from the chat's own Station. An older
+Station answers with its preview entry, so remote chats read the same way.
 
 Earlier promotions such as Guided engine setup used `transitional: true`.
 Clients released since December 4 already filter that marker in the SDK,

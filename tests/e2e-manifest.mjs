@@ -387,6 +387,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/toolbar-reachability.spec.ts',
     'tests/command-palette.spec.ts',
     'tests/composer-file-mentions.spec.ts',
+    'tests/composer-pull-request-references.spec.ts',
     'tests/attention-file-replies.spec.ts',
     'tests/dialog-return-focus.spec.ts',
     'tests/component-style.spec.ts',
@@ -945,6 +946,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'Browser component harness for composer typing, keyboard file/folder selection, compact chips, draft preservation across mounted chat switches, and mobile-width layout. Real dispatch is covered separately.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/composer-pull-request-references.spec.ts',
+    bucket: 'product',
+    surface: 'Chat composer',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Browser component harness for the # pull request menu: linked and recent groups, number lookup and search through the references route, keyboard choice into a chip, the Markdown link a send expands to, and the Link offer. Station HTTP is the fixture boundary.',
     exceptions: [],
   },
   {

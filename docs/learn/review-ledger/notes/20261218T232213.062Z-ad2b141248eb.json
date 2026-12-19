@@ -1,0 +1,7 @@
+{
+  "revision": "ca1716a9cabceff3c28729200bb15b3772cb2617",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"The host-enrolled CLI test now uses a tracked temporary home; no command, flag or output in the CLI reference changes.","inputs":["packages/cli/src/__tests__/surface-http.test.ts"]}
+  ]
+}

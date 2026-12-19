@@ -1,0 +1,7 @@
+{
+  "revision": "b30930ae88cad166f6a0c10f68cd0b9eb3bc6668",
+
+  "notes": [
+    {"path":"docs/design/local-host-trust.md","note":"Edited: records the CLI and self-provision refusals, that an independent review found them, and the two remaining gaps (a stranded requires-auth entry after a failed connect, and downgrade to a build without the refusal). Checked against profile-credentials.ts, lib.rs and pinned_local_service.rs.","inputs":["docs/design/local-host-trust.md"]}
+  ]
+}

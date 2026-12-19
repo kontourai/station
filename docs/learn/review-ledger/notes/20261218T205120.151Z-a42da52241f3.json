@@ -1,0 +1,7 @@
+{
+  "revision": "8383ea0ae8a5b5471605d08aca77c179343c1d71",
+
+  "notes": [
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked after the regenerated settings registry added the chat-host-images, chat-server-log-approval and external-session-history rows: the page documents the URL shape, catalog endpoint, scopes and section ids, and names no row these additions change.","inputs":["docs/reference/settings-deep-links.md","src-server/generated/settings-registry.json"]}
+  ]
+}

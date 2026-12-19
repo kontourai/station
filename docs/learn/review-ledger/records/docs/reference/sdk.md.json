@@ -986,7 +986,11 @@
 
     "packages/sdk/src/__tests__/knowledge.test.ts",
 
-    "src-server/runtime/bootstrap/station-http-server.ts"
+    "src-server/runtime/bootstrap/station-http-server.ts",
+
+    "packages/sdk/src/audioActivity.ts",
+
+    "src-ui/src/platform/native/tauriPluginActivation.ts"
   ],
 
   "checks": [

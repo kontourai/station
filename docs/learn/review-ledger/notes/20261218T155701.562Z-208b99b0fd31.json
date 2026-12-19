@@ -1,0 +1,7 @@
+{
+  "revision": "124acec6dbe76fc4d2f070c91ba5f6deaf4ab057",
+
+  "notes": [
+    {"path":"docs/decisions/device-agent-control.md","note":"The route test change adds install-outcome assertions on approved device access proposals and a retry through the toolchain update path. Rechecked the decision's Agent access claims (operator opt-in for live tools and managed agent-device tooling, re-read on each call, revocation refuses later events): unchanged, and the extended failure test still asserts access stays on after a failed install and revocation stops control.","inputs":["docs/decisions/device-agent-control.md","src-server/routes/__tests__/device-agent.routes.test.ts"]}
+  ]
+}

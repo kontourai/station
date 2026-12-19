@@ -5411,7 +5411,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       // TMPDIR must be final: both augmentedEnv and appHomeEnv can contain a
       // caller/ambient value, but every Claude SDK spawn must use Station's
       // reaped engine-spawn directory (archive#1908), or the session's own
-      // Station-owned one when the chat-host-images preview gives it one
+      // Station-owned one when Chat images from the host gives it one
       // (`session-tmpdir.ts`). Seatbelt confinement replaces it again with
       // its per-launch directory.
       //

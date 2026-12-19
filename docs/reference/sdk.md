@@ -299,6 +299,36 @@ goes to the program. `terminalViewShortcuts(mac?)` returns these keys as
 `{key, modifiers}` in Station's shortcut vocabulary, where `cmd` is Control
 off a Mac) for a host's shortcut list.
 
+## Desktop input activity preview
+
+An installed bundle can export `activate(context: PluginActivationContext)` and
+return a synchronous disposer. Keep the context local to that activation. Both
+`audioActivity` and `deviceNotifications` are optional. On a supported local
+Station Desktop connection, call `watch` from an explicit user action. For
+example, a dictation tool can offer to pause when another app uses the input.
+
+```ts
+import type { PluginActivationContext } from '@kontourai/station-sdk';
+
+export function watchInput(context: PluginActivationContext, signal: AbortSignal) {
+  return context.audioActivity?.watch(signal, ({ browser, communication }) => {
+    showPauseSuggestion(browser || communication);
+  });
+}
+```
+
+`showPauseSuggestion` represents your own UI. The promise resolves to `denied`,
+`unavailable` or `stopped`. Abort the signal to stop. Station closes the watch on
+unload or connection change. Treat a failure as unknown activity. Each sample
+contains two booleans. Voice search may look like a call, and muted calls may
+have no signal. Do not infer consent to record or a participant's identity.
+
+For a separate notification switch, await `deviceNotifications.requestPermission()`
+and check its result before calling `send({ title, body })`. Use at most 100
+characters for the title and 240 for the body. Delivery is best effort while
+Station runs. Keep an in-app action available even if the OS accepts a banner.
+See the [native boundary](../design/native-capabilities.md#desktop-input-activity).
+
 ## Local speech and media tools
 
 The React-free `@kontourai/station-sdk/client` exports
@@ -1821,6 +1851,10 @@ Returns the navigation a plugin may read and drive: `pathname`,
 `isDockMaximized`, plus `navigate`, `setProject`, `setLayout`, `setLayoutTab`,
 `setConversation`, `setActiveChat` and `setDockState`.
 
+For a personal Board, `navigate('/boards/my-board', { tab: 'review' })`
+selects the matching declared tab, even if that Board is already open. A missing
+or unrecognized tab opens the first tab. Project layouts use `setLayoutTab`.
+
 #### `useDockState(): { isOpen: boolean; setOpen: (v: boolean) => void; toggle: () => void }`
 
 Convenience wrapper around `useNavigation()` for controlling the chat dock.
@@ -2453,8 +2487,23 @@ The catalog and transcript load on demand.
 `useImportExternalSessionHistory(scope)` accepts a catalog ID and an
 `AbortSignal` and a client operation ID. It saves bounded batches and returns the saved thread ID.
 Canceling keeps the batches an earlier request committed, and a later request
-can resume from the saved cursor. A canceled or failed first batch saves nothing. Use the Station's **Third-party history** preview
-availability before mounting these queries.
+can resume from the saved cursor. A canceled or failed first batch saves nothing.
+
+The `@kontourai/station-sdk/external-session-history-settings-query` subpath
+exports `useExternalSessionHistorySettingsQuery(scope, { enabled? })`, which
+reads the owner-only setting and its per-provider consents, and
+`useUpdateExternalSessionHistorySettings(scope)` saves a partial
+`ExternalSessionHistorySettingsUpdate`; it refreshes the setting, the feature
+preview catalog and the history listings. The plain client functions are
+`fetchExternalSessionHistorySettings` and
+`updateExternalSessionHistorySettings`. The setting has its own subpath so
+the history browser and Settings load no shared module.
+
+Gate on the `external-session-history` entry of `useFeaturePreviewsQuery`:
+mount the history queries while it is `enabled`, and read or change the
+setting only when it is also `graduated: true`. An older host lists it
+without `graduated` and has no settings route. A refused request rejects
+with a `StationHttpError` whose `code` is `feature_preview_disabled`.
 
 ### Unified search (backend and SDK slice)
 
@@ -7524,6 +7573,12 @@ request or deletes Task-kept provenance.
 A refresh that observes a pull request merged also lets Station reconcile the
 Tasks a person opted in to closing on merge when the caller holds the operate tier;
 it changes nothing in what the read returns (see the [API reference](api.md#keep-a-declared-output)).
+
+`getPullRequestReferences(apiBase, { project, thread?, search?, ref? },
+options?)` reads the composer's `#` menu list for the repository a Project's
+checkout (or the Session's worktree) resolves to: recent pull requests, a
+search, or one number. A Station with the Pull request references preview
+off rejects it with `StationHttpError` code `feature_preview_disabled`.
 
 The [client](../../packages/sdk/src/client/conversation-pull-request-links.ts)
 and [route/store boundary](../../src-server/routes/pull-requests/conversation-pull-request-links.ts)

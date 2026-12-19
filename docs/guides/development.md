@@ -1454,7 +1454,10 @@ npm run ui:first-paint -- <base-worktree>/dist-ui-first-paint dist-ui-first-pain
 If a feature needs more JavaScript before Home paints, explain the increase
 in its PR and get the owner's approval. A designated maintainer applies
 `first-paint-approved`, and a designated maintainer submits an approving
-review on the current PR head. The single-PR queue check verifies that head
+review on the current PR head. GitHub refuses an author's own approving
+review, so a designated maintainer may instead comment
+`first-paint-approved <full head SHA>` on the PR; that comment approves only
+the head it names. The single-PR queue check verifies that head
 against GitHub's queue entry and checks the latest review state per reviewer.
 If approval arrived after a failed PR check, rerun the complete PR CI run
 once so its trusted admission job can read the updated review and label.
