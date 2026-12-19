@@ -2529,6 +2529,12 @@ their conversation read scope. A missing or unreadable Project answers
 including on older Stations, still reads as `'unavailable'`. Unfiltered Task
 search and Task open also respect the caller's readable Projects.
 
+A chat result from the linked pull request search carries `provider`, the
+forge of the pull request it matched (`github` or `gitlab`), so Find can head
+the rows "Linked pull requests", "Linked merge requests" or "Linked pull and
+merge requests". Other results and older Stations leave it out. An SDK client
+from before the field rejects a response that carries it as `'unavailable'`.
+
 Import `searchStation`, `resolveSearchOpen`, and `UnifiedSearchRequestError`
 from `@kontourai/station-sdk/client`. The root `@kontourai/station-sdk` entry
 exports `useUnifiedSearchQuery` and `unifiedSearchQueries`; its hook loads the

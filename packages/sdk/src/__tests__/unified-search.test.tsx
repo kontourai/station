@@ -354,6 +354,25 @@ test('malformed typed search hits cannot enter the SDK query cache', async () =>
     kind: 'unavailable',
   });
 });
+test('a result may name its linked pull request forge, and only as text (#4834)', async () => {
+  const withProvider = (await response().json()) as any;
+  withProvider.data.results[0].provider = 'gitlab';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(new Response(JSON.stringify(withProvider))),
+  );
+  const accepted = await searchStation(scopeA.apiBase, request, options);
+  expect(accepted.results[0]?.provider).toBe('gitlab');
+
+  withProvider.data.results[0].provider = 7;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(new Response(JSON.stringify(withProvider))),
+  );
+  await expect(
+    searchStation(scopeA.apiBase, request, options),
+  ).rejects.toMatchObject({ kind: 'unavailable' });
+});
 test('read-only SDK sends exact resolve locator and refuses malformed success', async () => {
   const fetch = vi
     .fn()

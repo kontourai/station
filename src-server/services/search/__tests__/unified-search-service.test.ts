@@ -870,6 +870,26 @@ describe('UnifiedSearchService', () => {
     });
   });
 
+  test('keeps the linked pull request forge of a result and refuses an oversized one (#4834)', async () => {
+    const search = (forge: string) =>
+      new UnifiedSearchService([
+        provider({
+          id: 'station.tasks',
+          page: {
+            version: UNIFIED_SEARCH_V1,
+            state: 'available',
+            results: [{ ...task(), provider: forge }],
+          },
+        }),
+      ]).search({ version: UNIFIED_SEARCH_V1, query: 'parser' });
+    expect((await search('gitlab')).results[0]?.provider).toBe('gitlab');
+    const oversized = await search(
+      'g'.repeat(UNIFIED_SEARCH_LIMITS.providerBytes + 1),
+    );
+    expect(oversized.results).toEqual([]);
+    expect(oversized.sources[0]?.state).toBe('unavailable');
+  });
+
   test('rejects a provider that equivocates between displayed scope and open intent', async () => {
     const candidate: UnifiedSearchCandidate = {
       id: 'file-1',

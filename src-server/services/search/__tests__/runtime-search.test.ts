@@ -291,6 +291,58 @@ describe('runtime search HTTP composition', () => {
     );
   });
 
+  test('a linked PR result names its forge, so a client can call it a merge request (#4834)', async () => {
+    const link = (provider: string, host: string) => ({
+      ref: '5593',
+      host,
+      repository: { owner: 'org', name: 'repo' },
+      provider,
+      source: 'task-declared' as const,
+      observedAt: '2026-09-03T00:00:00Z',
+      status: {
+        state: 'current' as const,
+        title: 'Pin Actions dependencies',
+        pullRequestState: 'OPEN',
+      },
+    });
+    const f = await fixture(false, {
+      snapshots: (ids) =>
+        new Map(
+          ids.map((id) => [
+            id,
+            [
+              id === 'gitlab-chat'
+                ? link('gitlab', 'gitlab.com')
+                : link('github', 'github.com'),
+            ],
+          ]),
+        ),
+    });
+    for (const threadId of ['github-chat', 'gitlab-chat']) {
+      f.store.upsertSession({
+        provider: 'claude',
+        threadId,
+        status: 'ready',
+        createdAt: '2026-09-03T00:00:00Z',
+        updatedAt: '2026-09-03T00:00:01Z',
+      });
+      f.message(threadId, 'alpha');
+    }
+    const response = await f.request({
+      ...query,
+      query: 'actions dependencies',
+      filters: { kinds: ['session'], projectId: 'project-alpha' },
+    });
+    expect(response.status).toBe(200);
+    const { data } = await readJson<{ data: UnifiedSearchResponse }>(response);
+    expect(
+      Object.fromEntries(data.results.map((row) => [row.id, row.provider])),
+    ).toEqual({ 'github-chat': 'github', 'gitlab-chat': 'gitlab' });
+    expect(
+      data.results.find((row) => row.id === 'gitlab-chat')?.snippet,
+    ).toContain('!5593');
+  });
+
   test('hosted search does not read the personal linked PR source', async () => {
     const snapshots = vi.fn(() => new Map());
     const f = await fixture(true, { snapshots });

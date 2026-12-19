@@ -1028,6 +1028,83 @@ test.each([
   },
 );
 
+test.each([
+  [['gitlab', 'gitlab'], 'Linked merge requests'],
+  [['github', 'github'], 'Linked pull requests'],
+  [['github', 'gitlab'], 'Linked pull and merge requests'],
+  [['gitlab'], 'Linked merge request'],
+  [['github'], 'Linked pull request'],
+] as const)(
+  'Linked pull requests preview: results linking %j are headed %s (#4834)',
+  async (providers, heading) => {
+    deviceSettingsStore.merge({
+      developerToolsEnabled: true,
+      experimentalLinkedPullRequestsEnabled: true,
+    });
+    const hits = providers.map((provider, index) => {
+      const scope = { projectId: 'alpha', sessionId: `session-${index}` };
+      return {
+        ...result(),
+        id: `linked-${index}`,
+        key: `qualified-linked-${index}`,
+        providerId: 'station.linked-pull-requests',
+        kind: 'session',
+        title: `Linked chat ${index}`,
+        snippet: `${provider === 'gitlab' ? '!' : '#'}5593 Cobalt pins`,
+        scope,
+        matchedFields: ['label'],
+        provider,
+        openIntent: {
+          kind: 'station-resource',
+          resourceKind: 'session',
+          resourceId: `linked-${index}`,
+          scope,
+        },
+      };
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const path = new URL(String(input)).pathname;
+        if (path === '/api/conversations')
+          return reply({ items: [], hasMore: false });
+        if (path === '/api/tasks') return reply([]);
+        return reply({
+          ...search(),
+          state: 'complete',
+          results: hits,
+          sources: [
+            {
+              providerId: 'station.linked-pull-requests',
+              owner: hits[0]!.owner,
+              state: 'available',
+            },
+          ],
+        });
+      }),
+    );
+    try {
+      mount(undefined, undefined, findShell);
+      fireEvent.change(screen.getByRole('combobox', { name: 'Search' }), {
+        target: { value: '5593' },
+      });
+      const rows = await screen.findAllByRole('option', {
+        name: /^Linked chat/,
+      });
+      expect(rows).toHaveLength(providers.length);
+      for (const row of rows)
+        expect(row.querySelector('.global-find__context')?.textContent).toBe(
+          ` ${heading}`,
+        );
+    } finally {
+      deviceSettingsStore.merge({
+        developerToolsEnabled: false,
+        experimentalLinkedPullRequestsEnabled: false,
+      });
+    }
+  },
+);
+
 test('Linked pull requests preview off: a pull request number does not match a chat', async () => {
   localStorage.clear();
   deviceSettingsStore.reloadFromStorage();

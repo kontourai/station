@@ -203,6 +203,7 @@ function response(value: unknown): value is UnifiedSearchResponse {
           'currentness',
           'relevance',
           'openIntent',
+          'provider',
         ]) &&
         kinds.includes(String(result.kind)) &&
         (result.scope === undefined || scope(result.scope)) &&
@@ -213,6 +214,7 @@ function response(value: unknown): value is UnifiedSearchResponse {
         owner(result.owner) &&
         text(result.title) &&
         (result.snippet === undefined || text(result.snippet)) &&
+        (result.provider === undefined || text(result.provider)) &&
         Array.isArray(result.matchedFields) &&
         result.matchedFields.length <= 6 &&
         result.matchedFields.every((field) =>
