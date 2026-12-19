@@ -1046,7 +1046,7 @@ describe('HomeSurface Tasks that read the same', () => {
         ['t1', { taskCreatedAt: '2026-11-27T09:14:00.000Z' }],
         ['t2', { taskCreatedAt: '2026-11-27T11:02:00.000Z' }],
         ['t3', { taskCreatedAt: '2026-11-27T13:47:00.000Z' }],
-        // t3's work chat has an open request.
+        // The work chat of Task 't3' has an open request.
         ['chat', { runRootId: 't3' }],
       ]),
     });
