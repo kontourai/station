@@ -7239,6 +7239,12 @@ current authority. Its query key includes the
 host-captured authority; cached data is withheld until the fresh read finishes.
 The imperative `inspectAttentionRequest` is also exported from the React-free
 client entry. Neither API chooses a replacement request automatically.
+An `open` inspection's `allowedDecisions` lists every choice the engine offers
+this viewer except `cancel`, session grants included, with the single answer
+labelled "Allow once". Its optional `toolName` and `preview` are one bounded
+line each (the parser refuses more than 512 characters): the gated tool, and
+the command or file the call touches. The preview helps a person recognise the
+call; it is not a full disclosure of it.
 
 ```ts
 import { inspectAttentionRequest, respondToRequest } from '@kontourai/station-sdk/client';

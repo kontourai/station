@@ -150,8 +150,8 @@ automation by the name you gave it and says when its last successful run
 was, so recurring work can cover only what changed since. An automation's own
 chat is titled with that name; one started before chats were named this way
 takes the name at its next run, unless its title was changed. The chat's header
-and its Inbox row are tagged **Automation**; the tag in the header opens the
-automation. The run uses the chat's normal
+and its Inbox row are tagged **Automation**. Outside the phone layout, the
+tag in the header opens the automation. The run uses the chat's normal
 approval mode: if the agent needs your approval, the chat shows it under
 needs-you, and the run waits for you.
 

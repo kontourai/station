@@ -50,8 +50,10 @@ the first is in the card's **⋯** menu. Two cards show on a desktop and one on 
 phone; the rest wait behind one overflow row (**{n} more · View all**, with
 **Dismiss all**). A repeat reads `{message} ×3`. See
 [troubleshoot with an agent](troubleshoot-in-app.md).
-On touch, a sideways swipe dismisses a transient toast. Approval and pairing
-cards keep their explicit dismiss. When the phone Inbox is open, it reserves
+On touch, a sideways swipe dismisses a transient toast, and an approval card
+in the approval queue while no decision on it is in flight: the alert goes,
+and the request stays open in its chat. Pairing cards keep their explicit
+dismiss. When the phone Inbox is open, it reserves
 space for the displayed notification stack so the scope and search controls
 stay reachable. Taller stacks and the Inbox list scroll independently.
 
@@ -325,10 +327,14 @@ decision IDs without the request body or grant labels. Station marks the
 requests its own log reader creates. Only the owner in chat receives their
 decision buttons. Other viewers and notifications get Open.
 
-The in-app approval toast sends the selected decision and opens its originating
-conversation. An accepted approval action in notification history or Attention
-also opens that conversation; a runtime Activity link is converted to the chat
-dock for this decision action. An Attention row's own Open session link is that
+The in-app approval toast sends the selected decision and answers in place:
+the request settles in its chat without taking the person there. The card's
+body opens the originating conversation, as does its **Review** (or
+**Open**) action, which stands in for Allow once when the request can be
+allowed only from its chat card. An approval action in notification history or
+Attention answers in place too; a link action in notification history (such
+as **View scheduler**) still opens its destination, converting a runtime
+Activity link to the chat dock. An Attention row's own Open session link is that
 dock href (`notificationSessionHref`) for a session on this Station, a failed
 one included, so the row and its alert open the same chat. A stored Activity
 link still opens the session reader in Chat. These client actions do not add

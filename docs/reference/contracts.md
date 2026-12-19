@@ -2623,8 +2623,9 @@ names something. It is not a length rule: "Deploy staging" is a title. See the
 
 A runtime `ConversationListItem` that an Automation's dedicated target runs in
 carries `automation: { name, label }`: the job's slug and display name. A
-conversation an automation only targets carries none, and the field is left off
-when the scheduler cannot be read. See the
+conversation an automation only targets carries none. Only jobs the caller may
+read count; a hosted Station, a row from another environment and a scheduler
+that cannot be read leave the field off. See the
 [owner projection](../../src-server/services/scheduling/scheduled-conversation-runs.ts).
 
 ### Conversation measurements

@@ -947,8 +947,8 @@ right of the Agent, Model, and Approval controls. Scroll to bottom appears
 immediately to the right of that status and moves with it as the draft grows.
 Compact scheduled check-back notes share the row with Scroll to bottom.
 Cards that need a decision use the full row.
-Select Needs approval to focus the decision controls in place when they are
-visible. When they are offscreen, Station brings them into view. Scroll to
+Select **Approval needed · Review** to focus the decision controls in place
+when they are visible. When they are offscreen, Station brings them into view. Scroll to
 bottom appears if the transcript ends up away from its latest message.
 When the chat pane is narrow, the status and scroll control are centered
 together in a row above the settings. In a dock too short to show the transcript
@@ -1007,8 +1007,8 @@ Scroll-button hover changes its background
 without enlarging its target. The desktop header exposes **Hide chats** and
 **Show chats** directly, as an icon button whose pressed state is available to assistive technology; its one labelled action is New, and "Open chat…" is the first row of its ⋯ menu.
 
-Pending tool permissions feed Needs approval; questions and forms feed Needs
-answer. Permission takes priority when both wait. The action opens the
+Pending tool permissions feed **Approval needed · Review**; questions and
+forms feed **Needs you**. Permission takes priority when both wait. The action opens the
 chat's request sheet. The Chat workspace preview also shows decisions on the
 first approval card and offers **Review all** when several approvals are waiting.
 Opening the sheet asks Station about each

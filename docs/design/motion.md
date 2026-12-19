@@ -43,7 +43,8 @@ history is the same: a transcript row the conversation already had
 an arriving turn enters. Revealed action icons have one bounded arrival. These effects
 communicate placement, not command success. No stagger delays or repeated motion
 are added, and reduced motion keeps the final row and action states visible.
-Needs you stays still in Home, Inbox and the chat pill. Working uses the same
+Needs you stays still in Home, Inbox and the chat pill, including the pill's
+**Approval needed · Review**. Working uses the same
 orbit mark across surfaces. The orbit moves in the live chat pill, Task board
 and Workflow plan. Rows and chips draw its resting frame.
 

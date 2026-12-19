@@ -86,7 +86,10 @@ opening the panel does not approve the action.
 ![A request inspector with Deny and Approve once actions.](media/inspect-request.png)
 
 The picture predates the shared dialog layout: the link under the buttons now
-reads **Open chat**, and it sits in a footer beside **Close**.
+reads **Open chat**, and it sits in a footer beside **Close**. It also predates
+the current decision labels: **Approve once** now reads **Allow once**, and a
+request whose engine offers session grants adds an **Allow for this session**
+menu.
 
 This example uses a controlled provider behind real request routes and an event
 store. It inspects a synthetic file-read request without deciding it or contacting
@@ -102,7 +105,7 @@ The silent clip follows those steps: open **Inspect request**, expand
 
 ![Inspect a pending request without approving or denying it.](media/inspect-request.webm)
 
-The clip predates the shared dialog layout too: its footer link and type are the earlier ones.
+The clip predates the shared dialog layout too: its footer link, type and decision labels are the earlier ones.
 
 ## Explore repository knowledge
 
